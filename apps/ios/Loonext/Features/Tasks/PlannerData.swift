@@ -45,6 +45,8 @@ struct PlannerDay: Decodable, Sendable {
     let start: String
     let end: String
     let free: String
+    /// A weekend nobody said they work.
+    var rest: Bool? = nil
 }
 
 /// Whole days, both ends included.
@@ -80,45 +82,44 @@ extension [PlannerPerson] {
     }
 }
 
-/// Texting the customer about a visit. It has to start after `from` for them to hear about it in time.
-struct CustomerText: Decodable, Equatable, Sendable {
-    let customer: String?
-    let on: Bool
-    let from: String
-}
-
 struct PlannerTask: Decodable, Identifiable, Sendable {
     let id: String
     let title: String
     let due: String?
     let done: Bool
     var booked: Bool
+    /// It ran for days the week before, so it may need days in these weeks too.
+    var goes_on: Bool? = nil
+    /// The last day it was or is booked, once it has had one.
+    var last_day: String? = nil
+    /// Whose it is and where, as far as is known.
+    var place: [String]? = nil
     let minutes: Int?
     let assignee_ids: [String]
-    /// Nil when there is no customer to text.
-    var customer_text: CustomerText? = nil
     /// It is booked again by itself each time it comes round.
     var repeats: Bool? = nil
     /// How it repeats.
     var `repeat`: TaskRepeatRule? = nil
 
-    func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
-
-    /// The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
-    func customerToText(on dates: [String], start: String, editing: PlannerBooking? = nil) -> CustomerText? {
-        guard let customer_text, let first = dates.min(), "\(first)T\(start)" > customer_text.from else { return nil }
-        if let editing, editing.date == first, editing.start == start { return nil }
-        return customer_text
+    var placeLine: String? {
+        guard let place, !place.isEmpty else { return nil }
+        return place.joined(separator: ", ")
     }
+
+    var goesOn: Bool { goes_on ?? false }
+
+    func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
 }
 
 struct PlannerWeek: Decodable, Sendable {
-    let today: String
+    var today: String
     let days: [String]
     let people: [PlannerPerson]
     var tasks: [PlannerTask]
     var bookings: [PlannerBooking]
     let more_tasks: Bool
+    /// Today, or the next day with work in it once today has none left.
+    var opens_on: String?
 }
 
 struct SavedBooking: Codable, Equatable, Sendable {
@@ -143,14 +144,22 @@ struct ReminderChoice: Codable, Equatable, Sendable {
 struct BookingChange: Codable, Equatable, Sendable {
     var save: [SavedBooking] = []
     var remove: [String] = []
-    /// Only in what the server returns for Undo: who was on each task before.
+    /// Only in what the server returns for Undo: who was on each task before, and who is reminded.
     var assignees: [TaskCrew]? = nil
     var reminders: [ReminderChoice]? = nil
-    /// Tasks whose customer is told about the visit.
+    /// Tasks whose customer can be texted about the visit. The answer has the texts, for somebody to send.
     var texts: [String]? = nil
     /// Do the same to the visits after this one, for a task that repeats.
     var later: Bool? = nil
     var `repeat`: BookingRepeat? = nil
+    /// Only in Undo, sent back as it came: what each repeat said before, and when that was saved.
+    var series: JSONValue? = nil
+    var saved_at: String? = nil
+
+    /// Takes these off the schedule, and with `later` the visits after them.
+    static func removing(_ bookings: [PlannerBooking], later: Bool) -> BookingChange {
+        BookingChange(remove: bookings.map(\.id), later: later ? true : nil)
+    }
 }
 
 /// Makes a task repeat from its visit. Without a unit it is what Undo sends back:
@@ -174,8 +183,10 @@ struct BookingsRequest: Encodable, Sendable {
     let texts: [String]?
     let later: Bool?
     let `repeat`: BookingRepeat?
+    let series: JSONValue?
+    let saved_at: String?
 
-    init(day: String, task: String?, change: BookingChange) {
+    init(day: String, task: String? = nil, change: BookingChange) {
         self.day = day
         self.task = task
         save = change.save
@@ -185,27 +196,8 @@ struct BookingsRequest: Encodable, Sendable {
         texts = change.texts
         later = change.later
         `repeat` = change.repeat
-    }
-}
-
-/// The customer who will be told they are booked, and when.
-struct VisitText: Decodable, Equatable, Sendable {
-    let recipient: String?
-    let send_at: String
-
-    func news(locale: String?, now: Date = Date(), timeZone: TimeZone = .current) -> String? {
-        guard let at = parseWireTimestamp(send_at) else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let today = calendar.isDate(at, inSameDayAs: now)
-        return AppStrings.translate(
-            locale,
-            today ? "contactsTasks.planTextToday" : "contactsTasks.planTextTomorrow",
-            [
-                "name": recipient ?? AppStrings.translate(locale, "contactsTasks.planTheCustomer"),
-                "time": TimestampFormat.clock(at, locale: locale, timeZone: timeZone),
-            ]
-        )
+        series = change.series
+        saved_at = change.saved_at
     }
 }
 
@@ -214,22 +206,33 @@ struct SavedBookings: Decodable, Sendable {
     let undo: BookingChange
     /// The first problem with what was saved, on whichever day it is.
     let warning: PlannerWarning?
-    /// The text a customer will get because their visit changed.
-    let correction: BookingCorrectionNotice?
-    let text: VisitText?
+    /// The texts for customers whose visit changed.
+    let offers: [TextOffer]?
     /// Every time the task repeats is now booked like this.
     let repeated: Bool?
 
-    /// `message`, and what else came of it: every repeat booked like this, or a text to the customer.
+    /// `message`, and that every repeat is booked like this.
     func news(_ message: String, locale: String?) -> String {
-        let everyTime = repeated == true ? AppStrings.translate(locale, "contactsTasks.planEveryTime") : nil
-        return [message, everyTime, text?.news(locale: locale)].compactMap { $0 }.joined(separator: " ")
+        repeated == true ? message + " " + AppStrings.translate(locale, "contactsTasks.planEveryTime") : message
     }
+
+    /// The tasks it changed. What was taken off is only in what puts it back.
+    func tasks(of change: BookingChange) -> [String] { (change.save + undo.save).map(\.task_id) }
 }
 
 extension PlannerWeek {
-    /// "Sam is booked for Thu Jan 2."
-    func bookedMessage(_ choice: BookingChoice, locale: String?) -> String {
+    /// "Booked Sam for Thu Jan 2.", or where the visit in `was` went: "Moved to Thu Jan 2, 9 – 11 AM."
+    func bookedMessage(_ choice: BookingChoice, was: PlannerBooking? = nil, locale: String?) -> String {
+        if let was, choice.dates.count == 1,
+           was.date != choice.dates[0] || was.start != choice.times.start || was.end != choice.times.end {
+            let day = TimestampFormat.weekdayDate(
+                PlannerClock.day(choice.dates[0]), includeYear: false, locale: locale, timeZone: .gmt
+            )
+            let times = TimestampFormat.clockRange(
+                wallClockDate(choice.times.start), wallClockDate(choice.times.end), locale: locale, timeZone: .gmt
+            )
+            return AppStrings.translate(locale, "contactsTasks.planMoved", ["when": "\(day), \(times)"])
+        }
         var when = AppStrings.translate(locale, "contactsTasks.planDayCount", ["count": String(choice.dates.count)])
         if choice.dates.count == 1 {
             let day = PlannerClock.day(choice.dates[0])
@@ -249,7 +252,6 @@ extension PlannerWeek {
 struct TimeOffRequest: Encodable, Sendable {
     let day: String
     let days = loadedDays
-    let task: String?
     let assignee_id: String
     let from: String
     let to: String
@@ -282,8 +284,6 @@ struct BookingChoice: Sendable {
     let assigneeIds: [String]
     let dates: [String]
     let times: BookingTimes
-    /// Whether the customer is told about the visit and reminded of it. Nil when that wasn't offered.
-    var text: Bool? = nil
     /// Whether the visits after this one change too.
     var later = false
     /// How often the task happens again, when that was chosen here.
@@ -301,23 +301,42 @@ struct MovedVisit: Decodable, Equatable, Sendable {
     var warning: PlannerWarning? = nil
 }
 
+/// One visit "Book all" proposes.
+struct FilledVisit: Decodable, Equatable, Sendable {
+    let task_id: String
+    let title: String
+    let date: String
+    let start: String
+    let end: String
+    let assignee_ids: [String]
+    /// The same weekday, hours and people as the week before.
+    var carried: Bool? = nil
+}
+
+extension [FilledVisit] {
+    /// A job's visits by their hours and people, in the order they come.
+    var alike: [[FilledVisit]] {
+        reduce(into: []) { groups, visit in
+            let group = groups.firstIndex { group in
+                group[0].start == visit.start && group[0].end == visit.end && group[0].assignee_ids == visit.assignee_ids
+            }
+            if let group { groups[group].append(visit) } else { groups.append([visit]) }
+        }
+    }
+}
+
 /// Where a day's visits land when the day is moved, worked out by the server.
 struct DayMove: Decodable, Equatable, Sendable {
     let to: String
     let visits: [MovedVisit]
     let save: [SavedBooking]
     let remove: [String]
-    /// Tasks whose customer is told about the change.
+    /// Tasks whose customer can be texted about the change.
     let texts: [String]
+    /// Days with no room for any of the visits.
+    var full: [String]? = nil
 
-    func change(textsCustomers: Bool) -> BookingChange {
-        BookingChange(
-            save: save,
-            remove: remove,
-            reminders: textsCustomers ? nil : texts.map { ReminderChoice(task_id: $0, on: false) },
-            texts: textsCustomers ? texts : nil
-        )
-    }
+    var change: BookingChange { BookingChange(save: save, remove: remove, texts: texts) }
 }
 
 /// What the sheet asks for. Without `to`, the server picks the day.
@@ -336,12 +355,15 @@ struct DayMoveAsk: Equatable, Sendable {
 struct FilledWeek: Decodable, Equatable, Sendable {
     /// Who the tasks nobody is on went to. Nil when every task already has somebody.
     let people: [String]?
-    let visits: [MovedVisit]
+    let visits: [FilledVisit]
     let save: [SavedBooking]
-    /// Tasks whose customer is told they are booked.
+    /// Tasks whose customer can be texted that they are booked.
     let texts: [String]
     /// How many tasks there was no room for.
     let left: Int
+
+    /// How many visits only fit in the week after the one on screen.
+    func later(than week: PlannerWeek) -> Int { visits.count { week.isAfterShown($0.date) } }
 
     func without(_ tasks: Set<String>) -> FilledWeek {
         FilledWeek(
@@ -353,33 +375,42 @@ struct FilledWeek: Decodable, Equatable, Sendable {
         )
     }
 
-    func change(textsCustomers: Bool) -> BookingChange {
-        BookingChange(
-            save: save,
-            remove: [],
-            reminders: textsCustomers ? nil : texts.map { ReminderChoice(task_id: $0, on: false) },
-            texts: textsCustomers ? texts : nil
-        )
+    var change: BookingChange { BookingChange(save: save, texts: texts) }
+}
+
+/// People whose days are the same, drawn once.
+struct PlannerRow: Identifiable, Sendable {
+    var people: [PlannerPerson]
+
+    var id: String { people[0].id }
+
+    /// "Sam, Mia". A line ends between two names, not inside one.
+    func names(locale: String) -> String {
+        let names = people.map { $0.shownName(locale: locale) }
+        if names.count == 1 { return names[0] }
+        return names.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: ", ")
     }
 }
 
 /// The day being moved.
 struct MovingDay: Identifiable, Sendable {
     let id: String
-    /// Whose visits, when it was opened from their name.
-    var personId: String?
+    /// Whose visits, when it was opened from their row.
+    var people: [String] = []
 }
 
 /// What the booking sheet opens on.
 struct BookingStart: Identifiable, Sendable {
     let id = UUID()
     var taskId: String? = nil
-    /// The person pressed.
-    var assigneeId: String? = nil
+    /// The people whose row was pressed.
+    var assigneeIds: [String] = []
     /// The day pressed. Without one, the first day with time left from `from` on.
     var date: String? = nil
     var from: String? = nil
     var booking: PlannerBooking? = nil
+    /// The visit another day comes after: the same people, for the same hours.
+    var after: PlannerBooking? = nil
 }
 
 /// Days as "2026-12-24" and times as "13:00", with no time zone in them.
@@ -397,6 +428,17 @@ enum PlannerClock {
 
     static func shift(_ key: String, by days: Int) -> String {
         taskDateKey(day(key).addingTimeInterval(Double(days) * 86_400), calendar: calendar)
+    }
+
+    /// The first and the last day of each run of days in a row.
+    static func runs(_ days: [String]) -> [ClosedRange<String>] {
+        days.reduce(into: []) { runs, day in
+            if let run = runs.last, shift(run.upperBound, by: 1) == day {
+                runs[runs.count - 1] = run.lowerBound ... day
+            } else {
+                runs.append(day ... day)
+            }
+        }
     }
 
     static func monday(of key: String) -> String {
@@ -432,15 +474,24 @@ enum PlannerClock {
 }
 
 extension PlannerWeek {
-    static func query(day: String, task: String?) -> [String: String?] {
+    /// The visit with that id, or the one a task has at that time. Nil when somebody moved it since,
+    /// and then it can be booked.
+    func booking(_ id: String? = nil, of taskId: String, at start: Date, clock: TaskClock) -> PlannerBooking? {
+        if let id { return bookings.first { $0.id == id } }
+        let day = clock.day(of: start)
+        let parts = clock.calendar.dateComponents([.hour, .minute], from: start)
+        let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        return bookings.first { $0.task_id == taskId && $0.date == day && $0.start == time }
+    }
+
+    static func query(day: String, task: String? = nil) -> [String: String?] {
         ["day": day, "days": String(loadedDays), "task": task]
     }
 
-    static func hoursBody(day: String, task: String?, assigneeId: String, hours: [DayForm]?) -> JSONValue {
+    static func hoursBody(day: String, assigneeId: String, hours: [DayForm]?) -> JSONValue {
         var body: [String: JSONValue] = [
             "day": .string(day), "days": .number(Double(loadedDays)), "assignee_id": .string(assigneeId), "hours": .null,
         ]
-        if let task { body["task"] = .string(task) }
         if let hours {
             var workingDays: [String: JSONValue] = [:]
             for day in hours where day.enabled {
@@ -461,6 +512,29 @@ extension PlannerWeek {
         return bookings.filter {
             $0.id == booking.id || ($0.assignee_id != nil && $0.task_id == booking.task_id
                 && $0.date == booking.date && $0.start == booking.start && $0.end == booking.end)
+        }
+    }
+
+    /// All that can be taken off with a visit: it, and every one of the task's from today on.
+    func visitsLeft(with visit: [PlannerBooking]) -> [[PlannerBooking]] {
+        guard let taskId = visit.first?.task_id else { return [] }
+        let taken = Set(visit.map(\.id))
+        return bookings
+            .filter { taken.contains($0.id) || ($0.task_id == taskId && $0.date >= today) }
+            .map { (first: $0.id, visit: self.visit(of: $0)) }
+            .filter { $0.first == $0.visit.first?.id }
+            .map(\.visit)
+    }
+
+    /// The day to show first. One that was already picked by hand stays.
+    func openingDay(from date: String) -> String { date == today ? opens_on ?? today : date }
+
+    /// Whether any of these people has something that day, or anybody when nobody is named.
+    /// The task's own visits always count.
+    func hasWork(_ people: [String], on date: String, taskId: String? = nil) -> Bool {
+        bookings.contains { booking in
+            booking.date == date
+                && (people.isEmpty || booking.task_id == taskId || people.contains(booking.assignee_id ?? ""))
         }
     }
 
@@ -490,6 +564,36 @@ extension PlannerWeek {
         bookings.filter { $0.assignee_id == personId && $0.date == date }
     }
 
+    /// People whose days here are exactly the same share a row, so a crew on one task is said
+    /// once. Somebody who is free or away has their own. Every client does the same, and
+    /// `vectors/planner-rows.json` holds the cases.
+    func rows(on dates: [String]) -> [PlannerRow] {
+        var rows: [PlannerRow] = []
+        var places: [String: Int] = [:]
+        for person in people {
+            let key = sharedDay(person, on: dates) ?? person.id
+            if let place = places[key] {
+                rows[place].people.append(person)
+            } else {
+                places[key] = rows.count
+                rows.append(PlannerRow(people: [person]))
+            }
+        }
+        return rows
+    }
+
+    /// What has to be the same for two people to share a row. Nil for somebody free or away.
+    private func sharedDay(_ person: PlannerPerson, on dates: [String]) -> String? {
+        let visits = bookings.filter { $0.assignee_id == person.id && dates.contains($0.date) }
+        if visits.isEmpty || dates.contains(where: { person.away(on: $0) != nil }) { return nil }
+        let off = dates.map { person.days[$0]?.off == true ? "off" : "on" }
+        let booked = visits.map { visit -> String in
+            let warning = visit.warning.map { "\($0.reason) \($0.minutes ?? 0) \($0.title ?? "")" } ?? ""
+            return [visit.date, visit.start, visit.end, visit.task_id, warning].joined(separator: "\n")
+        }
+        return (off + booked.sorted()).joined(separator: "\n")
+    }
+
     /// Visits that can still move off this day.
     func movable(on date: String) -> [PlannerBooking] {
         date < today ? [] : bookings.filter { $0.date == date && task($0.task_id)?.done == false }
@@ -505,17 +609,20 @@ extension PlannerWeek {
         }
     }
 
-    /// Open tasks nobody is booked on, the soonest due first.
+    /// Past the Sunday of the week on screen. The one after it is loaded too.
+    func isAfterShown(_ date: String) -> Bool { days.count > 6 && date > days[6] }
+
+    /// Open tasks waiting for a day, the soonest due first.
     var toBook: [PlannerTask] {
-        tasks.filter { !$0.done && !$0.booked }.sorted { ($0.due ?? "9999") < ($1.due ?? "9999") }
+        tasks.filter { !$0.done && (!$0.booked || $0.goesOn) }.sorted { ($0.due ?? "9999") < ($1.due ?? "9999") }
     }
 
     /// Who a booking starts with: the only person there is, else whoever it was made for,
     /// else the people on the task.
     func likelyPeople(_ start: BookingStart) -> [String] {
         if people.count == 1 { return [people[0].id] }
-        if let booking = start.booking { return visit(of: booking).compactMap(\.assignee_id) }
-        if let assigneeId = start.assigneeId { return [assigneeId] }
+        if let like = start.booking ?? start.after { return visit(of: like).compactMap(\.assignee_id) }
+        if !start.assigneeIds.isEmpty { return start.assigneeIds }
         return (start.taskId.flatMap(task)?.assignee_ids ?? []).filter { person($0) != nil }
     }
 
@@ -524,15 +631,24 @@ extension PlannerWeek {
         assigneeId == nil ? people : people.filter { $0.id == assigneeId }
     }
 
-    /// The first day this person still has time in, looking from `from`.
-    func nextWorkingDay(_ assigneeId: String?, from: String) -> String {
+    /// The first day this person still has time in, from `from` or today on.
+    /// A day of rest counts only when it is `from`.
+    func nextWorkingDay(_ assigneeId: String?, from: String? = nil) -> String {
         let anyOf = whoseTime(assigneeId)
+        let first = from ?? today
         return days.first { date in
-            date >= from && anyOf.contains { person in
-                guard let day = person.days[date] else { return false }
+            date >= first && anyOf.contains { person in
+                guard let day = person.days[date], date == from || day.rest != true else { return false }
                 return !day.off && day.free < day.end
             }
-        } ?? from
+        } ?? first
+    }
+
+    /// The first day after `date` that this person still has time in.
+    func workingDay(_ assigneeId: String?, after date: String) -> String {
+        var later = self
+        later.today = PlannerClock.shift(date, by: 1)
+        return later.nextWorkingDay(assigneeId)
     }
 
     /// One day starts when the person is next free, or anybody is with nobody going yet.
@@ -611,10 +727,7 @@ extension PlannerWeek {
         if let rule = choice.repeats?.draft {
             change.repeat = BookingRepeat(task_id: choice.taskId, unit: rule.unit, every: rule.every)
         }
-        if let on = choice.text {
-            change.reminders = [ReminderChoice(task_id: choice.taskId, on: on)]
-            change.texts = on ? [choice.taskId] : []
-        }
+        change.texts = [choice.taskId]
         return change
     }
 
@@ -627,6 +740,7 @@ extension PlannerWeek {
             guard bookedTasks.contains(task.id) else { return task }
             var booked = task
             booked.booked = true
+            booked.goes_on = false
             return booked
         }
         let added = change.save.map {

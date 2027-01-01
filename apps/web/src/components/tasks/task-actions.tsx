@@ -1,26 +1,27 @@
 "use client";
 
 import { Bell, CalendarCheck, CalendarClock, Check, Link2, SquareArrowOutUpRight, Trash2, UserMinus, UserPlus } from "lucide-react";
-import { useState } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
-import { useDeleteTask, useUpdateTask } from "@/lib/api/tasks";
+import { sendEach } from "@/lib/api/send-each";
+import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task, TaskRelation } from "@/lib/api/types";
 import { useActiveMembers } from "@/lib/api/team";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
 
+import { useTaskClock } from "./task-clock";
+import type { TaskClock } from "./task-clock";
 import { taskAssigneeIds, toggleAssignee } from "./task-assignees";
 import { taskActionAllowed, taskThreadId } from "./task-format";
-import { showBookingCorrection } from "./task-correction-toast";
 import { dueOnDay, dueRequest, quickDueDays, taskDue } from "./task-due";
 import type { TaskDue } from "./task-due";
 import { TASK_RELATIONS } from "./task-links-section";
 import { hasVisitAhead } from "./task-when";
 import { TASK_DRAWER_PARAM, useTaskDrawer } from "./use-task-drawer";
+import { useRemoveTask } from "./use-remove-task";
 import { useTaskReschedule, useTickTask } from "./use-task-mutations";
 
 /**
@@ -42,7 +43,7 @@ export interface TaskActionsInput {
   openHref?: string;
   /** Whether a shareable link can be built here. */
   canCopyLink: boolean;
-  now: Date;
+  clock: TaskClock;
   /** Who can be on it. Read with `run.toggleAssignee`. */
   people?: readonly { id: string; name: string; isOn: boolean }[];
   run: {
@@ -74,7 +75,7 @@ interface Toggle {
 
 export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
   const { t, run } = input;
-  const due = taskDue(input.task);
+  const due = taskDue(input.task, input.clock);
   return [
     {
       id: "open",
@@ -128,10 +129,10 @@ export function buildTaskActions(input: TaskActionsInput): RecordAction[] {
       group: "state",
       allowed: input.hasAccess && run.setDue !== undefined,
       submenu: [
-        ...quickDueDays(input.now).map(({ label, day }) => ({
+        ...quickDueDays(input.clock).map(({ label, day }) => ({
           id: label,
           label: t(label),
-          onSelect: () => run.setDue?.(dueOnDay(day, due?.time ?? null, input.now)),
+          onSelect: () => run.setDue?.(dueOnDay(day, due?.time ?? null, input.clock)),
         })),
         ...(due
           ? [{ id: "none", label: t("tasks.removeDate"), onSelect: () => run.setDue?.(null) }]
@@ -199,9 +200,6 @@ export function taskLink(taskId: string): string {
 
 /**
  * Wires a task row's action list to the API.
- * Delete asks first with a plain confirmation, since a row does not carry the
- * notes and files the detail panel weighs before it asks; a repeating task
- * deletes only the occurrence you pointed at.
  *
  * Render `dialogs` outside any menu: a dialog mounted inside menu content
  * unmounts the moment the menu closes.
@@ -212,13 +210,12 @@ export function useTaskRowActions(task: Task) {
   const canDelete = useCanDeleteRecords();
   const { tick } = useTickTask();
   const reschedule = useTaskReschedule();
-  const del = useDeleteTask(taskThreadId(task));
   const update = useUpdateTask();
   const members = useActiveMembers();
   const onTask = taskAssigneeIds(task);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const { remove, isRemoving, question } = useRemoveTask(task);
   const href = hrefForTask(task.id);
-  const now = new Date();
+  const clock = useTaskClock();
 
   const actions = buildTaskActions({
     t,
@@ -227,10 +224,10 @@ export function useTaskRowActions(task: Task) {
     // reachable and the server still refuses what it must.
     hasAccess: !("viewer_level" in task && task.viewer_level === "none"),
     canDelete,
-    deleting: del.isPending,
+    deleting: isRemoving,
     openHref: href,
     canCopyLink: true,
-    now,
+    clock,
     people: members.map((member) => ({
       id: member.user_id,
       name: member.display_name.trim() || t("tasks.teammate"),
@@ -250,48 +247,22 @@ export function useTaskRowActions(task: Task) {
       },
       toggleDone: () => tick(task),
       toggleAssignee: (userId) =>
-        update.mutate(
+        sendEach(
+          update,
           { taskId: task.id, assignee_ids: toggleAssignee(onTask, userId) },
           { onError: () => toast.error(t("tasks.reassignFailed")) },
         ),
-      setDue: hasVisitAhead(task, now)
+      setDue: hasVisitAhead(task, clock)
         ? undefined
         : (due) =>
             reschedule.mutate({
               taskId: task.id,
               conversationId: taskThreadId(task),
-              ...dueRequest(due),
+              ...dueRequest(due, clock),
             }),
-      requestDelete: () => setConfirmDelete(true),
+      requestDelete: remove,
     },
   });
 
-  const dialogs = confirmDelete ? (
-    <ConfirmDialog
-      open
-      onOpenChange={setConfirmDelete}
-      title={t("tasks.deleteConfirmTitle")}
-      description={t("recordMenu.taskDeleteBody")}
-      confirmLabel={t("tasks.deleteTask")}
-      pending={del.isPending}
-      onConfirm={() =>
-        del.mutate(
-          { taskId: task.id },
-          {
-            onSuccess: (result) => {
-              setConfirmDelete(false);
-              if (result?.correction) showBookingCorrection(result.correction);
-              else toast.success(t("tasks.deleted"));
-            },
-            onError: () => {
-              setConfirmDelete(false);
-              toast.error(t("tasks.deleteFailed"));
-            },
-          },
-        )
-      }
-    />
-  ) : null;
-
-  return { actions, dialogs };
+  return { actions, dialogs: question };
 }

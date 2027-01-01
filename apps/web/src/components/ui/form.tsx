@@ -103,18 +103,20 @@ function FormLabel({
   )
 }
 
-function FormControl({ ...props }: ComponentProps<typeof Slot.Root>) {
+function FormControl({
+  hasDescription = true,
+  ...props
+}: ComponentProps<typeof Slot.Root> & { hasDescription?: boolean }) {
   const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
+  const describedBy = [hasDescription && formDescriptionId, error && formMessageId]
+    .filter(Boolean)
+    .join(" ")
 
   return (
     <Slot.Root
       data-slot="form-control"
       id={formItemId}
-      aria-describedby={
-        error
-          ? `${formDescriptionId} ${formMessageId}`
-          : formDescriptionId
-      }
+      aria-describedby={describedBy || undefined}
       aria-invalid={Boolean(error)}
       {...props}
     />

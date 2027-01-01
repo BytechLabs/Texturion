@@ -93,10 +93,21 @@ final class DashboardScreenshotTests: XCTestCase {
         )
     }
 
-    func testCallControlsInBothThemes() throws {
-        DesignFonts.register()
-        for variant in variants.prefix(2) {
-            _ = try render(variant, callControls: true)
+    func testACallThatIsGoingOn() async throws {
+        for (name, call) in [
+            ("in a call", PicturedCall.alone), ("in a call with one on hold", .withOneOnHold),
+            ("in a call muted", .muted), ("in a call on hold", .onHold),
+        ] {
+            try await keepPictures(name, height: 844) { _ in inCallFixture(call) }
+            // The bar above the tabs, when the screen is hidden.
+            try await keepPictures("bar \(name)", height: 120) { _ in
+                CallChip(manager: CallsManager.get(graph: AppGraph()), pictured: callsFixture(call)) {}
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(BrandColor.canvas)
+            }
+        }
+        try await keepPictures("in a call in French", width: 360, height: 800, locale: MessageLocale.frCA) { _ in
+            inCallFixture(.withOneOnHold)
         }
     }
 
@@ -114,11 +125,26 @@ final class DashboardScreenshotTests: XCTestCase {
         try await keepPictures("for you with panels kept open", height: 1900) { _ in
             fixture.page(day, layout: self.keptOpen("unassigned", "money_owed", "recent_calls", "response_time"))
         }
+        try await keepPictures("for you with its reports open", height: 1900) { _ in
+            fixture.page(day, layout: self.keptOpen("response_time", "satisfaction"))
+        }
         try await keepPictures("for you with its lines pressed", height: 1900) { _ in
             fixture.page(day).environment(\.openPanelLines, true)
         }
         try await keepPictures("for you being arranged", height: 844) { _ in
             ArrangeSheet(page: fixture.arrangement(self.keptOpen("money_owed")), failed: false)
+        }
+        let untold = """
+        {"not_told":[{"id":"s1","conversation_id":"c1","body":"Your visit has moved.","recipient":"Maria Alvarez",
+          "phone_e164":"+14155560111"}],
+         "waiting_on_you":[{"conversation_id":"c2","status":"open","last_message_at":"\(fixture.ago(90))",
+          "contact":{"id":"p2","name":"Leo Martin","phone_e164":"+14155560155"}}]}
+        """
+        for (name, locale, width) in [("", "en", CGFloat(390)), (" in French", MessageLocale.frCA, 320)] {
+            let content = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data(untold.utf8)))
+            try await keepPictures("for you with somebody not told\(name)", width: width, height: 500, locale: locale) { _ in
+                fixture.page(content, lines: false, locale: locale)
+            }
         }
         let nothing = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data("{}".utf8)))
         try await keepPictures("for you with nothing to do", height: 844) { _ in
@@ -133,8 +159,8 @@ final class DashboardScreenshotTests: XCTestCase {
         }
     }
 
-    private func render(_ variant: Variant, callControls: Bool = false) throws -> RenderResult {
-        let content = callControls ? AnyView(inCallControlsFixture()) : AnyView(try fullDay())
+    private func render(_ variant: Variant) throws -> RenderResult {
+        let content = AnyView(try fullDay())
         let root = AnyView(
             content
                 .appFont()
@@ -185,15 +211,6 @@ final class DashboardScreenshotTests: XCTestCase {
         }
 
         settle(window)
-        if callControls {
-            let image = capture(host.view, scale: window.screen.scale)
-            XCTAssertTrue(hasMoreThanOneColour(image))
-            let attachment = XCTAttachment(image: image)
-            attachment.name = "call-controls-\(variant.name).png"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            return RenderResult(contentHeight: host.view.bounds.height, pageCount: 1)
-        }
         let scrollView = try XCTUnwrap(
             descendants(of: UIScrollView.self, in: host.view)
                 .max(by: { $0.contentSize.height < $1.contentSize.height }),

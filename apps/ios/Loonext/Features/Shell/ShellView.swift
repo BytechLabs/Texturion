@@ -227,23 +227,9 @@ struct ShellView: View {
             }
         }
         .tint(BrandColor.olive)
-        .overlay(alignment: .bottom) {
-            if let notice = router.notice {
-                ToastView(notice: notice) { router.notice = nil }
-                    // Clear of the tab bar and its main button, or of a composer.
-                    .padding(.bottom, path.isEmpty ? 74 + MainAction.size + MainAction.bottom * 2 : 90)
-                    .task(id: notice.id) {
-                        do {
-                            try await Task.sleep(for: .seconds(notice.seconds))
-                        } catch {
-                            return
-                        }
-                        if router.notice?.id == notice.id {
-                            router.notice = nil
-                        }
-                    }
-            }
-        }
+        // Clear of the tab bar and its main button, or of a composer.
+        .appNotices(bottom: path.isEmpty ? 74 + MainAction.size + MainAction.bottom * 2 : 90)
+        .onChange(of: AskToText.shared.answers) { countsKey &+= 1 }
         .sheet(item: $activeSheet, onDismiss: refreshTwoFactorDeadline) { sheet in
             sheetContent(sheet)
         }
@@ -404,6 +390,9 @@ struct ShellView: View {
             }
         }
         .resyncOnForeground { countsKey &+= 1 }
+        .task(id: companyId) {
+            if AskToText.shared.question?.companyId != companyId { AskToText.shared.close() }
+        }
         .task(id: companyId) { await wireSessionDevice() }
         .task(id: companyId) { await warmDefaultReads() }
         // #289: one process-wide path observation, started once. NWPathMonitor
@@ -498,6 +487,7 @@ struct ShellView: View {
             guard microphoneAskDue else { return }
             _ = await CallsManager.get(graph: graph).requestMicPermission()
         }
+        .environment(\.workspaceZone, workspaceZone)
     }
 
     /// A call answered from the lock screen can't stop to ask for the
@@ -510,6 +500,10 @@ struct ShellView: View {
             && activeSheet == nil && path.isEmpty
             && canBeRung(role: role, me: hydratedMe, companyId: companyId)
             && CallsManager.get(graph: graph).canAskForMicrophone
+    }
+
+    private var workspaceZone: TimeZone {
+        workspaceCalendar(timeZoneId: hydratedMe.company?.timezone).timeZone
     }
 
     /// #286: finished, or skipped — the same call either way, because a skip
@@ -1172,7 +1166,7 @@ struct ShellView: View {
         // resurrect a just-cleared dot (#201).
         if let badges { notifReadState.offerServerCount(badges.count) }
         counts.apply(
-            forYou: forYou.map { $0.needsYou(now: Date()).count },
+            forYou: forYou.map { $0.needsYou(TaskClock(in: workspaceZone)).count },
             unread: badges?.unread_conversations,
             openTasks: openTasks
         )

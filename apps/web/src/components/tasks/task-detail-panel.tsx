@@ -1,15 +1,14 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { roleHasCapability } from "@loonext/shared";
-import { Bell, BellOff, BellPlus, CalendarClock, Loader2, MoreHorizontal } from "lucide-react";
-import Link from "next/link";
+import { roleHasCapability, taskNumberLabel } from "@loonext/shared";
+import { Bell, BellOff, BellPlus, CalendarDays, ChevronRight, History, MoreHorizontal, Repeat } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { TaskAttachments } from "@/components/attachments/task-attachments";
-import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { LoadError } from "@/components/ui/load-error";
 import { RecordHeader } from "@/components/ui/record-header";
@@ -21,12 +20,12 @@ import type { MessageKey, Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useMe } from "@/lib/api/me";
 import { useRecordActivity } from "@/lib/api/record-activity";
+import { sendEach } from "@/lib/api/send-each";
 import { useTaskActivity } from "@/lib/api/task-activity";
 import { useTaskLinks } from "@/lib/api/task-links";
 import {
   findCachedTaskRow,
   useAddTaskLabel,
-  useDeleteTask,
   useLabelJobPhotos,
   useRemoveTaskLabel,
   useTask,
@@ -34,7 +33,7 @@ import {
   useUpdateTask,
 } from "@/lib/api/tasks";
 import type { UpdateTaskInput } from "@/lib/api/tasks";
-import { useMembers } from "@/lib/api/team";
+import { useHasTeammates, useMembers } from "@/lib/api/team";
 import type { Contact, Task, TaskDetail, TaskRelation } from "@/lib/api/types";
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 import { useDocumentTitle } from "@/lib/push/document-title";
@@ -43,30 +42,39 @@ import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { threadHref } from "@/lib/inbox/thread-href";
 import { cn } from "@/lib/utils";
 
+import { BookTaskDialog, visitStart } from "./book-task-dialog";
+import type { VisitStart } from "./book-task-dialog";
+import { dayInZone } from "./day-keys";
 import { FieldLink, FieldRow, FieldText } from "./field-row";
 import { findConversation } from "./find-conversation";
 import { ReferenceChips } from "./reference-text";
 import { ShareJobPhotos } from "./share-job-photos";
 import { buildTaskActions } from "./task-actions";
 import { ADDRESS_SOURCES, readAddress, taskAddressLine } from "./task-address";
-import { alertSign, taskAssigneeIds } from "./task-assignees";
-import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskNumber, TaskSign } from "./task-atoms";
+import { alertSign, sameCrew, taskAssigneeIds } from "./task-assignees";
+import { TaskCalendarHold, TaskConfirmation, TaskDoneCheckbox, TaskSign } from "./task-atoms";
 import { TaskChecklist } from "./task-checklist";
+import { useTaskClock } from "./task-clock";
+import type { TaskClock } from "./task-clock";
 import { TaskCommentComposer, TaskNoteComposer } from "./task-composer";
-import { showBookingCorrection } from "./task-correction-toast";
-import { taskDeleteContent, taskDeleteSummary } from "./task-delete";
+import { askToText } from "./ask-to-text";
 import { dueRequest, dueText, taskDue } from "./task-due";
 import { TaskFields } from "./task-fields";
 import { isOverdue, taskCallerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
 import { TaskNotes } from "./task-notes";
-import { draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
+import { OnMyWayButton, OnMyWayLine, whoIsComing } from "./task-on-my-way";
+import { againRequest, draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
-import { formatWhen, hasVisitAhead, taskGroup, taskWhen } from "./task-when";
+import { TaskVisits } from "./task-visits";
+import { doneWhen, formatWhen, taskGroup, taskWhen } from "./task-when";
+import { useRemoveTask } from "./use-remove-task";
 import { useSetTaskReminders, useTaskFollow } from "./use-task-mutations";
+import { useVisitCrews } from "./use-visit-crews";
+import { visitsAhead } from "./visits-ahead";
 
 const TITLE_MAX_LENGTH = 500;
 
@@ -171,7 +179,7 @@ function TaskDetailLoaded({
   const me = useMe();
   const members = useMembers();
   const companyId = useCompanyId();
-  const { role } = useActiveCompany();
+  const { role, userId } = useActiveCompany();
   const conversationId = taskThreadId(task);
 
   // #107: the task came from a number this viewer can't see. The server leaves
@@ -182,7 +190,6 @@ function TaskDetailLoaded({
 
   const update = useUpdateTask();
   const confirmation = useTaskConfirmation();
-  const del = useDeleteTask(conversationId);
   const follow = useTaskFollow(task.id);
   const addLabel = useAddTaskLabel();
   const labelPhotos = useLabelJobPhotos(task.id);
@@ -201,9 +208,10 @@ function TaskDetailLoaded({
 
   const save = (changes: UpdateTaskInput, failure: MessageKey = "tasks.updateFailed") =>
     scoped((scope) =>
-      update.mutate(
+      sendEach(
+        update,
         { taskId: task.id, ...changes, ...(scope ? { scope } : {}) },
-        { onError: failed(failure), onSuccess: (row) => showBookingCorrection(row.correction) },
+        { onError: failed(failure), onSuccess: ({ id, offers }) => askToText({ tasks: [id], offers, t }) },
       ),
     );
 
@@ -219,12 +227,24 @@ function TaskDetailLoaded({
   const removeCustomer = () => {
     const was = { contact_id: task.contact?.id, conversation_id: task.conversation_id };
     const onError = failed("tasks.updateFailed");
-    update.mutate({ taskId: task.id, contact_id: null, conversation_id: null }, {
+    sendEach(update, { taskId: task.id, contact_id: null, conversation_id: null }, {
       onError,
       onSuccess: () => undoableToast({
         message: t("tasks.customerRemoved"),
         undoLabel: t("thread.undo"),
-        onUndo: () => update.mutate({ taskId: task.id, ...was }, { onError }),
+        onUndo: () => sendEach(update, { taskId: task.id, ...was }, { onError }),
+      }),
+    });
+  };
+
+  const doAgain = (months: number) => {
+    const onError = failed("tasks.againFailed");
+    sendEach(update, { taskId: task.id, repeat: againRequest(months) }, {
+      onError,
+      onSuccess: () => undoableToast({
+        message: t("tasks.againSet"),
+        undoLabel: t("thread.undo"),
+        onUndo: () => sendEach(update, { taskId: task.id, repeat: null }, { onError }),
       }),
     });
   };
@@ -238,33 +258,12 @@ function TaskDetailLoaded({
       ),
     [members.data],
   );
+  const hasTeammates = useHasTeammates();
+  const doneBy = hasTeammates && task.done ? task.done_by_user_id : null;
+  const finisher = doneBy && (doneBy === userId ? t("thread.you") : names.get(doneBy));
 
-  // #89: a task with notes or files asks before it is deleted; a plain one goes at once.
   const canDelete = useCanDeleteRecords();
-  const comments = useTaskActivity(task.id).items.filter((item) => item.kind === "comment").length;
-  const deleteContent = taskDeleteContent(task, comments);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteScope, setDeleteScope] = useState<TaskScope | undefined>();
-  const [askDeleteScope, setAskDeleteScope] = useState(false);
-
-  const runDelete = (scope?: TaskScope) => {
-    del.mutate({ taskId: task.id, scope }, {
-      onSuccess: (result) => {
-        if (result?.correction) showBookingCorrection(result.correction);
-        else toast.success(t("tasks.deleted"));
-        onClose?.();
-      },
-      onError: () => {
-        setConfirmDelete(false);
-        toast.error(t("tasks.deleteFailed"));
-      },
-    });
-  };
-  const confirmThenDelete = (scope?: TaskScope) => {
-    setDeleteScope(scope);
-    if (deleteContent.hasContent) setConfirmDelete(true);
-    else runDelete(scope);
-  };
+  const { remove, isRemoving, question } = useRemoveTask(task, onClose);
 
   /** The first line is being written. */
   const [startsChecklist, setStartsChecklist] = useState(false);
@@ -277,10 +276,17 @@ function TaskDetailLoaded({
   const alerts = noAccess ? null : alertSign(task, me.data?.user_id);
 
   const taskFileIds = useMemo(() => task.attachments.map((file) => file.id), [task.attachments]);
-  const due = taskDue(task);
-  const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, new Date()) : null;
-  /** It was visited, and is still not done. */
-  const isVisitOver = booked !== null && !task.done && !hasVisitAhead(task, new Date());
+  const clock = useTaskClock();
+  const due = taskDue(task, clock);
+  const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
+  const canBook = !noAccess && roleHasCapability(role, "conversations.note");
+  const next = task.done && task.next_task ? taskWhen(task.next_task, clock) : null;
+  const last = !task.done && task.last_task ? taskWhen({ due_on: dayInZone(new Date(task.last_task.done_at), clock.timeZone) }, clock) : null;
+  const visits = visitsAhead(task, clock);
+  const lastVisit = visits.at(-1);
+  const crews = useVisitCrews(task, visits);
+  /** Set while its visit is being booked, or changed. */
+  const [booking, setBooking] = useState<{ visit?: VisitStart; after?: VisitStart } | null>(null);
   const marks = (
     <span className="flex items-center gap-1.5">
       <TaskCalendarHold task={task} />
@@ -294,23 +300,20 @@ function TaskDetailLoaded({
     task,
     hasAccess: !noAccess,
     canDelete,
-    deleting: del.isPending,
+    deleting: isRemoving,
     canCopyLink: false,
-    now: new Date(),
+    clock,
     run: {
       open: () => {},
       copyLink: () => {},
-      requestDelete: () => {
-        if (needsScopeChoice(task.repeat)) setAskDeleteScope(true);
-        else confirmThenDelete();
-      },
+      requestDelete: remove,
     },
     confirmed: canConfirm
       ? {
           on: Boolean(task.confirmed_at),
           disabled: confirmation.isPending,
           toggle: () =>
-            confirmation.mutate({ taskId: task.id, confirmed: !task.confirmed_at }, { onError: failed("tasks.updateFailed") }),
+            sendEach(confirmation, { taskId: task.id, confirmed: !task.confirmed_at }, { onError: failed("tasks.updateFailed") }),
         }
       : undefined,
     following: noAccess
@@ -353,25 +356,22 @@ function TaskDetailLoaded({
               }}
               maxLength={TITLE_MAX_LENGTH}
               aria-label={t("tasks.titleAria")}
-              className={cn(
-                "min-h-8 py-0.5 text-lg font-semibold leading-snug md:text-lg",
-                task.done && "text-app-muted line-through",
-              )}
+              className="min-h-8 py-0.5 text-lg font-semibold leading-snug md:text-lg"
             />
-            <p className="ml-2 space-x-2">
-              <TaskNumber task={task} />
-              {alerts !== null && (
+            {alerts !== null && (
+              <p className="ml-2">
                 <TaskSign icon={alerts === "following" ? BellPlus : BellOff}>
                   {t(alerts === "following" ? "tasks.following" : "thread.mutedBadge")}
                 </TaskSign>
-              )}
-            </p>
+              </p>
+            )}
           </>
         }
         trailing={
           <RecordOverflowMenu
             actions={actions}
             label={t("tasks.actionsAria")}
+            before={task.number !== undefined && <DropdownMenuLabel>{taskNumberLabel(task.number)}</DropdownMenuLabel>}
             onCloseAutoFocus={(event) => {
               if (!nextLink.current) return;
               event.preventDefault();
@@ -392,40 +392,34 @@ function TaskDetailLoaded({
       />
 
       <TaskLinkPicker taskId={task.id} relation={linking} onClose={() => setLinking(null)} />
+      {booking && <BookTaskDialog taskId={task.id} title={task.title} {...booking} isOnItsPage onClose={() => setBooking(null)} />}
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pb-5">
         <div className="space-y-2">
           {noAccess && <p className="text-sm text-app-muted">{t("tasks.noAccessNotice")}</p>}
           <TaskFields
             key={undone}
+            finished={task.done && <DoneLine task={task} by={finisher} clock={clock} />}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
-            bookHref={noAccess || booked || task.done ? undefined : `/tasks/planner?book=${task.id}`}
+            onBook={canBook && !task.done && (!booked || lastVisit) ? () => setBooking({ after: lastVisit && visitStart(lastVisit, clock) }) : undefined}
             booking={!noAccess && booked && (
-              <FieldRow
-                icon={CalendarClock}
-                late={isVisitOver}
-                action={isVisitOver ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/tasks/planner?book=${task.id}`}>{t("tasks.bookAgain")}</Link>
-                  </Button>
-                ) : marks}
-              >
-                <FieldLink href={`/tasks/planner?day=${booked.day}`}>
-                  {t(isVisitOver ? "thread.leadWasBooked" : "tasks.bookedWhen", { when: formatWhen(booked, new Date(), t) })}
-                </FieldLink>
-              </FieldRow>
+              <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canBook ? (visit) => setBooking({ visit }) : undefined} />
             )}
             bookedDay={booked?.day}
             dueMarks={!booked && marks}
             due={due}
-            overdue={isOverdue(task)}
-            onDue={(next) => save(dueRequest(next), "tasks.dueChangeFailed")}
+            overdue={isOverdue(task, clock)}
+            onDue={(day) => save(dueRequest(day, clock), "tasks.dueChangeFailed")}
             assigneeIds={taskAssigneeIds(task)}
+            peopleAreNamed={crews.coverAll || Boolean(finisher && doneBy && sameCrew(taskAssigneeIds(task), [doneBy]))}
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
             onCustomer={noAccess || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
+            onMyWay={task.on_my_way && <OnMyWayButton taskId={task.id} offer={task.on_my_way} />}
+            told={task.on_my_way && <OnMyWayLine said={task.on_my_way} clock={clock} />}
             threadLink={theirTexts && !noAccess ? threadHref(theirTexts, { taskId: task.id }) : undefined}
-            reminder={<CustomerReminder task={task} conversationId={conversationId} />}
+            // They have just heard that somebody is coming.
+            reminder={!whoIsComing(task.on_my_way, clock) && <CustomerReminder task={task} conversationId={conversationId} />}
             address={taskAddressLine(task)}
             onAddress={(line) => {
               const address = readAddress(line);
@@ -438,24 +432,28 @@ function TaskDetailLoaded({
             priority={task.priority}
             onPriority={(priority) => save({ priority })}
             labels={(task.labels ?? []).map((label) => ({ key: label.id, name: label.name }))}
-            onAddLabel={(tag) => scoped((scope) => addLabel.mutate({ taskId: task.id, tag_id: tag.id, scope }, { onError: failed("tasks.labelAddFailed") }))}
-            onNewLabel={(name) => scoped((scope) => addLabel.mutate({ taskId: task.id, name, scope }, { onError: failed("tasks.labelAddFailed") }))}
-            onRemoveLabel={(tagId) => scoped((scope) => removeLabel.mutate({ taskId: task.id, tagId, scope }, { onError: failed("tasks.labelRemoveFailed") }))}
+            onAddLabel={(tag) => scoped((scope) => sendEach(addLabel, { taskId: task.id, tag_id: tag.id, scope }, { onError: failed("tasks.labelAddFailed") }))}
+            onNewLabel={(name) => scoped((scope) => sendEach(addLabel, { taskId: task.id, name, scope }, { onError: failed("tasks.labelAddFailed") }))}
+            onRemoveLabel={(tagId) => scoped((scope) => sendEach(removeLabel, { taskId: task.id, tagId, scope }, { onError: failed("tasks.labelRemoveFailed") }))}
             repeat={task.repeat && !task.repeat.stopped ? draftFromRepeat(task.repeat) : null}
             repeatSaved
             // A repeat always reaches this task and the ones after it, so it never asks which.
             onRepeat={(repeat, firstDue) => {
               const from = firstDue ?? due;
-              update.mutate(
+              sendEach(
+                update,
                 {
                   taskId: task.id,
-                  ...(firstDue && dueRequest(firstDue)),
+                  ...(firstDue && dueRequest(firstDue, clock)),
                   repeat: repeat && draftToRequest(repeat, from && dueText(from)),
                 },
                 { onError: failed("tasks.repeatSaveFailed") },
               );
             }}
             textingCustomer={task.conversation_id ? { name: task.contact?.name } : undefined}
+            onAgain={canBook ? doAgain : undefined}
+            nextOne={next && <OtherOne icon={Repeat} task={task.next_task}>{t("tasks.nextOne", { when: formatWhen(next, clock, t) })}</OtherOne>}
+            lastOne={last && <OtherOne icon={History} task={task.last_task}>{t("tasks.lastDone", { when: formatWhen(last, clock, t) })}</OtherOne>}
           />
           {!noAccess && <ReferenceChips text={task.description} className="pl-10" />}
         </div>
@@ -481,7 +479,7 @@ function TaskDetailLoaded({
                   items={task.attachments}
                   names={names}
                   onLabel={roleHasCapability(role, "conversations.note")
-                    ? (noteId, phase, was) => labelPhotos.mutate({ noteId, phase, was }, { onError: failed("tasks.photosLabelFailed") })
+                    ? (noteId, phase, was) => sendEach(labelPhotos, { noteId, phase, was }, { onError: failed("tasks.photosLabelFailed") })
                     : undefined}
                 />
                 {task.allowed_actions?.includes("share_photos") && (
@@ -510,28 +508,34 @@ function TaskDetailLoaded({
           setUndone((count) => count + 1);
         }}
       />
-      <ScopeDialog
-        open={askDeleteScope}
-        mode="delete"
-        onChoose={(scope) => {
-          setAskDeleteScope(false);
-          confirmThenDelete(scope);
-        }}
-        onCancel={() => setAskDeleteScope(false)}
-      />
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title={t("tasks.deleteConfirmTitle")}
-        description={t("tasks.deleteConfirmBody", {
-          summary: taskDeleteSummary(deleteContent.notes, deleteContent.attachments, t),
-        })}
-        confirmLabel={t("tasks.deleteTask")}
-        pendingLabel={<Loader2 className="size-4 animate-spin" aria-hidden />}
-        pending={del.isPending}
-        onConfirm={() => runDelete(deleteScope)}
-      />
+      {question}
     </div>
+  );
+}
+
+/** "Done Dec 24, 1:10 PM by Sam Rivera". Working alone, there is no need to say who. */
+function DoneLine({ task, by: name, clock }: { task: Task; by?: string | null; clock: TaskClock }) {
+  const t = useT();
+  const done = doneWhen(task, clock);
+  if (!done) return null;
+  const when = formatWhen(done, clock, t);
+  return (
+    <FieldRow icon={CalendarDays}>
+      <p className="px-2 py-2 text-base md:text-sm">{name ? t("tasks.doneWhenBy", { when, name }) : t("tasks.doneWhen", { when })}</p>
+    </FieldRow>
+  );
+}
+
+/** The same work at another time, which is a task of its own. */
+function OtherOne({ icon, task, children }: { icon: LucideIcon; task: { id: string } | null | undefined; children: string }) {
+  if (!task) return null;
+  return (
+    <FieldRow icon={icon}>
+      <FieldLink href={`/tasks?task=${task.id}`}>
+        <span className="min-w-0 flex-1">{children}</span>
+        <ChevronRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
+      </FieldLink>
+    </FieldRow>
   );
 }
 
@@ -553,8 +557,8 @@ function CustomerReminder({ task, conversationId }: { task: TaskDetail; conversa
   const t = useT();
   const setReminders = useSetTaskReminders();
   const state = task.reminders?.state;
-  const now = new Date();
-  const group = taskGroup(task, taskWhen(task, now), now);
+  const clock = useTaskClock();
+  const group = taskGroup(task, taskWhen(task, clock), clock);
   const canRemind = task.viewer_level !== "none" && !task.done && !task.calendar_hold && task.conversation_id !== null &&
     group !== "noDate" && group !== "overdue" && state !== "no_customer_thread" && state !== "none_configured";
   if (!canRemind) return null;
@@ -616,17 +620,14 @@ function TaskDetailPlaceholder({ row }: { row: Task }) {
         className="pb-2 pl-5 pr-12 pt-2"
         leading={<Skeleton className="mt-1.5 size-5 shrink-0 rounded-full" />}
         title={
-          <>
-            <p
-              className={cn(
-                "min-h-8 w-full break-words px-2 py-0.5 text-lg font-semibold leading-snug text-app-ink",
-                row.done && "text-app-muted line-through",
-              )}
-            >
-              {row.title}
-            </p>
-            <TaskNumber task={row} className="ml-2 block" />
-          </>
+          <p
+            className={cn(
+              "min-h-8 w-full break-words px-2 py-0.5 text-lg font-semibold leading-snug text-app-ink",
+              row.done && "text-app-muted line-through",
+            )}
+          >
+            {row.title}
+          </p>
         }
       />
       <div className="px-5" aria-hidden>

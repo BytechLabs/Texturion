@@ -280,7 +280,7 @@ describe("calendar sync worker", () => {
     }));
     const payload = vi.mocked(deliverPush).mock.calls[0][2].web;
     expect(payload("fr-CA")).toMatchObject({
-      title: "Décision d'horaire requise",
+      title: "Modifié dans votre calendrier",
       url: `${APP_ORIGIN}/for-you#schedule-decisions`,
     });
   });
@@ -296,8 +296,8 @@ describe("calendar sync worker", () => {
       "fr-CA",
       "https://app.example",
     );
-    expect(english.body).toMatch(/disconnected.*could not confirm removal/i);
-    expect(french.body).toMatch(/déconnecté.*pas pu confirmer/i);
+    expect(english.body).toMatch(/disconnected.*couldn't check/i);
+    expect(french.body).toMatch(/déconnecté.*pas pu vérifier/i);
     expect(english.url).toBe("https://app.example/settings/account");
     expect(JSON.stringify([english, french])).not.toMatch(
       /task|customer|address|provider_event/i,

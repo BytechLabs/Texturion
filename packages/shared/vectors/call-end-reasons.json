@@ -41,7 +41,7 @@
   },
   {
     "reason": "intent_expired",
-    "words": "The transfer timed out"
+    "words": "The transfer took too long"
   },
   {
     "reason": "voicemail_failed",

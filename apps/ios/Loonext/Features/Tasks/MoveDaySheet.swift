@@ -14,14 +14,13 @@ struct MoveDaySheet: View {
     /// The people with a visit that day.
     private let onIt: [PlannerPerson]
     private let isOnePerson: Bool
-    /// Whose visits, when it was opened from their name.
-    private let startedWith: String?
+    /// Whose visits, when it was opened from their row. They all have the same ones.
+    private let people: [String]
     @State private var ask: DayMoveAsk
     @State private var answered: DayMoveAsk?
     @State private var move: DayMove?
     @State private var failure: String?
     @State private var attempt = 0
-    @State private var textsCustomers = true
     @State private var more: [PlannerWeek] = []
 
     @Environment(\.appLocale) private var appLocale
@@ -30,7 +29,7 @@ struct MoveDaySheet: View {
     init(
         week: PlannerWeek,
         date: String,
-        startWith personId: String? = nil,
+        people: [String] = [],
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         loadMove: @escaping @MainActor (DayMoveAsk) async throws -> DayMove,
         onMove: @escaping @MainActor (BookingChange, String) -> Void
@@ -41,13 +40,14 @@ struct MoveDaySheet: View {
         self.loadMove = loadMove
         self.onMove = onMove
         let bookings = week.movable(on: date)
-        let onIt = week.people.filter { person in bookings.contains { $0.assignee_id == person.id } }
-        let isOnePerson = onIt.count == 1 && bookings.allSatisfy { $0.assignee_id != nil }
+        let asked = people.isEmpty ? week.people : week.people.filter { people.contains($0.id) }
+        let onIt = asked.filter { person in bookings.contains { $0.assignee_id == person.id } }
+        let isOnePerson = onIt.count == 1 && (!people.isEmpty || bookings.allSatisfy { $0.assignee_id != nil })
         self.bookings = bookings
         self.onIt = onIt
         self.isOnePerson = isOnePerson
-        startedWith = personId
-        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : personId))
+        self.people = people
+        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : nil))
     }
 
     private var going: String? { ask.giveTo ?? ask.person }
@@ -60,11 +60,7 @@ struct MoveDaySheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if startedWith != nil {
-                        Text(shortDay(date).capitalizedFirst)
-                            .font(.golos(16, weight: .semibold))
-                            .foregroundStyle(BrandColor.ink)
-                    }
+                    if !people.isEmpty { whoseAndWhen }
                     whoSection
                     BookingDays(
                         opened: opened,
@@ -72,14 +68,8 @@ struct MoveDaySheet: View {
                         loadWeek: loadWeek,
                         people: going.map { [$0] } ?? onIt.map(\.id),
                         dates: (ask.to ?? move?.to).map { [$0] } ?? [],
-                        isOpen: { $0 >= opened.today && ($0 != date || ask.giveTo != nil) }
+                        isOpen: canGoOn
                     ) { ask.to = $0 }
-                    if let move, !move.texts.isEmpty {
-                        Toggle(text("contactsTasks.planTextCustomers"), isOn: $textsCustomers)
-                            .font(.golos(15))
-                            .foregroundStyle(BrandColor.ink)
-                            .frame(minHeight: 44)
-                    }
                     visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -102,13 +92,32 @@ struct MoveDaySheet: View {
         .presentationDetents([.large])
     }
 
+    /// One without room for any of the visits can't be pressed.
+    private func canGoOn(_ day: String) -> Bool {
+        if day < opened.today || (day == date && ask.giveTo == nil) { return false }
+        return !(move?.full ?? []).contains(day)
+    }
+
+    private var whoseAndWhen: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(shortDay(date).capitalizedFirst)
+                .font(.golos(16, weight: .semibold))
+            if !isOnePerson {
+                Text(PlannerRow(people: onIt).names(locale: appLocale))
+                    .font(.golos(15))
+            }
+        }
+        .foregroundStyle(BrandColor.ink)
+    }
+
     private var saveTitle: String {
         ask.giveTo.map { text("contactsTasks.planGiveTo", ["name": name($0)]) } ?? text("contactsTasks.planMove")
     }
 
     private var title: String {
-        if let startedWith { return text("contactsTasks.planMoveVisitsTitle", ["name": name(startedWith)]) }
-        return text("contactsTasks.planMoveDayTitle", ["day": shortDay(date)])
+        if people.isEmpty { return text("contactsTasks.planMoveDayTitle", ["day": shortDay(date)]) }
+        if !isOnePerson { return text("contactsTasks.planMoveVisits") }
+        return text("contactsTasks.planMoveVisitsTitle", ["name": name(people[0])])
     }
 
     private func shortDay(_ day: String) -> String {
@@ -127,7 +136,7 @@ struct MoveDaySheet: View {
 
     @ViewBuilder
     private var whoSection: some View {
-        let showsWhose = startedWith == nil && !isOnePerson && !onIt.isEmpty
+        let showsWhose = people.isEmpty && !isOnePerson && !onIt.isEmpty
         let mover = opened.people.count > 1 ? ask.person : nil
         if showsWhose || mover != nil {
             HStack(alignment: .top, spacing: 12) {
@@ -209,8 +218,10 @@ struct MoveDaySheet: View {
     private func dayVisits(_ day: String, in move: DayMove) -> some View {
         let visits = lookFirst(move.visits.filter { $0.date == day })
         return VStack(alignment: .leading, spacing: 8) {
-            // One day is the one chosen above.
-            if days(of: move).count > 1 { PlannerSheetHeading(title: shortDay(day).capitalizedFirst) }
+            // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
+            if days(of: move) != [move.to] || !opened.days.contains(day) {
+                PlannerSheetHeading(title: shortDay(day).capitalizedFirst)
+            }
             ForEach(Array(visits.enumerated()), id: \.offset) { _, visit in card(visit) }
         }
     }
@@ -228,8 +239,9 @@ struct MoveDaySheet: View {
         let time = TimestampFormat.clockRange(
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
-        // Nobody is named on a visit when the one person chosen above goes to it.
-        let isPlain = opened.people.count == 1 || visit.assignee_ids.allSatisfy { $0 == going }
+        // Nobody is named on a visit when only those chosen above go to it.
+        let chosen = going.map { [$0] } ?? people
+        let isPlain = opened.people.count == 1 || visit.assignee_ids.allSatisfy(chosen.contains)
         let who = isPlain ? [] : visit.assignee_ids.map(name)
         return VStack(alignment: .leading, spacing: 2) {
             Text(visit.title)
@@ -269,9 +281,12 @@ struct MoveDaySheet: View {
 
     private func load() async {
         let asked = ask
+        // Everybody in a row has the same visits, so asking for one of them answers for all.
+        var question = asked
+        question.person = asked.person ?? people.first
         failure = nil
         do {
-            let fresh = try await loadMove(asked)
+            let fresh = try await loadMove(question)
             guard !Task.isCancelled else { return }
             move = fresh
             answered = asked
@@ -283,7 +298,7 @@ struct MoveDaySheet: View {
 
     private func save() {
         guard let move, ready else { return }
-        onMove(move.change(textsCustomers: textsCustomers), message(move))
+        onMove(move.change, message(move))
     }
 
     private func message(_ move: DayMove) -> String {

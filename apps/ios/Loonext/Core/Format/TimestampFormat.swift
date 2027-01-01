@@ -107,15 +107,20 @@ enum TimestampFormat {
             ?? identifier
     }
 
-    /// "Pacific Time (Los Angeles)" for "America/Los_Angeles".
-    static func timezoneLabel(_ identifier: String, locale: String? = nil) -> String {
+    /// "Pacific Time" for "America/Los_Angeles", to start a line with.
+    static func timezoneTitle(_ identifier: String, locale: String? = nil) -> String {
         // iOS can add its own bracket: "Central Time (Canada)" for Winnipeg.
         let name = timezoneName(identifier, locale: locale)
             .replacingOccurrences(of: #" \(.*\)$"#, with: "", options: .regularExpression)
+        // French writes these names in lower case.
+        return "\(name.prefix(1).uppercased())\(name.dropFirst())"
+    }
+
+    /// "Pacific Time (Los Angeles)" for "America/Los_Angeles".
+    static func timezoneLabel(_ identifier: String, locale: String? = nil) -> String {
         let city = (identifier.split(separator: "/").last.map(String.init) ?? identifier)
             .replacingOccurrences(of: "_", with: " ")
-        // French writes these names in lower case, and here each one starts a line.
-        return "\(name.prefix(1).uppercased())\(name.dropFirst()) (\(city))"
+        return "\(timezoneTitle(identifier, locale: locale)) (\(city))"
     }
 
     /// "December 2026", or "décembre 2026".
@@ -262,7 +267,9 @@ enum TimestampFormat {
         case .now:
             return isExact ? time : AppStrings.translate(words, "time.now")
         case .minutesAgo:
-            return isExact ? time : "\(shape.minutes)m"
+            return isExact
+                ? time
+                : AppStrings.translate(words, "time.minutesAgo", ["count": String(shape.minutes)])
         case .today:
             return time
         case .yesterday:
@@ -299,6 +306,11 @@ enum TimestampFormat {
         return draw(date, locale, timeZone, english: "MMM d, yyyy", french: "d MMM yyyy")
     }
 
+    /// "EST", or "HNE" in French.
+    static func zoneSign(_ date: Date, locale: String? = nil, timeZone: TimeZone) -> String {
+        draw(date, locale, timeZone, english: "zzz", french: "zzz")
+    }
+
     /// "Tue, Nov 10, 2026, 3:42 PM EST": weekday, date, time and zone.
     static func exact(
         _ iso: String?, locale: String? = nil, timeZone: TimeZone = .current
@@ -306,7 +318,7 @@ enum TimestampFormat {
         guard let date = parseWireTimestamp(iso) else { return "" }
         let date1 = draw(
             date, locale, timeZone, english: "EEE, MMM d, yyyy", french: "EEE d MMM yyyy")
-        let zone = draw(date, locale, timeZone, english: "zzz", french: "zzz")
+        let zone = zoneSign(date, locale: locale, timeZone: timeZone)
         return "\(date1), \(clock(date, locale: locale, timeZone: timeZone)) \(zone)"
     }
 

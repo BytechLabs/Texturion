@@ -31,6 +31,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.features.thread.joinNames
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.LoadError
@@ -38,6 +39,7 @@ import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.wrappedGap
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
@@ -59,7 +61,6 @@ internal fun FillWeekSheet(
     var filled by remember { mutableStateOf<FilledWeek?>(null) }
     var answered by remember { mutableStateOf<List<String>?>(null) }
     var skipped by remember { mutableStateOf(emptySet<String>()) }
-    var textCustomers by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(people, attempt) {
@@ -88,13 +89,18 @@ internal fun FillWeekSheet(
         t("contactsTasks.planBookAllTitle"),
         onDismiss,
         footer = {
-            if (!booked?.texts.isNullOrEmpty()) {
-                SwitchRow(t("contactsTasks.planTextBooked"), textCustomers) { textCustomers = it }
-            }
             Button(
                 onClick = {
                     booked?.let {
-                        onBook(it.change(textCustomers), counted("contactsTasks.planBookedAllOne", "contactsTasks.planBookedAllMany", count))
+                        val later = it.later(week)
+                        val saved = when (later) {
+                            0 -> counted("contactsTasks.planBookedAllOne", "contactsTasks.planBookedAllMany", count)
+                            count -> counted("contactsTasks.planBookedLaterOne", "contactsTasks.planBookedLaterMany", count)
+                            else -> AppStrings.translate(
+                                locale, "contactsTasks.planBookedSomeLater", mapOf("count" to "$count", "later" to "$later"),
+                            )
+                        }
+                        onBook(it.change(), saved)
                     }
                 },
                 enabled = count > 0 && error == null && answered == people && !busy,
@@ -102,11 +108,30 @@ internal fun FillWeekSheet(
             ) { Text(counted("contactsTasks.planBookAllOne", "contactsTasks.planBookAllMany", count)) }
         },
     ) {
+        val (again, once) = shown?.visits.orEmpty().partition { it.carried }
+        val choose = { task: String, isBooked: Boolean -> skipped = if (isBooked) skipped - task else skipped + task }
+        fun said(visit: FilledVisit) = listOfNotNull(
+            TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale),
+            joinNames(visit.assignee_ids.map(::nameOf), locale).takeIf { week.people.size > 1 },
+        ).joinToString(", ")
+        if (again.isNotEmpty() && error == null) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SheetHeading(t("contactsTasks.planSameAgain", "days" to daysOf(again, locale)))
+                for ((task, visits) in again.groupBy { it.task_id }) {
+                    val lines = visits.groupBy { Triple(it.start, it.end, it.assignee_ids) }.values
+                        .map { alike -> "${weekdays(alike, locale)}, ${said(alike.first())}" }
+                    VisitToBook(visits.first().title, lines, isBooked = task !in skipped) { choose(task, it) }
+                }
+            }
+        }
         val chosen = people ?: shown?.people
         if (shown?.people != null && chosen != null && week.people.size > 1) {
             Column {
                 FieldLabel(t("contactsTasks.planBookAllPeople"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(wrappedGap()),
+                ) {
                     for (person in week.people) {
                         val isOn = person.id in chosen
                         ChoiceChip(label = nameOf(person.id), chosen = isOn, onClick = {
@@ -122,15 +147,21 @@ internal fun FillWeekSheet(
             error != null -> LoadError(error, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
             shown == null -> SkeletonList(rows = week.toBook().size.coerceAtMost(6))
             else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                for ((date, visits) in shown.visits.groupBy { it.date }) {
+                val (later, soon) = once.partition { it.date > week.lastDayShown }
+                for ((date, visits) in soon.groupBy { it.date }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(date), false, locale).replaceFirstChar(Char::titlecase))
                         for (visit in visits) {
-                            VisitToBook(
-                                visit,
-                                names = visit.assignee_ids.map(::nameOf).takeIf { week.people.size > 1 }.orEmpty(),
-                                isBooked = visit.task_id !in skipped,
-                            ) { skipped = if (it) skipped - visit.task_id else skipped + visit.task_id }
+                            VisitToBook(visit.title, listOf(said(visit)), isBooked = visit.task_id !in skipped) { choose(visit.task_id, it) }
+                        }
+                    }
+                }
+                if (later.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SheetHeading(t("contactsTasks.planWeekAfter", "days" to daysOf(later, locale)))
+                        for (visit in later) {
+                            val line = "${weekdays(listOf(visit), locale)}, ${said(visit)}"
+                            VisitToBook(visit.title, listOf(line), isBooked = visit.task_id !in skipped) { choose(visit.task_id, it) }
                         }
                     }
                 }
@@ -147,10 +178,22 @@ internal fun FillWeekSheet(
     }
 }
 
+/** "Mon – Wed and Fri". */
+private fun weekdays(visits: List<FilledVisit>, locale: String): String {
+    val runs = dayRuns(visits.map { LocalDate.parse(it.date) }).map { run ->
+        listOf(run.start, run.endInclusive).distinct().joinToString(" – ") { TimestampFormat.shortWeekday(it, locale) }
+    }
+    return joinNames(runs, locale).orEmpty().replaceFirstChar(Char::titlecase)
+}
+
+/** "Jan 4 – 8", or "Jan 4" for one day. */
+private fun daysOf(visits: List<FilledVisit>, locale: String): String {
+    val (first, last) = LocalDate.parse(visits.first().date) to LocalDate.parse(visits.last().date)
+    return if (first == last) TimestampFormat.shortDate(first, locale) else TimestampFormat.dayRange(first, last, locale)
+}
+
 @Composable
-private fun VisitToBook(visit: MovedVisit, names: List<String>, isBooked: Boolean, onChange: (Boolean) -> Unit) {
-    val locale = LocalAppLocale.current
-    val time = TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale)
+private fun VisitToBook(title: String, lines: List<String>, isBooked: Boolean, onChange: (Boolean) -> Unit) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -165,8 +208,8 @@ private fun VisitToBook(visit: MovedVisit, names: List<String>, isBooked: Boolea
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text((listOf(time) + names).joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                for (line in lines) Text(line, style = MaterialTheme.typography.bodySmall)
             }
             Checkbox(checked = isBooked, onCheckedChange = null)
         }

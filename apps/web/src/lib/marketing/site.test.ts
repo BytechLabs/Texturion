@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { APP_LINKS, appLink, appLinkBase } from "./site";
 
@@ -30,6 +30,26 @@ describe(appLinkBase, () => {
 
   it("returns empty on a malformed origin instead of breaking the nav", () => {
     expect(appLinkBase("not a url")).toBe("");
+  });
+});
+
+describe("public links from the account form", () => {
+  it.each(["", "https://app.loonext.com"])("uses the matching public page with app origin %s", async (origin) => {
+    vi.stubEnv("NEXT_PUBLIC_APP_ORIGIN", origin);
+    vi.resetModules();
+    try {
+      const { siteFromApp, SITE_URL } = await import("./site");
+      const site = origin ? SITE_URL : "";
+      expect(siteFromApp("/", "en")).toBe(site || "/");
+      expect(siteFromApp("/", "fr-CA")).toBe(`${site}/fr`);
+      expect(siteFromApp("/contact", "en")).toBe(`${site}/contact`);
+      expect(siteFromApp("/contact", "fr-CA")).toBe(`${site}/fr/contact`);
+      expect(siteFromApp("/legal/terms", "fr-CA")).toBe(`${site}/fr/conditions-utilisation`);
+      expect(siteFromApp("/legal/aup", "fr-CA")).toBe(`${site}/fr/utilisation-acceptable`);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });
 

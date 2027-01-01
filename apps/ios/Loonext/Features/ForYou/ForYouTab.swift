@@ -27,12 +27,13 @@ struct ForYouTab: View {
     @State private var invites: [Invite] = []
     @State private var decisions: ScheduleDecisions?
     @State private var recentCalls: [Call] = []
+    @State private var blockedPhones: Set<String> = []
     /// D259: who still owes money, and what can be done about it.
     @State private var moneyOwed: MoneyOwed?
     @State private var paymentChanger: PaymentChanger?
     @State private var quotes: [Quote] = []
     /// D223: the quote whose reminder is on its way out.
-    @State private var remindingQuote: String?
+    @State private var quoteChaser: QuoteChaser?
     /// #342: spam marks that do not look like spam. Empty on nearly every day, and
     /// not a badge or a push: a signal you find, not one that finds you.
     @State private var spamReview: [SpamReviewItem] = []
@@ -196,6 +197,7 @@ struct ForYouTab: View {
         // #215 Part A: rebuild the queue on foreground so movement missed while
         // backgrounded (a new unread, a task change) shows on return.
         .resyncOnForeground { refreshKey += 1 }
+        .onChange(of: AskToText.shared.answers) { refreshKey += 1 }
     }
 
     private var header: ForYouHeader {
@@ -263,8 +265,8 @@ struct ForYouTab: View {
             spamReview: spamReview,
             moneyOwed: moneyOwed,
             quotes: quotes,
-            remindingQuote: remindingQuote,
             recentCalls: recentCalls,
+            blockedPhones: blockedPhones,
             responseTime: responseTime,
             satisfaction: satisfaction,
             pipeline: pipeline,
@@ -287,10 +289,10 @@ struct ForYouTab: View {
             },
             completeTask: { setDone($0, true) },
             finishReminder: { finishReminder($0, true) },
-            remindAboutQuote: remind,
             answerSpamReview: answerSpamReview,
             pickReportDays: { pickedDays = $0 },
-            payments: paymentChanger
+            payments: paymentChanger,
+            quotes: quoteChaser
         )
     }
 
@@ -387,6 +389,22 @@ struct ForYouTab: View {
         }
     }
 
+    /// A cancelled job was marked done with its answer, so only the way back is here.
+    private func reopen(_ taskId: String) {
+        tick(before: state, said: nil) {
+            try await graph.outbox.setTaskDone(companyId: companyId, taskId: taskId, messageId: nil, done: false)
+        } undo: {}
+    }
+
+    private func offerUndo(_ said: String, undo: @escaping @MainActor () -> Void) {
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(appLocale, said),
+            locale: appLocale,
+            undo: undo
+        )
+    }
+
     /// Saves a row that was ticked off, or put back. `said` is nil when putting it back.
     private func tick(
         before: LoadState<ForYou>,
@@ -398,14 +416,7 @@ struct ForYouTab: View {
         Task {
             do {
                 try await change()
-                if let said {
-                    AppRouter.shared.notice = Toast.undoable(
-                        id: AppRouter.newNoticeId(),
-                        text: AppStrings.translate(appLocale, said),
-                        locale: appLocale,
-                        undo: undo
-                    )
-                }
+                if let said { offerUndo(said, undo: undo) }
             } catch {
                 state = before
                 AppRouter.shared.say(error.userMessage)
@@ -423,7 +434,10 @@ struct ForYouTab: View {
     /// because somebody has to answer it.
     private func reloadDecisions() async {
         if decisions?.companyId != companyId {
-            decisions = ScheduleDecisions(api: graph.forYouApi, companyId: companyId) { refreshKey += 1 }
+            decisions = ScheduleDecisions(api: graph.forYouApi, companyId: companyId) { decision, action in
+                refreshKey += 1
+                if action == "cancelled" { offerUndo("calendarFeed.jobCancelled") { reopen(decision.task.id) } }
+            }
         }
         await decisions?.load()
     }
@@ -525,24 +539,24 @@ struct ForYouTab: View {
         }
     }
 
-    private func remind(_ quote: Quote) {
-        remindingQuote = quote.id
-        Task {
-            do {
-                try await QuotesApi(api: graph.api).remind(companyId: companyId, quoteId: quote.id)
-            } catch {
-                AppRouter.shared.say(error.userMessage(appLocale ?? MessageLocale.en))
-            }
-            await reloadQuotes()
-            remindingQuote = nil
-        }
-    }
-
     private func reloadMoney() async {
-        if paymentChanger?.companyId != companyId {
-            paymentChanger = PaymentChanger(payments: PaymentsApi(api: graph.api), companyId: companyId) {
-                await reloadMoneyOwed()
-            }
+        let canText = MemberRole.has(membership?.role, Capability.conversationsSend)
+        if paymentChanger?.companyId != companyId || paymentChanger?.canText != canText {
+            paymentChanger = PaymentChanger(
+                payments: PaymentsApi(api: graph.api), companyId: companyId, canText: canText,
+                onChanged: {
+                    await reloadMoneyOwed()
+                    await reload()
+                }
+            )
+            quoteChaser = QuoteChaser(
+                quotes: QuotesApi(api: graph.api), companyId: companyId, canText: canText,
+                onChanged: {
+                    await reloadQuotes()
+                    await reloadPipeline()
+                    await reload()
+                }
+            )
         }
         await reloadMoneyOwed()
         await reloadQuotes()
@@ -563,6 +577,9 @@ struct ForYouTab: View {
     private func reloadRecentCalls() async {
         if let page = try? await CallsService(api: graph.api).calls(companyId: companyId, limit: recentCallsLoaded) {
             recentCalls = page.data
+        }
+        if let blocked = try? await MessagingRepository(api: graph.api).blockedSenders(companyId: companyId) {
+            blockedPhones = Set(blocked.map(\.phone_e164))
         }
     }
 }

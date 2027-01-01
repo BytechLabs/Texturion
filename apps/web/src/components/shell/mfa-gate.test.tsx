@@ -70,6 +70,7 @@ beforeEach(() => {
       return { factors: [], enrolled: server.enrolled, recovery_codes_remaining: 0, aal: "aal1" };
     }
     if (path === "/v1/mfa/recovery-codes") return { codes: ["AAAAA-11111", "BBBBB-22222"] };
+    if (path === "/v1/mfa/proof") return undefined;
     if (path === "/v1/me") return { user_id: "user-1", display_name: "Ana", memberships: [] };
     if (server.enrolled) return { id: "company-1", name: "Brightside" };
     throw new ApiError("mfa_required", "Set it up to carry on.", 403);
@@ -114,6 +115,23 @@ describe(MfaGate, () => {
     fireEvent.click(await screen.findByRole("button", { name: "Use an authenticator app" }));
     await screen.findByLabelText("Six-digit code");
     expect(unenroll.mock.calls).toEqual([[{ factorId: "unfinished" }]]);
+  });
+
+  it("sets nothing up for somebody who closed the question about who they are", async () => {
+    const answer = api.getMockImplementation();
+    api.mockImplementation(async (path) => {
+      if (path === "/v1/mfa/proof") {
+        throw new ApiError("confirmation_code_required", "The code wasn't entered.", 403);
+      }
+      return answer?.(path);
+    });
+    renderGate();
+    fireEvent.click(await screen.findByRole("button", { name: "Use an authenticator app" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The code wasn't entered.");
+    expect(screen.queryByLabelText("Six-digit code")).toBeNull();
+    expect(api).toHaveBeenCalledWith(
+      "/v1/mfa/proof", { method: "POST", companyId: "company-1", body: {} },
+    );
   });
 
   it("links to no page, because every page is behind the wall", async () => {

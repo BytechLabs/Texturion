@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Duration
@@ -28,6 +29,7 @@ import org.robolectric.shadows.ShadowDialog
 
 private const val PURGE = "DELETE /v1/trash/call/k1"
 private const val SEND_CODE = "POST /v1/company/ownership/confirm-code"
+private const val RECOVER = "POST /v1/mfa/recover"
 private const val CONFIRM = "POST /v1/company/ownership/confirm"
 
 /** A delete the server wants proved first, from the Trash. Every other delete goes the same way. */
@@ -83,7 +85,7 @@ class ProofPromptTest {
         press("Delete forever")
         waitFor("Delete this forever?")
         window.press("Delete forever")
-        window.waitUntil("the code is asked for") { window.shows("Confirm it's you") }
+        window.waitUntil("the code is asked for") { window.shows("Check your email") }
     }
 
     private fun count(text: String) =
@@ -123,6 +125,8 @@ class ProofPromptTest {
         window.waitUntil("the refusal") { window.shows("That code didn't work", partly = true) }
         assertEquals(1, sent(PURGE))
         assertFalse("the wrong digits are gone", window.canPress("Delete"))
+        window.type("1")
+        assertFalse("the next code isn't wrong yet", window.shows("That code didn't work", partly = true))
         enter("123456")
         waitFor("Deleted forever")
     }
@@ -150,7 +154,7 @@ class ProofPromptTest {
         unlocked = false
         window.waitUntil("the app is locked") { openDialogs() == 0 }
         unlocked = true
-        window.waitUntil("the question is back") { openDialogs() == 1 && window.shows("Confirm it's you") }
+        window.waitUntil("the question is back") { openDialogs() == 1 && window.shows("Check your email") }
         enter("123456")
         window.waitUntil("the delete goes out again") { sent(PURGE) == 2 }
         assertEquals("one email", 1, sent(SEND_CODE))
@@ -166,5 +170,44 @@ class ProofPromptTest {
             runCatching { server.graph.api.delete("/v1/trash/call/k1", companyId = "co_1") }
         }
         assertEquals("This needs a code.", refused.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `the question names the address, and an authenticator has a way round`() {
+        window.waitUntil("the address") { window.shows("To confirm it's you, enter the code we sent to jordan@example.com.") }
+        assertFalse(window.shows("I don't have my authenticator"))
+        window.press("Cancel")
+
+        wanted.addFirst("mfa_reprove_required")
+        val accepted = MockResponse(body = """{"removed_factors":1,"recovery_codes_remaining":9}""")
+        val before = server.writes
+        server.writes = { route ->
+            when {
+                route != RECOVER -> before(route)
+                "ABCD-EFGH" in server.sent.last() -> accepted.also { wanted.removeFirst() }
+                else -> MockResponse(403, body = """{"error":{"code":"forbidden","message":"No."}}""")
+            }
+        }
+        window.waitUntil("the question again") { window.shows("Delete this forever?") }
+        window.press("Delete forever")
+        window.waitUntil("the authenticator") { window.shows("Open your authenticator app", partly = true) }
+        window.press("I don't have my authenticator")
+        window.waitUntil("the recovery code") { window.shows("Use a recovery code") }
+        window.press("I have my authenticator")
+        window.waitUntil("the authenticator") { window.shows("Open your authenticator app", partly = true) }
+        window.press("I don't have my authenticator")
+        window.waitUntil("the recovery code") { window.shows("Use a recovery code") }
+
+        val twoFactor = server.graph.storeCache.flowOf<MfaState>(CacheKeys.mfa("usr_1"))
+        twoFactor.value = MfaState(factors = listOf(MfaFactor("f1")), enrolled = true)
+        window.type("WRONG-CODE")
+        window.press("Use this code")
+        window.waitUntil("the refusal") { window.shows("That code is not valid.") }
+        window.type("ABCD-EFGH")
+        window.press("Use this code")
+        window.waitUntil("the emailed code") { window.shows("enter the code we sent to", partly = true) }
+        assertEquals("the account page says so at once", MfaState(), twoFactor.value)
+        enter("123456")
+        waitFor("Deleted forever")
     }
 }

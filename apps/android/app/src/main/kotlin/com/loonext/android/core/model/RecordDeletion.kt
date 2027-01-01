@@ -11,6 +11,7 @@ object TrashKind {
     const val VOICEMAIL = "voicemail"
     const val CONTACT = "contact"
     const val FILE = "file"
+    const val TASK = "task"
 }
 
 /** The 200 body of every DELETE: what went to the Trash. */
@@ -37,7 +38,11 @@ data class TrashLinkedTask(
 data class TrashSourceTasks(val linked_tasks: List<TrashLinkedTask> = emptyList())
 
 @Serializable
-data class RestoredRecord(val scheduled_missed: Int = 0) {
+data class RestoredRecord(
+    val scheduled_missed: Int = 0,
+    /** Texts that would tell customers their visit is on again. */
+    val offers: List<TextOffer> = emptyList(),
+) {
     fun notice(locale: String?, fallback: String): String {
         val key = when (scheduled_missed) {
             0 -> fallback
@@ -83,6 +88,19 @@ data class TrashItem(
     val voicemail: TrashVoicemailDetail? = null,
     val contact: TrashContactDetail? = null,
     val file: TrashFileDetail? = null,
+    val task: TrashTaskDetail? = null,
+)
+
+@Serializable
+data class TrashTaskDetail(
+    val contact_name: String? = null,
+    val contact_phone: String? = null,
+    val title: String = "",
+    /** The later ones of its repeat that were deleted with it, and come back with it. */
+    val later: Int = 0,
+    val scheduled_at: String? = null,
+    val due_on: String? = null,
+    val due_at: String? = null,
 )
 
 @Serializable

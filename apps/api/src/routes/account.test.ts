@@ -13,7 +13,7 @@ import { apiRequest, buildTestApp, supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
-import { accountRoutes } from "./account";
+import { accountRoutes, deleteDueAccounts } from "./account";
 import { EMAIL_URL, sentEmail } from "../test/email-support";
 
 
@@ -443,5 +443,51 @@ describe("DELETE /v1/account", () => {
       await expect(res.json()).resolves.toMatchObject({ receipt_emailed: false });
       expect(mail.sent).toEqual([]);
     });
+  });
+});
+
+describe("an account that has to stay for three days (D331)", () => {
+  it("signs the person out, and says when the account goes", async () => {
+    const sb = world();
+    sb.on("POST", "/rest/v1/rpc/api_account_stays_until", () => [
+      { until: "2026-12-31T20:20:00+00:00", timezone: "America/Toronto" },
+    ]);
+    sb.on("POST", "/rest/v1/rpc/api_revoke_sessions", () => ({ sessions: 2, devices: 1, voice_credentials: [] }));
+    sb.on("POST", "/rest/v1/rpc/api_delete_account_later", () => ["leaver@crew.test", "before@crew.test"]);
+    const { route, sent } = mailbox(sb);
+    stubFetch(jwksRoute(auth), sb.route, route);
+
+    const res = await apiRequest(app, env, await auth.token({ signedInSecondsAgo: 60 }), "/v1/account", { method: "DELETE" });
+    await expect(res.json()).resolves.toMatchObject({
+      deleted: true, deletes_at: "2026-12-31T20:20:00+00:00", receipt_emailed: true,
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_delete_account_later")[0].body).toEqual({
+      p_user_id: auth.subject, p_due_at: "2026-12-31T20:20:00+00:00",
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/delete_account")).toEqual([]);
+    expect(sb.find("POST", "/rest/v1/rpc/offboard_member")).toEqual([]);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ subject: "Your Loonext account will be deleted on December 31, 2026" });
+    expect(sent[0].text).toContain("sign in before then");
+  });
+
+  it("is deleted when its time has come, and asked about again when that failed", async () => {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_account_deletions_due", () => [COMPANY_ID, auth.subject]);
+    sb.on("POST", "/rest/v1/rpc/delete_account", ({ body }) =>
+      (body as { p_user_id: string }).p_user_id === auth.subject
+        ? { outcome: "deleted", personal_rows: 7 }
+        : { outcome: "owner" });
+    sb.on("GET", "/rest/v1/company_members", () => []);
+    sb.on("GET", /^\/auth\/v1\/admin\/users\//, () => ({ id: auth.subject, email: "leaver@crew.test" }));
+    sb.on("PUT", /^\/auth\/v1\/admin\/users\//, () => ({ id: auth.subject }));
+    sb.on("DELETE", "/rest/v1/account_deletions", () => []);
+    const { route, sent } = mailbox(sb);
+    stubFetch(jwksRoute(auth), sb.route, route);
+
+    await deleteDueAccounts(env);
+    expect(sent).toHaveLength(1);
+    const done = sb.find("DELETE", "/rest/v1/account_deletions");
+    expect(done.map(({ url }) => url.searchParams.get("user_id"))).toEqual([`eq.${auth.subject}`]);
   });
 });

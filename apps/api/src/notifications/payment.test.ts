@@ -337,8 +337,8 @@ describe("who hears about it", () => {
 
 describe("what reaches the phones", () => {
   it.each([
-    ["accepted", "Maria Alvarez a dit oui au devis", "Ouvrez-le pour planifier le travail."],
-    ["declined", "Maria Alvarez a dit non au devis", "Ouvrez-le pour lui écrire ou envoyer un nouveau devis."],
+    ["accepted", "Maria Alvarez a dit oui à la soumission", "Ouvrez-la pour planifier le travail."],
+    ["declined", "Maria Alvarez a dit non à la soumission", "Ouvrez-la pour lui écrire ou envoyer une nouvelle soumission."],
   ] as const)("sends a quote that was %s through the payment channel in Canadian French", async (decision, title, body) => {
     const account = await makeServiceAccount();
     const service = fcmService();

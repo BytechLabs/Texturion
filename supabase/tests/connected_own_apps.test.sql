@@ -310,7 +310,8 @@ begin
   -- A bot we register may manage webhooks: the rule is for a workspace's own app only.
   perform public.app_allow(
     public.app_allow_open('sample_bot', 'https://sample-bot.example/client.json', 'https://sample-bot.example/callback',
-      array['contacts:read', 'webhooks:manage'], repeat('a', 43), 'public_api', null, false, v_owner),
+      array['contacts:read', 'webhooks:manage'], repeat('a', 43), 'public_api', 'sample-state', false, v_owner, v_c1,
+      pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
     v_owner, v_c1, true, null, pg_temp.hash_of('two bot code'));
   raise notice 'CO-2 PASSED: Create makes an app, its connection and its token together, or nothing';
 end $$;
@@ -572,8 +573,9 @@ begin
   perform pg_temp.must_refuse('CO-5 nor a registered app allowed after them', format(
     $q$select public.app_allow(
          public.app_allow_open('sample_bot_two', 'https://sample-bot.example/client.json', 'https://sample-bot.example/callback',
-           array['contacts:read'], repeat('a', 43), 'public_api', null, false, %L),
-         %L, %L, true, null, %L)$q$, v_admin, v_admin, v_c1, pg_temp.hash_of('five bot code')));
+           array['contacts:read'], repeat('a', 43), 'public_api', 'sample-state', false, %L, %L,
+           pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
+         %L, %L, true, null, %L)$q$, v_admin, v_c1, v_admin, v_c1, pg_temp.hash_of('five bot code')));
   -- Somebody else's count is their own.
   perform public.company_app_create(v_c1, v_owner, 'Evening dispatch', array['contacts:read'], true, null, null,
     pg_temp.hash_of('five-owner'), 'lnx_app_1_Sample');
@@ -583,7 +585,8 @@ begin
                   - (select count(*)::int from public.app_connections c where c.connected_by = v_other) loop
     perform public.app_allow(
       public.app_allow_open('sample_bot_' || v_n, 'https://sample-bot.example/client.json', 'https://sample-bot.example/callback',
-        array['contacts:read'], repeat('a', 43), 'public_api', null, false, v_other),
+        array['contacts:read'], repeat('a', 43), 'public_api', 'sample-state', false, v_other, v_c2,
+        pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp()),
       v_other, v_c2, true, null, pg_temp.hash_of('five bot code ' || v_n));
   end loop;
   perform pg_temp.must_refuse('CO-5 an app made by somebody who allowed that many today', format(
@@ -648,7 +651,12 @@ begin
     and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-far'), 'public_api')) is not distinct from array[v_b3]);
 
   -- A number that is another workspace's now is on nobody's list here.
+  -- The database keeps a number where it is (D320). What reads the list doesn't count on that.
+  reset role;
+  alter table public.phone_numbers disable trigger company_never_changes;
   update public.phone_numbers set company_id = v_c2 where id = v_b2;
+  alter table public.phone_numbers enable trigger company_never_changes;
+  set local role service_role;
   perform pg_temp.must('CO-6 a number that moved to another workspace drops out of the list',
     (select number_ids from public.app_token_holder(pg_temp.hash_of('six-both'), 'public_api')) is not distinct from array[v_b1]
     and (select number_ids from public.app_token_holder(pg_temp.hash_of('six-far'), 'public_api')) is not distinct from array[v_b3]);

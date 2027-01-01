@@ -36,7 +36,7 @@
 import { AI_UNIT_COST_CENTS } from "../billing/costs";
 import { modelJson, modelText } from "../ai/output";
 import type { AiFeatureSpec } from "../ai/run";
-import { closureReason, formatZonedStamp, hasBusinessHours, isAfterHours, parseHhmm } from '@loonext/shared';
+import { closureReason, firstOf, formatZonedStamp, hasBusinessHours, isAfterHours, parseHhmm } from '@loonext/shared';
 import type { BusinessHours, HoursException, Locale } from '@loonext/shared';
 import { z } from "zod";
 
@@ -441,7 +441,7 @@ export function buildSuggestionMessages(
   // there is nothing there to answer.
   const turnBody = (message: SuggestionMessage) => {
     const prefix = message.source === "voicemail" ? "Voicemail: " : "";
-    return `${prefix}${collapse(message.body)}`.slice(0, SUGGEST_REPLY_MAX_MESSAGE_CHARS);
+    return firstOf(`${prefix}${collapse(message.body)}`, SUGGEST_REPLY_MAX_MESSAGE_CHARS);
   };
   const turns = recent
     .filter((m) => m.body.trim() !== "")

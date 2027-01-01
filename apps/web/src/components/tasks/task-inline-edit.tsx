@@ -1,20 +1,26 @@
 "use client";
 
+import { roleHasCapability } from "@loonext/shared";
 import { CalendarPlus, UserPlus } from "lucide-react";
-import Link from "next/link";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/i18n/provider";
+import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
 import { AssigneeField } from "./assignee-field";
+import { BookTaskDialog, visitAhead } from "./book-task-dialog";
+import type { VisitStart } from "./book-task-dialog";
 import { DueField } from "./due-field";
 import { taskAssigneeIds } from "./task-assignees";
+import type { TaskClock } from "./task-clock";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
 import { isOverdue } from "./task-format";
-import { formatWhen, taskWhen } from "./task-when";
+import { formatWhen, taskWhen, upperFirst } from "./task-when";
 
 const WHEN_CLASS =
   "tap-target inline-flex min-h-6 items-center whitespace-nowrap rounded-app-ctrl px-1.5 text-[13px] tabular-nums text-app-muted transition-colors hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -32,7 +38,8 @@ export function InlineAssignee({ task }: { task: Task }) {
       ariaLabel={t("tasks.assignee")}
       value={assigneeIds}
       onCommit={(ids) =>
-        update.mutate(
+        sendEach(
+          update,
           { taskId: task.id, assignee_ids: ids },
           { onError: () => toast.error(t("tasks.reassignFailed")) },
         )
@@ -56,38 +63,49 @@ export function InlineAssignee({ task }: { task: Task }) {
 
 interface WhenProps {
   task: Task;
-  now?: Date;
+  clock: TaskClock;
   /** The list says "Overdue", "Today" or "Tomorrow" above this row. */
   underHeading?: boolean;
 }
 
-/** When the task happens, and the way to change it: a booking opens its day in Planner. */
-export function InlineWhen({ task, now: listedAt, underHeading }: WhenProps) {
+/** When the task happens, and the way to change it. */
+export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const t = useT();
-  const now = listedAt ?? new Date();
-  const when = taskWhen(task, now);
-  if (!when?.booked) return <InlineDue task={task} now={now} underHeading={underHeading} />;
-  const full = formatWhen(when, now, t);
+  const { role } = useActiveCompany();
+  /** Set while the visit is being changed. */
+  const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
+  const when = taskWhen(task, clock);
+  if (!when?.booked) return <InlineDue task={task} clock={clock} underHeading={underHeading} />;
+  const full = formatWhen(when, clock, t);
+  // Only a due date carries its word, so a list of visits doesn't start every line with "Booked".
+  const shown = upperFirst(formatWhen(when, clock, t, { underHeading }));
+  if (!roleHasCapability(role, "conversations.note")) return <span className="px-1.5 text-[13px] tabular-nums text-app-muted">{shown}</span>;
   return (
-    <Link href={`/tasks/planner?day=${when.day}`} className={WHEN_CLASS} aria-label={t("tasks.openInPlanner", { when: full })}>
-      {underHeading ? formatWhen(when, now, t, { underHeading }) : t("tasks.bookedWhen", { when: full })}
-    </Link>
+    <>
+      <button type="button" className={WHEN_CLASS} aria-label={t("tasks.bookedWhen", { when: full })} aria-haspopup="dialog" onClick={() => setBooking({ visit: visitAhead(task, clock) })}>
+        {shown}
+      </button>
+      {booking && <BookTaskDialog taskId={task.id} title={task.title} visit={booking.visit} onClose={() => setBooking(null)} />}
+    </>
   );
 }
 
-function InlineDue({ task, now, underHeading }: WhenProps & { now: Date }) {
+function InlineDue({ task, clock, underHeading }: WhenProps) {
   const t = useT();
   const update = useUpdateTask();
-  const overdue = isOverdue(task, now);
-  const due = taskDue(task);
-  const shown = due && formatWhen(dueWhen(due), now, t, { underHeading: underHeading && !overdue });
-  const label = due ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due), now, t) }) : t("tasks.addDueDate");
+  const overdue = isOverdue(task, clock);
+  const due = taskDue(task, clock);
+  const shown = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
+  const label = due
+    ? t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(dueWhen(due, clock), clock, t) })
+    : t("tasks.addDueDate");
 
   return (
     <DueField
       value={due}
-      onCommit={(next) => update.mutate(
-        { taskId: task.id, ...dueRequest(next) },
+      onCommit={(next) => sendEach(
+        update,
+        { taskId: task.id, ...dueRequest(next, clock) },
         { onError: () => toast.error(t("tasks.dueChangeFailed")) },
       )}
     >

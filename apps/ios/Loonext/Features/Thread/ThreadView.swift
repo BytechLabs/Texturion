@@ -220,6 +220,7 @@ private struct ThreadBody: View {
     @State private var afterMessagePhoneDismiss: (@MainActor () -> Void)?
     @Environment(\.openURL) private var openURL
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private var canLinkPhones: Bool {
@@ -255,6 +256,9 @@ private struct ThreadBody: View {
         }
         .onChange(of: canLinkPhones) { _, allowed in
             if !allowed { messagePhone = nil }
+        }
+        .onChange(of: AskToText.shared.answers) {
+            Task { try? await controller.refreshScheduled() }
         }
         // #690: a note's `#T-142` draws as a chip, resolved once per workspace.
         .environment(
@@ -514,6 +518,7 @@ private struct ThreadBody: View {
                 canText: canContactPhone && composerBanner(detail) == nil
             ),
             locale: appLocale,
+            zone: workspaceZone,
             onShowNote: { jump(to: $0) }
         )
     }
@@ -580,6 +585,7 @@ private struct ThreadBody: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(ShowsMoneyForm(openedFor: panel == .work ? moneyState.form.openedFor : nil))
         .background(BrandColor.paper)
     }
 
@@ -1064,6 +1070,7 @@ private struct ThreadBody: View {
                                 rows: waiting,
                                 clock: detail.destination_clock,
                                 onUpdate: controller.updateScheduled,
+                                onSend: controller.sendOffered,
                                 onCancel: controller.cancelScheduled
                             )
                             .scaleEffect(x: 1, y: -1)

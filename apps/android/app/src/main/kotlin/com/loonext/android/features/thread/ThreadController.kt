@@ -43,6 +43,7 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.realtime.RealtimeEvent
+import com.loonext.android.features.tasks.TextQuestion
 import com.loonext.android.features.compose.StagedFile
 import com.loonext.android.features.compose.StagedPhoto
 import com.loonext.android.features.compose.forOutbox
@@ -114,6 +115,8 @@ class ThreadController(
     private val meUserId: String,
     private val scope: CoroutineScope,
     private val outboxCoordinator: OutboxCoordinator,
+    /** What is dealt with here is no longer asked about at the foot of the app. */
+    private val textQuestion: TextQuestion = TextQuestion(),
 ) {
     /**
      * #228 — the reader's language, for the sentences this controller writes
@@ -306,23 +309,15 @@ class ThreadController(
     /** Says what happened, with the way back beside it. */
     fun offerUndo(text: String, undo: () -> Unit) = notify(text, say("thread.undo"), action = undo)
 
-    /** Work they said yes to now has a day. */
-    fun booked(news: String, undo: suspend () -> Unit) {
+    /** The question at the foot of the app was answered, and the text may be one of these. */
+    suspend fun refreshAnswered() {
+        runCatching { refreshScheduled() }
+    }
+
+    /** Work they said yes to now has a day, or has none again. */
+    fun booked() {
         taskChangedTick++
         scope.launch { refreshTasks() }
-        offerUndo(news) {
-            scope.launch {
-                try {
-                    undo()
-                    taskChangedTick++
-                    refreshTasks()
-                } catch (cause: CancellationException) {
-                    throw cause
-                } catch (cause: Exception) {
-                    notify(cause.userMessageForReader())
-                }
-            }
-        }
     }
 
     /** One of our own sentences, in the reader's language. See [locale]. */
@@ -562,8 +557,22 @@ class ThreadController(
         return ScheduleOutcome.Scheduled
     }
 
+    /** D317: sends one nobody had sent yet. It waits for the morning by itself, so there is no late hour to confirm. */
+    suspend fun sendOffered(id: String) {
+        try {
+            repo.sendOffers(companyId, mapOf(id to null))
+            textQuestion.settle(listOf(id))
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (_: Exception) {
+            notify(say("contactsTasks.askTextFailed"))
+        }
+        runCatching { refreshScheduled() }
+    }
+
     suspend fun updateScheduled(id: String, change: ScheduledTextChange): ScheduleOutcome = try {
         repo.changeScheduledMessage(companyId, id, change)
+        textQuestion.settle(listOf(id))
         runCatching { refreshScheduled() }
         ScheduleOutcome.Scheduled
     } catch (cause: ApiDecodeException) {
@@ -590,6 +599,7 @@ class ThreadController(
         scope.launch {
             try {
                 val receipt = repo.cancelScheduledWithReceipt(companyId, id)
+                textQuestion.settle(listOf(id))
                 notify(ScheduledSend.copy("canceled_confirmation", locale), actionLabel = say("thread.undo")) {
                     restoreScheduled(id, receipt.canceled_at)
                 }
@@ -1678,12 +1688,15 @@ class ThreadController(
     fun toggleTaskDone(task: Task) {
         val ready = conversationTasks as? LoadState.Ready ?: return
         val turningOn = !task.done
-        fun swap(rows: List<Task>, value: Boolean) = rows.map {
+        fun swap(rows: List<Task>, now: Task) = rows.map { if (it.id == task.id) now else it }
+        val moved = task.copy(
+            done = turningOn,
+            done_at = Instant.now().toString().takeIf { turningOn },
+            status = if (turningOn) "done" else "open",
             // The list was for the old state; null keeps the screen's own check until a refetch.
-            if (it.id == task.id) it.copy(done = value, status = if (value) "done" else "open", allowed_actions = null)
-            else it
-        }
-        conversationTasks = LoadState.Ready(swap(ready.value, turningOn))
+            allowed_actions = null,
+        )
+        conversationTasks = LoadState.Ready(swap(ready.value, moved))
         scope.launch {
             try {
                 outboxCoordinator.setTaskDone(companyId, task.id, task.message_id, turningOn, conversationId)
@@ -1698,7 +1711,7 @@ class ThreadController(
             } catch (cause: Exception) {
                 val current = conversationTasks as? LoadState.Ready
                 if (current != null) {
-                    conversationTasks = LoadState.Ready(swap(current.value, task.done))
+                    conversationTasks = LoadState.Ready(swap(current.value, task))
                 }
                 notify(cause.userMessageForReader())
             }

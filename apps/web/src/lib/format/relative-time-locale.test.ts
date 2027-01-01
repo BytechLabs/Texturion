@@ -26,6 +26,14 @@ describe("#228 formatTimestamp follows the translator", () => {
     expect(at("fr-CA")).toBe("maintenant");
   });
 
+  it("shortens minutes the way French does", () => {
+    const iso = new Date(NOW.getTime() - 12 * 60_000).toISOString();
+    const at = (locale: "en" | "fr-CA") =>
+      formatTimestamp(iso, { now: NOW, t: makeTranslate(locale), timeZone: UTC });
+    expect(at("en")).toBe("12m");
+    expect(at("fr-CA")).toBe("12\u00A0min");
+  });
+
   it("names the weekday and the month in the reader's language, from the translator alone", () => {
     const threeDays = new Date(NOW.getTime() - 3 * 86_400_000).toISOString();
     const lastYear = "2025-03-05T12:00:00.000Z";

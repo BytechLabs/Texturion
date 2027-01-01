@@ -327,6 +327,15 @@ const envSchema = z.object({
    */
   APP_TOKEN_CHECK_KEYS: z.string().min(2).optional(),
   APP_TOKEN_CHECK_ACTIVE_KEY: z.string().min(1).optional(),
+  /**
+   * D275: what we keep of the secrets we gave to the apps on our list that
+   * prove themselves with one (connected-apps/oauth-client.ts). A JSON object
+   * of `{ "<the app's id of ours>": ["<SHA-256 of the secret, in hex>"] }`,
+   * with a second hash only while a secret is being replaced. The secrets
+   * themselves are kept nowhere on our side. Unset means no app can prove
+   * itself with a secret.
+   */
+  APP_CLIENT_SECRET_HASHES: z.string().min(2).optional(),
   // Stripe catalog ids printed by `pnpm stripe:setup` (SPEC §9: the catalog is
   // created by a checked-in setup script, ids stored as env config).
   STRIPE_STARTER_PRICE_ID: z.string().min(1),

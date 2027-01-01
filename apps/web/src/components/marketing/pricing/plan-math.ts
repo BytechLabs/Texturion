@@ -26,7 +26,7 @@
  * share it.
  */
 
-import { formatMoney, PLAN_PRICE_CENTS, US_REGISTRATION_FEE_CENTS } from '@loonext/shared';
+import { formatMoney, PLAN_PRICE_CENTS, US_REGISTRATION_FEE_CENTS } from "@loonext/shared/public-site";
 import type { BillingCurrency } from '@loonext/shared';
 import { PLAN_MODULE_CARDS } from '@/lib/api/types';
 import type { PlanId, PlanModule, PlanModuleCard } from '@/lib/api/types';

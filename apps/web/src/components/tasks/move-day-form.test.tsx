@@ -23,18 +23,18 @@ const week: PlannerWeek = {
   today: "2026-12-07", days: DAYS, more_tasks: false,
   people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: usual })),
   tasks: ["paint", "sink"].map((id) => ({
-    id, title: id, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null,
+    id, title: id, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [],
   })),
   bookings: [booked("b1", "paint", "sam"), booked("b2", "sink", "mia")],
 };
 const save = [{ id: "b1", task_id: "paint", assignee_id: "sam", date: "2026-12-09", start: "09:00", end: "11:00" }];
 const visit = { task_id: "paint", title: "Paint the hall", date: "2026-12-09", start: "09:00", end: "11:00", assignee_ids: ["sam"], warning: null };
 
-function open(shown = week, personId?: string) {
+function open(shown = week, people?: string[], dates = ["2026-12-08"]) {
   const onMove = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Dialog open><MoveDayForm week={shown} date="2026-12-08" personId={personId} saving={false} onMove={onMove} /></Dialog>
+      <Dialog open><MoveDayForm week={shown} dates={dates} people={people} saving={false} onMove={onMove} /></Dialog>
     </QueryClientProvider>,
   );
   return onMove;
@@ -61,6 +61,30 @@ describe("moving a day", () => {
     expect(screen.getAllByRole("listitem").map((row) => row.querySelector("p")?.textContent)).toEqual(["Fix the sink", "Paint the hall", "Paint again"]);
   });
 
+  it("names the day when it isn't the one marked, or is past the days on screen", async () => {
+    apiFetch.mockResolvedValue({ to: "2026-12-09", visits: [{ ...visit, date: "2026-12-11" }], save, remove: [], texts: [] });
+    open();
+    await expect(screen.findByRole("heading", { name: "Fri, Dec 11" })).resolves.toBeDefined();
+    cleanup();
+    apiFetch.mockResolvedValue({ to: "2026-12-21", visits: [{ ...visit, date: "2026-12-21" }], save, remove: [], texts: [] });
+    open();
+    await expect(screen.findByRole("heading", { name: "Mon, Dec 21" })).resolves.toBeDefined();
+  });
+
+  it("asks which of several days to move, and shows which are taken", async () => {
+    const sam = (id: string, date: string) => ({ ...booked(id, "paint", "sam"), date });
+    apiFetch.mockResolvedValue({ to: "2026-12-09", visits: [visit], save, remove: [], texts: [], full: ["2026-12-10"] });
+    open({ ...week, bookings: [sam("b1", "2026-12-08"), sam("b2", "2026-12-10")] }, ["sam"], ["2026-12-08", "2026-12-10"]);
+    await screen.findByText("Paint the hall");
+    // One without room can't be chosen.
+    expect((button("Thursday, December 10, already booked") as HTMLButtonElement).disabled).toBe(true);
+    expect(button("Wednesday, December 9")).toBeDefined();
+    fireEvent.click(button("Friday, December 11"));
+    chooseOption(screen.getByLabelText("Day to move"), "2026-12-10");
+    // The day chosen for the other one doesn't count for this one.
+    await waitFor(() => { expect(asked()).toEqual({ from: "2026-12-10", to: undefined, person: "sam", give_to: undefined }); });
+  });
+
   it("puts a visit with something wrong, or with nobody going, before the rest", async () => {
     apiFetch.mockResolvedValue({
       to: "2026-12-09", save, remove: [], texts: [],
@@ -80,7 +104,7 @@ describe("moving a day", () => {
   });
 
   it("starts with the person it was opened from", async () => {
-    open(week, "sam");
+    open(week, ["sam"]);
     await waitFor(() => expect(asked()).toMatchObject({ from: "2026-12-08", person: "sam" }));
     expect(screen.getByRole("heading", { name: "Move Sam's visits" }).nextElementSibling?.textContent).toBe("Tuesday, December 8");
     expect(screen.queryByLabelText("Whose visits")).toBeNull();
@@ -88,15 +112,25 @@ describe("moving a day", () => {
     await expect(screen.findByText("9 – 11 AM")).resolves.toBeDefined();
   });
 
-  it("asks again for another day, and can leave the customers alone", async () => {
+  it("moves a crew together, with nothing to choose but the day", async () => {
+    const onIt = { ...week, bookings: [booked("b1", "paint", "sam"), booked("b2", "paint", "mia")] };
+    apiFetch.mockResolvedValue({ to: "2026-12-09", visits: [{ ...visit, assignee_ids: ["mia", "sam"] }], save, remove: [], texts: [] });
+    open(onIt, ["mia", "sam"]);
+    expect(screen.getByRole("heading", { name: "Move visits" }).nextElementSibling?.textContent).toBe("Mia, Sam");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    // They all have the same visits, so asking for one of them answers for all.
+    await waitFor(() => expect(asked()).toMatchObject({ person: "mia" }));
+    await expect(screen.findByText("9 – 11 AM")).resolves.toBeDefined();
+  });
+
+  it("asks again for another day", async () => {
     const onMove = open();
     await screen.findByText("Paint the hall");
     fireEvent.click(button(/December 11/));
     await waitFor(() => expect(asked()).toMatchObject({ from: "2026-12-08", to: "2026-12-11" }));
-    fireEvent.click(screen.getByRole("checkbox"));
     await waitFor(() => expect(button("Move").hasAttribute("disabled")).toBe(false));
     fireEvent.click(button("Move"));
-    expect(onMove).toHaveBeenCalledWith({ save, remove: [], reminders: [{ task_id: "paint", on: false }] }, expect.any(String));
+    expect(onMove).toHaveBeenCalledWith({ save, remove: [], texts: ["paint"] }, expect.any(String));
   });
 
   it("gives one person's day to somebody else", async () => {

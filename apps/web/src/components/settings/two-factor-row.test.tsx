@@ -1,8 +1,5 @@
 /** @vitest-environment happy-dom */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { cleanup, fireEvent, render as mount, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as mount, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MfaState } from "@/lib/api/mfa";
@@ -20,14 +17,30 @@ let state: MfaState = {
   aal: "aal1",
 };
 
+const phones = vi.hoisted(() => ({ canAsk: true }));
+
+vi.mock(import("@loonext/shared"), async (original) => ({
+  ...(await original()),
+  offersPasskeys: () => phones.canAsk,
+}));
+const { turnOff, prove, mfa, askForPasskey } = vi.hoisted(() => ({
+  turnOff: vi.fn<() => Promise<void>>(),
+  prove: vi.fn(),
+  mfa: { listFactors: vi.fn(), enroll: vi.fn(), unenroll: vi.fn() },
+  askForPasskey: vi.fn(),
+}));
+
 vi.mock("@/lib/api/mfa", () => ({
   useMfa: () => ({ isPending: false, data: state, refetch: vi.fn() }),
+  useProveBeforeChange: () => prove,
+  useTurnOffTwoFactor: () => ({ mutateAsync: turnOff }),
   useIssueRecoveryCodes: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 
 vi.mock("@/lib/supabase/browser", () => ({
-  getSupabaseBrowser: () => ({ auth: { mfa: {} } }),
+  getSupabaseBrowser: () => ({ auth: { mfa } }),
 }));
+vi.mock(import("@/lib/supabase/second-factor"), async (original) => ({ ...(await original()), askForPasskey }));
 
 
 /** The row on the page, which an open dialog hides from a screen reader. */
@@ -116,18 +129,62 @@ describe("the two-factor row", () => {
   });
 });
 
-/** D306: a passkey isn't offered, and one that is on is still named and can be turned off. */
+/**
+ * #473 — the passkey half. The test browser has no passkeys until a test gives it some, which is
+ * itself the first assertion: a browser that can't do it must not be offered one, and Safari
+ * on an old iPad in a work van is a real device.
+ */
 describe("passkeys (#473)", () => {
-  it("offers only the authenticator app, also in a browser that knows passkeys", () => {
+  function withWebAuthn<T>(body: () => T): T {
+    // Only what the card tests for.
     vi.stubGlobal("PublicKeyCredential", vi.fn());
     try {
-      state = { factors: [], enrolled: false, recovery_codes_remaining: 0, aal: "aal1" };
-      render();
-      const rows = within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Use/ });
-      expect(rows.map((option) => option.textContent)).toEqual(["Use an authenticator app"]);
+      return body();
     } finally {
       vi.unstubAllGlobals();
     }
+  }
+
+  it("offers no passkey button where the browser cannot do it", () => {
+    state = { factors: [], enrolled: false, recovery_codes_remaining: 0, aal: "aal1" };
+    const html = render();
+    expect(html).not.toContain("passkey");
+    expect(html).toContain("Use an authenticator app");
+  });
+
+  it("offers none while a phone app couldn't ask for it", () => {
+    state = { factors: [], enrolled: false, recovery_codes_remaining: 0, aal: "aal1" };
+    phones.canAsk = false;
+    const html = withWebAuthn(render);
+    phones.canAsk = true;
+    expect(html).not.toContain("passkey");
+  });
+
+  it("leads with the passkey where the browser can, and still offers the app", () => {
+    state = { factors: [], enrolled: false, recovery_codes_remaining: 0, aal: "aal1" };
+    withWebAuthn(render);
+    const rows = within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Use/ });
+    expect(rows.map((option) => option.textContent)).toEqual([
+      "Use a passkeyA passkey uses your face, fingerprint or screen lock.",
+      "Use an authenticator app",
+    ]);
+  });
+
+  it("asks for proof first, and leaves nothing behind when the window is closed", async () => {
+    state = { ...state, enrolled: false, factors: [] };
+    mfa.listFactors
+      .mockResolvedValueOnce({ data: { all: [] }, error: null })
+      .mockResolvedValueOnce({ data: { all: [{ id: "new", status: "unverified" }] }, error: null });
+    mfa.enroll.mockResolvedValue({ data: { id: "new" }, error: null });
+    mfa.unenroll.mockResolvedValue({ error: null });
+    askForPasskey.mockResolvedValue(false);
+    withWebAuthn(() => {
+      mount(<TwoFactorRow isOnlyTask />);
+      fireEvent.click(screen.getByRole("button", { name: "Use a passkey" }));
+    });
+    await waitFor(() => expect(mfa.unenroll).toHaveBeenCalledWith({ factorId: "new" }));
+    expect(prove.mock.invocationCallOrder[0]).toBeLessThan(mfa.enroll.mock.invocationCallOrder[0]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("names a passkey as what is on, rather than saying authenticator app", () => {
@@ -159,6 +216,36 @@ describe("passkeys (#473)", () => {
     expect(render()).toContain("Passkey and authenticator app are on");
   });
 
+  /*
+   * #473 — the state above had NO ROUTE TO IT until 2026-08-16, and the test
+   * that asserted its copy passed the whole time.
+   *
+   * `enrolled` is `factors.length > 0`, and the enrolment controls lived in
+   * the other branch of that ternary. So one factor hid the way to the second:
+   * a member with an authenticator app could never add a passkey, and a member
+   * with a passkey could never add the app. The issue's second acceptance
+   * criterion asks for exactly that pairing.
+   *
+   * A label test could not catch it, because the label was fine — it was the
+   * PATH that was missing. These assert the path.
+   */
+  it("offers the passkey to somebody who only has an authenticator app", () => {
+    state = {
+      factors: [{ id: "f1", type: "totp", name: null, created_at: null }],
+      enrolled: true,
+      recovery_codes_remaining: 8,
+      aal: "aal2",
+    };
+    // Through the WebAuthn stub: the passkey option is feature-gated on the
+    // browser being able to do it, so without this the card is right to hide
+    // it and the test would be asserting the wrong absence.
+    const html = withWebAuthn(() => render());
+    expect(html).toContain("Add a passkey");
+    // And not the one they already hold — an option that does not apply is
+    // absent rather than disabled.
+    expect(html).not.toContain("Add an authenticator app");
+  });
+
   it("offers the authenticator app to somebody who only has a passkey", () => {
     state = {
       factors: [{ id: "f1", type: "webauthn", name: "Passkey", created_at: null }],
@@ -166,9 +253,24 @@ describe("passkeys (#473)", () => {
       recovery_codes_remaining: 8,
       aal: "aal2",
     };
-    const html = render();
+    const html = withWebAuthn(() => render());
     expect(html).toContain("Add an authenticator app");
     expect(html).not.toContain("Add a passkey");
+  });
+
+  it("offers neither once both are held", () => {
+    state = {
+      factors: [
+        { id: "f1", type: "webauthn", name: "Passkey", created_at: null },
+        { id: "f2", type: "totp", name: null, created_at: null },
+      ],
+      enrolled: true,
+      recovery_codes_remaining: 8,
+      aal: "aal2",
+    };
+    const html = withWebAuthn(() => render());
+    expect(html).not.toContain("Add a passkey");
+    expect(html).not.toContain("Add an authenticator app");
   });
 
   it("falls back to a true sentence for a factor type it does not name", () => {
@@ -186,19 +288,23 @@ describe("passkeys (#473)", () => {
     expect(html).not.toContain("Passkey is on");
   });
 
-  it("removes a passkey with the same button that removes everything else", () => {
-    // Acceptance: recovery codes remove a passkey exactly as they remove TOTP,
-    // and so does turning it off. The loop is over `factors` and has never cared
-    // about the type — pinned here so a type-specific branch cannot creep in and
-    // leave one factor behind, which would be two-factor still on after somebody
-    // was told it was off.
-    const source = readFileSync(
-      join(import.meta.dirname, "two-factor-row.tsx"),
-      "utf8",
-    );
-    const turnOff = source.slice(source.indexOf("async function turnOff"));
-    const body = turnOff.slice(0, turnOff.indexOf("\n  }"));
-    expect(body).toContain("of mfa.data?.factors");
-    expect(body).not.toMatch(/type\s*===/);
+  it("asks the server to turn everything off, and stays open when it refuses", async () => {
+    state = {
+      factors: [{ id: "f1", type: "webauthn", name: "Passkey", created_at: null }],
+      enrolled: true,
+      recovery_codes_remaining: 3,
+      aal: "aal2",
+    };
+    turnOff.mockRejectedValueOnce(new Error("The code wasn't entered.")).mockResolvedValueOnce();
+    render();
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    const button = screen.getByRole("button", { name: "Turn it off" });
+    fireEvent.click(button);
+    expect(button).toHaveProperty("disabled", true);
+    await waitFor(() => expect(button).toHaveProperty("disabled", false));
+
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(turnOff).toHaveBeenCalledTimes(2);
   });
 });

@@ -15,12 +15,6 @@ final class TaskDetailModel {
 
     enum PhotosWait { case sending, linking, stopping }
 
-    /// Asked before a task with notes or files is deleted.
-    struct Deletion {
-        let summary: String
-        let scope: String?
-    }
-
     /// What somebody has typed over one of their comments.
     struct CommentEdit {
         let id: String
@@ -54,10 +48,8 @@ final class TaskDetailModel {
     /// A fresh link to the photos, for the share sheet.
     var photoLink: String?
     private(set) var isDeleted = false
-    var correction: BookingCorrectionNotice?
     var asksScope = false
     var asksDeleteScope = false
-    var confirmingDelete: Deletion?
     /// Kept here because reading the list again draws its rows afresh.
     var commentEdit: CommentEdit?
 
@@ -65,6 +57,8 @@ final class TaskDetailModel {
     @ObservationIgnored private var waitingForScope: [Edit] = []
     @ObservationIgnored private var hasReadNotes = false
     @ObservationIgnored private var checklistChanges = 0
+    /// The words of the last "On my way" that isn't known to have gone out.
+    @ObservationIgnored private var lastTold: (words: String, key: String)?
 
     init(graph: AppGraph, companyId: String, taskId: String) {
         self.graph = graph
@@ -279,7 +273,7 @@ final class TaskDetailModel {
     private func update(_ body: JSONValue, scope: String? = nil) async throws {
         let row = try await mutations.update(companyId: companyId, taskId: taskId, body: body, scope: scope)
         if let task { phase = .ready(task.applying(row)) }
-        if let queued = row.correction { correction = queued }
+        AskToText.shared.changed(tasks: [taskId], offers: row.offers, api: graph.api, companyId: companyId)
     }
 
     // MARK: - Changes
@@ -324,14 +318,32 @@ final class TaskDetailModel {
     }
 
     /// A repeat is always for this task and the ones after it, so it never asks which.
-    func setRepeat(_ draft: TaskRepeatDraft?, firstDue: TaskDue?) {
+    func setRepeat(_ draft: TaskRepeatDraft?, firstDue: TaskDue?, clock: TaskClock) {
         guard let task else { return }
-        let due = firstDue ?? task.due
+        let due = firstDue ?? task.due(clock)
         var fields: [String: JSONValue] = [:]
         if let firstDue { fields = taskDueFields(firstDue) }
         fields["repeat"] = draft?.wireBody(due: due?.day) ?? .null
         let body = JSONValue.object(fields)
         save { [self] in try await update(body) }
+    }
+
+    /// The same work, that many months from today.
+    func doAgain(months: Int) {
+        save { [self] in
+            try await update(taskAgainBody(months: months))
+            AppRouter.shared.notice = Toast.undoable(
+                id: AppRouter.newNoticeId(),
+                text: text("contactsTasks.againSet"),
+                locale: UiLocaleStore.shared.resolved
+            ) {
+                self.stopRepeating()
+            }
+        }
+    }
+
+    private func stopRepeating() {
+        save { [self] in try await update(.object(["repeat": .null])) }
     }
 
     func setCustomer(_ customer: Contact) {
@@ -377,11 +389,15 @@ final class TaskDetailModel {
         })
     }
 
-    func toggleDone() {
+    func toggleDone(by meUserId: String) {
         guard let task else { return }
         let isDone = !task.done
         if isDone { Haptics.confirm() } else { Haptics.tap() }
-        showAndSave({ $0.done = isDone }, { [self] in
+        showAndSave({
+            $0.done = isDone
+            $0.done_at = isDone ? isoTimestamp(Date()) : nil
+            $0.done_by_user_id = isDone ? meUserId : nil
+        }, { [self] in
             try await graph.outbox.setTaskDone(
                 companyId: companyId, taskId: taskId, messageId: task.message_id, done: isDone
             )
@@ -419,6 +435,24 @@ final class TaskDetailModel {
         ) {
             self.changeChecklist(ChecklistChange(add: [line], at: at))
         }
+    }
+
+    /// D296: tells the customer somebody is driving there. It goes now or not at all: a text
+    /// about twenty minutes isn't kept on the phone until there is signal again.
+    func sayOnMyWay(_ choice: OnMyWayChoice) {
+        guard let offer = task?.on_my_way else { return }
+        // The answer may be lost after the text went out, and the same words again never send a second one.
+        let key = lastTold?.words == choice.text ? lastTold?.key ?? UUID().uuidString : UUID().uuidString
+        lastTold = (choice.text, key)
+        showAndSave({ task in
+            task.on_my_way?.failed = false
+            task.on_my_way?.choices = []
+        }, { [self] in
+            _ = try await MessagingRepository(api: graph.api).send(
+                companyId: companyId, conversationId: offer.conversation_id, body: choice.text, media: nil, idempotencyKey: key
+            )
+            lastTold = nil
+        })
     }
 
     func toggleConfirmed() {
@@ -531,26 +565,7 @@ final class TaskDetailModel {
         if taskNeedsScope(task?.repeatRule) {
             asksDeleteScope = true
         } else {
-            askThenDelete(scope: nil)
-        }
-    }
-
-    /// A task with notes or files asks first. A plain one goes at once.
-    func askThenDelete(scope: String?) {
-        Task {
-            // The question about a repeating task has to close before the next one opens.
-            if scope != nil { try? await Task.sleep(for: .milliseconds(300)) }
-            if !hasReadNotes { await loadNotes() }
-            guard let task else { return }
-            let written = task.activity.filter { $0.kind == "note" }.count
-                + notes.filter { $0.kind == "comment" }.count
-            if let summary = taskDeleteSummary(
-                notes: written, files: task.attachments.count, locale: UiLocaleStore.shared.resolved
-            ) {
-                confirmingDelete = Deletion(summary: summary, scope: scope)
-            } else {
-                delete(scope: scope)
-            }
+            delete(scope: nil)
         }
     }
 
@@ -568,13 +583,12 @@ final class TaskDetailModel {
         isDeleting = true
         Task {
             do {
-                let queued = try await mutations.delete(companyId: companyId, taskId: taskId, scope: scope)
+                let offers = try await mutations.delete(companyId: companyId, taskId: taskId, scope: scope)
                 isDeleted = true
-                if let queued {
-                    correction = queued
-                } else {
-                    AppRouter.shared.say(text("contactsTasks.deleted"))
-                }
+                sayTasksDeleted(
+                    text("contactsTasks.deleted"), ids: [taskId], offers: offers, api: graph.api,
+                    companyId: companyId, locale: UiLocaleStore.shared.resolved
+                )
             } catch let error as ApiError where error.code == ApiErrorCode.forbidden {
                 AppRouter.shared.say(text("contactsTasks.deleteForbidden"))
             } catch {

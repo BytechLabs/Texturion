@@ -346,12 +346,18 @@ describe("eventSentence, quotes (D223)", () => {
   it("says what happened to a quote, and what it was", () => {
     expect(NARRATED_QUOTE_EVENT_TYPES.map((type) => said(type, "sam"))).toEqual([
       "Sam Ortiz sent a quote: $450, Paint the hall",
-      "They said yes to the quote: $450, Paint the hall",
+      "Sam Ortiz noted that they said yes: $450, Paint the hall",
       "Sam Ortiz noted that they said no: $450, Paint the hall",
       "Sam Ortiz withdrew the quote: $450, Paint the hall",
       "Sam Ortiz reopened the quote: $450, Paint the hall",
     ]);
+    expect(said("quote_accepted", null)).toBe("They said yes to the quote: $450, Paint the hall");
     expect(said("quote_declined", null)).toBe("They said no to the quote: $450, Paint the hall");
+  });
+
+  it("D282: says how far several prices went", () => {
+    const several = { amount_cents: 45_000, highest_cents: 90_000, currency: "cad", description: "Paint the hall" };
+    expect(said("quote_declined", null, several)).toBe("They said no to the quote: $450 to $900, Paint the hall");
   });
 
   it("stands alone when the row has no figure", () => {

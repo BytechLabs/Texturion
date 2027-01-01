@@ -46,7 +46,6 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/settings/contact-fields-card.tsx": "form: a contact field",
   "components/settings/invite-row.tsx": "an invite: its role, its numbers and sending it again",
   "components/settings/invite-teammate.tsx": "form: who to invite, and what they can do",
-  "components/settings/password-row.tsx": "form: a new password",
   "components/settings/tag-management-card.tsx":
     "form: what a tag means, and a picker for the tag to fold it into",
   "components/tasks/booking-form.tsx": "form: who, which days and what time",

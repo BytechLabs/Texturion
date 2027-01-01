@@ -66,6 +66,56 @@ begin
   execute p_sql;
 end $$;
 
+-- Runs a sweep with the database made to choose the rows one of two ways: once
+-- for the statement, or once more for every row it looks at. Left to itself it
+-- picks by how full it thinks the tables are, which a test cannot hold still,
+-- and it keeps the way it picked for a statement it has run before, so what it
+-- kept is thrown away first and again afterwards.
+create function pg_temp.sweeps(p_sweep text, p_way text) returns integer
+language plpgsql as $$
+declare
+  v_once constant boolean := p_way = 'once';
+  v_took integer;
+begin
+  perform set_config('plan_cache_mode', 'force_custom_plan', true);
+  perform set_config('enable_nestloop', case when v_once then 'off' else 'on' end, true);
+  perform set_config(g, case when v_once then 'on' else 'off' end, true)
+     from unnest(array['enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
+  discard plans;
+  execute format('select %s()', p_sweep::regproc) into v_took;
+  perform set_config(g, 'on', true)
+     from unnest(array['enable_nestloop', 'enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
+  perform set_config('plan_cache_mode', 'auto', true);
+  discard plans;
+  return v_took;
+end $$;
+
+-- The helper shown to do what it says, on a delete that chooses its rows
+-- inside itself, as the sweeps once did. Chosen once it keeps to its ten;
+-- chosen for every row it takes more. If a later database stops running it the
+-- second way, this fails here and says that the sweeps' own tests hold nothing.
+create temp table careless_rows (id integer primary key) on commit drop;
+insert into careless_rows select generate_series(1, 200);
+create function pg_temp.careless_sweep() returns integer
+language plpgsql as $$
+declare
+  v_count integer;
+begin
+  delete from careless_rows gone
+   where gone.id in (select r.id from careless_rows r limit 10 for update skip locked);
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+do $$
+declare
+  v_once integer := pg_temp.sweeps('pg_temp.careless_sweep', 'once');
+  v_every integer := pg_temp.sweeps('pg_temp.careless_sweep', 'for every row');
+begin
+  if v_once is distinct from 10 or v_every is null or v_every <= 10 then
+    raise exception 'the helper no longer makes the database choose both ways: once took %, for every row took %', v_once, v_every;
+  end if;
+end $$;
+
 -- Does the table itself refuse this, with no grant in the way?
 create function pg_temp.owner_is_refused(p_sql text) returns boolean
 language plpgsql security definer as $$
@@ -77,6 +127,15 @@ begin
       return true;
   end;
   return false;
+end $$;
+
+create function pg_temp.owner_says(p_sql text) returns text
+language plpgsql security definer as $$
+declare
+  v text;
+begin
+  execute p_sql into v;
+  return v;
 end $$;
 
 create function pg_temp.owner_counts(p_sql text) returns bigint
@@ -101,21 +160,54 @@ language sql as $$
 $$;
 
 -- A request as the server stores it once it has checked the app.
-create function pg_temp.opens(p_app text, p_scopes text[], p_for_person boolean, p_person uuid, p_word text)
+-- Each from a ticket of its own, made now, in the first workspace unless another is named.
+create function pg_temp.opens(p_app text, p_scopes text[], p_for_person boolean, p_person uuid, p_word text,
+                              p_company uuid default 'c0ab0000-0000-4000-8000-0000000000c1')
 returns uuid
 language sql as $$
   select public.app_allow_open(
     p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
     p_scopes, pg_temp.challenge_of(p_word),
-    case when p_for_person then 'mcp' else 'public_api' end, 'sample-state', p_for_person, p_person)
+    case when p_for_person then 'mcp' else 'public_api' end, 'sample-state', p_for_person, p_person,
+    p_company, pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp())
 $$;
+
+-- The same call as text, with some of what it says changed, for the tests that
+-- change one thing. Nothing changed stores a request.
+create function pg_temp.open_call(p_changed jsonb) returns text
+language sql as $$
+  select format(
+    'select public.app_allow_open(%L, %L, %L, %L::text[], %L, %L, %L, %L::boolean, %L::uuid, %L::uuid, %L, %s)',
+    v ->> 'app', v ->> 'client', v ->> 'back', v ->> 'scopes', v ->> 'challenge', v ->> 'audience',
+    v ->> 'state', v ->> 'for_person', v ->> 'person', v ->> 'company', v ->> 'ticket', v ->> 'asked_at')
+    from (select jsonb_build_object(
+            'app', 'sample_ai', 'client', 'https://sample.example/c', 'back', 'https://sample.example/cb',
+            'scopes', '{contacts:read}', 'challenge', pg_temp.challenge_of('x'), 'audience', 'mcp',
+            'state', 'sample-state', 'for_person', 'true',
+            'person', 'c0ab0000-0000-4000-8000-000000000001',
+            'company', 'c0ab0000-0000-4000-8000-0000000000c1',
+            'ticket', pg_temp.hash_of('ticket ' || gen_random_uuid()::text),
+            'asked_at', 'clock_timestamp()') || p_changed as v) one
+$$;
+
+-- What the database says when it refuses this, or that it took it.
+create function pg_temp.says(p_sql text) returns text
+language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when check_violation then
+    return sqlerrm;
+  end;
+  return 'took it';
+end $$;
 
 -- Allow, then the code for a pair of tokens. Returns the connection.
 create function pg_temp.connects(p_app text, p_scopes text[], p_for_person boolean, p_person uuid, p_company uuid, p_word text)
 returns uuid
 language plpgsql as $$
 declare
-  v_request uuid := pg_temp.opens(p_app, p_scopes, p_for_person, p_person, p_word);
+  v_request uuid := pg_temp.opens(p_app, p_scopes, p_for_person, p_person, p_word, p_company);
   v_connection uuid;
   v_status text;
 begin
@@ -166,7 +258,7 @@ begin
     and not has_function_privilege('anon', 'public.app_token_holder(text, text)', 'execute')
     and not has_function_privilege('authenticated', 'public.app_code_redeem(text, text, text, text, text, text, text)', 'execute')
     and not has_function_privilege('anon', 'public.app_token_refresh(text, text, text, text, text)', 'execute')
-    and not has_function_privilege('authenticated', 'public.app_allow_open(text, text, text, text[], text, text, text, boolean, uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_allow_open(text, text, text, text[], text, text, text, boolean, uuid, uuid, text, timestamptz)', 'execute')
     and not has_function_privilege('anon', 'public.app_tokens_sweep()', 'execute'));
   -- A connection: the server takes away and stops, and nothing more.
   perform pg_temp.must_refuse('CG-1 the server writes a connection itself',
@@ -202,42 +294,150 @@ do $$
 declare
   v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
   v_crew  constant uuid := 'c0ab0000-0000-4000-8000-000000000002';
+  v_gone  constant uuid := 'c0ab0000-0000-4000-8000-000000000003';
+  v_other constant uuid := 'c0ab0000-0000-4000-8000-000000000004';
   v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_c2    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c2';
   v_request uuid;
   v_newest uuid;
+  v_late text;
+  v_ahead text;
+  v_ahead_id uuid;
+  v_first uuid;
+  v_again uuid;
   v_n int;
 begin
   v_request := pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two');
   perform pg_temp.must('CG-2 the person it is for reads it',
-    (select count(*) from public.app_allow_read(v_request, v_owner)) = 1);
+    (select count(*) from public.app_allow_read(v_request, v_owner, v_c1)) = 1);
   perform pg_temp.must('CG-2 it lasts ten minutes',
-    (select expires_at - clock_timestamp() from public.app_allow_read(v_request, v_owner))
+    (select expires_at - clock_timestamp() from public.app_allow_read(v_request, v_owner, v_c1))
       between interval '9 minutes' and interval '10 minutes');
   perform pg_temp.must('CG-2 nobody else reads it',
-    (select count(*) from public.app_allow_read(v_request, v_crew)) = 0);
+    (select count(*) from public.app_allow_read(v_request, v_crew, v_c1)) = 0);
+  perform pg_temp.must('CG-2 it is read in the workspace it was stored in and in no other',
+    (select count(*) from public.app_allow_read(v_request, v_owner, v_c2)) = 0
+    and (select count(*) from public.app_allow_read(v_request, v_owner, null)) = 0);
   perform pg_temp.must_refuse('CG-2 somebody else allows it', format(
     $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('two code')));
 
-  perform pg_temp.must_refuse('CG-2 a return address that is not https', format(
-    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'http://sample.example/cb', array['contacts:read'], %L, 'mcp', null, true, %L)$q$,
-    pg_temp.challenge_of('x'), v_owner));
-  perform pg_temp.must_refuse('CG-2 a challenge that is not a SHA-256', format(
-    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], 'plain', 'mcp', null, true, %L)$q$, v_owner));
-  perform pg_temp.must_refuse('CG-2 an app for one person asking for the public API', format(
-    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'public_api', null, true, %L)$q$,
-    pg_temp.challenge_of('x'), v_owner));
-  perform pg_temp.must_refuse('CG-2 a place that does not exist', format(
-    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'everywhere', null, true, %L)$q$,
-    pg_temp.challenge_of('x'), v_owner));
-  perform pg_temp.must_refuse('CG-2 permissions that are not a list of names', format(
-    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['everything'], %L, 'mcp', null, true, %L)$q$,
-    pg_temp.challenge_of('x'), v_owner));
-  perform pg_temp.must_refuse('CG-2 an app whose id is not one', format(
-    $q$select public.app_allow_open('Sample AI', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'mcp', null, true, %L)$q$,
-    pg_temp.challenge_of('x'), v_owner));
-  perform pg_temp.must_refuse('CG-2 a request for nobody', format(
-    $q$select public.app_allow_open('sample_ai', 'https://sample.example/c', 'https://sample.example/cb', array['contacts:read'], %L, 'mcp', null, true, null)$q$,
-    pg_temp.challenge_of('x')));
+  -- One thing wrong at a time. The call they change is a good one.
+  perform pg_temp.must('CG-2 the call the next tests change stores a request',
+    pg_temp.says(pg_temp.open_call('{}')) = 'took it');
+  perform pg_temp.must_refuse('CG-2 a return address that is not https',
+    pg_temp.open_call('{"back": "http://sample.example/cb"}'));
+  perform pg_temp.must_refuse('CG-2 a challenge that is not a SHA-256', pg_temp.open_call('{"challenge": "plain"}'));
+  perform pg_temp.must_refuse('CG-2 an app for one person asking for the public API',
+    pg_temp.open_call('{"audience": "public_api"}'));
+  perform pg_temp.must_refuse('CG-2 a place that does not exist', pg_temp.open_call('{"audience": "everywhere"}'));
+  perform pg_temp.must_refuse('CG-2 permissions that are not a list of names',
+    pg_temp.open_call('{"scopes": "{everything}"}'));
+  perform pg_temp.must_refuse('CG-2 an app whose id is not one', pg_temp.open_call('{"app": "Sample AI"}'));
+  perform pg_temp.must('CG-2 a request for nobody, in no workspace, with no value of the app''s, from no ticket or made at no time',
+    pg_temp.says(pg_temp.open_call('{"person": null}')) = 'this request is incomplete'
+    and pg_temp.says(pg_temp.open_call('{"company": null}')) = 'this request is incomplete'
+    and pg_temp.says(pg_temp.open_call('{"state": null}')) = 'this request is incomplete'
+    and pg_temp.says(pg_temp.open_call('{"ticket": null}')) = 'this request is incomplete'
+    and pg_temp.says(pg_temp.open_call('{"asked_at": "null"}')) = 'this request is incomplete');
+  perform pg_temp.must('CG-2 a ticket that is not the hash of one',
+    pg_temp.says(pg_temp.open_call('{"ticket": "ticket"}')) = 'this request is incomplete'
+    and pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', upper(pg_temp.hash_of('capitals'))))) = 'this request is incomplete');
+
+  -- Who stores one, and where.
+  perform pg_temp.must('CG-2 anybody in the workspace stores one, whatever they may do there',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('person', v_crew))) = 'took it');
+  perform pg_temp.must('CG-2 somebody who was taken off the team, or was never on it, stores none',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('person', v_gone))) = 'this person may not allow that here'
+    and pg_temp.says(pg_temp.open_call(jsonb_build_object('person', v_other))) = 'this person may not allow that here'
+    and pg_temp.says(pg_temp.open_call(jsonb_build_object('company', v_c2))) = 'this person may not allow that here');
+  perform pg_temp.owner_does(format('update public.companies set deleted_at = now() where id = %L', v_c1));
+  perform pg_temp.must('CG-2 nobody stores one in a workspace that was closed',
+    pg_temp.says(pg_temp.open_call('{}')) = 'this person may not allow that here');
+  perform pg_temp.owner_does(format('update public.companies set deleted_at = null where id = %L', v_c1));
+
+  -- The ten minutes run from when the link was made, not from when it was stored.
+  v_late := pg_temp.hash_of('ticket made nine minutes ago');
+  execute pg_temp.open_call(jsonb_build_object(
+    'ticket', v_late, 'asked_at', $q$clock_timestamp() - interval '9 minutes'$q$));
+  perform pg_temp.must('CG-2 a link made nine minutes ago has one minute left',
+    pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_allow_requests
+          where ticket_hash = %L and expires_at - created_at between interval '59 seconds' and interval '1 minute'$q$, v_late)) = 1);
+  perform pg_temp.must('CG-2 a link made ten minutes ago stores nothing',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('asked_at', $q$clock_timestamp() - interval '10 minutes'$q$)))
+      = 'this request can no longer be answered');
+  -- Two clocks: the server's may be a little ahead of this one, and no more.
+  v_ahead := pg_temp.hash_of('ticket from a clock that is ahead');
+  execute pg_temp.open_call(jsonb_build_object(
+    'ticket', v_ahead, 'asked_at', $q$clock_timestamp() + interval '30 seconds'$q$)) into v_ahead_id;
+  perform pg_temp.must('CG-2 a link from a clock a little ahead lasts ten minutes from now and no longer',
+    pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_allow_requests
+          where ticket_hash = %L and expires_at - created_at = interval '10 minutes'$q$, v_ahead)) = 1);
+  perform pg_temp.must('CG-2 a link from further ahead than two clocks differ stores nothing',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('asked_at', $q$clock_timestamp() + interval '31 seconds'$q$)))
+      = 'this request is incomplete');
+
+  -- A ticket stores one request. Whoever stored it finds it again while it waits.
+  v_first := pg_temp.owner_says(format('select id from public.app_allow_requests where ticket_hash = %L', v_late));
+  execute pg_temp.open_call(jsonb_build_object('ticket', v_late)) into v_again;
+  perform pg_temp.must('CG-2 the same person storing a ticket again gets the request they stored, and no second one',
+    v_again = v_first
+    and pg_temp.owner_counts(format('select count(*) from public.app_allow_requests where ticket_hash = %L', v_late)) = 1);
+  perform pg_temp.must('CG-2 nobody else stores it, and the same person in no other workspace',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', v_late, 'person', v_crew))) = 'this request can no longer be answered'
+    and pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', v_late, 'person', v_other, 'company', v_c2))) = 'this request can no longer be answered');
+  -- In two workspaces at once, so that "the same person" alone is not enough.
+  perform pg_temp.owner_does(format(
+    $q$insert into public.company_members (company_id, user_id, role) values (%L, %L, 'admin')$q$, v_c2, v_owner));
+  perform pg_temp.must('CG-2 the same person in another workspace of theirs does not get it either',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', v_late, 'company', v_c2))) = 'this request can no longer be answered');
+  perform pg_temp.owner_does(format(
+    'delete from public.company_members where company_id = %L and user_id = %L', v_c2, v_owner));
+  -- Found again only by somebody who is still on the team: that is asked before anything is looked for.
+  perform pg_temp.owner_does(format(
+    'update public.company_members set deactivated_at = null where company_id = %L and user_id = %L', v_c1, v_gone));
+  execute pg_temp.open_call(jsonb_build_object('ticket', pg_temp.hash_of('two-left ticket'), 'person', v_gone)) into v_again;
+  perform pg_temp.owner_does(format(
+    'update public.company_members set deactivated_at = now() where company_id = %L and user_id = %L', v_c1, v_gone));
+  perform pg_temp.must('CG-2 somebody taken off the team does not get the request they stored',
+    v_again is not null
+    and pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', pg_temp.hash_of('two-left ticket'), 'person', v_gone)))
+      = 'this person may not allow that here');
+  -- Found again only while it waits: not once its time is over, and not once it is answered.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_allow_requests set created_at = created_at - interval '2 minutes', expires_at = expires_at - interval '2 minutes' where ticket_hash = %L$q$, v_late));
+  perform pg_temp.must('CG-2 a ticket whose request ran out stores nothing more, for the same person either',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', v_late))) = 'this request can no longer be answered');
+  perform public.app_allow_refuse(v_ahead_id, v_owner);
+  perform pg_temp.must('CG-2 nor does a ticket whose request was answered',
+    pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', v_ahead))) = 'this request can no longer be answered');
+  perform pg_temp.must('CG-2 and the table holds that by itself', pg_temp.owner_is_refused(format(
+    $q$insert into public.app_allow_requests
+         (registered_app, client_id, redirect_uri, scopes, code_challenge, audience, state, for_person, person_id,
+          asked_in, ticket_hash, created_at, expires_at)
+       select registered_app, client_id, redirect_uri, scopes, code_challenge, audience, state, for_person, person_id,
+              asked_in, ticket_hash, created_at, expires_at
+         from public.app_allow_requests where ticket_hash = %L$q$, v_late)));
+  perform pg_temp.must('CG-2 a request has a ticket and a workspace, or neither',
+    pg_temp.owner_is_refused(format('update public.app_allow_requests set asked_in = null where ticket_hash = %L', v_late))
+    and pg_temp.owner_is_refused(format('update public.app_allow_requests set ticket_hash = null where ticket_hash = %L', v_late))
+    and pg_temp.owner_is_refused(format($q$update public.app_allow_requests set ticket_hash = 'short' where ticket_hash = %L$q$, v_late)));
+  -- A request from before there were tickets has no workspace, and is read in none.
+  perform pg_temp.owner_does(format(
+    $q$insert into public.app_allow_requests
+         (id, registered_app, client_id, redirect_uri, scopes, code_challenge, audience, state, for_person, person_id,
+          created_at, expires_at)
+       select 'c0ab0000-0000-4000-8000-0000000000e1', registered_app, client_id, redirect_uri, scopes, code_challenge,
+              audience, state, for_person, person_id, created_at, expires_at
+         from public.app_allow_requests where id = %L$q$, v_request));
+  perform pg_temp.must('CG-2 a request stored without a workspace is read in none',
+    pg_temp.owner_counts($q$select count(*) from public.app_allow_requests
+                             where id = 'c0ab0000-0000-4000-8000-0000000000e1' and asked_in is null
+                               and answered_at is null and expires_at > clock_timestamp()$q$) = 1
+    and (select count(*) from public.app_allow_read('c0ab0000-0000-4000-8000-0000000000e1', v_owner, null)) = 0
+    and (select count(*) from public.app_allow_read('c0ab0000-0000-4000-8000-0000000000e1', v_owner, v_c1)) = 0);
+  perform pg_temp.owner_does(format('delete from public.app_allow_requests where id <> %L', v_request));
 
   -- Ten wait at once for one person. One more takes the place of the oldest, so
   -- the list cannot be filled to keep somebody from connecting.
@@ -247,28 +447,43 @@ begin
   perform pg_temp.opens('sample_ai', array['contacts:read'], true, v_crew, 'two-crew');
   v_newest := pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two-11');
   perform pg_temp.must('CG-2 ten wait for one person, however many are opened',
-    pg_temp.owner_counts(format('select count(*) from public.app_allow_requests where person_id = %L', v_owner)) = 10);
+    pg_temp.owner_counts(format(
+      'select count(*) from public.app_allow_requests where person_id = %L and answered_at is null', v_owner)) = 10);
   perform pg_temp.must('CG-2 the eleventh took the place of the oldest',
-    (select count(*) from public.app_allow_read(v_request, v_owner)) = 0
-    and (select count(*) from public.app_allow_read(v_newest, v_owner)) = 1);
+    (select count(*) from public.app_allow_read(v_request, v_owner, v_c1)) = 0
+    and (select count(*) from public.app_allow_read(v_newest, v_owner, v_c1)) = 1);
+  -- Kept, so that its ticket stays used.
+  perform pg_temp.must('CG-2 the one that lost its place is kept as refused, and its ticket stays used',
+    pg_temp.owner_counts(format(
+      'select count(*) from public.app_allow_requests where id = %L and allowed is false and answered_at is not null', v_request)) = 1
+    and pg_temp.says(pg_temp.open_call(jsonb_build_object('ticket', pg_temp.owner_says(format(
+          'select ticket_hash from public.app_allow_requests where id = %L', v_request)))))
+        = 'this request can no longer be answered');
   perform pg_temp.must('CG-2 and nobody else lost one',
-    pg_temp.owner_counts(format('select count(*) from public.app_allow_requests where person_id = %L', v_crew)) = 1);
+    pg_temp.owner_counts(format(
+      'select count(*) from public.app_allow_requests where person_id = %L and answered_at is null', v_crew)) = 1);
   v_request := v_newest;
 
   -- Ten minutes later.
   perform pg_temp.owner_does(format(
     $q$update public.app_allow_requests set created_at = created_at - interval '11 minutes', expires_at = expires_at - interval '11 minutes' where person_id = %L$q$, v_owner));
   perform pg_temp.must('CG-2 a request that ran out is not shown',
-    (select count(*) from public.app_allow_read(v_request, v_owner)) = 0);
+    (select count(*) from public.app_allow_read(v_request, v_owner, v_c1)) = 0);
   perform pg_temp.must_refuse('CG-2 a request that ran out is allowed', format(
     $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_owner, v_c1, pg_temp.hash_of('two code')));
   perform pg_temp.must('CG-2 a request that ran out is refused by nobody',
     (select count(*) from public.app_allow_refuse(v_request, v_owner)) = 0);
+  -- One that ran out holds no place: the next one opened marks it, and the nine
+  -- newest that can still be answered are the ones that stay.
+  perform pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two-after');
+  perform pg_temp.must('CG-2 those that ran out wait no more once another is opened',
+    pg_temp.owner_counts(format(
+      'select count(*) from public.app_allow_requests where person_id = %L and answered_at is null', v_owner)) = 1);
   -- An answered request is not shown again.
   v_request := pg_temp.opens('sample_ai', array['contacts:read'], true, v_owner, 'two-12');
   perform public.app_allow_refuse(v_request, v_owner);
   perform pg_temp.must('CG-2 an answered request is not shown again',
-    (select count(*) from public.app_allow_read(v_request, v_owner)) = 0);
+    (select count(*) from public.app_allow_read(v_request, v_owner, v_c1)) = 0);
   perform pg_temp.owner_does('delete from public.app_allow_requests');
   raise notice 'CG-2 PASSED: a request is stored whole, for one person, for ten minutes';
 end $$;
@@ -296,10 +511,15 @@ begin
   v_request := pg_temp.opens('sample_bot', array['messages:send', 'contacts:read'], false, v_crew, 'three-crew');
   perform pg_temp.must_refuse('CG-3 a crew member allows a bot', format(
     $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_crew, v_c1, pg_temp.hash_of('three-crew code')));
+  -- Taken off the team between opening the page and pressing.
+  perform pg_temp.owner_does(format(
+    'update public.company_members set deactivated_at = null where company_id = %L and user_id = %L', v_c1, v_gone));
   v_request := pg_temp.opens('sample_bot', array['messages:send'], false, v_gone, 'three-gone');
+  perform pg_temp.owner_does(format(
+    'update public.company_members set deactivated_at = now() where company_id = %L and user_id = %L', v_c1, v_gone));
   perform pg_temp.must_refuse('CG-3 somebody who left allows a bot', format(
     $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_gone, v_c1, pg_temp.hash_of('three-gone code')));
-  v_request := pg_temp.opens('sample_bot', array['messages:send'], false, v_other, 'three-other');
+  v_request := pg_temp.opens('sample_bot', array['messages:send'], false, v_other, 'three-other', v_c2);
   perform pg_temp.must_refuse('CG-3 another workspace''s owner allows a bot here', format(
     $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_other, v_c1, pg_temp.hash_of('three-other code')));
 
@@ -327,7 +547,7 @@ begin
     $q$select public.app_allow(%L, %L, %L, true, null, %L)$q$, v_request, v_owner, v_c1, pg_temp.hash_of('three code')));
   perform pg_temp.owner_does(format('update public.companies set deleted_at = null where id = %L', v_c1));
   perform pg_temp.must('CG-3 a refused try leaves the request to be answered',
-    (select count(*) from public.app_allow_read(v_request, v_owner)) = 1);
+    (select count(*) from public.app_allow_read(v_request, v_owner, v_c1)) = 1);
 
   select * into v_back from public.app_allow(
     v_request, v_owner, v_c1, false,
@@ -524,7 +744,8 @@ begin
     perform pg_temp.owner_does('delete from public.app_allow_requests');
     v_request := public.app_allow_open('sample_four', v_client, v_back, array['contacts:read'],
       translate(rtrim(encode(sha256(convert_to(v_odd, 'UTF8')), 'base64'), '='), '+/', '-_'),
-      'public_api', null, false, v_owner);
+      'public_api', 'sample-state', false, v_owner, v_c1,
+      pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp());
     perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
     perform pg_temp.must('CG-4 a secret of ' || length(v_odd) || ' characters, or outside the alphabet',
       (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, v_odd, 'public_api',
@@ -535,7 +756,8 @@ begin
     perform pg_temp.owner_does('delete from public.app_allow_requests');
     v_request := public.app_allow_open('sample_four', v_client, v_back, array['contacts:read'],
       translate(rtrim(encode(sha256(convert_to(v_odd, 'UTF8')), 'base64'), '='), '+/', '-_'),
-      'public_api', null, false, v_owner);
+      'public_api', 'sample-state', false, v_owner, v_c1,
+      pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp());
     perform public.app_allow(v_request, v_owner, v_c1, true, null, pg_temp.hash_of('four code'));
     perform pg_temp.must('CG-4 a secret of ' || length(v_odd) || ' characters is taken',
       (select status from public.app_code_redeem(pg_temp.hash_of('four code'), v_client, v_back, v_odd, 'public_api',
@@ -893,6 +1115,8 @@ declare
   v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
   v_live uuid;
   v_ended uuid;
+  v_way text;
+  v_kind text;
 begin
   perform pg_temp.owner_does('delete from public.app_tokens');
   perform pg_temp.owner_does('delete from public.app_allow_requests');
@@ -939,18 +1163,36 @@ begin
   perform pg_temp.must('CG-7 tokens long past their end are erased', pg_temp.owner_counts(format(
     'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 0);
 
-  -- More than one run can take: a run takes 5,000 and leaves the rest, so that
-  -- no run is ever too long to finish.
-  perform pg_temp.owner_does(format($q$
-    insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at)
-    select %L, %L, 'access', 'public_api', encode(sha256(('bite ' || n)::bytea), 'hex'),
-           clock_timestamp() - interval '3 days', clock_timestamp() - interval '2 days'
-      from generate_series(1, 5001) n$q$, v_live, v_c1));
-  perform pg_temp.must('CG-7 one run takes one bite', public.app_tokens_sweep() = 5000);
-  perform pg_temp.must('CG-7 and leaves the rest', pg_temp.owner_counts(format(
-    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 1);
-  perform pg_temp.must('CG-7 which the next run takes', public.app_tokens_sweep() = 1);
-  perform pg_temp.must('CG-7 and a run with nothing to do says so', public.app_tokens_sweep() = 0);
+  -- More than one run can take: a run takes 5,000 of each kind and leaves the
+  -- rest, so that no run is ever too long to finish. Each kind is tried both
+  -- ways the database may run a choice of rows: once for the statement, and once
+  -- more for every row it looks at, where a choice made inside the delete takes
+  -- the next 5,000 on every go and so takes everything.
+  foreach v_way in array array['once', 'for every row'] loop
+    foreach v_kind in array array['long past its end', 'ended and never used', 'of a connection that ended', 'a request nobody answered'] loop
+      perform pg_temp.owner_does(case v_kind
+        when 'a request nobody answered' then format($q$
+          insert into public.app_allow_requests (registered_app, client_id, redirect_uri, scopes, code_challenge,
+                 audience, for_person, person_id, created_at, expires_at)
+          select 'sample_seven', 'sample_seven', 'https://sample-seven.com/back', array['contacts:read'], repeat('a', 43),
+                 'public_api', false, %L, clock_timestamp() - interval '3 days', clock_timestamp() - interval '3 days' + interval '10 minutes'
+            from generate_series(1, 5001) n$q$, v_owner)
+        else format($q$
+          insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at, ended_at, ended_because)
+          select %L, %L, 'access', 'public_api', encode(sha256((%L || n)::bytea), 'hex'), clock_timestamp() - interval '3 days',
+                 clock_timestamp() + %L::interval, %s
+            from generate_series(1, 5001) n$q$,
+          case v_kind when 'of a connection that ended' then v_ended else v_live end, v_c1, v_way || v_kind,
+          case v_kind when 'long past its end' then '-2 days' else '1 hour' end,
+          case v_kind when 'ended and never used' then $q$clock_timestamp() - interval '2 days', 'replaced'$q$ else 'null, null' end)
+        end);
+      perform pg_temp.must(format('CG-7 one run takes one bite (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 5000);
+      perform pg_temp.must(format('CG-7 and leaves the rest (%s, chosen %s)', v_kind, v_way), pg_temp.owner_counts(
+        'select (select count(*) from public.app_tokens) + (select count(*) from public.app_allow_requests)') = 1);
+      perform pg_temp.must(format('CG-7 which the next run takes (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 1);
+      perform pg_temp.must(format('CG-7 and a run with nothing to do says so (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 0);
+    end loop;
+  end loop;
 
   -- Made again, it is still the server's to call and nobody else's.
   perform pg_temp.must('CG-7 the sweep is still the server''s to call and nobody else''s',
@@ -1013,6 +1255,217 @@ begin
     raise exception 'CG-9 FAILED: the erasure took another workspace''s tokens';
   end if;
   raise notice 'CG-9 PASSED: an erased workspace leaves no request and no token, and nobody else loses one';
+end $$;
+
+-- ===========================================================================
+-- CG-10. Which connection a refresh token is for: asked before it is used, so
+--        the server can count for the connection first.
+-- ===========================================================================
+
+-- What the function says about a hash, as whoever asks: the connection, or
+-- 'none'. Anything but one row that agrees with itself is neither.
+create function pg_temp.names(p_hash text) returns text
+language sql as $$
+  select case
+           when count(*) <> 1 then 'not one row'
+           when bool_and(said.known) and min(said.connection_id::text) is not null then min(said.connection_id::text)
+           when not bool_or(said.known) and min(said.connection_id::text) is null then 'none'
+           else 'a row that contradicts itself'
+         end
+    from public.app_refresh_connection(p_hash) said
+$$;
+
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_connection uuid;
+  v_other uuid;
+  v_again uuid;
+begin
+  -- Asked as the server asks it, so that it must work with the server's rights.
+  set local role service_role;
+  v_connection := pg_temp.connects('sample_ten', array['contacts:read'], false, v_owner, v_c1, 'ten');
+  v_other := pg_temp.connects('sample_ten_b', array['contacts:read'], false, v_owner, v_c1, 'ten-b');
+  perform pg_temp.must('CG-10 a refresh token names its own connection',
+    pg_temp.names(pg_temp.hash_of('ten refresh')) = v_connection::text
+    and pg_temp.names(pg_temp.hash_of('ten-b refresh')) = v_other::text
+    and v_connection <> v_other);
+  perform pg_temp.must('CG-10 asking spends nothing',
+    pg_temp.holds('ten access', 'public_api')
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten refresh'), 'sample_ten', 'public_api',
+           pg_temp.hash_of('ten a2'), pg_temp.hash_of('ten r2'))) = 'issued');
+  -- A used one is still looked at by the next step, which ends the connection
+  -- for it, so it still names the connection it is counted for.
+  perform pg_temp.must('CG-10 a used one still names its connection, and so does the next',
+    pg_temp.names(pg_temp.hash_of('ten refresh')) = v_connection::text
+    and pg_temp.names(pg_temp.hash_of('ten r2')) = v_connection::text);
+  perform pg_temp.must('CG-10 an access token, a code, an unknown hash and no hash name none, each in a row that says so',
+    pg_temp.names(pg_temp.hash_of('ten a2')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('ten code')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('nobody')) = 'none'
+    and pg_temp.names('not a hash') = 'none'
+    and pg_temp.names(upper(pg_temp.hash_of('ten r2'))) = 'none'
+    and pg_temp.names(null) = 'none');
+
+  -- From another time: refused by the next step with nothing ended, so counted
+  -- for nobody here.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set expires_at = clock_timestamp() - interval '1 second' where token_hash = %L$q$,
+    pg_temp.hash_of('ten r2')));
+  perform pg_temp.must('CG-10 a refresh token past its end names none',
+    pg_temp.names(pg_temp.hash_of('ten r2')) = 'none'
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten r2'), 'sample_ten', 'public_api',
+           pg_temp.hash_of('ten a3'), pg_temp.hash_of('ten r3'))) = 'refused');
+  v_again := pg_temp.connects('sample_ten_b', array['contacts:read'], false, v_owner, v_c1, 'ten-c');
+  perform pg_temp.must('CG-10 a refresh token from before the last press on Allow names none, and the new one does',
+    v_again = v_other
+    and pg_temp.names(pg_temp.hash_of('ten-b refresh')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('ten-c refresh')) = v_other::text
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten-b refresh'), 'sample_ten_b', 'public_api',
+           pg_temp.hash_of('ten-b a2'), pg_temp.hash_of('ten-b r2'))) = 'refused'
+    and pg_temp.holds('ten-c access', 'public_api'));
+
+  perform pg_temp.must('CG-10 only the server may ask',
+    has_function_privilege('service_role', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('anon', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('public', 'public.app_refresh_connection(text)', 'execute'));
+  raise notice 'CG-10 PASSED: a refresh token names its connection while the next step would look at it, and nothing else does';
+end $$;
+
+-- ===========================================================================
+-- CG-11. Where a press on Allow would stand: asked before the press, so the
+--        server can hold its own, lower numbers.
+-- ===========================================================================
+
+-- What the function says, as whoever asks: five words, or that it was not one row.
+create function pg_temp.stands(p_request uuid, p_person uuid, p_company uuid) returns text
+language sql as $$
+  select case when count(*) <> 1 then 'not one row'
+              else min(concat_ws(' ',
+                     case when said.known then 'known' when not said.known then 'unknown' end,
+                     case when said.makes_a_connection then 'new' when not said.makes_a_connection then 'same' end,
+                     case when said.takes_a_place then 'place' when not said.takes_a_place then 'none' end,
+                     said.connected_today, said.at_work))
+         end
+    from public.app_allow_standing(p_request, p_person, p_company) said
+$$;
+
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_crew  constant uuid := 'c0ab0000-0000-4000-8000-000000000002';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_c2    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c2';
+  v_today integer;
+  v_work  integer;
+  v_owner_today integer;
+  v_owner_work  integer;
+  v_request uuid;
+  v_second  uuid;
+  v_bot     uuid;
+  v_connection uuid;
+begin
+  set local role service_role;
+  select connected_today, at_work into v_today, v_work
+    from public.app_allow_standing(gen_random_uuid(), v_crew, v_c1);
+  select connected_today, at_work into v_owner_today, v_owner_work
+    from public.app_allow_standing(gen_random_uuid(), v_owner, v_c1);
+  perform pg_temp.must('CG-11 no such request is a row that says so, with the counts',
+    pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work)
+    and pg_temp.stands(null, v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work)
+    and pg_temp.stands(gen_random_uuid(), null, v_c1) = 'unknown same none 0 0');
+
+  v_request := pg_temp.opens('sample_eleven', array['contacts:read'], true, v_crew, 'eleven');
+  perform pg_temp.must('CG-11 a first press would make a connection and take a place',
+    pg_temp.stands(v_request, v_crew, v_c1) = format('known new place %s %s', v_today, v_work));
+  perform pg_temp.must('CG-11 a request is known only to the person it was stored for',
+    pg_temp.stands(v_request, v_owner, v_c1) = format('unknown same none %s %s', v_owner_today, v_owner_work));
+  perform pg_temp.must('CG-11 asking answers nothing: the press still works',
+    (select connection_id from public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('eleven code'))) is not null);
+  perform pg_temp.must('CG-11 an answered request is known no more, and the press was counted twice over',
+    pg_temp.stands(v_request, v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work + 1));
+
+  v_second := pg_temp.opens('sample_eleven', array['contacts:read'], true, v_crew, 'eleven-b');
+  perform pg_temp.must('CG-11 a press for an app connected here already makes nothing new and takes no place',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same none %s %s', v_today + 1, v_work + 1));
+  perform pg_temp.must('CG-11 in another workspace it would be a new one',
+    pg_temp.stands(v_second, v_crew, v_c2) = format('known new place %s %s', v_today + 1, v_work + 1));
+  perform pg_temp.must('CG-11 and it is nobody else''s: the same app for another person would be new',
+    pg_temp.stands(pg_temp.opens('sample_eleven', array['contacts:read'], true, v_owner, 'eleven-c'), v_owner, v_c1)
+      = format('known new place %s %s', v_owner_today, v_owner_work));
+
+  select id into v_connection from public.app_connections
+   where company_id = v_c1 and registered_app = 'sample_eleven' and person_id = v_crew and disconnected_at is null;
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set expires_at = clock_timestamp() + interval '1 hour' where id = %L$q$, v_connection));
+  perform pg_temp.must('CG-11 a connection that has time left holds its place',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same none %s %s', v_today + 1, v_work + 1));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set expires_at = clock_timestamp() - interval '1 second' where id = %L$q$, v_connection));
+  perform pg_temp.must('CG-11 one that ran out holds no place, and the press that brings it back takes one',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same place %s %s', v_today + 1, v_work));
+
+  -- When it was connected never changes, so the test moves the day with the rules set aside.
+  perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
+    update public.app_connections set connected_at = clock_timestamp() - interval '23 hours' where id = %L;
+    alter table public.app_connections enable trigger user$q$, v_connection));
+  perform pg_temp.must('CG-11 a connection made 23 hours ago is still one of today''s',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same place %s %s', v_today + 1, v_work));
+  perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
+    update public.app_connections set connected_at = clock_timestamp() - interval '25 hours' where id = %L;
+    alter table public.app_connections enable trigger user$q$, v_connection));
+  perform pg_temp.must('CG-11 a connection made more than a day ago is not one of today''s',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same place %s %s', v_today, v_work));
+  update public.app_connections set disconnected_at = clock_timestamp(), disconnected_by = v_crew where id = v_connection;
+  perform pg_temp.must('CG-11 a disconnected one holds no place, and the app would be new again',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known new place %s %s', v_today, v_work));
+
+  perform pg_temp.owner_does(format(
+    $q$update public.app_allow_requests set expires_at = clock_timestamp() - interval '1 second' where id = %L$q$, v_second));
+  perform pg_temp.must('CG-11 a request past its ten minutes is known no more',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work));
+
+  -- A bot is the workspace's, so it takes nobody's place, and it is there for everybody.
+  v_bot := pg_temp.opens('sample_eleven_bot', array['contacts:read'], false, v_owner, 'eleven-bot');
+  perform pg_temp.must('CG-11 a bot would be new and takes no place',
+    pg_temp.stands(v_bot, v_owner, v_c1) = format('known new none %s %s', v_owner_today, v_owner_work));
+  perform pg_temp.connects('sample_eleven_bot', array['contacts:read'], false, v_owner, v_c1, 'eleven-bot-b');
+  perform pg_temp.must('CG-11 a bot that is here already is the same one, counted for who connected it and at nobody''s place',
+    pg_temp.stands(v_bot, v_owner, v_c1) = format('known same none %s %s', v_owner_today + 1, v_owner_work));
+
+  perform pg_temp.must('CG-11 and it is the same one for whoever asks, not only for who connected it',
+    pg_temp.stands(pg_temp.opens('sample_eleven_bot', array['contacts:read'], false, v_crew, 'eleven-bot-c'), v_crew, v_c1)
+      = format('known same none %s %s', v_today, v_work));
+
+  -- Counted for who connected it, whoever allowed it again later.
+  select id into v_connection from public.app_connections
+   where company_id = v_c1 and registered_app = 'sample_eleven_bot' and person_id is null and disconnected_at is null;
+  perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
+    update public.app_connections set granted_by = %L, granted_at = clock_timestamp() where id = %L;
+    alter table public.app_connections enable trigger user$q$, v_crew, v_connection));
+  perform pg_temp.must('CG-11 a bot allowed again by somebody else is still one of its first person''s, and none of theirs',
+    pg_temp.stands(gen_random_uuid(), v_owner, v_c1) = format('unknown same none %s %s', v_owner_today + 1, v_owner_work)
+    and pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work));
+
+  -- One with time left, so that only its disconnecting takes it out of the count.
+  v_connection := pg_temp.connects('sample_eleven_d', array['contacts:read'], true, v_crew, v_c1, 'eleven-d');
+  perform pg_temp.must('CG-11 an app at work holds a place',
+    pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work + 1));
+  update public.app_connections set disconnected_at = clock_timestamp(), disconnected_by = v_crew where id = v_connection;
+  perform pg_temp.must('CG-11 and none once it is disconnected, though it was still one of today''s',
+    pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work));
+
+  perform pg_temp.must('CG-11 it looks nowhere but where it says, and reads the clock each time it is asked',
+    (select p.proconfig = array['search_path=""'] and p.provolatile = 'v' and p.prosecdef
+       from pg_proc p where p.oid = 'public.app_allow_standing(uuid, uuid, uuid)'::regprocedure));
+  perform pg_temp.must('CG-11 only the server may ask',
+    has_function_privilege('service_role', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')
+    and not has_function_privilege('public', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute'));
+  raise notice 'CG-11 PASSED: the server learns what a press would make and how many there are, and the press itself is left alone';
 end $$;
 
 rollback;

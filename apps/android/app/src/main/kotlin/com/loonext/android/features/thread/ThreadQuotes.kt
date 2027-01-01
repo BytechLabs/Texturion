@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Block
@@ -24,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,22 +31,33 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
-import com.loonext.android.features.payments.Payments
+import com.loonext.android.features.quotes.ONE_PRICE
 import com.loonext.android.features.quotes.QUOTE_STATUS_KEYS
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuotePrices
 import com.loonext.android.features.quotes.QuoteStatus
 import com.loonext.android.features.quotes.Quotes
 import com.loonext.android.features.quotes.QuotesRepository
+import com.loonext.android.features.quotes.RemindChoice
+import com.loonext.android.features.quotes.WhichPriceDialog
+import com.loonext.android.features.quotes.price
+import com.loonext.android.features.quotes.pricesOnOffer
+import com.loonext.android.features.quotes.readPrices
+import com.loonext.android.features.quotes.rememberLastReminded
+import com.loonext.android.features.quotes.typedPrices
 import com.loonext.android.features.settings.BillingCurrency
-import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
@@ -55,6 +65,7 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 /**
@@ -96,12 +107,10 @@ private data class Revising(val id: String, val open: Boolean)
 
 private data class PendingQuoteDecision(val id: String, val action: QuoteDecision)
 
-private fun canUndoAcceptance(quote: Quote, now: Long): Boolean =
-    quote.allowed_actions?.contains("undo_acceptance") == true &&
-        (parseServerTime(quote.expires_at)?.toEpochMilli() ?: 0L) > now
+private fun canUndoAcceptance(quote: Quote): Boolean = quote.allowed_actions?.contains("undo_acceptance") == true
 
 internal fun isWorthShowing(quote: Quote, now: Long): Boolean {
-    if (canUndoAcceptance(quote, now)) return true
+    if (canUndoAcceptance(quote) && (parseServerTime(quote.expires_at)?.toEpochMilli() ?: 0L) > now) return true
     // A yes stays until the work it promised has a day.
     if (quote.task?.booked == false) return true
     val status = quote.shownStatus(now)
@@ -126,6 +135,8 @@ fun threadQuotes(
     draftOpen: Boolean,
     onCloseDraft: () -> Unit,
     onNotice: (String) -> Unit,
+    /** A change that can be taken back: what happened, and the way back. */
+    onUndoable: (String, () -> Unit) -> Unit,
     /** A sent quote goes out as an ordinary text the timeline does not know of. */
     onSent: () -> Unit,
     /** Sends a text that never arrived again. */
@@ -152,10 +163,14 @@ fun threadQuotes(
     val coroutines = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
-    var amount by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    var prices by remember { mutableStateOf(ONE_PRICE) }
+    var description by remember { mutableStateOf(TextFieldValue()) }
+    /** Null until somebody presses it. */
+    var remindChoice by remember { mutableStateOf<Boolean?>(null) }
     var sendingId by remember { mutableStateOf<String?>(null) }
     var decision by remember { mutableStateOf<PendingQuoteDecision?>(null) }
+    /** Said yes, and has several prices to pick from. */
+    var choosing by remember { mutableStateOf<Quote?>(null) }
     var deciding by remember { mutableStateOf(false) }
     var decisionError by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
@@ -169,12 +184,24 @@ fun threadQuotes(
     val shown = rows.filter { isWorthShowing(it, now) }
     val showForm = canAct && (draftOpen || editId != null || revising != null)
 
+    val lastReminded = rememberLastReminded(repo, companyId, open = showForm)
+    val autoRemind = remindChoice
+        ?: rows.firstOrNull { it.id == (editId ?: revising?.id) }?.auto_remind
+        ?: lastReminded
+
     fun closeForm() {
         editId = null
         revising = null
-        amount = ""
-        description = ""
+        prices = ONE_PRICE
+        description = TextFieldValue()
+        remindChoice = null
         onCloseDraft()
+    }
+
+    fun leaveForm() {
+        if (busy) return
+        // A new quote keeps what was typed, in case the press was a slip.
+        if (editId != null || revising != null) closeForm() else onCloseDraft()
     }
 
     /** Both put a text in the thread, so both end the same way. */
@@ -195,27 +222,36 @@ fun threadQuotes(
     }
     fun send(id: String) = textCustomer(id) { repo.send(companyId, id) }
 
+    fun openForm(quote: Quote) {
+        prices = typedPrices(quote)
+        // It has the focus, and more is written after it.
+        description = TextFieldValue(quote.description, TextRange(quote.description.length))
+        remindChoice = null
+    }
+
+    val read = readPrices(prices, locale)
+
     // The draft is saved first either way, so a text that fails loses nothing typed.
     fun save(sendNow: Boolean) {
-        val cents = Payments.parseAmountToCents(amount, locale)
-        if (cents == null || cents <= 0) {
-            onNotice(AppStrings.translate(locale, "quotes.needAmount"))
+        val cents = read.amountCents
+        if (cents == null || read.missing != null) {
+            onNotice(AppStrings.translate(locale, read.missing ?: "quotes.needAmount"))
             return
         }
-        if (description.isBlank()) {
+        if (description.text.isBlank()) {
             onNotice(AppStrings.translate(locale, "quotes.needDescription"))
             return
         }
         val quoteId = editId
-        val work = description.trim()
+        val work = description.text.trim()
         val expiry = Quotes.defaultExpiry(now)
         busy = true
         coroutines.launch {
             try {
                 val saved = if (quoteId == null) {
-                    repo.create(companyId, conversationId, cents, work, expiry, revising?.id)
+                    repo.create(companyId, conversationId, cents, read.options, work, expiry, autoRemind, revising?.id)
                 } else {
-                    repo.edit(companyId, quoteId, cents, work, expiry)
+                    repo.edit(companyId, quoteId, cents, read.options, work, expiry, autoRemind)
                 }
                 closeForm()
                 refreshKey++
@@ -228,15 +264,47 @@ fun threadQuotes(
         }
     }
 
-    fun decide(pending: PendingQuoteDecision) {
-        val declineReason = reason.trim().takeIf { pending.action == QuoteDecision.Decline }
+    /** Answers that need no question first. */
+    fun answer(id: String, path: String, then: () -> Unit = {}) {
+        coroutines.launch {
+            try {
+                repo.decide(companyId, id, path)
+                haptics.confirm()
+                then()
+            } catch (cause: Exception) {
+                onNotice(cause.userMessage(locale))
+            } finally {
+                refreshKey++
+            }
+        }
+    }
+
+    /** Heard on the phone. The line then offers to book the work, so a slip is only undone. */
+    fun saidYes(id: String) =
+        onUndoable(AppStrings.translate(locale, "quotes.markAccepted")) { answer(id, QuoteDecision.Undo.path) }
+
+    fun setReminders(id: String, on: Boolean) {
+        coroutines.launch {
+            try {
+                repo.setReminders(companyId, id, on)
+                if (!on) onUndoable(AppStrings.translate(locale, "quotes.remindersStopped")) { setReminders(id, on = true) }
+            } catch (cause: Exception) {
+                onNotice(cause.userMessage(locale))
+            } finally {
+                refreshKey++
+            }
+        }
+    }
+
+    /** Answers with a question first, which stays up until they are saved. */
+    fun decide(then: () -> Unit, save: suspend () -> Unit) {
         deciding = true
         decisionError = null
         coroutines.launch {
             try {
-                repo.decide(companyId, pending.id, pending.action.path, declineReason)
+                save()
                 haptics.confirm()
-                decision = null
+                then()
                 refreshKey++
             } catch (cause: Exception) {
                 decisionError = cause.userMessage(locale)
@@ -257,14 +325,22 @@ fun threadQuotes(
             onSend = { send(quote.id) },
             onSendAgain = { messageId -> textCustomer(quote.id) { onSendAgain(messageId) } },
             onRemind = { textCustomer(quote.id) { repo.remind(companyId, quote.id) } },
+            onStopReminders = { setReminders(quote.id, on = false) },
             onRevise = {
                 revising = Revising(quote.id, Quotes.isOutstanding(quote.status, quote.expires_at, now))
-                amount = typedAmount(quote.amount_cents)
-                description = quote.description
+                openForm(quote)
             },
             onBook = onBook,
             onAskForPayment = onAskForPayment?.let { ask -> { ask(quote) } },
             canCharge = canCharge,
+            onSaidYes = {
+                if (quote.options == null) {
+                    answer(quote.id, "accept") { saidYes(quote.id) }
+                } else {
+                    decisionError = null
+                    choosing = quote
+                }
+            },
             onDecision = { action ->
                 reason = ""
                 decisionError = null
@@ -272,8 +348,7 @@ fun threadQuotes(
             },
             onEdit = {
                 editId = quote.id
-                amount = typedAmount(quote.amount_cents)
-                description = quote.description
+                openForm(quote)
             },
             onDelete = {
                 deleteError = null
@@ -285,7 +360,7 @@ fun threadQuotes(
     return MoneyPart(
         rows = rows,
         lines = lines,
-        formOpen = showForm,
+        onClose = if (showForm) ::leaveForm else null,
         failed = state is LoadState.Failed,
         retry = { refreshKey++ },
     ) {
@@ -295,7 +370,10 @@ fun threadQuotes(
                 title = t(if (action == QuoteDecision.Withdraw) "quotes.withdrawTitle" else action.label),
                 body = t(action.detail),
                 confirmLabel = t(action.label),
-                onConfirm = { decide(pending) },
+                onConfirm = {
+                    val why = reason.trim().takeIf { action == QuoteDecision.Decline }
+                    decide(then = { decision = null }) { repo.decide(companyId, pending.id, action.path, why) }
+                },
                 onDismiss = { if (!deciding) decision = null },
                 destructive = true,
                 pending = deciding,
@@ -311,6 +389,22 @@ fun threadQuotes(
                         )
                     }
                 } else null,
+            )
+        }
+
+        choosing?.let { quote ->
+            WhichPriceDialog(
+                quote,
+                onPick = { option ->
+                    val done = {
+                        choosing = null
+                        saidYes(quote.id)
+                    }
+                    decide(then = done) { repo.decide(companyId, quote.id, "accept", option = option) }
+                },
+                onDismiss = { choosing = null },
+                pending = deciding,
+                error = decisionError,
             )
         }
 
@@ -342,50 +436,35 @@ fun threadQuotes(
             )
         }
 
-        if (showForm) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 8.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it },
-                    label = { Text(t("quotes.amountLabel")) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                )
-                // A new quote keeps what was typed, in case the press was a slip.
-                CloseForm({ if (editId != null || revising != null) closeForm() else onCloseDraft() }, enabled = !busy)
-            }
+        if (showForm) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+            val workField = remember { FocusRequester() }
+            LaunchedEffect(changing) { workField.requestFocus() }
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
                 label = { Text(t("quotes.descriptionLabel")) },
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).focusRequester(workField),
             )
+            QuotePrices(prices, onChange = { prices = it })
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
             Text(
                 listOfNotNull(
-                    t("quotes.expiresInDays", "days" to Quotes.EXPIRY_DAYS.toString()),
+                    t(if (read.options == null) "quotes.expiresInDays" else "quotes.pricesExpireInDays", "days" to Quotes.EXPIRY_DAYS.toString()),
                     if (revising?.open == true) t("quotes.replaces") else null,
                 ).joinToString(" "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            val typed = Payments.parseAmountToCents(amount, locale)?.takeIf { it > 0 }
-            val money = rows.firstOrNull { it.id == (editId ?: revising?.id) }?.money ?: currency
+            RemindChoice(autoRemind, { remindChoice = it }, enabled = !busy)
+            val typed = read.price(rows.firstOrNull { it.id == (editId ?: revising?.id) }?.money ?: currency, locale)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(onClick = { save(sendNow = true) }, enabled = !busy) {
-                    Text(
-                        if (typed == null) t("quotes.sendQuote")
-                        else t("quotes.sendFor", "amount" to formatMoney(typed, money, locale = locale)),
-                    )
+                    Text(if (typed == null) t("quotes.sendQuote") else t("quotes.sendFor", "amount" to typed))
                 }
                 SecondaryButton(onClick = { save(sendNow = false) }, enabled = !busy) {
                     Text(if (busy) t("quotes.saving") else t("quotes.saveDraft"))
@@ -405,10 +484,12 @@ internal fun quoteLine(
     onSend: () -> Unit,
     onSendAgain: (messageId: String) -> Unit = {},
     onRemind: () -> Unit,
+    onStopReminders: () -> Unit = {},
     onRevise: () -> Unit,
     onBook: (taskId: String) -> Unit,
     onAskForPayment: (() -> Unit)?,
     canCharge: Boolean = true,
+    onSaidYes: () -> Unit,
     onDecision: (QuoteDecision) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -420,14 +501,20 @@ internal fun quoteLine(
     val booked = status == QuoteStatus.ACCEPTED && quote.task?.booked == true
     val failed = quote.failed_text
     // A quote keeps the currency it was written in.
-    val money = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current)
+    val locale = LocalAppLocale.current
+    val money = quote.price(locale)
+    val nextReminder = quote.nextReminder(now)
+    val remind = LineAction(t("quotes.remind"), onSelect = onRemind).takeIf { allowed("remind") && failed == null }
 
     val next = buildList {
         toBook?.let { task -> add(LineAction(t("quotes.bookWork")) { onBook(task.id) }) }
         if (canAct && failed?.send_again == true) add(LineAction(t("thread.sendAgain")) { onSendAgain(failed.message_id) })
         // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
-        if (allowed("send") && failed == null) add(LineAction(t("quotes.sendFor", "amount" to money), onSelect = onSend))
-        if (allowed("remind") && failed == null) add(LineAction(t("quotes.remind"), onSelect = onRemind))
+        if (allowed("send") && failed == null) {
+            // Several prices are too long to say again beside the title.
+            add(LineAction(if (quote.options == null) t("quotes.sendFor", "amount" to money) else t("quotes.sendQuote"), onSelect = onSend))
+        }
+        if (remind != null && nextReminder == null) add(remind)
         if (status == QuoteStatus.ACCEPTED && canAct && onAskForPayment != null) {
             add(LineAction(t(if (canCharge) "quotes.askForPayment" else "payments.recordAction"), onSelect = onAskForPayment))
         }
@@ -435,21 +522,28 @@ internal fun quoteLine(
         if (allowed("revise") && !open) add(LineAction(t("quotes.quoteAgain"), onSelect = onRevise))
     }
     val rest = buildList {
+        // It reminds them by itself, so doing it now is no longer the next step.
+        if (remind != null && nextReminder != null) add(remind)
         if (allowed("revise") && open) add(LineAction(t("quotes.change"), onSelect = onRevise))
         if (allowed("edit")) add(LineAction(t("quotes.change"), onSelect = onEdit))
-        listOfNotNull(
-            QuoteDecision.Withdraw.takeIf { allowed("withdraw") },
-            QuoteDecision.Decline.takeIf { allowed("decline") },
-            QuoteDecision.Undo.takeIf { canUndoAcceptance(quote, now) },
-        ).forEach { action -> add(LineAction(t(action.label)) { onDecision(action) }) }
+        if (allowed("accept")) add(LineAction(t("quotes.markAccepted"), onSelect = onSaidYes))
+        fun decide(action: QuoteDecision, label: String) = add(LineAction(label) { onDecision(action) })
+        if (allowed("decline")) decide(QuoteDecision.Decline, t(QuoteDecision.Decline.label))
+        // Away from "Send a reminder", which a slip would text the customer with.
+        if (canAct && nextReminder != null) add(LineAction(t("quotes.stopReminders"), onSelect = onStopReminders))
+        if (allowed("withdraw")) decide(QuoteDecision.Withdraw, t(QuoteDecision.Withdraw.label))
+        if (canUndoAcceptance(quote)) decide(QuoteDecision.Undo, t(QuoteDecision.Undo.label))
         if (allowed("delete")) add(LineAction(t("quotes.deleteDraft"), destructive = true, onSelect = onDelete))
     }
-    val reminded = open && failed == null && quote.reminded_at != null && !allowed("remind")
+    val reminded = open && failed == null && quote.reminded_at != null && !allowed("remind") && nextReminder == null
     val state = when {
         booked -> "quotes.booked"
         reminded -> "quotes.reminded"
         open && failed == null -> QUOTE_STATUS_KEYS[status]
         else -> null
+    }
+    val reminderDay = nextReminder?.let {
+        TimestampFormat.shortWeekday(it.atZone(ZoneId.systemDefault()).toLocalDate(), locale)
     }
     return MoneyLine(
         id = quote.id,
@@ -480,9 +574,10 @@ internal fun quoteLine(
         title = t(
             // How it ended is said here. While they still have to answer, the line under it says where it stands.
             when {
-                failed != null -> "thread.leadQuoteFailed"
+                failed != null -> failed.quoteTitle
                 open -> "quotes.lineFor"
                 status == QuoteStatus.ACCEPTED -> "thread.leadSaidYes"
+                status == QuoteStatus.DECLINED && quote.options != null -> "quotes.leadSaidNoToPrices"
                 status == QuoteStatus.DECLINED -> "thread.leadSaidNo"
                 status == QuoteStatus.WITHDRAWN -> "thread.leadWithdrawn"
                 status == QuoteStatus.EXPIRED -> "thread.leadExpired"
@@ -491,7 +586,11 @@ internal fun quoteLine(
             "amount" to money,
         ),
         toBook = toBook?.id,
-        detail = listOfNotNull(state?.let { t(it) }, quote.description).joinToString(", "),
+        state = listOfNotNull(state?.let { t(it) }, reminderDay?.let { t("quotes.reminderOn", "day" to it) })
+            .joinToString(", ")
+            .ifEmpty { null },
+        detail = quote.description,
+        prices = quote.pricesOnOffer(locale),
         main = next.firstOrNull()?.let {
             NextStep(if (sending) t("quotes.sending") else it.label, listOf(it), busy = sending)
         },

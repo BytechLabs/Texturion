@@ -14,7 +14,7 @@ final class ProofPromptWindow {
 
     private init() {}
 
-    func show(_ demand: ProofDemand, graph: AppGraph, scheme: ColorScheme?) {
+    func show(_ demand: ProofDemand, graph: AppGraph, scheme: ColorScheme) {
         guard window == nil else { return }
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
@@ -23,12 +23,14 @@ final class ProofPromptWindow {
             ProofDesk.shared.answer(false)
             return
         }
-        let host = UIHostingController(rootView: ProofPrompt(graph: graph, demand: demand, scheme: scheme))
+        let host = UIHostingController(rootView: ProofPrompt(graph: graph, demand: demand))
         host.view.backgroundColor = .clear
         let created = UIWindow(windowScene: scene)
         // Over the app and everything it presents, under the cover of a locked app.
         created.windowLevel = .normal + 1
         created.rootViewController = host
+        // The app's own light or dark, which a new window doesn't know.
+        created.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
         windowBefore = scene.windows.first { $0.isKeyWindow }
         window = created
         created.makeKeyAndVisible()
@@ -49,7 +51,7 @@ final class ProofPromptWindow {
     }
 }
 
-/// Watches for a question, for as long as somebody is signed in.
+/// Watches for a question, for as long as the app isn't locked.
 struct ProofPromptHost: ViewModifier {
     let graph: AppGraph
     @Environment(\.colorScheme) private var scheme
@@ -75,13 +77,14 @@ struct ProofPromptHost: ViewModifier {
 private struct ProofPrompt: View {
     let graph: AppGraph
     let demand: ProofDemand
-    let scheme: ColorScheme?
 
     @State private var isShown = false
     @State private var isGiven = false
     @State private var isBusy = false
     @State private var isRejected = false
     @State private var isResent = false
+    /// Set while they use a recovery code: the key of what the link back says.
+    @State private var backWords: String?
 
     private var repo: SettingsRepository {
         SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
@@ -96,21 +99,11 @@ private struct ProofPrompt: View {
                 ProofPromptWindow.shared.close()
                 ProofDesk.shared.answer(isGiven)
             }) {
-                HandoverProofSheet(
-                    kind: demand.kind,
-                    pending: isBusy,
-                    rejected: isRejected,
-                    resent: isResent,
-                    deletes: demand.action == "delete_records",
-                    onConfirm: { code in Task { await confirm(code) } },
-                    onResend: { Task { await resend() } },
-                    onDismiss: { isShown = false }
-                )
+                question
                 .environment(\.appLocale, appLocale)
                 .environment(\.locale, UiLocale.platformLocale(appLocale))
                 .appFont()
                 .tint(BrandColor.olive)
-                .preferredColorScheme(scheme)
             }
             .task {
                 isShown = true
@@ -121,6 +114,40 @@ private struct ProofPrompt: View {
                 try? await Task.sleep(for: .seconds(HandoverConfirmation.resentSeconds))
                 if !Task.isCancelled { isResent = false }
             }
+    }
+
+    @ViewBuilder private var question: some View {
+        if let backWords {
+            RecoveryCodeSheet(
+                repo: repo,
+                back: backWords,
+                // Two-factor is off now, so the request that goes out again asks for the emailed code.
+                onRecovered: {
+                    ProofDesk.shared.recoveries += 1
+                    isGiven = true
+                    isShown = false
+                },
+                onBack: { self.backWords = nil },
+                onDismiss: { isShown = false }
+            )
+        } else {
+            HandoverProofSheet(
+                graph: graph,
+                kind: demand.kind,
+                pending: isBusy,
+                rejected: isRejected,
+                resent: isResent,
+                deletes: demand.action == "delete_records",
+                email: graph.sessionStore.current()?.email,
+                onNoFactor: { back in
+                    isRejected = false
+                    backWords = back
+                },
+                onConfirm: { code in Task { await confirm(code) } },
+                onResend: { Task { await resend() } },
+                onDismiss: { isShown = false }
+            )
+        }
     }
 
     /// False when it failed. The sheet stays, with "Send a new code" on it.
@@ -140,21 +167,91 @@ private struct ProofPrompt: View {
         isBusy = false
     }
 
-    private func confirm(_ code: String) async {
+    private func confirm(_ code: String?) async {
         isRejected = false
         isBusy = true
         defer { isBusy = false }
         do {
-            if HandoverConfirmation.codeGoesToOurApi(demand.kind) {
-                try await repo.confirmAction(demand.companyId, action: demand.action, code: code)
-            } else {
-                try await handoverReproveFactor(graph: graph, repo: repo, code: code)
+            if let code {
+                if HandoverConfirmation.codeGoesToOurApi(demand.kind) {
+                    try await repo.confirmAction(demand.companyId, action: demand.action, code: code)
+                } else {
+                    try await handoverReproveFactor(graph: graph, repo: repo, code: code)
+                }
             }
             isGiven = true
             isShown = false
         } catch {
             isRejected = true
             isResent = false
+        }
+    }
+}
+
+/// For somebody asked for an authenticator they no longer have. Turns two-factor off.
+struct RecoveryCodeSheet: View {
+    let repo: SettingsRepository
+    /// The key of what the link back to the question says.
+    let back: String
+    let onRecovered: @MainActor () -> Void
+    let onBack: @MainActor () -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @State private var code = ""
+    @State private var isBusy = false
+    @State private var error: String?
+    @FocusState private var isTyping: Bool
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        ConfirmSheet(
+            title: t("shell.mfaRecoveryTitle"),
+            message: t("shell.mfaRecoveryBody"),
+            confirmLabel: t("shell.mfaUseThisCode"),
+            pending: isBusy,
+            confirmEnabled: !code.isBlank,
+            onConfirm: { recover() },
+            onDismiss: onDismiss
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                TextField(t("shell.mfaRecoveryCodeLabel"), text: $code)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.golos(15))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { recover() }
+                    .disabled(isBusy)
+                    .accessibilityLabel(t("shell.mfaRecoveryCodeLabel"))
+                    .focused($isTyping)
+                InlineError(error)
+                LinkButton(t(back), action: onBack)
+                    .disabled(isBusy)
+            }
+            .padding(.top, 10)
+        }
+        .onAppear { isTyping = true }
+        .onChange(of: code) { error = nil }
+    }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    private func recover() {
+        guard !isBusy, !code.isBlank else { return }
+        isBusy = true
+        error = nil
+        Task {
+            do {
+                _ = try await repo.recoverWithCode(code.trimmingCharacters(in: .whitespaces))
+                onRecovered()
+            } catch {
+                let refusal = (error as? ApiError)?.code
+                let isOurs = refusal == ApiErrorCode.network || refusal == ApiErrorCode.rateLimited
+                self.error = isOurs ? error.userMessage(appLocale) : t("shell.mfaCodeInvalid")
+            }
+            isBusy = false
         }
     }
 }

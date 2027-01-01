@@ -18,6 +18,8 @@ import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from '../
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
+import { textOffer } from "../test/text-offer";
+import type { StoredOffer } from "../messaging/offers";
 import { forYouRoutes } from "./for-you";
 
 const env = completeEnv();
@@ -130,6 +132,7 @@ function forYouStub(
   numberAccess: unknown[] = [],
   previews: Preview[] = [],
   crew: string[] = [USER_ID],
+  notTold: StoredOffer[] = [],
 ): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
@@ -139,6 +142,7 @@ function forYouStub(
   );
   // #106: the route resolves number_access for members ([] = unrestricted).
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => numberAccess);
+  sb.on("POST", "/rest/v1/rpc/customers_not_told", () => notTold);
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => payload);
   sb.on("POST", "/rest/v1/rpc/api_for_you_by_line", () => payload);
   sb.on("GET", "/rest/v1/company_members", () => crew.map((id) => ({ user_id: id })));
@@ -149,6 +153,21 @@ function forYouStub(
 }
 
 describe("GET /v1/for-you", () => {
+  it("lists the customers who still believe the old time, on the line that is asked for", async () => {
+    const line = "dddddddd-0000-4000-8000-00000000000d";
+    const other = "dddddddd-0000-4000-8000-00000000000e";
+    const ask = async (query: string) => {
+      const sb = forYouStub("member", MEMBER_PAYLOAD, [], [], [USER_ID], [
+        textOffer({ phone_number_id: line }), textOffer({ recipient: "Marc", phone_number_id: other }),
+      ]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), `/v1/for-you${query}`, { companyId: COMPANY_ID });
+      return (await res.json<{ not_told: { recipient: string }[] }>()).not_told.map(({ recipient }) => recipient);
+    };
+    await expect(ask("")).resolves.toEqual(["Ana", "Marc"]);
+    await expect(ask(`?phone_number_id=${line}`)).resolves.toEqual(["Ana"]);
+  });
+
   it("passes the selected line and the member's number access to the scoped queue", async () => {
     const lineId = "dddddddd-0000-4000-8000-00000000000d";
     const sb = forYouStub("member", MEMBER_PAYLOAD, [{ phone_number_id: lineId, level: "none" }]);
@@ -277,12 +296,14 @@ describe("GET /v1/for-you", () => {
   it("puts each conversation's newest message on its row, in every section", async () => {
     const followUp = { ...UNREAD, conversation_id: WAITING.conversation_id, note: null };
     const sb = forYouStub("member", { ...MEMBER_PAYLOAD, follow_ups: [followUp] }, [], [
-      { id: WAITING.conversation_id, messages: [newestMessage({ body: "a".repeat(400) })] },
+      { id: WAITING.conversation_id, messages: [newestMessage({ body: `${"a".repeat(159)}😀 and more` })] },
       {
         id: UNREAD.conversation_id,
         messages: [
           newestMessage({
             body: "",
+            direction: "outbound",
+            status: "failed",
             message_attachments: [{ content_type: "application/pdf" }, { content_type: "image/jpeg" }],
           }),
         ],
@@ -301,17 +322,20 @@ describe("GET /v1/for-you", () => {
     expect(body.waiting_on_you[0].last_message).toEqual({
       id: "b1000000-0000-4000-8000-0000000000aa",
       direction: "inbound",
-      body: "a".repeat(160),
+      // Half an emoji in one row and an iPhone can't read the whole answer.
+      body: "a".repeat(159),
       created_at: "2026-07-02T10:00:00+00:00",
       has_attachments: false,
       attachment_count: 0,
       attachment_kind: null,
+      failed: false,
     });
     expect(body.follow_ups[0].last_message).toEqual(body.waiting_on_you[0].last_message);
     expect(body.unread[0].last_message).toMatchObject({
       has_attachments: true,
       attachment_count: 2,
       attachment_kind: "image",
+      failed: true,
     });
     expect(body.triage.conversations[0].last_message).toBeNull();
 
@@ -374,7 +398,7 @@ describe("GET /v1/for-you", () => {
     const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", {
       companyId: COMPANY_ID,
     });
-    await expect(res.json()).resolves.toEqual({ ...empty, has_teammates: false });
+    await expect(res.json()).resolves.toEqual({ ...empty, not_told: [], has_teammates: false });
     expect(sb.find("GET", "/rest/v1/conversations")).toHaveLength(0);
   });
 

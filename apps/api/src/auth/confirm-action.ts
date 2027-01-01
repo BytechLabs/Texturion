@@ -35,7 +35,9 @@ import type { Context } from "hono";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { afterResponse } from "../http/after-response";
 import { errorResponse } from "../http/errors";
+import { refusedWhileStopped, tellLeaders } from "./not-me";
 import { hasVerifiedFactor, requireStepUpForEnrolled, secondFactorTiming } from "./step-up";
 
 /**
@@ -68,12 +70,11 @@ export type ConfirmableAction = (typeof CONFIRMABLE_ACTIONS)[number];
  */
 const REPROVE_WINDOW_SECONDS = 5 * 60;
 
-/** One proof covers a whole round of deleting, so it lasts longer than for a single act. */
-const PROOF_WINDOW_SECONDS = 10 * 60;
-
 /** Past this many in an hour or a day, moving things to the Trash asks for proof too. */
 const DELETES_AN_HOUR = 50;
 const DELETES_A_DAY = 150;
+/** Deleting one thing for good weighs as much as moving this many to the Trash. */
+const ERASURE_WEIGHT = 15;
 
 /** Long enough to sign in and find the delete button again. */
 const RECENT_SIGN_IN_SECONDS = 10 * 60;
@@ -96,6 +97,9 @@ export async function requireActionConfirmation(
   before: string,
   code: string | undefined,
 ): Promise<Response | null> {
+  const stopped = await refusedWhileStopped(c);
+  if (stopped) return stopped;
+
   // An authenticator added during this sign-in proves nothing about who started it,
   // so it does not stand in for the emailed code. Somebody who also holds an older
   // one can use that, or the new one and the emailed code: adding a second must not
@@ -155,7 +159,7 @@ export async function requireActionConfirmation(
       return errorResponse(
         c,
         "mfa_reprove_required",
-        `Confirm with your authenticator app before ${before}.`,
+        `Confirm it's you before ${before}.`,
       );
     }
   }
@@ -213,59 +217,64 @@ export async function requireRecentProof(c: Context<AppEnv>): Promise<Response |
   );
 }
 
-type Proof = "given" | "authenticator" | "email";
-
 /** What a proof lasts for. The names go to the apps, which say which one they ask for. */
-export const PROVED_ACTIONS = ["delete_records", "make_admin"] as const;
+export const PROVED_ACTIONS = [
+  "delete_records",
+  "make_admin",
+  "change_second_step",
+  "name_backup",
+  "export_data",
+  "open_payments",
+  "connect_app",
+] as const;
 export type ProvedAction = (typeof PROVED_ACTIONS)[number];
 
-/** Whether this sign-in proved in the last ten minutes who is asking, and if not, how it can. */
-async function recentProof(c: Context<AppEnv>): Promise<Proof> {
-  // The same rule as above: an authenticator somebody already had is the only proof
-  // that counts for them, and one added during this sign-in needs the email as well.
-  const timing = (await hasVerifiedFactor(c)) ? await secondFactorTiming(c) : "none";
-  if (timing === "before" || timing === "both") {
-    if (!within(c.get("factorProvedAt"), PROOF_WINDOW_SECONDS)) return "authenticator";
-    if (timing === "before") return "given";
-  }
-  const { data, error } = await getDb(getEnv(c.env)).rpc("api_sign_in_proved", {
-    p_user_id: c.get("userId"),
-    p_session_id: c.get("sessionId") ?? null,
-  });
-  if (error) throw new Error(`api_sign_in_proved failed: ${error.message}`);
-  return data === true ? "given" : "email";
-}
+/** What nobody may do while "This wasn't me" holds. Paying and a second step stay possible. */
+const STOPPED_ACTIONS: ReadonlySet<ProvedAction> = new Set([
+  "delete_records",
+  "make_admin",
+  "name_backup",
+  "export_data",
+  "connect_app",
+]);
 
 /**
+ * Null when this sign-in has given proof in the last ten minutes. Otherwise the refusal to
+ * send. Sign-in asks the same question of its own, so the rule is the database's
+ * (api_missing_proof).
+ *
  * The refusal names the action, which tells an app to ask for the code itself, send
  * it to POST /v1/company/ownership/confirm and repeat the same request. An app from
  * before that shows the sentence.
  */
-function askForProof(
+export async function requireSignInProof(
   c: Context<AppEnv>,
-  proof: Exclude<Proof, "given">,
   action: ProvedAction,
-): Response {
+  { isAfterAdding = false }: { /** Adding a second step took proof already. */ isAfterAdding?: boolean } = {},
+): Promise<Response | null> {
+  if (STOPPED_ACTIONS.has(action)) {
+    const stopped = await refusedWhileStopped(c);
+    if (stopped) return stopped;
+  }
+  const { data, error } = await getDb(getEnv(c.env)).rpc("api_missing_proof", {
+    p_user_id: c.get("userId"),
+    p_session_id: c.get("sessionId") ?? null,
+    p_after_adding: isAfterAdding,
+  });
+  if (error) throw new Error(`api_missing_proof failed: ${error.message}`);
+  if (data === null) return null;
   return errorResponse(
     c,
-    proof === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
+    data === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
     "This needs a code to make sure it's you. Update the app or reload the page, then try again.",
     undefined,
     action,
   );
 }
 
-async function requireRecentSignInProof(
-  c: Context<AppEnv>,
-  action: ProvedAction,
-): Promise<Response | null> {
-  const proof = await recentProof(c);
-  return proof === "given" ? null : askForProof(c, proof, action);
-}
-
-/** Before something is deleted for good. Null when this sign-in has given proof. */
-export const requireDeletingProof = (c: Context<AppEnv>) =>
-  requireRecentSignInProof(c, "delete_records");
+/** Before an app is let in (D275): the press on Allow, whoever's app it is. */
+export const requireProofToConnectApp = (c: Context<AppEnv>) =>
+  requireSignInProof(c, "connect_app");
 
 /** Before somebody gets a role that may delete, unless they had one already. */
 export async function requireProofToGiveRole(
@@ -275,7 +284,7 @@ export async function requireProofToGiveRole(
 ): Promise<Response | null> {
   if (!roleHasCapability(role, "records.delete")) return null;
   if (before && roleHasCapability(before, "records.delete")) return null;
-  return requireRecentSignInProof(c, "make_admin");
+  return requireSignInProof(c, "make_admin");
 }
 
 /** False when `count` more would go past a limit. With proof they are always counted. */
@@ -292,15 +301,39 @@ async function countDeletes(c: Context<AppEnv>, count: number, proved: boolean):
   return data === true;
 }
 
+/** Counts what goes past a limit too, and tells whoever runs the workspace, once a day. */
+async function countAndTell(c: Context<AppEnv>, count: number): Promise<void> {
+  await countDeletes(c, count, true);
+  afterResponse(
+    c,
+    tellLeaders(getEnv(c.env), {
+      companyId: c.get("companyId"),
+      actorId: c.get("userId"),
+      change: { event: "many_deleted" },
+      onceADay: true,
+    }),
+  );
+}
+
+/** Before something is deleted for good. */
+export async function requireProofToErase(c: Context<AppEnv>): Promise<Response | null> {
+  const refused = await requireSignInProof(c, "delete_records");
+  if (refused) return refused;
+  if (!(await countDeletes(c, ERASURE_WEIGHT, false))) await countAndTell(c, ERASURE_WEIGHT);
+  return null;
+}
+
 /** Before `count` things are deleted. Asks for proof once somebody deletes a lot in an hour or a day. */
 export async function requireProofForMany(
   c: Context<AppEnv>,
   count: number,
 ): Promise<Response | null> {
+  const stopped = await refusedWhileStopped(c);
+  if (stopped) return stopped;
   if (await countDeletes(c, count, false)) return null;
-  const refused = await requireDeletingProof(c);
+  const refused = await requireSignInProof(c, "delete_records");
   if (refused) return refused;
-  await countDeletes(c, count, true);
+  await countAndTell(c, count);
   return null;
 }
 

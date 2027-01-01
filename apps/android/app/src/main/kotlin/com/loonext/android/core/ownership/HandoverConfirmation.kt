@@ -120,17 +120,19 @@ object HandoverConfirmation {
      * object is not. The old names stay as properties over the catalogue, so a
      * call site that has not been given the reader's language keeps its English.
      */
-    const val TITLE_KEY = "domain.handoverTitle"
-    val TITLE: String get() = AppStrings.translate(null, TITLE_KEY)
+    fun titleKey(kind: Kind) = when (kind) {
+        Kind.AUTHENTICATOR, Kind.REPROVE -> "domain.handoverTitleAuthenticator"
+        Kind.EMAIL -> "domain.handoverTitleEmail"
+    }
 
     /**
      * Where to find the code.
      *
      * Deliberately different sentences rather than one that covers both: "enter your
      * code" is useless to somebody who does not know which code, and the two live in
-     * completely different places.
+     * completely different places. [email] is where the code went, when that is known here.
      */
-    fun where(kind: Kind, locale: String? = null): String = AppStrings.translate(
+    fun where(kind: Kind, locale: String? = null, email: String? = null): String = AppStrings.translate(
         locale,
         when (kind) {
             Kind.AUTHENTICATOR -> "domain.handoverWhereAuthenticator"
@@ -141,8 +143,9 @@ object HandoverConfirmation {
             // One key rather than two identical sentences is also what stops the
             // two drifting apart the next time either is reworded.
             Kind.REPROVE -> "domain.handoverWhereAuthenticator"
-            Kind.EMAIL -> "domain.handoverWhereEmail"
+            Kind.EMAIL -> if (email == null) "domain.handoverWhereEmail" else "domain.handoverWhereEmailTo"
         },
+        mapOf("email" to email.orEmpty()),
     )
 
     /** The field's label, and its accessible name. */

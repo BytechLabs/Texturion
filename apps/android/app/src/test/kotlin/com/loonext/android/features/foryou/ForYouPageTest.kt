@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +16,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -27,29 +30,41 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
 import com.loonext.android.core.dashboard.LayoutEntry
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.ContactSummary
-import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.model.ForYou
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.core.model.TextOffer
+import com.loonext.android.core.time.LocalWorkspaceZone
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentsRepository
+import com.loonext.android.features.quotes.QuoteChaser
+import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.concurrent.CopyOnWriteArrayList
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -75,11 +90,14 @@ class ForYouPageTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val pressed = mutableListOf<String>()
+    private val pressed = CopyOnWriteArrayList<String>()
+    private var undo: () -> Unit = {}
     private var layout by mutableStateOf<DashboardLayout?>(null)
     private var hidden by mutableStateOf(emptyList<String>())
     private var arranging by mutableStateOf(false)
     private var line by mutableStateOf<String?>(null)
+    private var shown by mutableStateOf(fullDay())
+    private var readAgain: suspend () -> Unit = {}
 
     private val lines = listOf(
         LineOption(null, "All phone numbers"),
@@ -93,8 +111,23 @@ class ForYouPageTest {
         locale: String = "en",
         fontScale: Float = 1f,
         withLines: Boolean = true,
+        zone: ZoneId = ZoneId.systemDefault(),
+        canText: Boolean = true,
+        scheduleDecisions: (@Composable () -> Unit)? = null,
     ) {
-        val payments = PaymentChanger(PaymentsRepository(server.graph.api), "co_1", CoroutineScope(Dispatchers.Unconfined), "en", {}, { _, _ -> }, {})
+        shown = content
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val undoable = { said: String, back: () -> Unit ->
+            pressed += said
+            undo = back
+        }
+        val textAgain: suspend (String) -> Unit = { MessagingRepository(server.graph.api).retry("co_1", it) }
+        val payments = PaymentChanger(
+            PaymentsRepository(server.graph.api), "co_1", scope, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
+        )
+        val quotes = QuoteChaser(
+            QuotesRepository(server.graph.api), "co_1", scope, "en", {}, undoable, { readAgain() }, textAgain.takeIf { canText },
+        )
         val actions = ForYouActions(
             openConversation = { pressed += "conversation $it" },
             openTask = { pressed += "task $it" },
@@ -104,25 +137,27 @@ class ForYouPageTest {
             openLeadSources = {},
             completeTask = { pressed += "done ${it.task_id}" },
             finishReminder = { pressed += "reminded ${it.conversation_id}" },
-            remindAboutQuote = { pressed += "remind ${it.id}" },
             answerSpamReview = { id, notSpam -> pressed += "$id $notSpam" },
             pickReportDays = {},
             payments = payments,
+            quotes = quotes,
         )
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppLocale provides locale,
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalWorkspaceZone provides zone,
             ) {
                 LoonextTheme(darkTheme = dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         val arrangement = PageArrangement(layout, hidden, locale, { next, _ -> layout = next }, { hidden = it })
                         if (arranging) ArrangeSheet(arrangement, failed = false, onClose = { arranging = false })
                         ForYouPage(
-                            content = content,
+                            content = shown,
                             actions = actions,
                             arrangement = arrangement,
                             oneLine = line != null,
+                            scheduleDecisions = scheduleDecisions,
                             header = {
                                 ForYouHeader(
                                     unread = true,
@@ -141,6 +176,7 @@ class ForYouPageTest {
         compose.waitForIdle()
     }
 
+    private fun waitForSent(call: String) = compose.waitUntil(10_000) { server.sent.any { it.startsWith(call) } }
     private fun press(text: String) = compose.onNodeWithText(text).performClick()
     private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
     private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
@@ -164,6 +200,53 @@ class ForYouPageTest {
         scrollTo("Unknown")
         compose.onAllNodesWithText("Unknown")[2].performClick()
         assertEquals(listOf("conversation c9"), pressed)
+    }
+
+    @Test
+    fun `a visit is on the business's clock, and says so on a phone elsewhere`() = onAPhoneIn("America/Vancouver") {
+        val toronto = ZoneId.of("America/Toronto")
+        val nine = ZonedDateTime.now(toronto).plusDays(3).withHour(9)
+        open(fullDay(ZonedDateTime.now(toronto)), zone = toronto)
+        scrollTo("My other tasks")
+        press("My other tasks")
+        val visit = "9:00 AM ${TimestampFormat.zoneSign(nine, "en")}"
+        compose.onNode(hasScrollAction()).performScrollToNode(hasContentDescription(visit, substring = true))
+        compose.keepPicture("for-you-elsewhere")
+    }
+
+    @Test
+    fun `jobs changed in a calendar say so on their line, and open there`() {
+        val rows = listOf(
+            changed("1", "Furnace tune-up", "conflict"),
+            changed("2", "Fit the new pump", "event_removed"),
+            changed("3", "Paint the hallway", "refused", refusal = "all_day"),
+        )
+        open(scheduleDecisions = { ScheduleDecisionsCard(rows, onResolve = { _, _ -> }, onOpenTask = {}) })
+        scrollTo("Reminders stopped")
+        compose.keepPicture("for-you-calendar-changes")
+        press("Changed in your calendar")
+        assertGone("Reminders stopped")
+        scrollTo("Fit the new pump")
+        press("Fit the new pump")
+        scrollTo("It moved")
+        compose.keepPicture("for-you-calendar-changes-open")
+    }
+
+    @Test
+    fun `the two reports open once, and show all they have`() {
+        open()
+        scrollTo("Response time")
+        press("Response time")
+        scrollTo("Truck line")
+        assertShown("Down from 3 hr when you started")
+        compose.keepPicture("for-you-response-time")
+        press("2 new customers nobody answered")
+        assertEquals(listOf("unanswered"), pressed)
+        scrollTo("Satisfaction")
+        press("Satisfaction")
+        scrollTo("2 stars")
+        assertGone("3 stars")
+        compose.keepPicture("for-you-satisfaction")
     }
 
     @Test
@@ -197,12 +280,51 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a customer whose last text never arrived says so instead of the text`() {
+        val day = fullDay()
+        val maria = day.forYou.waiting_on_you.first { it.contact?.name == "Maria Alvarez" }
+        val said = maria.last_message!!.copy(direction = "outbound", body = "Your quote is still open", failed = true)
+        open(day.copy(forYou = day.forYou.copy(text_alerts = emptyList(), waiting_on_you = listOf(maria.copy(last_message = said)))))
+        assertShown("Maria Alvarez")
+        assertShown("Text not delivered")
+        assertGone("You: Your quote is still open")
+        compose.keepPicture("for you, last text lost")
+    }
+
+    @Test
+    fun `a customer who doesn't know about a change opens the conversation with the text in it`() {
+        val day = fullDay()
+        val untold = TextOffer("s1", "t3", "c8", "Your appointment is now Thursday.", "Ana Whitfield", "+14155550142")
+        open(day.copy(forYou = day.forYou.copy(not_told = listOf(untold,
+            untold.copy(id = "s2", conversation_id = "c9", recipient = "Ben Ortiz", opted_out = true)))))
+        assertShown("Doesn’t know about the change")
+        assertShown("Opted out, doesn’t know about the change")
+        shoot("for-you-not-told")
+        compose.onNodeWithText("Ana Whitfield").performClick()
+        assertEquals("conversation c8", pressed.last())
+    }
+
+    @Test
     fun `a missed call in the list is left out of the recent calls`() {
-        val shown = { day: ForYouContent -> day.callsToShow().map { it.id } }
+        val shown = { day: ForYouContent -> day.callsToShow().map { it.call.id } }
         assertEquals(listOf("k1", "k2", "k3", "k4"), shown(fullDay()))
         assertEquals(listOf("k1", "k3", "k4"), shown(dayWithMissedCall()))
         val many = List(9) { fullDay().recentCalls.first().copy(id = "n$it") }
         assertEquals(5, shown(fullDay().copy(recentCalls = many)).size)
+    }
+
+    @Test
+    fun `the recent calls read like Calls, one row for a caller who kept ringing`() {
+        val day = fullDay()
+        val optedOut = day.recentCalls.first().copy(id = "k5", contact_name = "Ana Reyes", opted_out = true)
+        val blocked = day.recentCalls[1].copy(id = "k6", caller_e164 = "+14155560188", contact_name = null, conversation_id = null)
+        open(day.copy(recentCalls = listOf(blocked, optedOut) + day.recentCalls.filter { it.id != "k1" && it.id != "k3" }, blockedPhones = setOf("+14155560188")))
+        press("Recent calls")
+        assertShown("Missed 2 times")
+        assertShown("New voicemail")
+        assertShown("Opted out")
+        assertShown("Blocked")
+        shoot("for-you-recent-calls")
     }
 
     @Test
@@ -220,19 +342,158 @@ class ForYouPageTest {
     }
 
     @Test
-    fun `what somebody owes is in the line, and a row reminds or opens`() {
+    fun `what somebody owes is in the line, and a row says what to do about it`() {
         open()
         assertShown("$1,835")
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         scrollTo("Ada Bell")
         press("Ada Bell")
         press("Send a reminder")
-        // Reminded already, so the conversation is all there is to do.
+        waitForSent("POST /v1/quotes/q2/remind")
+        // Reminded already, so what's left is their answer.
         press("Tom Reyes")
-        // It never arrived, so there is nothing to remind them of.
+        assertGone("Send a reminder")
+        press("Open the conversation")
+        assertEquals(listOf("conversation c-q3"), pressed)
+    }
+
+    @Test
+    fun `a quote that never arrived is sent again from its row`() {
+        open()
+        compose.keepPicture("for you, one not delivered")
+        assertShown("1 not delivered")
+        press("Quotes to follow up")
+        assertGone("1 not delivered")
+        scrollTo("Nina Cole")
         assertShown("Not delivered")
+        assertTrue(top("Nina Cole") < top("Ada Bell"))
         press("Nina Cole")
-        assertEquals(listOf("remind q2", "conversation c-q3", "conversation c-q4"), pressed)
+        // They never got it, so there is nothing to remind them of.
+        assertGone("Send a reminder")
+        compose.keepPicture("for you, send again")
+        press("Send again")
+        waitForSent("POST /v1/messages/m4/retry")
+    }
+
+    @Test
+    fun `a quote sent again says so until the list is read again`() {
+        val list = CompletableDeferred<Unit>()
+        readAgain = { list.await(); shown = shown.copy(quotes = shown.quotes.map { it.copy(failed_text = null) }) }
+        open()
+        press("Quotes to follow up")
+        scrollTo("Nina Cole")
+        press("Nina Cole")
+        press("Send again")
+        waitForSent("POST /v1/messages/m4/retry")
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sending…").fetchSemanticsNodes().isNotEmpty() }
+        assertGone("Not delivered")
+        // A second press can't send it twice.
+        compose.onNodeWithText("Nina Cole").assertIsNotEnabled()
+        compose.keepPicture("for you, sending again")
+        list.complete(Unit)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sending…").fetchSemanticsNodes().isEmpty() }
+        assertGone("Not delivered")
+        compose.keepPicture("for you, sent again")
+    }
+
+    @Test
+    fun `money asked for again says so until the list is read again`() {
+        val day = fullDay()
+        val list = CompletableDeferred<Unit>()
+        val owed = day.moneyOwed!!
+        val lost = owed.data.first().copy(failed_text = FailedText("m1", send_again = true))
+        readAgain = { list.await(); shown = day }
+        open(day.copy(moneyOwed = owed.copy(data = listOf(lost) + owed.data.drop(1))))
+        press("Money you're owed")
+        scrollTo("Water heater, second half")
+        press("Water heater, second half")
+        press("Send again")
+        waitForSent("POST /v1/messages/m1/retry")
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sending…").fetchSemanticsNodes().isNotEmpty() }
+        compose.keepPicture("for you, asking again")
+        list.complete(Unit)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sending…").fetchSemanticsNodes().isEmpty() }
+        assertGone("Not delivered")
+        compose.keepPicture("for you, asked again")
+    }
+
+    @Test
+    fun `a yes heard on the phone is noted from the row, and taken back`() {
+        open()
+        press("Quotes to follow up")
+        scrollTo("Ada Bell")
+        press("Ada Bell")
+        press("They said yes")
+        waitForSent("POST /v1/quotes/q2/accept")
+        compose.waitUntil(10_000) { pressed.isNotEmpty() }
+        assertEquals(listOf("Ada Bell said yes"), pressed)
+        undo()
+        waitForSent("POST /v1/quotes/q2/undo-acceptance")
+    }
+
+    @Test
+    fun `a yes to one of several prices asks which one first`() {
+        open()
+        press("Quotes to follow up")
+        scrollTo("New deck boards")
+        press("New deck boards")
+        press("They said yes")
+        assertShown("Which price did they say yes to?")
+        assertShown("Priya Natarajan, New deck boards")
+        compose.keepPicture("for you, which price")
+        press("Cedar")
+        press("They said yes")
+        waitForSent("POST /v1/quotes/q1/accept")
+        assertTrue(server.sent.single { "q1/accept" in it }.endsWith("""{"option":1}"""))
+        assertGone("Which price did they say yes to?")
+        compose.waitUntil(10_000) { pressed.isNotEmpty() }
+        assertEquals(listOf("Priya Natarajan said yes"), pressed)
+    }
+
+    @Test
+    fun `money somebody was never asked for is asked again from its row`() {
+        val day = fullDay()
+        val owed = day.moneyOwed!!
+        val undelivered = owed.data.first().copy(failed_text = FailedText("m1", send_again = true))
+        open(day.copy(moneyOwed = owed.copy(data = listOf(undelivered))))
+        press("Money you're owed")
+        scrollTo("Water heater, second half")
+        press("Water heater, second half")
+        assertGone("Send a reminder")
+        press("Send again")
+        waitForSent("POST /v1/messages/m1/retry")
+    }
+
+    @Test
+    fun `a reminder that never arrived says so on its row`() {
+        val day = fullDay()
+        val lost = FailedText("m1", send_again = true, reminder = true)
+        val owed = day.moneyOwed!!
+        open(
+            day.copy(
+                quotes = day.quotes.map { if (it.id == "q2") it.copy(failed_text = lost) else it.copy(failed_text = null) },
+                moneyOwed = owed.copy(data = listOf(owed.data.first().copy(failed_text = lost)) + owed.data.drop(1)),
+            ),
+        )
+        press("Money you're owed")
+        press("Quotes to follow up")
+        scrollTo("Ada Bell")
+        assertEquals(2, compose.onAllNodesWithText("Reminder not delivered").fetchSemanticsNodes().size)
+        compose.keepPicture("for you, reminder lost")
+        press("Ada Bell")
+        assertGone("Send a reminder")
+        press("Send again")
+        waitForSent("POST /v1/messages/m1/retry")
+    }
+
+    @Test
+    fun `somebody who can't text isn't offered to send again`() {
+        val day = fullDay()
+        open(day.copy(quotes = day.quotes.map { it.copy(allowed_actions = emptyList()) }), canText = false)
+        press("Quotes to follow up")
+        scrollTo("Nina Cole")
+        press("Nina Cole")
+        assertEquals(listOf("conversation c-q4"), pressed)
     }
 
     @Test
@@ -386,13 +647,23 @@ class ForYouPageTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h1500dp-xhdpi")
+    fun `at large text the rating's words go under the figure`() {
+        open(fontScale = 2f)
+        scrollTo("Satisfaction")
+        press("Satisfaction")
+        scrollTo("out of 5, from 12 answers")
+        shoot("for-you-large-text-rating")
+    }
+
+    @Test
     @Config(qualifiers = "w390dp-h1700dp-xhdpi")
     fun `picture of lines opened`() {
         open(dayWithMissedCall())
         press("Unassigned tasks")
         press("My other tasks")
         press("Money you're owed")
-        press("Quotes with no answer")
+        press("Quotes to follow up")
         press("Recent calls")
         shoot("for-you-opened")
     }

@@ -57,14 +57,18 @@ struct NeedsYouList: View {
     }
 
     private func textAlertRow(_ alert: ForYouTextAlert) -> some View {
-        let isOptOut = alert.kind == "opt_out_hint"
-        let color = isOptOut ? BrandColor.overdueAmber : BrandColor.destructive
+        let (symbol, words, color) = switch alert.kind {
+        case "opt_out_hint": ("text.bubble", "inbox.forYouOptOutHint", BrandColor.overdueAmber)
+        case "not_told": ("ellipsis.bubble", "inbox.forYouNotTold", BrandColor.overdueAmber)
+        case "not_told_opted_out": ("bubble.left.and.exclamationmark.bubble.right", "inbox.forYouNotToldOptedOut", BrandColor.overdueAmber)
+        default: ("exclamationmark.bubble", "inbox.forYouTextFailed", BrandColor.destructive)
+        }
         return PersonRow(
             name: alert.contact.name,
-            phone: alert.contact.phone_e164,
-            detail: plainText(text(isOptOut ? "inbox.forYouOptOutHint" : "inbox.forYouTextFailed")),
+            phone: alert.contact.phone_e164.isBlank ? nil : alert.contact.phone_e164,
+            detail: plainText(text(words)),
             detailColor: color,
-            sign: RowSign(symbol: isOptOut ? "text.bubble" : "exclamationmark.bubble", color: color),
+            sign: RowSign(symbol: symbol, color: color),
             onOpen: { actions.openConversation(alert.conversation_id) }
         )
     }
@@ -89,13 +93,12 @@ struct NeedsYouList: View {
     }
 
     private func waitingRow(_ customer: WaitingCustomer) -> some View {
-        let missed: ForYouMissedCall? = customer.missed
-        let sign: RowSign? = missed.map { RowSign(symbol: $0.voicemail ? "recordingtape" : "phone.down", color: BrandColor.destructive) }
+        let sign: RowSign? = badSign(customer).map { RowSign(symbol: $0, color: BrandColor.destructive) }
         return PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
             detail: plainText(whyTheyWait(customer)),
-            detailColor: missed == nil ? BrandColor.muted600 : BrandColor.destructive,
+            detailColor: sign == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
             chip: chip(customer),
             sign: sign,
@@ -110,8 +113,17 @@ struct NeedsYouList: View {
     }
 
     private func whyTheyWait(_ customer: WaitingCustomer) -> String {
-        guard let missed = customer.missed else { return messagePreview(customer.said, locale: appLocale) }
-        return missed.voicemail ? text("thread.sysLeftVoicemail") : text("thread.sysMissedCall")
+        if let missed = customer.missed {
+            return missed.voicemail ? text("thread.sysLeftVoicemail") : text("thread.sysMissedCall")
+        }
+        if customer.said?.failed == true { return text("inbox.forYouTextFailed") }
+        return messagePreview(customer.said, locale: appLocale)
+    }
+
+    /// A call nobody took, or a text they never got, so it isn't their turn.
+    private func badSign(_ customer: WaitingCustomer) -> String? {
+        if let missed = customer.missed { return missed.voicemail ? "recordingtape" : "phone.down" }
+        return customer.said?.failed == true ? "exclamationmark.bubble" : nil
     }
 }
 

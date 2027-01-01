@@ -75,6 +75,7 @@ import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.RecordSign
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.wrappedGap
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -491,6 +492,7 @@ internal fun RepeatSheet(
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(t("contactsTasks.repeatEveryLabel"), style = MaterialTheme.typography.bodyLarge)
@@ -511,6 +513,7 @@ internal fun RepeatSheet(
                 val days = t("contactsTasks.repeatDays")
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                     modifier = Modifier.semantics { contentDescription = days },
                 ) {
                     DayOfWeek.entries.forEach { day ->
@@ -549,6 +552,7 @@ internal fun RepeatSheet(
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(t("contactsTasks.repeatEnds"), style = MaterialTheme.typography.bodyLarge)
@@ -651,32 +655,32 @@ internal fun ScopeDialog(
     futureLabel: String,
     onPick: (TaskScope) -> Unit,
     onDismiss: () -> Unit,
-    destructive: Boolean = false,
+    question: String? = null,
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(t("contactsTasks.scopeBody")) },
+        text = question?.let { { Text(it) } },
         confirmButton = {
-            val color = MaterialTheme.colorScheme.run { if (destructive) error else onSurface }
-            Column(horizontalAlignment = Alignment.End) {
-                SecondaryButton(
-                    onClick = { onPick(TaskScope.Future) },
-                    color = color,
-                ) { Text(futureLabel) }
-                SecondaryButton(
-                    onClick = { onPick(TaskScope.This) },
-                    color = color,
-                ) { Text(thisLabel) }
-            }
-        },
-        dismissButton = {
-            SecondaryButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(t("common.cancel"))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val wide = Modifier.fillMaxWidth()
+                Button(onClick = { onPick(TaskScope.This) }, modifier = wide) { Text(thisLabel) }
+                SecondaryButton(onClick = { onPick(TaskScope.Future) }, modifier = wide) { Text(futureLabel) }
+                SecondaryButton(onClick = onDismiss, modifier = wide) { Text(t("common.cancel")) }
             }
         },
     )
 }
+
+/** The only thing asked before a task goes to the Trash, because "delete" can mean two things here. */
+@Composable
+internal fun DeleteScopeDialog(onPick: (TaskScope) -> Unit, onDismiss: () -> Unit) = ScopeDialog(
+    title = t("contactsTasks.deleteScopeTitle"),
+    thisLabel = t("contactsTasks.deleteScopeThis"),
+    futureLabel = t("contactsTasks.deleteScopeFuture"),
+    onPick = onPick,
+    onDismiss = onDismiss,
+)
 
 /** #713: one checklist for adding and removing a label across a selection. */
 @Composable

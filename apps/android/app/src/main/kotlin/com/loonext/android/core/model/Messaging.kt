@@ -155,6 +155,8 @@ data class ConversationSnippet(
     /** The kind they all share, "file" for a mixed set, null when there are
      *  none. The inbox labels from THIS instead of guessing a noun. */
     val attachment_kind: String? = null,
+    /** It never reached them. Only /v1/for-you says so. */
+    val failed: Boolean = false,
 )
 
 /** The answer to PUT or DELETE on a thread's mute or follow (#694). */
@@ -491,6 +493,8 @@ data class ScheduledMessage(
      */
     val held_reason_key: String? = null,
     val held_at: String? = null,
+    /** D317: nobody has said that it may go. Nothing is wrong with it. */
+    val needs_yes: Boolean = false,
     val expires_at: String? = null,
     val sent_message_id: String? = null,
     val created_by: String? = null,
@@ -717,6 +721,8 @@ data class BulkTasksResult(
     val applied: List<BulkAppliedRow> = emptyList(),
     val failed: List<BulkFailedRow> = emptyList(),
     val capped: Boolean = false,
+    /** Texts for the customers whose visit was deleted. */
+    val offers: List<TextOffer> = emptyList(),
 )
 
 @Serializable

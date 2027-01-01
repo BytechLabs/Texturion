@@ -27,7 +27,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.thread.PAYMENT_UPDATED
-import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.rememberCacheFirst
 import androidx.compose.runtime.setValue
@@ -130,8 +130,6 @@ fun ForYouTab(
         key = CacheKeys.scheduleDecisions(companyId),
         refreshKey = refreshKey,
     ) { graph.forYouRepo.scheduleDecisions(companyId).attention }
-    /** Decisions they weren't sure about, out of the way until they come back to the app. */
-    var putOff by remember(companyId) { mutableStateOf(emptySet<String>()) }
 
     val invites = rememberCacheFirst(
         cache = graph.storeCache,
@@ -183,9 +181,6 @@ fun ForYouTab(
         refreshKey = refreshKey,
     ) { PaymentsRepository(graph.api).owed(companyId) }
 
-    /** D223: the quote whose reminder is on its way out. */
-    var remindingQuote by remember(companyId) { mutableStateOf<String?>(null) }
-
     // #354: quoted, won, still out. Its own cache-first read for the same
     // reason as the response time above, and fixed at 30 days — the pipeline
     // question is "how did this month's quotes do", not a window somebody
@@ -200,10 +195,8 @@ fun ForYouTab(
     // collect the reward — the whole referrals router is behind billing.manage,
     // so asking on a tech's phone would be a 403 on every trip through the home
     // screen for a card they were never going to be shown.
-    val canCollectReferral = MemberRole.has(
-        me.memberships.firstOrNull { it.company_id == companyId }?.role,
-        Capability.BILLING_MANAGE,
-    )
+    val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+    val canCollectReferral = MemberRole.has(role, Capability.BILLING_MANAGE)
     val referralMoment = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.referralMoment(companyId),
@@ -246,6 +239,11 @@ fun ForYouTab(
         key = CacheKeys.recentCalls(companyId),
         refreshKey = refreshKey,
     ) { callsRepo.calls(companyId, limit = RECENT_CALLS_LOADED).data }
+    var blockedPhones by remember(companyId) { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(companyId, refreshKey) {
+        runCatching { MessagingRepository(graph.api).blockedSenders(companyId) }
+            .onSuccess { rows -> blockedPhones = rows.mapTo(mutableSetOf()) { it.phone_e164 } }
+    }
     // Coral dot on the bell — refreshed on the same ticks (the feed derives
     // from message/task/call activity). A miss keeps the last known count.
     // #201: the refetch goes through the shared mark guards, so a tick that
@@ -284,6 +282,9 @@ fun ForYouTab(
     }
     LaunchedEffect(companyId) {
         graph.realtime.reconnected.collect { refreshKey++ }
+    }
+    LaunchedEffect(companyId) {
+        graph.textQuestion.answered.collect { refreshKey++ }
     }
     // #215: heal a frame missed while backgrounded/blurred by revalidating on
     // return to the foreground.
@@ -354,6 +355,17 @@ fun ForYouTab(
         }
     }
 
+    val notice = { said: String ->
+        coroutines.launch { snackbar.showSnackbar(said) }
+        Unit
+    }
+    val undoable = { said: String, undo: () -> Unit ->
+        coroutines.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { undo() }
+        }
+        Unit
+    }
     // D316: Settings answers the same question, so both read the workspace from one place.
     val savedCompany by remember(companyId) {
         graph.storeCache.flowOf<CompanyView>(CacheKeys.settingsHome(companyId))
@@ -383,36 +395,36 @@ fun ForYouTab(
         }
     }
 
-    val payments = remember(graph, companyId, locale) {
+    val canText = MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+    val textAgain: (suspend (String) -> Unit)? =
+        if (canText) ({ messageId -> MessagingRepository(graph.api).retry(companyId, messageId) }) else null
+    val payments = remember(graph, companyId, locale, canText) {
         PaymentChanger(
-            repo = PaymentsRepository(graph.api),
-            companyId = companyId,
-            scope = coroutines,
-            locale = locale,
-            onNotice = { said -> coroutines.launch { snackbar.showSnackbar(said) } },
-            onUndoable = { said, undo ->
-                coroutines.launch {
-                    snackbar.currentSnackbarData?.dismiss()
-                    snackbar.showUndo(said, AppStrings.translate(locale, "thread.undo")) { undo() }
-                }
+            PaymentsRepository(graph.api), companyId, coroutines, locale, notice, undoable,
+            onChanged = {
+                runCatching { PaymentsRepository(graph.api).owed(companyId) }
+                    .onSuccess { graph.storeCache.put(CacheKeys.moneyOwed(companyId), it) }
+                refreshKey++
             },
-            onChanged = { refreshKey++ },
+            textAgain = textAgain,
+        )
+    }
+    val quotes = remember(graph, companyId, locale, canText) {
+        QuoteChaser(
+            QuotesRepository(graph.api), companyId, coroutines, locale, notice, undoable,
+            onChanged = {
+                runCatching { QuotesRepository(graph.api).outstanding(companyId) }
+                    .onSuccess { graph.storeCache.put(CacheKeys.outstandingQuotes(companyId), it) }
+                refreshKey++
+            },
+            textAgain = textAgain,
         )
     }
 
-    fun remindAbout(quote: Quote) {
-        remindingQuote = quote.id
+    fun offerUndo(said: String, undo: () -> Unit) {
         coroutines.launch {
-            try {
-                QuotesRepository(graph.api).remind(companyId, quote.id)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                snackbar.showSnackbar(failure.userMessage(locale))
-            } finally {
-                remindingQuote = null
-                refreshKey++
-            }
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showUndo(AppStrings.translate(locale, said), AppStrings.translate(locale, "thread.undo"), onUndo = undo)
         }
     }
 
@@ -428,11 +440,13 @@ fun ForYouTab(
             val failure = withContext(NonCancellable) { runCatching { save() }.exceptionOrNull() }
             if (failure != null) before?.let { graph.storeCache.put(queueKey, it) }
             refreshKey++
-            snackbar.currentSnackbarData?.dismiss()
             if (failure != null) {
+                snackbar.currentSnackbarData?.dismiss()
                 snackbar.showSnackbar(failure.userMessage(locale))
             } else if (undo != null) {
-                snackbar.showUndo(AppStrings.translate(locale, said), AppStrings.translate(locale, "thread.undo"), onUndo = undo)
+                offerUndo(said, undo)
+            } else {
+                snackbar.currentSnackbarData?.dismiss()
             }
         }
     }
@@ -442,6 +456,11 @@ fun ForYouTab(
         tick({ it.withoutMyTask(task.task_id) }, "contactsTasks.markedDone", undo) {
             graph.outbox.setTaskDone(companyId, task.task_id, task.message_id, done)
         }
+    }
+
+    /** A cancelled job was marked done with its answer, so only the way back is here. */
+    fun reopen(taskId: String) = tick({ it }, "contactsTasks.markedDone", undo = null) {
+        graph.outbox.setTaskDone(companyId, taskId, messageId = null, done = false)
     }
 
     fun finishReminder(reminder: ForYouFollowUp, done: Boolean) {
@@ -494,7 +513,6 @@ fun ForYouTab(
         openLeadSources = onOpenLeadSources,
         completeTask = { setDone(it, true) },
         finishReminder = { finishReminder(it, true) },
-        remindAboutQuote = ::remindAbout,
         answerSpamReview = { conversationId, notSpam ->
             coroutines.launch {
                 val failure = runCatching { graph.forYouRepo.answerSpamReview(companyId, conversationId, notSpam) }.exceptionOrNull()
@@ -504,8 +522,9 @@ fun ForYouTab(
         },
         pickReportDays = { pickedDays = it },
         payments = payments,
+        quotes = quotes,
     )
-    val decisions = scheduleDecisions.valueOrNull().orEmpty().filterNot { it.id in putOff }
+    val decisions = scheduleDecisions.valueOrNull().orEmpty()
     val waitingInvites = invites.valueOrNull().orEmpty()
     RefreshBox(
         isRefreshing = pullRefreshing,
@@ -523,8 +542,8 @@ fun ForYouTab(
                     spamReview = spamReview.valueOrNull().orEmpty(),
                     moneyOwed = moneyOwed.valueOrNull(),
                     quotes = outstandingQuotes.valueOrNull()?.data.orEmpty(),
-                    remindingQuote = remindingQuote,
                     recentCalls = recentCalls.valueOrNull().orEmpty(),
+                    blockedPhones = blockedPhones,
                     responseTime = responseTime.valueOrNull(),
                     satisfaction = satisfaction.valueOrNull(),
                     pipeline = pipeline.valueOrNull(),
@@ -563,10 +582,10 @@ fun ForYouTab(
                 scheduleDecisions = if (decisions.isEmpty()) null else ({
                     ScheduleDecisionsCard(
                         rows = decisions,
-                        onResolve = { id, request ->
-                            graph.forYouRepo.resolveScheduleDecision(companyId, id, request)
-                            if (request.action == "not_sure") putOff = putOff + id
+                        onResolve = { row, request ->
+                            graph.forYouRepo.resolveScheduleDecision(companyId, row.id, request)
                             refreshKey++
+                            if (request.action == "cancelled") offerUndo("calendarFeed.jobCancelled") { reopen(row.task.id) }
                         },
                         onOpenTask = actions.openTask,
                     )

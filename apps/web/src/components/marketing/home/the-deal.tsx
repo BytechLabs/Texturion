@@ -1,218 +1,103 @@
-import { fill, homeCopy, homeEn } from '@/i18n/marketing/home';
-import type { HomeCopy } from '@/i18n/marketing/home';
-import type { MarketingLocale } from "@/i18n/marketing/footer";
+import { PLAN_NUMBERS, PLAN_SEATS } from "@loonext/shared";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
-import { formatMoney, PLAN_PRICE_CENTS, US_REGISTRATION_FEE_CENTS } from '@loonext/shared';
-import type { BillingCurrency } from '@loonext/shared';
-
-import { CountryOnly } from "@/components/marketing/country";
-import {
-  CtaButton,
-  FrCard,
-  FrSection,
-  MonoFigure,
-} from "@/components/marketing/fr";
+import { CountryOnly, CountrySelector, CountryText } from "@/components/marketing/country";
+import { FairUseText } from "@/components/marketing/fair-use-text";
 import { signupHref } from "@/components/marketing/pricing/plan-math";
+import { FirstMonthTotal, PlanPrice, RegistrationFee } from "@/components/marketing/pricing/plan-price";
+import type { MarketingLocale } from "@/i18n/marketing/footer";
+import { fill, homeCopy } from "@/i18n/marketing/home";
 import type { PlanId } from "@/lib/api/types";
 import { appLink, LIVE_ROUTES } from "@/lib/marketing/site";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 
-/**
- * S9 · THE DEAL, the short version of /pricing: two plan cards, the guarantee,
- * the one-time US fee, and the link to every other cost.
- *
- * Plan line items are segment arrays so every countable truth renders in the
- * mono voice (the mono law) while the tests read the same plain string
- * (`planItemText`). No price is typed here: each is read from the shared book
- * in the reader's own currency (#328).
- */
+import { PhoneArt } from "../phone-art";
+import styles from "./home.module.css";
 
-/** A plan line item: plain segments render in the body face, `{ m }` segments
- *  render mono (the mono law: invoice-grade numbers wear Spline Sans Mono). */
-export type PlanItemSegment = string | { m: string };
-export type PlanItem = readonly PlanItemSegment[];
-
-export interface HomePlan {
-  /** The plan the card sells; its price is read from the book, never typed. */
-  id: PlanId;
-  name: string;
-  badge?: string;
-  audience: string;
-  items: readonly PlanItem[];
-  cta: string;
-}
-
-const price = (plan: PlanId, audience: BillingCurrency, locale: MarketingLocale) =>
-  formatMoney(PLAN_PRICE_CENTS.usd[plan], "usd", audience, locale);
-
-/** The one-time US registration fee, on the invoice it actually lands on. */
-const registrationFee = (currency: BillingCurrency, locale: MarketingLocale) =>
-  formatMoney(US_REGISTRATION_FEE_CENTS[currency], currency, currency, locale);
-
-/**
- * Plan plus the one-time fee: what a US shop pays in month one.
- *
- * Added rather than written. It is the only figure in the band that is a SUM,
- * so it is the only one that can go wrong while both of its parts stay right,
- * and "$58 your first month" is the sentence a reader checks against their
- * first statement.
- */
-const firstMonth = (plan: PlanId, currency: BillingCurrency, locale: MarketingLocale) =>
-  formatMoney(
-    PLAN_PRICE_CENTS[currency][plan] + US_REGISTRATION_FEE_CENTS[currency],
-    currency,
-    currency,
-    locale,
-  );
-
-/** The plain string a line item spells (what a lawyer would read). */
-export function planItemText(item: PlanItem): string {
-  return item.map((s) => (typeof s === "string" ? s : s.m)).join("");
-}
-
-/** COPY-DECK v2 §S9, verbatim: the words. The price is not one of them. */
-export const homePlans = (copy: HomeCopy): readonly HomePlan[] => [
-  {
-    id: "starter",
-    // Starter and Pro are the plan names the billing screen shows, so they
-    // stay as they are in both languages.
-    name: "Starter",
-    audience: copy.planStarterAudience,
-    items: [
-      [{ m: "3" }, copy.planTeammates],
-      [{ m: "1" }, copy.planOneNumber],
-      [copy.planTexts],
-    ],
-    cta: copy.planStarterCta,
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    badge: copy.planProBadge,
-    audience: copy.planProAudience,
-    items: [
-      [{ m: "15" }, copy.planTeammates],
-      [{ m: "2" }, copy.planTwoNumbers],
-      [copy.planTexts],
-    ],
-    cta: copy.planProCta,
-  },
-];
-
-/** The English plans, for the tests and any English-only surface. */
-export const HOME_PLANS: readonly HomePlan[] = homePlans(homeEn);
-
-/** What a US shop pays once, in one line. Canadian texting has no such fee. */
-export const dealFeeUs = (copy: HomeCopy, locale: MarketingLocale = "en") =>
-  fill(copy.dealFeeUs, {
-    registration: registrationFee("usd", locale),
-    firstMonth: firstMonth("starter", "usd", locale),
-  });
-
-function PlanCard({ plan, locale }: { plan: HomePlan; locale: MarketingLocale }) {
-  const suffix = homeCopy(locale).dealMonthly;
+export function TheDeal({ locale = "en" }: { locale?: MarketingLocale }) {
+  const copy = homeCopy(locale);
   return (
-    <FrCard className="flex h-full flex-col p-6 sm:p-8">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="fr-h3 text-[color:var(--fr-ink)]">{plan.name}</h3>
-        {plan.badge ? (
-          <span className="fr-eyebrow rounded-[6px] bg-[color:var(--fr-frost)] px-2.5 py-1.5 text-[color:var(--fr-ink)]">
-            {plan.badge}
-          </span>
-        ) : null}
+    <section id="deal" className={styles.deal}>
+      <div className={styles.planHeading}>
+        <div>
+          <h2>{copy.dealTitle}</h2>
+          <p>
+            <FairUseText text={copy.dealSub} locale={locale} />
+          </p>
+        </div>
+        <CountrySelector locale={locale} fullLabels className="noscript:hidden" />
       </div>
+      <PlanRows locale={locale} showPricingLink />
+    </section>
+  );
+}
 
-      {/* The price-as-art figure, in the reader's own money. The two branches
-          are the same figure at the same scale, never both, and the qualifier
-          that has to travel with a price (#385) is the audience line directly
-          under it. A PlanCard is a server component, so the currency crosses
-          the boundary as a branch rather than as a hook. */}
-      <p className="mt-3">
-        <CountryOnly country="us">
-          <MonoFigure
-            value={price(plan.id, "usd", locale)}
-            suffix={suffix}
-            size="display"
-          />
-        </CountryOnly>
-        <CountryOnly country="ca">
-          <MonoFigure
-            value={price(plan.id, "cad", locale)}
-            suffix={suffix}
-            size="display"
-          />
-        </CountryOnly>
-      </p>
-      <p className="font-body-mkt mt-2 text-[15px] text-[color:var(--fr-ink-70)]">
-        {plan.audience}
-      </p>
-
-      <ul className="mt-6 space-y-2.5">
-        {plan.items.map((item) => (
-          <li
-            key={planItemText(item)}
-            className="font-body-mkt flex items-start gap-2.5 text-[15px] leading-[1.55] text-[color:var(--fr-ink-70)]"
-          >
-            <span
-              className="mt-[9px] size-1.5 shrink-0 rounded-full bg-[color:var(--fr-frost)]"
-              aria-hidden
-            />
-            <span>
-              {item.map((seg) =>
-                typeof seg === "string" ? (
-                  seg
-                ) : (
-                  <span key={seg.m} className="fr-mono-data text-[color:var(--fr-ink)]">
-                    {seg.m}
-                  </span>
-                ),
-              )}
-            </span>
+/** The same plan choices remain real links when the interactive builder is unavailable. */
+export function PlanRows({
+  locale,
+  showPricingLink = false,
+}: {
+  locale: MarketingLocale;
+  showPricingLink?: boolean;
+}) {
+  const copy = homeCopy(locale);
+  const choose = (plan: PlanId) => (
+    <Link href={appLink(signupHref({ plan, addons: [] }), locale)} className={styles.choose}>
+      {plan === "starter" ? copy.planStarterCta : copy.planProCta}
+      <ArrowUpRight size={20} strokeWidth={1.7} aria-hidden />
+    </Link>
+  );
+  return (
+    <>
+      <ul className={styles.plans}>
+        {(["starter", "pro"] as const).map((plan) => (
+          <li key={plan}>
+            <div className={styles.key} aria-hidden="true">
+              <PhoneArt name={plan === "starter" ? "key-star" : "key-hash"} />
+            </div>
+            <h3>{plan === "starter" ? "Starter" : "Pro"}</h3>
+            <div className={styles.includes}>
+              <p>{fill(copy.planSeats, { seats: String(PLAN_SEATS[plan]) })}</p>
+              <p>
+                {fill(PLAN_NUMBERS[plan] === 1 ? copy.planOneNumber : copy.planTwoNumbers, {
+                  count: String(PLAN_NUMBERS[plan]),
+                })}
+              </p>
+            </div>
+            <div className={styles.cost}>
+              <strong>
+                <PlanPrice plan={plan} />
+              </strong>
+              <span>{copy.dealMonthly}</span>
+              <CountryOnly country="us">
+                <p>
+                  {copy.dealFirstMonth} <FirstMonthTotal plan={plan} />
+                </p>
+              </CountryOnly>
+            </div>
+            {choose(plan)}
           </li>
         ))}
       </ul>
-
-      <div className="mt-auto pt-8">
-        <CtaButton href={appLink(signupHref({ plan: plan.id, addons: [] }), locale)} className="w-full">
-          {plan.cta}
-        </CtaButton>
-      </div>
-    </FrCard>
-  );
-}
-
-export function TheDeal({ locale = "en" }: { locale?: MarketingLocale } = {}) {
-  const copy = homeCopy(locale);
-  return (
-    <FrSection ground="frost" id="deal">
-      <div className="max-w-2xl">
-        <h2 className="fr-h2">{copy.dealTitle}</h2>
-        <p className="fr-body mt-4 text-[color:var(--fr-ink-70)]">
-          {copy.dealSub}
+      <div className={styles.terms} id={showPricingLink ? "steps" : undefined}>
+        <p>
+          <CountryText
+            us={
+              <>
+                {copy.feeStart} <RegistrationFee /> {copy.feeEnd} {copy.activationUs}
+              </>
+            }
+            ca={copy.activationCa}
+          />
         </p>
+        {showPricingLink && (
+          <Link href={localizedPath(LIVE_ROUTES.pricing, locale)} className={styles.link}>
+            {copy.dealSeePricing}
+            <ArrowUpRight size={20} strokeWidth={1.7} aria-hidden />
+          </Link>
+        )}
       </div>
-
-      <div className="mx-auto mt-12 grid max-w-4xl items-stretch gap-6 md:grid-cols-2">
-        {homePlans(copy).map((plan) => (
-          <PlanCard key={plan.name} plan={plan} locale={locale} />
-        ))}
-      </div>
-
-      <CountryOnly country="us">
-        <p className="font-body-mkt mx-auto mt-6 max-w-4xl text-balance text-center text-sm text-[color:var(--fr-ink-70)]">
-          {dealFeeUs(copy, locale)}
-        </p>
-      </CountryOnly>
-
-      <p className="mt-8 text-center">
-        <Link
-          href={localizedPath(LIVE_ROUTES.pricing, locale)}
-          className="font-body-mkt text-[0.9375rem] font-semibold text-[color:var(--fr-olive)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
-        >
-          {copy.dealSeePricing}
-        </Link>
-      </p>
-    </FrSection>
+    </>
   );
 }

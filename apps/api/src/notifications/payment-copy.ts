@@ -140,12 +140,12 @@ export const QUOTE_DECISION_PUSH_COPY: Record<Locale, Record<QuoteDecision, {
   },
   "fr-CA": {
     accepted: {
-      title: (contact) => `${contact} a dit oui au devis`,
-      line: "Ouvrez-le pour planifier le travail.",
+      title: (contact) => `${contact} a dit oui à la soumission`,
+      line: "Ouvrez-la pour planifier le travail.",
     },
     declined: {
-      title: (contact) => `${contact} a dit non au devis`,
-      line: "Ouvrez-le pour lui écrire ou envoyer un nouveau devis.",
+      title: (contact) => `${contact} a dit non à la soumission`,
+      line: "Ouvrez-la pour lui écrire ou envoyer une nouvelle soumission.",
     },
   },
 };

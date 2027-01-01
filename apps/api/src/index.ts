@@ -35,6 +35,7 @@ import { servesRigRoutes } from "./environments/policy";
 import { callerNetwork } from "./public-links/guard";
 import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
 import { runBatchFlush } from "./notifications/batch-flush";
@@ -117,6 +118,7 @@ import { savedViewsRoutes } from "./routes/saved-views";
 import { webhooksRoutes } from "./routes/webhooks";
 import { publicApiRoutes } from "./routes/public-api";
 import { apiKeysRoutes } from "./routes/api-keys";
+import { appRequestRoutes } from "./routes/app-requests";
 import { appointmentReminderRoutes } from "./routes/appointment-reminders";
 import { onCallRoutes } from "./routes/on-call";
 import { scheduledMessageRoutes } from "./routes/scheduled-messages";
@@ -129,13 +131,17 @@ import { portingRoutes } from "./routes/porting";
 import { registrationRoutes } from "./routes/registration";
 import { searchRoutes } from "./routes/search";
 import { sessionsRoutes } from "./routes/sessions";
+import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
+import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
 import { pruneUserSessions } from "./auth/session-retention";
+import { appAuthorizeRoutes } from "./connected-apps/oauth-authorize";
+import { appOAuthRoutes } from "./connected-apps/oauth-token";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { purgeClosedWorkspaces } from "./workspace/purge";
-import { accountRoutes } from "./routes/account";
+import { accountRoutes, deleteDueAccounts } from "./routes/account";
 import { appReleaseRoutes } from "./routes/app-release";
 import { appReturnRoutes } from "./routes/app-return";
 import { customerDocumentPageRoutes, customerDocumentRoutes } from "./routes/customer-document";
@@ -150,6 +156,7 @@ import { calendarRoutes } from "./routes/calendar";
 import { calendarConnectionRoutes } from "./routes/calendar-connections";
 import { calendarPublicRoutes } from "./routes/calendar-oauth";
 import { runCalendarSyncJob } from "./calendar/worker";
+import { notMeRoutes } from "./routes/not-me";
 import { publicQuoteRoutes } from "./routes/quotes-public";
 import { quotesRoutes } from "./routes/quotes";
 import { tagsRoutes } from "./routes/tags";
@@ -407,10 +414,15 @@ app.route("/v1", composeRoutes); // POST /v1/conversations — before conversati
 app.route("/v1", savedViewsRoutes);
 app.route("/v1", webhooksRoutes);
 app.route("/v1", apiKeysRoutes);
+app.route("/v1", appRequestRoutes);
 // #243: the public surface. Mounted at the ROOT rather than under /v1 because
 // it carries its own version in the path and its own credential — a shared
 // prefix is how a key ends up reaching a route nobody scoped.
 app.route("/", publicApiRoutes);
+// D275: where a connected app gets its tokens. Paths of its own, apart from
+// our own sign-in's under /auth/v1, and not there until the token check has keys.
+app.route("/", appOAuthRoutes);
+app.route("/", appAuthorizeRoutes);
 app.route("/v1", scheduledMessageRoutes);
 app.route("/v1", appointmentReminderRoutes); // #237 reminder rules
 app.route("/v1", onCallRoutes); // #244 rota + acknowledge
@@ -450,6 +462,8 @@ app.route("/v1", tagsRoutes);
 app.route("/v1", quotesRoutes);
 // Outside /v1: the customer has no account and no token of ours.
 app.route("/", publicQuoteRoutes);
+// D331: whoever presses "This wasn't me" may not be able to sign in any more.
+app.route("/", notMeRoutes);
 // #245: the per-member schedule feed. Public by construction — a calendar
 // client has no session and the token IS the credential.
 app.route("/", calendarFeedRoutes);
@@ -721,6 +735,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // gets failed out by the next job in the SAME tick rather than waiting.
     job("job:retry-interrupted-sends", retryInterruptedSends),
     job("job:fail-stuck-sends", failStuckOutboundSends),
+    job("job:quote-reminders", runQuoteReminderJob),
     job("job:sweep-stuck-provisioning", sweepStuckProvisioning),
     // #245: provider notifications only accelerate this durable drain. The
     // five-minute poll remains the proof when a watch expires or goes silent.
@@ -840,6 +855,10 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:stored-files-total", settleStoredFilesTotal),
     // D275: ended tokens of connected apps. Hourly, because a token lasts an hour.
     job("job:sweep-app-tokens", sweepAppTokens),
+    // D331: what was being made just as somebody pressed "This wasn't me", and the accounts
+    // that had to stay for 72 hours.
+    job("job:sweep-stopped-workspaces", sweepStoppedWorkspaces),
+    job("job:delete-due-accounts", deleteDueAccounts),
   ],
   "30 15 * * *": [
     job("job:prune-webhook-events", pruneWebhookEvents),
@@ -856,6 +875,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // #236: dead and revoked device rows past the 90-day window. Live
     // sessions are never touched, at any age.
     job("job:prune-user-sessions", pruneUserSessions),
+    job("job:prune-not-me-links", pruneNotMeLinks),
     // #581: the two prunes whose SQL shipped without a caller. Here beside the
     // other bounded-by-age sweeps rather than at the end of the list, because
     // the tail of this trigger is the notice→enforce pair whose order is
@@ -863,6 +883,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:prune-public-link-access", prunePublicLinkAccess),
     // D275: what connected apps counted, two days after its day ended.
     job("job:sweep-app-counts", sweepAppCounts),
+    // D267: what Lou proposed a month ago. It can hold a customer's words.
+    job("job:sweep-lou-proposals", sweepLouProposals),
     // #691: what has sat in the Trash 30 days, with its storage objects. Beside
     // the workspace purge because it is the same kind of promise, narrower.
     job("job:purge-trash", purgeTrash),

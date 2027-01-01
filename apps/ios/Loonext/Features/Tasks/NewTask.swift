@@ -49,6 +49,7 @@ struct NewTaskSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     init(
         graph: AppGraph,
@@ -169,7 +170,7 @@ struct NewTaskSheet: View {
     private var titleReader: QuickAddContext {
         QuickAddContext(
             now: Date(),
-            timeZone: TimeZone.current,
+            timeZone: workspaceZone,
             selfUserId: meUserId,
             members: members
                 .filter { $0.deactivated_at == nil && !$0.display_name.isBlank }
@@ -191,7 +192,7 @@ struct NewTaskSheet: View {
             addressSource: addressProvenanceLabel(draft.suggestedAddress?.provenance, locale: appLocale),
             notes: draft.notes,
             priority: task.priority,
-            repeatRule: draft.repeats?.asRule(due: task.due?.day ?? taskDateKey(Date())),
+            repeatRule: draft.repeats?.asRule(due: task.due?.day ?? TaskClock(in: workspaceZone).today),
             labels: task.tags
         )
     }
@@ -292,7 +293,7 @@ struct NewTaskSheet: View {
                 text: words
             )
         }
-        if let suggestion = TaskSuggestion(found, wanting: settings) { draft.apply(suggestion) }
+        if let suggestion = TaskSuggestion(found, wanting: settings, clock: TaskClock(in: workspaceZone)) { draft.apply(suggestion) }
     }
 
     /// A customer's conversation, so the task shows up there too.

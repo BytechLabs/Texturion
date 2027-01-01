@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
 
-import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteSms } from "./quotes";
+import { canTransitionQuote,effectiveQuoteStatus,isQuoteDecided,isQuoteDecidedForWinRate,isQuoteOutstanding,isQuoteStatus,nextQuoteReminderAt,QUOTE_STATUS_KEYS,QUOTE_STATUSES,quoteReminderSms,quoteSms } from "./quotes";
 
 import type { QuoteState, QuoteStatus } from './quotes';
 
@@ -151,7 +151,7 @@ describe("#287 what may follow what", () => {
   it("only reopens accepted quotes", () => {
     for (const from of ["accepted", "declined"] as QuoteStatus[]) {
       for (const to of QUOTE_STATUSES) {
-        expect(canTransitionQuote(from, to), `${from} -> ${to}`).toBe(from === "accepted" && to === "viewed");
+        expect(canTransitionQuote(from, to), `${from} -> ${to}`).toBe(from === "accepted" && ["sent", "viewed"].includes(to));
       }
     }
   });
@@ -217,7 +217,7 @@ describe("#228 the quote text speaks the customer's language", () => {
 
   it("writes the sentence in French for a French customer", () => {
     const text = quoteSms({ ...args, locale: "fr-CA" });
-    expect(text).toContain("Consultez le devis");
+    expect(text).toContain("Consultez la soumission");
     expect(text).not.toContain("See the quote");
   });
 
@@ -237,5 +237,36 @@ describe("#228 the quote text speaks the customer's language", () => {
     for (const locale of ["en", "fr-CA"] as const) {
       expect(quoteSms({ ...args, locale })).toContain(args.url);
     }
+  });
+});
+
+describe("D282 a text with several prices", () => {
+  it.each([
+    ["en", "Apex: 3 prices for Water heater, from $450.\nSee them and pick one here:\nhttps://x.test/q/1"],
+    ["fr-CA", "Apex : 3 prix pour Water heater, à partir de 450 $.\nConsultez-les et choisissez ici :\nhttps://x.test/q/1"],
+  ] as const)("says how many, and the lowest: %s", (locale, text) => {
+    const several = { businessName: "Apex", amountCents: 45_000, currency: "cad", description: "Water heater", url: "https://x.test/q/1", prices: 3, locale } as const;
+    expect(quoteSms(several).replaceAll(/[\u00A0\u202F]/gu, " ")).toBe(text);
+    expect(quoteReminderSms(several)).toContain("3");
+    expect(quoteSms({ ...several, prices: 1 })).toContain(locale === "en" ? "See the quote" : "Consultez la soumission");
+  });
+});
+
+describe("D290 when a quote reminds the customer by itself", () => {
+  const TORONTO = "America/Toronto";
+  // Sent on a Wednesday at 9 PM there, which is Thursday in UTC.
+  const offer = { sent_at: "2026-10-29T01:00:00Z", expires_at: "2026-11-12T01:00:00Z" };
+  const after = (at: string) => nextQuoteReminderAt(offer, TORONTO, new Date(at))?.toISOString() ?? null;
+
+  it("counts days on their calendar, and keeps ten o'clock across a clock change", () => {
+    expect(after(offer.sent_at)).toBe("2026-10-31T14:00:00.000Z");
+    // The clocks went back on November 1.
+    expect(after("2026-10-31T14:00:00Z")).toBe("2026-11-04T15:00:00.000Z");
+    expect(after("2026-11-04T15:00:00Z")).toBeNull();
+  });
+
+  it("leaves the last day of the offer alone", () => {
+    const short = { ...offer, expires_at: "2026-11-01T01:00:00Z" };
+    expect(nextQuoteReminderAt(short, TORONTO, new Date(offer.sent_at))).toBeNull();
   });
 });

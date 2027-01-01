@@ -29,9 +29,6 @@ struct TrashView: View {
     @State private var panel: TrashPanel?
     @State private var refusal: String?
     @State private var refreshKey = 0
-    @State private var notice: ThreadNotice?
-    @State private var noticeSeq: Int64 = 0
-    @State private var noticeDismissTask: Task<Void, Never>?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -50,7 +47,8 @@ struct TrashView: View {
             content
         }
         .background(BrandColor.canvas.ignoresSafeArea())
-        .overlay(alignment: .bottom) { noticeToast }
+        // It stays open after a restore, and covers the shell, which would say it otherwise.
+        .appNotices(bottom: 12)
         .sheet(item: $panel, onDismiss: { if panel == nil { refusal = nil } }) { opened in
             sheet(opened)
         }
@@ -128,35 +126,15 @@ struct TrashView: View {
             switch outcome {
             case .done(let text):
                 if isOpen { panel = nil }
-                show(text)
+                AppRouter.shared.say(text)
             case .refused(let text):
-                if isOpen { refusal = text } else { show(text) }
+                if isOpen { refusal = text } else { AppRouter.shared.say(text) }
             }
         }
     }
 
     private func loadMore() {
         Task { await model.loadMore() }
-    }
-
-    private func show(_ text: String) {
-        noticeSeq += 1
-        let shown = ThreadNotice(id: noticeSeq, text: text)
-        notice = shown
-        noticeDismissTask?.cancel()
-        let shownSeq = shown.id
-        noticeDismissTask = Task {
-            try? await Task.sleep(for: .seconds(shown.seconds))
-            if !Task.isCancelled, noticeSeq == shownSeq { notice = nil }
-        }
-    }
-
-    @ViewBuilder
-    private var noticeToast: some View {
-        if let shown = notice {
-            ToastView(notice: shown) { notice = nil }
-                .padding(.bottom, 12)
-        }
     }
 }
 
@@ -333,6 +311,7 @@ struct TrashSheet: View {
     let onPurge: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
@@ -342,7 +321,7 @@ struct TrashSheet: View {
         let detail = TrashText.detailLabel(row, locale: appLocale)
         let deleted = timedText(
             locale: appLocale,
-            drawTime: { TimestampFormat.label($0, style: .long, locale: appLocale) }
+            drawTime: { TimestampFormat.label($0, style: .clock, locale: appLocale) }
         ) { time in
             TrashText.deletedLine(
                 row, when: time(row.deleted_at), locale: appLocale, meUserId: meUserId, memberNames: memberNames
@@ -365,6 +344,10 @@ struct TrashSheet: View {
                 ForEach(row.details?.linked_tasks ?? []) { job in
                     Text(TrashText.taskLabel(job, locale: appLocale))
                 }
+                if let time = TrashText.timeLine(row, clock: TaskClock(in: workspaceZone), locale: appLocale) {
+                    Text(time)
+                }
+                if let later = TrashText.laterLine(row, locale: appLocale) { Text(later) }
                 Text(deleted.visible)
                     .spokenAs(deleted)
                     .foregroundStyle(BrandColor.muted600)
@@ -463,6 +446,17 @@ private struct TrashAuditScreen: View {
                     contact_name: "Priya Nair",
                     file_name: "IMG_4021.jpg",
                     content_type: "image/jpeg"
+                )
+            ),
+            TrashRow(
+                id: "t6",
+                kind: "task",
+                deleted_at: Self.isoAfter(days: -6),
+                deleted_by_user_id: "u-other",
+                purge_after: Self.isoAfter(days: 24),
+                task: TrashDetails(
+                    contact_name: "Maria Alvarez", title: "Furnace service", later: 2,
+                    scheduled_at: Self.isoAfter(days: 2)
                 )
             ),
             TrashRow(

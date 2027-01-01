@@ -6,7 +6,7 @@ import {
   formatMoney,
   PLAN_PRICE_CENTS,
   US_REGISTRATION_FEE_CENTS,
-} from '@loonext/shared';
+} from "@loonext/shared/public-site";
 import type { BillingCurrency } from '@loonext/shared';
 
 import { useCountry } from "@/components/marketing/country/country-context";

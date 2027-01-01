@@ -14,7 +14,7 @@ import { appleAppSiteAssociation } from "@/lib/well-known/app-association";
  * must be `application/json` served directly — a redirect, or a 404 page with a
  * 200, and the domain silently never associates.
  *
- * The contents, and why they come from configuration, live in
+ * The contents live in
  * `lib/well-known/app-association`. Only the response shape belongs here: Next
  * type-checks `route.ts` against an allowlist of export names.
  */
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 export function GET(): Response {
   return new Response(
-    JSON.stringify(appleAppSiteAssociation(process.env), null, 2),
+    JSON.stringify(appleAppSiteAssociation(), null, 2),
     {
       headers: {
         "content-type": "application/json",

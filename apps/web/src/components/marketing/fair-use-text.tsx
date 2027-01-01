@@ -21,7 +21,7 @@ export function FairUseText({
       {text.slice(0, at)}
       <Link
         href={localizedPath(LIVE_ROUTES.fairUse, locale)}
-        className="font-semibold text-[color:var(--fr-olive)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
+        className="font-semibold text-[color:var(--fr-olive)] underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
       >
         {policy}
       </Link>

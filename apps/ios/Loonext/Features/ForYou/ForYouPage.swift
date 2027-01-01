@@ -6,9 +6,8 @@ struct ForYouContent {
     var spamReview: [SpamReviewItem] = []
     var moneyOwed: MoneyOwed?
     var quotes: [Quote] = []
-    /// The quote whose reminder is on its way out.
-    var remindingQuote: String?
     var recentCalls: [Call] = []
+    var blockedPhones: Set<String> = []
     var responseTime: ResponseTimeReport?
     var satisfaction: SatisfactionReport?
     var pipeline: PipelineReportResponse?
@@ -30,10 +29,10 @@ struct ForYouActions {
     let openLeadSources: @MainActor () -> Void
     let completeTask: @MainActor (ForYouTask) -> Void
     let finishReminder: @MainActor (ForYouFollowUp) -> Void
-    let remindAboutQuote: @MainActor (Quote) -> Void
     let answerSpamReview: @MainActor (_ conversationId: String, _ notSpam: Bool) -> Void
     let pickReportDays: @MainActor (Int) -> Void
     let payments: PaymentChanger?
+    let quotes: QuoteChaser?
 }
 
 /// One of the company's numbers, or every one of them for nil.
@@ -153,6 +152,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     @ViewBuilder let referral: Referral
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -165,7 +165,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
             VStack(alignment: .leading, spacing: Self.gap) {
                 header
                 banner
-                panels(now: Date(), bringIntoView: bringIntoView)
+                panels(TaskClock(in: workspaceZone), bringIntoView: bringIntoView)
                 // #288: after the work, so the ask lands as earned.
                 referral
             }
@@ -180,37 +180,37 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     }
 
     @ViewBuilder
-    private func panels(now: Date, bringIntoView: @escaping @MainActor (String) -> Void) -> some View {
+    private func panels(_ clock: TaskClock, bringIntoView: @escaping @MainActor (String) -> Void) -> some View {
         if let decisions, decisions.loadFailed {
             LoadError(message: AppStrings.translate(appLocale, "calendarFeed.attentionLoadFailed"), variant: .inline) {
                 Task { await decisions.load() }
             }
         }
         NeedsYouList(
-            needs: content.forYou.needsYou(now: now),
+            needs: content.forYou.needsYou(clock),
             notSent: content.forYou.waitingNotSent,
             emptyTitle: oneLine
                 ? AppStrings.translate(appLocale, "inbox.forYouLineEmpty")
                 : AppStrings.translate(appLocale, "inbox.forYouAllCaughtUp"),
             actions: actions
         )
-        ForEach(cards(now: now)) { card in
+        ForEach(cards(clock: clock)) { card in
             if card.isLines {
-                PanelLines(ids: card.panels, bringIntoView: bringIntoView) { id in panel(id, now: now) }
+                PanelLines(ids: card.panels, bringIntoView: bringIntoView) { id in panel(id, clock: clock) }
             } else {
-                panel(card.id, now: now)
+                panel(card.id, clock: clock)
             }
         }
     }
 
     /// The page's own order: lines that follow one another share a card, and one kept open
     /// stands alone. What can't be arranged comes first, whatever this member did with the rest.
-    private func cards(now: Date) -> [PanelCard] {
+    private func cards(clock: TaskClock) -> [PanelCard] {
         var lines: [String] = []
         if decisions?.open.isEmpty == false { lines.append("schedule_decisions") }
         if !content.spamReview.isEmpty { lines.append("spam_review") }
         var cards: [PanelCard] = lines.isEmpty ? [] : [PanelCard(panels: lines, isLines: true)]
-        for entry in arrangement.shown where saysSomething(entry.id, now: now) {
+        for entry in arrangement.shown where saysSomething(entry.id, clock: clock) {
             let isLine = entry.size == DashboardLayouts.line
             if isLine, let last = cards.last, last.isLines {
                 cards[cards.count - 1].panels.append(entry.id)
@@ -221,13 +221,13 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         return cards
     }
 
-    private func laterTasks(_ now: Date) -> [ForYouTask] {
-        content.forYou.my_tasks.filter { !$0.isForToday(now) }
+    private func laterTasks(_ clock: TaskClock) -> [ForYouTask] {
+        content.forYou.my_tasks.filter { !$0.isForToday(clock) }
     }
 
-    private func laterTasksTotal(_ now: Date) -> Int {
+    private func laterTasksTotal(_ clock: TaskClock) -> Int {
         let notSent = (content.forYou.totals?.my_tasks ?? 0) - content.forYou.my_tasks.count
-        return laterTasks(now).count + max(0, notSent)
+        return laterTasks(clock).count + max(0, notSent)
     }
 
     private var unassignedTotal: Int {
@@ -235,10 +235,10 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     }
 
     /// A panel with nothing in it isn't on the page.
-    private func saysSomething(_ id: String, now: Date) -> Bool {
+    private func saysSomething(_ id: String, clock: TaskClock) -> Bool {
         switch id {
         case "unassigned": return unassignedTotal > 0
-        case "tasks": return laterTasksTotal(now) > 0
+        case "tasks": return laterTasksTotal(clock) > 0
         case "money_owed": return content.moneyOwed?.data.isEmpty == false
         case "outstanding_quotes": return !content.quotes.isEmpty
         case "recent_calls": return !content.recentCalls.isEmpty
@@ -252,7 +252,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     }
 
     @ViewBuilder
-    private func panel(_ id: String, now: Date) -> some View {
+    private func panel(_ id: String, clock: TaskClock) -> some View {
         switch id {
         case "schedule_decisions":
             if let decisions { ScheduleDecisionsPanel(decisions: decisions) }
@@ -262,11 +262,12 @@ struct ForYouPage<Banner: View, Referral: View>: View {
                 onOpenConversation: actions.openConversation,
                 onAnswer: actions.answerSpamReview
             )
-        case "unassigned", "tasks": workPanel(id, now: now)
+        case "unassigned", "tasks": workPanel(id, clock: clock)
         case "money_owed", "outstanding_quotes": moneyPanel(id)
         case "recent_calls":
             RecentCallsPanel(
                 calls: content.callsToShow,
+                blockedPhones: content.blockedPhones,
                 onOpenConversation: actions.openConversation,
                 onOpenCalls: actions.openCalls
             )
@@ -275,7 +276,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
     }
 
     @ViewBuilder
-    private func workPanel(_ id: String, now: Date) -> some View {
+    private func workPanel(_ id: String, clock: TaskClock) -> some View {
         if id == "unassigned" {
             UnassignedTasksPanel(
                 tasks: content.forYou.triage?.tasks ?? [],
@@ -285,8 +286,8 @@ struct ForYouPage<Banner: View, Referral: View>: View {
             )
         } else {
             OtherTasksPanel(
-                tasks: laterTasks(now),
-                total: laterTasksTotal(now),
+                tasks: laterTasks(clock),
+                total: laterTasksTotal(clock),
                 onOpenTask: actions.openTask,
                 onDone: actions.completeTask,
                 onSeeAll: { actions.openTasks(.me) }
@@ -299,8 +300,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         if id == "outstanding_quotes" {
             OutstandingQuotesPanel(
                 quotes: content.quotes,
-                reminding: content.remindingQuote,
-                onRemind: actions.remindAboutQuote,
+                chaser: actions.quotes,
                 onOpenConversation: actions.openConversation
             )
         } else if let owed = content.moneyOwed {

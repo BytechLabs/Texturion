@@ -73,7 +73,7 @@ import {
   loadAiSettings,
 } from "../ai/settings";
 import { requireCapability } from "../auth/company";
-import { countAlsoDeleted, requireProofForMany } from "../auth/confirm-action";
+import { countAlsoDeleted, requireProofForMany, requireSignInProof } from "../auth/confirm-action";
 import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
 import { taskSheet } from "../workspace/tasks-export";
@@ -84,20 +84,26 @@ import {
   resolveConversationLevel,
   resolveNumberAccess,
 } from "../auth/number-access";
+import type { NumberAccessLevel } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { hashToken } from "../public-links/tokens";
-import { companySettingDefault, resolveLocale, roleHasCapability } from "@loonext/shared";
+import { companySettingDefault, firstOf, resolveLocale, roleHasCapability } from "@loonext/shared";
 import { doneToggleAction, taskAllowedActions } from "./task-actions";
 import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
 import { captureUnusableModelOutput } from "../ai/output";
+import { storedOffers, withOffers } from "../messaging/offers";
+import type { StoredOffer } from "../messaging/offers";
 import { syncTaskReminders } from "../messaging/appointment-reminders";
 import { mayHoldReference, syncReferences } from "../tasks/references";
 import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/assignees";
 import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, notifyBulkAssignees, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import type { TaskCompletion } from "../tasks/follow-ups";
+import { loadOnMyWay } from "../tasks/on-my-way";
+import { VISITS_EMBED, visitsOf } from "../tasks/visits-ahead";
+import type { TaskBooking } from "../tasks/visits-ahead";
 import { notifyTaskChangeSafely } from '../tasks/notify';
 import type { TaskChange } from '../tasks/notify';
 import { PRIORITY_RANK, prioritySchema, repeatSchema, scopeSchema, withLabelsAndRepeat, withLabelsAndRepeatOne } from '../tasks/repeat';
@@ -771,12 +777,6 @@ const STATUS_VALUES = ["open", "done"] as const;
  * error/HTTP surface. `task` is left untyped (it is `to_jsonb(tasks)` — the
  * TASK_COLUMNS shape) and returned to the client as-is.
  */
-const taskCorrectionSchema = z.object({
-  id: z.uuid(),
-  body: z.string(),
-  recipient: z.string().nullable(),
-});
-
 const taskOutcomeSchema = z.object({
   outcome: z.enum([
     "created",
@@ -809,7 +809,8 @@ const taskOutcomeSchema = z.object({
     "invalid",
   ]),
   reason: z.string().optional(),
-  correction: taskCorrectionSchema.nullish(),
+  /** Texts this change would send a customer, for somebody to send or leave. */
+  offers: storedOffers.optional(),
   task: z.record(z.string(), z.unknown()).nullable().optional(),
   also_removed: z.number().optional(),
 });
@@ -1370,7 +1371,7 @@ tasksRoutes.post("/tasks/enrich", requireCapability("conversations.note"), async
       messageId: body.message_id,
     };
   }
-  const text = source.text.slice(0, ENRICHMENT_MAX_INPUT_CHARS);
+  const text = firstOf(source.text, ENRICHMENT_MAX_INPUT_CHARS);
   const ctx = await loadEnrichmentContext(db, companyId, source);
   const contactAddress = ctx.contactAddress?.trim() || null;
 
@@ -1572,7 +1573,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     assignee,
   } = parseTaskListQuery(c, userId);
   // Due-sorted views (overdue / due filters / explicit due sort) key on
-  // (due_at NULLS LAST, id); otherwise newest-first (created_at, id) DESC. Each
+  // (due_at NULLS LAST, id); otherwise newest-first (created_at, id) DESC, or by
+  // when they were finished where only finished ones are asked for. Each
   // ordering has its OWN cursor shape, so decode the token against the shape
   // this request will use (a token minted for the other view → 422).
   const prioritySorted = sort === "priority";
@@ -1618,6 +1620,9 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
   // column on this path, so status/overdue filters reference it directly.
   const doneAtCol = hasLocation ? "done_at" : TASK_DONE_AT;
   const searchCol = hasLocation ? "title" : TASK_SEARCH_TEXT;
+  // What was finished last leads the finished ones, however old the task is.
+  const byDone = sort === undefined && effectiveStatus === "done";
+  const newestCol = updatedSorted ? "updated_at" : (byDone ? doneAtCol : "created_at");
   let query = hasLocation
     ? db
         .from("task_map_rows")
@@ -1632,7 +1637,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     : db
         .from("tasks")
         .select(
-          `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},${CALENDAR_HOLD_EMBED}${tagEmbed}${assigneeEmbed}${referenceEmbed}${lineAccessEmbed}`,
+          `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},done_by:task_done_by,${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},${CALENDAR_HOLD_EMBED}${tagEmbed}${assigneeEmbed}${referenceEmbed}${lineAccessEmbed}`,
           count,
         )
         .eq("company_id", companyId)
@@ -1677,11 +1682,6 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     // id) — NOT a bare `id > cursor.id`, which drops/misorders rows whose id is
     // unrelated to the due_at primary key (T6.1).
     if (dueCursor) query = query.or(dueKeysetFilter(dueCursor));
-  } else if (updatedSorted) {
-    query = query
-      .order("updated_at", { ascending: false })
-      .order("id", { ascending: false });
-    if (createdCursor) query = query.or(keysetFilter("updated_at", createdCursor));
   } else if (prioritySorted) {
     query = query
       .order("priority_rank", { ascending: false })
@@ -1690,9 +1690,9 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     if (priorityCursor) query = query.or(priorityKeysetFilter(priorityCursor));
   } else {
     query = query
-      .order("created_at", { ascending: false })
+      .order(newestCol, { ascending: false })
       .order("id", { ascending: false });
-    if (createdCursor) query = query.or(keysetFilter("created_at", createdCursor));
+    if (createdCursor) query = query.or(keysetFilter(newestCol, createdCursor));
   }
 
   interface TaskListRow {
@@ -1704,11 +1704,12 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     calendar_hold?: { link_state: string }[];
     // Non-map path: `done` derives from the task_done_at computed column.
     done_state?: string | null;
+    done_by?: string | null;
     source_call?: SourceCallRow | null;
     linked_contact?: { id: string; name: string | null } | null;
     thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
-    // has_location (task_map_rows view) path: flat columns — `done` derives from
-    // done_at and the source contact's geocode rides on contact_* .
+    // has_location (task_map_rows view) path: flat columns, and the source
+    // contact's geocode rides on contact_* .
     done_at?: string | null;
     contact_id?: string | null;
     contact_name?: string | null;
@@ -1716,6 +1717,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     contact_lng?: number | null;
     [key: string]: unknown;
   }
+  const doneAt = (row: TaskListRow) => (hasLocation ? row.done_at : row.done_state) ?? null;
   const result = await query.limit(limit + 1);
   const rows = unwrap<unknown>(result, "tasks list") as TaskListRow[];
 
@@ -1748,7 +1750,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
       // arrive as FLAT columns. Derive done, fold the geocode into `contact`
       // (the TaskContactLocation shape the client's taskCoords reads — without
       // it no pin could render), and strip the view-only columns from the row.
-      const done = (row.done_at ?? null) !== null;
+      const done = doneAt(row) !== null;
       const contact =
         row.contact_id == null
           ? null
@@ -1758,7 +1760,6 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
               lat: row.contact_lat ?? null,
               lng: row.contact_lng ?? null,
             };
-      delete rest.done_at;
       delete rest.contact_id;
       delete rest.contact_name;
       delete rest.contact_lat;
@@ -1766,6 +1767,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
       return withSource({
         ...rest,
         done,
+        done_at: doneAt(row),
         status: done ? "done" : "open",
         allowed_actions: taskAllowedActions(done, c.get("role")),
         contact,
@@ -1774,14 +1776,17 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
     // Non-map path: `done_state`/`source_call` are read artifacts folded into
     // `done`/`call`, and there is no `contact`.
     delete rest.done_state;
+    delete rest.done_by;
     delete rest.source_call;
     delete rest.linked_contact;
     delete rest.thread;
     delete rest.hidden_line;
-    const done = (row.done_state ?? null) !== null;
+    const done = doneAt(row) !== null;
     return withSource({
       ...rest,
       done,
+      done_at: doneAt(row),
+      done_by_user_id: done ? row.done_by ?? null : null,
       status: done ? "done" : "open",
       allowed_actions: taskAllowedActions(done, c.get("role")),
       call: publicSourceCall(row.source_call),
@@ -1804,7 +1809,7 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
             ts: last.created_at,
             id: last.id,
           })
-        : encodeCursor({ ts: updatedSorted ? last.updated_at : last.created_at, id: last.id }));
+        : encodeCursor({ ts: updatedSorted ? last.updated_at : ((byDone && doneAt(last)) || last.created_at), id: last.id }));
   }
   const [directed, decorated] = await Promise.all([
     withSourceDirections(db, companyId, shaped),
@@ -1823,6 +1828,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
  * Registered BEFORE `/tasks/:id` so "export.csv" is never read as an id.
  */
 tasksRoutes.get("/tasks/export.csv", requireCapability("contacts.bulk"), async (c) => {
+  const unproved = await requireSignInProof(c, "export_data");
+  if (unproved) return unproved;
   const companyId = c.get("companyId");
   const userId = c.get("userId");
   const env = getEnv(c.env);
@@ -1931,6 +1938,7 @@ interface TaskBulkResult {
   capped?: boolean;
   error?: string;
   completed_tasks?: TaskCompletion[];
+  offers?: StoredOffer[];
 }
 
 export const taskBulkSchema = z
@@ -2103,7 +2111,7 @@ tasksRoutes.post(
     if (result.error === "tag_not_found") {
       throw new ApiError("validation_failed", "tag_id: no such tag in this company.");
     }
-    const { completed_tasks: completed, ...response } = result;
+    const { completed_tasks: completed, offers, ...response } = result;
     if (completed?.length) {
       await afterTasksCompleted(c, { companyId, userId, tasks: completed });
     }
@@ -2113,7 +2121,7 @@ tasksRoutes.post(
         companyId, actorUserId: userId, people, applied: result.applied ?? [],
       });
     }
-    return c.json(response);
+    return c.json({ ...response, ...(await withOffers(db, companyId, offers)) });
   },
 );
 
@@ -2287,6 +2295,7 @@ tasksRoutes.get(
         return withSource({
           ...rest,
           done,
+          done_at: done_state ?? null,
           status: done ? "done" : "open",
           blocked_by: blockers.get(row.id) ?? null,
           call: publicSourceCall(source_call),
@@ -2549,6 +2558,9 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     linked_contact: { id: string; name: string | null } | null;
     thread?: { contact: { id: string; name: string | null; deleted_at?: string | null } | null } | null;
     calendar_hold?: { link_state: string }[];
+    booked?: TaskBooking[];
+    series_id: string | null;
+    occurrence_no: number | null;
     // Null for a call-anchored task (D64).
     messages: { id: string; body: string; done_at: string | null } | null;
     [key: string]: unknown;
@@ -2557,10 +2569,11 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     .from("tasks")
     .select(
       `${TASK_COLUMNS},scheduled_at:task_scheduled_start,${TASK_DONE_SELECT},done_by:task_done_by,reminders:task_reminder_state,${SOURCE_CALL_EMBED},${LINKED_CONTACT_EMBED},${THREAD_CONTACT_EMBED},` +
-        `${CALENDAR_HOLD_EMBED},messages!message_id(id,body,done_at,done_by_user_id,created_at,direction)`,
+        `${CALENDAR_HOLD_EMBED},${VISITS_EMBED},messages!message_id(id,body,done_at,done_by_user_id,created_at,direction)`,
     )
     .eq("company_id", companyId)
     .eq("id", id)
+    .gt("booked.ends_at", new Date().toISOString())
     .is("deleted_at", null);
   const rows = unwrap<unknown>(
     await filterCalendarHoldLinks(query, companyId).limit(1),
@@ -2579,9 +2592,9 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   const profilesRead = loadProfiles(db, userIds, "profiles lookup");
   const itsCustomer = linkedContact(row.linked_contact);
 
-  const { messages, done_state, done_by, source_call, linked_contact: _linked, thread, reminders, calendar_hold, ...task } = row;
+  const { messages, done_state, done_by, source_call, linked_contact: _linked, thread, reminders, calendar_hold, booked, ...task } = row;
   // Conversation-derived reads run beside the access check and are dropped at 'none'.
-  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare, theirTexts] =
+  const [profiles, subscriptionRes, labelled, viewerLevel, attachmentUnions, activity, photoShare, theirTexts, neighbour] =
     await Promise.all([
       profilesRead,
       // #689 D: whether THIS member follows the task. A remembered unfollow is a
@@ -2621,6 +2634,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
       row.conversation_id === null && itsCustomer
         ? latestConversationWith(c, db, itsCustomer.id)
         : null,
+      neighbourInSeries(db, companyId, row),
     ]);
   const subscription = unwrap<{ unsubscribed_at: string | null }[]>(
     subscriptionRes,
@@ -2634,7 +2648,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     subscribed: subscription[0] ? subscription[0].unsubscribed_at === null : false,
     contact: itsCustomer ?? (viewerLevel === "none" ? null : linkedContact(thread?.contact)),
     // Where to text the customer of a task that hangs off no conversation.
-    customer_conversation_id: theirTexts,
+    customer_conversation_id: theirTexts?.id ?? null,
     done,
     done_at: done_state ?? null,
     done_by_user_id: done ? done_by ?? null : null,
@@ -2659,20 +2673,68 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     });
   }
 
+  const visits = visitsOf(booked ?? []);
   return c.json({
     ...identity,
     viewer_level: viewerLevel,
+    visits,
+    on_my_way: done ? null : await loadOnMyWay(getEnv(c.env), db, {
+      companyId,
+      userId: c.get("userId"),
+      conversationId: row.conversation_id ?? theirTexts?.id ?? null,
+      canText: (theirTexts?.level ?? viewerLevel) === "text" && roleHasCapability(c.get("role"), "conversations.send"),
+      visits,
+      now: new Date(),
+    }),
     reminders,
     source_message: messages,
     source_call: publicSourceCall(source_call),
     attachments: attachmentUnions.get(id) ?? [],
     photo_share: canShare ? photoShare : null,
+    next_task: done && neighbour ? { id: neighbour.id, due_on: neighbour.due_on, due_at: neighbour.due_at, scheduled_at: neighbour.scheduled_at } : null,
+    last_task: !done && neighbour && labelled.repeat?.kind === "after_done" ? { id: neighbour.id, done_at: neighbour.done_state } : null,
     activity,
   });
 });
 
-/** The customer's newest conversation this member may read, or null. */
-async function latestConversationWith(c: Context<AppEnv>, db: Db, contactId: string): Promise<string | null> {
+/** A series keeps two ahead. A few more, because they aren't always finished in order. */
+const SERIES_READ = 10;
+
+interface SeriesNeighbour {
+  id: string;
+  due_on: string | null;
+  due_at: string | null;
+  scheduled_at: string | null;
+  done_state: string | null;
+}
+
+/** Of a task that repeats: the next one nobody has finished once this one is, and until then the last one that is. */
+async function neighbourInSeries(
+  db: Db,
+  companyId: string,
+  row: { series_id: string | null; occurrence_no: number | null; done_state?: string | null },
+): Promise<SeriesNeighbour | null> {
+  if (!row.series_id || row.occurrence_no === null) return null;
+  const isDone = Boolean(row.done_state);
+  const series = db
+    .from("tasks")
+    .select(`id,due_on,due_at,scheduled_at:task_scheduled_start,${TASK_DONE_SELECT}`)
+    .eq("company_id", companyId)
+    .eq("series_id", row.series_id)
+    .is("deleted_at", null);
+  const found = await (isDone ? series.gt("occurrence_no", row.occurrence_no) : series.lt("occurrence_no", row.occurrence_no))
+    .order("occurrence_no", { ascending: false })
+    .limit(SERIES_READ);
+  const others = unwrap<SeriesNeighbour[]>(found, "task series lookup");
+  return (isDone ? others.findLast((task) => task.done_state === null) : others.find((task) => task.done_state !== null)) ?? null;
+}
+
+/** The customer's newest conversation this member may read, and whether they may text there. Null without one. */
+async function latestConversationWith(
+  c: Context<AppEnv>,
+  db: Db,
+  contactId: string,
+): Promise<{ id: string; level: NumberAccessLevel } | null> {
   const companyId = c.get("companyId");
   const [access, found] = await Promise.all([
     resolveNumberAccess(db, { companyId, userId: c.get("userId"), role: c.get("role") }),
@@ -2687,7 +2749,9 @@ async function latestConversationWith(c: Context<AppEnv>, db: Db, contactId: str
       .limit(20),
   ]);
   const rows = unwrap<{ id: string; phone_number_id: string | null }[]>(found, "task customer conversation lookup");
-  return rows.find((row) => access.levelFor(row.phone_number_id) !== "none")?.id ?? null;
+  return rows
+    .map((row) => ({ id: row.id, level: access.levelFor(row.phone_number_id) }))
+    .find(({ level }) => level !== "none") ?? null;
 }
 
 interface PhotoShare {
@@ -2963,7 +3027,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     "due_at" in body ||
     "address" in body;
   const touchesCustomer = "contact_id" in body || "conversation_id" in body;
-  let correction: z.infer<typeof taskCorrectionSchema> | null | undefined;
+  let offers: StoredOffer[] = [];
   const desiredCrew = requestedAssignees(body);
   const touchesAssignee = desiredCrew !== undefined;
 
@@ -3043,7 +3107,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     }
     found = true;
     latest = result.task ?? latest;
-    ({ correction } = result);
+    offers = result.offers ?? [];
   }
 
   // #689 D: "time changed" needs the value that is about to be overwritten,
@@ -3075,7 +3139,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     }
     found = true;
     if (result.task) latest = result.task;
-    if ("due_at" in body) ({ correction } = result);
+    if ("due_at" in body) offers = result.offers ?? [];
     if (
       result.outcome === "updated" &&
       before &&
@@ -3224,7 +3288,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
     if (body.due_at) changes.due_at = body.due_at;
     if (body.due_on) changes.due_on = body.due_on;
     if (Object.keys(changes).length > 0) {
-      await editTaskSeries(db, { companyId, taskId: id, userId, changes });
+      offers = [...offers, ...await editTaskSeries(db, { companyId, taskId: id, userId, changes })];
     }
   }
 
@@ -3237,7 +3301,7 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
   if (latest) {
     return c.json(await withLabelsAndRepeatOne(db, companyId, withSource({
       ...latest,
-      ...(correction ? { correction } : {}),
+      ...(await withOffers(db, companyId, offers)),
     })));
   }
   if (found) {
@@ -3258,7 +3322,7 @@ async function editTaskSeries(
     userId: string;
     changes: Record<string, unknown>;
   },
-): Promise<void> {
+): Promise<StoredOffer[]> {
   const { data, error } = await db.rpc("api_edit_task_series", {
     p_company_id: input.companyId,
     p_task_id: input.taskId,
@@ -3266,7 +3330,7 @@ async function editTaskSeries(
     p_changes: input.changes,
   });
   if (error) throw new Error(`api_edit_task_series failed: ${error.message}`);
-  const outcome = (data as { outcome?: string } | null)?.outcome;
+  const { outcome, offers = [] } = (data ?? {}) as { outcome?: string; offers?: StoredOffer[] };
   if (outcome === "not_member") {
     throw new ApiError(
       "validation_failed",
@@ -3282,6 +3346,7 @@ async function editTaskSeries(
   if (outcome === "bad_priority" || outcome === "invalid") {
     throw new ApiError("validation_failed", "That edit is not valid.");
   }
+  return offers;
 }
 
 export const taskTagBodySchema = z
@@ -3489,11 +3554,10 @@ tasksRoutes.put(
 );
 
 /**
- * DELETE /v1/tasks/:id — soft-delete (T4, M*). Creator OR owner/admin only.
- * Sets deleted_at, writes `task_deleted`. Does NOT touch messages.done_at
- * (removing the promotion leaves D14 archetype A intact). Best-effort object
- * cleanup of the task's generic attachments is a D19 sweep owned by the
- * storage track's cron — the row soft-delete here marks them for that sweep.
+ * DELETE /v1/tasks/:id — into the Trash for 30 days, for whoever may delete records (#691).
+ * One transaction: the task, its files, the notes it lets go of and the event. It comes
+ * back with all of them through POST /v1/trash/restore. It does NOT touch
+ * messages.done_at: a text that was ticked off stays ticked off (D14).
  */
 tasksRoutes.delete("/tasks/:id", requireCapability("records.delete"), async (c) => {
   const id = pathUuid(c, "id");
@@ -3514,48 +3578,30 @@ tasksRoutes.delete("/tasks/:id", requireCapability("records.delete"), async (c) 
   }
   const refused = await requireProofForMany(c, 1);
   if (refused) return refused;
-  if (scope.data === "future" && current.series_id) {
-    const { data, error } = await db.rpc("api_delete_task_series", {
+  const wholeSeries = scope.data === "future" && Boolean(current.series_id);
+  const result = parseTaskOutcome(unwrap(
+    await db.rpc(wholeSeries ? "api_delete_task_series" : "delete_task", {
       p_company_id: companyId,
       p_task_id: id,
       p_actor_user_id: userId,
-    });
-    if (error) throw new Error(`api_delete_task_series failed: ${error.message}`);
-    const result = parseTaskOutcome(data);
-    if (result.outcome === "not_found") {
-      return errorResponse(c, "not_found", "No such task.");
-    }
-    await countAlsoDeleted(c, result.also_removed ?? 0);
-    await syncRemindersAfterWrite(c, { companyId, taskId: id, userId });
-    if (result.correction) return c.json({ correction: result.correction });
-    return c.body(null, 204);
-  }
-
-  // #691: deleting is the `records.delete` capability, checked by the route gate.
-  // The creator no longer deletes on that ground alone.
-
-  // T3: `delete_task` soft-deletes the task, soft-deletes its generic
-  // attachment rows (D19), AND writes the `task_deleted` event in ONE atomic
-  // transaction. This is the T3 atomicity guarantee: a partial failure can
-  // never leave live attachment rows whose owning task is gone leaking into the
-  // D21/T7.2 conversation gallery (the generic arm filters
-  // attachments.deleted_at IS NULL). The DB tasks_broadcast trigger fires
-  // `task.changed` for free (T1.3). It never touches messages.done_at.
-  const { data, error } = await db.rpc("delete_task", {
-    p_company_id: companyId,
-    p_task_id: id,
-    p_actor_user_id: userId,
-  });
-  if (error) throw new Error(`delete_task failed: ${error.message}`);
-  const result = parseTaskOutcome(data);
+    }),
+    "task delete",
+  ));
   if (result.outcome === "not_found") {
     // Lost a race with a concurrent delete — already gone.
     return errorResponse(c, "not_found", "No such task.");
   }
+  if (wholeSeries) await countAlsoDeleted(c, result.also_removed ?? 0);
+  await recordAuditFromRequest(db, c, {
+    companyId,
+    action: "record.deleted",
+    targetType: "task",
+    targetId: id,
+  });
   // #237: a deleted job reminds nobody. The RPC clears the queue on a
   // soft-deleted task, so this is the same call every other write makes.
   await syncRemindersAfterWrite(c, { companyId, taskId: id, userId });
 
-  if (result.correction) return c.json({ correction: result.correction });
+  if (result.offers?.length) return c.json(await withOffers(db, companyId, result.offers));
   return c.body(null, 204);
 });

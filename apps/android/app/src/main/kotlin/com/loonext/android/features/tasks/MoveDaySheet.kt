@@ -48,8 +48,8 @@ import kotlinx.coroutines.CancellationException
 internal fun MoveDaySheet(
     opened: PlannerWeek,
     date: String,
-    /** Whose visits, when it was opened from their name. */
-    startWith: String?,
+    /** Whose visits, when it was opened from their row. They all have the same ones. */
+    people: List<String>,
     busy: Boolean,
     loadWeek: suspend (LocalDate) -> PlannerWeek,
     loadMove: suspend (DayMoveAsk) -> DayMove,
@@ -60,17 +60,19 @@ internal fun MoveDaySheet(
     val locale = LocalAppLocale.current
     val more = remember { mutableStateMapOf<String, PlannerWeek>() }
     val bookings = remember { opened.movableOn(date) }
-    val onIt = remember { opened.people.filter { person -> bookings.any { it.assignee_id == person.id } } }
-    val onePerson = remember { onIt.singleOrNull()?.takeIf { bookings.all { it.assignee_id != null } } }
-    var ask by remember { mutableStateOf(DayMoveAsk(date, person = onePerson?.id ?: startWith)) }
+    val onIt = remember {
+        opened.people.filter { person -> (people.isEmpty() || person.id in people) && bookings.any { it.assignee_id == person.id } }
+    }
+    val onePerson = remember { onIt.singleOrNull()?.takeIf { people.isNotEmpty() || bookings.all { it.assignee_id != null } } }
+    var ask by remember { mutableStateOf(DayMoveAsk(date, person = onePerson?.id)) }
     var answer by remember { mutableStateOf<Pair<DayMoveAsk, DayMove>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var textCustomers by remember { mutableStateOf(true) }
     LaunchedEffect(ask, attempt) {
         error = null
         try {
-            answer = ask to loadMove(ask)
+            // Everybody in a row has the same visits, so asking for one of them answers for all.
+            answer = ask to loadMove(ask.copy(person = ask.person ?: people.firstOrNull()))
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
@@ -90,9 +92,10 @@ internal fun MoveDaySheet(
 
     val move = answer?.second
     val going = ask.giveTo ?: ask.person
-    // Nobody is named on a visit when the one person chosen above goes to it.
+    // Nobody is named on a visit when only those chosen above go to it.
     fun namesOn(visit: MovedVisit): List<String> =
-        if (opened.people.size == 1 || visit.assignee_ids.all { it == going }) emptyList() else visit.assignee_ids.map(::nameOf)
+        if (opened.people.size == 1 || visit.assignee_ids.all { if (going == null) it in people else it == going }) emptyList()
+        else visit.assignee_ids.map(::nameOf)
     val isReady = move != null && error == null && answer?.first == ask && move.save.size + move.remove.size > 0
 
     fun message(of: DayMove): String {
@@ -105,15 +108,20 @@ internal fun MoveDaySheet(
 
     val day = TimestampFormat.fullDay(LocalDate.parse(date), locale)
     PlannerSheet(
-        startWith?.let { t("contactsTasks.planMoveVisitsTitle", "name" to nameOf(it)) } ?: t("contactsTasks.planMoveDayTitle", "day" to day),
+        when {
+            people.isEmpty() -> t("contactsTasks.planMoveDayTitle", "day" to day)
+            onePerson != null -> t("contactsTasks.planMoveVisitsTitle", "name" to nameOf(onePerson.id))
+            else -> t("contactsTasks.planMoveVisits")
+        },
         onDismiss,
-        subtitle = day.replaceFirstChar(Char::titlecase).takeIf { startWith != null },
+        subtitle = listOfNotNull(
+            // A line ends between two names and not inside one.
+            onIt.joinToString(", ") { nameOf(it.id).replace(' ', '\u00A0') }.takeIf { onePerson == null },
+            day.replaceFirstChar(Char::titlecase),
+        ).joinToString("\n").takeIf { people.isNotEmpty() },
         footer = {
-            if (!move?.texts.isNullOrEmpty()) {
-                SwitchRow(t("contactsTasks.planTextCustomers"), textCustomers) { textCustomers = it }
-            }
             Button(
-                onClick = { move?.let { onMove(it.change(textCustomers), message(it)) } },
+                onClick = { move?.let { onMove(it.change(), message(it)) } },
                 enabled = isReady && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
@@ -121,7 +129,7 @@ internal fun MoveDaySheet(
             }
         },
     ) {
-        val showsWhose = startWith == null && onePerson == null && onIt.isNotEmpty()
+        val showsWhose = people.isEmpty() && onePerson == null && onIt.isNotEmpty()
         val mover = ask.person?.takeIf { opened.people.size > 1 }
         if (showsWhose || mover != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -147,7 +155,7 @@ internal fun MoveDaySheet(
             opened, more, loadWeek,
             people = going?.let(::listOf) ?: onIt.map { it.id },
             dates = listOfNotNull(ask.to ?: move?.to),
-            isOpen = { it >= opened.today && (it != date || ask.giveTo != null) },
+            isOpen = { it >= opened.today && (it != date || ask.giveTo != null) && move?.full?.contains(it) != true },
         ) { ask = ask.copy(to = it) }
         when {
             error != null -> LoadError(error, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
@@ -161,8 +169,8 @@ internal fun MoveDaySheet(
                 val byDay = move.visits.groupBy { it.date }
                 for ((day, visits) in byDay) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // One day is the one chosen above.
-                        if (byDay.size > 1) SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(day), false, locale).replaceFirstChar(Char::titlecase))
+                        // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
+                        if (byDay.keys != setOf(move.to) || day !in opened.days) SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(day), false, locale).replaceFirstChar(Char::titlecase))
                         // The ones to look at come first: another time, then something wrong or nobody going.
                         for (visit in visits.sortedWith(compareBy({ timeBefore(it) == null }, { it.warning == null && it.assignee_ids.isNotEmpty() }))) {
                             val repeats = opened.task(visit.task_id)?.repeats == true

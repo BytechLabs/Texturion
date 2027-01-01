@@ -17,6 +17,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SelectField
@@ -24,7 +25,6 @@ import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -158,6 +158,7 @@ internal fun RequireTwoFactorCard(scope: SettingsScope, company: CompanyView, on
 
     proof?.let { pending ->
         HandoverConfirmDialog(
+            graph = scope.graph,
             kind = pending.kind,
             pending = busy,
             rejected = codeRejected,
@@ -182,7 +183,7 @@ internal fun RequireTwoFactorCard(scope: SettingsScope, company: CompanyView, on
 private fun policyNote(policy: WorkspaceMfa, company: CompanyView): String {
     if (!policy.required) return t("settingsMore.requireTwoFactorOff")
     val isWaiting = parseServerTime(policy.grace_until)?.isAfter(Instant.now()) == true
-    val zone = runCatching { ZoneId.of(company.timezone) }.getOrDefault(ZoneId.systemDefault())
+    val zone = workspaceZone(company.timezone)
     return listOfNotNull(
         if (isWaiting) {
             val day = TimestampFormat.calendarDate(policy.grace_until, LocalAppLocale.current, zone)

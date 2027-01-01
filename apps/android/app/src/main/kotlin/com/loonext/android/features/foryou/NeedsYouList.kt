@@ -30,6 +30,7 @@ import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.UnsentTextIcon
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.timedText
@@ -110,38 +111,49 @@ private fun UntakenChip() = DsChip(
 @Composable
 private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
     val missed = need.missed
+    // They heard nothing, so it isn't their turn.
+    val failed = missed == null && need.said?.failed == true
     PersonRow(
         name = need.contact?.name,
         phone = need.contact?.phone_e164,
         detail = when {
+            failed -> plain(t("inbox.forYouTextFailed"))
             missed == null -> plain(messagePreview(need.said))
             missed.voicemail -> plain(t("thread.sysLeftVoicemail"))
             else -> plain(t("thread.sysMissedCall"))
         },
-        detailColor = if (missed == null) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
+        detailColor = if (missed == null && !failed) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
         at = need.at,
         chip = when {
             need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
             need.isUntaken -> ({ UntakenChip() })
             else -> null
         },
-        sign = missed?.let {
-            { RowSign(if (it.voicemail) Icons.Outlined.Voicemail else Icons.Outlined.PhoneMissed, missedInk()) }
-        },
+        sign = when {
+            failed -> Icons.Outlined.SmsFailed
+            missed == null -> null
+            missed.voicemail -> Icons.Outlined.Voicemail
+            else -> Icons.Outlined.PhoneMissed
+        }?.let { { RowSign(it, missedInk()) } },
         onOpen = onOpen,
     )
 }
 
 @Composable
 private fun TextAlertRow(alert: ForYouTextAlert, onOpen: () -> Unit) {
-    val failed = alert.kind == "text_failed"
-    val ink = if (failed) MaterialTheme.colorScheme.error else warningInk()
+    val (words, sign) = when (alert.kind) {
+        "text_failed" -> "inbox.forYouTextFailed" to Icons.Outlined.SmsFailed
+        "not_told" -> "inbox.forYouNotTold" to UnsentTextIcon
+        "not_told_opted_out" -> "inbox.forYouNotToldOptedOut" to Icons.Outlined.SpeakerNotesOff
+        else -> "inbox.forYouOptOutHint" to Icons.Outlined.SpeakerNotesOff
+    }
+    val ink = if (alert.kind == "text_failed") MaterialTheme.colorScheme.error else warningInk()
     PersonRow(
         name = alert.contact.name,
         phone = alert.contact.phone_e164,
-        detail = plain(t(if (failed) "inbox.forYouTextFailed" else "inbox.forYouOptOutHint")),
+        detail = plain(t(words)),
         detailColor = ink,
-        sign = { RowSign(if (failed) Icons.Outlined.SmsFailed else Icons.Outlined.SpeakerNotesOff, ink) },
+        sign = { RowSign(sign, ink) },
         onOpen = onOpen,
     )
 }

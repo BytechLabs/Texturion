@@ -48,10 +48,14 @@ struct ThreadPaymentsHost: ViewModifier {
                     role: role
                 )
                 money.payments = created
-                money.changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: companyId) {
-                    await created.reloadRequests()
-                    onSent()
-                }
+                money.changer = PaymentChanger(
+                    payments: PaymentsApi(api: api), companyId: companyId,
+                    canText: MemberRole.has(role, Capability.conversationsSend),
+                    onChanged: {
+                        await created.reloadRequests()
+                        onSent()
+                    }
+                )
                 await created.load()
             }
             // #215: a frame missed while this thread was backgrounded self-heals on return.
@@ -298,8 +302,8 @@ func paymentLine(
     let amount = request.amountLabel(locale: locale)
     let failed = request.failed_text
     let title: String
-    if failed != nil {
-        title = t("thread.leadRequestFailed", ["amount": amount])
+    if let failed {
+        title = t(failed.requestTitle, ["amount": amount])
     } else if owed || state == .requested {
         title = owedTitle(request, now: .now, locale: locale)
     } else if state == .paid {
@@ -316,7 +320,8 @@ func paymentLine(
         symbol: wasReminded(request) ? "paperplane" : paymentSymbol(state),
         tone: isLate(request) ? .late : paymentTone(state),
         title: title,
-        detail: paymentNote(request, locale: locale) + request.description
+        state: paymentNote(request, locale: locale),
+        detail: request.description
     )
     if failed != nil {
         line.symbol = "exclamationmark.circle"
@@ -380,16 +385,16 @@ private func wasReminded(_ request: PaymentRequest) -> Bool {
 }
 
 /// What the title leaves out: how it was paid, that they were reminded.
-private func paymentNote(_ request: PaymentRequest, locale: String?) -> String {
+private func paymentNote(_ request: PaymentRequest, locale: String?) -> String? {
     switch request.resolvedState {
     case .paid:
-        guard let way = paidByKey(request.paid_by) else { return "" }
-        return AppStrings.translate(locale, way) + ", "
+        guard let way = paidByKey(request.paid_by) else { return nil }
+        return AppStrings.translate(locale, way)
     case .disputed:
-        return AppStrings.translate(locale, "payments.disputedNote") + " "
+        return AppStrings.translate(locale, "payments.disputedNote")
     default:
-        guard wasReminded(request) else { return "" }
-        return AppStrings.translate(locale, "quotes.reminded") + ", "
+        guard wasReminded(request) else { return nil }
+        return AppStrings.translate(locale, "quotes.reminded")
     }
 }
 
@@ -686,7 +691,7 @@ struct CloseFormButton: View {
     var body: some View {
         Button { onPress() } label: {
             Image(systemName: "xmark")
-                .font(.scaled(IconSize.small, weight: .medium))
+                .font(.scaled(IconSize.small, weight: .medium, inside: 44))
                 .foregroundStyle(BrandColor.muted500)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

@@ -12,6 +12,8 @@ export interface TaskListFilters {
   unassigned?: boolean;
   /** Scope to one conversation (the checklist uses its own endpoint instead). */
   conversation_id?: string;
+  /** One customer's, whichever conversation they came from. */
+  contact_id?: string;
   /** ISO instants the due date falls between. */
   due_before?: string;
   due_after?: string;

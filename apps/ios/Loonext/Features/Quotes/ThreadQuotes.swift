@@ -26,14 +26,12 @@ import SwiftUI
 /// Rows worth keeping: live, or decided in the last week.
 private let quoteRecentDecisionSeconds: TimeInterval = 7 * 24 * 60 * 60
 
-func canUndoAcceptance(_ quote: Quote, now: Date) -> Bool {
-    guard quote.allowed_actions?.contains("undo_acceptance") == true,
-          let expiry = Quotes.isoDate(quote.expires_at) else { return false }
-    return expiry > now
+func canUndoAcceptance(_ quote: Quote) -> Bool {
+    quote.allowed_actions?.contains("undo_acceptance") == true
 }
 
 func quoteIsWorthShowing(_ quote: Quote, now: Date) -> Bool {
-    if canUndoAcceptance(quote, now: now) { return true }
+    if canUndoAcceptance(quote), let expiry = Quotes.isoDate(quote.expires_at), expiry > now { return true }
     // A yes stays until the work it promised has a day.
     if quote.task?.booked == false { return true }
     let status = quote.shownStatus(now: now)
@@ -53,6 +51,8 @@ final class ThreadQuotesModel {
     var sendingId: String?
     var busy = false
     var notice: String?
+    /// Whether the last quote reminded the customer by itself, for a new one to start from.
+    private(set) var lastReminded = false
     /// Couldn't be read, and there is nothing older to show.
     private(set) var failed = false
     private var isRead = false
@@ -79,9 +79,14 @@ final class ThreadQuotesModel {
         }
     }
 
+    func loadLastChoice() async {
+        lastReminded = (try? await quotes.lastReminded(companyId: companyId)) ?? lastReminded
+    }
+
     /// The saved draft's id, or nil with the refusal in `notice`.
     func save(
-        quoteId: String?, replaces: String?, amountCents: Int, description: String, locale: String?
+        quoteId: String?, replaces: String?, amountCents: Int, options: [QuoteOption]?, description: String,
+        autoRemind: Bool, locale: String?
     ) async -> String? {
         notice = nil
         busy = true
@@ -92,13 +97,14 @@ final class ThreadQuotesModel {
             if let quoteId {
                 saved = try await quotes.edit(
                     companyId: companyId, quoteId: quoteId,
-                    amountCents: amountCents, description: description, expiresAt: expires
+                    amountCents: amountCents, options: options, description: description, expiresAt: expires,
+                    autoRemind: autoRemind
                 )
             } else {
                 saved = try await quotes.create(
                     companyId: companyId, conversationId: conversationId,
-                    amountCents: amountCents, description: description, expiresAt: expires,
-                    replaces: replaces
+                    amountCents: amountCents, options: options, description: description, expiresAt: expires,
+                    autoRemind: autoRemind, replaces: replaces
                 )
             }
             await load()
@@ -147,12 +153,28 @@ final class ThreadQuotesModel {
     }
 
     @discardableResult
-    func decide(_ quote: Quote, action: String, reason: String? = nil, locale: String?) async -> Bool {
+    func decide(
+        _ quote: Quote, action: String, reason: String? = nil, option: Int? = nil, locale: String?
+    ) async -> Bool {
         notice = nil
         sendingId = quote.id
         defer { sendingId = nil }
         do {
-            try await quotes.decide(companyId: companyId, quoteId: quote.id, action: action, reason: reason)
+            try await quotes.decide(
+                companyId: companyId, quoteId: quote.id, action: action, reason: reason, option: option
+            )
+            await load()
+            return true
+        } catch {
+            notice = error.userMessage(locale ?? MessageLocale.en)
+            return false
+        }
+    }
+
+    func setReminders(_ quote: Quote, on: Bool, locale: String?) async -> Bool {
+        notice = nil
+        do {
+            try await quotes.setReminders(companyId: companyId, quoteId: quote.id, on: on)
             await load()
             return true
         } catch {
@@ -182,8 +204,10 @@ final class ThreadQuotesModel {
 final class QuoteForm {
     /// A new one was asked for.
     var isNew = false
-    var amount = ""
+    var prices = [TypedPrice()]
     var work = ""
+    /// Nil until somebody presses it.
+    var remindChoice: Bool?
     /// The draft it changes.
     private(set) var editId: String?
     /// The sent quote it writes another version of, and whether the customer can still accept that one.
@@ -193,6 +217,8 @@ final class QuoteForm {
     var quoteId: String? { editId ?? revising?.id }
     var isOpenedFromRow: Bool { quoteId != nil }
     var isOpen: Bool { isNew || isOpenedFromRow }
+    /// Changes when the form opens, and when it turns to another quote.
+    var openedFor: String? { quoteId ?? (isNew ? "new" : nil) }
 
     func edit(_ quote: Quote) {
         editId = quote.id
@@ -212,14 +238,16 @@ final class QuoteForm {
     func close() {
         editId = nil
         revising = nil
-        amount = ""
+        prices = [TypedPrice()]
         work = ""
+        remindChoice = nil
         isNew = false
     }
 
     private func fill(from quote: Quote) {
-        amount = typedAmount(quote.amount_cents)
+        prices = typedPrices(of: quote)
         work = quote.description
+        remindChoice = quote.auto_remind
     }
 }
 
@@ -230,7 +258,7 @@ struct ThreadQuotesHost: ViewModifier {
     let companyId: String
     let conversationId: String
     let quoteChangedTick: Int
-    /// Why a press on a line did nothing. The form and the decline sheet say it themselves.
+    /// Why a press on a line did nothing. The form and the sheets say it themselves.
     let onNotice: @MainActor (String) -> Void
     @Bindable var money: ThreadMoneyState
 
@@ -255,6 +283,19 @@ struct ThreadQuotesHost: ViewModifier {
                 confirmLabel: t("quotes.undoAcceptance")
             ) { quote in
                 Task { await money.quotes?.decide(quote, action: "undo-acceptance", locale: appLocale) }
+            }
+            .sheet(item: $money.quoteToAccept) { quote in
+                AcceptedPriceSheet(
+                    quote: quote,
+                    isSaving: money.quotes?.sendingId == quote.id,
+                    error: money.quotes?.notice
+                ) { option in
+                    Task {
+                        if await money.recordYes(quote, option: option, locale: appLocale) { money.quoteToAccept = nil }
+                    }
+                } onDismiss: {
+                    money.quoteToAccept = nil
+                }
             }
             .sheet(item: $money.quoteToDecline) { quote in
                 DeclineQuoteSheet(quote: quote, model: money.quotes) { money.quoteToDecline = nil }
@@ -287,8 +328,47 @@ struct ThreadQuotesHost: ViewModifier {
                 Task { await money.quotes?.load() }
             }
             .onChange(of: money.quotes?.notice) { _, notice in
-                if let notice, !money.form.isOpen, money.quoteToDecline == nil { onNotice(notice) }
+                let isAsking = money.quoteToDecline != nil || money.quoteToAccept != nil
+                if let notice, !money.form.isOpen, !isAsking { onNotice(notice) }
             }
+    }
+}
+
+/// "They said yes" to a quote with several prices: which one (D282).
+struct AcceptedPriceSheet: View {
+    let quote: Quote
+    var isSaving = false
+    var error: String?
+    let onAccept: @MainActor (_ option: Int) -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+    @State private var chosen: Int?
+
+    private var choices: [ChoiceOption<Int>] {
+        (quote.options ?? []).enumerated().map { index, option in
+            ChoiceOption(
+                index, title: option.name,
+                trailing: quotePrice(option.amount_cents, quote.billingCurrency, locale: appLocale)
+            )
+        }
+    }
+
+    var body: some View {
+        ConfirmSheet(
+            title: AppStrings.translate(appLocale, "quotes.whichPrice"),
+            message: [menuRowName(quote.contact?.name, quote.contact?.phone_e164), quote.description]
+                .compactMap { $0 }.joined(separator: ", "),
+            confirmLabel: AppStrings.translate(appLocale, "quotes.markAccepted"),
+            pending: isSaving,
+            error: error,
+            confirmEnabled: chosen != nil,
+            onConfirm: { if let chosen { onAccept(chosen) } },
+            onDismiss: onDismiss
+        ) {
+            ChoiceCards(options: choices, selected: chosen, enabled: !isSaving) { chosen = $0 }
+                .padding(.top, 8)
+        }
     }
 }
 
@@ -345,6 +425,7 @@ struct QuoteFormView: View {
     let onSent: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @FocusState private var isOnWork: Bool
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(appLocale, key, vars)
@@ -353,27 +434,29 @@ struct QuoteFormView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             InlineError(model.notice)
-            HStack(spacing: 6) {
-                TextField(t("quotes.amountLabel"), text: $form.amount)
-                    .keyboardType(.decimalPad)
-                    .textFieldStyle(.roundedBorder)
-                CloseFormButton { form.dismiss() }
-                    .disabled(model.busy)
-            }
             TextField(t("quotes.descriptionLabel"), text: $form.work, axis: .vertical)
+                .focused($isOnWork)
                 .textFieldStyle(.roundedBorder)
                 .padding(.trailing, 10)
+            QuotePrices(prices: $form.prices)
+                .textFieldStyle(.roundedBorder)
+                .padding(.trailing, form.prices.count > 1 ? 0 : 10)
+                .disabled(model.busy)
             // The default, said out loud rather than hidden in a field nobody
             // filled in. A price with no expiry binds the business forever.
             Text(
                 [
-                    t("quotes.expiresInDays", ["days": String(Quotes.expiryDays)]),
+                    expiryNote(form.prices, locale: appLocale),
                     form.revising?.isOpen == true ? t("quotes.replaces") : nil,
                 ].compactMap { $0 }.joined(separator: " ")
             )
             .font(.golos(13))
             .foregroundStyle(BrandColor.muted500)
             .fixedSize(horizontal: false, vertical: true)
+            RemindChoice(isOn: Binding(get: { autoRemind }, set: { form.remindChoice = $0 }))
+                .font(.golos(14))
+                .padding(.trailing, 10)
+                .disabled(model.busy)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { buttons }
                 VStack(alignment: .leading, spacing: 6) { buttons }
@@ -382,7 +465,11 @@ struct QuoteFormView: View {
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .padding(.bottom, 8)
+        .task { await model.loadLastChoice() }
+        .task(id: form.openedFor) { isOnWork = true }
     }
+
+    private var autoRemind: Bool { form.remindChoice ?? model.lastReminded }
 
     @ViewBuilder
     private var buttons: some View {
@@ -399,17 +486,18 @@ struct QuoteFormView: View {
     }
 
     private var sendLabel: String {
-        guard let cents = parsePaymentAmountToCents(form.amount, locale: appLocale), cents > 0 else {
+        let money = model.rows.first { $0.id == form.quoteId }?.billingCurrency ?? currency
+        guard let price = readPrices(form.prices, locale: appLocale).label(money, locale: appLocale) else {
             return t("quotes.sendQuote")
         }
-        let money = model.rows.first { $0.id == form.quoteId }?.billingCurrency ?? currency
-        return t("quotes.sendFor", ["amount": formatMoneyIn(cents, money, audience: money, locale: appLocale)])
+        return t("quotes.sendFor", ["amount": price])
     }
 
     /// The draft is saved first either way, so a text that fails loses nothing typed.
     private func submit(sendNow: Bool) async {
-        guard let cents = parsePaymentAmountToCents(form.amount, locale: appLocale), cents > 0 else {
-            model.notice = t("quotes.needAmount")
+        let read = readPrices(form.prices, locale: appLocale)
+        guard let cents = read.amountCents, read.missing == nil else {
+            model.notice = t(read.missing ?? "quotes.needAmount")
             return
         }
         let work = form.work.trimmingCharacters(in: .whitespaces)
@@ -421,7 +509,9 @@ struct QuoteFormView: View {
             quoteId: form.editId,
             replaces: form.revising?.id,
             amountCents: cents,
+            options: read.options,
             description: work,
+            autoRemind: autoRemind,
             locale: appLocale
         ) else { return }
         form.close()
@@ -431,7 +521,7 @@ struct QuoteFormView: View {
 
 /// Everything a quote's line can ask for.
 enum QuoteStep {
-    case book(String), send, sendAgain(messageId: String), remind, askForPayment, revise, edit, withdraw, decline, undo, delete
+    case book(String), send, sendAgain(messageId: String), remind, stopReminders, askForPayment, revise, edit, saidYes, withdraw, decline, undo, delete
 }
 
 /// One quote and what to do next with it, from the day it goes out to the day it is paid (D223).
@@ -463,6 +553,9 @@ func quoteLine(
     // A quote keeps the currency it was written in.
     let money = quote.amountLabel(locale: locale)
 
+    let nextReminder = quote.nextReminder()
+    let remind = allowed("remind") && failed == nil ? action("remind", t("quotes.remind"), .remind) : nil
+
     var next: [LineAction] = []
     var toBook: String?
     if canAct, let task = quote.task, !task.booked {
@@ -473,8 +566,11 @@ func quoteLine(
         next.append(action("again", t("thread.sendAgain"), .sendAgain(messageId: failed.message_id)))
     }
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
-    if allowed("send"), failed == nil { next.append(action("send", t("quotes.sendFor", ["amount": money]), .send)) }
-    if allowed("remind"), failed == nil { next.append(action("remind", t("quotes.remind"), .remind)) }
+    if allowed("send"), failed == nil {
+        // Several prices are too long to say again beside the title.
+        next.append(action("send", quote.options == nil ? t("quotes.sendFor", ["amount": money]) : t("quotes.sendQuote"), .send))
+    }
+    if let remind, nextReminder == nil { next.append(remind) }
     if isAccepted, canAct, asksForPayment {
         next.append(action("ask", t(canCharge ? "quotes.askForPayment" : "payments.recordAction"), .askForPayment))
     }
@@ -482,17 +578,27 @@ func quoteLine(
     if allowed("revise"), !isOpen { next.append(action("revise", t("quotes.quoteAgain"), .revise)) }
 
     var rest: [LineAction] = []
+    // It reminds them by itself, so doing it now is no longer the next step.
+    if let remind, nextReminder != nil { rest.append(remind) }
     if allowed("revise"), isOpen { rest.append(action("revise", t("quotes.change"), .revise)) }
     if allowed("edit") { rest.append(action("edit", t("quotes.change"), .edit)) }
-    if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
+    if allowed("accept") { rest.append(action("accept", t("quotes.markAccepted"), .saidYes)) }
     if allowed("decline") { rest.append(action("decline", t("quotes.markDeclined"), .decline)) }
+    // Away from "Send a reminder", which a slip would text the customer with.
+    if canAct, nextReminder != nil { rest.append(action("stop", t("quotes.stopReminders"), .stopReminders)) }
+    if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
     if canUndo { rest.append(action("undo", t("quotes.undoAcceptance"), .undo)) }
     if allowed("delete") { rest.append(action("delete", t("quotes.deleteDraft"), .delete, isDestructive: true)) }
 
     let isReminded = isOpen && failed == nil && quote.reminded_at != nil && !allowed("remind")
+        && nextReminder == nil
     var state = isOpen && failed == nil ? QuoteStatus.keys[status] : nil
     if isBooked { state = "quotes.booked" }
     if isReminded { state = "quotes.reminded" }
+
+    let reminderDay = nextReminder.map { TimestampFormat.shortWeekday($0, locale: locale) }
+
+    let stands = [state.map { t($0) }, reminderDay.map { t("quotes.reminderOn", ["day": $0]) }].compactMap { $0 }
 
     var rank = toBook != nil ? 1 : quoteRank(status, isOpen: isOpen)
     var symbol = isReminded ? "paperplane" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status))
@@ -503,13 +609,22 @@ func quoteLine(
         tone = .failed
     }
 
+    var title = quoteTitle(status)
+    // A no is to all of them.
+    if status == QuoteStatus.declined, quote.options != nil { title = "quotes.leadSaidNoToPrices" }
+    if let failed { title = failed.quoteTitle }
+
     return MoneyLine(
         id: quote.id,
         rank: rank,
         symbol: symbol,
         tone: tone,
-        title: t(failed == nil ? quoteTitle(status) : "thread.leadQuoteFailed", ["amount": money]),
-        detail: [state.map { t($0) }, quote.description].compactMap { $0 }.joined(separator: ", "),
+        title: t(title, ["amount": money]),
+        state: stands.isEmpty ? nil : stands.joined(separator: ", "),
+        detail: quote.description,
+        prices: (quote.pricesOnOffer ?? []).map { option in
+            "\(option.name), \(quotePrice(option.amount_cents, quote.billingCurrency, locale: locale))"
+        },
         main: next.first.map { first in
             NextStep(label: isSending ? t("quotes.sending") : first.label, actions: [first], isBusy: isSending)
         },

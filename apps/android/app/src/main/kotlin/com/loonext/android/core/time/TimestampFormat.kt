@@ -11,6 +11,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -104,13 +105,18 @@ object TimestampFormat {
         runCatching { ZoneId.of(timezone).getDisplayName(TextStyle.FULL, tagOf(locale)) }
             .getOrDefault(timezone)
 
+    /** "Pacific Time" for "America/Los_Angeles", to start a line with. */
+    fun timezoneTitle(timezone: String, locale: String? = null): String =
+        timezoneName(timezone, locale)
+            // Some phones add their own bracket: "Central Time (Canada)" for Winnipeg.
+            .replace(Regex(""" \(.*\)$"""), "")
+            // French writes these names in lower case.
+            .replaceFirstChar { it.titlecase(tagOf(locale)) }
+
     /** "Pacific Time (Los Angeles)" for "America/Los_Angeles". */
     fun timezoneLabel(timezone: String, locale: String? = null): String {
-        // Some phones add their own bracket: "Central Time (Canada)" for Winnipeg.
-        val name = timezoneName(timezone, locale).replace(Regex(""" \(.*\)$"""), "")
         val city = timezone.substringAfterLast('/').replace('_', ' ')
-        // French writes these names in lower case, and here each one starts a line.
-        return "${name.replaceFirstChar { it.titlecase(tagOf(locale)) }} ($city)"
+        return "${timezoneTitle(timezone, locale)} ($city)"
     }
 
     /** "Aug 12" or "12 août", with [includeYear] for a day whose year does not go without saying. */
@@ -131,6 +137,10 @@ object TimestampFormat {
     /** "Thu", or "jeu.". */
     fun shortWeekday(date: LocalDate, locale: String? = null): String =
         draw(date, tagOf(locale), "EEE", "EEE")
+
+    /** "T", or "J": the head of a column too narrow for [shortWeekday]. */
+    fun weekdayLetter(date: LocalDate, locale: String? = null): String =
+        draw(date, tagOf(locale), "EEEEE", "EEEEE")
 
     /** "Thursday, December 24", or "jeudi 24 décembre". */
     fun fullDay(date: LocalDate, locale: String? = null): String =
@@ -187,7 +197,11 @@ object TimestampFormat {
             TimestampBucket.NOW ->
                 if (isExact) time else AppStrings.translate(key, "time.now")
             TimestampBucket.MINUTES_AGO ->
-                if (isExact) time else "${shape.minutes}m"
+                if (isExact) {
+                    time
+                } else {
+                    AppStrings.translate(key, "time.minutesAgo", mapOf("count" to shape.minutes.toString()))
+                }
             TimestampBucket.TODAY -> time
             TimestampBucket.YESTERDAY ->
                 if (long) {
@@ -232,6 +246,10 @@ object TimestampFormat {
         return draw(instant.atZone(zone), tagOf(locale), "MMM d, yyyy", "d MMM yyyy")
     }
 
+    /** "EST", or "HNE" in French. */
+    fun zoneSign(at: ZonedDateTime, locale: String? = null): String =
+        (if (at.zone is ZoneOffset) "O" else "zzz").let { draw(at, tagOf(locale), it, it) }
+
     /** "Tue, Nov 10, 2026, 3:42 PM EST": weekday, date, time and zone. */
     fun exact(
         iso: String?,
@@ -242,7 +260,7 @@ object TimestampFormat {
         val tag = tagOf(locale)
         val at = instant.atZone(zone)
         val date = draw(at, tag, "EEE, MMM d, yyyy", "EEE d MMM yyyy")
-        return "$date, ${drawClock(at, tag)} ${at.format(DateTimeFormatter.ofPattern("zzz", tag))}"
+        return "$date, ${drawClock(at, tag)} ${zoneSign(at, locale)}"
     }
 
     /** What a screen reader says: the visible label, then the exact time. */

@@ -61,6 +61,29 @@ Entries are scoped to the member and workspace. Ending the session or handing
 over the phone clears the cache. Authorization and missing-record responses
 discard the eligible saved response.
 
+## What Lou keeps for itself
+
+Lou's own tables are in the schema `lou_private`, which no signed-in role can
+enter. Only the server's functions reach them.
+
+- **Proposals.** A change Lou proposed, kept until the person it was written
+  for presses: the request as the app's own route would take it, and what the
+  record held before. It can hold a customer's words, such as a text to them or
+  a task's title. A proposal is removed 30 days after it was written, by a
+  daily job. All of a workspace's proposals are removed at once when one of its
+  customers is erased, and when the workspace closes. When a record is deleted
+  for good, from the Trash by hand or after its 30 days there, every proposal
+  written while its words could still be read is removed: up to when the
+  record went to the Trash, and up to now where a copy of its words stayed in
+  view, in a task made from it, a repeat of that task or the conversation's
+  summary. A workspace under a legal hold keeps its proposals until
+  the hold is lifted. Proposals are not in a workspace export: what a person
+  confirmed is in the records it changed.
+- **Spend and questions under way.** A count of requests and cost for each
+  workspace and day, and one row for each question being answered, with the
+  member who asked. No customer data. Removed with the workspace.
+- **Signing keys.** No personal data.
+
 ## 1. Contact data — the customer's customer
 
 The most sensitive category, because the person never chose us.
@@ -122,6 +145,7 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 | `company_members` | membership, role | Same |
 | `invites` | **email** of somebody not yet a user, or the **name** the inviter gave a link, whose email is added when somebody joins with it | Life of the workspace |
 | `user_sessions` | **IP-derived city/region/country**, user agent, app version | Pruned 90 days after the session ends (#236) |
+| `former_sign_in_emails` | the **email** somebody signed in with before they changed it (D331) | A week, swept daily by `job:prune-not-me-links`. Deleted at once with the account |
 | `push_subscriptions`, `device_push_tokens` | endpoint, **user agent**, token, **device language** (#228) | Removed with the session; dead rows pruned on send |
 | `calendar_feed_tokens` | a **hash** of the subscription credential — never the token — plus who it belongs to and when it was last polled (#245) | Lives until the member rotates or revokes it, which is the point: a calendar subscription that expired on a schedule would silently stop updating somebody's week. Rotation revokes the old row rather than editing it, so the audit of what was live when survives. Goes with the workspace in the teardown |
 | `calendar_connections` | which member connected which provider account/calendar, provider cursor/liveness, the refresh credential as AES-GCM **ciphertext + IV + key version** — never plaintext — bounded content-free timestamps/count/window for true conflicts in the preceding 7 days, and content-free one-time owner-disclosure lease/retry metadata (#245/D137) | One live connection per member/workspace. In-place reauthorization retains the row; final revocation wipes encrypted credential fields immediately; for Google a copy waits in `calendar_grant_revocations` until the access is given back. A cleanup-failure tombstone remains long enough to deliver its owner disclosure; all tombstone/sync/rate evidence goes with workspace teardown |
@@ -182,6 +206,7 @@ gets overlooked.
 | `email_events`, `email_suppressions` | **recipient email** | Events go after two years, and hold no subject. Suppressions outlive by design: they are how we stop mailing somebody who bounced or complained |
 | `email_ledger` | an email **key**, not the address | Rolling |
 | `email_sends` | a **hash** of an email's key and its address, and the email service's id (D266) | One day, then deleted with the next such email |
+| `restore.rows` | everything one company had, read from a copy of the database while it is being restored (D334). Nobody's sign-in reaches it, the server's included | Seven days after the restore, 30 days after it was read if it was never used, and never after the day it shows is 90 days ago |
 | `waiting_emails` | an email Amazon refused, as it goes out: **recipient email**, subject and text (D304) | Deleted once it is sent, and after three days at the latest |
 | `public_link_access` | **country only**, deliberately never the IP (#335) | 30 days, swept daily by `job:prune-public-link-access` — `apps/api/src/crons/retention-prunes.ts`. The window was published here while the SQL that enforces it had no caller (#581); the number was always right, the sweep is what makes the row true |
 | `public_links` | token **hash** only, never the token | Life of the linked object |
@@ -233,7 +258,7 @@ read.
 ## 6. No personal data
 
 `alert_email_days`, `app_release_policy`, `app_switches`, `company_modules`, `conversation_reads`,
-`conversation_tags`, `delete_counts`, `sign_in_proofs`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
+`conversation_tags`, `delete_counts`, `sign_in_proofs`, `not_me_links`, `workspace_leaders`, `account_deletions`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
 `high_priority_push_budget`, `high_priority_push_days`,
 `inbound_notification_days`, `live_updates_taken`, `message_mentions`,
 `outbound_call_authorizations`, `outbound_dial_leases`, `ownership_confirmations`,
@@ -253,7 +278,9 @@ minutes either way — so there is nothing to retain and nothing an export would
 usefully contain. `sign_in_proofs` (D308) holds one for each sign-in, with when the right
 code was given; a row goes a day after its code ran out, at that person's next
 code. `delete_counts` holds how many things one person deleted in the last hour and the
-last day, as numbers.
+last day, as numbers. `not_me_links` (D331) holds the hash of a link in an email about a big
+change for 30 days, `workspace_leaders` since when somebody runs a workspace, and `account_deletions` who
+asked for their account to be deleted, until it is.
 
 `template_uses` (#475) is here for the same conditional reason, and the
 condition is the shape of the table: it holds a template id, a boolean, and a
@@ -287,11 +314,12 @@ workspace's egress allowance before issuing a short-lived link.
 | Contact fields include the source and time of consent. Compliance evidence is retained separately. | `contact_consent_events` |
 | Task relationship and external calendar synchronization state | `task_tags`, `record_references`, `task_links`, `task_calendar_links`, `calendar_outbox`, `calendar_reminder_replans`, `calendar_attention_notices`, `calendar_visit_events`, `calendar_visit_syncs` |
 | Carrier provisioning records can contain identity proofs. | `number_port_outs`, `text_enablement_orders`, `messaging_registrations`, `port_requests` |
-| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `calendar_grant_revocations`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `second_factor_notices`, `public_links`, `webhook_endpoints`, `company_apps`, `app_connections`, `app_connection_numbers`, `app_limit_rows`, `app_allow_requests`, `app_tokens`, `app_counts`, `webhook_subscriptions`, `api_keys` |
+| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `calendar_grant_revocations`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `second_factor_notices`, `former_sign_in_emails`, `public_links`, `webhook_endpoints`, `company_apps`, `app_connections`, `app_connection_numbers`, `app_limit_rows`, `app_allow_requests`, `app_tokens`, `app_counts`, `webhook_subscriptions`, `api_keys` |
 | Private feedback sent to Loonext | `cancellation_reasons` |
 | Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `marketing_claim_days`, `email_events`, `email_suppressions`, `email_ledger`, `email_sends`, `waiting_emails` |
 | Short-lived access, carrier and outgoing delivery logs | `public_link_access`, `webhook_events`, `webhook_deliveries`, `webhook_disable_emails`, `state_transition_outbox` |
 | Audit metadata about downloads | `data_exports` |
+| A second copy of the workspace's own records while it is being restored | `restore.rows` |
 | Counts behind an email to the owner about large contact exports and deletions | `bulk_contact_notices` |
 | Provider account, billing and metering records. Usage has a separate export. | `stripe_connect_accounts`, `usage_events`, `usage_alerts`, `egress_events`, `company_ai_usage`, `call_records`, `provider_costs`, `billing_disputes`, `prepayments`, `referrals` |
 

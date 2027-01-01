@@ -69,6 +69,8 @@ class OneFilledPrimaryGuardTest {
                 "features/settings/CloseWorkspaceCard.kt",
                 "features/settings/DeveloperPages.kt",
                 "features/settings/GreetingRecorderControls.kt",
+                "features/settings/HandoverGate.kt",
+                "features/settings/ProofPrompt.kt",
                 "features/setup/InvitedStep.kt",
                 "features/setup/PlanStep.kt",
             ),

@@ -42,6 +42,8 @@ class TimestampFormatTest {
         assertEquals("Monday, December 21", TimestampFormat.fullDay(monday, "en"))
         assertEquals("lundi 21 décembre", TimestampFormat.fullDay(monday, "fr-CA"))
         assertEquals("Mon", TimestampFormat.shortWeekday(monday, "en"))
+        assertEquals("M", TimestampFormat.weekdayLetter(monday, "en"))
+        assertEquals("L", TimestampFormat.weekdayLetter(monday, "fr-CA"))
 
         fun range(start: String, end: String, locale: String = "en") =
             TimestampFormat.timeRange(LocalTime.parse(start), LocalTime.parse(end), locale)
@@ -76,6 +78,12 @@ class TimestampFormatTest {
         assertEquals("Sat", short("2026-11-07T20:42:00Z"))
         assertEquals("Sep 9", short("2026-09-09T19:42:00Z"))
         assertEquals("Sep 9, 2025", short("2025-09-09T19:42:00Z"))
+    }
+
+    @Test
+    fun `minutes are short the way French writes them`() {
+        val now = Instant.parse("2026-11-10T20:00:00Z")
+        assertEquals("12\u00a0min", TimestampFormat.label("2026-11-10T19:48:00Z", locale = "fr-CA", now = now, zone = ZoneId.of("UTC")))
     }
 
     @Test

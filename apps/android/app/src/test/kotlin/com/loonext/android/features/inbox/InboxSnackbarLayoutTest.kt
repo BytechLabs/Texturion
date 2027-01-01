@@ -11,7 +11,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
@@ -121,9 +123,10 @@ class InboxSnackbarLayoutTest {
                 compose.waitUntil(timeoutMillis = 5000) {
                     compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
                 }
-                compose.onNodeWithText("Cancel").performClick()
+                compose.onNodeWithText(text).performTouchInput { longClick() }
+                compose.onNodeWithText("Don't send").performClick()
 
-                val confirmation = "Cancelled. That text will not go out."
+                val confirmation = "That text won’t go out."
                 compose.waitUntil(timeoutMillis = 5000) {
                     compose.onAllNodesWithText(confirmation).fetchSemanticsNodes().isNotEmpty()
                 }

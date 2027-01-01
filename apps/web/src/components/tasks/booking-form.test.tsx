@@ -13,7 +13,8 @@ import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import type { PlannerBooking, PlannerTask, PlannerWeek } from "./planner-data";
 
-const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+const { apiFetch, company } = vi.hoisted(() => ({ apiFetch: vi.fn(), company: { data: undefined as { timezone: string } | undefined } }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => company }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ companyId: "co_1" }) }));
 
@@ -27,7 +28,7 @@ const week: PlannerWeek = {
   today: "2026-12-22",
   days: DAYS,
   people: ["sam", "mia"].map((id) => ({ id, name: id === "sam" ? "Sam" : "Mia", hours: {}, own_hours: false, time_off: [], days: usual })),
-  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: ["mia"], customer_text: null }],
+  tasks: [{ id: "paint", title: "Paint the hall", due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: ["mia"] }],
   bookings: [booked("b1", "2026-12-23"), booked("b2", "2026-12-24")],
   more_tasks: false,
 };
@@ -37,11 +38,11 @@ const weekly: TaskRepeat = {
   ends: { kind: "never", on: null, after: null }, paused: false, stopped: false,
 };
 
-function open(start: BookingStart, customer_text: PlannerTask["customer_text"] = null, repeats = false, more: PlannerTask[] = []) {
+function open(start: BookingStart, repeats = false, more: PlannerTask[] = []) {
   const onBook = vi.fn();
   const onRemove = vi.fn();
   const onOpenTask = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], customer_text, repeats, repeat: repeats ? weekly : null }, ...more] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={onOpenTask} /></Dialog></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], repeats, repeat: repeats ? weekly : null }, ...more] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={onOpenTask} /></Dialog></QueryClientProvider>);
   return { onBook, onRemove, onOpenTask };
 }
 
@@ -52,14 +53,23 @@ function pick(name: string) {
   fireEvent.click(screen.getByRole("menuitem", { name }));
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  company.data = undefined;
+});
 
 describe("booking a task", () => {
   it("says right away that somebody is busy then", () => {
-    open({ taskId: "order", assigneeId: "sam", date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "order", title: "Order paint" }]);
+    open({ taskId: "order", assigneeIds: ["sam"], date: "2026-12-23" }, false, [{ ...week.tasks[0], id: "order", title: "Order paint" }]);
     expect(screen.getByRole("status").textContent).toBe("Overlaps Paint the hall");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "12:00" } });
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("says whose times they are where the reader's clock says something else", () => {
+    company.data = { timezone: "Asia/Tokyo" };
+    open({ taskId: "paint" });
+    expect(screen.getByText("Japan Standard Time")).toBeInstanceOf(Element);
   });
 
   it("is ready to book as soon as it opens", () => {
@@ -69,7 +79,7 @@ describe("booking a task", () => {
   });
 
   it("offers what was typed when no task matches it", async () => {
-    const { onBook } = open({ assigneeId: "sam", date: "2026-12-23" });
+    const { onBook } = open({ assigneeIds: ["sam"], date: "2026-12-23" });
     fireEvent.change(await screen.findByPlaceholderText("Search or type a new task"), { target: { value: "Hang the doors" } });
     fireEvent.click(screen.getByRole("option", { name: "Use “Hang the doors”" }));
     press("Book");
@@ -77,7 +87,7 @@ describe("booking a task", () => {
   });
 
   it("lists what is still to book, and finds the rest by name with the day it has", async () => {
-    open({ assigneeId: "sam", date: "2026-12-23" }, null, false, [{ ...week.tasks[0], id: "sink", title: "Fix the sink", booked: false }]);
+    open({ assigneeIds: ["sam"], date: "2026-12-23" }, false, [{ ...week.tasks[0], id: "sink", title: "Fix the sink", booked: false }]);
     const search = await screen.findByPlaceholderText("Search or type a new task");
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Fix the sink"]);
     fireEvent.change(search, { target: { value: "paint" } });
@@ -155,32 +165,9 @@ describe("booking a task", () => {
   });
 
   it("starts with nobody when it was made in that row, whoever is on the task", async () => {
-    open({ assigneeId: null, date: "2026-12-23" });
+    open({ assigneeIds: [], date: "2026-12-23" });
     fireEvent.click(await screen.findByRole("option", { name: /^Paint the hall/ }));
     expect(screen.getByRole("button", { name: "Nobody yet" }).getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("texts the customer about the visit unless that is unticked", () => {
-    const { onBook } = open({ taskId: "paint" }, { customer: "Ana", on: true, from: "2026-12-22T07:30" });
-    const choice = screen.getByRole("checkbox", { name: "Text Ana about this visit" });
-    expect(choice.getAttribute("aria-checked")).toBe("true");
-    press("Book");
-    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: true }), expect.anything());
-    fireEvent.click(choice);
-    press("Book");
-    expect(onBook).toHaveBeenLastCalledWith(expect.objectContaining({ text: false }), expect.anything());
-  });
-
-  it("says nothing about texting when nobody can be texted", () => {
-    open({ taskId: "paint" });
-    expect(screen.queryByRole("checkbox")).toBeNull();
-  });
-
-  it("offers the text only for a visit far enough off to send one", () => {
-    open({ taskId: "paint" }, { customer: null, on: true, from: "2026-12-22T09:00" });
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "13:30" } });
-    expect(screen.queryByRole("checkbox", { name: "Text the customer about this visit" })).not.toBeNull();
   });
 
   it("removes one booking or all of them", () => {
@@ -199,17 +186,31 @@ describe("booking a task", () => {
       expect.objectContaining({ taskId: "paint", repeat: expect.objectContaining({ unit: "week", every: 2 }) as unknown }), expect.anything(),
     );
     cleanup();
-    const { onOpenTask } = open({ taskId: "paint" }, null, true);
+    const { onOpenTask } = open({ taskId: "paint" }, true);
     expect(screen.queryByLabelText("Repeat")).toBeNull();
     press("Repeats every 2 weeks");
     expect(onOpenTask).toHaveBeenCalledWith("paint");
+  });
+
+  it("leads to the task from its name", () => {
+    const { onOpenTask } = open({ booking: week.bookings[0] });
+    press(week.tasks[0].title);
+    expect(onOpenTask).toHaveBeenCalledWith("paint");
+    // Not while there is something to save, which would be lost.
+    const from = screen.getByLabelText("From");
+    const { value } = from as HTMLInputElement;
+    fireEvent.change(from, { target: { value: "15:00" } });
+    expect(screen.queryByRole("button", { name: week.tasks[0].title })).toBeNull();
+    expect(screen.getByRole("heading", { name: week.tasks[0].title }).textContent).toBe(week.tasks[0].title);
+    fireEvent.change(from, { target: { value } });
+    expect(screen.queryByRole("button", { name: week.tasks[0].title })).not.toBeNull();
   });
 
   it("changes the visits after this one only when asked, and only for a task that repeats", () => {
     open({ booking: week.bookings[0] });
     expect(screen.queryByRole("checkbox")).toBeNull();
     cleanup();
-    const { onBook, onRemove } = open({ booking: week.bookings[0] }, null, true);
+    const { onBook, onRemove } = open({ booking: week.bookings[0] }, true);
     press("Save");
     expect(onBook.mock.lastCall?.[0]).not.toHaveProperty("later");
     fireEvent.click(screen.getByRole("checkbox", { name: "Change the later visits too" }));

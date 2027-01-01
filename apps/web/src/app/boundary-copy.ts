@@ -1,4 +1,4 @@
-import { normalizeDeviceLocale } from "@loonext/shared";
+import { normalizeDeviceLocale } from "@loonext/shared/public-site";
 import type { Locale } from "@loonext/shared";
 import { useEffect, useState } from "react";
 import { boundariesEn, boundariesFr } from "@/i18n/sections/boundaries";

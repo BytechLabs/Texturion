@@ -409,16 +409,14 @@ enum DomainStrings {
             "domain.scheduledHoldRegistrationPending":
                 "This is waiting on carrier approval for US texting. It will send "
                 + "once that clears.",
-            "domain.scheduledHoldServiceUnavailable":
-                "Texting is paused while we deal with an issue. This is still queued "
-                + "and nothing was lost.",
+            "domain.scheduledHoldServiceUnavailable": "Texting is paused while we fix a problem. This text waits, nothing is lost.",
             "domain.scheduledHoldUsageCap": "The workspace spending cap has been reached.",
             "domain.scheduledHoldRateLimit": "The workspace has reached its hourly texting limit.",
             "domain.scheduledHoldQuietHours": "This text is waiting until the customer's quiet hours end.",
             "domain.scheduledHoldOptOutUnresolved": "Review the customer's opt-out request before this text can send.",
             "domain.scheduledHoldCalendarUnverified":
-                "Calendar sync is disconnected or has not checked in recently, so this "
-                + "reminder is waiting. It will send after sync is verified again.",
+                "Your calendar is disconnected or hasn't answered for a while, so this "
+                + "reminder is waiting. It goes out once the calendar is back.",
             "domain.scheduledHoldCustomerReplied":
                 "They wrote back first, so this text hasn't gone out.",
             "domain.scheduledHoldOptedOut":
@@ -435,13 +433,15 @@ enum DomainStrings {
                 "That task is no longer booked, so this reminder was not sent.",
             "domain.scheduledHoldAuthorLostAccess":
                 "The person who scheduled this can no longer text from this number. Change the time to send it yourself.",
+            "domain.scheduledHoldNeedsYes": "Nobody has sent this yet.",
+            "domain.scheduledHoldNeedsYesOptedOut": "They opted out, so this can't be sent.",
             "domain.scheduledPickerReassurance":
                 "You can change or cancel it any time before it goes.",
             "domain.scheduledQuietHoursChoice":
                 "You can send it anyway, or pick a time in their morning.",
             "domain.scheduledQuietHoursUnknown":
                 "That time is inside this customer's quiet hours.",
-            "domain.scheduledCancelled": "Cancelled. That text will not go out.",
+            "domain.scheduledCancelled": "That text won’t go out.",
             "domain.scheduledNothingWaiting":
                 "Nothing is waiting to send. Anything you schedule shows up here.",
             "domain.clockTheirTimeContact": "their time, set on their contact",
@@ -479,17 +479,18 @@ enum DomainStrings {
             "domain.panelLeadSources": "Where your customers come from",
             "domain.panelRecentCalls": "Recent calls",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
-            "domain.handoverTitle": "Confirm it's you",
-            "domain.handoverWhereAuthenticator":
-                "Open your authenticator app and enter the six-digit code it shows.",
+            "domain.handoverTitleEmail": "Check your email",
+            "domain.handoverTitleAuthenticator": "Open your authenticator app",
+            "domain.handoverWhereAuthenticator": "To confirm it's you, enter the code it shows.",
             "domain.handoverWhereEmail":
-                "We emailed a code to the address on your account.",
+                "To confirm it's you, enter the code we sent to the address on your account.",
+            "domain.handoverWhereEmailTo": "To confirm it's you, enter the code we sent to {email}.",
             "domain.handoverField": "Six-digit code",
             "domain.handoverSubmit": "Confirm",
             "domain.handoverResend": "Send a new code",
             "domain.handoverResent": "New code sent",
             "domain.handoverRejected":
-                "That code didn't work. Ask for a new one and try again.",
+                "That code didn't work. Try again with a new one.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────
             "domain.markupArrow": "Arrow",
             "domain.markupCircle": "Circle",
@@ -912,16 +913,15 @@ enum DomainStrings {
                 "Ceci attend l'approbation des fournisseurs pour les textos "
                 + "américains. Le message partira dès que ce sera approuvé.",
             "domain.scheduledHoldServiceUnavailable":
-                "Les textos sont en pause pendant que nous réglons un problème. Ceci "
-                + "est toujours en file et rien n'a été perdu.",
+                "Les textos sont en pause pendant que nous réglons un problème. Ce texto attend, "
+                + "rien n'est perdu.",
             "domain.scheduledHoldUsageCap": "Le plafond de dépenses de l’espace a été atteint.",
             "domain.scheduledHoldRateLimit": "L’espace a atteint sa limite horaire de textos.",
             "domain.scheduledHoldQuietHours": "Ce texto attend la fin des heures de tranquillité du client.",
             "domain.scheduledHoldOptOutUnresolved": "Examinez la demande de désabonnement du client avant l’envoi de ce texto.",
             "domain.scheduledHoldCalendarUnverified":
-                "La synchronisation du calendrier est déconnectée ou n'a pas été "
-                + "vérifiée récemment, alors ce rappel est en attente. Il partira après "
-                + "une nouvelle vérification.",
+                "Votre calendrier est déconnecté ou ne répond plus depuis un moment, "
+                + "alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
             "domain.scheduledHoldCustomerReplied":
                 "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
             "domain.scheduledHoldOptedOut":
@@ -940,6 +940,8 @@ enum DomainStrings {
                 "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
             "domain.scheduledHoldAuthorLostAccess":
                 "La personne qui a programmé ceci ne peut plus texter depuis ce numéro. Changez l'heure pour l'envoyer vous-même.",
+            "domain.scheduledHoldNeedsYes": "Personne n'a encore envoyé ce texto.",
+            "domain.scheduledHoldNeedsYesOptedOut": "Désabonné, ce texto ne peut pas partir.",
             "domain.scheduledPickerReassurance":
                 "Vous pouvez le modifier ou l'annuler à tout moment avant l'envoi.",
             "domain.scheduledQuietHoursChoice":
@@ -947,7 +949,7 @@ enum DomainStrings {
                 + "eux.",
             "domain.scheduledQuietHoursUnknown":
                 "Cette heure tombe dans les heures de silence de ce client.",
-            "domain.scheduledCancelled": "Annulé. Ce texto ne partira pas.",
+            "domain.scheduledCancelled": "Ce texto ne partira pas.",
             "domain.scheduledNothingWaiting":
                 "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît "
                 + "ici.",
@@ -984,23 +986,24 @@ enum DomainStrings {
             "domain.referralAskHeadlineMany": "Vous avez répondu à {count} clients ce mois-ci.",
             // ── The measures on the For You tab (#268) — DashboardPanels.swift ──────
             "domain.panelResponseTime": "Temps de réponse",
-            "domain.panelPipeline": "Devis acceptés",
+            "domain.panelPipeline": "Soumissions acceptées",
             "domain.panelSatisfaction": "Satisfaction",
             "domain.panelLeadSources": "D'où viennent vos clients",
             "domain.panelRecentCalls": "Appels récents",
             // ── Proving it is you before handing the workspace over — HandoverConfirmation.swift ───
-            "domain.handoverTitle": "Confirmez votre identité",
+            "domain.handoverTitleEmail": "Vérifiez vos courriels",
+            "domain.handoverTitleAuthenticator": "Ouvrez votre application d'authentification",
             "domain.handoverWhereAuthenticator":
-                "Ouvrez votre application d'authentification et entrez le code à six "
-                + "chiffres qu'elle affiche.",
+                "Pour confirmer que c'est bien vous, entrez le code qu'elle affiche.",
             "domain.handoverWhereEmail":
-                "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
+                "Pour confirmer que c'est bien vous, entrez le code envoyé à l'adresse de votre compte.",
+            "domain.handoverWhereEmailTo": "Pour confirmer que c'est bien vous, entrez le code envoyé à {email}.",
             "domain.handoverField": "Code à six chiffres",
             "domain.handoverSubmit": "Confirmer",
             "domain.handoverResend": "Envoyer un nouveau code",
             "domain.handoverResent": "Nouveau code envoyé",
             "domain.handoverRejected":
-                "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
+                "Ce code n'a pas fonctionné. Réessayez avec un nouveau code.",
             // ── An arrow and a circle on a photo — PhotoMarkup.swift ────────────────
             "domain.markupArrow": "Flèche",
             "domain.markupCircle": "Cercle",

@@ -8,9 +8,10 @@ struct BookingSheet: View {
     let loadWeek: @MainActor (String) async throws -> PlannerWeek
     /// Gets every day that was looked at too. Returns what went wrong, if anything.
     let onBook: @MainActor (BookingChoice, PlannerWeek) async -> String?
-    /// With true, the visits after it go too.
-    let onRemove: @MainActor ([PlannerBooking], Bool) -> Void
-    let onOpenTask: @MainActor (String) -> Void
+    /// With true, the visits after it go too. Returns what went wrong, if anything.
+    let onRemove: @MainActor ([PlannerBooking], Bool) async -> String?
+    /// Nil on the task's own page, which is right behind this.
+    let onOpenTask: (@MainActor (String) -> Void)?
 
     /// A task's id, or the title typed for a new one.
     @State private var taskId: String?
@@ -19,11 +20,10 @@ struct BookingSheet: View {
     /// A visit already booked is moved: another day or person takes the place of the one chosen.
     @State private var adding: Bool
     private let hadCrew: Bool
+    @State private var opensWith: FilledIn
     @State private var more: [PlannerWeek] = []
     /// Nil until someone sets a time, so the usual times follow the day and the person.
     @State private var typedTimes: BookingTimes?
-    /// Nil until someone turns it on or off.
-    @State private var textsCustomer: Bool?
     @State private var changesLater = false
     @State private var repeats: TaskRepeatChoice?
     @State private var search = ""
@@ -31,6 +31,7 @@ struct BookingSheet: View {
     @State private var failure: String?
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -38,8 +39,8 @@ struct BookingSheet: View {
         start: BookingStart,
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         onBook: @escaping @MainActor (BookingChoice, PlannerWeek) async -> String?,
-        onRemove: @escaping @MainActor ([PlannerBooking], Bool) -> Void,
-        onOpenTask: @escaping @MainActor (String) -> Void
+        onRemove: @escaping @MainActor ([PlannerBooking], Bool) async -> String?,
+        onOpenTask: (@MainActor (String) -> Void)?
     ) {
         opened = week
         self.start = start
@@ -49,13 +50,30 @@ struct BookingSheet: View {
         self.onOpenTask = onOpenTask
         let likely = week.likelyPeople(start)
         let date = start.booking?.date ?? start.date
-            ?? week.nextWorkingDay(likely.first, from: start.from ?? week.today)
+            ?? start.after.map { week.workingDay(likely.first, after: $0.date) }
+            ?? week.nextWorkingDay(likely.first, from: start.from)
         _taskId = State(initialValue: start.booking?.task_id ?? start.taskId)
         _people = State(initialValue: likely)
         hadCrew = start.booking.map { week.visit(of: $0).count > 1 } ?? false
         _adding = State(initialValue: start.booking == nil)
         _dates = State(initialValue: [date])
-        _typedTimes = State(initialValue: start.booking.map { BookingTimes(start: $0.start, end: $0.end) })
+        let typed = (start.booking ?? start.after).map { BookingTimes(start: $0.start, end: $0.end) }
+        _typedTimes = State(initialValue: typed)
+        _opensWith = State(initialValue: FilledIn(people: likely, dates: [date], times: typed))
+    }
+
+    private struct FilledIn: Equatable {
+        var people: [String]
+        var dates: [String]
+        var times: BookingTimes?
+        var later = false
+        var repeats: TaskRepeatChoice?
+    }
+
+    /// With something to save, nothing here leads away from it.
+    private var changed: Bool {
+        let now = FilledIn(people: people, dates: dates, times: typedTimes, later: changesLater, repeats: repeats)
+        return now != opensWith
     }
 
     /// Every day loaded so far.
@@ -66,10 +84,8 @@ struct BookingSheet: View {
     private var times: BookingTimes {
         typedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
     }
-    private var customer: CustomerText? {
-        task?.customerToText(on: dates, start: times.start, editing: start.booking)
-    }
     private var alreadyRepeats: Bool { task?.repeats == true }
+    private var opensTask: Bool { onOpenTask != nil }
     private var ready: Bool {
         let loaded = week.days
         return taskId != nil && !dates.isEmpty && dates.allSatisfy(loaded.contains) && times.start != times.end
@@ -84,13 +100,13 @@ struct BookingSheet: View {
                         if week.people.count > 1 { whoSection }
                         daysSection
                         timesSection
-                        if let task, alreadyRepeats { repeatLink(task) } else { repeatSection }
-                        if let customer { customerToggle(customer) }
+                        if alreadyRepeats {
+                            if opensTask, let task { repeatLink(task) }
+                        } else if start.after == nil, start.booking == nil || opensTask {
+                            repeatSection
+                        }
                         if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
-                        if start.booking == nil, let task {
-                            linkButton(text("contactsTasks.planOpenTask")) { onOpenTask(task.id) }
-                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,29 +148,69 @@ struct BookingSheet: View {
 
     // MARK: - The task's name, and what else can be done with the visit
 
-    /// In full here, where the bar above has no room for it.
+    /// In full here, where the bar above has no room for it. Pressing it opens the task.
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(task?.title ?? "")
-                .font(.golos(20, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .accessibilityAddTraits(.isHeader)
+            if let task { titleButton(task) }
             Spacer(minLength: 0)
             if let booking = start.booking, let task { visitMenu(booking, task) }
         }
     }
 
+    @ViewBuilder
+    private func titleButton(_ task: PlannerTask) -> some View {
+        if changed || !opensTask {
+            titleLabel(task).accessibilityAddTraits(.isHeader)
+        } else {
+            Button { onOpenTask?(task.id) } label: { titleLabel(task) }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint(text("contactsTasks.planOpenTask"))
+        }
+    }
+
+    private func titleLabel(_ task: PlannerTask) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(task.title)
+                    .font(.golos(20, weight: .semibold))
+                    .foregroundStyle(BrandColor.ink)
+                    .multilineTextAlignment(.leading)
+                if !changed, opensTask {
+                    Image(systemName: "chevron.right")
+                        .font(.scaled(IconSize.small, weight: .semibold))
+                        .foregroundStyle(BrandColor.muted600)
+                        .accessibilityHidden(true)
+                }
+            }
+            if let place = task.placeLine {
+                Text(place)
+                    .font(.golos(15))
+                    .foregroundStyle(BrandColor.muted600)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    /// What can be added to the visit. The task's own page adds a day itself.
+    private var addKey: String? {
+        if week.people.count > 1 {
+            return opensTask ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddPerson"
+        }
+        return opensTask ? "contactsTasks.planAddDay" : nil
+    }
+
     private func visitMenu(_ booking: PlannerBooking, _ task: PlannerTask) -> some View {
-        let all = week.bookings.filter { $0.task_id == booking.task_id }
-        let addKey = week.people.count > 1 ? "contactsTasks.planAddDayOrPerson" : "contactsTasks.planAddDay"
+        let left = week.visitsLeft(with: visit)
         return Menu {
-            if !adding { Button(text(addKey)) { adding = true } }
-            Button(text("contactsTasks.planOpenTask")) { onOpenTask(task.id) }
-            Button(text("contactsTasks.planRemove")) { onRemove(visit, false) }
+            if !adding, let addKey { Button(text(addKey)) { adding = true } }
+            Button(text("contactsTasks.planRemove")) { remove(visit) }
             if alreadyRepeats {
-                Button(text("contactsTasks.planRemoveLater")) { onRemove(visit, true) }
-            } else if all.count > visit.count {
-                Button(text("contactsTasks.planRemoveAll", ["count": String(all.count)])) { onRemove(all, false) }
+                Button(text("contactsTasks.planRemoveLater")) { remove(visit, later: true) }
+            } else if left.count > 1 {
+                Button(text("contactsTasks.planRemoveAll", ["count": String(left.count)])) { remove(left.flatMap { $0 }) }
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -191,12 +247,13 @@ struct BookingSheet: View {
         let waiting = week.toBook
         let choices = typed.isEmpty
             ? (waiting.isEmpty ? unfinished : waiting)
-            : (waiting + unfinished.filter(\.booked)).filter { $0.title.localizedStandardContains(typed) }
+            : (waiting + unfinished.filter { $0.booked && !$0.goesOn }).filter { $0.title.localizedStandardContains(typed) }
         let isNew = !typed.isEmpty && !unfinished.contains { $0.title.lowercased() == typed.lowercased() }
         return PaperCard {
             ForEach(choices) { choice in
                 if choice.id != choices.first?.id { RowDivider() }
-                taskRow(choice.title, detail: bookedWhen(choice), waiting: choice.booked ? nil : choice) { choose(choice.id) }
+                let booked = bookedWhen(choice)
+                taskRow(choice.title, detail: booked, waiting: booked == nil ? choice : nil) { choose(choice.id) }
             }
             if isNew {
                 if !choices.isEmpty { RowDivider() }
@@ -252,8 +309,7 @@ struct BookingSheet: View {
 
     private func choose(_ id: String) {
         taskId = id
-        textsCustomer = nil
-        if start.assigneeId == nil { people = week.likelyPeople(BookingStart(taskId: id)) }
+        if start.assigneeIds.isEmpty { people = week.likelyPeople(BookingStart(taskId: id)) }
     }
 
     // MARK: - Who
@@ -292,6 +348,7 @@ struct BookingSheet: View {
             loadWeek: loadWeek,
             people: people,
             dates: dates,
+            taskId: taskId,
             isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
         ) { date in dates = adding ? toggled(dates, date) : [date] }
     }
@@ -311,6 +368,7 @@ struct BookingSheet: View {
                     typedTimes = BookingTimes(start: times.start, end: next)
                 }
             }
+            ZoneLine(zone: workspaceZone)
             if let clash = clash?.text(locale: appLocale) {
                 PlannerWarningRow(text: clash)
                     .foregroundStyle(BrandColor.ink)
@@ -346,13 +404,14 @@ struct BookingSheet: View {
 
     /// How a task that already repeats does it is changed on its own page.
     private func repeatLink(_ task: PlannerTask) -> some View {
-        Button { onOpenTask(task.id) } label: {
+        Button { onOpenTask?(task.id) } label: {
             SelectTrigger(
                 text: task.repeat.map { taskRepeatSummary($0, locale: appLocale) } ?? text("contactsTasks.repeatingTask"),
                 fillsWidth: true, goesElsewhere: true
             )
         }
         .buttonStyle(.plain)
+        .disabled(changed)
     }
 
     private var repeatSection: some View {
@@ -368,20 +427,6 @@ struct BookingSheet: View {
             + TaskRepeatChoice.allCases.map { SelectOption($0, title: text($0.labelKey)) }
     }
 
-    // MARK: - Texting the customer
-
-    private func customerToggle(_ customer: CustomerText) -> some View {
-        Toggle(
-            customer.customer.map { text("contactsTasks.planText", ["name": $0]) }
-                ?? text("contactsTasks.planTextCustomer"),
-            isOn: Binding(get: { textsCustomer ?? customer.on }, set: { textsCustomer = $0 })
-        )
-        .tint(BrandColor.accentMark)
-        .font(.golos(15))
-        .foregroundStyle(BrandColor.ink)
-        .frame(minHeight: 44)
-    }
-
     // MARK: - The visits after this one
 
     private var laterToggle: some View {
@@ -394,23 +439,23 @@ struct BookingSheet: View {
 
     // MARK: - Actions
 
-    private func linkButton(_ title: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.secondary)
-            .controlSize(.small)
-            .frame(minHeight: 44)
-    }
-
     private func book() {
         guard let taskId else { return }
         let choice = BookingChoice(
             taskId: taskId, assigneeIds: people, dates: dates.sorted(), times: times,
-            text: customer.map { textsCustomer ?? $0.on }, later: changesLater,
-            repeats: alreadyRepeats ? nil : repeats
+            later: changesLater, repeats: alreadyRepeats ? nil : repeats
         )
         saving = true
         Task {
             failure = await onBook(choice, week)
+            saving = false
+        }
+    }
+
+    private func remove(_ bookings: [PlannerBooking], later: Bool = false) {
+        saving = true
+        Task {
+            failure = await onRemove(bookings, later)
             saving = false
         }
     }

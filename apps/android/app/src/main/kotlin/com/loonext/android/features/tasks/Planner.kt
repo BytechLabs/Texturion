@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -22,12 +21,12 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -41,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,20 +63,23 @@ import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
-import com.loonext.android.core.model.BookingCorrection
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.time.TimestampFormat
-import com.loonext.android.ui.common.ActionMenu
-import com.loonext.android.ui.common.LineAction
+import com.loonext.android.core.time.workspaceZone
+import com.loonext.android.features.thread.TitleWithArrow
+import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.MainActionButton
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.PaperIconButton
+import com.loonext.android.ui.common.RecordAction
+import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.RecordSubAction
 import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.ScreenTitle
@@ -93,13 +94,12 @@ import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * One week of who is doing what. A booking saves as soon as it is made and can
- * be undone; a clash is said, never refused. [bookTask] opens with that task's
- * booking sheet up.
+ * be undone; a clash is said, never refused.
  */
 @Composable
 internal fun Planner(
@@ -110,32 +110,32 @@ internal fun Planner(
     timezone: String?,
     onClose: () -> Unit,
     onOpenTask: (String) -> Unit,
-    bookTask: String? = null,
-    startDay: LocalDate? = null,
 ) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
-    val planner = remember(companyId, bookTask) { PlannerApi(graph.api, companyId, bookTask) }
+    val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
     val newTask = remember(companyId) { TaskMutations(graph.api) }
     val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
-    val today = LocalDate.now(workspaceZone(timezone))
-    var date by remember(companyId) { mutableStateOf(startDay ?: today) }
+    val zone = workspaceZone(timezone)
+    val today = LocalDate.now(zone)
+    /** Null until the first answer says which day to open on. */
+    var picked by remember(companyId) { mutableStateOf<LocalDate?>(null) }
+    val date = picked ?: today
     val monday = mondayOf(date)
 
     var loaded by remember { mutableStateOf<Pair<LocalDate, PlannerWeek>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
-    var booking by remember { mutableStateOf(bookTask?.let { BookingStart(taskId = it) }) }
-    /** The day being moved, and whose visits when it was opened from their name. */
-    var moving by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var booking by remember { mutableStateOf<BookingStart?>(null) }
+    /** The day being moved, and whose visits when it was opened from their row. */
+    var moving by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var filling by remember { mutableStateOf(false) }
     /** Whose days off are open. */
     var offFor by remember { mutableStateOf<String?>(null) }
     var hoursFor by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sheetError by remember { mutableStateOf<String?>(null) }
-    var correction by remember { mutableStateOf<BookingCorrection?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val week = loaded?.takeIf { it.first == monday }?.second
 
@@ -143,6 +143,10 @@ internal fun Planner(
         loadError = null
         try {
             val fresh = planner.week(monday)
+            val first = picked ?: fresh.opens_on?.let(LocalDate::parse) ?: today
+            picked = first
+            // That week is read next, so this one never shows.
+            if (mondayOf(first) != monday) return@LaunchedEffect
             // A save on its way shows its own answer, and this one may be older.
             if (!busy || loaded?.first != monday) loaded = monday to fresh
         } catch (cause: CancellationException) {
@@ -166,16 +170,29 @@ internal fun Planner(
         if (loaded?.first == at) loaded = at to next else refresh++
     }
 
+    /** Said here, or over the app once the planner has closed. */
+    fun say(message: String) {
+        if (scope.isActive) scope.launch { snackbar.showSnackbar(message) } else graph.taskNotices.tryEmit(TaskNotice(message))
+    }
+
+    fun offerUndo(message: String, undo: suspend () -> Unit) {
+        if (!scope.isActive) {
+            graph.taskNotices.tryEmit(TaskNotice(message, undo = undo))
+            return
+        }
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showUndo(message, AppStrings.translate(locale, "thread.undo")) { graph.finish(undo) }
+        }
+    }
+
     /** Shows [change] at once and sends it. Null when it could not be saved, and the week is put back. */
     suspend fun send(at: LocalDate, change: BookingChange): SavedBookings? {
         val before = loaded?.takeIf { it.first == at }?.second
         if (before != null) show(at, before.applying(change))
         busy = true
         return try {
-            planner.save(at, change).also {
-                show(at, it.week)
-                correction = it.correction
-            }
+            planner.save(at, change).also { show(at, it.week) }
         } catch (cause: CancellationException) {
             throw cause
         } catch (_: ApiDecodeException) {
@@ -184,7 +201,7 @@ internal fun Planner(
             null
         } catch (cause: Exception) {
             if (before != null) show(at, before)
-            scope.launch { snackbar.showSnackbar(cause.userMessage(locale)) }
+            say(cause.userMessage(locale))
             null
         } finally {
             busy = false
@@ -194,18 +211,22 @@ internal fun Planner(
     suspend fun save(change: BookingChange, message: String) {
         val at = monday
         val saved = send(at, change) ?: return
-        // The sheet about the customer's text would cover Undo until its time ran out.
-        snapshotFlow { correction }.first { it == null }
-        snackbar.currentSnackbarData?.dismiss()
-        snackbar.showUndo(
-            saved.news(message, locale),
-            AppStrings.translate(locale, "thread.undo"),
-        ) { send(at, saved.undo) }
+        val tasks = saved.tasksOf(change)
+        val undo = suspend {
+            send(at, saved.undo)?.let { graph.askToText(companyId, locale, tasks, it.offers) }
+            Unit
+        }
+        val news = saved.news(message, locale)
+        graph.askToText(companyId, locale, tasks, saved.offers, TaskNotice(news, undo = undo)) { offerUndo(news, undo) }
+    }
+
+    fun failed(cause: Exception) {
+        if (scope.isActive) sheetError = cause.userMessage(locale) else say(cause.userMessage(locale))
     }
 
     /** [current] has every day looked at in the sheet. */
     fun book(choice: BookingChoice, current: PlannerWeek, editing: PlannerBooking?) {
-        scope.launch {
+        graph.finish {
             var taskId = choice.taskId
             if (current.task(taskId) == null) {
                 busy = true
@@ -215,25 +236,23 @@ internal fun Planner(
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {
-                    sheetError = cause.userMessage(locale)
-                    return@launch
+                    failed(cause)
+                    return@finish
                 } finally {
                     busy = false
                 }
             }
             booking = null
-            choice.dates.minOrNull()?.let { date = LocalDate.parse(it) }
-            save(current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty()), bookedMessage(choice, current, locale))
+            choice.dates.minOrNull()?.let { picked = LocalDate.parse(it) }
+            val change = current.changeFor(choice.copy(taskId = taskId), editing?.let(current::visitOf).orEmpty())
+            save(change.copy(texts = listOf(taskId)), bookedMessage(choice, current, locale, editing))
         }
     }
 
     fun remove(bookings: List<PlannerBooking>, later: Boolean) {
         booking = null
-        scope.launch {
-            save(
-                BookingChange(remove = bookings.map { it.id }, later = later.takeIf { it }),
-                AppStrings.translate(locale, "contactsTasks.planRemoved"),
-            )
+        graph.finish {
+            save(removalOf(bookings, later), AppStrings.translate(locale, "contactsTasks.planRemoved"))
         }
     }
 
@@ -242,13 +261,13 @@ internal fun Planner(
         val at = monday
         busy = true
         sheetError = null
-        scope.launch {
+        graph.finish {
             try {
                 work(at)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                sheetError = cause.userMessage(locale)
+                failed(cause)
             } finally {
                 busy = false
             }
@@ -257,17 +276,14 @@ internal fun Planner(
 
     fun undoable(message: String, undo: suspend () -> PlannerWeek) {
         val at = monday
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showUndo(message, AppStrings.translate(locale, "thread.undo")) {
-                try {
-                    show(at, undo())
-                    refresh++
-                } catch (cause: CancellationException) {
-                    throw cause
-                } catch (cause: Exception) {
-                    scope.launch { snackbar.showSnackbar(cause.userMessage(locale)) }
-                }
+        offerUndo(message) {
+            try {
+                show(at, undo())
+                refresh++
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                say(cause.userMessage(locale))
             }
         }
     }
@@ -287,7 +303,7 @@ internal fun Planner(
             ).joinToString(" "),
         ) { planner.removeTimeOff(at, saved.id, undo = true) }
         // The visits left behind say so, beside the button that moves them.
-        saved.first_visit?.let { date = LocalDate.parse(it) }
+        saved.first_visit?.let { picked = LocalDate.parse(it) }
     }
 
     fun removeTimeOff(personId: String, off: TimeOff) = sendFromSheet { at ->
@@ -330,7 +346,10 @@ internal fun Planner(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         PaperIconButton(Icons.AutoMirrored.Outlined.ArrowBack, t("common.back"), onClick = onClose)
-                        ScreenTitle(t("contactsTasks.planner"))
+                        Column {
+                            ScreenTitle(t("contactsTasks.planner"))
+                            ZoneLine(zone = zone)
+                        }
                     }
                     if (week != null) {
                         ToBookLine(
@@ -339,10 +358,10 @@ internal fun Planner(
                             onPick = { open(BookingStart(taskId = it.id)) },
                         )
                     }
-                    WeekSwitcher(monday, isToday = date == today, onToday = { date = today }) {
-                        date = date.plusWeeks(it)
+                    WeekSwitcher(monday, isToday = date == today, onToday = { picked = today }) {
+                        picked = date.plusWeeks(it)
                     }
-                    DayStrip(monday, date, today, week) { date = it }
+                    DayStrip(monday, date, today, week) { picked = it }
                 }
             }
             if (week == null) {
@@ -361,7 +380,7 @@ internal fun Planner(
                             modifier = Modifier.weight(1f).asHeading(),
                         )
                         if (canBook && week.movableOn(date.toString()).isNotEmpty()) {
-                            SecondaryButton(onClick = { moving = date.toString() to null }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
+                            SecondaryButton(onClick = { moving = date.toString() to emptyList() }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
                         }
                     }
                 }
@@ -369,10 +388,10 @@ internal fun Planner(
                     DayCard(
                         week = week,
                         date = date,
-                        onBook = { person: PlannerPerson ->
-                            open(BookingStart(assigneeId = person.id, date = date.toString()))
+                        onBook = { people: List<PlannerPerson> ->
+                            open(BookingStart(assigneeIds = people.map { it.id }, date = date.toString()))
                         }.takeIf { canBook },
-                        onMove = { person: PlannerPerson -> moving = date.toString() to person.id }.takeIf { canBook },
+                        onMove = { people: List<PlannerPerson> -> moving = date.toString() to people.map { it.id } }.takeIf { canBook },
                         canSetOff = ::canSetOff,
                         onTimeOff = ::openTimeOff,
                         onOpen = { open(BookingStart(taskId = it.task_id, booking = it)) },
@@ -409,19 +428,19 @@ internal fun Planner(
             },
         )
     }
-    moving?.let { (day, person) ->
+    moving?.let { (day, people) ->
         if (week != null) {
             MoveDaySheet(
                 opened = week,
                 date = day,
-                startWith = person,
+                people = people,
                 busy = busy,
                 loadWeek = planner::week,
                 loadMove = planner::dayMove,
                 onDismiss = { moving = null },
                 onMove = { change, message ->
                     moving = null
-                    scope.launch { save(change, message) }
+                    graph.finish { save(change, message) }
                 },
             )
         }
@@ -435,11 +454,10 @@ internal fun Planner(
             onDismiss = { filling = false },
             onBook = { change, message ->
                 filling = false
-                scope.launch { save(change, message) }
+                graph.finish { save(change, message) }
             },
         )
     }
-    correction?.let { BookingCorrectionSheet(it, graph.api, companyId, onClose = { correction = null }) }
     val off = offFor
     if (off != null && week != null) {
         TimeOffSheet(
@@ -523,7 +541,7 @@ private fun DayStrip(monday: LocalDate, chosen: LocalDate, today: LocalDate, wee
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    Text(TimestampFormat.shortWeekday(day, locale), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(weekdayHead(day), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
                         if (needsLook) {
@@ -534,7 +552,7 @@ private fun DayStrip(monday: LocalDate, chosen: LocalDate, today: LocalDate, wee
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else if (booked) {
-                            Box(Modifier.size(4.dp).background(LocalContentColor.current, CircleShape))
+                            BookedDot()
                         }
                     }
                 }
@@ -545,15 +563,16 @@ private fun DayStrip(monday: LocalDate, chosen: LocalDate, today: LocalDate, wee
 
 /**
  * Everybody's day: what is booked, a striped band for a day off, and "Nothing
- * booked" for a free one. People who never work that weekday are one line.
+ * booked" for a free one. A crew on the same visits is one row, and people who
+ * never work that weekday are one line.
  */
 @Composable
 private fun DayCard(
     week: PlannerWeek,
     date: LocalDate,
     /** Null for somebody who can look but not book. */
-    onBook: ((PlannerPerson) -> Unit)?,
-    onMove: ((PlannerPerson) -> Unit)?,
+    onBook: ((List<PlannerPerson>) -> Unit)?,
+    onMove: ((List<PlannerPerson>) -> Unit)?,
     canSetOff: (PlannerPerson) -> Boolean,
     onTimeOff: (PlannerPerson) -> Unit,
     onOpen: (PlannerBooking) -> Unit,
@@ -561,9 +580,13 @@ private fun DayCard(
     val day = date.toString()
     val isAlone = week.people.size == 1
     val nobodyYet = week.bookingsOn(null, day)
-    val (idle, shown) = week.people.partition {
-        !isAlone && it.days[day]?.off == true && it.awayOn(day) == null && week.bookingsOn(it.id, day).isEmpty()
+    val (idle, shown) = week.rows(listOf(day)).partition { (person) ->
+        !isAlone && person.days[day]?.off == true && person.awayOn(day) == null && week.bookingsOn(person.id, day).isEmpty()
     }
+    val row = @Composable { people: List<PlannerPerson>, note: String? ->
+        RowDay(week, people, date, onBook, onMove, canSetOff, onTimeOff, onOpen, note)
+    }
+    val nothing = t("contactsTasks.planNothing")
     PaperCard(Modifier.fillMaxWidth()) {
         if (nobodyYet.isNotEmpty()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -575,18 +598,17 @@ private fun DayCard(
             }
             RowDivider()
         }
-        shown.forEachIndexed { index, person ->
+        shown.forEachIndexed { index, people ->
             if (index > 0) RowDivider()
-            PersonDay(week, person, date, onBook, onMove, onTimeOff.takeIf { canSetOff(person) }, onOpen)
+            row(people, nothing)
         }
         if (idle.isNotEmpty()) {
             if (shown.isNotEmpty()) RowDivider()
             var isOpen by remember(day) { mutableStateOf(false) }
-            val canPlan = onBook != null || idle.any(canSetOff)
-            NotWorking(idle, isOpen, onToggle = { isOpen = !isOpen }.takeIf { canPlan })
-            if (isOpen) {
-                for (person in idle) PersonDay(week, person, date, onBook, onMove, onTimeOff.takeIf { canSetOff(person) }, onOpen, note = null)
-            }
+            val people = idle.flatten()
+            val canPlan = onBook != null || people.any(canSetOff)
+            NotWorking(people, isOpen, onToggle = { isOpen = !isOpen }.takeIf { canPlan })
+            if (isOpen) idle.forEach { row(it, null) }
         }
     }
 }
@@ -622,64 +644,100 @@ private fun NotWorking(people: List<PlannerPerson>, isOpen: Boolean, onToggle: (
     }
 }
 
+/** The day of the people in one row, which is the same for all of them. */
 @Composable
-private fun PersonDay(
+private fun RowDay(
     week: PlannerWeek,
-    person: PlannerPerson,
+    people: List<PlannerPerson>,
     date: LocalDate,
-    onBook: ((PlannerPerson) -> Unit)?,
-    onMove: ((PlannerPerson) -> Unit)?,
-    onTimeOff: ((PlannerPerson) -> Unit)?,
+    onBook: ((List<PlannerPerson>) -> Unit)?,
+    onMove: ((List<PlannerPerson>) -> Unit)?,
+    canSetOff: (PlannerPerson) -> Boolean,
+    onTimeOff: (PlannerPerson) -> Unit,
     onOpen: (PlannerBooking) -> Unit,
     /** Under the name of somebody with nothing booked. */
-    note: String? = t("contactsTasks.planNothing"),
+    note: String?,
 ) {
+    val person = people.first()
     val bookings = week.bookingsOn(person.id, date.toString())
     val off = person.awayOn(date.toString())
     val isFree = bookings.isEmpty() && off == null
-    PersonName(
-        person,
+    val canBeOff = people.filter(canSetOff)
+    val canMove = onMove != null && week.movableOn(date.toString()).any { it.assignee_id == person.id }
+    RowNames(
+        people,
         note = note.takeIf { isFree },
-        actions = listOfNotNull(
-            onBook?.takeIf { off == null }?.let { LineAction(t("contactsTasks.planBookTask")) { it(person) } },
-            onMove?.takeIf { bookings.isNotEmpty() }?.let { LineAction(t("contactsTasks.planMoveVisits")) { it(person) } },
-            onTimeOff?.let { LineAction(t("contactsTasks.planTimeOff")) { it(person) } },
+        actions = listOf(
+            RecordAction(ROW_BOOK, "contactsTasks.planBookTask", ActionGroup.PRIMARY, allowed = onBook != null && off == null),
+            RecordAction(ROW_MOVE, "contactsTasks.planMoveVisits", ActionGroup.PRIMARY, allowed = canMove),
+            RecordAction(
+                ROW_OFF, "contactsTasks.planTimeOff", ActionGroup.PRIMARY,
+                allowed = canBeOff.isNotEmpty(),
+                // With one of them it is theirs.
+                submenu = canBeOff.takeIf { it.size > 1 }.orEmpty()
+                    .map { RecordSubAction(it.id, label = it.name ?: t("contactsTasks.teammate")) },
+            ),
         ),
-    )
+    ) { action, whose ->
+        when (action) {
+            ROW_BOOK -> onBook?.invoke(people)
+            ROW_MOVE -> onMove?.invoke(people)
+            ROW_OFF -> onTimeOff(canBeOff.firstOrNull { it.id == whose } ?: canBeOff.first())
+        }
+    }
     if (!isFree) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (off != null) AwayBand(person, off, date, onTimeOff)
+            if (off != null) AwayBand(person, off, date, onTimeOff.takeIf { canSetOff(person) })
             BookingCards(week, bookings, isUnderOff = off != null, onOpen)
         }
     }
 }
 
-/** Somebody, and behind their name what can be done for them. */
+private const val ROW_BOOK = "plan-book"
+private const val ROW_MOVE = "plan-move"
+private const val ROW_OFF = "plan-off"
+
+/** Who shares a row, and behind their names what can be done for them. */
 @Composable
-private fun PersonName(person: PlannerPerson, note: String?, actions: List<LineAction>) {
-    val name = person.name ?: t("contactsTasks.teammate")
+private fun RowNames(people: List<PlannerPerson>, note: String?, actions: List<RecordAction>, onSelect: (String, String?) -> Unit) {
+    val teammate = t("contactsTasks.teammate")
+    // Of several names, a line ends between two of them and not inside one.
+    val name = people.singleOrNull()?.let { it.name ?: teammate }
+        ?: people.joinToString(", ") { (it.name ?: teammate).replace(' ', '\u00A0') }
     var isOpen by remember { mutableStateOf(false) }
+    val canOpen = actions.any { it.allowed }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Box {
         Row(
             Modifier.fillMaxWidth()
-                .then(if (actions.isEmpty()) Modifier else Modifier.clickable(role = Role.DropdownList) { isOpen = true })
-                .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                .then(if (isOpen) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier)
+                .then(if (canOpen) Modifier.clickable(role = Role.DropdownList) { isOpen = true } else Modifier)
+                .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = if (people.size > 1) 12.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TaskAvatar(name, memberId = person.id)
+            if (people.size == 1) TaskAvatar(name, memberId = people[0].id) else CrewSign()
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
-                    if (actions.isNotEmpty()) {
-                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default))
-                    }
-                }
+                val style = MaterialTheme.typography.titleSmall
+                TitleWithArrow(
+                    name, Icons.Outlined.KeyboardArrowDown.takeIf { canOpen }, MaterialTheme.colorScheme.onSurface,
+                    style.fontWeight ?: FontWeight.Medium, arrowColor = quiet, style = style, maxLines = Int.MAX_VALUE,
+                )
                 if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = quiet)
             }
         }
-        ActionMenu(isOpen, onDismiss = { isOpen = false }, actions)
+        RecordMenu(isOpen, onDismiss = { isOpen = false }, actions, onSelect)
+    }
+}
+
+/** In the place of a face, for a row that is several people's. */
+@Composable
+private fun CrewSign() {
+    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            Icons.Outlined.Group, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(IconSize.Default),
+        )
     }
 }
 
@@ -768,7 +826,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (Pla
                 )
             }
             if (onBookAll != null) {
-                SecondaryButton(onClick = { if (one != null) onPick(one) else onBookAll() }, compact = true) {
+                SecondaryButton(onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() }, compact = true) {
                     Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll"))
                 }
             }
@@ -828,6 +886,7 @@ private fun BookingCard(
             fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
+        task.placeLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (!isSaidAbove) booking.warning?.let { WarningRow(it) }
     }
 }
@@ -855,12 +914,21 @@ private fun ToBookRow(task: PlannerTask, today: String, onOpen: () -> Unit) {
 /** The day a task is due, with the triangle once that has passed. */
 @Composable
 internal fun DueLine(task: PlannerTask, today: String) {
-    val day = TimestampFormat.weekdayDate(LocalDate.parse(task.due ?: return), false, LocalAppLocale.current)
-    if (task.isOverdue(today)) {
+    val isLate = task.isOverdue(today)
+    val date = if (isLate) task.due else task.last_day ?: task.due
+    val day = TimestampFormat.weekdayDate(LocalDate.parse(date ?: return), false, LocalAppLocale.current)
+    if (isLate) {
         WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), warningInk())
     } else {
         Text(
-            t("contactsTasks.planDue", "day" to day),
+            t(
+                when {
+                    task.last_day == null -> "contactsTasks.planDue"
+                    task.last_day < today -> "contactsTasks.planLastVisit"
+                    else -> "contactsTasks.planBookedUntil"
+                },
+                "day" to day,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

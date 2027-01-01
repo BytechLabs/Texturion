@@ -239,7 +239,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
     // what lets a phone offer the code from the message it just received.
     for (const rel of [
       "components/auth/code-input.tsx",
-      "components/settings/password-row.tsx",
+      "components/ownership/handover-confirm-dialog.tsx",
       "components/settings/two-factor-row.tsx",
     ]) {
       expect(code(rel), rel).toContain("one-time-code");
@@ -280,7 +280,7 @@ describe("#238 WCAG 2.2 criteria beyond the named three", () => {
     expect(layout.indexOf("{children}")).toBeLessThan(layout.indexOf("<AuthHelp />"));
 
     const help = code("components/auth/auth-help.tsx");
-    expect(help).toContain('href="/contact"');
+    expect(help).toContain('href={siteFromApp("/contact", t.locale)}');
     expect(help).toContain("onboarding.authHelpLink");
   });
 

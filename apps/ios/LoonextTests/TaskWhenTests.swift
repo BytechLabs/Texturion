@@ -4,7 +4,7 @@ import XCTest
 /// The rules of the web's `task-when.test.ts`, on the same dates.
 final class TaskWhenTests: XCTestCase {
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
-    private let now = TaskWhenTests.at(23, 10)
+    private let clock = TaskClock(now: TaskWhenTests.at(23, 10), in: .current)
 
     private static func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
         Calendar(identifier: .gregorian).date(
@@ -40,31 +40,61 @@ final class TaskWhenTests: XCTestCase {
 
     func testABookingToComeWinsThenTheDueDateThenAVisitThatHasPassed() {
         XCTAssertEqual(
-            taskWhen(task("a", on: "2026-12-30", booked: at(24, 9)), now: now),
+            taskWhen(task("a", on: "2026-12-30", booked: at(24, 9)), clock: clock),
             TaskWhen(day: "2026-12-24", at: at(24, 9), booked: true)
         )
         XCTAssertEqual(
-            taskWhen(task("a", on: "2026-12-30", booked: at(21, 9)), now: now),
+            taskWhen(task("a", on: "2026-12-30", booked: at(21, 9)), clock: clock),
             TaskWhen(day: "2026-12-30", at: nil, booked: false)
         )
         XCTAssertEqual(
-            taskWhen(task("a", booked: at(21, 9)), now: now),
+            taskWhen(task("a", booked: at(21, 9)), clock: clock),
             TaskWhen(day: "2026-12-21", at: at(21, 9), booked: true)
         )
-        XCTAssertNil(taskWhen(task("a"), now: now))
+        XCTAssertNil(taskWhen(task("a"), clock: clock))
     }
 
     func testTheMenuMovesLateWorkToTodayAndAddsNoTime() {
         let late = task("a", on: "2026-12-18")
-        XCTAssertEqual(dueFields(.today, for: late, now: now), ["due_on": "2026-12-23"])
-        XCTAssertEqual(dueFields(.remove, for: late, now: now), ["due_at": .null])
+        XCTAssertEqual(dueFields(.today, for: late, clock: clock), ["due_on": "2026-12-23"])
+        XCTAssertEqual(dueFields(.remove, for: late, clock: clock), ["due_at": .null])
+    }
+
+    func testAFinishedTaskSaysTheDayItWasDoneAndNotWhenItWasDue() {
+        func words(_ doneAt: Date, underHeading: Bool = false, locale: String = MessageLocale.en) -> String? {
+            var done = task("a", on: "2026-12-30", booked: at(21, 9))
+            done.done = true
+            done.done_at = encodeDueAt(doneAt)
+            return DatedTask(done, clock: clock).whenWords(clock: clock, underHeading: underHeading, locale: locale)
+        }
+        XCTAssertEqual(words(at(18, 14)), "Done Dec 18")
+        XCTAssertEqual(words(at(23, 9)), "Done today")
+        XCTAssertEqual(words(at(23, 9), underHeading: true), "Today")
+        XCTAssertEqual(words(at(18, 14), underHeading: true), "Dec 18")
+        XCTAssertEqual(words(at(23, 9), locale: MessageLocale.frCA), "Terminée : aujourd'hui")
+
+        var older = task("a", on: "2026-12-30")
+        older.done = true
+        XCTAssertNil(DatedTask(older, clock: clock).whenWords(clock: clock, locale: MessageLocale.en))
+    }
+
+    func testATickKeepsEverythingElseAboutTheTask() {
+        let ticked = task("a", on: "2026-12-30", booked: at(24, 9)).ticked(true)
+        XCTAssertEqual(ticked.status, "done")
+        XCTAssertNotNil(parseWireTimestamp(ticked.done_at))
+        XCTAssertEqual(ticked.due_on, "2026-12-30")
+        XCTAssertEqual(ticked.scheduled_at, encodeDueAt(at(24, 9)))
+        let opened = ticked.ticked(false)
+        XCTAssertFalse(opened.done)
+        XCTAssertEqual(opened.status, "open")
+        XCTAssertNil(opened.done_at)
     }
 
     func testAVisitIsAheadUntilItsDayIsOver() {
-        XCTAssertTrue(hasVisitAhead(task("a", booked: at(24, 9)), now: now))
-        XCTAssertTrue(hasVisitAhead(task("a", booked: at(23, 8)), now: now))
-        XCTAssertFalse(hasVisitAhead(task("a", booked: at(22, 9)), now: now))
-        XCTAssertFalse(hasVisitAhead(task("a", on: "2026-12-30"), now: now))
+        XCTAssertTrue(hasVisitAhead(task("a", booked: at(24, 9)), clock: clock))
+        XCTAssertTrue(hasVisitAhead(task("a", booked: at(23, 8)), clock: clock))
+        XCTAssertFalse(hasVisitAhead(task("a", booked: at(22, 9)), clock: clock))
+        XCTAssertFalse(hasVisitAhead(task("a", on: "2026-12-30"), clock: clock))
     }
 
     // MARK: groupTasks
@@ -81,7 +111,7 @@ final class TaskWhenTests: XCTestCase {
             task("this morning", due: at(23, 8)),
             task("tonight", due: at(23, 18)),
             task("last week", on: "2026-12-15"),
-        ], now: now)
+        ], clock: clock)
         XCTAssertEqual(groups.map(\.group), TaskDayGroup.allCases)
         XCTAssertEqual(groups.map { $0.rows.map(\.id) }, [
             ["last week", "this morning"],
@@ -95,20 +125,20 @@ final class TaskWhenTests: XCTestCase {
     }
 
     func testABookingEarlierTodayIsNotLate() {
-        let groups = groupTasks([task("visit", booked: at(23, 8))], now: now)
+        let groups = groupTasks([task("visit", booked: at(23, 8))], clock: clock)
         XCTAssertEqual(groups.map(\.group), [.today])
     }
 
     func testTasksForTheSameMomentKeepTheirOrder() {
-        let groups = groupTasks([task("b", on: "2026-12-24"), task("a", on: "2026-12-24")], now: now)
+        let groups = groupTasks([task("b", on: "2026-12-24"), task("a", on: "2026-12-24")], clock: clock)
         XCTAssertEqual(groups.first?.rows.map(\.id), ["b", "a"])
     }
 
     // MARK: formatWhen
 
     private func said(_ task: TaskItem, underHeading: Bool = false, locale: String = MessageLocale.en) -> String? {
-        taskWhen(task, now: now).map {
-            formatWhen($0, now: now, underHeading: underHeading, locale: locale)
+        taskWhen(task, clock: clock).map {
+            formatWhen($0, clock: clock, underHeading: underHeading, locale: locale)
         }
     }
 
@@ -124,7 +154,7 @@ final class TaskWhenTests: XCTestCase {
 
     func testARowSaysWhenATaskIsDueAndAVisitOnlyItsTime() {
         func words(_ task: TaskItem, underHeading: Bool = false, locale: String? = MessageLocale.en) -> String? {
-            DatedTask(task, now: now).whenWords(now: now, underHeading: underHeading, locale: locale)
+            DatedTask(task, clock: clock).whenWords(clock: clock, underHeading: underHeading, locale: locale)
         }
         XCTAssertEqual(words(task("a", due: at(25, 15))), "Due Fri 3 PM")
         XCTAssertEqual(words(task("a", booked: at(24, 9))), "tomorrow 9 AM")
@@ -134,14 +164,37 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9 h")
     }
 
+    func testAtACustomerAVisitSaysThatItIsBooked() {
+        func words(_ task: TaskItem) -> String? {
+            DatedTask(task, clock: clock).namedWhenWords(clock: clock, locale: MessageLocale.en)
+        }
+        XCTAssertEqual(words(task("a", booked: at(24, 9))), "Booked tomorrow 9 AM")
+        XCTAssertEqual(words(task("a", booked: at(21, 9))), "Was booked Dec 21, 9 AM")
+        XCTAssertEqual(words(task("a", due: at(25, 15))), "Due Fri 3 PM")
+        XCTAssertNil(words(task("a")))
+    }
+
     func testOnlyADueDateThatHasPassedIsLate() {
-        XCTAssertTrue(DatedTask(task("a", on: "2026-12-20"), now: now).isLate)
-        XCTAssertFalse(DatedTask(task("a", booked: at(21, 9)), now: now).isLate)
-        XCTAssertFalse(DatedTask(task("a"), now: now).isLate)
+        XCTAssertTrue(DatedTask(task("a", on: "2026-12-20"), clock: clock).isLate)
+        XCTAssertFalse(DatedTask(task("a", booked: at(21, 9)), clock: clock).isLate)
+        XCTAssertFalse(DatedTask(task("a"), clock: clock).isLate)
     }
 
     func testAnUntimedTaskUnderItsOwnDaySaysNothing() {
         XCTAssertEqual(said(task("a", on: "2026-12-24"), underHeading: true), "")
+    }
+
+    func testAPhoneOnAnotherClockIsToldWhoseTimeItIs() throws {
+        let toronto = try XCTUnwrap(TimeZone(identifier: "America/Toronto"))
+        let clock = TaskClock(now: try XCTUnwrap(parseWireTimestamp("2026-12-23T15:00:00Z")), in: toronto)
+        let visit = try XCTUnwrap(visitWhen("2026-12-25T02:00:00Z", clock: clock))
+        XCTAssertEqual(visit.day, "2026-12-24")
+        let said = { (locale: String, zone: String) in
+            formatWhen(visit, clock: clock, underHeading: false, locale: locale, phone: TimeZone(identifier: zone)!)
+        }
+        XCTAssertEqual(said("en", "America/Vancouver"), "tomorrow 9 PM EST")
+        XCTAssertEqual(said("fr-CA", "America/Vancouver"), "demain 21 h HNE")
+        XCTAssertEqual(said("en", "America/New_York"), "tomorrow 9 PM")
     }
 
     func testFrenchTimesDropTheMinutesOnTheHour() {

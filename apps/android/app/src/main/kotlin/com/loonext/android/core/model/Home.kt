@@ -202,6 +202,8 @@ data class ResponseTimeNumber(
     val phone_number_id: String,
     /** The number a person would recognise, e.g. "+14165551234". */
     val number_e164: String,
+    /** What the crew calls it, when somebody named it. */
+    val label: String? = null,
     val leads: Int = 0,
     val answered: Int = 0,
     val median_seconds: Double? = null,
@@ -213,12 +215,6 @@ data class ResponseTimeBaseline(
     val answered: Int = 0,
     val median_seconds: Double? = null,
 )
-
-@Serializable
-data class ResponseBaselineProgress(val answered: Int, val required: Int)
-
-@Serializable
-data class MissedCallerTotals(val total: Int, val reached: Int, val unreached: Int)
 
 @Serializable
 data class ResponseTimeWindow(val days: Int = 30)
@@ -295,8 +291,6 @@ data class ResponseTimeReport(
     val per_member_enabled: Boolean = false,
     val baseline: ResponseTimeBaseline? = null,
     val baseline_unavailable: String? = null,
-    val baseline_progress: ResponseBaselineProgress? = null,
-    val missed_callers: MissedCallerTotals? = null,
     val improved_by_seconds: Double? = null,
     val split_truncated: Boolean = false,
     val split_row_limit: Int = 0,
@@ -319,6 +313,7 @@ data class ForYouTotals(
 @Serializable
 data class ForYouTextAlert(
     val conversation_id: String,
+    /** text_failed, opt_out_hint, or not_told (not_told_opted_out for somebody who replied STOP): their visit changed, and nobody has sent the text about it (D317). */
     val kind: String,
     val contact: ContactSummary,
 )
@@ -331,6 +326,8 @@ data class ForYou(
      */
     val follow_ups: List<ForYouFollowUp> = emptyList(),
     val text_alerts: List<ForYouTextAlert> = emptyList(),
+    /** Unsent texts for customers who still believe what they were told before. */
+    val not_told: List<TextOffer> = emptyList(),
     val waiting_on_you: List<ForYouWaiting> = emptyList(),
     val my_tasks: List<ForYouTask> = emptyList(),
     val triage: ForYouTriage? = null,

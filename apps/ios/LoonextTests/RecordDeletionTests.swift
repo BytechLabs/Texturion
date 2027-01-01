@@ -103,6 +103,15 @@ final class RecordDeletionTests: XCTestCase {
         XCTAssertEqual(TrashKind.conversation.rawValue, "conversation")
         XCTAssertEqual(TrashKind.call.rawValue, "call")
         XCTAssertEqual(TrashKind.voicemail.rawValue, "voicemail")
+        XCTAssertEqual(TrashKind.task.rawValue, "task")
+    }
+
+    func testARestoredTaskSaysThatItIsBackAndHandsOverTheTextsToAskAbout() throws {
+        let restored = try JSONDecoder().decode(RestoredRecord.self, from: Data(#"""
+        {"kind":"task","id":"t1","offers":[{"id":"s1","conversation_id":"c1","body":"You're booked.","recipient":"Maria"}]}
+        """#.utf8))
+        XCTAssertEqual(restored.notice(locale: "en", fallback: "trash.restored"), "Restored")
+        XCTAssertEqual(restored.offers?.map(\.recipient), ["Maria"])
     }
 
     func testAConflictOnRestoreSaysRestoreTheConversationFirst() {

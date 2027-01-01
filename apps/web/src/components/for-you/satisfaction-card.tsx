@@ -17,17 +17,12 @@
  * congratulates is a metric nobody acts on, and these are the ones where
  * somebody was already woken up.*
  *
- * *Applying: Chunking — four things in the primary view (average, arc, the
- * jobs that needed a call back, a way in). The distribution and the per-person
- * breakdown live behind "Details".*
- *
  * HONESTY IS THE WHOLE DESIGN CONSTRAINT. #313 is explicit that a per-member
  * score can become a management stick and that a thin sample is noise. Both
- * refusals are the SERVER's — `average` arrives null and `by_member` arrives
- * null — so this component's job is to say which kind of nothing it received,
- * never to fill the gap with something more presentable.
+ * refusals are the SERVER's: `average` arrives null and `by_member` arrives null.
+ * Without scores per person there are no rows for them (D284).
  */
-import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -102,7 +97,6 @@ export function SatisfactionCard() {
   const t = useT();
   const [chosenDays, setChosenDays] = useState<ResponseTimeWindow | null>(null);
   const days = chosenDays ?? DEFAULT_WINDOW;
-  const [open, setOpen] = useState(false);
   const report = useSatisfaction(days);
 
   // The same rule as the response-time card: no answers, no card, until
@@ -177,25 +171,20 @@ export function SatisfactionCard() {
               report.data.improved_by,
             );
             if (!sentence) {
-              return (
-                <p className="pt-1 text-[13px] text-app-muted-2">
-                  {report.data.baseline === null
-                    ? t("inbox.satisfactionNoBaseline", { days })
-                    : t("inbox.satisfactionSame", { days })}
-                </p>
+              // With nothing to compare it to, the figure stands alone.
+              return report.data.baseline !== null && (
+                <p className="pt-1 text-[13px] text-app-muted-2">{t("inbox.satisfactionSame", { days })}</p>
               );
             }
-            const Icon = direction === "better" ? TrendingUp : TrendingDown;
             return (
               <p
                 className={cn(
-                  "flex items-center gap-1 pt-1 text-[13px] font-medium",
+                  "pt-1 text-[13px] font-medium",
                   direction === "better"
                     ? "text-app-olive-deep"
                     : "text-app-ink",
                 )}
               >
-                <Icon className="size-3.5" strokeWidth={2} aria-hidden />
                 {sentence}
               </p>
             );
@@ -204,77 +193,7 @@ export function SatisfactionCard() {
           <PoorJobs report={report.data} t={t} />
         </div>
 
-        <div className="border-t border-app-line">
-          <button
-            type="button"
-            onClick={() => setOpen((prior) => !prior)}
-            aria-expanded={open}
-            className="tap-target flex w-full items-center justify-between px-4 py-2.5 text-[13px] text-app-muted-2 transition-colors hover:bg-app-hover"
-          >
-            {open
-              ? t("inbox.responseHideDetails")
-              : t("inbox.responseDetails")}
-          </button>
-
-          {open ? (
-            <div className="border-t border-app-line px-4 py-2">
-              {[5, 4, 3, 2, 1].map((score) => (
-                <Row
-                  key={score}
-                  label={
-                    score === 1
-                      ? t("inbox.satisfactionStarsOne")
-                      : t("inbox.satisfactionStarsMany", { count: score })
-                  }
-                  value={String(report.data.distribution[String(score)] ?? 0)}
-                />
-              ))}
-              <Row
-                label={t("inbox.satisfactionAsked")}
-                value={t("inbox.satisfactionAskedValue", {
-                  count: report.data.asked,
-                  days,
-                })}
-              />
-
-              {/* Per person, and only when the owner asked for it. The copy
-                  says why it is off rather than leaving a blank that reads
-                  as a missing feature. */}
-              {report.data.by_member === null ? (
-                <p className="border-t border-app-line pt-2 text-[13px] text-app-muted-2">
-                  {t(SATISFACTION_COPY.per_member_off)}
-                </p>
-              ) : (
-                <div className="border-t border-app-line pt-1">
-                  {report.data.by_member.map((member) => (
-                    <Row
-                      key={member.user_id}
-                      label={t("inbox.satisfactionByMember", {
-                        name:
-                          member.name ??
-                          t("inbox.satisfactionMemberFallback"),
-                        count: member.answered,
-                      })}
-                      value={
-                        member.average === null
-                          ? t(SATISFACTION_COPY.too_few)
-                          : formatSatisfaction(member.average)
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-
-              {report.data.truncated ? (
-                <p className="pt-1 text-[12px] text-app-muted-2">
-                  {t("inbox.satisfactionTruncated", {
-                    count: report.data.row_limit,
-                  })}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        <Rows report={report.data} t={t} />
       </>
     );
   }
@@ -301,6 +220,37 @@ export function SatisfactionCard() {
     >
       {reportBody}
     </Section>
+  );
+}
+
+function Rows({ report, t }: { report: SatisfactionReport; t: Translate }) {
+  const scores = [5, 4, 3, 2, 1].filter((score) => report.distribution[String(score)]);
+  // One score alone is the figure above.
+  const stars = scores.length > 1 ? scores : [];
+  const members = report.by_member ?? [];
+  if (stars.length === 0 && members.length === 0) return null;
+  return (
+    <div className="border-t border-app-line px-4 py-2">
+      {stars.map((score) => (
+        <Row
+          key={score}
+          label={score === 1 ? t("inbox.satisfactionStarsOne") : t("inbox.satisfactionStarsMany", { count: score })}
+          value={String(report.distribution[String(score)])}
+        />
+      ))}
+      {members.map((member) => (
+        <Row
+          key={member.user_id}
+          label={member.name ?? t("inbox.satisfactionMemberFallback")}
+          value={member.average === null ? t(SATISFACTION_COPY.too_few) : formatSatisfaction(member.average)}
+        />
+      ))}
+      {report.truncated && (
+        <p className="pt-1 text-[12px] text-app-muted-2">
+          {t("inbox.satisfactionTruncated", { count: report.row_limit })}
+        </p>
+      )}
+    </div>
   );
 }
 

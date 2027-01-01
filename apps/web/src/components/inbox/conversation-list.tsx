@@ -162,7 +162,7 @@ export function ConversationList({
    * so 300 threads that were a mix of new/open/waiting each land where they were
    * (docs/UNDO-AUDIT.md §4).
    */
-  const runBulkRequest = (request: BulkConversationsBody) => {
+  const runBulkRequest = (request: BulkConversationsBody, onFailed?: () => void) => {
     const onError = () => toast.error(t("inbox.bulkActionFailed"));
     sendEach(bulk, request, {
       onSuccess: (result) => {
@@ -181,12 +181,15 @@ export function ConversationList({
           },
         });
       },
-      onError,
+      onError: () => {
+        onFailed?.();
+        onError();
+      },
     });
   };
-  const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">) => {
+  const runBulk = (body: Omit<BulkConversationsBody, "ids" | "filter">, onFailed?: () => void) => {
     const ids = selectedIds;
-    runBulkRequest({ ...body, ...(ids ? { ids } : { filter: filters }) });
+    runBulkRequest({ ...body, ...(ids ? { ids } : { filter: filters }) }, onFailed);
   };
   /** #694: a keyboard shortcut acting on one named row. */
   const runBulkOn = (ids: string[], body: Omit<BulkConversationsBody, "ids" | "filter">) =>
@@ -299,8 +302,8 @@ export function ConversationList({
           onClose={() => runBulk({ action: "set_status", target_status: "closed" })}
           onSpam={() => runBulk({ action: "set_spam", target_spam: true })}
           onAssign={(userId) => runBulk({ action: "assign", target_user_id: userId })}
-          onTag={(tagId, action) =>
-            runBulk({ action: action === "add" ? "add_tag" : "remove_tag", target_tag_id: tagId })
+          onTag={(tagId, action, failed) =>
+            runBulk({ action: action === "add" ? "add_tag" : "remove_tag", target_tag_id: tagId }, failed)
           }
           selectedTagIds={
             selection.mode === "ids"

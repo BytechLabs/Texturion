@@ -122,8 +122,9 @@ final class HandoverFunnelRunTests: XCTestCase {
             case "/v1/mfa":
                 return (
                     200,
-                    #"{"enrolled":true,"factors":[{"id":"factor-0"},{"id":"factor-1","#
-                        + #""friendly_name":"Phone","status":"verified"}]}"#
+                    #"{"enrolled":true,"factors":["#
+                        + #"{"id":"key-1","type":"webauthn"},{"id":"factor-0","type":"totp"},"#
+                        + #"{"id":"factor-1","type":"totp","friendly_name":"Phone","status":"verified"}]}"#
                 )
             default:
                 return (404, #"{"error":{"code":"not_found","message":"not in this test"}}"#)
@@ -133,8 +134,15 @@ final class HandoverFunnelRunTests: XCTestCase {
 
     /// The identity provider. Challenge, then verify, and verify hands back a fresh
     /// session whose token is the one our API will accept.
-    private func identityProvider() -> Recorder {
+    private func identityProvider(ceremony: String = "request") -> Recorder {
         Recorder { path, _ in
+            if path.hasSuffix("/key-1/challenge") {
+                return (
+                    200,
+                    #"{"id":"chal-2","webauthn":{"type":"\#(ceremony)","#
+                        + #""credential_options":{"publicKey":{"challenge":"AAEC"}}}}"#
+                )
+            }
             if path.hasSuffix("/challenge") {
                 return (200, #"{"id":"chal-1"}"#)
             }
@@ -391,5 +399,105 @@ final class HandoverFunnelRunTests: XCTestCase {
             ours.requestsCarrying(code).isEmpty,
             "an emailed code must reach our own server, and did not: \(ours.paths)"
         )
+    }
+
+    // MARK: - With a passkey
+
+    func testAPasskeySavesTheFreshSessionAndTheActionGoesThroughWithNoCode() async throws {
+        let ours = ourApi()
+        let gotrue = identityProvider()
+        let scope = makeScope(ours: ours)
+        let attempts = Attempts()
+
+        let factors = try await scope.repo.secondFactors()
+        XCTAssertEqual(factors, SecondFactors(passkey: "key-1", code: "factor-0"))
+
+        var askedWith: [String] = []
+        try await scope.repo.proveWithPasskey(
+            factorId: "key-1",
+            auth: SettingsAuthClient(transport: gotrue),
+            ask: { options in
+                askedWith.append(options)
+                return #"{"id":"AQID"}"#
+            }
+        )
+        XCTAssertEqual(askedWith, [#"{"challenge":"AAEC"}"#])
+        let sent = gotrue.seen.last?.body ?? ""
+        XCTAssertTrue(sent.contains(#""type":"request""#), sent)
+        XCTAssertTrue(sent.contains(#""credential_response":{"id":"AQID"}"#), sent)
+        XCTAssertEqual(scope.graph.sessionStore.current()?.accessToken, "token-2")
+
+        let outcome = await attemptHandover(
+            scope: scope,
+            proof: proof(scope, kind: .reprove, attempts: attempts),
+            code: nil,
+            alreadyOpen: true
+        )
+        guard case .done = outcome else { return XCTFail("got \(outcome)") }
+    }
+
+    func testClosingThePasskeySheetProvesNothing() async throws {
+        let gotrue = identityProvider()
+        let scope = makeScope(ours: ourApi())
+        do {
+            try await scope.repo.proveWithPasskey(
+                factorId: "key-1", auth: SettingsAuthClient(transport: gotrue), ask: { _ in nil }
+            )
+            XCTFail("a closed sheet proves nothing")
+        } catch {}
+        XCTAssertFalse(gotrue.paths.contains { $0.hasSuffix("/verify") })
+        XCTAssertEqual(scope.graph.sessionStore.current()?.accessToken, "token-1")
+    }
+
+    func testARequestToMakeAPasskeyIsNeverAnsweredAtSignIn() async {
+        let scope = makeScope(ours: ourApi())
+        do {
+            try await scope.repo.proveWithPasskey(
+                factorId: "key-1",
+                auth: SettingsAuthClient(transport: identityProvider(ceremony: "create")),
+                ask: { _ in
+                    XCTFail("the phone must not be asked")
+                    return nil
+                }
+            )
+            XCTFail("expected a refusal")
+        } catch {}
+    }
+
+    func testAnEmailedCodeAskedForAfterAPasskeyIsSentToo() async {
+        let ours = ourApi(wantsEmailToo: true)
+        let scope = makeScope(ours: ours)
+        scope.graph.sessionStore.save(
+            Session(
+                accessToken: "token-2",
+                refreshToken: "refresh-2",
+                expiresAt: Date().timeIntervalSince1970 + 3600,
+                userId: "user-1",
+                email: "owner@example.com"
+            )
+        )
+        let outcome = await attemptHandover(
+            scope: scope,
+            proof: proof(scope, kind: .reprove, attempts: Attempts()),
+            code: nil,
+            alreadyOpen: true
+        )
+        guard case .needsCode(.email, refused: false) = outcome else {
+            return XCTFail("got \(outcome)")
+        }
+        XCTAssertEqual(ours.paths.filter { $0 == "/v1/company/ownership/confirm-code" }.count, 1)
+    }
+
+    func testAPasskeyTheServerStillIsNotHappyWithSaysSo() async {
+        let scope = makeScope(ours: ourApi())
+        let outcome = await attemptHandover(
+            scope: scope,
+            proof: proof(scope, kind: .reprove, attempts: Attempts()),
+            code: nil,
+            alreadyOpen: true
+        )
+        guard case .needsCode(.reprove, refused: true) = outcome else {
+            return XCTFail("got \(outcome)")
+        }
     }
 }

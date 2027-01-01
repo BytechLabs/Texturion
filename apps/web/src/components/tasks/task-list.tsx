@@ -18,10 +18,13 @@ import { useHasTeammates } from "@/lib/api/team";
 import type { Task } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
+import { AssigneeStack } from "./assignee-field";
 import { useTaskRowActions } from "./task-actions";
 import { TaskCalendarHold, TaskChecklistProgress, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
 import { taskAssigneeIds } from "./task-assignees";
 import { TaskBulkBar } from "./task-bulk-bar";
+import { useTaskClock } from "./task-clock";
+import type { TaskClock } from "./task-clock";
 import { EmptyTasks } from "./task-empty";
 import { taskCallerName } from "./task-format";
 import { InlineAssignee, InlineWhen } from "./task-inline-edit";
@@ -29,8 +32,9 @@ import { LabelChips, PriorityMark, RepeatMark } from "./task-planning-ui";
 import { MAX_ROUTE_STOPS, routeHref, routeStops } from "./task-route";
 import { isNarrowed, toTaskFilters } from "./task-view-url";
 import type { TaskPageState } from "./task-view-url";
-import { groupTasks, TASK_GROUP_LABELS } from "./task-when";
+import { doneWhen, formatWhen, groupTasks, TASK_GROUP_LABELS, upperFirst } from "./task-when";
 import type { GroupedTasks } from "./task-when";
+import { useCrewNames } from "./use-crew-names";
 import { useTaskDrawer } from "./use-task-drawer";
 
 /** How long the pointer rests on a row before its detail is fetched ahead. */
@@ -61,6 +65,7 @@ export function TaskList({
   onPickingChange?: (picking: boolean) => void;
 }) {
   const t = useT();
+  const clock = useTaskClock();
   const filters = toTaskFilters(state);
   const open = useAllTasks({ ...filters, status: "open" });
   const showPeople = useHasTeammates();
@@ -77,7 +82,6 @@ export function TaskList({
   }
 
   const tasks = flattenPages(open.data);
-  const now = new Date();
   const row: RowContext = { showPeople, onToggleSelected };
   const busy = open.isPlaceholderData;
   /** Directions only make sense for one person's day. */
@@ -92,17 +96,17 @@ export function TaskList({
       {tasks.length === 0 && (
         <EmptyTasks onShowAll={isNarrowed(state) ? () => onChange({ done: state.done }) : undefined} />
       )}
-      {groupTasks(tasks, now).map((group) => (
+      {groupTasks(tasks, clock).map((group) => (
         <TaskSection
           key={group.group}
           group={group}
-          now={now}
+          clock={clock}
           selection={selection}
           route={onePerson && (group.group === "today" || group.group === "tomorrow")}
           row={row}
         />
       ))}
-      {state.done && <DoneTasks filters={filters} now={now} selection={selection} row={row} />}
+      {state.done && <DoneTasks filters={filters} clock={clock} selection={selection} row={row} />}
       <Button
         variant="ghost"
         size="sm"
@@ -118,13 +122,13 @@ export function TaskList({
 
 function TaskSection({
   group: { group, rows },
-  now,
+  clock,
   selection,
   route,
   row,
 }: {
   group: GroupedTasks;
-  now: Date;
+  clock: TaskClock;
   selection: Selection;
   route: boolean;
   row: RowContext;
@@ -154,7 +158,7 @@ function TaskSection({
           <TaskRow
             key={task.id}
             task={task}
-            now={now.getTime()}
+            clock={clock}
             underHeading={group === "overdue" || group === "today" || group === "tomorrow"}
             selected={selection && selection.has(task.id)}
             {...row}
@@ -172,12 +176,12 @@ function TaskSection({
 
 function DoneTasks({
   filters,
-  now,
+  clock,
   selection,
   row,
 }: {
   filters: TaskListFilters;
-  now: Date;
+  clock: TaskClock;
   selection: Selection;
   row: RowContext;
 }) {
@@ -202,7 +206,7 @@ function DoneTasks({
           <TaskRow
             key={task.id}
             task={task}
-            now={now.getTime()}
+            clock={clock}
             underHeading={false}
             selected={selection && selection.has(task.id)}
             {...row}
@@ -228,7 +232,7 @@ const TaskRow = memo(TaskRowView);
 
 function TaskRowView({
   task,
-  now,
+  clock,
   underHeading,
   selected,
   showPeople,
@@ -236,7 +240,7 @@ function TaskRowView({
 }: {
   task: Task;
   /** A number, so a row only redraws when the list does. */
-  now: number;
+  clock: TaskClock;
   underHeading: boolean;
   /** Null outside of selecting. */
   selected: boolean | null;
@@ -249,6 +253,7 @@ function TaskRowView({
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const customer = task.contact?.name ?? taskCallerName(task, t);
   const place = [customer, task.addr_street].filter(Boolean).join(", ");
+  const finished = doneWhen(task, clock);
 
   return (
     <RecordContextMenu actions={actions}>
@@ -287,12 +292,13 @@ function TaskRowView({
         </button>
         {/* Under the title on a phone. On a wider screen the date has its own column. */}
         <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2.5 text-[13px] text-app-muted md:contents">
-          {!task.done && (
-            <div inert={selecting} className="z-10 -ml-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:ml-0">
-              <InlineWhen task={task} now={new Date(now)} underHeading={underHeading} />
-            </div>
-          )}
-          <div className="contents md:col-start-2 md:row-start-2 md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-2.5 md:gap-y-1">
+          <div inert={selecting} className="z-10 -ml-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:ml-0">
+            {task.done
+              ? finished && <span className="px-1.5 text-[13px] tabular-nums">{upperFirst(formatWhen({ ...finished, at: null }, clock, t))}</span>
+              : <InlineWhen task={task} clock={clock} underHeading={underHeading} />}
+          </div>
+          {/* One box, so a sign that doesn't fit takes the name along instead of standing alone. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 empty:hidden md:col-start-2 md:row-start-2 md:gap-y-1">
             {place && <span className="truncate">{place}</span>}
             <TaskChecklistProgress task={task} />
             <PriorityMark priority={task.priority} />
@@ -311,11 +317,25 @@ function TaskRowView({
               selecting && taskAssigneeIds(task).length === 0 && "invisible",
             )}
           >
-            <InlineAssignee task={task} />
+            {task.done ? <Finisher task={task} /> : <InlineAssignee task={task} />}
           </div>
         )}
         {dialogs}
       </li>
     </RecordContextMenu>
+  );
+}
+
+/** Beside the day it was finished stands who did, and no longer who it was given to. */
+function Finisher({ task }: { task: Task }) {
+  const t = useT();
+  const names = useCrewNames();
+  if (!task.done_by_user_id) return null;
+  const ids = [task.done_by_user_id];
+  const [name] = names(ids);
+  return (
+    <span className="px-1.5" title={name}>
+      <AssigneeStack names={[name]} memberIds={ids} label={t("tasks.doneBy", { name })} />
+    </span>
   );
 }

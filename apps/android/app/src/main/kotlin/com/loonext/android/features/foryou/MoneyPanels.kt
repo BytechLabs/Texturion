@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -19,7 +20,10 @@ import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuoteStatus
+import com.loonext.android.features.quotes.WhichPriceDialog
+import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
@@ -39,124 +43,142 @@ internal fun MoneyOwedPanel(
     onOpenConversation: (String) -> Unit,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val rows = if (showsAll) owed.data else owed.data.firstMenuRows()
+    val all = owed.data.sortedBy { it.failed_text == null }
+    val rows = if (showsAll) all else all.firstMenuRows()
     val locale = LocalAppLocale.current
-    val late = owed.data.count(::isLate)
+    val late = all.count(::isLate)
     PanelSection(
         t("payments.owedTitle"),
         figure = owed.totals.joinToString(" + ") {
             formatMoney(it.amount_cents.toInt(), billingCurrencyOrNull(it.currency) ?: BillingCurrency.USD, locale = locale)
         },
         alert = if (late > 0) t("inbox.forYouLate", "count" to late.toString()) else null,
+        failure = lostWords(all.count { it.failed_text != null }),
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) RowDivider()
             MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
         }
-        if (owed.data.size > rows.size) ShowAllRow(owed.data.size) { showsAll = true }
+        if (all.size > rows.size) ShowAllRow(all.size) { showsAll = true }
     }
 }
 
 @Composable
 private fun MoneyOwedRow(row: PaymentRequest, changer: PaymentChanger?, onOpen: () -> Unit) {
-    val sending = changer?.remindingId == row.id
+    val sending = changer?.textingId == row.id
     val reminded = row.reminded_at != null && !row.can("remind")
     val since = parseServerTime(row.created_at)?.let { Duration.between(it, Instant.now()).toDays().coerceAtLeast(1) } ?: 1
-    // They never got the request, so a reminder of it says nothing. Sending it again is in the conversation.
-    val failed = !sending && row.failed_text != null
-    val overdue = !sending && !failed && isLate(row)
+    // They never got the request, so a reminder of it says nothing. It is sent again instead.
+    val failed = row.failed_text.takeUnless { sending }
+    val overdue = !sending && failed == null && isLate(row)
     MenuRow(
         title = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: row.description,
         detail = row.description.takeIf { row.contact != null },
         amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
         note = when {
             sending -> t("quotes.sending")
-            failed -> t("inbox.rowNotDelivered")
-            reminded -> t("quotes.reminded")
+            failed != null -> t(failed.note)
+            reminded -> t(if (overdue) "payments.lateReminded" else "quotes.reminded")
             overdue -> t(if (since == 1L) "payments.forDay" else "payments.forDays", "days" to since.toString())
             else -> null
         },
         noteColor = when {
-            failed -> missedInk()
+            failed != null -> missedInk()
             overdue -> warningInk()
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         sign = when {
-            failed -> Icons.Outlined.ErrorOutline
+            failed != null -> Icons.Outlined.ErrorOutline
             reminded && !sending -> Icons.AutoMirrored.Outlined.Send
             else -> null
         },
         busy = changer?.busyId == row.id,
         onOpen = onOpen,
         actions = buildList {
+            if (changer?.canSendAgain(row) == true) add(LineAction(t("thread.sendAgain")) { changer.sendAgain(row) })
             if (changer != null && row.can("remind") && row.failed_text == null) add(LineAction(t("quotes.remind")) { changer.remind(row) })
             if (changer != null && row.can("mark_paid")) addAll(paidWays { changer.markPaid(row, it) })
         },
     )
 }
 
+/** What never arrived is said on the closed line too, and stands first once it is open. */
+@Composable
+private fun lostWords(count: Int): String? = if (count > 0) t("inbox.forYouLost", "count" to count.toString()) else null
+
 /** Quotes nobody has answered yet, oldest first: one sent this morning needs nothing (#287). */
 @Composable
 internal fun OutstandingQuotesPanel(
     quotes: List<Quote>,
-    /** The quote whose reminder is on its way out. */
-    reminding: String?,
-    onRemind: (Quote) -> Unit,
+    chaser: QuoteChaser?,
     onOpenConversation: (String) -> Unit,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
-    val waiting = quotes.sortedWith(compareBy(nullsLast()) { it.sent_at })
+    val waiting = quotes.sortedWith(compareBy<Quote> { it.failed_text == null }.thenBy(nullsLast()) { it.sent_at })
     val rows = if (showsAll) waiting else waiting.firstMenuRows()
-    PanelSection(t("quotes.outstandingTitle"), figure = waiting.size.toString()) {
+    PanelSection(
+        t("quotes.outstandingTitle"),
+        figure = waiting.size.toString(),
+        failure = lostWords(waiting.count { it.failed_text != null }),
+    ) {
         rows.forEachIndexed { index, quote ->
             if (index > 0) RowDivider()
-            OutstandingQuoteRow(
-                quote = quote,
-                sending = reminding == quote.id,
-                onOpen = { onOpenConversation(quote.conversation_id) },
-                onRemind = { onRemind(quote) },
-            )
+            OutstandingQuoteRow(quote, chaser, onOpen = { onOpenConversation(quote.conversation_id) })
         }
         if (waiting.size > rows.size) ShowAllRow(waiting.size) { showsAll = true }
     }
 }
 
-/** One unanswered quote. "Send a reminder" texts the customer (D223). */
 @Composable
-internal fun OutstandingQuoteRow(
-    quote: Quote,
-    sending: Boolean,
-    onOpen: () -> Unit,
-    onRemind: () -> Unit,
-) {
-    val failed = !sending && quote.failed_text != null
+private fun OutstandingQuoteRow(quote: Quote, chaser: QuoteChaser?, onOpen: () -> Unit) {
+    val sending = chaser?.textingId == quote.id
+    val failed = quote.failed_text.takeUnless { sending }
     val canRemind = quote.failed_text == null && quote.allowed_actions?.contains("remind") == true
     val reminded = quote.reminded_at != null && !canRemind
     val opened = quote.shownStatus(System.currentTimeMillis()) == QuoteStatus.VIEWED
+    val name = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) }
+    var isChoosing by remember { mutableStateOf(false) }
+    if (isChoosing && chaser != null) {
+        WhichPriceDialog(
+            quote,
+            onPick = { option ->
+                isChoosing = false
+                chaser.saidYes(quote, name, option)
+            },
+            onDismiss = { isChoosing = false },
+        )
+    }
     MenuRow(
-        title = quote.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: quote.description,
-        detail = quote.description.takeIf { quote.contact != null },
-        amount = formatMoney(quote.amount_cents, quote.money, locale = LocalAppLocale.current),
+        title = name ?: quote.description,
+        detail = quote.description.takeIf { name != null },
+        amount = quote.price(LocalAppLocale.current),
         // What decides whether to chase, never the deadline.
         note = t(
             when {
                 sending -> "quotes.sending"
-                failed -> "inbox.rowNotDelivered"
+                failed != null -> failed.note
                 reminded -> "quotes.reminded"
                 opened -> "quotes.opened"
                 else -> "quotes.statusSent"
             },
         ),
-        noteColor = if (failed) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+        noteColor = if (failed != null) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
         sign = when {
             sending -> null
-            failed -> Icons.Outlined.ErrorOutline
+            failed != null -> Icons.Outlined.ErrorOutline
             reminded -> Icons.AutoMirrored.Outlined.Send
             opened -> Icons.Outlined.Visibility
             else -> null
         },
-        busy = sending,
+        busy = chaser?.busyId == quote.id,
         onOpen = onOpen,
-        actions = if (canRemind) listOf(LineAction(t("quotes.remind"), onSelect = onRemind)) else emptyList(),
+        actions = buildList {
+            if (chaser == null) return@buildList
+            if (chaser.canSendAgain(quote)) add(LineAction(t("thread.sendAgain")) { chaser.sendAgain(quote) })
+            if (canRemind) add(LineAction(t("quotes.remind")) { chaser.remind(quote) })
+            if (quote.allowed_actions?.contains("accept") == true) {
+                add(LineAction(t("quotes.markAccepted")) { if (quote.options == null) chaser.saidYes(quote, name) else isChoosing = true })
+            }
+        },
     )
 }

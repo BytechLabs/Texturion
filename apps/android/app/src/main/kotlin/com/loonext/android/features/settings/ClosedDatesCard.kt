@@ -24,11 +24,11 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.HoursException
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
@@ -279,4 +279,4 @@ private fun closureDay(date: LocalDate, today: LocalDate, locale: String?): Stri
     TimestampFormat.weekdayDate(date, includeYear = date.year != today.year, locale = locale)
 
 private fun todayIn(timezone: String): LocalDate =
-    runCatching { LocalDate.now(ZoneId.of(timezone)) }.getOrElse { LocalDate.now() }
+    LocalDate.now(workspaceZone(timezone))

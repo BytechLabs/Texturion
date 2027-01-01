@@ -94,6 +94,11 @@ const CODE_PURPOSES: Record<string, [string, string]> = {
   release_number: ["release a number", "libérer un numéro"],
   delete_records: ["delete records", "supprimer des éléments"],
   make_admin: ["make somebody an admin", "nommer un administrateur"],
+  change_second_step: ["change how they sign in", "modifier leur connexion"],
+  name_backup: ["change the backup owner", "changer le propriétaire de relève"],
+  export_data: ["export data", "exporter des données"],
+  open_payments: ["open payment details", "ouvrir les informations de paiement"],
+  connect_app: ["connect an app", "connecter une application"],
   relax_mfa: ["stop requiring two-factor", "ne plus exiger la double authentification"],
 };
 const OTHER_PURPOSE: [string, string] = ["confirm a change", "confirmer un changement"];
@@ -539,14 +544,14 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     ),
     fr: byStatus(
       {
-        sent: ({ name }) => `le devis pour ${name} a été envoyé`,
-        viewed: ({ name }) => `${name} a ouvert le devis`,
-        accepted: ({ name }) => `${name} a dit oui au devis`,
-        declined: ({ name }) => `${name} a dit non au devis`,
-        withdrawn: ({ name }) => `le devis pour ${name} a été retiré`,
-        expired: ({ name }) => `le devis pour ${name} a expiré`,
+        sent: ({ name }) => `la soumission pour ${name} a été envoyée`,
+        viewed: ({ name }) => `${name} a ouvert la soumission`,
+        accepted: ({ name }) => `${name} a dit oui à la soumission`,
+        declined: ({ name }) => `${name} a dit non à la soumission`,
+        withdrawn: ({ name }) => `la soumission pour ${name} a été retirée`,
+        expired: ({ name }) => `la soumission pour ${name} a expiré`,
       },
-      ({ name }) => `le devis pour ${name} a été modifié`,
+      ({ name }) => `la soumission pour ${name} a été modifiée`,
     ),
   },
   "attachment.quarantined": {
@@ -1094,6 +1099,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who }) => `${who} reopened the workspace`,
     fr: ({ who }) => `${who} a rouvert l'espace de travail`,
   },
+  "workspace.changes_stopped": {
+    kind: "team",
+    en: ({ who }) => `${who} said a change wasn't theirs, so deleting, exporting and team changes stopped for 72 hours`,
+    fr: ({ who }) => `${who} a signalé un changement qui n'était pas le sien, et les suppressions, les exportations et les changements d'équipe sont bloqués pendant 72 heures`,
+  },
   "aup.rate_limited": {
     kind: "billing",
     en: () => `${COMPANY_NAME} limited how fast this workspace can text`,
@@ -1125,12 +1135,12 @@ export function auditSentence(row: AuditSentenceRow, reader: AuditReader): strin
   const name = subjectName(row, before, after);
   const noun = pick(NOUNS[row.target_type] ?? CUSTOMER_NOUN, locale);
   const system = row.actor_user_id === null ? COMPANY_NAME : null;
+  const title = name === null ? noun : quoted(name, locale);
+  const recordName = row.target_type === "task" ? title : record(row.target_type, name ?? noun, locale);
   const subject: Subject = {
     who: text(row.actor_name) ?? system ?? (locale === "en" ? "Someone" : "Quelqu'un"),
-    name: row.action.startsWith("record.")
-      ? record(row.target_type, name ?? noun, locale)
-      : name ?? noun,
-    title: name === null ? noun : quoted(name, locale),
+    name: row.action.startsWith("record.") ? recordName : name ?? noun,
+    title,
     before,
     after,
     reader,

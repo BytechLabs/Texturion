@@ -2,6 +2,7 @@ import {
   ASSIGNABLE_ROLES,
   billingCurrencyOf,
   companySettingDefault,
+  formatPhone,
   isValidBusinessHours,
   isValidHoursExceptions,
   NANP_AREA_CODES,
@@ -43,10 +44,12 @@ import { loadNumberHealth } from "../messaging/number-health-read";
 import { NUMBER_PROVISION_CHURN_CAP, PLAN_LIMITS } from '../billing/plans';
 import type { PlanId } from '../billing/plans';
 import { getStripe } from "../billing/stripe";
+import { tellLeaders } from "../auth/not-me";
 import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
+import { afterResponse, finishAnyway } from "../http/after-response";
 import { ApiError, errorResponse } from "../http/errors";
 import {
   parseJsonBody,
@@ -690,7 +693,7 @@ const releaseBodySchema = z.object({
   confirmation_code: z.string().trim().min(1).max(16).optional(),
 });
 
-numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
+numbersRoutes.delete("/:id", requireCapability("workspace.own"), finishAnyway(async (c) => {
   const env = getEnv(c.env);
   const db = getDb(env);
   const id = pathUuid(c, "id");
@@ -725,6 +728,22 @@ numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
 
   const released = await releaseNumberRow(env, row);
 
+  // A landline that never worked has no line to lose.
+  if (row.number_e164) {
+    afterResponse(
+      c,
+      tellLeaders(env, {
+        companyId,
+        actorId: c.get("userId"),
+        change: {
+          event: "number_released",
+          number: formatPhone(row.number_e164),
+          isLandline: row.source === "hosted",
+        },
+      }),
+    );
+  }
+
   // #105: releasing a PAID extra stops its billing right away — converge the
   // Stripe quantity down to the formula (credit rides the next invoice).
   // Best-effort: a failure here never blocks the release (the number is gone
@@ -754,7 +773,7 @@ numbersRoutes.delete("/:id", requireCapability("workspace.own"), async (c) => {
   }
 
   return c.json(sanitizeNumber(released as NumberRowFull, c.get("role")));
-});
+}));
 
 /**
  * #106: who can use a number, in the settings model's three shapes. `everyone`

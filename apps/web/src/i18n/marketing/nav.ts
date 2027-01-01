@@ -31,12 +31,12 @@ export const navEn = {
 
   sharedInbox: "Shared inbox",
   sharedInboxDesc: "Every text in one inbox the whole crew can see.",
-  calls: "Calls and voicemail",
-  callsDesc: "Calls ring the whole crew. Missed ones get written down.",
+  calls: "Team calling",
+  callsDesc: "Pick up or transfer a call from any phone.",
   businessNumber: "Your business number",
   businessNumberDesc: "A local number that belongs to the business, not a phone.",
-  assistant: "Lou, your assistant",
-  assistantDesc: "Drafts replies and writes voicemails down. Never sends.",
+  assistant: "Lou, your AI agent",
+  assistantDesc: "Catch up on customer requests and turn them into jobs.",
   tasks: "Tasks",
   tasksDesc: "A text or a call becomes a job with an owner and a date.",
   reminders: "Appointment reminders",
@@ -73,11 +73,12 @@ export const navEn = {
 
   ctaPrimary: "Get your number",
   ctaSecondary: "See pricing",
-  countryLabel: "Where you run your business",
+  countryLabel: "Where are your customers?",
   countryUS: "United States",
   countryUSShort: "US",
   countryCanada: "Canada",
-  mobileDescription: "Loonext navigation: product, pricing, who it's for, and comparisons.",
+  menuTitle: "Navigation menu",
+  mobileDescription: "Explore the product, pricing, industries and comparisons.",
 
   // The nav's own furniture. The three aria labels are copy: a screen reader
   // reads them aloud, and an English one on a French page is the same defect
@@ -97,17 +98,17 @@ export const navFr: Translated<typeof navEn> = {
 
   sharedInbox: "Boîte de réception partagée",
   sharedInboxDesc: "Tous les textos dans une boîte que toute l'équipe voit.",
-  calls: "Appels et messagerie vocale",
-  callsDesc: "Les appels sonnent chez toute l'équipe. Les manqués sont écrits.",
+  calls: "Appels en équipe",
+  callsDesc: "Prenez ou transférez un appel à partir de votre téléphone.",
   businessNumber: "Votre numéro d'entreprise",
   businessNumberDesc: "Un numéro local qui appartient à l'entreprise, pas à un téléphone.",
-  assistant: "Lou, votre adjoint",
-  assistantDesc: "Rédige des réponses et écrit les messages vocaux. N'envoie jamais.",
+  assistant: "Lou, votre agent IA",
+  assistantDesc: "Résume les échanges et vous aide à créer des tâches.",
   tasks: "Tâches",
   tasksDesc: "Un texto ou un appel devient un travail avec un responsable et une date.",
   reminders: "Rappels de rendez-vous",
   remindersDesc: "Envoyez un texto avant une visite planifiée.",
-  contacts: "Contacts",
+  contacts: "Clients",
   contactsDesc: "Chaque texto, appel et travail d'un client, sur une seule ligne du temps.",
   compliance: "La conformité intégrée",
   complianceDesc: "L'inscription, les désabonnements et le consentement, gérés pour vous.",
@@ -139,18 +140,19 @@ export const navFr: Translated<typeof navEn> = {
 
   ctaPrimary: "Obtenez votre numéro",
   ctaSecondary: "Voir les tarifs",
-  countryLabel: "Où se trouve votre entreprise",
+  countryLabel: "Où sont vos clients?",
   countryUS: "États-Unis",
   countryUSShort: "É.-U.",
   countryCanada: "Canada",
-  mobileDescription: "Navigation Loonext : produit, tarifs, métiers et comparatifs.",
+  menuTitle: "Menu de navigation",
+  mobileDescription: "Découvrez le produit, les tarifs, les métiers et les comparatifs.",
 
   skipToContent: "Passer au contenu",
   ariaPrimary: "Principale",
   homeAria: "Accueil Loonext",
   openMenu: "Ouvrir le menu",
   closeMenu: "Fermer le menu",
-  logIn: "Se connecter",
+  logIn: "Connexion",
 };
 
 const NAV_COPY = {

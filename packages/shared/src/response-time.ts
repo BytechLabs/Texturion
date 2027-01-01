@@ -33,8 +33,22 @@ export interface MissedCallerTotals {
   unreached: number;
 }
 
-/** Rounded, coarse, and honest: the largest unit that still tells the truth. */
-export function formatResponseTime(seconds: number | null | undefined): string {
+type ResponseTimeUnit = "day" | "hour" | "minute" | "second";
+
+const ENGLISH_UNITS: Record<ResponseTimeUnit, string> = { day: "day", hour: "hr", minute: "min", second: "sec" };
+
+function inEnglish(unit: ResponseTimeUnit, count: number): string {
+  return `${count} ${ENGLISH_UNITS[unit]}${unit === "day" && count !== 1 ? "s" : ""}`;
+}
+
+/**
+ * Rounded, coarse, and honest: the largest unit that still tells the truth.
+ * A screen passes `say` for its reader's language.
+ */
+export function formatResponseTime(
+  seconds: number | null | undefined,
+  say: (unit: ResponseTimeUnit, count: number) => string = inEnglish,
+): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) {
     // No median is a real state — a window with no answered lead. The caller
     // decides what to say around it; this refuses to invent a zero.
@@ -45,7 +59,7 @@ export function formatResponseTime(seconds: number | null | undefined): string {
   // Under a minute is the number worth bragging about, so it keeps its
   // precision. "Under a minute" would round away the difference between a
   // fifty-second reply and a five-second one.
-  if (total < 60) return `${total} sec`;
+  if (total < 60) return say("second", total);
 
   // ROUNDING CARRIES. Every unit here is rounded, and a rounded remainder can
   // reach a whole unit of the next size up: 3,599 seconds rounds to 60 minutes
@@ -69,15 +83,14 @@ export function formatResponseTime(seconds: number | null | undefined): string {
     // this for two days", and the crew already knows that is bad. Rounded to
     // whole days so a 25-hour silence does not read as a precise 1 day 1 hr.
     const rounded = hours >= 12 ? days + 1 : days;
-    return rounded === 1 ? "1 day" : `${rounded} days`;
+    return say("day", rounded);
   }
   if (hours > 0) {
     // "3 hr" reads better than "3 hr 0 min", and a stray minute on a three-hour
     // reply is noise nobody acts on.
-    if (minutes === 0) return hours === 1 ? "1 hr" : `${hours} hr`;
-    return `${hours} hr ${minutes} min`;
+    return minutes === 0 ? say("hour", hours) : `${say("hour", hours)} ${say("minute", minutes)}`;
   }
-  return minutes === 1 ? "1 min" : `${minutes} min`;
+  return say("minute", minutes);
 }
 
 /**

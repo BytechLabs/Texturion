@@ -32,12 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.NoteAmber
+import com.loonext.android.features.quotes.OfferedPrice
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.MenuArrow
@@ -64,7 +66,12 @@ class MoneyLine(
     val icon: ImageVector,
     val tone: LineTone = LineTone.PLAIN,
     val title: String,
+    /** Where it stands, on a line of its own so it never reads as part of the work. */
+    val state: String? = null,
+    /** The work. */
     val detail: String,
+    /** What a customer who can still pick is choosing between, above the menu. */
+    val prices: List<OfferedPrice>? = null,
     /** What the line under the name offers when it leads with this one. */
     val main: NextStep? = null,
     /** Everything else, in the menu. */
@@ -73,20 +80,23 @@ class MoneyLine(
     val toBook: String? = null,
 ) {
     /** While a form is open its button is the only one, and what the others did is in the menu of their line. */
-    fun withoutButton() = MoneyLine(id, rank, icon, tone, title, detail, null, main?.actions.orEmpty() + more, toBook)
+    fun withoutButton() = MoneyLine(id, rank, icon, tone, title, state, detail, prices, null, main?.actions.orEmpty() + more, toBook)
 }
 
 /** The payments or the quotes of a conversation. */
 class MoneyPart<T>(
     val rows: List<T>,
     val lines: List<MoneyLine>,
-    val formOpen: Boolean,
+    /** Leaves the form that is open. Null while none is. */
+    val onClose: (() -> Unit)?,
     /** Couldn't be read, and there is nothing older to show. */
     val failed: Boolean,
     val retry: () -> Unit,
     /** What a line opened: a form, or a question. */
     val panel: @Composable () -> Unit,
-)
+) {
+    val formOpen: Boolean get() = onClose != null
+}
 
 /** How many lines show before "more". */
 private const val LINES_SHOWN = 3
@@ -151,11 +161,13 @@ private fun Line(line: MoneyLine, lead: LeadLine?) {
     }
     val look = tone?.colors()
     val title = lead?.title ?: line.title
+    val state = line.state.takeIf { lead == null }
     val detail = lead?.detail ?: line.detail
     val quiet = look?.ink?.copy(alpha = 0.8f) ?: MaterialTheme.colorScheme.onSurfaceVariant
     var menuOpen by remember(line.id) { mutableStateOf(false) }
-    val moreFor = t("payments.moreFor", "what" to "$title, $detail")
-    val pressable = if (more.isEmpty()) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = moreFor) { menuOpen = true }
+    val moreFor = t("payments.moreFor", "what" to listOfNotNull(title, state, detail).joinToString(", "))
+    val opens = more.isNotEmpty() || line.prices != null
+    val pressable = if (!opens) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = moreFor) { menuOpen = true }
     Row(
         Modifier
             .fillMaxWidth()
@@ -185,22 +197,34 @@ private fun Line(line: MoneyLine, lead: LeadLine?) {
             Column(Modifier.weight(1f).widthIn(min = WORDS_MIN)) {
                 TitleWithArrow(
                     title,
-                    Icons.Outlined.KeyboardArrowDown.takeIf { more.isNotEmpty() },
+                    Icons.Outlined.KeyboardArrowDown.takeIf { opens },
                     look?.ink ?: MaterialTheme.colorScheme.onSurface,
                     FontWeight.Medium,
                     arrowColor = quiet,
                 )
+                state?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
                 Text(
                     detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = quiet,
-                    maxLines = 2,
+                    maxLines = if (state == null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             step?.let { NextStepButton(it, tone ?: LeadTone.PLAIN) }
         }
-        ActionMenu(menuOpen, { menuOpen = false }, more)
+        ActionMenu(menuOpen, { menuOpen = false }, more, facts = line.prices?.let { prices -> { prices.forEach { PriceLine(it) } } })
+    }
+}
+
+@Composable
+private fun PriceLine(price: OfferedPrice) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Text(price.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(price.amount, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 

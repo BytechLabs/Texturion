@@ -1,19 +1,39 @@
 "use client";
 
-import { KeyRound, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CodeInput } from "@/components/auth/code-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoadError } from "@/components/ui/load-error";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/translate";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { wayTo } from "@/lib/auth/second-step-ways";
+import type { SecondStepWay } from "@/lib/auth/second-step-ways";
+import { NoAuthenticatorError, proveFactor } from "@/lib/supabase/prove-factor";
+import { askForPasskey, secondFactors } from "@/lib/supabase/second-factor";
+import type { SecondFactors } from "@/lib/supabase/second-factor";
 
 const AUTHENTICATOR_CODE_LENGTH = 6;
 
-type Mode = "code" | "recovery";
+const WORDS: Record<SecondStepWay, { title: MessageKey; body: MessageKey }> = {
+  passkey: {
+    title: "onboarding.mfaPasskeyTitle",
+    body: "onboarding.mfaPasskeyBody",
+  },
+  code: {
+    title: "onboarding.mfaCodeTitle",
+    body: "onboarding.mfaCodeBody",
+  },
+  recovery: {
+    title: "onboarding.mfaRecoveryTitle",
+    body: "onboarding.mfaRecoveryBody",
+  },
+};
 
 /**
  * #496 — the second step of signing in, for somebody who has a factor.
@@ -34,6 +54,8 @@ type Mode = "code" | "recovery";
  * out without hunting for it, so the recovery path is on the screen rather
  * than behind a menu — and it is honest about what it does, because burning a
  * code REMOVES the factor rather than letting them past it once.
+ *
+ * Somebody with a passkey is asked for that first: it is one touch.
  */
 export function MfaChallenge({
   onVerified,
@@ -44,7 +66,9 @@ export function MfaChallenge({
   footer?: React.ReactNode;
 }) {
   const t = useT();
-  const [mode, setMode] = useState<Mode>("code");
+  /** Null while we ask, "failed" when we couldn't. */
+  const [factors, setFactors] = useState<SecondFactors | "failed" | null>(null);
+  const [mode, setMode] = useState<SecondStepWay>("code");
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,31 +78,30 @@ export function MfaChallenge({
     if (mode === "recovery") recoveryRef.current?.focus();
   }, [mode]);
 
-  async function verifyCode(code: string) {
+  const load = useCallback(async () => {
+    setFactors(null);
+    try {
+      const found = await secondFactors();
+      setMode(found.passkey ? "passkey" : (found.code ? "code" : "recovery"));
+      setFactors(found);
+    } catch {
+      setFactors("failed");
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  async function prove(ask: () => Promise<boolean>, problem: MessageKey) {
     setBusy(true);
     setError(null);
     try {
-      const supabase = getSupabaseBrowser();
-      const { data, error: listError } = await supabase.auth.mfa.listFactors();
-      if (listError) throw listError;
-      const factor = data?.totp?.[0];
-      if (!factor) {
-        // Nothing to challenge against. Rather than spin, say so and let them
-        // out — this is the state a factor removed on another device leaves.
-        setError(t("onboarding.mfaNoFactor"));
-        return;
-      }
-      const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code,
-      });
-      if (verifyError) throw verifyError;
-      onVerified();
-    } catch {
-      // Deliberately one message for every failure mode. Telling a wrong code
+      // Closing the browser's window proves nothing either, and silence would look stuck.
+      if (await ask()) onVerified();
+      else setError(t(problem));
+    } catch (error_) {
+      // Deliberately one message for every other failure mode. Telling a wrong code
       // apart from an expired one helps an attacker more than the owner of the
       // phone, who tries the next code either way.
-      setError(t("onboarding.mfaCodeMismatch"));
+      setError(t(error_ instanceof NoAuthenticatorError ? "onboarding.mfaNoFactor" : problem));
     } finally {
       setBusy(false);
     }
@@ -109,11 +132,45 @@ export function MfaChallenge({
     }
   }
 
+  if (factors === null) {
+    return (
+      <div className="space-y-6" aria-busy>
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    );
+  }
+  if (factors === "failed") {
+    return (
+      <div className="space-y-6">
+        <LoadError onRetry={() => { void load(); }} />
+        <div className="flex justify-center text-sm">{footer}</div>
+      </div>
+    );
+  }
+  const { passkey, code: app } = factors;
+
   function submit(raw: string) {
     const code = raw.trim();
-    if (!code || busy) return;
-    void (mode === "code" ? verifyCode(code) : redeemRecoveryCode(code));
+    if (busy) return;
+    if (mode === "passkey") {
+      if (passkey) void prove(async () => askForPasskey(passkey), "onboarding.mfaPasskeyFailed");
+    } else if (!code) {
+      // Nothing to send yet.
+    } else if (mode === "recovery") {
+      void redeemRecoveryCode(code);
+    } else if (app) {
+      void prove(async () => { await proveFactor(code); return true; }, "onboarding.mfaCodeMismatch");
+    }
   }
+
+  const ways: SecondStepWay[] = ["recovery"];
+  if (app) ways.unshift("code");
+  if (passkey) ways.unshift("passkey");
+  // One other way at a time: after the last comes the first again. Somebody who typed
+  // nothing yet may have left the passkey by mistake, so the code names both.
+  const next = ways[(ways.indexOf(mode) + 1) % ways.length];
+  const others = ways.filter((way) => way !== mode && (mode === "code" || way === next));
 
   return (
     <div className="space-y-6">
@@ -123,15 +180,10 @@ export function MfaChallenge({
           strokeWidth={1.5}
           aria-hidden
         />
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {mode === "code"
-            ? t("onboarding.mfaCodeTitle")
-            : t("onboarding.mfaRecoveryTitle")}
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t(WORDS[mode].title)}</h1>
         <p className="text-sm text-muted-foreground">
-          {mode === "code"
-            ? t("onboarding.mfaCodeBody")
-            : t("onboarding.mfaRecoveryBody")}
+          {factors.passkeyElsewhere && !app && `${t("onboarding.mfaPasskeyElsewhere")} `}
+          {t(WORDS[mode].body)}
         </p>
       </div>
 
@@ -142,7 +194,7 @@ export function MfaChallenge({
           submit(value);
         }}
       >
-        {mode === "code" ? (
+        {mode === "code" && (
           <CodeInput
             label={t("onboarding.sixDigitCode")}
             length={AUTHENTICATOR_CODE_LENGTH}
@@ -155,7 +207,8 @@ export function MfaChallenge({
             invalid={error !== null}
             disabled={busy}
           />
-        ) : (
+        )}
+        {mode === "recovery" && (
           <Input
             ref={recoveryRef}
             value={value}
@@ -175,30 +228,39 @@ export function MfaChallenge({
             {error}
           </p>
         ) : null}
-        <Button type="submit" className="w-full" disabled={busy || !value.trim()}>
-          {busy
-            ? t("onboarding.checking")
-            : (mode === "code"
-              ? t("onboarding.continue")
-              : t("onboarding.mfaUseThisCode"))}
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={busy || (mode !== "passkey" && !value.trim())}
+        >
+          {t(
+            busy
+              ? "onboarding.checking"
+              : ({
+                  passkey: "onboarding.mfaUsePasskey",
+                  code: "onboarding.continue",
+                  recovery: "onboarding.mfaUseThisCode",
+                } as const)[mode],
+          )}
         </Button>
       </form>
 
       <div className="flex flex-col items-center gap-3 text-sm">
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 text-muted-foreground underline-offset-4 hover:underline"
-          onClick={() => {
-            setMode(mode === "code" ? "recovery" : "code");
-            setValue("");
-            setError(null);
-          }}
-        >
-          <KeyRound className="size-3.5" aria-hidden />
-          {mode === "code"
-            ? t("onboarding.mfaNoAuthenticator")
-            : t("onboarding.mfaHaveAuthenticator")}
-        </button>
+        {others.map((other) => (
+          <button
+            key={other}
+            type="button"
+            className="text-muted-foreground underline-offset-4 hover:underline"
+            disabled={busy}
+            onClick={() => {
+              setMode(other);
+              setValue("");
+              setError(null);
+            }}
+          >
+            {t(wayTo(other, mode))}
+          </button>
+        ))}
         {footer}
       </div>
     </div>

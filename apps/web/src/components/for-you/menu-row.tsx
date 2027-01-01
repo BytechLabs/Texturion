@@ -17,6 +17,11 @@ export function firstMenuRows<T>(rows: readonly T[]): readonly T[] {
   return rows.length < MENU_ROWS_SHOWN + 3 ? rows : rows.slice(0, MENU_ROWS_SHOWN);
 }
 
+/** What never arrived stands above what only needs time. The rest keeps its order. */
+export function undeliveredFirst<T extends { failed_text?: unknown }>(rows: readonly T[]): readonly T[] {
+  return rows.toSorted((a, b) => Number(Boolean(b.failed_text)) - Number(Boolean(a.failed_text)));
+}
+
 const ROW_CLASS =
   "flex w-full items-center px-4 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
@@ -87,21 +92,22 @@ export function MenuRow({
   );
 }
 
-const MENU_ROW_SIGNS = { reminded: Send, opened: Eye, failed: CircleAlert } as const;
+const MENU_ROW_SIGNS = { reminded: Send, opened: Eye, failed: CircleAlert, reminderLost: CircleAlert } as const;
 
 /**
  * What has happened since it went out, with the same sign wherever a row says
  * it: a reminder they sent is a text on its way, and a bell is only ever theirs
- * to deal with. Something late stays amber, and what never arrived is red.
+ * to deal with. Something late says so and stays amber, and what never arrived is red.
  */
-export function MenuRowSign({ says, isLate = false }: { says: "reminded" | "opened" | "failed"; isLate?: boolean }) {
+export function MenuRowSign({ says, isLate = false }: { says: keyof typeof MENU_ROW_SIGNS; isLate?: boolean }) {
   const t = useT();
   const Icon = MENU_ROW_SIGNS[says];
-  const failed = says === "failed";
+  const failed = says === "failed" || says === "reminderLost";
+  const words = says === "failed" ? "inbox.rowNotDelivered" : `quotes.${says}` as const;
   return (
     <span className={cn("inline-flex items-center gap-1", isLate && "font-medium text-warning", failed && "font-medium text-app-clay")}>
       <Icon className="size-3" strokeWidth={1.75} aria-hidden />
-      {t(failed ? "inbox.rowNotDelivered" : `quotes.${says}`)}
+      <span className="self-baseline">{t(isLate ? "payments.lateReminded" : words)}</span>
     </span>
   );
 }

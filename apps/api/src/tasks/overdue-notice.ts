@@ -17,6 +17,7 @@
  * that old is stale, and the scan would otherwise fire for the whole history
  * of overdue work the first time it ran.
  */
+import { firstOf } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -104,7 +105,7 @@ export async function notifyOverdueTasksJob(
       const audience = listeners.filter((userId) => !silenced.has(userId));
       if (audience.length === 0) continue;
 
-      const authored = (task.title ?? "").trim().slice(0, TITLE_LENGTH);
+      const authored = firstOf((task.title ?? "").trim(), TITLE_LENGTH);
       const link = dueNoticeLink(env.APP_ORIGIN, task);
       const alert = (locale: Locale) => ({
         title: authored || TASK_DUE_COPY[locale].fallbackTitle,

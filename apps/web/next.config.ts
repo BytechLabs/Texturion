@@ -45,7 +45,7 @@ if (auditWebrtc && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/?$/.test(pro
 // or a homeowner meets a card form for money they already sent.
 // #287 adds "q": a quote link opens a page with a price on it, and a shared
 // machine must not keep it after the link stops opening.
-const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q", "calendar"] as const;
+const UNCACHEABLE_TOKEN_PREFIXES = ["photos", "invite", "pay", "q", "calendar", "not-me"] as const;
 /**
  * The alternation is wrapped, and that is load-bearing: `(?!photos|invite/)`
  * binds the slash to the LAST alternative only, so it would exclude every path
@@ -124,10 +124,7 @@ const nextConfig: NextConfig = {
       "*.md": { loaders: ["./loaders/markdown-source-loader.mjs"], as: "*.js" },
     },
   },
-  // Hide the `next dev` indicator (the floating "N" badge). It's dev-only, but
-  // the marketing screenshots are captured against the running dev server
-  // (apps/web/scripts/capture-shots.mjs), so leaving it on baked the badge into
-  // committed product shots. Off means every capture is clean chrome.
+  // Keep the Next.js badge out of product captures from the local demo.
   devIndicators: false,
   // Barrel-import optimization (iteration-4 Lighthouse fix): the marketing +
   // app code imports named exports from the `lucide-react` and `radix-ui`

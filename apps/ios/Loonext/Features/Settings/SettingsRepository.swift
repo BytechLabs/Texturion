@@ -284,9 +284,14 @@ struct SettingsRepository: Sendable {
         try await api.post("/v1/exports", companyId: companyId)
     }
 
-    /// GET /v1/exports: the recent exports of one kind, newest first, each with a download
-    /// link made for this read. The server leaves out a kind this person may not have, so
-    /// there is no role check here.
+    /// GET /v1/exports/:id: one export, with links that download it.
+    func exportWithLinks(_ companyId: String, id: String) async throws -> DataExport {
+        try await api.get("/v1/exports/\(id)", companyId: companyId)
+    }
+
+    /// GET /v1/exports: the recent exports of one kind, newest first. The server leaves out a
+    /// kind this person may not have, so there is no role check here. The links of a
+    /// workspace's copy work only from `exportWithLinks`.
     func dataExports(_ companyId: String, kind: String) async throws -> Page<DataExport> {
         try await api.get("/v1/exports", query: ["kind": kind], companyId: companyId)
     }
@@ -441,9 +446,38 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/mfa")
     }
 
+    /// Before a second step is added: returns once this sign-in proved who is asking.
+    /// The answer is a refusal until then, and the app asks for what it names (`ProofDesk`).
+    func proveBeforeChange(_ companyId: String?) async throws {
+        _ = try await api.raw("POST", "/v1/mfa/proof", body: Data("{}".utf8), companyId: companyId)
+    }
+
+    /// Changes the password or the address. When the server wants proof first, the app asks for
+    /// it (`ProofDesk`) and the same change goes out once more.
+    @MainActor
+    func changeSignIn(
+        _ companyId: String,
+        _ change: @MainActor (_ accessToken: String) async throws -> Void
+    ) async throws {
+        do {
+            return try await change(try await freshAccessToken())
+        } catch let refusal as ApiError {
+            let wantsProof = refusal.code == reauthenticationNeededCode
+                || HandoverConfirmation.kind(of: refusal.code) != nil
+            guard wantsProof else { throw refusal }
+        }
+        try await proveBeforeChange(companyId)
+        try await change(try await freshAccessToken())
+    }
+
+    /// Turns two-factor off, however many ways of doing it there are. Takes the same proof.
+    func turnOffTwoFactor(_ companyId: String) async throws {
+        try await api.delete("/v1/mfa", companyId: companyId)
+    }
+
     /// Issue a fresh set. The plaintext comes back once and never again.
-    func issueRecoveryCodes() async throws -> RecoveryCodes {
-        try await api.post("/v1/mfa/recovery-codes", body: JSONValue.object([:]))
+    func issueRecoveryCodes(_ companyId: String?) async throws -> RecoveryCodes {
+        try await api.post("/v1/mfa/recovery-codes", body: JSONValue.object([:]), companyId: companyId)
     }
 
     /// Burn a code. This REMOVES the factor rather than elevating the session —

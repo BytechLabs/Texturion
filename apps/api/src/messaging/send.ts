@@ -11,6 +11,7 @@
 import { recordSpendingCapRefusal } from "../billing/usage-alerts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { classifySendFailure, isTollFreeDestination, isUsCaDestination, lookupAreaCode } from "@loonext/shared";
+import type { MessageAutomation } from "@loonext/shared";
 
 import { capture } from "../analytics/posthog";
 import { qualifyReferral } from "../referrals/referrals";
@@ -162,7 +163,7 @@ async function checkSendAvailability(
   if (await isKilled(env, "kill:outbound-send", companyId)) {
     throw new ApiError(
       "service_unavailable",
-      "Texting is paused while we deal with an issue. Nothing you sent was lost.",
+      "Texting is paused while we fix a problem. Nothing you sent was lost.",
       { key: "apiRefusals.outboundSendPaused" },
     );
   }
@@ -365,6 +366,8 @@ export async function gateOutboundSend(
     body: string;
     idempotencyKey: string;
     segmentsEstimate: number;
+    /** Which automation sends it, when no person does. */
+    automation?: MessageAutomation;
   },
 ): Promise<{ message: MessageRow; existing: boolean }> {
   const { body, links } = await concealOutboundLinks(args.env.APP_ORIGIN, args.body);
@@ -375,6 +378,7 @@ export async function gateOutboundSend(
     p_body: body,
     p_idempotency_key: args.idempotencyKey,
     p_segments_estimate: args.segmentsEstimate,
+    ...(args.automation ? { p_automation: args.automation } : {}),
   };
   const { data, error } = links.length > 0
     ? await db.rpc("api_gate_public_link_send", { ...params, p_links: links })

@@ -18,6 +18,9 @@ const COMPANY_ID = "cccccccc-0000-4000-8000-00000000000c";
 const OTHER_COMPANY = "99999999-0000-4000-8000-000000000099";
 const SAM = "10000000-aaaa-4000-8000-000000000001";
 const ASKING = "aaaaaaaa-0000-4000-8000-00000000000a";
+const RECORD = "dddddddd-0000-4000-8000-00000000000d";
+const PROPOSAL = "bbbbbbbb-0000-4000-8000-00000000000b";
+const SET = "eeeeeeee-0000-4000-8000-00000000000e";
 
 const lou = vi.hoisted(() => ({
   on: true,
@@ -32,6 +35,8 @@ const lou = vi.hoisted(() => ({
   slow: null as Promise<void> | null,
   /** What the question was handed to keep its take with. */
   holding: [] as unknown[],
+  /** Everything the question was handed beside who asks and what was said. */
+  deps: [] as unknown[],
 }));
 
 vi.mock("../flags/evaluate", () => ({
@@ -56,6 +61,7 @@ vi.mock("../ai/lou-answer", async (original) => ({
   louAnswer: async (_env: unknown, _db: unknown, who: unknown, said: unknown, deps?: { holding?: unknown }) => {
     lou.asked.push({ who, said });
     lou.holding.push(deps?.holding);
+    lou.deps.push(deps);
     if (lou.slow) await lou.slow;
     if (lou.fails) throw new Error("the model fell over");
     return lou.answer;
@@ -67,13 +73,15 @@ const ANSWER: LouAnswer = {
   answer: "2 (tasks where done at is empty)",
   parts: [{ kind: "server", text: "2 (tasks where done at is empty)" }],
   costCents: 0.21,
+  proposals: [],
+  waiting: { cards: [], lost: false },
   steps: 2,
   calls: [{ name: "query", ok: true }],
   lookedAt: [],
 };
 
 beforeEach(() => {
-  Object.assign(lou, { on: true, killed: false, room: { allowed: true, id: ASKING }, asked: [], begun: [], ended: [], answer: ANSWER, fails: false, slow: null, holding: [] });
+  Object.assign(lou, { on: true, killed: false, room: { allowed: true, id: ASKING }, asked: [], begun: [], ended: [], answer: ANSWER, fails: false, slow: null, holding: [], deps: [] });
 });
 
 afterEach(() => {
@@ -85,6 +93,7 @@ function harness(role: MemberRole = "member", company: Record<string, unknown> =
   const rest = new FakeRest(env);
   rest.table("companies");
   rest.table("profiles");
+  rest.table("stripe_connect_accounts");
   rest.insert("companies", { id: COMPANY_ID, name: "Sample Heating", plan: "pro", subscription_status: "active", timezone: "America/Toronto", locale: "en", ...company });
   rest.insert("companies", { id: OTHER_COMPANY, name: "Sample Roofing", plan: "starter", subscription_status: "active", timezone: "America/Vancouver", locale: "fr-CA" });
   rest.insert("profiles", { user_id: SAM, display_name: "Sam Reed", locale: null, ...profile });
@@ -102,13 +111,19 @@ function harness(role: MemberRole = "member", company: Record<string, unknown> =
     if (error instanceof ApiError) return errorResponse(c, error.code, error.message);
     return c.json({ error: { code: "internal_error", message: String(error) } }, 500);
   });
-  stubFetch(rest.route());
+  /** Every address the database was asked at, in order. */
+  const read: string[] = [];
+  const route = rest.route();
+  stubFetch((url, request) => {
+    read.push(url.pathname);
+    return route(url, request);
+  });
   /** What the route handed over to be finished after the caller is gone. */
   const kept: Promise<unknown>[] = [];
   const platform = { waitUntil: (work: Promise<unknown>) => void kept.push(work), passThroughOnException: () => {}, props: {} };
   const ask = (body: unknown) =>
     app.request("/v1/lou/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, env, platform);
-  return { ask, kept };
+  return { ask, kept, rest, read };
 }
 
 const QUESTION = { said: [{ role: "user", content: "How many tasks are open?" }] };
@@ -119,13 +134,13 @@ describe("POST /v1/lou/answers", () => {
     lou.on = false;
     const response = await harness().ask(QUESTION);
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [], words: null });
+    await expect(response.json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [], words: null, waiting: [], lost: false });
     expect([lou.begun, lou.asked, lou.ended]).toEqual([[], [], []]);
   });
 
   it("is off with the AI switch, whatever the workspace has", async () => {
     lou.killed = true;
-    await expect((await harness().ask(QUESTION)).json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [], words: null });
+    await expect((await harness().ask(QUESTION)).json()).resolves.toEqual({ outcome: "not_set_up", answer: null, parts: [], looked_at: [], words: null, waiting: [], lost: false });
     expect(lou.asked).toEqual([]);
   });
 
@@ -200,8 +215,52 @@ describe("POST /v1/lou/answers", () => {
         own: "(my own working, not read from your records)",
         quote: ["“", "”"],
       },
+      waiting: [],
+      lost: false,
     });
-    expect(Object.keys(body).toSorted()).toEqual(["answer", "looked_at", "outcome", "parts", "words"]);
+    expect(Object.keys(body).toSorted()).toEqual(["answer", "looked_at", "lost", "outcome", "parts", "waiting", "words"]);
+  });
+
+  it("does not hand Lou the tool that proposes: nothing can be written down through this route yet", async () => {
+    await harness().ask(QUESTION);
+    expect(lou.deps).toHaveLength(1);
+    expect(Object.keys(lou.deps[0] ?? {}).toSorted()).toEqual(["currency", "holding"]);
+  });
+
+  it("gives a screen each card beside its proposal's own id, and no request", async () => {
+    const card = { title: "Change a task", about: { text: "Fix the tap", which: "#7", quoted: false }, lines: [], hears: [], notes: [], written: null, press: "crew_change" as const };
+    const request = { op: "PATCH /v1/tasks/:id", ids: { id: RECORD }, body: { assigned_user_id: SAM }, query: null, press: "crew_change" as const, reaches: [], leftOut: [], more: false };
+    lou.answer = { ...ANSWER, proposals: [request], waiting: { cards: [{ id: PROPOSAL, set: SET, card, request }], lost: false } };
+    const body = await (await harness().ask(QUESTION)).json<Record<string, unknown>>();
+    expect(body.waiting).toEqual([{ id: PROPOSAL, set: SET, card }]);
+    expect(body.lost).toBe(false);
+    const sent = JSON.stringify(body);
+    for (const kept of [RECORD, SAM, "PATCH", "assigned_user_id"]) expect(sent).not.toContain(kept);
+  });
+
+  it("tells a screen when Lou proposed something and none of it waits", async () => {
+    lou.answer = { ...ANSWER, waiting: { cards: [], lost: true } };
+    const body = await (await harness().ask(QUESTION)).json<Record<string, unknown>>();
+    expect([body.waiting, body.lost]).toEqual([[], true]);
+  });
+
+  it("reads the currency a card's amounts are said in only when asked, from the payment account and else the country", async () => {
+    const currency = async (company: Record<string, unknown>, account?: Record<string, unknown>) => {
+      lou.deps = [];
+      const { ask, rest, read } = harness("member", company);
+      if (account) rest.insert("stripe_connect_accounts", { company_id: COMPANY_ID, stripe_account_id: "acct_sample", country: "US", default_currency: null, ...account });
+      rest.insert("stripe_connect_accounts", { company_id: OTHER_COMPANY, stripe_account_id: "acct_other", country: "US", default_currency: "usd" });
+      await ask(QUESTION);
+      // Nothing is read for it before it is asked.
+      expect(read.some((path) => path.includes("stripe_connect_accounts"))).toBe(false);
+      const answered = await (lou.deps[0] as { currency: () => Promise<string | null> }).currency();
+      expect(read.some((path) => path.includes("stripe_connect_accounts"))).toBe(true);
+      return answered;
+    };
+    await expect(currency({ country: "CA" })).resolves.toBe("cad");
+    await expect(currency({ country: "US" })).resolves.toBe("usd");
+    await expect(currency({ country: "US" }, { country: "CA" })).resolves.toBe("cad");
+    await expect(currency({ country: "CA" }, { default_currency: "usd" })).resolves.toBe("usd");
   });
 
   it("gives a screen the server's own words in the language of the answer", async () => {
@@ -214,10 +273,10 @@ describe("POST /v1/lou/answers", () => {
   it("runs nothing when this person or this workspace has no room, or the count cannot be asked", async () => {
     lou.room = { allowed: false, why: "busy" };
     const busy: unknown = await (await harness().ask(QUESTION)).json();
-    expect(busy).toEqual({ outcome: "busy", answer: null, parts: [], looked_at: [], words: null });
+    expect(busy).toEqual({ outcome: "busy", answer: null, parts: [], looked_at: [], words: null, waiting: [], lost: false });
     lou.room = { allowed: false, why: "unknown" };
     const unknown: unknown = await (await harness().ask(QUESTION)).json();
-    expect(unknown).toEqual({ outcome: "stepped_back", answer: null, parts: [], looked_at: [], words: null });
+    expect(unknown).toEqual({ outcome: "stepped_back", answer: null, parts: [], looked_at: [], words: null, waiting: [], lost: false });
     expect([lou.asked, lou.ended]).toEqual([[], []]);
     expect(lou.begun).toHaveLength(2);
   });

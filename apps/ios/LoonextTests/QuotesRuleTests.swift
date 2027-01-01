@@ -152,14 +152,76 @@ final class QuotesRuleTests: XCTestCase {
         XCTAssertEqual(typedAmount(45_005), "450.05")
     }
 
+    // MARK: - D282: several prices
+
+    private let twoPrices = #"[{"name":"Repair","amount_cents":48000},{"name":"New heater","amount_cents":395000}]"#
+
+    func testAQuoteSaysHowFarItGoesWhileTheyCanStillPick() throws {
+        let open = try quote(#"{"id":"q1","amount_cents":48000,"currency":"usd","options":\#(twoPrices),"chosen_option":null}"#)
+        XCTAssertEqual(open.amountLabel(locale: "en"), "$480 to $3,950")
+        XCTAssertEqual(open.amountLabel(locale: "fr-CA"), "480\u{00A0}$ à 3\u{00A0}950\u{00A0}$")
+        let picked = try quote(#"{"id":"q1","amount_cents":48000,"currency":"usd","options":\#(twoPrices),"chosen_option":0}"#)
+        XCTAssertEqual(picked.amountLabel(locale: "en"), "$480")
+    }
+
+    func testAnAnswerFromBeforeSeveralPricesIsAQuoteWithOne() throws {
+        let read = try quote(#"{"id":"q1","amount_cents":48000,"currency":"usd"}"#)
+        XCTAssertNil(read.options)
+        XCTAssertNil(read.chosen_option)
+        XCTAssertEqual(read.amountLabel(locale: "en"), "$480")
+        XCTAssertEqual(typedPrices(of: read).map(\.amount), ["480"])
+    }
+
+    func testChangingAQuoteStartsFromAllOfItsPrices() throws {
+        let read = try quote(#"{"id":"q1","amount_cents":48000,"currency":"usd","options":\#(twoPrices)}"#)
+        XCTAssertEqual(typedPrices(of: read).map(\.name), ["Repair", "New heater"])
+        XCTAssertEqual(typedPrices(of: read).map(\.amount), ["480", "3950"])
+    }
+
+    func testTypedPricesAreReadAsOneOrAsAChoice() {
+        let one = readPrices([TypedPrice(name: "left over", amount: "480")], locale: "en")
+        XCTAssertEqual(one.amountCents, 48_000)
+        XCTAssertNil(one.options)
+        XCTAssertNil(one.missing)
+
+        let two = readPrices(
+            [TypedPrice(name: " New heater ", amount: "3,950"), TypedPrice(name: "Repair", amount: "480")], locale: "en"
+        )
+        XCTAssertEqual(two.amountCents, 48_000)
+        XCTAssertEqual(two.options, [
+            QuoteOption(name: "New heater", amount_cents: 395_000), QuoteOption(name: "Repair", amount_cents: 48_000),
+        ])
+        XCTAssertNil(two.missing)
+        XCTAssertEqual(two.label(.usd, locale: "en"), "$480 to $3,950")
+    }
+
+    func testWhatIsMissingIsAskedForAmountsFirst() {
+        XCTAssertEqual(readPrices([TypedPrice()], locale: "en").missing, "quotes.needAmount")
+        let noAmount = readPrices([TypedPrice(amount: "480"), TypedPrice()], locale: "en")
+        XCTAssertEqual(noAmount.missing, "quotes.needAmount")
+        XCTAssertNil(noAmount.amountCents)
+        let noName = readPrices([TypedPrice(name: " ", amount: "480"), TypedPrice(name: "New", amount: "900")], locale: "en")
+        XCTAssertEqual(noName.missing, "quotes.needPriceNames")
+        XCTAssertEqual(noName.label(.usd, locale: "en"), "$480 to $900")
+    }
+
+    func testTheNoteUnderTheFormSaysPricesOnceThereAreSeveral() {
+        XCTAssertEqual(expiryNote([TypedPrice()], locale: "en"), "The price holds for 14 days.")
+        XCTAssertEqual(expiryNote([TypedPrice(), TypedPrice()], locale: "en"), "The prices hold for 14 days.")
+        XCTAssertEqual(
+            expiryNote([TypedPrice(), TypedPrice()], locale: "fr-CA"), "Les prix tiennent pendant 14 jours."
+        )
+    }
+
     func testTheTimelineSaysWhatHappenedToAQuote() {
-        func line(_ type: String, by actor: String? = nil, figure: Bool = true) -> String {
+        func line(_ type: String, by actor: String? = nil, figure: Bool = true, highest: Int? = nil) -> String {
             var payload: [String: JSONValue] = ["quote_id": .string("q1")]
             if figure {
                 payload["amount_cents"] = .number(48_000)
                 payload["currency"] = .string("usd")
                 payload["description"] = .string("Replace the water heater")
             }
+            if let highest { payload["highest_cents"] = .number(Double(highest)) }
             return eventLine(
                 ConversationEvent(
                     id: "e1", conversation_id: "c1", actor_user_id: actor, type: type, payload: .object(payload),
@@ -173,6 +235,11 @@ final class QuotesRuleTests: XCTestCase {
         XCTAssertEqual(line("quote_sent", by: "u1"), "Dana sent a quote: \(agreed)")
         XCTAssertEqual(line("quote_declined"), "They said no to the quote: \(agreed)")
         XCTAssertEqual(line("quote_declined", by: "u1"), "Dana noted that they said no: \(agreed)")
+        XCTAssertEqual(
+            line("quote_declined", highest: 395_000),
+            "They said no to the quote: $480 to $3,950, Replace the water heater"
+        )
+        XCTAssertEqual(line("quote_declined", highest: 48_000), "They said no to the quote: \(agreed)")
         XCTAssertEqual(line("quote_acceptance_reverted", by: "u1", figure: false), "Dana reopened the quote")
     }
 }

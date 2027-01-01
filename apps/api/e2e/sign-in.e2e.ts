@@ -15,6 +15,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { sealPassword } from "../../../scripts/amazon/seal-sign-ins.mjs";
 import { getDb } from "../src/db";
 import { getEnv } from "../src/env";
+import { newPasskeyDevice } from "../src/test/passkey-device";
+import type { Twist } from "../src/test/passkey-device";
 import { startHarness } from "./harness";
 import type { Harness, SentEmail } from "./harness";
 
@@ -67,6 +69,12 @@ function linkSentTo(address: string): URL {
   return new URL(link);
 }
 
+/** What POST /v1/company/ownership/confirm does with the code from the email. */
+function proveByEmail(user: string, token: string): void {
+  const one = `'${user}', '${String(decodeJwt(token).session_id)}'`;
+  h.sql(`select public.api_prove_sign_in(${one}, public.api_issue_proof_code(${one}))`);
+}
+
 /** Signs up and confirms. */
 async function newPerson(address = newAddress()) {
   const app = device();
@@ -102,7 +110,8 @@ function codeFrom(secret: string, away = 0): string {
  */
 async function lastCodeFrom(secret: string): Promise<string> {
   const left = 30_000 - (Date.now() % 30_000);
-  if (left < 3000) await new Promise((resolve) => { setTimeout(resolve, left); });
+  // A timer may ring a little early, and would then still be in the half minute before.
+  if (left < 3000) await new Promise((resolve) => { setTimeout(resolve, left + 100); });
   return codeFrom(secret, -1);
 }
 
@@ -339,14 +348,18 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       await expect(ask("198.51.100.7")).resolves.toBe(200);
     });
 
-    it("needs a code by email in a session older than a day", async () => {
-      const { app, address, session } = await newPerson();
-      h.sql(`update auth.sessions set created_at = created_at - interval '2 days' where id = '${String(decodeJwt(session.access_token).session_id)}'`);
+    it("takes a code by email from whoever signed in with the old one", async () => {
+      const { address, user } = await newPerson();
+      const { app } = await signIn(address);
       expect((await app.auth.updateUser({ password: OTHER_PASSWORD })).error).toMatchObject({ code: "reauthentication_needed" });
       expect((await app.auth.reauthenticate()).error).toBeNull();
       const wrong = await app.auth.updateUser({ password: OTHER_PASSWORD, nonce: "00000000" });
       expect(wrong.error).toMatchObject({ code: "reauthentication_not_valid" });
       expect((await app.auth.updateUser({ password: OTHER_PASSWORD, nonce: codeSentTo(address) })).error).toBeNull();
+
+      const { app: phone, data } = await signIn(address, OTHER_PASSWORD);
+      proveByEmail(user.id, data.session?.access_token ?? "");
+      expect((await phone.auth.updateUser({ password: PASSWORD })).error).toBeNull();
     });
   });
 
@@ -438,9 +451,29 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect(decodeJwt(data.session?.access_token ?? "").aal).toBe("aal2");
     });
 
-    it("tells its owner when it is taken away", async () => {
-      const { app, address, factorId } = await withAuthenticator();
-      expect((await app.auth.mfa.unenroll({ factorId })).error).toBeNull();
+    it("is added and taken away only with proof of who is asking", async () => {
+      const { address, user } = await newPerson();
+      const { app: phone, data } = await signIn(address);
+      const token = data.session?.access_token ?? "";
+      const enroll = async () => phone.auth.mfa.enroll({ factorType: "totp", friendlyName: "Phone" });
+
+      const refused = await post("/factors", { factor_type: "totp" }, token);
+      expect(refused.status).toBe(403);
+      await expect(refused.json()).resolves.toMatchObject({
+        error_code: "confirmation_code_required",
+        msg: expect.stringContaining("make sure it’s you"),
+      });
+      proveByEmail(user.id, token);
+      const added = await enroll();
+      if (added.data?.type !== "totp") throw new Error("no authenticator was set up");
+      const { id: factorId, totp } = added.data;
+      expect((await phone.auth.mfa.challengeAndVerify({ factorId, code: await lastCodeFrom(totp.secret) })).error).toBeNull();
+
+      expect((await phone.auth.mfa.unenroll({ factorId })).error).toMatchObject({ code: "confirmation_code_required" });
+      proveByEmail(user.id, token);
+      expect((await phone.auth.mfa.unenroll({ factorId })).error).toBeNull();
+      expect((await phone.auth.mfa.listFactors()).data?.all).toEqual([]);
+      expect((await enroll()).error).toMatchObject({ code: "confirmation_code_required" });
       await vi.waitFor(() => expect(emailsTo(address).at(-1)?.subject).toBe("A second step was removed from your sign-in"));
     });
 
@@ -501,6 +534,8 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const home = await prove(session.access_token, "198.51.100.7", codeFrom(secret, 1));
       expect(home.status).toBe(200);
       const { access_token: proved } = await home.json<{ access_token: string }>();
+      // An authenticator this new needs the emailed code beside it.
+      proveByEmail(decodeJwt(proved).sub ?? "", proved);
       // Once the password is a new one, the owner is let in from anywhere again.
       expect((await send("PUT", "/user", { password: OTHER_PASSWORD }, proved)).status).toBe(200);
       h.sql("delete from sign_in.used_steps");
@@ -517,11 +552,7 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect((await stranger.app.auth.mfa.unenroll({ factorId: owner.factorId })).error).toMatchObject({ code: "mfa_factor_not_found" });
     });
 
-    it("can be taken off, by its owner or by the server for a recovery code", async () => {
-      const { app, factorId } = await withAuthenticator();
-      expect((await app.auth.mfa.unenroll({ factorId })).error).toBeNull();
-      expect((await app.auth.mfa.listFactors()).data?.all).toEqual([]);
-
+    it("can be taken off by the server", async () => {
       const other = await withAuthenticator();
       const { admin } = getDb(getEnv(h.env)).auth;
       const listed = await admin.mfa.listFactors({ userId: other.user.id });
@@ -529,6 +560,141 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect((await admin.mfa.deleteFactor({ userId: other.user.id, id: other.factorId })).error).toBeNull();
       const { data } = await other.app.auth.refreshSession();
       expect(decodeJwt(data.session?.access_token ?? "").aal).toBe("aal1");
+    });
+  });
+
+  describe("a passkey", () => {
+    type Device = ReturnType<typeof newPasskeyDevice>;
+    type Tokens = { access_token: string; refresh_token: string };
+
+    /** What the server asks a phone for, to make a passkey or to use one. */
+    async function asked(token: string, factorId: string) {
+      const answer = await post(`/factors/${factorId}/challenge`, { webauthn: { rpId: "elsewhere.test" } }, token);
+      const body = await answer.json<{
+        id: string;
+        webauthn: { type: string; credential_options: { publicKey: Parameters<Device["create"]>[0] } };
+      }>();
+      return { challenge: body.id, type: body.webauthn.type, options: body.webauthn.credential_options.publicKey };
+    }
+
+    async function added(token: string, name = "Phone", key = newPasskeyDevice()) {
+      const { id: factorId } = await (await post("/factors", { factor_type: "webauthn", friendly_name: name }, token))
+        .json<{ id: string }>();
+      const { challenge, type, options } = await asked(token, factorId);
+      expect(type).toBe("create");
+      const verified = await post(`/factors/${factorId}/verify`, { challenge_id: challenge, webauthn: key.create(options) }, token);
+      return { key, factorId, verified };
+    }
+
+    async function withPasskey() {
+      const person = await newPerson();
+      const { key, factorId, verified } = await added(person.session.access_token);
+      expect(verified.status).toBe(200);
+      const tokens = await verified.json<Tokens>();
+      // A new passkey can't vouch for the next change by itself.
+      proveByEmail(decodeJwt(tokens.access_token).sub ?? "", tokens.access_token);
+      return { ...person, key, factorId, tokens };
+    }
+
+    async function used(token: string, factorId: string, key: Device, twist?: Twist) {
+      const { challenge, type, options } = await asked(token, factorId);
+      expect(type).toBe("request");
+      const answer = { challenge_id: challenge, webauthn: key.answer(options, twist) };
+      return { answer, verified: await post(`/factors/${factorId}/verify`, answer, token) };
+    }
+
+    const halfIn = async (address: string) => (await signIn(address)).data.session?.access_token ?? "";
+
+    it("is made once and then asked for after the password", async () => {
+      const { address, key, factorId, tokens } = await withPasskey();
+      expect(decodeJwt(tokens.access_token)).toMatchObject({ aal: "aal2" });
+      const token = await halfIn(address);
+      expect(decodeJwt(token)).toMatchObject({ aal: "aal1" });
+      await expect(codeOf(await post("/factors", { factor_type: "webauthn" }, token))).resolves.toBe("insufficient_aal");
+
+      const { verified } = await used(token, factorId, key);
+      const proved = decodeJwt((await verified.json<Tokens>()).access_token);
+      expect(proved).toMatchObject({ aal: "aal2" });
+      expect((proved.amr as { method: string }[]).map(({ method }) => method)).toContain("mfa/webauthn");
+      // Making it a second time isn't an answer.
+      const again = await asked(tokens.access_token, factorId);
+      const made = { challenge_id: again.challenge, webauthn: newPasskeyDevice().create(again.options) };
+      await expect(codeOf(await post(`/factors/${factorId}/verify`, made, tokens.access_token))).resolves.toBe("mfa_verification_failed");
+    });
+
+    it("can't be finished with a token from before the second step", async () => {
+      const { address, key, factorId } = await withPasskey();
+      const old = await halfIn(address);
+      const { access_token: token } = await (await used(old, factorId, key)).verified.json<Tokens>();
+      proveByEmail(decodeJwt(token).sub ?? "", token);
+      const { id } = await (await post("/factors", { factor_type: "webauthn", friendly_name: "Laptop" }, token)).json<{ id: string }>();
+      const { challenge, options } = await asked(old, id);
+      const made = { challenge_id: challenge, webauthn: newPasskeyDevice().create(options) };
+      await expect(codeOf(await post(`/factors/${id}/verify`, made, old))).resolves.toBe("insufficient_aal");
+      expect((await post(`/factors/${id}/verify`, made, token)).status).toBe(200);
+    });
+
+    it("takes each answer once, and only in the session that was asked", async () => {
+      const { address, key, factorId } = await withPasskey();
+      const [mine, thiefs] = [await halfIn(address), await halfIn(address)];
+      const { challenge, options } = await asked(mine, factorId);
+      const answer = { challenge_id: challenge, webauthn: key.answer(options) };
+      const verify = async (token: string) => post(`/factors/${factorId}/verify`, answer, token);
+      await expect(codeOf(await verify(thiefs))).resolves.toBe("mfa_challenge_expired");
+      const { access_token: token } = await (await verify(mine)).json<Tokens>();
+      await expect(codeOf(await verify(token))).resolves.toBe("mfa_challenge_expired");
+    });
+
+    it("counts for nothing when the answer is wrong", async () => {
+      const { address, key, factorId } = await withPasskey();
+      const token = await halfIn(address);
+      for (const twist of [{ origin: "https://evil.test" }, { isUnlocked: false }]) {
+        await expect(codeOf((await used(token, factorId, key, twist)).verified)).resolves.toBe("mfa_verification_failed");
+      }
+      await expect(codeOf((await used(token, factorId, newPasskeyDevice())).verified)).resolves.toBe("mfa_verification_failed");
+      const { challenge } = await asked(token, factorId);
+      await expect(codeOf(await post(`/factors/${factorId}/verify`, { challenge_id: challenge, code: "123456" }, token)))
+        .resolves.toBe("mfa_factor_not_found");
+      expect(decodeJwt(token)).toMatchObject({ aal: "aal1" });
+    });
+
+    it("can be one of several, and whichever is at hand works", async () => {
+      const { address, key, factorId, tokens } = await withPasskey();
+      const laptop = await added(tokens.access_token, "Laptop");
+      expect(laptop.verified.status).toBe(200);
+      // Asked about the first, answered by the second.
+      const { options } = await asked(await halfIn(address), factorId);
+      expect(options.allowCredentials?.map(({ id }) => id)).toEqual([key.id, laptop.key.id]);
+      expect((await used(await halfIn(address), factorId, laptop.key)).verified.status).toBe(200);
+    });
+
+    it("belongs to one person", async () => {
+      const { key, factorId } = await withPasskey();
+      const stranger = await newPerson();
+      const { verified } = await added(stranger.session.access_token, "Phone", key);
+      await expect(codeOf(verified)).resolves.toBe("mfa_verification_failed");
+      await expect(codeOf(await post(`/factors/${factorId}/challenge`, {}, stranger.session.access_token)))
+        .resolves.toBe("mfa_factor_not_found");
+      expect(h.sql(`select count(*) from sign_in.passkeys where credential_id = '${key.id}'`).trim()).toBe("1");
+    });
+
+    it("stands beside an authenticator app, and what one proved goes with it", async () => {
+      const { address, key, factorId, tokens } = await withPasskey();
+      const set = await (await post("/factors", { factor_type: "totp", friendly_name: "App" }, tokens.access_token))
+        .json<{ id: string; totp: { secret: string } }>();
+      const { id } = await (await post(`/factors/${set.id}/challenge`, {}, tokens.access_token)).json<{ id: string }>();
+      const both = await post(`/factors/${set.id}/verify`, { challenge_id: id, code: codeFrom(set.totp.secret) }, tokens.access_token);
+      const { access_token: token, refresh_token } = await both.json<Tokens>();
+      expect((await used(await halfIn(address), factorId, key)).verified.status).toBe(200);
+
+      const remove = async () => api(`/factors/${factorId}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      // What proved it's them before the app was added no longer counts.
+      await expect(codeOf(await remove())).resolves.toBe("confirmation_code_required");
+      proveByEmail(decodeJwt(token).sub ?? "", token);
+      expect((await remove()).status).toBe(200);
+      const next = decodeJwt((await (await post("/token?grant_type=refresh_token", { refresh_token })).json<Tokens>()).access_token);
+      expect(next).toMatchObject({ aal: "aal2" });
+      expect((next.amr as { method: string }[]).map(({ method }) => method).toSorted()).toEqual(["otp", "totp"]);
     });
   });
 

@@ -41,15 +41,17 @@ export function contactInTrash() {
  * Before a contact found by its number is saved again: refuses when it is in the
  * Trash and this role may not restore it. One that was deleted forever isn't in
  * the Trash any more, so its number is free for a new contact.
+ *
+ * Says whether saving it brings it out of the Trash.
  */
 export async function refuseContactInTrash(
   db: SupabaseClient,
   companyId: string,
   contact: ContactNumberOwner,
   role: MemberRole,
-): Promise<void> {
-  if (contact.deleted_at === null || roleHasCapability(role, "records.delete")) return;
-  const inTrash = unwrap<{ id: string }[]>(
+): Promise<boolean> {
+  if (contact.deleted_at === null) return false;
+  const rows = unwrap<{ id: string }[]>(
     await db
       .from("contacts")
       .select("id")
@@ -60,7 +62,9 @@ export async function refuseContactInTrash(
       .limit(1),
     "contact in trash lookup",
   );
-  if (inTrash.length > 0) throw contactInTrash();
+  const inTrash = rows.length > 0;
+  if (inTrash && !roleHasCapability(role, "records.delete")) throw contactInTrash();
+  return inTrash;
 }
 
 export async function selectedContactNumber(db: SupabaseClient, companyId: string, contactId: string, requested: string) {

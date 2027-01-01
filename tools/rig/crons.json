@@ -31,6 +31,7 @@
         "job:sweep-webhooks",
         "job:retry-interrupted-sends",
         "job:fail-stuck-sends",
+        "job:quote-reminders",
         "job:sweep-stuck-provisioning",
         "job:calendar-sync",
         "job:customer-erasure",
@@ -41,7 +42,7 @@
         "job:deliver-state-transitions",
         "job:deliver-outbound-webhooks"
       ],
-      "note": "Webhook replay, send recovery and outbound webhooks, which rig mode delivers to the robot sink or nowhere. Pause notices and new authenticator emails use the email path through the guard. Closing an ended sign-in deletes its own telephony credential through the guard. Calendar sync has no connection to work on (X22). The edge relays no 10DLC or porting event, so the replay never reaches a refused endpoint."
+      "note": "Webhook replay, send recovery and outbound webhooks, which rig mode delivers to the robot sink or nowhere. Quote reminders pass the outbound destination gate, as scheduled sends do. Pause notices and new authenticator emails use the email path through the guard. Closing an ended sign-in deletes its own telephony credential through the guard. Calendar sync has no connection to work on (X22). The edge relays no 10DLC or porting event, so the replay never reaches a refused endpoint."
     },
     {
       "config": "apps/api/wrangler.jsonc",
@@ -151,8 +152,8 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "25 * * * *",
       "class": "run",
-      "jobs": ["job:carrier-ceiling", "job:daily-call-spend", "job:stored-files-total", "job:sweep-app-tokens"],
-      "note": "Database read plus one warning email per crew per day; S26 judges its 80% alert. daily-call-spend sums the day's outbound calls and notifies the team; it makes no carrier request. sweep-app-tokens is one database call that removes ended tokens of connected apps."
+      "jobs": ["job:carrier-ceiling", "job:daily-call-spend", "job:stored-files-total", "job:sweep-app-tokens", "job:sweep-stopped-workspaces", "job:delete-due-accounts"],
+      "note": "Database read plus one warning email per crew per day; S26 judges its 80% alert. daily-call-spend sums the day's outbound calls and notifies the team; it makes no carrier request. sweep-app-tokens is one database call that removes ended tokens of connected apps. sweep-stopped-workspaces and delete-due-accounts do nothing until somebody presses \"This wasn't me\" or deletes an account right after closing a workspace."
     },
     {
       "config": "apps/api/wrangler.jsonc",
@@ -253,8 +254,10 @@
         "job:prune-webhook-deliveries",
         "job:prune-audit-log",
         "job:prune-user-sessions",
+        "job:prune-not-me-links",
         "job:prune-public-link-access",
         "job:sweep-app-counts",
+        "job:sweep-lou-proposals",
         "job:purge-trash",
         "job:purge-closed-workspaces",
         "job:prune-expired-exports",

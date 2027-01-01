@@ -390,16 +390,21 @@ export const onboardingEn = {
   passwordUpdated: "Password updated.",
 
   // ── Two-factor at the door ────────────────────────────────────────────────
+  mfaPasskeyTitle: "Confirm it's you",
+  mfaPasskeyBody: "Your device will ask for your face, fingerprint or screen lock.",
+  mfaUsePasskey: "Use my passkey",
+  mfaPasskeyFailed: "We couldn't confirm it's you. Try again.",
+  mfaPasskeyElsewhere: "This browser can't use your passkey. Open Loonext in another browser.",
   mfaCodeTitle: "Enter your code",
   mfaRecoveryTitle: "Use a recovery code",
   mfaCodeBody: "Open your authenticator app and type the six digits it shows.",
   mfaRecoveryBody:
-    "One of the ten codes you saved when you set two-factor up. Using one " +
-    "turns two-factor OFF so you can get in and set it up again.",
+    "This turns two-factor off. Use one of the ten codes you saved when you set it up.",
   mfaRecoveryAria: "Recovery code",
   mfaUseThisCode: "Use this code",
+  mfaUseCode: "Use a code instead",
   mfaNoAuthenticator: "I don't have my authenticator",
-  mfaHaveAuthenticator: "I have my authenticator after all",
+  mfaHaveAuthenticator: "I have my authenticator",
   mfaNoFactor:
     "We couldn't find an authenticator on this account. Sign out and back in.",
   mfaCodeMismatch: "That code didn't match. Check your app and try the next one.",
@@ -858,18 +863,24 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   passwordUpdated: "Mot de passe mis à jour.",
 
   // ── Two-factor at the door ────────────────────────────────────────────────
+  mfaPasskeyTitle: "Confirmez votre identité",
+  mfaPasskeyBody:
+    "Votre appareil vous demandera votre visage, votre empreinte ou le verrouillage de l'écran.",
+  mfaUsePasskey: "Utiliser ma clé d'accès",
+  mfaPasskeyFailed: "Nous n'avons pas pu confirmer votre identité. Réessayez.",
+  mfaPasskeyElsewhere:
+    "Ce navigateur ne peut pas utiliser votre clé d'accès. Ouvrez Loonext dans un autre navigateur.",
   mfaCodeTitle: "Entrez votre code",
   mfaRecoveryTitle: "Utiliser un code de récupération",
   mfaCodeBody:
     "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
   mfaRecoveryBody:
-    "Un des dix codes que vous avez enregistrés à l'activation de la double " +
-    "authentification. En utiliser un DÉSACTIVE la double authentification, " +
-    "pour que vous puissiez entrer et la réactiver.",
+    "Ceci désactive la double authentification. Utilisez un des dix codes enregistrés à son activation.",
   mfaRecoveryAria: "Code de récupération",
   mfaUseThisCode: "Utiliser ce code",
+  mfaUseCode: "Utiliser un code",
   mfaNoAuthenticator: "Je n'ai pas mon application d'authentification",
-  mfaHaveAuthenticator: "J'ai finalement mon application d'authentification",
+  mfaHaveAuthenticator: "J'ai mon application d'authentification",
   mfaNoFactor:
     "Nous n'avons trouvé aucune application d'authentification sur ce compte. Déconnectez-vous et reconnectez-vous.",
   mfaCodeMismatch:

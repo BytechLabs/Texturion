@@ -43,9 +43,11 @@ import com.loonext.android.core.model.PipelineReportResponse
 import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.SpamReviewItem
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.payments.MoneyOwed
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.ASSIGNEE_NONE
 import com.loonext.android.ui.common.AttentionDot
@@ -66,9 +68,8 @@ internal data class ForYouContent(
     val spamReview: List<SpamReviewItem> = emptyList(),
     val moneyOwed: MoneyOwed? = null,
     val quotes: List<Quote> = emptyList(),
-    /** The quote whose reminder is on its way out. */
-    val remindingQuote: String? = null,
     val recentCalls: List<Call> = emptyList(),
+    val blockedPhones: Set<String> = emptySet(),
     val responseTime: ResponseTimeReport? = null,
     val satisfaction: SatisfactionReport? = null,
     val pipeline: PipelineReportResponse? = null,
@@ -90,10 +91,10 @@ internal class ForYouActions(
     val openLeadSources: () -> Unit,
     val completeTask: (ForYouTask) -> Unit,
     val finishReminder: (ForYouFollowUp) -> Unit,
-    val remindAboutQuote: (Quote) -> Unit,
     val answerSpamReview: (conversationId: String, notSpam: Boolean) -> Unit,
     val pickReportDays: (Int) -> Unit,
     val payments: PaymentChanger?,
+    val quotes: QuoteChaser?,
 )
 
 /** One of the company's numbers, or every one of them for null. */
@@ -200,7 +201,7 @@ internal fun ForYouPage(
     onRetryDecisions: (() -> Unit)? = null,
     referral: @Composable () -> Unit = {},
 ) {
-    val now = ZonedDateTime.now()
+    val now = workspaceNow()
     // What can't be arranged comes first, whatever this member did with the rest.
     val notArranged = buildList<Panel> {
         scheduleDecisions?.let { add(Panel("schedule_decisions", isLine = true, it)) }
@@ -291,15 +292,13 @@ private fun panel(
 
         "outstanding_quotes" -> {
             if (content.quotes.isEmpty()) return null
-            return {
-                OutstandingQuotesPanel(content.quotes, content.remindingQuote, actions.remindAboutQuote, actions.openConversation)
-            }
+            return { OutstandingQuotesPanel(content.quotes, actions.quotes, actions.openConversation) }
         }
 
         "recent_calls" -> {
             val calls = content.callsToShow()
             if (calls.isEmpty() && (content.recentCalls.isEmpty() || actions.openCalls == null)) return null
-            return { RecentCallsPanel(calls, actions.openConversation, actions.openCalls) }
+            return { RecentCallsPanel(calls, content.blockedPhones, actions.openConversation, actions.openCalls) }
         }
 
         // Once somebody picks a range these two stay, or an empty week would take the choice away with it.

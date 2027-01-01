@@ -188,8 +188,8 @@ describe("what the dialog says (#537)", () => {
   it("tells each kind where to look, in different words", () => {
     // "Enter your code" is useless to somebody who does not know which code, and
     // the two live in completely different places.
-    expect(say(HANDOVER_CONFIRM_WHERE.authenticator)).toContain("authenticator app");
-    expect(say(HANDOVER_CONFIRM_WHERE.email)).toContain("emailed");
+    expect(say(HANDOVER_CONFIRM_TITLE.authenticator)).toContain("authenticator app");
+    expect(say(HANDOVER_CONFIRM_TITLE.email)).toContain("email");
     expect(say(HANDOVER_CONFIRM_WHERE.authenticator)).not.toBe(
       say(HANDOVER_CONFIRM_WHERE.email),
     );
@@ -245,7 +245,7 @@ describe("isHandoverCode (#537)", () => {
 describe("#228 the handover challenge reads in both languages", () => {
   it("resolves every line, and translates it", () => {
     const keys = [
-      HANDOVER_CONFIRM_TITLE,
+      ...Object.values(HANDOVER_CONFIRM_TITLE),
       HANDOVER_CONFIRM_FIELD,
       HANDOVER_CONFIRM_SUBMIT,
       HANDOVER_CONFIRM_SUBMITTING,

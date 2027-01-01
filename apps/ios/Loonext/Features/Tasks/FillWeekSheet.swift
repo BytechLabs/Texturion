@@ -12,7 +12,6 @@ struct FillWeekSheet: View {
     @State private var answered: FillAsk?
     @State private var filled: FilledWeek?
     @State private var skipped: Set<String> = []
-    @State private var textsCustomers = true
     @State private var failure: String?
 
     @Environment(\.appLocale) private var appLocale
@@ -26,13 +25,8 @@ struct FillWeekSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    if failure == nil { sameAgain(filled?.visits.filter { $0.carried == true } ?? []) }
                     peopleSection
-                    if let booked, !booked.texts.isEmpty {
-                        Toggle(text("contactsTasks.planTextBooked"), isOn: $textsCustomers)
-                            .font(.golos(15))
-                            .foregroundStyle(BrandColor.ink)
-                            .frame(minHeight: 44)
-                    }
                     visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,11 +95,22 @@ struct FillWeekSheet: View {
         if let failure {
             LoadError(message: failure, variant: .inline) { ask.attempt += 1 }
         } else if let filled {
+            let once = filled.visits.filter { $0.carried != true }
+            let later = once.filter { week.isAfterShown($0.date) }
+            let soon = once.filter { !week.isAfterShown($0.date) }
             VStack(alignment: .leading, spacing: 18) {
-                ForEach(days(of: filled), id: \.self) { day in
+                ForEach(Set(soon.map(\.date)).sorted(), id: \.self) { day in
                     VStack(alignment: .leading, spacing: 8) {
                         PlannerSheetHeading(title: dayName(day))
-                        ForEach(filled.visits.filter { $0.date == day }, id: \.task_id) { row($0) }
+                        ForEach(soon.filter { $0.date == day }, id: \.task_id) { row($0.task_id, $0.title, lines: [said($0)]) }
+                    }
+                }
+                if !later.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        PlannerSheetHeading(title: text("contactsTasks.planWeekAfter", ["days": days(later)]))
+                        ForEach(later, id: \.task_id) { visit in
+                            row(visit.task_id, visit.title, lines: ["\(weekdays([visit])), \(said(visit))"])
+                        }
                     }
                 }
                 noRoom(filled)
@@ -115,7 +120,35 @@ struct FillWeekSheet: View {
         }
     }
 
-    private func days(of filled: FilledWeek) -> [String] { Set(filled.visits.map(\.date)).sorted() }
+    /// The jobs that go on as they were, one row for each.
+    @ViewBuilder
+    private func sameAgain(_ visits: [FilledVisit]) -> some View {
+        if !visits.isEmpty {
+            let jobs = Dictionary(grouping: visits, by: \.task_id)
+            VStack(alignment: .leading, spacing: 8) {
+                PlannerSheetHeading(title: text("contactsTasks.planSameAgain", ["days": days(visits)]))
+                ForEach(jobs.keys.sorted { key($0, in: jobs) < key($1, in: jobs) }, id: \.self) { task in
+                    let job = jobs[task] ?? []
+                    row(task, job.first?.title ?? "", lines: job.alike.map { "\(weekdays($0)), \(said($0[0]))" })
+                }
+            }
+        }
+    }
+
+    /// Jobs come in the order they start.
+    private func key(_ task: String, in jobs: [String: [FilledVisit]]) -> String {
+        (jobs[task]?.first).map { "\($0.date) \($0.start) \(task)" } ?? task
+    }
+
+    /// "Jan 4 – 8", or "Jan 4" for one day.
+    private func days(_ visits: [FilledVisit]) -> String {
+        guard let first = visits.first?.date, let last = visits.last?.date else { return "" }
+        return first == last
+            ? TimestampFormat.shortDate(PlannerClock.day(first), locale: appLocale, timeZone: .gmt)
+            : TimestampFormat.dayRange(
+                PlannerClock.day(first), PlannerClock.day(last), locale: appLocale, timeZone: .gmt
+            )
+    }
 
     /// The tasks that stay where they are. Nothing to tick.
     @ViewBuilder
@@ -141,16 +174,18 @@ struct FillWeekSheet: View {
         }
     }
 
-    private func row(_ visit: MovedVisit) -> some View {
-        let isBooked = !skipped.contains(visit.task_id)
-        return Button { toggle(visit.task_id) } label: {
+    private func row(_ task: String, _ title: String, lines: [String]) -> some View {
+        let isBooked = !skipped.contains(task)
+        return Button { toggle(task) } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(visit.title)
+                    Text(title)
                         .font(.golos(15, weight: .medium))
-                    Text(when(visit))
-                        .font(.golos(13))
-                        .monospacedDigit()
+                    ForEach(lines, id: \.self) { line in
+                        Text(line)
+                            .font(.golos(13))
+                            .monospacedDigit()
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -174,12 +209,23 @@ struct FillWeekSheet: View {
             .capitalizedFirst
     }
 
-    /// The time and who goes, as in "8 – 10 AM, Dana".
-    private func when(_ visit: MovedVisit) -> String {
+    /// "Mon – Wed and Fri".
+    private func weekdays(_ visits: [FilledVisit]) -> String {
+        let runs = PlannerClock.runs(visits.map(\.date)).map { run in
+            (run.lowerBound == run.upperBound ? [run.lowerBound] : [run.lowerBound, run.upperBound])
+                .map { TimestampFormat.shortWeekday(PlannerClock.day($0), locale: appLocale, timeZone: .gmt) }
+                .joined(separator: " – ")
+        }
+        return listed(runs, locale: appLocale).capitalizedFirst
+    }
+
+    /// The time and who goes, as in "8 – 10 AM, Dana and Sam".
+    private func said(_ visit: FilledVisit) -> String {
         let time = TimestampFormat.clockRange(
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
-        return ([time] + (week.people.count > 1 ? visit.assignee_ids.map(name) : [])).joined(separator: ", ")
+        let names = week.people.count > 1 ? visit.assignee_ids.map(name) : []
+        return names.isEmpty ? time : "\(time), \(listed(names, locale: appLocale))"
     }
 
     private func toggle(_ task: String) {
@@ -205,10 +251,14 @@ struct FillWeekSheet: View {
 
     private func save() {
         guard let booked, isReady else { return }
-        onBook(
-            booked.change(textsCustomers: textsCustomers),
-            counted("contactsTasks.planBookedAllOne", "contactsTasks.planBookedAllMany", count)
-        )
+        onBook(booked.change, saved(booked.later(than: week)))
+    }
+
+    /// What to say once it is booked, with how many visits are past the week on screen.
+    private func saved(_ later: Int) -> String {
+        if later == 0 { return counted("contactsTasks.planBookedAllOne", "contactsTasks.planBookedAllMany", count) }
+        if later == count { return counted("contactsTasks.planBookedLaterOne", "contactsTasks.planBookedLaterMany", count) }
+        return text("contactsTasks.planBookedSomeLater", ["count": "\(count)", "later": "\(later)"])
     }
 }
 

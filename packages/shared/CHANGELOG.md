@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.33.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.32.0...shared-v0.33.0) (2027-01-01)
+
+
+### Features
+
+* **clients:** a code before exports and payment details ([#1630](https://github.com/BytechLabs/Texturion/issues/1630)) ([0fe130d](https://github.com/BytechLabs/Texturion/commit/0fe130dae7cd29650c45d4e8558399bb8a39077d))
+* **clients:** a crew is one row in the planner ([567b344](https://github.com/BytechLabs/Texturion/commit/567b3448fc90f0407dfc658bb3e698a9e1354d2b))
+* **clients:** a deleted task goes to the Trash and comes back ([03d63f7](https://github.com/BytechLabs/Texturion/commit/03d63f7c6e8b0a04e2fec001b536036c7a3d7a1d))
+* **clients:** a finished task says when it was done ([ab39203](https://github.com/BytechLabs/Texturion/commit/ab392036fc516efb4d0173d4143f0e96e338ab98))
+* **clients:** a quote reminds the customer by itself ([f59412e](https://github.com/BytechLabs/Texturion/commit/f59412e612c7184aa348c1bd578d7f674c636f6d))
+* **clients:** a reminder that never arrived says so ([9faee0b](https://github.com/BytechLabs/Texturion/commit/9faee0bc30427d720cbea665f7b5836c8c25a89d))
+* **clients:** add a day to a task in one press ([b66a660](https://github.com/BytechLabs/Texturion/commit/b66a66079509711d3837dc78db7e1172f2165eea))
+* **clients:** book all carries on last week's work ([031ac92](https://github.com/BytechLabs/Texturion/commit/031ac92cc3df6cbb7c8eded11fa92eefaa712961))
+* **clients:** book or move a visit from the task itself ([176e4ff](https://github.com/BytechLabs/Texturion/commit/176e4ff37c76542e71dc8633046aceb35a228cf9))
+* **clients:** confirm it's you before two-factor changes ([#1606](https://github.com/BytechLabs/Texturion/issues/1606)) ([878a3d8](https://github.com/BytechLabs/Texturion/commit/878a3d84b9f5b820c3939712571f1517a7d4382b))
+* **clients:** do finished work again months later ([e389b60](https://github.com/BytechLabs/Texturion/commit/e389b60713466318e98257bdc6d60b5f39a03c60))
+* **clients:** no customer is texted before somebody presses Send ([#1634](https://github.com/BytechLabs/Texturion/issues/1634)) ([db7bd0c](https://github.com/BytechLabs/Texturion/commit/db7bd0c70b951683d19cde1b020ed1ccc35d62b9))
+* **clients:** note a yes you heard on the phone ([731007d](https://github.com/BytechLabs/Texturion/commit/731007dd77df538cdb0ab9f5b04916d704505ad2))
+* **clients:** send a quote again or note a yes from For you ([3d15063](https://github.com/BytechLabs/Texturion/commit/3d150637700f26a0f5fd734150111e33b5f9347d))
+* **clients:** take a yes after the quote ran out ([228e6c6](https://github.com/BytechLabs/Texturion/commit/228e6c61b144365ebbe47cacfbecfba6ad99478a))
+* **clients:** tell a customer you're coming from the task ([d486085](https://github.com/BytechLabs/Texturion/commit/d4860857ebbf1d741bf056cc83fa90c9ffa85bab))
+* **clients:** the planner opens on work and says where it is ([e24d0f3](https://github.com/BytechLabs/Texturion/commit/e24d0f3cdad24774086e78be53cf91911be462aa))
+
+
+### Bug Fixes
+
+* **clients:** the right hour where clocks stopped changing ([0003645](https://github.com/BytechLabs/Texturion/commit/00036456f67529fbdc449a1817f34579e436c81a))
+* **clients:** undo, repeats and night visits do what they say ([ceb7353](https://github.com/BytechLabs/Texturion/commit/ceb7353e5dbc17efacff4865be09670657e1d483))
+
+## [0.32.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.31.0...shared-v0.32.0) (2026-12-29)
+
+
+### Features
+
+* **web:** follow a call from one number into the shared inbox ([#1618](https://github.com/BytechLabs/Texturion/issues/1618)) ([9aeee5a](https://github.com/BytechLabs/Texturion/commit/9aeee5a861603b41b5d3a9cdddc4614cf7a0b2d1))
+
+
+### Bug Fixes
+
+* **api:** an emoji in a long text no longer stops For you opening ([#1609](https://github.com/BytechLabs/Texturion/issues/1609)) ([dfae412](https://github.com/BytechLabs/Texturion/commit/dfae4128be60f0971428a727ab126bd285eaa6c2))
+
 ## [0.31.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.30.0...shared-v0.31.0) (2026-12-28)
 
 

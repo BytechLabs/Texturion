@@ -311,10 +311,14 @@ begin
     where table_schema='public' and table_name='attachments' and column_name='updated_at') into has_upd;
   if has_upd is distinct from false then raise exception 'A9 FAILED: attachments must be append-only (no updated_at, D19)'; end if;
 
-  -- The one trigger only tells open conversations that a note's files changed.
+  -- One trigger tells open conversations that a note's files changed. The others
+  -- only look (D320), after the write, where nothing can be rewritten. One more
+  -- runs after a file is deleted for good, and removes Lou's earlier proposals.
   select count(*) into n_trig from pg_trigger
   where tgrelid='public.attachments'::regclass and not tgisinternal
-    and tgname <> 'attachments_note_file_broadcast';
+    and tgname <> 'attachments_note_file_broadcast'
+    and tgfoid not in ('public.same_company()'::regprocedure, 'public.company_never_changes()'::regprocedure,
+                       'lou_private.proposals_leave_with_record()'::regprocedure);
   if n_trig is distinct from 0 then
     raise exception 'A9 FAILED: attachments must have no trigger that rewrites it (append-only; no moddatetime), found %', n_trig;
   end if;
@@ -326,7 +330,7 @@ end $$;
 --      owner_id NOT NULL; both valid owner_types insert; a bogus one is rejected.
 -- ===========================================================================
 do $$
-declare oid_null boolean;
+declare oid_null boolean; v_task uuid;
 begin
   select is_nullable='YES' into oid_null from information_schema.columns
   where table_schema='public' and table_name='attachments' and column_name='owner_id';
@@ -341,8 +345,11 @@ begin
           'quote.pdf','application/pdf', 12345, 'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7');
 
   -- a task attachment (owner_id → a tasks row) inserts
+  insert into public.tasks (company_id, title, created_by_user_id)
+  values ('b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7', 'Order the part', 'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7')
+  returning id into v_task;
   insert into public.attachments (company_id, owner_type, owner_id, conversation_id, storage_path, file_name, content_type, size_bytes, uploaded_by_user_id)
-  values ('b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7','task', gen_random_uuid(),
+  values ('b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7','task', v_task,
           'b7b7b7b7-b7b7-4b7b-8b7b-b7b700000003',
           'attachments/b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7/task/x/u-part.jpg',
           'part.jpg','image/jpeg', 98765, 'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7');

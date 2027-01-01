@@ -48,6 +48,7 @@ import { emailLayout, escapeHtml, renderEmailHtml } from "../email/html";
 import { capture } from "../analytics/posthog";
 import { requireCapability } from "../auth/company";
 import { requireProofToGiveRole } from "../auth/confirm-action";
+import { notWhileStopped, refusedToSendAway, refusedWhileStopped } from "../auth/not-me";
 import { revokeSessions } from "../auth/revoke-sessions";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -290,7 +291,9 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
       { key: SELF_DOWNGRADE_REQUIRED_MESSAGE_KEY },
     );
   }
-  const refused = await requireProofToGiveRole(c, body.role, target.role as MemberRole);
+  const refused =
+    (await (downgrade ? refusedToSendAway(c, id) : refusedWhileStopped(c))) ??
+    (await requireProofToGiveRole(c, body.role, target.role as MemberRole));
   if (refused) return refused;
 
   const updated = unwrap<Record<string, unknown>[]>(
@@ -424,7 +427,7 @@ const offboardSchema = z.object({
  * is #332's problem — a self-leave that stranded a workspace with no owner
  * would be worse than the gap it closed.
  */
-teamRoutes.delete("/members/me", requireCapability("workspace.access"), async (c) => {
+teamRoutes.delete("/members/me", requireCapability("workspace.access"), notWhileStopped, async (c) => {
   const companyId = c.get("companyId");
   const userId = c.get("userId");
   const env = getEnv(c.env);
@@ -586,6 +589,8 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
   // is a real choice a person can make — what is not on the table any more is
   // leaving it pointing at someone who is gone.
   const query = parseWith(offboardSchema, c.req.query());
+  const stopped = await refusedToSendAway(c, id);
+  if (stopped) return stopped;
 
   const { data, error } = await db.rpc("offboard_member", {
     p_company_id: companyId,
@@ -820,8 +825,8 @@ teamRoutes.get("/invites", requireCapability("team.manage"), async (c) => {
   });
 });
 
-teamRoutes.post("/invites", requireCapability("team.manage"), createOrResendInvite);
-teamRoutes.post("/invites/:id/resend", requireCapability("team.manage"), createOrResendInvite);
+teamRoutes.post("/invites", requireCapability("team.manage"), notWhileStopped, createOrResendInvite);
+teamRoutes.post("/invites/:id/resend", requireCapability("team.manage"), notWhileStopped, createOrResendInvite);
 
 async function createOrResendInvite(c: Context<AppEnv>) {
   const companyId = c.get("companyId");
@@ -1025,7 +1030,7 @@ function linkNeedsAnEmail(c: Context<AppEnv>) {
 }
 
 /** PATCH /v1/invites/:id: the role and the numbers they will join with, while nobody has joined yet. */
-teamRoutes.patch("/invites/:id", requireCapability("team.manage"), async (c) => {
+teamRoutes.patch("/invites/:id", requireCapability("team.manage"), notWhileStopped, async (c) => {
   const id = pathUuid(c, "id");
   const { role, numbers } = await parseJsonBody(c, inviteChangeSchema);
   const companyId = c.get("companyId");
@@ -1253,6 +1258,9 @@ teamRoutes.post("/invites/accept", async (c) => {
       { key: "apiRefusals.teamInviteNoLongerValid" },
     );
   }
+
+  const stopped = await refusedWhileStopped(c, invite.company_id);
+  if (stopped) return stopped;
 
   // Email-match rule (SPEC §7): the JWT's VERIFIED email must equal the
   // invite's email. The token carries only `sub`; the authoritative email +

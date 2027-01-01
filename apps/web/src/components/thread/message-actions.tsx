@@ -190,7 +190,7 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
   return [
     {
       id: "retry",
-      label: t("thread.retrySend"),
+      label: t("thread.sendAgain"),
       icon: RotateCw,
       group: "primary",
       allowed: input.retryable,
@@ -302,7 +302,7 @@ export function MessageMenuScope({
   const t = useT();
   const { openTask } = useTaskDrawer();
   const task = taskOf(message);
-  const retry = useRetryMessage(conversationId);
+  const retry = useRetryMessage();
   const setDone = useSetMessageDone(conversationId);
   const setPinned = useSetMessagePinned(conversationId);
   const me = useMe();
@@ -352,7 +352,7 @@ export function MessageMenuScope({
         }
       },
       edit: () => setTimeout(() => setEditOpen(true), 0),
-      retry: () => retry.mutate(message.id),
+      retry: () => retry.mutate({ conversationId, messageId: message.id }),
       // Let the menu finish restoring focus before opening the dialog.
       makeTask: () => {
         setTimeout(() => openNewTask({ message, conversationId, title: messageTaskTitle(message.body) }), 0);

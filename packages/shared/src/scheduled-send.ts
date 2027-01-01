@@ -78,7 +78,7 @@ export const SCHEDULED_HOLD_REASONS = {
 
   /** The outbound kill switch, or a provider incident. */
   service_unavailable:
-    "Texting is paused while we deal with an issue. This is still queued and nothing was lost.",
+    "Texting is paused while we fix a problem. This text waits, nothing is lost.",
 
   /**
    * #245/D137: a provider round trip has not proved the mirrored appointment
@@ -88,7 +88,7 @@ export const SCHEDULED_HOLD_REASONS = {
    */
   ...OUTBOUND_HOLD_COPY.en,
   calendar_unverified:
-    "Calendar sync is disconnected or has not checked in recently, so this reminder is waiting. It will send after sync is verified again.",
+    "Your calendar is disconnected or hasn't answered for a while, so this reminder is waiting. It goes out once the calendar is back.",
 
   /**
    * The customer answered after this was scheduled.
@@ -144,6 +144,14 @@ export const SCHEDULED_HOLD_REASONS = {
    */
   author_lost_access:
     "The person who scheduled this can no longer text from this number. Change the time to send it yourself.",
+
+  /**
+   * D317: a change somebody made would text the customer, and nobody has pressed Send yet.
+   * Nothing is wrong and nobody is notified: it waits for a yes, or lapses.
+   */
+  needs_yes: "Nobody has sent this yet.",
+  /** The same, for somebody who replied STOP. Only an answer says it, a row keeps `needs_yes`. */
+  needs_yes_opted_out: "They opted out, so this can't be sent.",
 } as const;
 
 export type ScheduledHoldReason = keyof typeof SCHEDULED_HOLD_REASONS;
@@ -190,6 +198,8 @@ export const SCHEDULED_HOLD_REASON_KEYS = {
   workspace_closed: "domain.scheduledHoldWorkspaceClosed",
   job_no_longer_scheduled: "domain.scheduledHoldJobUnscheduled",
   author_lost_access: "domain.scheduledHoldAuthorLostAccess",
+  needs_yes: "domain.scheduledHoldNeedsYes",
+  needs_yes_opted_out: "domain.scheduledHoldNeedsYesOptedOut",
 } as const satisfies Record<ScheduledHoldReason, string>;
 
 export type ScheduledHoldReasonKey =
@@ -244,6 +254,7 @@ export function scheduledReasonRecovers(reason: ScheduledHoldReason): boolean {
     reason === "opt_out_unresolved" ||
     reason === "calendar_unverified" ||
     reason === "author_lost_access" ||
+    reason === "needs_yes" ||
     reason === "customer_replied"
   );
 }

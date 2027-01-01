@@ -28,6 +28,7 @@ import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { runGraceJob } from "./billing/grace";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
 import { runBatchFlush } from "./notifications/batch-flush";
@@ -40,7 +41,10 @@ import { runOverageWarningJob } from "./billing/overage-warning";
 import { runUsageAlertsJob } from "./billing/usage-alerts";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { sweepUncreditedConversions } from "./billing/prepay";
+import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
+import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
+import { deleteDueAccounts } from "./routes/account";
 import { pruneUserSessions } from "./auth/session-retention";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
@@ -437,6 +441,10 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     // D142 ring beacons: every client drops a refused beacon silently, so an
     // unmounted route would lose all the evidence and say nothing
     ["POST", "/v1/ring-beacons"],
+    // connected apps (D275): where an app gets its tokens, outside the /v1 chain
+    ["GET", "/.well-known/oauth-authorization-server"],
+    ["POST", "/oauth/token"],
+    ["GET", "/oauth/authorize"],
     // webhooks (unversioned, outside the /v1 chain)
     ["POST", "/webhooks/telnyx"],
     ["POST", "/webhooks/stripe"],
@@ -541,6 +549,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       sweepWebhookEvents,
       retryInterruptedSends,
       failStuckOutboundSends,
+      runQuoteReminderJob,
       sweepStuckProvisioning,
       runCalendarSyncJob,
       processCustomerErasures,
@@ -569,7 +578,9 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       reconcileVoiceEnablement,
     ]);
     expect(runs("25 * * * *")).toContain(settleStoredFilesTotal);
-    expect(runs("25 * * * *")).toContain(sweepAppTokens);
+    expect(runs("25 * * * *")).toEqual(
+      expect.arrayContaining([sweepAppTokens, sweepStoppedWorkspaces, deleteDueAccounts]),
+    );
     expect(runs("0 * * * *")).toEqual([
       sweepStaleCalls,
       reportUnreportedUsage,
@@ -614,12 +625,15 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       pruneWebhookDeliveries,
       pruneAuditLog,
       pruneUserSessions, // #236: dead and revoked device rows past 90 days
+      pruneNotMeLinks,
       // #581: this existed, was granted and was documented, and was called by
       // nothing at all, while PERSONAL-DATA-INVENTORY.md published a 30-day
       // window for it. Registered here is what makes the published window true.
       prunePublicLinkAccess,
       // D275: what connected apps counted. Its tokens go hourly, see below.
       sweepAppCounts,
+      // D267: what Lou proposed a month ago.
+      sweepLouProposals,
       // #691: the Trash's 30 days, with the storage objects.
       purgeTrash,
       purgeClosedWorkspaces,

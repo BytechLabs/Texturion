@@ -17,23 +17,26 @@ import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
-import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.TaskGroup
 import com.loonext.android.features.tasks.TaskWhen
 import com.loonext.android.features.tasks.assigneeIdList
+import com.loonext.android.features.tasks.doneTiming
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
-import com.loonext.android.features.tasks.taskWhen
+import com.loonext.android.features.tasks.taskClock
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
+import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -88,6 +91,8 @@ internal class ThreadMoney(
     val askForPayment: (() -> Unit)? = null,
     val failed: Boolean = false,
     val retry: () -> Unit = {},
+    /** Leaves the form that is open. Null while none is. */
+    val onClose: (() -> Unit)? = null,
     /** The form that is open, and the questions a line asks. */
     val panel: @Composable () -> Unit = {},
 ) {
@@ -161,10 +166,12 @@ internal fun rememberThreadMoney(
         onAskForPayment = if (account != null) ({ prefill = PaymentPrefill(it.amount_cents, it.description) }) else null,
         canCharge = canAct && account?.canCharge == true,
         onNotice = onNotice,
+        onUndoable = controller::offerUndo,
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
     )
-    val formOpen = payments.formOpen || quotes.formOpen
+    val onClose = quotes.onClose ?: payments.onClose
+    val formOpen = onClose != null
     val openForm by rememberUpdatedState(onOpenForm)
     LaunchedEffect(formOpen) { if (formOpen) openForm() }
     return ThreadMoney(
@@ -184,6 +191,7 @@ internal fun rememberThreadMoney(
             if (payments.failed) payments.retry()
             if (quotes.failed) quotes.retry()
         },
+        onClose = onClose,
         panel = {
             payments.panel()
             quotes.panel()
@@ -205,11 +213,12 @@ internal fun rememberThreadWork(
 ): ThreadWork {
     val locale = LocalAppLocale.current
     // It changes by itself: a visit gets under way while the screen is open.
-    var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(Unit) {
+    val zone = LocalWorkspaceZone.current
+    var now by remember(zone) { mutableStateOf(ZonedDateTime.now(zone)) }
+    LaunchedEffect(zone) {
         while (true) {
             delay(CLOCK_TICK_MS)
-            now = ZonedDateTime.now()
+            now = ZonedDateTime.now(zone)
         }
     }
     var seenNote by remember(controller) { mutableStateOf<String?>(null) }
@@ -219,7 +228,7 @@ internal fun rememberThreadWork(
 
     val all = (controller.conversationTasks as? LoadState.Ready)?.value.orEmpty()
     @Composable
-    fun row(task: Task, time: TaskWhen?, group: TaskGroup?) =
+    fun row(task: Task, time: TaskWhen?, group: TaskGroup) =
         TaskRow(task, time, late = group == TaskGroup.Overdue, line = taskLine(time, late = group == TaskGroup.Overdue, crewOf(task), now, locale))
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
@@ -237,12 +246,13 @@ internal fun rememberThreadWork(
         seenUntil = controller.seenUntil,
         payments = money.payments.map { LeadPayment(it.id, it.state.wire, it.paid_at, isLate(it), undelivered = it.failed_text != null) },
         quotes = money.quotes.map {
+            val at = now.toInstant().toEpochMilli()
             LeadQuote(
                 id = it.id,
-                status = it.shownStatus(now.toInstant().toEpochMilli()),
+                status = it.shownStatus(at),
                 toBook = it.task?.booked == false,
                 canSend = it.allowed_actions?.contains("send") == true,
-                canRemind = it.allowed_actions?.contains("remind") == true,
+                canRemind = it.allowed_actions?.contains("remind") == true && it.nextReminder(at) == null,
                 undelivered = it.failed_text != null,
             )
         },
@@ -257,10 +267,7 @@ internal fun rememberThreadWork(
         money = money,
         tasks = open,
         now = now,
-        coming = coming?.takeIf { it.driving }?.let {
-            val time = "time" to TimestampFormat.shortClock(it.thereAt.atZone(now.zone), locale).replace(' ', '\u00A0')
-            if (it.by == meUserId) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to (names[it.by] ?: teammate), time)
-        },
+        coming = coming?.takeIf { it.driving }?.let { onTheWayWords(it.thereAt, now, names[it.by] ?: teammate, isMe = it.by == meUserId) },
         left = coming != null,
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
@@ -283,7 +290,9 @@ internal fun rememberThreadWork(
     }
     return ThreadWork(
         lead = line,
-        tasks = open + all.filter { it.done }.map { row(it, taskWhen(it, now), null) },
+        tasks = open + all.filter { it.done }.sortedByDescending { it.done_at }.map {
+            TaskRow(it, time = null, late = false, line = doneTiming(it.done_at, now, locale)?.visible.orEmpty())
+        },
         sold = open.filter { row -> row.time == null && money.lines.any { it.toBook == row.task.id } }.map { it.task.id }.toSet(),
         tasksFailed = controller.conversationTasks is LoadState.Failed,
         notes = notes.sortedBy(::noteRank),
@@ -321,14 +330,16 @@ private class LeadWords(
         return tasks.firstOrNull { it.task.id == lead.id }?.let { task(lead, it) }
     }
 
-    private fun stepOf(lineId: String): NextStep? = money.lines.firstOrNull { it.id == lineId }?.main
+    private fun lineOf(lineId: String): MoneyLine? = money.lines.firstOrNull { it.id == lineId }
 
-    private fun undelivered(id: String, title: String, detail: String, failed: FailedText?) = LeadLine(
+    private fun stepOf(lineId: String): NextStep? = lineOf(lineId)?.main
+
+    private fun undelivered(id: String, title: String, detail: String, failed: FailedText) = LeadLine(
         id = id,
         tone = LeadTone.FAILED,
         title = title,
         detail = detail,
-        step = if (failed?.send_again == true && !canSee(failed.message_id)) stepOf(id) else null,
+        step = if (failed.send_again && !canSee(failed.message_id)) stepOf(id) else null,
     )
 
     /** An amount stays in one piece where the line has to wrap. */
@@ -339,7 +350,7 @@ private class LeadWords(
     @Composable
     private fun payment(kind: LeadKind, row: PaymentRequest): LeadLine {
         val said = "amount" to amount(row.amount_cents, row.money)
-        if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadRequestFailed", said), row.description, row.failed_text)
+        if (kind == LeadKind.UNDELIVERED) row.failed_text?.let { return undelivered(row.id, t(it.requestTitle, said), row.description, it) }
         if (kind == LeadKind.PAID) {
             return LeadLine(row.id, tone = LeadTone.GOOD, title = t("thread.leadPaid", said), detail = row.description)
         }
@@ -373,10 +384,12 @@ private class LeadWords(
 
     @Composable
     private fun quote(kind: LeadKind, row: Quote): LeadLine {
-        val said = "amount" to amount(row.amount_cents, row.money)
-        if (kind == LeadKind.UNDELIVERED) return undelivered(row.id, t("thread.leadQuoteFailed", said), row.description, row.failed_text)
+        val said = "amount" to row.price(LocalAppLocale.current)
+        if (kind == LeadKind.UNDELIVERED) row.failed_text?.let { return undelivered(row.id, t(it.quoteTitle, said), row.description, it) }
         if (kind.quiet) {
-            return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = row.description)
+            // Where it stands says whether to chase them. The work is one press away.
+            val stands = lineOf(row.id)?.state ?: row.description
+            return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = stands)
         }
         val toBook = kind == LeadKind.TO_BOOK
         return LeadLine(
@@ -455,6 +468,13 @@ private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -
     )
 }
 
+/** "Sam arrives about 9:20 AM". */
+@Composable
+internal fun onTheWayWords(thereAt: Instant, now: ZonedDateTime, name: String, isMe: Boolean): String {
+    val time = "time" to taskClock(thereAt.atZone(now.zone), LocalAppLocale.current).replace(' ', '\u00A0')
+    return if (isMe) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to name, time)
+}
+
 /** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
 @Composable
 private fun taskLine(time: TaskWhen?, late: Boolean, crew: List<String>, now: ZonedDateTime, locale: String): String {
@@ -467,7 +487,7 @@ private fun taskLine(time: TaskWhen?, late: Boolean, crew: List<String>, now: Zo
 }
 
 /** "Sam", "Sam and you", "Sam, Alex, and Dana". */
-private fun joinNames(names: List<String>, locale: String): String? =
+internal fun joinNames(names: List<String>, locale: String): String? =
     names.takeIf { it.isNotEmpty() }?.let { ListFormatter.getInstance(Locale.forLanguageTag(locale)).format(it) }
 
 /** The start of a note in one line, or what is on it. */

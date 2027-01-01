@@ -28,6 +28,7 @@ export const accountEn = {
   signsInWith: "You sign in with {accounts}.",
   alsoSignsInWith: "You can also sign in with {accounts}.",
   twoFactorHint: "A second step after your password, so a stolen password isn't enough.",
+  passkeyHint: "A passkey uses your face, fingerprint or screen lock.",
 
   leavingTitle: "Sign out or leave",
   thisBrowser: "This browser",
@@ -80,6 +81,8 @@ export const accountFr: Translated<typeof accountEn> = {
   alsoSignsInWith: "Vous pouvez aussi vous connecter avec {accounts}.",
   twoFactorHint:
     "Une deuxième étape après votre mot de passe, pour qu'un mot de passe volé ne suffise pas.",
+  passkeyHint:
+    "Une clé d'accès utilise votre visage, votre empreinte ou le verrouillage de l'écran.",
 
   leavingTitle: "Se déconnecter ou partir",
   thisBrowser: "Ce navigateur",

@@ -205,6 +205,8 @@ struct ResponseTimeNumber: Codable, Sendable, Identifiable {
     var phone_number_id: String = ""
     /// The number a person would recognise, e.g. "+14165551234".
     var number_e164: String = ""
+    /// What the crew calls it, when somebody named it.
+    var label: String? = nil
     var leads: Int = 0
     var answered: Int = 0
     var median_seconds: Double? = nil
@@ -216,17 +218,6 @@ struct ResponseTimeBaseline: Codable, Sendable {
     var leads: Int = 0
     var answered: Int = 0
     var median_seconds: Double? = nil
-}
-
-struct ResponseBaselineProgress: Codable, Sendable {
-    var answered: Int
-    var required: Int
-}
-
-struct MissedCallerTotals: Codable, Sendable {
-    var total: Int
-    var reached: Int
-    var unreached: Int
 }
 
 struct ResponseTimeWindowInfo: Codable, Sendable {
@@ -329,13 +320,12 @@ struct ResponseTimeReport: Codable, Sendable {
     var per_member_enabled: Bool = false
     var baseline: ResponseTimeBaseline? = nil
     var baseline_unavailable: String? = nil
-    var baseline_progress: ResponseBaselineProgress? = nil
-    var missed_callers: MissedCallerTotals? = nil
     var improved_by_seconds: Double? = nil
     var split_truncated: Bool = false
     var split_row_limit: Int = 0
 }
 
+/// `not_told`: their visit changed, and nobody has sent the text about it (D317).
 struct ForYouTextAlert: Codable, Sendable, Identifiable {
     let conversation_id: String
     let kind: String
@@ -356,6 +346,8 @@ struct ForYou: Codable, Sendable {
     /// costs nobody a compile error.
     @Default<DefaultEmptyList<ForYouFollowUp>> var follow_ups: [ForYouFollowUp] = []
     @Default<DefaultEmptyList<ForYouTextAlert>> var text_alerts: [ForYouTextAlert] = []
+    /// Texts about a change that wait for somebody to send them.
+    @Default<DefaultEmptyList<TextOffer>> var not_told: [TextOffer] = []
     @Default<DefaultEmptyList<ForYouWaiting>> var waiting_on_you: [ForYouWaiting]
     @Default<DefaultEmptyList<ForYouTask>> var my_tasks: [ForYouTask]
     let triage: ForYouTriage?

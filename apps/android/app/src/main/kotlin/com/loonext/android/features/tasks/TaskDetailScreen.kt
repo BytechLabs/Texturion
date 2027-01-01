@@ -21,11 +21,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.NotificationAdd
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,17 +47,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.data.RecordDeletionRepository
@@ -74,13 +74,14 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
-import com.loonext.android.features.thread.LeadTone
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.asWaitingNote
-import com.loonext.android.features.thread.colors
+import com.loonext.android.features.thread.joinNames
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
@@ -88,10 +89,9 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.RecordHeader
 import com.loonext.android.ui.common.RecordMenu
-import com.loonext.android.ui.common.ResyncOnResume
-import com.loonext.android.ui.common.SecondaryButton
-import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.RecordSign
+import com.loonext.android.ui.common.ResyncOnResume
+import com.loonext.android.ui.common.SkeletonBlock
 import com.loonext.android.ui.common.TaskActionId
 import com.loonext.android.ui.common.TaskActionsInput
 import com.loonext.android.ui.common.announcesChanges
@@ -101,7 +101,6 @@ import com.loonext.android.ui.common.taskActions
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -128,9 +127,11 @@ internal fun TaskDetailScreen(
     BackHandler(onBack = onBack)
 
     val locale = LocalAppLocale.current
-    val editor = remember(taskId) { TaskEditor(graph, mutations, companyId, taskId, locale) }
+    val zone = LocalWorkspaceZone.current
+    val editor = remember(taskId) { TaskEditor(graph, mutations, companyId, taskId, locale, zone) }
     SideEffect {
         editor.locale = locale
+        editor.zone = zone
         editor.onDeleted = onBack
     }
     DisposableEffect(editor) { onDispose(editor::close) }
@@ -193,10 +194,6 @@ internal fun TaskDetailScreen(
         runCatching { references.repo.links(companyId, taskId) }.onSuccess { value = it }
     }
 
-    editor.correction?.let { queued ->
-        BookingCorrectionSheet(queued, graph.api, companyId, onClose = editor::correctionHandled)
-    }
-
     val shown = task
     if (shown == null) {
         Column(modifier.fillMaxSize()) {
@@ -234,6 +231,9 @@ internal fun TaskDetailScreen(
     )
 }
 
+/** The visit whose form is open. Null in it books another, like the last one when there is one. */
+private class OpenBooking(val visit: VisitAhead?, val after: VisitAhead?)
+
 @Composable
 private fun TaskDetailContent(
     graph: AppGraph,
@@ -266,28 +266,20 @@ private fun TaskDetailContent(
     val noAccess = task.viewer_level == "none"
     val nameOf: (String?) -> String? = { id -> members?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null } }
 
-    var planner by remember { mutableStateOf<PlannerStart?>(null) }
-    planner?.let { start ->
-        fun close() {
-            planner = null
-            editor.refresh()
-        }
-        Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Planner(
-                graph = graph,
-                companyId = companyId,
-                meUserId = me.user_id,
-                role = role,
-                timezone = me.company?.timezone,
-                bookTask = start.bookTask,
-                startDay = start.day,
-                onClose = ::close,
-                onOpenTask = {
-                    close()
-                    if (it != task.id) onOpenTask?.invoke(it)
-                },
-            )
-        }
+    var booking by remember { mutableStateOf<OpenBooking?>(null) }
+    booking?.let { chosen ->
+        BookTaskSheet(
+            graph = graph,
+            companyId = companyId,
+            taskId = task.id,
+            title = task.title,
+            visit = chosen.visit,
+            after = chosen.after,
+            timezone = me.company?.timezone,
+            onClose = { booking = null },
+            onOpenTask = null,
+            onChanged = editor::refresh,
+        )
     }
     var linking by remember { mutableStateOf<String?>(null) }
     fun changeLinks(send: suspend () -> Unit) {
@@ -339,47 +331,18 @@ private fun TaskDetailContent(
             onDismiss = { linking = null },
         )
     }
-    var deleteAsk by remember { mutableStateOf<DeleteAsk?>(null) }
+    var asksWhichToDelete by remember { mutableStateOf(false) }
     fun delete(reach: TaskScope?) {
-        deleteAsk = null
         haptics.reject()
         editor.delete(reach)
     }
-    // #89: a plain task goes at once. One with notes or files asks first, and so does one
-    // whose notes can't be read.
-    fun askOrDelete(reach: TaskScope?) {
-        deleteAsk = null
-        scope.launch {
-            if (notes.items == null) notes.load()
-            val written = notes.items
-            val summary = taskDeleteSummary(
-                notes = task.activity.count { it.kind == "note" } + written.orEmpty().count { it.kind == "comment" },
-                files = task.attachments.size,
-                locale = locale,
-            )
-            if (summary == null && written != null && !noAccess) delete(reach)
-            else deleteAsk = DeleteAsk.Sure(reach, summary)
-        }
-    }
-    when (val ask = deleteAsk) {
-        null -> Unit
-        DeleteAsk.Which -> ScopeDialog(
-            title = t("contactsTasks.deleteScopeTitle"),
-            thisLabel = t("contactsTasks.deleteScopeThis"),
-            futureLabel = t("contactsTasks.deleteScopeFuture"),
-            destructive = true,
-            onPick = ::askOrDelete,
-            onDismiss = { deleteAsk = null },
-        )
-        is DeleteAsk.Sure -> ConfirmDialog(
-            title = t("contactsTasks.deleteTaskTitle"),
-            body = ask.summary?.let { t("contactsTasks.deleteTaskBody", "summary" to it) }
-                ?: t("recordMenu.taskDeleteBody"),
-            confirmLabel = t("common.delete"),
-            onConfirm = { delete(ask.reach) },
-            onDismiss = { deleteAsk = null },
-            destructive = true,
-            dismissLabel = t("contactsTasks.keepTask"),
+    if (asksWhichToDelete) {
+        DeleteScopeDialog(
+            onPick = {
+                asksWhichToDelete = false
+                delete(it)
+            },
+            onDismiss = { asksWhichToDelete = false },
         )
     }
     editor.scopeAsk?.let { answer ->
@@ -387,6 +350,7 @@ private fun TaskDetailContent(
             title = t("contactsTasks.scopeTitle"),
             thisLabel = t("contactsTasks.scopeThis"),
             futureLabel = t("contactsTasks.scopeFuture"),
+            question = t("contactsTasks.scopeBody"),
             onPick = { answer.complete(it) },
             onDismiss = { answer.complete(null) },
         )
@@ -394,7 +358,7 @@ private fun TaskDetailContent(
 
     fun toggleDone() {
         if (task.done) haptics.tap() else haptics.confirm()
-        editor.toggleDone()
+        editor.toggleDone(me.user_id)
     }
 
     val calls = remember(graph) { CallsRepository(graph.api) }
@@ -436,7 +400,7 @@ private fun TaskDetailContent(
                 canDelete = canDeleteRecords(role),
                 editor = editor,
                 onLink = { linking = it },
-                onDelete = { if (needsScopeChoice(task.repeat)) deleteAsk = DeleteAsk.Which else askOrDelete(null) },
+                onDelete = { if (needsScopeChoice(task.repeat)) asksWhichToDelete = true else delete(null) },
             )
         }
         editor.error?.let {
@@ -472,10 +436,10 @@ private fun TaskDetailContent(
                         searchCustomers = { graph.contactsRepo.contacts(companyId, q = it.ifEmpty { null }).data },
                     ),
                     references = references,
-                    onPlan = { planner = it },
-                    workspaceZone = workspaceZone(me.company?.timezone),
+                    onBook = if (canWrite) ({ visit, after -> booking = OpenBooking(visit, after) }) else null,
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
+                    onOpenTask = onOpenTask,
                     onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
                 )
             }
@@ -575,28 +539,6 @@ private fun TaskDetailContent(
     }
 }
 
-private sealed interface DeleteAsk {
-    /** A repeating task: this one, or this and the ones after it. */
-    data object Which : DeleteAsk
-    /** [summary] is what goes with the task, or null when that can't be read. */
-    data class Sure(val reach: TaskScope?, val summary: String?) : DeleteAsk
-}
-
-/** "3 notes and a file": what goes with a task when it is deleted. Null when nothing does. */
-internal fun taskDeleteSummary(notes: Int, files: Int, locale: String): String? {
-    fun count(number: Int, one: String, many: String): String? = when (number) {
-        0 -> null
-        1 -> AppStrings.translate(locale, one)
-        else -> AppStrings.translate(locale, many, mapOf("count" to "$number"))
-    }
-    val written = count(notes, "contactsTasks.deleteSummaryNote", "contactsTasks.deleteSummaryNotes")
-    val kept = count(files, "contactsTasks.deleteSummaryFile", "contactsTasks.deleteSummaryFiles")
-    if (written == null || kept == null) return written ?: kept
-    return AppStrings.translate(locale, "contactsTasks.deleteSummaryAnd", mapOf("first" to written, "second" to kept))
-}
-
-private data class PlannerStart(val day: LocalDate?, val bookTask: String?)
-
 @Composable
 private fun DetailTopBar(
     title: String,
@@ -690,8 +632,7 @@ private fun TaskTitle(
     val alerts = if (noAccess) null else alertSign(task, meUserId)
     val style = MaterialTheme.typography.titleLarge.copy(
         fontWeight = FontWeight.SemiBold,
-        color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        textDecoration = if (task.done) TextDecoration.LineThrough else null,
+        color = MaterialTheme.colorScheme.onSurface,
     )
     RecordHeader(
         // Its circle and words line up with the icons and values under it.
@@ -732,6 +673,26 @@ private fun TaskTitle(
     )
 }
 
+/** "Done Dec 24, 1:10 PM by Sam Rivera". Working alone, there is no need to say who. */
+@Composable
+private fun DoneLine(task: TaskDetail, by: String?, now: ZonedDateTime) {
+    val time = doneWhen(task.done_at, now) ?: return
+    val day = "when" to formatWhen(time, now, LocalAppLocale.current)
+    FieldRow(Icons.Outlined.CalendarToday) {
+        FieldButton(
+            text = if (by == null) t("contactsTasks.doneWhen", day) else t("contactsTasks.doneWhenBy", day, "name" to by),
+            onClick = null,
+        )
+    }
+}
+
+/** Who finished it, when that says something. */
+@Composable
+private fun TaskChoices.finisherOf(task: TaskDetail): String? {
+    val id = task.done_by_user_id?.takeIf { hasCrew && task.done } ?: return null
+    return if (id == meUserId) t("thread.you") else people?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null }
+}
+
 /** The text or call it was made from decides who the customer is. */
 private fun TaskDetail.isFromSource() = message_id != null || source_call != null || source != null
 
@@ -743,22 +704,27 @@ private fun TaskDetailFields(
     editor: TaskEditor,
     choices: TaskChoices,
     references: ReferenceSource,
-    workspaceZone: ZoneId,
-    onPlan: (PlannerStart) -> Unit,
+    /** Null for somebody who can only read. */
+    onBook: ((visit: VisitAhead?, after: VisitAhead?) -> Unit)?,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onOpenTask: ((taskId: String) -> Unit)?,
     onAddChecklist: (() -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
-    val now = ZonedDateTime.now()
+    val now = workspaceNow()
     val due = taskDue(task, now.zone)
     val bookedAt = parseInstant(task.scheduled_at)
-    val isVisitOver = bookedAt != null && !task.done && bookedAt.atZone(now.zone).toLocalDate() < now.toLocalDate()
-    val bookAgain: @Composable () -> Unit = {
-        SecondaryButton(onClick = { onPlan(PlannerStart(day = null, bookTask = task.id)) }, compact = true) {
-            Text(t("contactsTasks.bookAgain"))
+    val visits = visitsAhead(task, now)
+    val you = t("thread.you")
+    val teammate = t("contactsTasks.teammate")
+    val nobody = t("contactsTasks.planNobody").replaceFirstChar(Char::lowercase)
+    val crewText: ((List<String>) -> String)? =
+        if (choices.hasCrew && crewsDiffer(task.assigneeIdList, visits)) {
+            { ids -> joinNames(peopleNames(ids, choices, you, teammate), locale) ?: nobody }
+        } else {
+            null
         }
-    }
     val marks: (@Composable () -> Unit)? = if (task.calendar_hold || task.confirmed_at != null) {
         {
             Row(
@@ -772,6 +738,16 @@ private fun TaskDetailFields(
     } else {
         null
     }
+    @Composable
+    fun otherOne(id: String, day: TaskWhen, icon: ImageVector, words: String) =
+        OtherTaskRow(icon, t(words, "when" to formatWhen(day, now, locale)), onOpenTask?.let { open -> { open(id) } })
+    val next = task.next_task?.takeIf { task.done }?.let { it.id to taskWhen(it.scheduled_at, it.due_on, it.due_at, now) }
+    val last = task.last_task?.takeUnless { task.done }?.let { one ->
+        parseInstant(one.done_at)?.let { one.id to TaskWhen(it.atZone(now.zone).toLocalDate(), at = null, booked = false) }
+    }
+    // What was read on another day says nothing about this one.
+    val today = task.on_my_way?.takeIf { visits.any { visit -> visit.at.toLocalDate() == now.toLocalDate() } }
+    val finisher = choices.finisherOf(task)
     TaskFields(
         values = TaskFieldValues(
             due = due,
@@ -800,35 +776,27 @@ private fun TaskDetailFields(
         choices = choices,
         now = now,
         saved = true,
-        done = task.done,
+        finished = if (task.done) ({ DoneLine(task, finisher, now) }) else null,
         onAddChecklist = onAddChecklist,
-        onBook = if (noAccess || task.done || bookedAt != null) null else ({ onPlan(PlannerStart(day = null, bookTask = task.id)) }),
+        onBook = onBook?.takeUnless { noAccess || task.done || (bookedAt != null && visits.isEmpty()) }?.let { { it(null, visits.lastOrNull()) } },
         blockers = blockers,
-        booking = if (noAccess || bookedAt == null) {
-            null
-        } else {
-            {
-                FieldRow(Icons.Outlined.EditCalendar, late = isVisitOver, action = if (isVisitOver) bookAgain else marks) {
-                    val at = bookedAt.atZone(now.zone)
-                    FieldButton(
-                        text = t(
-                            if (isVisitOver) "thread.leadWasBooked" else "contactsTasks.bookedWhen",
-                            "when" to formatWhen(TaskWhen(at.toLocalDate(), at, booked = true), now, locale),
-                        ),
-                        onClick = { onPlan(PlannerStart(day = bookedAt.atZone(workspaceZone).toLocalDate(), bookTask = null)) },
-                        color = if (isVisitOver) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        },
+        booking = if (noAccess || bookedAt == null) null else ({ TaskVisits(task, visits, now, marks, crewText, onBook?.let { book -> { book(it, null) } }) }),
+        peopleAreNamed = (crewText != null && crewsNameEverybody(task.assigneeIdList, visits)) ||
+            (finisher != null && task.assigneeIdList == listOf(task.done_by_user_id)),
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
         dueMarks = marks.takeIf { bookedAt == null },
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
         onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
-        reminder = { CustomerReminder(task, due, now, onChange = editor::setReminders) },
+        onMyWay = today?.takeIf { it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer) { editor.sayOnMyWay(offer, it) } } },
+        told = today?.let { said -> { OnMyWayLine(said, now, choices) } },
+        // They have just heard that somebody is coming.
+        reminder = if (whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
         references = references.takeUnless { noAccess },
         textingCustomer = task.contact?.name.orEmpty().takeIf { task.conversation_id != null },
+        onAgain = editor::doAgain.takeIf { onBook != null && !noAccess },
+        nextOne = next?.second?.let { day -> { otherOne(next.first, day, Icons.Outlined.Repeat, "contactsTasks.nextOne") } },
+        lastOne = last?.let { (id, day) -> { otherOne(id, day, Icons.Outlined.History, "contactsTasks.lastDone") } },
         saveFailures = editor.saveFailures,
     )
 }

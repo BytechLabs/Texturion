@@ -37,6 +37,7 @@ import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
@@ -44,6 +45,7 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.DropdownMenu
@@ -62,9 +64,11 @@ import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
+import java.time.Instant
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val SEARCH_DELAY_MS = 250L
@@ -105,6 +109,7 @@ fun TasksTab(
     var newTaskOpen by remember { mutableStateOf(false) }
     var plannerOpen by remember { mutableStateOf(false) }
     var assigning by remember { mutableStateOf<Task?>(null) }
+    var asksWhichToDelete by remember { mutableStateOf<Task?>(null) }
 
     val members = rememberCacheFirst(cache, CacheKeys.inboxMembers(companyId), refreshKey) {
         mutations.members(companyId).data
@@ -155,6 +160,10 @@ fun TasksTab(
     BackHandler(enabled = selection != null && LocalShellPageActive.current) { selection = null }
 
     fun say(message: String) {
+        if (!scope.isActive) {
+            graph.taskNotices.tryEmit(TaskNotice(message))
+            return
+        }
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(message)
@@ -189,7 +198,9 @@ fun TasksTab(
     }
 
     suspend fun setDone(task: Task, isDone: Boolean): Boolean {
-        val moved = listOf(task.copy(done = isDone))
+        val moved = listOf(
+            task.copy(done = isDone, done_at = Instant.now().toString().takeIf { isDone }, done_by_user_id = me.user_id.takeIf { isDone }),
+        )
         show(TaskStatus.OPEN) { rows -> rows.filterNot { it.id == task.id } + moved.filterNot { isDone } }
         show(TaskStatus.DONE) { rows -> moved.filter { isDone } + rows.filterNot { it.id == task.id } }
         return save { graph.outbox.setTaskDone(companyId, task.id, task.message_id, isDone) }
@@ -197,10 +208,14 @@ fun TasksTab(
 
     fun toggleDone(task: Task, isDone: Boolean) {
         if (isDone) haptics.confirm() else haptics.tap()
-        scope.launch {
-            if (!setDone(task, isDone) || !isDone) return@launch
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showUndo(translate("contactsTasks.markedDone"), translate("thread.undo")) { setDone(task, false) }
+        graph.finish {
+            if (!setDone(task, isDone) || !isDone) return@finish
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showUndo(translate("contactsTasks.markedDone"), translate("thread.undo")) {
+                    graph.finish { setDone(task, false) }
+                }
+            }
         }
     }
 
@@ -209,16 +224,40 @@ fun TasksTab(
         for (status in listOf(TaskStatus.OPEN, TaskStatus.DONE)) {
             show(status) { rows -> rows.map { if (it.id == task.id) changed else it } }
         }
-        scope.launch { save { mutations.setAssignees(companyId, task.id, ids) } }
+        graph.finish { save { mutations.setAssignees(companyId, task.id, ids) } }
+    }
+
+    fun sayDeleted(ids: List<String>, offers: List<TextOffer>, message: String) =
+        graph.sayDeleted(companyId, ids, offers, message, locale, onRestored = { refreshKey++ })
+
+    fun delete(task: Task, reach: TaskScope?) {
+        haptics.reject()
+        graph.finish {
+            var offers = emptyList<TextOffer>()
+            if (save { offers = mutations.delete(companyId, task.id, reach) }) {
+                sayDeleted(listOf(task.id), offers, translate("contactsTasks.taskDeleted"))
+            }
+        }
+    }
+    asksWhichToDelete?.let { task ->
+        DeleteScopeDialog(
+            onPick = {
+                asksWhichToDelete = null
+                delete(task, it)
+            },
+            onDismiss = { asksWhichToDelete = null },
+        )
     }
 
     fun changePicked(picked: List<Task>, change: BulkTaskChange) {
         savingBulk = true
-        scope.launch {
+        graph.finish {
             try {
                 val result = mutations.bulk(companyId, picked.map { it.id }, change)
                 selection = null
-                say(bulkTaskMessage(change, result, locale))
+                val message = bulkTaskMessage(change, result, locale)
+                val deleted = if (change.action == "delete") result.applied.map { it.id } else emptyList()
+                if (deleted.isEmpty()) say(message) else sayDeleted(deleted, result.offers, message)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (_: Exception) {
@@ -230,6 +269,7 @@ fun TasksTab(
         }
     }
 
+    val zone = LocalWorkspaceZone.current
     val csv = rememberCsvSave(load = { mutations.exportCsv(companyId, filters, showDone, locale) }) { cause ->
         say(
             when (cause) {
@@ -304,7 +344,7 @@ fun TasksTab(
                     openTasks == null -> TaskListSkeleton()
                     else -> TaskList(
                         tasks = openTasks,
-                        now = remember(openTasks, refreshKey) { ZonedDateTime.now() },
+                        now = remember(openTasks, refreshKey, zone) { ZonedDateTime.now(zone) },
                         selection = selection,
                         barHeight = barHeight,
                         directions = !showPeople || filters.isOnePerson,
@@ -332,11 +372,12 @@ fun TasksTab(
                                     expanded = expanded,
                                     onDismiss = dismiss,
                                     canDelete = canDelete,
-                                    mutations = mutations,
+                                    graph = graph,
                                     companyId = companyId,
                                     onToggleDone = ::toggleDone,
                                     onAssign = { it: Task -> assigning = it }.takeIf { showPeople },
                                     onOpen = onOpenTask,
+                                    onDelete = { if (needsScopeChoice(it.repeat)) asksWhichToDelete = it else delete(it, null) },
                                     onChanged = { refreshKey++ },
                                     onMessage = ::say,
                                 )

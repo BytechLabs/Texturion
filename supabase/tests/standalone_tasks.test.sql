@@ -676,29 +676,28 @@ begin
   update public.scheduled_messages set status = 'sent' where id = queued;
   outcome := public.update_task(company, job, null, null, t0 + interval '2 hours', false, owner_id);
   if (select count(*) from public.scheduled_messages
-       where task_id = job and origin = 'correction' and status = 'pending'
-         and send_at = now() + interval '10 minutes'
-         and id::text = outcome->'correction'->>'id') is distinct from 1::bigint then
-    raise exception 'A moved booking did not queue exactly one correction with time to undo';
+       where task_id = job and origin = 'correction' and status = 'held' and needs_yes
+         and id::text = outcome->'offers'->0->>'id') is distinct from 1::bigint then
+    raise exception 'A moved booking did not offer exactly one correction';
   end if;
   perform public.update_task(company, job, null, null, t0 + interval '3 hours', false, owner_id);
   if (select count(*) from public.scheduled_messages
-       where task_id = job and origin = 'correction' and status = 'pending') is distinct from 1::bigint then
+       where task_id = job and origin = 'correction' and status = 'held') is distinct from 1::bigint then
     raise exception 'A second move did not supersede the queued correction';
   end if;
   perform public.update_task(company, job, null, null, t0 + interval '1 hour', false, owner_id);
   if exists (select 1 from public.scheduled_messages
-              where task_id = job and origin = 'correction' and status = 'pending') then
+              where task_id = job and origin = 'correction' and status = 'held') then
     raise exception 'Undo failed to cancel the correction';
   end if;
   update public.tasks set deleted_at = now() where id = job;
   if not exists (select 1 from public.scheduled_messages
-                  where task_id = job and origin = 'correction' and status = 'pending') then
+                  where task_id = job and origin = 'correction' and status = 'held') then
     raise exception 'An advertised cancellation did not queue a correction';
   end if;
   update public.tasks set deleted_at = null where id = job;
   if exists (select 1 from public.scheduled_messages
-              where task_id = job and origin = 'correction' and status = 'pending') then
+              where task_id = job and origin = 'correction' and status = 'held') then
     raise exception 'Restoring the booking did not cancel its correction';
   end if;
 

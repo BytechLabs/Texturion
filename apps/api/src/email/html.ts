@@ -145,6 +145,15 @@ export function emailLayout(bodyHtml: string, locale: Locale = "en"): string {
   ].join("");
 }
 
+/** The one thing an email asks somebody to press. */
+export function emailButton(label: string, url: string): string {
+  return (
+    `<p style="margin:24px 0;"><a href="${escapeHtml(url)}" style="display:inline-block;` +
+    `background-color:#191B14;color:#FDFDF9;font-weight:600;text-decoration:none;` +
+    `padding:12px 20px;border-radius:8px;">${escapeHtml(label)}</a></p>`
+  );
+}
+
 /**
  * Turn bare http(s) URLs in already-escaped body HTML into styled links, so a
  * transactional CTA ("See usage: https://...") is clickable in every client,

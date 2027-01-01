@@ -19,7 +19,12 @@ struct MoneyLine: Identifiable {
     var symbol: String
     var tone: Tone = .plain
     let title: String
+    /// Where it stands, on a line of its own so it never reads as part of the work.
+    var state: String?
+    /// The work.
     let detail: String
+    /// What a customer who can still pick is choosing between, to read out when they ring.
+    var prices: [String] = []
     /// What the line under the name offers when it leads with this one.
     var main: NextStep?
     /// Everything else, in the menu.
@@ -89,11 +94,14 @@ private struct MoneyLineRow: View {
 
     private var step: NextStep? { lead?.step != nil || line.toBook != nil ? line.main : nil }
     private var title: String { lead?.title ?? line.title }
+    private var state: String? { lead == nil ? line.state : nil }
     private var detail: String { lead?.detail ?? line.detail }
 
     private var more: [LineAction] {
         step != nil ? line.more : (line.main?.actions ?? []) + line.more
     }
+
+    private var opens: Bool { !more.isEmpty || !line.prices.isEmpty }
 
     private var look: LeadTone? {
         if let lead { return lead.tone }
@@ -125,23 +133,30 @@ private struct MoneyLineRow: View {
 
     @ViewBuilder
     private var pressable: some View {
-        if more.isEmpty {
+        if !opens {
             words
         } else {
             Menu {
+                if !line.prices.isEmpty {
+                    Section {
+                        ForEach(Array(line.prices.enumerated()), id: \.offset) { Text($0.element) }
+                    }
+                }
                 LineActionButtons(actions: more)
             } label: {
                 words
             }
             .menuStyle(.button)
+            // A menu that opens upwards puts its last row on top otherwise.
+            .menuOrder(line.prices.isEmpty ? .automatic : .fixed)
             .buttonStyle(.plain)
-            .accessibilityLabel("\(title), \(detail)")
+            .accessibilityLabel([title, state, detail].compactMap { $0 }.joined(separator: ", "))
             .accessibilityHint(AppStrings.translate(appLocale, "payments.moreFor", ["what": title]))
         }
     }
 
     private var titled: Text {
-        more.isEmpty ? Text(title) : titleWithArrow(title, "chevron.down", color: quiet)
+        !opens ? Text(title) : titleWithArrow(title, "chevron.down", color: quiet)
     }
 
     private var words: some View {
@@ -154,12 +169,17 @@ private struct MoneyLineRow: View {
                 titled
                     .font(.golos(15, weight: .medium))
                     .foregroundStyle(look?.ink ?? BrandColor.ink)
-                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
+                if let state {
+                    Text(state)
+                        .font(.golos(13))
+                        .foregroundStyle(quiet)
+                        .multilineTextAlignment(.leading)
+                }
                 Text(detail)
                     .font(.golos(13))
                     .foregroundStyle(quiet)
-                    .lineLimit(2)
+                    .lineLimit(state == nil ? 2 : 1)
                     .multilineTextAlignment(.leading)
             }
         }

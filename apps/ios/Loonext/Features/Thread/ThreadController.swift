@@ -9,6 +9,11 @@ struct ThreadNotice: Identifiable, Sendable {
     var action: (@MainActor () -> Void)?
     /// #710: a delete notice's second action, "View Trash". Nil on every other notice.
     var trashLabel: String?
+
+    /// The same notice, with one more thing to say.
+    func adding(_ words: String) -> ThreadNotice {
+        ThreadNotice(id: id, text: "\(text) \(words)", actionLabel: actionLabel, action: action, trashLabel: trashLabel)
+    }
 }
 
 extension ApiError {
@@ -254,21 +259,7 @@ final class ThreadController {
     }
 
     /// Work they said yes to now has a day.
-    func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
-        workMoved()
-        notifyUndoable(news) {
-            Task {
-                do {
-                    try await undo()
-                    self.workMoved()
-                } catch {
-                    self.notify(error.userMessage)
-                }
-            }
-        }
-    }
-
-    private func workMoved() {
+    func booked() {
         taskChangedTick += 1
         Task { await self.refreshTasks() }
     }
@@ -475,7 +466,7 @@ final class ThreadController {
     /// scheduled message the moment the customer replies, and a screen still
     /// saying "Sending Tue, 8:00 AM" would be telling the crew something that
     /// stopped being true.
-    private func refreshScheduled() async throws {
+    func refreshScheduled() async throws {
         scheduled = try await repo.scheduledMessages(
             companyId: companyId,
             conversationId: conversationId
@@ -526,6 +517,7 @@ final class ThreadController {
         do {
             _ = try await repo.changeScheduledMessage(companyId: companyId, id: id, change)
             try? await refreshScheduled()
+            AskToText.shared.settled([id])
             return .scheduled
         } catch let error as ApiError
             where error.code == ApiErrorCode.quietHoursConfirmationRequired {
@@ -535,6 +527,17 @@ final class ThreadController {
             notify(AppStrings.translate(locale, "thread.scheduledUpdateFailed"))
             return .failed
         }
+    }
+
+    /// Say yes to a text that nobody has sent yet. The server picks the hour.
+    func sendOffered(_ id: String) async {
+        do {
+            _ = try await repo.sendOffered(companyId: companyId, [OfferedText(id: id)])
+            AskToText.shared.settled([id])
+        } catch {
+            notify(AppStrings.translate(locale, "contactsTasks.askTextFailed"))
+        }
+        try? await refreshScheduled()
     }
 
     /// Call one off.
@@ -552,6 +555,7 @@ final class ThreadController {
                 notifyUndoable(ScheduledSend.copyLine("canceled_confirmation", locale: locale)) {
                     Task { await self.restoreScheduled(id, canceledAt: receipt.canceled_at) }
                 }
+                AskToText.shared.settled([id])
                 try? await refreshScheduled()
             } catch {
                 // It is still queued. Putting it back is the only honest state:
@@ -1739,10 +1743,10 @@ final class ThreadController {
     func toggleTaskDone(_ task: TaskItem) {
         guard case .ready(let rows)? = conversationTasks else { return }
         let turningOn = !task.done
-        func swap(_ rows: [TaskItem], _ value: Bool) -> [TaskItem] {
-            rows.map { $0.id == task.id ? $0.replacingDone(value) : $0 }
+        func swap(_ rows: [TaskItem], _ now: TaskItem) -> [TaskItem] {
+            rows.map { $0.id == task.id ? now : $0 }
         }
-        conversationTasks = .ready(swap(rows, turningOn))
+        conversationTasks = .ready(swap(rows, task.ticked(turningOn)))
         Task {
             do {
                 try await tickTask(task.id, task.message_id, turningOn)
@@ -1758,7 +1762,7 @@ final class ThreadController {
                 try? await refreshEvents()
             } catch {
                 if case .ready(let current)? = conversationTasks {
-                    conversationTasks = .ready(swap(current, task.done))
+                    conversationTasks = .ready(swap(current, task))
                 }
                 notify(error.userMessage)
             }
@@ -1949,48 +1953,6 @@ extension Message {
             automation: automation,
             edited_at: edited_at,
             public_link_ids: public_link_ids
-        )
-    }
-}
-
-extension TaskItem {
-    /// The contact-panel checklist's optimistic done toggle (`done`/`status`
-    /// are DERIVED from the source message server-side; this is the local echo).
-    func replacingDone(_ done: Bool) -> TaskItem {
-        TaskItem(
-            id: id,
-            company_id: company_id,
-            message_id: message_id,
-            conversation_id: conversation_id,
-            title: title,
-            description: description,
-            assigned_user_id: assigned_user_id,
-            due_at: due_at,
-            created_by_user_id: created_by_user_id,
-            created_at: created_at,
-            updated_at: updated_at,
-            done: done,
-            status: done ? "done" : "open",
-            contact: contact,
-            attachment_count: attachment_count,
-            addr_street: addr_street,
-            addr_unit: addr_unit,
-            addr_city: addr_city,
-            addr_state: addr_state,
-            addr_postal_code: addr_postal_code,
-            addr_country: addr_country,
-            addr_provenance: addr_provenance,
-            source: source,
-            call: call,
-            priority: priority,
-            labels: labels,
-            series_id: series_id,
-            occurrence_no: occurrence_no,
-            `repeat`: `repeat`,
-            // #689 C: carried, or an optimistic done toggle would drop the crew
-            // from the checklist row until the next refetch.
-            assignee_ids: assignee_ids,
-            assignees: assignees
         )
     }
 }

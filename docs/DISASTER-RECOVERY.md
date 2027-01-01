@@ -76,6 +76,8 @@ time is Amazon building a machine, not our data, so it stays about the same as w
    Hyperdrive, the release and the daily check find the restored one with nothing to change.
    Each rename restarts that database and takes about ten minutes, and the product is down
    from the first one on.
+   Then run `bash scripts/amazon/restore.sh`, which lets the restore job into this one. Amazon
+   knows a database by an id of its own, and the restored one has another.
 8. **Open the app and see that it answers from the restored one**, then re-enable outbound.
 9. Only now delete `loonext-old`. Both count towards the spend limit.
 

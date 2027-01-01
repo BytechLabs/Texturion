@@ -121,7 +121,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     fileName: "Quotes",
     columns:
       "id,contact_id,conversation_id,message_id,created_by,amount_cents,currency,description," +
-      "status,created_at,sent_at,viewed_at,decided_at,expires_at",
+      "options,chosen_option,status,created_at,sent_at,viewed_at,decided_at,expires_at",
   },
   {
     table: "payment_requests",

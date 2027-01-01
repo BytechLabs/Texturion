@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.loonext.android.core.auth.PasskeyStep
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -148,6 +149,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
+                scope.repo.proveBeforeChange(scope.companyId)
                 val token = scope.graph.api.freshSession()?.accessToken
                     ?: error(AppStrings.translate(locale, "settingsMore.signedOut"))
                 val enrolled = scope.graph.supabaseAuth.enrollTotp(
@@ -174,6 +176,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
+                scope.repo.proveBeforeChange(scope.companyId)
                 val token = scope.graph.api.freshSession()?.accessToken
                     ?: error(AppStrings.translate(locale, "settingsMore.signedOut"))
                 val factor = scope.graph.supabaseAuth.enrollWebauthn(
@@ -182,9 +185,9 @@ private fun TwoFactorBody(
                 )
                 val factorId = factor["id"]!!.toString().trim('"')
                 val challenge = scope.graph.supabaseAuth.challengeWebauthn(
-                    token, factorId, WEBAUTHN_RP_ID,
+                    token, factorId, WEBAUTHN_RP_ID, PasskeyStep.CREATE,
                 )
-                when (val created = createPasskey(context, challenge.creationOptionsJson)) {
+                when (val created = createPasskey(context, challenge.optionsJson)) {
                     is PasskeyResult.Dismissed -> {
                         // They changed their mind, which is not an error.
                         scope.graph.supabaseAuth.unenrollFactor(token, factorId)
@@ -198,16 +201,17 @@ private fun TwoFactorBody(
                         if (created.domainNotAssociated) passkeysAvailable = false
                     }
 
-                    is PasskeyResult.Created -> {
+                    is PasskeyResult.Answered -> {
                         val next = scope.graph.supabaseAuth.verifyWebauthn(
                             token,
                             factorId,
                             challenge.challengeId,
                             WEBAUTHN_RP_ID,
-                            created.registrationResponseJson,
+                            PasskeyStep.CREATE,
+                            created.responseJson,
                         )
                         scope.graph.sessionStore.save(next.toSession())
-                        val issued = scope.repo.issueRecoveryCodes()
+                        val issued = scope.repo.issueRecoveryCodes(scope.companyId)
                         choosing = false
                         step = EnrolStep.Codes(issued.codes)
                         haptics.confirm()
@@ -226,7 +230,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
-                val issued = scope.repo.issueRecoveryCodes()
+                val issued = scope.repo.issueRecoveryCodes(scope.companyId)
                 choosing = false
                 step = EnrolStep.Codes(issued.codes)
             } catch (cause: Exception) {
@@ -341,7 +345,7 @@ private fun TwoFactorBody(
                             token, current.factorId, challenge, code.filter { it.isDigit() },
                         )
                         scope.graph.sessionStore.save(next.toSession())
-                        val issued = scope.repo.issueRecoveryCodes()
+                        val issued = scope.repo.issueRecoveryCodes(scope.companyId)
                         code = ""
                         step = EnrolStep.Codes(issued.codes)
                         haptics.confirm()
@@ -423,13 +427,7 @@ private fun TwoFactorBody(
                 actionError = null
                 coroutines.launch {
                     try {
-                        val token = scope.graph.api.freshSession()?.accessToken
-                            ?: error(
-                                AppStrings.translate(locale, "settingsMore.signedOut"),
-                            )
-                        mfa.factors.forEach { factor ->
-                            scope.graph.supabaseAuth.unenrollFactor(token, factor.id)
-                        }
+                        scope.repo.turnOffTwoFactor(scope.companyId)
                         confirmingOff = false
                         onChanged()
                         scope.showMessage(

@@ -1,10 +1,11 @@
 {
   "name": "@loonext/shared",
-  "version": "0.31.0",
+  "version": "0.33.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./public-site": "./src/public-site.ts",
     "./area-codes": "./src/area-codes.ts",
     "./city-npas": "./src/city-npas.ts"
   },

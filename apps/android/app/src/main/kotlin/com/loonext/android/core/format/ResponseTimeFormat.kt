@@ -1,5 +1,7 @@
 package com.loonext.android.core.format
 
+import com.loonext.android.core.i18n.AppStrings
+
 /**
  * #239 — how a response time READS. Hand-port of
  * `packages/shared/src/response-time.ts`; `ResponseTimeFormatTest` carries the
@@ -12,7 +14,9 @@ package com.loonext.android.core.format
 object ResponseTimeFormat {
 
     /** Rounded, coarse, and honest: the largest unit that still tells the truth. */
-    fun format(seconds: Double?): String {
+    fun format(seconds: Double?, locale: String): String {
+        fun say(key: String, count: Int) = AppStrings.translate(locale, key, mapOf("count" to count.toString()))
+
         // No median is a real state — a window with no answered lead. Refuse to
         // invent a zero; "0 sec" would read as instant service for a workspace
         // that answered nothing.
@@ -22,7 +26,7 @@ object ResponseTimeFormat {
         // Under a minute keeps its precision: it is the number worth bragging
         // about, and "under a minute" would round away the difference between a
         // fifty-second reply and a five-second one.
-        if (total < 60) return "$total sec"
+        if (total < 60) return say("shell.callDurationSeconds", total)
 
         // ROUNDING CARRIES. A rounded remainder can reach a whole unit of the
         // next size up: 3,599 seconds rounds to 60 minutes and 86,399 to 24
@@ -41,13 +45,13 @@ object ResponseTimeFormat {
 
         if (days > 0) {
             val rounded = if (hours >= 12) days + 1 else days
-            return if (rounded == 1) "1 day" else "$rounded days"
+            return say(if (rounded == 1) "inbox.responseDaysOne" else "inbox.responseDaysMany", rounded)
         }
         if (hours > 0) {
-            if (minutes == 0) return if (hours == 1) "1 hr" else "$hours hr"
-            return "$hours hr $minutes min"
+            val whole = say("shell.callDurationHours", hours)
+            return if (minutes == 0) whole else "$whole ${say("shell.callDurationMinutes", minutes)}"
         }
-        return if (minutes == 1) "1 min" else "$minutes min"
+        return say("shell.callDurationMinutes", minutes)
     }
 
     /**

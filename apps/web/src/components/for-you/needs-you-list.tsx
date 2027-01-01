@@ -1,7 +1,7 @@
 "use client";
 
 import { firstNeeds, NEEDS_SHOWN } from "@loonext/shared";
-import { BellRing, Check, MessageCircleOff, MessageCircleWarning, PhoneMissed, Voicemail } from "lucide-react";
+import { BellRing, Check, MessageCircleDashed, MessageCircleOff, MessageCircleWarning, PhoneMissed, Voicemail } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -20,16 +20,24 @@ import { formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import { useIsXl } from "@/lib/use-is-xl";
 
+const TEXT_ALERTS = {
+  text_failed: [MessageCircleWarning, "inbox.forYouTextFailed"],
+  opt_out_hint: [MessageCircleOff, "inbox.forYouOptOutHint"],
+  not_told: [MessageCircleDashed, "inbox.forYouNotTold"],
+  not_told_opted_out: [MessageCircleOff, "inbox.forYouNotToldOptedOut"],
+} as const;
+
 function TextAlertRow({ item }: { item: ForYouTextAlert }) {
   const t = useT();
-  const failed = item.kind === "text_failed";
+  const [icon, detail] = TEXT_ALERTS[item.kind];
+  const tone = item.kind === "text_failed" ? "failed" : "check";
   return (
     <Row
       href={`/inbox/${item.conversation_id}`}
-      lead={<Sign icon={failed ? MessageCircleWarning : MessageCircleOff} tone={failed ? "failed" : "check"} />}
+      lead={<Sign icon={icon} tone={tone} />}
       title={contactDisplayName(item.contact, t)}
-      detail={t(failed ? "inbox.forYouTextFailed" : "inbox.forYouOptOutHint")}
-      tone={failed ? "failed" : "check"}
+      detail={t(detail)}
+      tone={tone}
     />
   );
 }
@@ -38,21 +46,28 @@ function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageCon
   const t = useT();
   const name = contactDisplayName(item.contact, t);
   const { missed_call: missed, last_message: said } = item;
+  // They heard nothing, so it isn't their turn.
+  const failed = !missed && said?.failed === true;
+  function why() {
+    if (missed) return t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall");
+    if (failed) return t("inbox.forYouTextFailed");
+    return said && previewLine(previewFromSnippet(said), t);
+  }
+  function sign() {
+    if (missed) return <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" />;
+    return failed ? <Sign icon={MessageCircleWarning} tone="failed" /> : <Avatar name={name} />;
+  }
   return (
     <Row
       href={`/inbox/${item.conversation_id}`}
-      lead={missed ? <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" /> : <Avatar name={name} />}
+      lead={sign()}
       title={name}
       chip={
         item.status === "new" ? { says: t("inbox.forYouNewLead") }
           : (isUntaken ? { says: t("thread.unassigned"), quiet: true } : undefined)
       }
-      detail={
-        missed
-          ? t(missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
-          : said && previewLine(previewFromSnippet(said), t)
-      }
-      tone={missed ? "failed" : undefined}
+      detail={why()}
+      tone={missed || failed ? "failed" : undefined}
       figure={<Timestamp at={missed?.at ?? item.last_message_at} style="short" />}
     />
   );

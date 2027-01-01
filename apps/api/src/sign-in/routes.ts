@@ -22,6 +22,9 @@ import {
   passwordCodeEmail, recoveryEmail, secondStepRemovedEmail,
 } from "./emails";
 import { challengeOf, googleOf, leaveForGoogle, whoGoogleSentBack } from "./google";
+import {
+  checkNewPasskey, checkPasskey, creationOptions, newNonce, passkeyAnswer, requestOptions,
+} from "./passkeys";
 import { hashPassword, isPassword, NO_ACCOUNT, requireStrong } from "./passwords";
 import { isOffered, notOffered } from "./providers";
 import {
@@ -53,8 +56,9 @@ const MOST_CODE_TRIES = 20;
 /** A session nobody used for a month ends, and so does one whose old token comes back. */
 const IDLE = 720 * 3600;
 const OVERLAP = 10;
-/** An older session needs a code by email before its password changes. */
-const FRESH = 24 * 3600;
+/** For this long after a code or link by email, somebody can choose a new password without another. */
+const TIME_TO_CHOOSE = 3600;
+const A_DAY = 24 * 3600;
 const MOST_FACTORS = 4;
 /** This many codes from an authenticator within a day, from places its owner never used. */
 const TRIES_WORTH_A_WORD = 10;
@@ -545,7 +549,7 @@ async function withApple(c: Context<AppEnv>): Promise<Response> {
   // One session for each token, which is good for ten minutes. The same token can be
   // written in more than one way, and what is signed inside it can't.
   const token = toHex(await keyedHash(signIn, "token", `apple|${person.subject}|${body.nonce}`));
-  if ((await askSignIn(signIn, "count_try", { key: `apple:${token}`, seconds: FRESH })) > 1) {
+  if ((await askSignIn(signIn, "count_try", { key: `apple:${token}`, seconds: A_DAY })) > 1) {
     throw new RefusalError(400, "bad_jwt", "ID token was used already");
   }
   return signedIn(c, await openFor(c, await accountOf(c, "apple", person)));
@@ -632,7 +636,7 @@ signInRoutes.put("/user", async (c) => {
 
   async function changePassword(at: Context<AppEnv>, password: string, nonce?: string) {
     if (isHalfIn) throw needsSecondFactor();
-    await countTry(signIn, "password-here", `own|${ids.user}`);
+    await countTry(signIn, "password-here", `own|${ids.session}`);
     const current = await askSignIn(signIn, "own_password", ids);
     if (current !== null && (await isPassword(signIn, password, current))) {
       throw new RefusalError(422, "same_password", "New password should be different from the old password.");
@@ -642,7 +646,7 @@ signInRoutes.put("/user", async (c) => {
       ...ids,
       password: await hashPassword(signIn, password),
       code: nonce ? await hashCode(signIn, "reauthentication", person.email, nonce.trim()) : null,
-      fresh: FRESH,
+      fresh: TIME_TO_CHOOSE,
       most_tries: MOST_CODE_TRIES,
       place: await placeKey(at, signIn, person.email),
     });
@@ -658,8 +662,12 @@ signInRoutes.put("/user", async (c) => {
         }
         return answer.person;
       }
+      // The apps answer this one the same way. One from before that asks for a code of its own.
       case "needs_code": {
         throw new RefusalError(400, "reauthentication_needed", "Password update requires reauthentication");
+      }
+      case "needs_proof": {
+        throw askForProof(session, answer.missing);
       }
       case "wrong_code": {
         throw new RefusalError(422, "reauthentication_not_valid", "Nonce has expired or is invalid");
@@ -690,6 +698,9 @@ signInRoutes.put("/user", async (c) => {
         await sendFresh(at, signIn, now.email, emailChangeEmail(locale, now.email, to, link(old.token)), next);
         return answer.person;
       }
+      case "needs_proof": {
+        throw askForProof(session, answer.missing);
+      }
       case "exists": {
         throw new RefusalError(422, "email_exists", "A user with this email address has already been registered");
       }
@@ -719,6 +730,22 @@ function factorId(c: Context<AppEnv>): string {
   return id.data;
 }
 
+/**
+ * The apps ask for the code before they come here (POST /v1/mfa/proof). One from before
+ * that shows this sentence. The codes are the ones the rest of the server uses.
+ */
+const askForProof = ({ person }: Session, missing: "authenticator" | "email") =>
+  new RefusalError(
+    403,
+    missing === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
+    localeOf(person) === "fr-CA"
+      ? "Cette modification demande un code, pour confirmer que c’est bien vous. Mettez l’application à jour ou actualisez la page, puis réessayez."
+      : "This needs a code to make sure it’s you. Update the app or reload the page, then try again.",
+    { prove: "change_second_step" },
+  );
+
+const needsSecondStep = () => new RefusalError(403, "insufficient_aal", "AAL2 required to enroll a new factor");
+
 signInRoutes.post("/factors", async (c) => {
   const { env, signIn, session, ids, isHalfIn } = await whoAsks(c);
   const body = await readBody(c, {
@@ -726,23 +753,24 @@ signInRoutes.post("/factors", async (c) => {
     friendly_name: z.string().max(100).default(""),
     issuer: z.string().max(100).optional(),
   });
-  if (body.factor_type === "webauthn") {
-    throw new RefusalError(422, "mfa_webauthn_enroll_not_enabled", "MFA enroll is disabled for WebAuthn");
-  }
-  if (body.factor_type !== "totp") throw invalid("factor_type needs to be totp");
-  const needsProof = () => new RefusalError(403, "insufficient_aal", "AAL2 required to enroll a new factor");
-  if (isHalfIn) throw needsProof();
-  const secret = newSecret();
+  const type = body.factor_type;
+  if (type !== "totp" && type !== "webauthn") throw invalid("factor_type needs to be totp or webauthn");
+  if (isHalfIn) throw needsSecondStep();
+  const secret = type === "totp" ? newSecret() : null;
   const id = crypto.randomUUID();
-  const { outcome } = await askSignIn(signIn, "add_factor", {
-    ...ids, factor: id, name: body.friendly_name, secret: await encrypt(signIn, "factor", secret), most: MOST_FACTORS,
+  const added = await askSignIn(signIn, "add_factor", {
+    ...ids, factor: id, name: body.friendly_name, type, most: MOST_FACTORS,
+    secret: secret === null ? null : await encrypt(signIn, "factor", secret),
   });
-  switch (outcome) {
+  switch (added.outcome) {
     case "ok": {
       break;
     }
     case "needs_second_factor": {
-      throw needsProof();
+      throw needsSecondStep();
+    }
+    case "needs_proof": {
+      throw askForProof(session, added.missing);
     }
     case "same_name": {
       throw new RefusalError(422, "mfa_factor_name_conflict", "A factor with the friendly name for this user already exists");
@@ -754,6 +782,8 @@ signInRoutes.post("/factors", async (c) => {
       throw sessionEnded();
     }
   }
+  // A passkey is made with the challenge it asks for next.
+  if (secret === null) return c.json({ id, type, friendly_name: body.friendly_name });
   const uri = setUpAddress(secret, body.issuer || new URL(env.APP_ORIGIN).host, session.person.email);
   c.header("Cache-Control", "no-store");
   return c.json({
@@ -763,38 +793,37 @@ signInRoutes.post("/factors", async (c) => {
 });
 
 signInRoutes.post("/factors/:id/challenge", async (c) => {
-  const { signIn, ids } = await whoAsks(c);
-  const answer = await askSignIn(signIn, "challenge", { ...ids, factor: factorId(c) });
+  const { env, signIn, session, ids } = await whoAsks(c);
+  const nonce = newNonce();
+  const answer = await askSignIn(signIn, "challenge", { ...ids, factor: factorId(c), nonce });
   if (answer.outcome !== "ok") throw noSuchFactor();
-  return c.json({ id: answer.id, type: "totp", expires_at: Math.floor(Date.now() / 1000) + 300 });
+  const { id, type } = answer;
+  const challenge = { id, type, expires_at: Math.floor(Date.now() / 1000) + 300 };
+  if (type !== "webauthn") return c.json(challenge);
+  const isNew = answer.status !== "verified";
+  const publicKey = await (isNew
+    ? creationOptions(env, session.person, nonce, answer.passkeys)
+    : requestOptions(env, nonce, answer.passkeys));
+  return c.json({
+    ...challenge, webauthn: { type: isNew ? "create" : "request", credential_options: { publicKey } },
+  });
 });
 
-signInRoutes.post("/factors/:id/verify", async (c) => {
-  const { env, signIn, user, session: mine, ids } = await whoAsks(c);
-  const factor = factorId(c);
-  const body = await readBody(c, { challenge_id: z.uuid(), code: z.string().max(20) });
-  const expired = () =>
-    new RefusalError(422, "mfa_challenge_expired", "MFA challenge has expired, verify against another challenge or create a new challenge.");
-  const wrong = () => new RefusalError(422, "mfa_verification_failed", "Invalid TOTP code entered");
+const challengeExpired = () =>
+  new RefusalError(422, "mfa_challenge_expired", "MFA challenge has expired, verify against another challenge or create a new challenge.");
 
+signInRoutes.post("/factors/:id/verify", async (c) => {
+  const { env, signIn, user, session: mine, ids, isHalfIn } = await whoAsks(c);
+  const factor = factorId(c);
+  const body = await readBody(c, {
+    challenge_id: z.uuid(), code: z.string().max(20).optional(), webauthn: passkeyAnswer.optional(),
+  });
   const { email } = mine.person;
   const here = `${user}|${placeOf(c)}`;
   const place = await placeKey(c, signIn, email);
+  const asked = { ...ids, factor, challenge: body.challenge_id };
   await countTry(signIn, "factor-here", here);
-  const kept = await askSignIn(signIn, "factor", { ...ids, factor, challenge: body.challenge_id, place });
-  if (kept.outcome !== "ok" || kept.type !== "totp" || kept.secret === null) throw noSuchFactor();
-  if (!kept.challenged) throw expired();
-  // Whoever is here knows the password. From a new place their codes run out for a day,
-  // and the owner hears of it.
-  if (!kept.known_place && (await countTry(signIn, "factor-account", user)) === TRIES_WORTH_A_WORD) {
-    afterResponse(c, send(c, email, codesTriedEmail(localeOf(mine.person), email, env.APP_ORIGIN))
-      .catch((error: unknown) => reportHandledFailure(env, "sign-in-codes-notice", error)));
-  }
-  const step = await stepOf(body.code.trim(), await decrypt(signIn, "factor", kept.secret));
-  if (step === null) throw wrong();
-  const session = await askSignIn(signIn, "prove_factor", {
-    ...ids, factor, challenge: body.challenge_id, step, place,
-  });
+  const session = await (body.webauthn === undefined ? withCode(body.code ?? "") : withPasskey(body.webauthn));
   switch (session.outcome) {
     case "ok": {
       await forgetTries(signIn, "factor-here", here);
@@ -804,12 +833,55 @@ signInRoutes.post("/factors/:id/verify", async (c) => {
     case "used": {
       throw wrong();
     }
+    case "taken": {
+      throw new RefusalError(422, "mfa_verification_failed", "This passkey already belongs to an account");
+    }
     case "expired": {
-      throw expired();
+      throw challengeExpired();
     }
     default: {
       throw noSuchFactor();
     }
+  }
+
+  async function withCode(code: string) {
+    const kept = await askSignIn(signIn, "factor", { ...asked, place });
+    if (kept.outcome !== "ok" || kept.type !== "totp" || kept.secret === null) throw noSuchFactor();
+    if (!kept.challenged) throw challengeExpired();
+    // Whoever is here knows the password. From a new place their codes run out for a day,
+    // and the owner hears of it.
+    if (!kept.known_place && (await countTry(signIn, "factor-account", user)) === TRIES_WORTH_A_WORD) {
+      afterResponse(c, send(c, email, codesTriedEmail(localeOf(mine.person), email, env.APP_ORIGIN))
+        .catch((error: unknown) => reportHandledFailure(env, "sign-in-codes-notice", error)));
+    }
+    const step = await stepOf(code.trim(), await decrypt(signIn, "factor", kept.secret));
+    if (step === null) throw wrong();
+    return askSignIn(signIn, "prove_factor", { ...asked, step, place });
+  }
+
+  async function withPasskey(answer: z.infer<typeof passkeyAnswer>) {
+    const kept = await askSignIn(signIn, "passkey_asked", asked);
+    if (kept.outcome === "expired") throw challengeExpired();
+    if (kept.outcome !== "ok") throw noSuchFactor();
+    // Only what was asked for is an answer: a passkey is made once, and used from then on.
+    if ((kept.status === "verified") !== (answer.type === "request")) throw notRight();
+    if (answer.type === "create") {
+      if (isHalfIn) throw needsSecondStep();
+      const made = await checkNewPasskey(env, kept.nonce, answer.credential_response);
+      if (made === null) throw notRight();
+      return askSignIn(signIn, "keep_passkey", { ...asked, ...made, transports: made.transports.join(","), place });
+    }
+    const counter = await checkPasskey(env, mine.person, kept.nonce, kept.passkeys, answer.credential_response);
+    if (counter === null) throw notRight();
+    return askSignIn(signIn, "prove_passkey", { ...asked, credential: answer.credential_response.id, counter, place });
+  }
+
+  function wrong() {
+    return new RefusalError(422, "mfa_verification_failed", "Invalid TOTP code entered");
+  }
+
+  function notRight() {
+    return new RefusalError(422, "mfa_verification_failed", "This passkey could not be checked");
   }
 });
 
@@ -817,13 +889,14 @@ signInRoutes.delete("/factors/:id", async (c) => {
   const { env, signIn, session, ids, isHalfIn } = await whoAsks(c);
   const factor = factorId(c);
   const isVerified = session.person.factors?.some(({ id, status }) => id === factor && status === "verified");
-  const { outcome } = isHalfIn && isVerified === true
+  const removed = isHalfIn && isVerified === true
     ? { outcome: "needs_second_factor" as const }
     : await askSignIn(signIn, "remove_factor", { ...ids, factor });
-  if (outcome === "needs_second_factor") {
+  if (removed.outcome === "needs_second_factor") {
     throw new RefusalError(422, "insufficient_aal", "AAL2 required to unenroll verified factor");
   }
-  if (outcome !== "ok") throw noSuchFactor();
+  if (removed.outcome === "needs_proof") throw askForProof(session, removed.missing);
+  if (removed.outcome !== "ok") throw noSuchFactor();
   if (isVerified === true) {
     const { person } = session;
     const email = secondStepRemovedEmail(localeOf(person), person.email, env.APP_ORIGIN);

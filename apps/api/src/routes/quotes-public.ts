@@ -1,15 +1,15 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
-import { effectiveQuoteStatus, resolveLocale } from '@loonext/shared';
-import type { QuoteState } from '@loonext/shared';
+import { chosenQuoteWork, effectiveQuoteStatus, resolveLocale } from '@loonext/shared';
+import type { QuoteOption, QuoteState } from '@loonext/shared';
 
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
 import { notifyQuoteDecision } from "../notifications/payment";
-import { reportHandledFailure, workerEnv } from "../observability/capture";
+import { reportHandledFailure } from "../observability/capture";
 import {
   callerCountry,
   publicLinkGuard,
@@ -21,7 +21,7 @@ import {
   resolvePublicLink,
 } from "../public-links/tokens";
 import { unwrap } from "./core/http";
-import { afterTaskCreated } from "../tasks/follow-ups";
+import { startQuotedWork } from "../tasks/quoted-work";
 
 /**
  * #287 — the half a homeowner sees. Outside `/v1`, and therefore outside every
@@ -52,7 +52,7 @@ import { afterTaskCreated } from "../tasks/follow-ups";
  */
 
 const PUBLIC_COLUMNS =
-  "id,amount_cents,currency,description,status,expires_at,viewed_at,decided_at,decision_version";
+  "id,amount_cents,currency,description,options,status,expires_at,viewed_at,decided_at,decision_version";
 
 /*
  * The accept path reads one more column than the customer is ever shown:
@@ -81,6 +81,7 @@ interface PublicQuoteRow extends QuoteState {
   amount_cents: number;
   currency: string;
   description: string;
+  options: QuoteOption[] | null;
   viewed_at: string | null;
   decided_at: string | null;
   decision_version: number;
@@ -187,6 +188,8 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
     amount_cents: row.amount_cents,
     currency: row.currency,
     description: row.description,
+    // Once they picked one, the amount and the words are that one's.
+    options: status === "accepted" ? null : row.options?.map(({ name, amount_cents }) => ({ name, amount_cents })) ?? null,
     status,
     expires_at: row.expires_at,
     /** Whether pressing accept would do anything, decided here not on a client. */
@@ -198,7 +201,7 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
 
 /** Accept using a single-use credential issued by the public quote page. */
 publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
-  const body = await c.req.json<{ name?: unknown }>().catch(() => null);
+  const body = await c.req.json<{ name?: unknown; option?: unknown }>().catch(() => null);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   if (name.length === 0 || name.length > 120) {
     return errorResponse(c, "validation_failed", "Enter your name to accept this quote.", {
@@ -248,6 +251,13 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
     return c.json({ accepted: false, status }, 409);
   }
 
+  // The page asks which price before it can be pressed, so this is not a customer's slip.
+  const option = typeof body?.option === "number" ? body.option : null;
+  const chosen = option === null ? undefined : row.options?.[option];
+  if (row.options && !chosen) {
+    return c.json({ accepted: false, status }, 409);
+  }
+
   const accepted = unwrap<boolean>(await db.rpc("api_record_quote_decision", {
     p_company_id: resolved.company_id,
     p_quote_id: row.id,
@@ -257,13 +267,16 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
     p_name: name,
     p_reason: null,
     p_country: country,
+    p_option: chosen ? option : null,
   }), "quote acceptance");
   if (!accepted) {
-    const [current] = unwrap<QuoteState[]>(await db.from("quotes").select("status,expires_at")
+    const [current] = unwrap<(QuoteState & { chosen_option: number | null })[]>(await db.from("quotes").select("status,expires_at,chosen_option")
       .eq("company_id", resolved.company_id).eq("id", row.id).limit(1), "quote decision lookup");
     if (!current) return publicLinkNotAvailable(c);
     const currentStatus = effectiveQuoteStatus(current, now);
-    return c.json({ accepted: currentStatus === "accepted", status: currentStatus }, currentStatus === "accepted" ? 200 : 409);
+    // A second press of the same yes is that yes. The page opens anything else again.
+    const same = currentStatus === "accepted" && (current.chosen_option ?? null) === (chosen ? option : null);
+    return c.json({ accepted: same, status: currentStatus }, same ? 200 : 409);
   }
 
   if (row.conversation_id) {
@@ -279,67 +292,12 @@ publicQuoteRoutes.post("/q/:token/accept", publicLinkGuard(), async (c) => {
     });
   }
 
-  /*
-   * #287 — AND THE WORK STARTS.
-   *
-   * "Accepted quote becomes a job, so acceptance flows into the work rather
-   * than stopping at a status." A won job that exists only as a status is one
-   * somebody has to notice and re-type into the task list, which is where it
-   * gets forgotten between the yes and the van.
-   *
-   * THE TASK HANGS OFF THE TEXT THAT CARRIED THE QUOTE. Tasks promote a real
-   * message by design (T0.1 cut standalone ones, because completion derives
-   * from `messages.done_at`), and the message the customer received is the
-   * right one: it is the artefact the job was agreed from.
-   *
-   * THE ACTOR IS THE QUOTE'S AUTHOR, not the customer. A customer is not a
-   * member and cannot own a task; the person who wrote the price is the person
-   * whose work this became.
-   *
-   * NO ADDRESS, deliberately. #287 asks for "a task with the address and the
-   * agreed scope" and the scope transfers cleanly — it is the description the
-   * customer agreed to. The address does not: a contact's is freeform text and
-   * a task's is structured fields, and #214's enrichment is the thing that
-   * turns one into the other under review. Guessing the mapping here would put
-   * an unreviewed address on a job somebody drives to.
-   *
-   * Best-effort and last. The acceptance is the customer's and is already
-   * durable; failing their request because our own bookkeeping failed would
-   * tell them the price was not accepted when it was.
-   */
-  if (row.message_id && row.created_by) {
-    const { data, error } = await db.rpc("create_task", {
-      p_company_id: resolved.company_id,
-      p_message_id: row.message_id,
-      // The scope, in the customer's own agreed words.
-      p_title: row.description.slice(0, 200),
-      p_description: null,
-      p_assigned_user_id: null,
-      p_due_at: null,
-      p_actor_user_id: row.created_by,
-      p_addr_street: null,
-      p_addr_unit: null,
-      p_addr_city: null,
-      p_addr_state: null,
-      p_addr_postal_code: null,
-      p_addr_country: null,
-      p_addr_provenance: null,
-    });
-    if (error) {
-      void reportHandledFailure(workerEnv(), "quote-accepted-job", error, {
-        ids: { quoteId: row.id },
-      });
-    }
-    const result = data as { outcome: string; task?: Record<string, unknown> } | null;
-    if (!error && result?.outcome === "created" && result.task) {
-      await afterTaskCreated(c, {
-        companyId: resolved.company_id,
-        userId: row.created_by,
-        task: result.task,
-        assigneeIds: [],
-      });
-    }
-  }
+  // The customer isn't a member, so the task is made by whoever wrote the price.
+  await startQuotedWork(c, {
+    companyId: resolved.company_id,
+    actorId: row.created_by,
+    quote: chosen ? { ...row, description: chosenQuoteWork(row.description, chosen) } : row,
+  });
 
   return c.json({ accepted: true, status: "accepted" });
 });

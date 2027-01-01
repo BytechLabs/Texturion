@@ -1415,6 +1415,34 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
     const upsert = sb.find("POST", "/rest/v1/contacts")[0]
       .body as Record<string, unknown>;
     expect(upsert.created_by_user_id).toBe(auth.subject);
+    // Somebody new was added, not changed.
+    expect(upsert).not.toHaveProperty("updated_by_user_id");
+  });
+
+  it.each([
+    ["in the Trash", [{ id: CONTACT_ID }], "me"],
+    // Their number is free again, so the apps are told of somebody new.
+    ["deleted forever", [], null],
+  ])("re-adding a contact who was %s says who did (D329)", async (_, waiting, named) => {
+    const sb = stubWithRole("admin");
+    sb.on("POST", "/rest/v1/rpc/api_contact_number_owners", () => [
+      contactRow({ deleted_at: "2026-12-01T00:00:00Z" }),
+    ]);
+    sb.on("GET", "/rest/v1/contacts", () => waiting);
+    sb.on("POST", "/rest/v1/contacts", (call) => [{ ...contactRow(), ...(call.body as object) }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/contacts", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      body: { phone_e164: "+14165550199", name: "Jo Smith" },
+    });
+    expect(res.status).toBe(201);
+    await expect(res.json()).resolves.toMatchObject({ updated_by_user_id: named && auth.subject });
+    expect(sb.find("POST", "/rest/v1/contacts")[0].body).toMatchObject({
+      deleted_at: null,
+      updated_by_user_id: auth.subject,
+    });
   });
 
   it("re-adding an EXISTING live contact updates it — preserves created_by, stamps updated_by, no upsert", async () => {
@@ -1480,6 +1508,87 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
     );
   });
 
+  it("GET names the connected app that added or changed a contact, where no member did (D275)", async () => {
+    const CONNECTION = "c0000000-0000-4000-8000-00000000000a";
+    const OWN_APP = "0a000000-0000-4000-8000-0000000000a0";
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/contacts", () => [
+      contactRow({
+        created_by_user_id: null,
+        created_by_app_connection_id: CONNECTION,
+        updated_by_user_id: auth.subject,
+        updated_by_app_connection_id: null,
+      }),
+    ]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
+    sb.on("GET", "/rest/v1/profiles", () => [{ user_id: auth.subject, display_name: "Casey Owner" }]);
+    sb.on("GET", "/rest/v1/app_connections", () => [
+      { id: CONNECTION, registered_app: null, company_app_id: OWN_APP },
+    ]);
+    sb.on("GET", "/rest/v1/company_apps", () => [{ id: OWN_APP, name: "Dispatch" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${CONTACT_ID}`, {
+      companyId: COMPANY_ID,
+    });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({
+      created_by_user_id: null,
+      created_by_app_connection_id: CONNECTION,
+      created_by_name: "Dispatch",
+      // D325: a name that is an app's is said to be an app's.
+      created_by_kind: "app",
+      updated_by_name: "Casey Owner",
+      updated_by_kind: "member",
+    });
+    const [lookup] = sb.find("GET", "/rest/v1/app_connections");
+    expect(lookup.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(lookup.url.searchParams.get("id")).toBe(`in.(${CONNECTION})`);
+  });
+
+  const ADDING = "c0000000-0000-4000-8000-00000000000a";
+  const CHANGING = "c0000000-0000-4000-8000-00000000000b";
+  /** One app added the contact and another changed it last. */
+  const twoApps = (sb: ReturnType<typeof stubWithRole>) => {
+    sb.on("GET", "/rest/v1/contacts", () => [
+      contactRow({ created_by_app_connection_id: ADDING, updated_by_app_connection_id: CHANGING }),
+    ]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
+    sb.on("GET", "/rest/v1/conversations", () => []);
+    sb.on("GET", "/rest/v1/app_connections", () => [
+      { id: CHANGING, registered_app: null, company_app_id: "0a000000-0000-4000-8000-0000000000b0" },
+      { id: ADDING, registered_app: null, company_app_id: "0a000000-0000-4000-8000-0000000000a0" },
+    ]);
+    sb.on("GET", "/rest/v1/company_apps", () => [
+      { id: "0a000000-0000-4000-8000-0000000000a0", name: "Dispatch" },
+      { id: "0a000000-0000-4000-8000-0000000000b0", name: "Intake" },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+  };
+  const BY_TWO_APPS = {
+    created_by_name: "Dispatch",
+    created_by_kind: "app",
+    updated_by_name: "Intake",
+    updated_by_kind: "app",
+  };
+
+  it("GET keeps the app that added a contact apart from the app that changed it", async () => {
+    const sb = stubWithRole("member");
+    twoApps(sb);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${CONTACT_ID}`, {
+      companyId: COMPANY_ID,
+    });
+    await expect(res.json()).resolves.toMatchObject(BY_TWO_APPS);
+  });
+
+  it("list rows keep the two apps apart too, and say each is an app", async () => {
+    const sb = stubWithRole("member");
+    twoApps(sb);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/contacts", { companyId: COMPANY_ID });
+    const body = await res.json<{ data: Record<string, unknown>[] }>();
+    expect(body.data[0]).toMatchObject(BY_TWO_APPS);
+  });
+
   it("GET returns null names for a pre-existing (actor-less) contact and never queries profiles", async () => {
     const sb = stubWithRole("member");
     // An older row: no created_by/updated_by columns recorded.
@@ -1498,6 +1607,9 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
     const body = await res.json<Record<string, unknown>>();
     expect(body.created_by_name).toBeNull();
     expect(body.updated_by_name).toBeNull();
+    // Nobody named is no kind of somebody.
+    expect(body.created_by_kind).toBeNull();
+    expect(body.updated_by_kind).toBeNull();
     // No actor ids → no profiles round-trip.
     expect(sb.find("GET", "/rest/v1/profiles")).toHaveLength(0);
   });
@@ -1571,7 +1683,7 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
     expect(patch.deleted_by_user_id).toBe(auth.subject);
   });
 
-  it.each([
+  const IMPORT_FORMATS = [
     {
       format: "CSV",
       path: "/v1/contacts/import",
@@ -1585,7 +1697,9 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
         "BEGIN:VCARD\nVERSION:3.0\nFN:B\nTEL:+14165550101\nEND:VCARD\n",
       ),
     },
-  ])("$format import records the creator only for new contacts", async ({ path, form }) => {
+  ];
+
+  it.each(IMPORT_FORMATS)("$format import records the creator only for new contacts", async ({ path, form }) => {
     const sb = stubWithRole("admin");
     noStandingOptOuts(sb);
     sb.on("GET", "/rest/v1/contacts", () => [
@@ -1618,6 +1732,43 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
     expect(rows.find((row) => row.phone_e164 === "+14165550101")).toHaveProperty("created_by_user_id", auth.subject);
   });
 
+  it.each(
+    IMPORT_FORMATS.flatMap((format) => [
+      { ...format, who: "nobody for a contact it leaves as they are", basis: "inbound_sms", deleted_at: null, named: undefined },
+      { ...format, who: "the importer for one it vouches for", basis: null, deleted_at: null, named: "me" },
+      { ...format, who: "the importer for one it brings back", basis: "inbound_sms", deleted_at: "2026-12-01T00:00:00Z", named: "me" },
+    ]),
+  )("$format import names $who (D329)", async ({ path, form, basis, deleted_at, named }) => {
+    const sb = stubWithRole("admin");
+    noStandingOptOuts(sb);
+    sb.on("GET", "/rest/v1/contacts", () => [
+      { phone_e164: "+14165550100", consent_at: basis && "2026-03-12T15:04:00Z", consent_source: basis, deleted_at },
+    ]);
+    sb.on("POST", "/rest/v1/contacts", (call) =>
+      (call.body as { phone_e164: string }[]).map((row) => ({ id: CONTACT_ID, phone_e164: row.phone_e164 })),
+    );
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), path, {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: form(),
+    });
+    expect(res.status).toBe(200);
+    const known = sb
+      .find("POST", "/rest/v1/contacts")
+      .flatMap((call) => call.body as Record<string, unknown>[])
+      .find((row) => row.phone_e164 === "+14165550100");
+    expect(known).toBeDefined();
+    expect(known?.updated_by_user_id).toBe(named && auth.subject);
+    const [lookup] = sb.find("GET", "/rest/v1/contacts");
+    expect(lookup.url.searchParams.get("select")).toContain("deleted_at");
+    // What the file says about them is a write of its own, and it names the importer.
+    expect(sb.find("POST", "/rest/v1/rpc/api_merge_import_contact_details")[0].body).toMatchObject({
+      p_actor: auth.subject,
+    });
+  });
+
   it("an import racing a new contact retries without replacing creator or consent", async () => {
     const sb = stubWithRole("admin");
     noStandingOptOuts(sb);
@@ -1645,6 +1796,7 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
       deleted_at: null,
     }]);
     expect(sb.find("POST", "/rest/v1/rpc/api_merge_import_contact_details")[0].body).toMatchObject({
+      p_actor: auth.subject,
       p_replace: false,
       p_rows: [{ contact_id: CONTACT_ID, profile: { name: "A" } }],
     });
@@ -1670,6 +1822,7 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
       data: { created_by_name: string | null }[];
     }>();
     expect(body.data[0].created_by_name).toBe("Casey Owner");
+    expect(body.data[0]).toMatchObject({ created_by_kind: "member", updated_by_kind: null });
   });
 });
 
@@ -4591,7 +4744,9 @@ describe("POST /v1/contacts/import-vcard (D20 §3.2)", () => {
     const alice = rows.find((row) => row.phone_e164 === "+14165550111");
     expect(alice).not.toHaveProperty("consent_source");
     expect(alice).not.toHaveProperty("consent_at");
+    expect(alice).not.toHaveProperty("updated_by_user_id");
     for (const row of rows.filter((r) => r.phone_e164 !== "+14165550111")) {
+      expect(row).not.toHaveProperty("updated_by_user_id");
       expect(row).toMatchObject({
         consent_source: "attested",
         consent_attested_by: auth.subject,
@@ -5676,6 +5831,9 @@ describe("#246 merging two contacts for the same customer", () => {
     expect(res.status).toBe(200);
     expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
       action: "contact.unmerged",
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_unmerge_contact")[0].body).toMatchObject({
+      p_actor: auth.subject,
     });
   });
 

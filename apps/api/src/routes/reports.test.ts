@@ -98,7 +98,7 @@ function stub(options: {
   current: Record<string, unknown>;
   baseline?: ResponseBaselineResult;
   /** #482: the company's numbers, for the by_number labels. */
-  numbers?: { id: string; number_e164: string | null }[];
+  numbers?: { id: string; number_e164: string | null; label?: string | null }[];
 }): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
@@ -193,6 +193,15 @@ describe("GET /v1/reports/response-time", () => {
         by_number: { median_seconds: number | null }[];
       }>();
       expect(body.by_number[0].median_seconds).toBe(900);
+    });
+
+    it("calls a line what the crew calls it", async () => {
+      const sb = stub({
+        numbers: [{ ...twoNumbers[0], label: " " }, { ...twoNumbers[1], label: "Truck line" }],
+        current: statsPayload([], { by_number: breakdown }),
+      });
+      const body = await (await get(sb)).json<{ by_number: { label: string | null }[] }>();
+      expect(body.by_number.map((r) => r.label)).toEqual(["Truck line", null]);
     });
 
     it("sorts a number nobody answered to the very top", async () => {

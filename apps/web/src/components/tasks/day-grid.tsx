@@ -14,6 +14,7 @@ export function DayGrid({
   onPick,
   isFaded,
   isOff,
+  isBooked,
   isDisabled,
 }: {
   days: readonly string[];
@@ -24,13 +25,15 @@ export function DayGrid({
   isFaded?: (day: string) => boolean;
   /** Striped like a day off in the planner. */
   isOff?: (day: string) => boolean;
+  /** Has the same dot as in the planner. */
+  isBooked?: (day: string) => boolean;
   isDisabled?: (day: string) => boolean;
 }) {
-  const { locale } = useT();
+  const t = useT();
   return (
     <div className="grid grid-cols-7 gap-1 text-center">
       {days.slice(0, WEEK_DAYS).map((day) => (
-        <span key={day} aria-hidden className="text-xs text-app-muted">{formatShortWeekday(day, locale)}</span>
+        <span key={day} aria-hidden className="text-xs text-app-muted">{formatShortWeekday(day, t.locale)}</span>
       ))}
       {days.map((day) => {
         const on = chosen.includes(day);
@@ -40,11 +43,11 @@ export function DayGrid({
             type="button"
             aria-pressed={on}
             aria-current={day === today ? "date" : undefined}
-            aria-label={formatWallDay(day, locale)}
+            aria-label={isBooked?.(day) ? t("tasks.planDayBooked", { day: formatWallDay(day, t.locale) }) : formatWallDay(day, t.locale)}
             disabled={isDisabled?.(day)}
             onClick={() => onPick(day)}
             className={cn(
-              "h-9 rounded-app-ctrl text-sm md:h-8 tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35",
+              "relative h-9 rounded-app-ctrl text-sm md:h-8 tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35",
               on ? "bg-primary text-primary-foreground" : "hover:bg-app-hover",
               !on && isFaded?.(day) && "text-app-muted",
               !on && isOff?.(day) && "app-hatch",
@@ -52,6 +55,7 @@ export function DayGrid({
             )}
           >
             {Number(day.slice(-2))}
+            {isBooked?.(day) && <span aria-hidden className="absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current" />}
           </button>
         );
       })}

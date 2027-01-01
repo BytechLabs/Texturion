@@ -1,96 +1,73 @@
-/**
- * <MissedTextCalculatorStatic>, the §S8 calculator at its default resting
- * state, as pure server DOM in the v4 voice. The no-JS / pre-hydration frame
- * so the "do the math" section is meaningful before (and without) the
- * interactive island; <LazyIsland> swaps in the draggable version on viewport
- * approach.
- *
- * Defaults match the interactive calculator (missed 5 · booked 25% · job
- * $250), the formula is shown in the open, and the output is the same
- * multiplication the island computes (Flare display figure per whitelist
- * §3.4.3), so the swap is seamless.
- */
-
-import { formatMoney } from "@loonext/shared";
+import { formatMoney } from "@loonext/shared/public-site";
+import type { BillingCurrency } from "@loonext/shared";
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { homeCopy } from "@/i18n/marketing/home";
-import { MonoFigure } from "@/components/marketing/fr";
 
-const MISSED = 5;
-const RATE_PCT = 25;
-const JOB_VALUE = 250;
-const WEEKS_PER_MONTH = 4.33;
-const MONTHLY = Math.round(
-  MISSED * (RATE_PCT / 100) * JOB_VALUE * WEEKS_PER_MONTH,
-);
+export const DEFAULT_ESTIMATE = { missed: 5, booked: 25, job: 250 };
+export type Estimate = typeof DEFAULT_ESTIMATE;
 
-function StaticField({ label, display }: { label: string; display: string }) {
+// These figures are the visitor's own amounts in the selected market's currency.
+export function estimateFields(values: Estimate, currency: BillingCurrency, locale: MarketingLocale) {
+  const copy = homeCopy(locale);
+  const money = (amount: number) => formatMoney(amount * 100, currency, currency, locale);
+  return [
+    { key: "missed", label: copy.mathMissed, max: 50, display: String(values.missed) },
+    {
+      key: "booked",
+      label: copy.mathBooked,
+      max: 100,
+      display: (values.booked / 100).toLocaleString(locale, { style: "percent" }),
+    },
+    { key: "job", label: copy.mathJobValue, max: 5000, display: money(values.job) },
+  ] as const;
+}
+
+export function MonthlyEstimate({
+  values,
+  currency,
+  locale,
+}: {
+  values: Estimate;
+  currency: BillingCurrency;
+  locale: MarketingLocale;
+}) {
+  const copy = homeCopy(locale);
+  const weeks = 4.33;
+  const monthly = Math.round(values.missed * (values.booked / 100) * values.job * weeks);
+  const fields = estimateFields(values, currency, locale);
   return (
-    <div>
-      <div className="flex items-baseline justify-between text-[0.875rem] font-semibold text-[color:var(--fr-ink)]">
-        <span>{label}</span>
-        <span className="fr-mono-data text-[color:var(--fr-ink)]">
-          {display}
+    <div className="mt-5 border-t border-[color:var(--fr-rule)] pt-5">
+      <p className="text-base" aria-live="polite" aria-atomic="true">
+        {copy.mathThatsAbout}
+        <span className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[color:var(--fr-ink)]">
+          <strong className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+            {formatMoney(monthly * 100, currency, currency, locale)}
+          </strong>
+          {copy.mathPerMonth}
         </span>
-      </div>
-      {/* Inert track; the interactive island replaces this with a real slider. */}
-      <div
-        className="mt-2 h-1.5 w-full rounded-full bg-[color:var(--fr-frost)]"
-        aria-hidden
-      />
+        {copy.mathLost}
+      </p>
+      <p className="mt-3 text-sm tabular-nums">
+        {fields.map((field) => field.display).join(" × ")} × {copy.mathWeeks}
+      </p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed">{copy.mathNote}</p>
     </div>
   );
 }
 
-export function MissedTextCalculatorStatic({
-  locale = "en",
-}: {
-  locale?: MarketingLocale;
-} = {}) {
-  const copy = homeCopy(locale);
-  const percent = (RATE_PCT / 100).toLocaleString(locale, { style: "percent" });
-  const money = (dollars: number) => formatMoney(dollars * 100, "usd", "usd", locale);
+export function MissedTextCalculatorStatic({ locale = "en" }: { locale?: MarketingLocale } = {}) {
   return (
-    <div className="fr-card p-6">
-      <div className="grid gap-5">
-        {/* Derived from the constants above, so the resting frame cannot drift
-            from the formula printed under it. */}
-        <StaticField
-          label={copy.mathMissed}
-          display={String(MISSED)}
-        />
-        <StaticField
-          label={copy.mathBooked}
-          display={percent}
-        />
-        <StaticField label={copy.mathJobValue} display={money(JOB_VALUE)} />
-      </div>
-
-      <div className="mt-6 rounded-[10px] bg-[color:var(--fr-frost)] p-5">
-        <p>
-          <span className="block text-[0.9375rem] text-[color:var(--fr-ink)]">
-            {copy.mathThatsAbout}
-          </span>
-          {/* The one Flare display element (§3.4.3): 48px+, bold, mono. */}
-          <MonoFigure
-            value={money(MONTHLY)}
-            suffix={copy.mathPerMonth}
-            tone="flare"
-            className="mt-1"
-          />
-          <span className="mt-4 block text-[0.9375rem] text-[color:var(--fr-ink)]">
-            {copy.mathLost}
-          </span>
-        </p>
-        <p className="fr-mono-data mt-3 text-[0.8125rem] text-[color:var(--fr-ink-55)]">
-          {MISSED} × {percent} × {money(JOB_VALUE)} × {copy.mathWeeks}
-        </p>
-      </div>
-
-      <p className="mt-4 text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-        {copy.mathNote}
-      </p>
+    <div>
+      <dl className="space-y-3 text-base">
+        {estimateFields(DEFAULT_ESTIMATE, "usd", locale).map((field) => (
+          <div className="flex min-h-20 items-center justify-between gap-3" key={field.key}>
+            <dt>{field.label}</dt>
+            <dd className="font-semibold tabular-nums">{field.display}</dd>
+          </div>
+        ))}
+      </dl>
+      <MonthlyEstimate values={DEFAULT_ESTIMATE} currency="usd" locale={locale} />
     </div>
   );
 }

@@ -6,7 +6,7 @@ import com.loonext.android.core.model.AttachmentUrl
 import com.loonext.android.core.model.BulkTasksResult
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.Message
-import com.loonext.android.core.model.BookingCorrection
+import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskAddressInput
@@ -214,6 +214,10 @@ class TaskMutations(private val api: ApiClient) {
             },
         )
 
+    /** The same work, that many months from today, and from each time it is done after that. */
+    suspend fun doAgain(companyId: String, taskId: String, months: Int): Task =
+        patch(companyId, taskId, buildJsonObject { put("repeat", againJson(months)) })
+
     /** #693: attach a workspace tag by id, or by name (created if new). */
     suspend fun addLabel(
         companyId: String,
@@ -357,9 +361,10 @@ class TaskMutations(private val api: ApiClient) {
 
     /**
      * Soft-delete to the Trash; needs records.delete (403 otherwise). #693: on a
-     * repeating job, "this" skips one and "future" ends the repeat.
+     * repeating job, "this" skips one and "future" ends the repeat. Returns the texts
+     * telling customers that their visit is off.
      */
-    suspend fun delete(companyId: String, taskId: String, scope: TaskScope? = null): BookingCorrection? {
+    suspend fun delete(companyId: String, taskId: String, scope: TaskScope? = null): List<TextOffer> {
         val path = "/v1/tasks/${pathSegment(taskId)}"
         val response = api.raw(
             "DELETE",
@@ -368,8 +373,8 @@ class TaskMutations(private val api: ApiClient) {
             companyId = companyId,
         )
         return response.takeUnless(String::isBlank)?.let {
-            api.decodeBody<BookingCorrectionResponse>(path, it).correction
-        }
+            api.decodeBody<DeletedTask>(path, it).offers
+        }.orEmpty()
     }
 
     /** One page of a task's history and comments, newest page first (#689). */
@@ -532,7 +537,7 @@ data class BulkTaskChange(
 data class LinkedSourceTask(val id: String, val title: String, val done: Boolean)
 
 @Serializable
-private data class BookingCorrectionResponse(val correction: BookingCorrection? = null)
+private data class DeletedTask(val offers: List<TextOffer> = emptyList())
 
 /** POST /v1/tasks/:id/tags answer: the tag and the task's labels after it. */
 @Serializable

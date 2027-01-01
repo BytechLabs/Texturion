@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { proveFactor } from "./prove-factor";
+import { NoAuthenticatorError, proveFactor } from "./prove-factor";
 
 const { listFactors, challengeAndVerify } = vi.hoisted(() => ({
   listFactors: vi.fn(),
@@ -27,5 +27,5 @@ it("refuses a code that none of them shows, and an account without one", async (
   challengeAndVerify.mockResolvedValue({ error: new Error("no") });
   await expect(proveFactor("123456")).rejects.toThrow("no");
   listFactors.mockResolvedValue({ data: { totp: [] }, error: null });
-  await expect(proveFactor("123456")).rejects.toThrow("authenticator");
+  await expect(proveFactor("123456")).rejects.toThrow(NoAuthenticatorError);
 });

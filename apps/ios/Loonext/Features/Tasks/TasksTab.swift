@@ -45,6 +45,7 @@ struct TasksTab: View {
     @State private var noticeDismissTask: Task<Void, Never>?
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     /// The most pages of open tasks the list loads.
     private static let openPages = 10
@@ -203,7 +204,7 @@ struct TasksTab: View {
                 ForEach(loaded.groups) { group in
                     TaskGroupSection(
                         group: group,
-                        now: loaded.loadedAt,
+                        clock: loaded.clock,
                         isOnePerson: narrowing.isOnePerson || people.count == 1,
                         showsAll: expanded.contains(group.id),
                         context: context,
@@ -215,7 +216,7 @@ struct TasksTab: View {
                         done: done,
                         failure: doneFailure,
                         loadingMore: loadingMoreDone,
-                        now: loaded.loadedAt,
+                        clock: loaded.clock,
                         context: context,
                         onRetry: { refreshKey += 1 },
                         onLoadMore: {
@@ -280,14 +281,14 @@ struct TasksTab: View {
         if loaded == nil, let kept: Page<TaskItem> = await graph.tasksApi.api.cachedGet(
             "/v1/tasks", query: taskQueryParams(filters, limit: taskPageLimit), companyId: companyId
         ), !Task.isCancelled {
-            loaded = OpenTasks(kept.data, narrowing: asked)
+            loaded = OpenTasks(kept.data, narrowing: asked, clock: TaskClock(in: workspaceZone))
         }
         do {
             let page = try await graph.tasksApi.pages(
                 companyId: companyId, filters: filters, count: Self.openPages
             )
             guard !Task.isCancelled else { return }
-            loaded = OpenTasks(page.data, narrowing: asked)
+            loaded = OpenTasks(page.data, narrowing: asked, clock: TaskClock(in: workspaceZone))
             // Read back, unless the tick is still on its way.
             ticks = ticks.filter { ticking.contains($0.key) || !$0.value }
         } catch {
@@ -365,11 +366,14 @@ struct TasksTab: View {
     private func assign(_ task: TaskItem, to userIds: [String]) {
         Task {
             do {
-                try await TaskMutations(api: graph.api).update(
+                let saved = try await TaskMutations(api: graph.api).update(
                     companyId: companyId,
                     taskId: task.id,
                     body: taskAssigneesBody(userIds),
                     scope: taskNeedsScope(task.repeatRule) ? "this" : nil
+                )
+                AskToText.shared.changed(
+                    tasks: [task.id], offers: saved.offers, api: graph.api, companyId: companyId
                 )
             } catch {
                 say(error.userMessage)
@@ -397,7 +401,7 @@ struct TasksTab: View {
             menu?.onAssign = nil
             return
         }
-        menu?.onAssign = { task in assigning = DatedTask(task, now: Date()) }
+        menu?.onAssign = { task in assigning = DatedTask(task, clock: TaskClock(in: workspaceZone)) }
     }
 
     // MARK: - Selecting
@@ -437,7 +441,16 @@ struct TasksTab: View {
                 )
                 selection = nil
                 refreshKey += 1
-                say(change.message(for: result, locale: appLocale))
+                let message = change.message(for: result, locale: appLocale)
+                let deleted = change == .delete ? result.applied.map(\.id) : []
+                if deleted.isEmpty {
+                    say(message)
+                } else {
+                    sayTasksDeleted(
+                        message, ids: deleted, offers: result.offers, api: graph.api, companyId: companyId, locale: appLocale,
+                        onRestored: { refreshKey += 1 }
+                    )
+                }
             } catch {
                 say(text("contactsTasks.bulkFailed"))
             }
@@ -503,16 +516,15 @@ private struct TaskListRequest: Equatable {
 private struct OpenTasks {
     /// The search and filters these answer.
     let narrowing: TaskNarrowing
-    let loadedAt: Date
+    let clock: TaskClock
     let groups: [GroupedTasks]
 
     var tasks: [TaskItem] { groups.flatMap { $0.rows.map(\.task) } }
 
-    init(_ tasks: [TaskItem], narrowing: TaskNarrowing) {
-        let now = Date()
+    init(_ tasks: [TaskItem], narrowing: TaskNarrowing, clock: TaskClock) {
         self.narrowing = narrowing
-        loadedAt = now
-        groups = groupTasks(tasks, now: now)
+        self.clock = clock
+        groups = groupTasks(tasks, clock: clock)
     }
 }
 

@@ -95,12 +95,19 @@ extension XCTestCase {
                 .environment(\.appLocale, locale)
                 .environment(\.locale, UiLocale.platformLocale(locale))
                 .environment(\.colorScheme, scheme)
+                // A picture is of the screen at rest, not of something still sliding in.
+                .transaction { change in
+                    change.animation = nil
+                    change.disablesAnimations = true
+                }
 
             let bounds = CGRect(x: 0, y: 0, width: width, height: height)
             let window = UIWindow(frame: bounds)
             window.overrideUserInterfaceStyle = style
             let host = UIHostingController(rootView: page)
             window.rootViewController = host
+            // What a sheet paints behind its content. Without it the dark ones are white.
+            host.view.backgroundColor = .systemBackground.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
             window.isHidden = false
             host.view.frame = bounds
             host.view.layoutIfNeeded()

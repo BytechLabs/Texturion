@@ -49,6 +49,7 @@ vi.mock("@/lib/api/team", () => ({
   useHasTeammates: () => members.length > 1,
   useMembers: () => ({ data: { data: members } }),
 }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "company-1",
 }));

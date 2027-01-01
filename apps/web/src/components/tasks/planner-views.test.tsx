@@ -17,7 +17,7 @@ const person = (id: string, name: string, over: Partial<PlannerPerson> = {}): Pl
   ...over,
 });
 const task = (id: string, title: string, over: object = {}) => ({
-  id, title, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null, ...over,
+  id, title, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], ...over,
 });
 const visit = (id: string, assignee_id: string | null, date: string, over: object = {}) =>
   ({ id, task_id: "paint", assignee_id, date, start: "09:00", end: "11:00", warning: null, ...over });
@@ -29,6 +29,9 @@ const week: PlannerWeek = {
   tasks: [task("paint", "Paint the hall", { repeats: true }), task("sink", "Fix the sink", { booked: false }), task("roof", "Patch the roof", { booked: false })],
   bookings: [visit("b1", "sam", TUE), visit("b2", null, WED)],
 };
+
+/** Sam and Ali go to the same visit. */
+const crew = { ...week, bookings: [visit("b1", "sam", TUE), visit("b2", "ali", TUE)] };
 
 function actions() {
   return {
@@ -75,9 +78,9 @@ describe("a day on a phone", () => {
     const { onBook, onMoveDay, onTimeOff, ...rest } = actions();
     render(<DayList week={week} date={TUE} {...{ onBook, onMoveDay, onTimeOff }} {...rest} onDate={vi.fn()} />);
     choose(/^S Sam$|^Sam$/, "Move visits");
-    expect(onMoveDay).toHaveBeenCalledWith(TUE, "sam");
+    expect(onMoveDay).toHaveBeenCalledWith([TUE], ["sam"]);
     choose(/Ali/, "Book a task");
-    expect(onBook).toHaveBeenCalledWith("ali", TUE);
+    expect(onBook).toHaveBeenCalledWith(["ali"], TUE);
     choose(/Ali/, "Time off");
     expect(onTimeOff).toHaveBeenCalledWith(week.people[2]);
     expect(itemsBehind(/^M Mia$|^Mia$/)).toEqual(["Time off"]);
@@ -86,9 +89,36 @@ describe("a day on a phone", () => {
     expect(onTimeOff).toHaveBeenLastCalledWith(week.people[1]);
   });
 
+  it("puts a crew on the same visit in one row, and books or moves all of them", () => {
+    const { onBook, onMoveDay, onTimeOff, ...rest } = actions();
+    render(<DayList week={crew} date={TUE} {...{ onBook, onMoveDay, onTimeOff }} {...rest} onDate={vi.fn()} />);
+    expect(screen.getAllByRole("button", { name: /Paint the hall/ })).toHaveLength(1);
+    choose(/^Sam, Ali$/, "Book a task");
+    expect(onBook).toHaveBeenCalledWith(["sam", "ali"], TUE);
+    choose(/^Sam, Ali$/, "Move visits");
+    expect(onMoveDay).toHaveBeenCalledWith([TUE], ["sam", "ali"]);
+    itemsBehind(/^Sam, Ali$/);
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Time off" }), { key: "ArrowRight" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ali" }));
+    expect(onTimeOff).toHaveBeenCalledWith(week.people[2]);
+  });
+
+  it("opens somebody's own time off from a crew's row, with no list of the others", () => {
+    const { onTimeOff, ...rest } = actions();
+    render(<DayList week={crew} date={TUE} {...rest} onTimeOff={onTimeOff} canSetOff={({ id }) => id === "ali"} onDate={vi.fn()} />);
+    choose(/^Sam, Ali$/, "Time off");
+    expect(onTimeOff).toHaveBeenCalledWith(week.people[2]);
+  });
+
   it("is only a name to somebody who can't change anything", () => {
     render(<DayList week={week} date={TUE} {...actions()} canBook={false} canSetOff={() => false} onDate={vi.fn()} />);
     expect(screen.getByText("Ali").closest("button")).toBeNull();
+  });
+
+  it("says whose a visit is and where", () => {
+    const place = ["Maria Alvarez", "1214 Cypress Ave"];
+    render(<DayList week={{ ...week, tasks: [{ ...week.tasks[0], place }] }} date={TUE} {...actions()} onDate={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Paint the hall/ }).textContent).toContain("Maria Alvarez, 1214 Cypress Ave");
   });
 
   it("says a visit on a day off needs a look, without saying the day off twice", () => {
@@ -127,9 +157,9 @@ describe("the week", () => {
     // Two days off, and three people's weekends.
     expect(container.querySelectorAll("td.app-hatch")).toHaveLength(8);
     expect(screen.getAllByText(/Day off/)).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Move Tuesday, December 8" }));
-    expect(onMoveDay).toHaveBeenCalledWith(TUE);
-    expect(screen.queryByRole("button", { name: "Move Monday, December 7" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tue 8, Move day" }));
+    expect(onMoveDay).toHaveBeenCalledWith([TUE]);
+    expect(screen.queryByRole("button", { name: "Mon 7, Move day" })).toBeNull();
   });
 
   it("moves what somebody has on one of their days from their name", () => {
@@ -137,10 +167,39 @@ describe("the week", () => {
     render(<WeekGrid week={week} onMoveDay={onMoveDay} {...rest} onDropTask={vi.fn()} onMove={vi.fn()} />);
     expect(itemsBehind(/^A Ali$|^Ali$/)).toEqual(["Book a task", "Time off"]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    itemsBehind(/^S Sam$|^Sam$/);
-    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Move visits" }), { key: "ArrowRight" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Tue, Dec 8" }));
-    expect(onMoveDay).toHaveBeenCalledWith(TUE, "sam");
+    choose(/^S Sam$|^Sam$/, "Move visits");
+    expect(onMoveDay).toHaveBeenCalledWith([TUE], ["sam"]);
+  });
+
+  it("hands over every day that can still move, and none that has been", () => {
+    const { onMoveDay, ...rest } = actions();
+    const twice = { ...week, today: TUE, bookings: [visit("b0", "sam", MON), visit("b1", "sam", TUE), visit("b2", "sam", WED)] };
+    render(<WeekGrid week={twice} onMoveDay={onMoveDay} {...rest} onDropTask={vi.fn()} onMove={vi.fn()} />);
+    choose(/^S Sam$|^Sam$/, "Move visits");
+    expect(onMoveDay).toHaveBeenCalledWith([TUE, WED], ["sam"]);
+  });
+
+  it("draws a crew's visit once, and drags all of them with it", () => {
+    const { onBook, ...rest } = actions();
+    const [onMove, onDropTask] = [vi.fn(), vi.fn()];
+    render(<WeekGrid week={crew} onBook={onBook} {...rest} onDropTask={onDropTask} onMove={onMove} />);
+    const card = screen.getByRole("button", { name: /Paint the hall/ });
+    fireEvent.click(screen.getByRole("button", { name: "Book Sam, Ali on Thursday, December 10" }));
+    expect(onBook).toHaveBeenCalledWith(["sam", "ali"], DAYS[3]);
+    const held = new Map<string, string>();
+    const dataTransfer = {
+      effectAllowed: "", dropEffect: "", get types() { return [...held.keys()]; },
+      setData: (type: string, value: string) => { held.set(type, value); }, getData: (type: string) => held.get(type) ?? "",
+    };
+    fireEvent.dragStart(card, { dataTransfer });
+    const cell = screen.getByRole("button", { name: "Book Sam, Ali on Thursday, December 10" }).closest("td");
+    expect(cell).toBeInstanceOf(HTMLElement);
+    fireEvent.drop(cell as HTMLElement, { dataTransfer });
+    expect(onMove).toHaveBeenCalledWith(["b1", "b2"], ["sam", "ali"], DAYS[3]);
+    held.clear();
+    held.set("application/x-loonext-task", "sink");
+    fireEvent.drop(cell as HTMLElement, { dataTransfer });
+    expect(onDropTask).toHaveBeenCalledWith("sink", ["sam", "ali"], DAYS[3]);
   });
 });
 
@@ -164,6 +223,20 @@ describe("what waits for a day", () => {
     fireEvent.click(line);
     expect(screen.getByText("Overdue since Fri, Dec 4").querySelector("svg")).toBeInstanceOf(Element);
     expect(screen.getByText("Due Wed, Dec 9").querySelector("svg")).toBeNull();
+  });
+
+  it("counts a job that goes on from the week before, with all its days in one press", () => {
+    const onBookAll = vi.fn();
+    const goes = task("roof", "Patch the roof", { booked: true, goes_on: true, last_day: "2026-12-04", due: WED });
+    render(<ToBookLine week={{ ...week, tasks: [goes, task("sink", "Fix the sink", { booked: true })] }} canBook onPick={vi.fn()} onBookAll={onBookAll} />);
+    fireEvent.click(screen.getByRole("button", { name: "1 task to book" }));
+    expect(screen.getByText("Last visit Fri, Dec 4").isConnected).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    expect(onBookAll).toHaveBeenCalledOnce();
+    cleanup();
+    render(<ToBookLine week={{ ...week, tasks: [{ ...goes, last_day: WED }] }} canBook onPick={vi.fn()} onBookAll={onBookAll} />);
+    fireEvent.click(screen.getByRole("button", { name: "1 task to book" }));
+    expect(screen.getByText("Booked until Wed, Dec 9").isConnected).toBe(true);
   });
 
   it("books a single one directly, and isn't there with none", () => {

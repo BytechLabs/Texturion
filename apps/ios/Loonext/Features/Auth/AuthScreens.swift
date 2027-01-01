@@ -435,7 +435,7 @@ struct BackArrow: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.backward")
-                .font(.scaled(IconSize.standard, weight: .semibold))
+                .font(.scaled(IconSize.standard, weight: .semibold, inside: 44))
                 .foregroundStyle(BrandColor.ink)
                 .frame(width: 44, height: 44, alignment: .leading)
                 .contentShape(Rectangle())
@@ -500,7 +500,11 @@ private struct SsoButtons: View {
                     Text(AppStrings.translate(appLocale, "shell.authContinueGoogle"))
                         .font(.golos(16, weight: .semibold))
                         .foregroundStyle(BrandColor.ink)
+                        .multilineTextAlignment(.center)
                 }
+                // At the largest text size the words reach the edges without it.
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .contentShape(Capsule())
             }
@@ -925,7 +929,7 @@ struct AuthField: View {
             if wasTyping { Task { focus.wrappedValue = kind } }
         } label: {
             Image(systemName: isPasswordShown ? "eye.slash" : "eye")
-                .font(.scaled(IconSize.standard))
+                .font(.scaled(IconSize.standard, inside: 44))
                 .foregroundStyle(BrandColor.muted600)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

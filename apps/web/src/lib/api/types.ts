@@ -7,7 +7,7 @@ import {
   PLAN_PRICE_CENTS,
   PLAN_SEATS,
   US_REGISTRATION_FEE_CENTS,
-} from "@loonext/shared";
+} from "@loonext/shared/public-site";
 import type {
   BillingCurrency,
   CallEndReason,
@@ -50,7 +50,7 @@ export type SubscriptionStatus =
  * web app used to keep its own copy, which is how it came to disagree with the
  * server about which roles exist the moment a preset was added.
  */
-export { type MemberRole } from "@loonext/shared";
+export type { MemberRole } from "@loonext/shared";
 
 export type PlanId = "starter" | "pro";
 export type Country = "US" | "CA";
@@ -784,6 +784,8 @@ export interface ConversationSnippet {
   /** The kind they all share, 'file' for a mixed set, null when there are none.
    * The inbox labels from THIS instead of guessing (migration 20260724080000). */
   attachment_kind: MmsMediaKind | null;
+  /** It never reached them. Only /v1/for-you says so. */
+  failed?: boolean;
 }
 
 /** GET /v1/conversations row (api_list_conversations RPC). */
@@ -1186,10 +1188,21 @@ export interface TaskAssignee {
   display_name: string | null;
 }
 
-export interface BookingCorrection {
+/** A text that would tell a customer about a change. It goes once somebody presses Send (D317). */
+export interface TextOffer {
   id: string;
+  task_id: string | null;
+  conversation_id: string;
   body: string;
+  /** Their name, or null when nobody typed one. */
   recipient: string | null;
+  phone_e164: string | null;
+  /** The time it says, on the clock it says it in. Neither `at` nor `on`: the visit is off. Null when it's about something else. */
+  visit: { at: string | null; on: string | null; timezone: string } | null;
+  /** When it would go. Null means at once; it never goes at night, where they are. */
+  sends_at: string | null;
+  /** They replied STOP, so Loonext can neither text nor call them about it. */
+  opted_out?: boolean;
 }
 
 export interface PublishedWork {
@@ -1244,7 +1257,8 @@ export interface Task {
   due_time_set?: boolean;
   scheduled_at?: string | null;
   published_work?: PublishedWork[];
-  correction?: BookingCorrection;
+  /** Only in the answer to a change: the texts it would send. */
+  offers?: TextOffer[];
   calendar_hold?: boolean;
   created_by_user_id: string;
   created_at: string;
@@ -1265,6 +1279,10 @@ export interface Task {
   confirmed_by?: "customer" | "crew" | null;
   /** Derived: true when the source message is done (joined done_at set). */
   done: boolean;
+  /** When it was finished. Absent on an older cached row. */
+  done_at?: string | null;
+  /** Who finished it, in the task list and on its own page. */
+  done_by_user_id?: string | null;
   /** Derived label: "done" iff `done`, else "open". */
   status: TaskStatus;
   /**
@@ -1444,16 +1462,6 @@ export interface TaskLink {
   done: boolean;
 }
 
-/** #690: one task of GET /v1/conversations/:id/linked-tasks and /v1/contacts/:id/linked-tasks. */
-export interface LinkedTask {
-  id: string;
-  number: number;
-  title: string;
-  done: boolean;
-  due_at: string | null;
-  how: ("anchored" | "mentioned" | "points_at")[];
-}
-
 /** #690: GET /v1/references/resolve. Anything unknown or hidden is absent. */
 export interface ResolvedReferences {
   tasks: { number: number; id: string; title: string; done: boolean }[];
@@ -1554,7 +1562,41 @@ export interface PhotoShare {
 }
 
 /** GET /v1/tasks/:id — the full detail (row + resolved profiles + source). */
+/** One visit to the customer, however many are going. */
+export interface TaskVisit {
+  /** One of its bookings. Undefined for a visit known only by its time. */
+  id?: string;
+  starts_at: string;
+  /** Empty when nobody is going yet. */
+  assignee_ids: string[];
+}
+
+/** One answer to "how far off are you", and the text it sends the customer. */
+export interface OnMyWayChoice {
+  minutes: number;
+  text: string;
+}
+
+/** The visit of today, as the customer knows it. */
+export interface TaskOnMyWay {
+  /** Whoever told them they are driving there, and when they said they'd arrive. */
+  coming: { by: string; there_at: string } | null;
+  /** Somebody told them so just now, and it never arrived. */
+  failed: boolean;
+  /** What this member can tell them now. */
+  choices: OnMyWayChoice[];
+  conversation_id: string;
+}
+
 export interface TaskDetail extends Task {
+  /** The visits still ahead, soonest first. Withheld at 'none'. Optional for older servers. */
+  visits?: TaskVisit[];
+  /** Finished, and it comes back: the next one nobody has done. Optional for older servers. */
+  next_task?: Pick<Task, "id" | "due_at" | "due_on" | "scheduled_at"> | null;
+  /** Open, and done before: the last time it was. */
+  last_task?: { id: string; done_at: string } | null;
+  /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */
+  on_my_way?: TaskOnMyWay | null;
   reminders?: {
     state:
       | "none_configured"
@@ -2735,8 +2777,9 @@ export interface ForYouWaiting {
 
 export interface ForYouTextAlert {
   conversation_id: string;
-  kind: "opt_out_hint" | "text_failed";
-  contact: ContactSummary;
+  /** `not_told`: their visit changed, and nobody has sent the text about it (D317). */
+  kind: "opt_out_hint" | "text_failed" | "not_told" | "not_told_opted_out";
+  contact: Pick<ContactSummary, "name" | "phone_e164"> & { id?: string };
 }
 
 /**
@@ -2852,6 +2895,8 @@ export interface ForYou {
    */
   follow_ups?: ForYouFollowUp[];
   text_alerts?: ForYouTextAlert[];
+  /** Unsent texts for customers who still believe what they were told before. */
+  not_told?: TextOffer[];
   waiting_on_you: ForYouWaiting[];
   my_tasks: ForYouTask[];
   /** null for a plain member (never leaked); the strip for owner/admin. */

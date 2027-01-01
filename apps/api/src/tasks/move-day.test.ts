@@ -63,6 +63,35 @@ describe("moving a day", () => {
     ]), { from: TUESDAY })).toEqual([`sink ${THURSDAY} 09:00 11:00 sam`, `paint ${FRIDAY} 13:00 17:00 sam`]);
   });
 
+  it("names the day a crew's visit really lands on, when they are on the same task all week", () => {
+    const week = [DATES[0], TUESDAY, WEDNESDAY, THURSDAY, FRIDAY].flatMap((date) =>
+      ["sam", "mia"].map((id) => visit(`${id}/${date}`, "paint", id, date, 8, 16)));
+    const move = dayMove(plan(week), { from: TUESDAY, person: "sam" }, NOW);
+    expect(move.to).toBe("2026-12-14");
+    expect(move.visits).toMatchObject([{ date: "2026-12-14", start: "08:00", assignee_ids: ["sam", "mia"], warning: null }]);
+    // The rest of this week can't be chosen. Its weekend can, and so can the week after.
+    expect(move.full).toEqual([DATES[0], WEDNESDAY, THURSDAY, FRIDAY]);
+    expect(dayMove(plan(week), { from: TUESDAY, to: WEDNESDAY, person: "sam" }, NOW))
+      .toMatchObject({ to: WEDNESDAY, visits: [{ date: "2026-12-14" }], full: [DATES[0], THURSDAY, FRIDAY] });
+  });
+
+  it("leaves a day open while there is room for one of the visits", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", TUESDAY, 8, 16), visit("2", "sink", "sam", TUESDAY, 16, 17), visit("3", "roof", "sam", WEDNESDAY, 9, 17),
+      visit("4", "gate", "sam", THURSDAY, 8, 17),
+    ]);
+    expect(dayMove(stored, { from: TUESDAY }, NOW).full).toEqual([THURSDAY]);
+  });
+
+  it("with no day asked for, gives nobody work on their day off", () => {
+    const stored = plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "dana", TUESDAY, 9, 11)]);
+    const [dana, mia, sam] = stored.members;
+    const away = { ...stored, members: [dana, mia, { ...sam, availability: { [WEDNESDAY]: { start: null, end: null, breaks: [] } } }] };
+    expect(landing(away, { from: TUESDAY })).toEqual([`sink ${WEDNESDAY} 09:00 11:00 dana`, `paint ${THURSDAY} 09:00 11:00 sam`]);
+    expect(landing(away, { from: TUESDAY, to: WEDNESDAY })).toHaveLength(2);
+    expect(dayMove(away, { from: TUESDAY, to: WEDNESDAY }, NOW).visits.map(({ warning }) => warning?.reason)).toContain("off");
+  });
+
   it("goes where it is asked to, even on a day off, and says so", () => {
     const { visits } = dayMove(plan([visit("1", "paint", "sam", TUESDAY, 9, 11)]), { from: TUESDAY, to: "2026-12-12" }, NOW);
     expect(visits).toMatchObject([{ date: "2026-12-12", start: "09:00" }]);
@@ -75,12 +104,15 @@ describe("moving a day", () => {
     expect(landing(stored, { from: DATES[0] })).toEqual([`sink ${TUESDAY} 09:00 11:00 sam`]);
   });
 
-  it("tells the customers who get texts about the task", () => {
+  it("asks about every customer, also one whose reminders are off", () => {
     const customer_text = { customer: "Ana", on: true };
     const stored = plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "sam", TUESDAY, 13, 14)],
       { paint: { customer_text }, sink: { customer_text: { ...customer_text, on: false } } });
-    expect(dayMove(stored, { from: TUESDAY }, NOW).texts).toEqual(["paint"]);
+    expect(dayMove(stored, { from: TUESDAY }, NOW).texts).toEqual(["paint", "sink"]);
     expect(dayMove(stored, { from: TUESDAY, person: "sam", giveTo: "mia" }, NOW).texts).toEqual([]);
+    // Another day of a visit they expect before it.
+    const longer = plan([visit("1", "paint", "sam", TUESDAY, 9, 11)], { paint: { customer_text, next_visit_starts: at(DATES[0], 17) } });
+    expect(dayMove(longer, { from: TUESDAY }, NOW).texts).toEqual([]);
   });
 });
 

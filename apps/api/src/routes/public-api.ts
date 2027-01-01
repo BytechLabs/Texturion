@@ -46,6 +46,11 @@
  * the permissions and the phone numbers an owner gave it and no role. Only a
  * route gated by `requireKeyOrBot` answers one, and that route reads by
  * `numberReach`. Every other route refuses it in `requireScope`.
+ *
+ * What a bot adds or changes is recorded under the bot's own connection and
+ * under no person (`actorOf`), and every ask to add or change is counted for
+ * the day before anything is looked at (`botTakes`). Today that is a customer
+ * (`botSavesContact`, D325).
  */
 import {
   missingWebhookScopes,
@@ -60,13 +65,21 @@ import { z } from "zod";
 
 import { requireScope } from "../auth/api-key";
 import { requireCapability } from "../auth/company";
+import { notWhileStopped } from "../auth/not-me";
 import {
   noSuchConversation,
   requireConversationAccess,
   resolveNumberAccess,
 } from "../auth/number-access";
-import { numberReach, publicApiAuth, reachesNoNumber, requireKeyOrBot } from "../connected-apps/public-api";
-import { appSentWrong, notForApps } from "../connected-apps/request";
+import {
+  actorOf,
+  botTakes,
+  numberReach,
+  publicApiAuth,
+  reachesNoNumber,
+  requireKeyOrBot,
+} from "../connected-apps/public-api";
+import { appMayNot, appMetAChange, appSentWrong, notForApps } from "../connected-apps/request";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -149,6 +162,142 @@ function publicConversation(row: PublicConversationRow): Record<string, unknown>
 }
 
 const CONVERSATION_STATUSES: readonly string[] = ["new", "open", "waiting", "closed"];
+
+/** What a bot is told when the customer it named changed between its look and its write. */
+const CHANGED_MEANWHILE = "This contact changed a moment ago. Send it again.";
+
+/** What a bot is told about a customer the crew deleted: in the Trash, being erased or erased. */
+const DELETED_STAYS_DELETED = "This contact was deleted. A connected app cannot bring it back.";
+
+/** What a bot's ask to add or change a record is counted against, for the app and for the workspace's apps together. */
+const BOT_RECORD_LIMITS = Object.freeze(["app_record_changes", "company_record_changes"]);
+
+/**
+ * A bot adds a customer, or changes one that is there (D325).
+ *
+ * Its own path, apart from a key's. A key acts for the person who made it and
+ * is answered as it always was. A bot is nobody: what it writes names its
+ * connection, it never takes a customer out of the Trash, and it is answered
+ * with no more than it may read.
+ *
+ * Every statement that writes carries what the look found in its own WHERE.
+ * A customer that changed between the look and the write is left as it is,
+ * and the bot is told to send again.
+ */
+async function botSavesContact(
+  c: Context<AppEnv>,
+  db: SupabaseClient,
+  companyId: string,
+  connectionId: string,
+  phone: string,
+  fields: Readonly<Record<string, string>>,
+): Promise<Response> {
+  // Every ask is counted for the day before anything is looked at, whatever
+  // comes of it. Each answer tells a bot whether a number is a customer's,
+  // so none of them is free.
+  const over = await botTakes(c, db, BOT_RECORD_LIMITS);
+  if (over) return over;
+
+  // A bot that may add customers and not read them gets back what it sent.
+  const mayRead = c.get("connectedApp")?.scopes.includes("contacts:read") === true;
+  const shown = (row: Record<string, unknown>) =>
+    mayRead
+      ? row
+      : Object.fromEntries(["id", "phone_e164", ...Object.keys(fields)].map((column) => [column, row[column]]));
+
+  const owner = await contactNumberOwner(db, companyId, phone);
+  if (owner && owner.phone_e164 !== phone) return contactNumberTaken(c, owner.id);
+
+  if (!owner) {
+    const write = await db
+      .from("contacts")
+      .upsert(
+        {
+          company_id: companyId,
+          phone_e164: phone,
+          created_by_app_connection_id: connectionId,
+          creation_origin: "api",
+          ...fields,
+        },
+        // Only an add. A row that appeared since the look is left alone.
+        { onConflict: "company_id,phone_e164", ignoreDuplicates: true },
+      )
+      .select(PUBLIC_CONTACT_COLUMNS);
+    const collision = contactNumberConflict(write.error);
+    if (collision) return contactNumberTaken(c, collision);
+    const [added] = unwrap<Record<string, unknown>[]>(write, "bot contact add");
+    return added ? c.json(shown(added), 201) : appMetAChange(c, CHANGED_MEANWHILE);
+  }
+
+  if (owner.deleted_at !== null) {
+    const [gone] = unwrap<{ purged_at: string | null; erasure_started_at: string | null }[]>(
+      await db
+        .from("contacts")
+        .select("purged_at,erasure_started_at")
+        .eq("company_id", companyId)
+        .eq("id", owner.id)
+        .not("deleted_at", "is", null)
+        .limit(1),
+      "bot contact deleted read",
+    );
+    if (!gone) return appMetAChange(c, CHANGED_MEANWHILE);
+    // In the Trash, the crew may still restore them. Erased on request, or
+    // being erased, they must not come back with a sync's next run.
+    if (gone.purged_at === null || gone.erasure_started_at !== null) return appMayNot(c, DELETED_STAYS_DELETED);
+
+    // Purged from the Trash: that customer is gone and the number is free.
+    // The row that is left becomes the bot's, in a statement that holds only
+    // for such a row and names the bot as the one who added and changed it.
+    const [back] = unwrap<Record<string, unknown>[]>(
+      await db
+        .from("contacts")
+        .update({
+          ...fields,
+          deleted_at: null,
+          creation_origin: "api",
+          created_by_app_connection_id: connectionId,
+          updated_by_app_connection_id: connectionId,
+        })
+        .eq("company_id", companyId)
+        .eq("id", owner.id)
+        .not("purged_at", "is", null)
+        .is("erasure_started_at", null)
+        .is("merged_into", null)
+        .select(PUBLIC_CONTACT_COLUMNS),
+      "bot contact add again",
+    );
+    return back ? c.json(shown(back), 201) : appMetAChange(c, CHANGED_MEANWHILE);
+  }
+
+  const [row] = unwrap<Record<string, unknown>[]>(
+    await db
+      .from("contacts")
+      .select(PUBLIC_CONTACT_COLUMNS)
+      .eq("company_id", companyId)
+      .eq("id", owner.id)
+      .is("deleted_at", null)
+      .is("merged_into", null)
+      .limit(1),
+    "bot contact read",
+  );
+  if (!row) return appMetAChange(c, CHANGED_MEANWHILE);
+  // Nothing to change changes nothing: no write, and no word that the bot
+  // changed a customer it only named or sent as they already are.
+  if (Object.entries(fields).every(([column, value]) => row[column] === value)) return c.json(shown(row), 200);
+
+  const [changed] = unwrap<Record<string, unknown>[]>(
+    await db
+      .from("contacts")
+      .update({ ...fields, updated_by_app_connection_id: connectionId })
+      .eq("company_id", companyId)
+      .eq("id", owner.id)
+      .is("deleted_at", null)
+      .is("merged_into", null)
+      .select(PUBLIC_CONTACT_COLUMNS),
+    "bot contact change",
+  );
+  return changed ? c.json(shown(changed), 200) : appMetAChange(c, CHANGED_MEANWHILE);
+}
 
 /** The two kinds of message a bot is given. Named, so a kind added later is left out until someone adds it here. */
 const BOT_MESSAGE_DIRECTIONS = ["inbound", "outbound"];
@@ -366,8 +515,7 @@ publicApiRoutes.get(
 
 publicApiRoutes.post(
   `${PUBLIC_API_BASE}/contacts`,
-  requireScope("contacts:write"),
-  requireCapability("conversations.note"),
+  requireKeyOrBot("contacts:write", "conversations.note"),
   async (c) => {
     const body = await parseJsonBody(c, createContactSchema);
     const phone = normalizeNanpPhone(body.phone_e164);
@@ -382,6 +530,12 @@ publicApiRoutes.post(
       ...(body.email === undefined ? {} : { email: body.email }),
       ...(body.notes === undefined ? {} : { notes: body.notes }),
     };
+
+    // D325: a bot has its own path. What follows is a key's, as it always was.
+    const actor = actorOf(c);
+    if (actor.appConnectionId !== null) {
+      return botSavesContact(c, db, companyId, actor.appConnectionId, phone, fields);
+    }
 
     /*
      * #581 — re-sending an EXISTING contact is an update, not a create.
@@ -425,6 +579,8 @@ publicApiRoutes.post(
               created_by_user_id: c.get("userId"),
               creation_origin: "api",
               ...fields,
+              // D329: somebody who was here before is changed by this, and the history says by whom.
+              ...(existing ? { updated_by_user_id: c.get("userId") } : {}),
             },
             { onConflict: "company_id,phone_e164" },
           )
@@ -847,6 +1003,7 @@ publicApiRoutes.post(
   `${PUBLIC_API_BASE}/webhooks`,
   requireScope("webhooks:manage"),
   requireCapability("settings.manage"),
+  notWhileStopped,
   async (c) => {
     const body = await parseJsonBody(c, subscribeSchema);
 

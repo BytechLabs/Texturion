@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from "../test/support";
 import type { TestAuth } from "../test/support";
+import { textOffer } from "../test/text-offer";
 import { tellBooked } from "../tasks/booking-alerts";
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { plannerRoutes } from "./planner";
@@ -15,6 +16,7 @@ const env = completeEnv();
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
 const MEMBER_ID = "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a";
 const TASK_ID = "77777777-0000-4000-8000-000000000001";
+const LATER_SERIES = "77777777-0000-4000-8000-0000000000e1";
 const app = buildTestApp(plannerRoutes);
 
 let auth: TestAuth;
@@ -30,13 +32,14 @@ function planWith(customer_text: { customer: string; on: boolean } | null) {
   };
 }
 
-async function book(texts: string[], saved: object, asked?: object) {
+async function book(texts: string[], saved: object, asked?: object, there: object[] = []) {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
   sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith({ customer: "Ana", on: false }));
   sb.on("GET", "/rest/v1/task_assignees", () => []);
+  sb.on("GET", "/rest/v1/task_schedule_blocks", () => there);
   sb.on("GET", "/rest/v1/conversations", () => [{ contact_phone_e164: "+14165550182", contacts: null }]);
-  sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok", correction: null, ...saved }));
+  sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok", ...saved }));
   stubFetch(jwksRoute(auth), sb.route);
   const response = await apiRequest(app, env, await auth.token(), "/v1/planner/bookings", {
     method: "PUT", companyId: COMPANY_ID,
@@ -58,17 +61,25 @@ describe("booking a visit", () => {
     vi.unstubAllGlobals();
   });
 
-  it("tells the customer when the form asks for it, and says when", async () => {
-    const text = { recipient: "Ana", send_at: "2027-01-05T17:10:00+00:00" };
-    const { sent, answer } = await book([TASK_ID], { text, stopped_texts: [] });
-    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, send_at: "2027-01-05T17:10:00.000Z" }] });
-    expect(answer).toMatchObject({ text, undo: { texts: [], reminders: [{ task_id: TASK_ID, on: false }] } });
+  it("offers the customer's text when the form asks for it", async () => {
+    const offer = textOffer({ task_id: TASK_ID });
+    const { sent, answer } = await book([TASK_ID], { offers: [offer], stopped_texts: [] });
+    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, clock_timezone: "America/Toronto" }] });
+    expect(answer).toMatchObject({
+      offers: [{ id: offer.id, task_id: TASK_ID, recipient: "Ana", body: offer.body, sends_at: null }],
+      undo: { texts: [], reminders: [{ task_id: TASK_ID, on: false }] },
+    });
   });
 
-  it("tells nobody otherwise, and Undo asks again for a text this stopped", async () => {
-    const { sent, answer } = await book([], { text: null, stopped_texts: [TASK_ID] });
+  it("offers nothing otherwise, and Undo offers again what this dropped", async () => {
+    const { sent, answer } = await book([], { offers: [], stopped_texts: [TASK_ID] });
     expect(sent).toMatchObject({ p_texts: [] });
-    expect(answer).toMatchObject({ text: null, undo: { texts: [TASK_ID] } });
+    expect(answer).toMatchObject({ offers: [], undo: { texts: [TASK_ID] } });
+  });
+
+  it("asks nothing new when a booking is undone", async () => {
+    const { sent } = await book([], { offers: [], stopped_texts: [] }, { saved_at: "2027-01-05T17:00:00Z" });
+    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, off: true }] });
   });
 
   it("moves a booking to a day outside the week, keeps what it holds and can put it back", async () => {
@@ -126,12 +137,44 @@ describe("booking a visit", () => {
     });
   });
 
+  it("keeps the visit that is there when Book is pressed again after a lost answer, and Undo takes it away", async () => {
+    const there = "77777777-0000-4000-8000-0000000000d1";
+    const { sent, answer } = await book([], {}, undefined, [{
+      id: there, task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00+00:00", ends_at: "2027-01-07T16:00:00+00:00", locked: false,
+    }]);
+    expect((sent as { p_blocks: { id: string }[] }).p_blocks.map(({ id }) => id)).toEqual([there]);
+    expect(answer).toMatchObject({ undo: { save: [], remove: [there] } });
+    const longer = await book([], {}, undefined, [{
+      id: there, task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00+00:00", ends_at: "2027-01-07T19:00:00+00:00", locked: false,
+    }]);
+    expect((longer.sent as { p_blocks: { id: string }[] }).p_blocks[0].id).not.toBe(there);
+  });
+
+  it("tells nobody about an Undo that lands before they were told, and what a repeat said goes back", async () => {
+    const series = [{ id: LATER_SERIES, visits: null, assignee_ids: [MEMBER_ID] }];
+    vi.mocked(tellBooked).mockClear();
+    const { answer } = await book([], { series });
+    expect(answer).toMatchObject({ undo: { series, saved_at: "2027-01-05T17:00:00.000Z" } });
+    expect(tellBooked).toHaveBeenCalledOnce();
+
+    vi.setSystemTime("2027-01-05T17:00:04Z");
+    // The phones leave empty values out.
+    const { sent } = await book([], {}, { saved_at: "2027-01-05T17:00:00.000Z", series: [{ id: LATER_SERIES, assignee_ids: [MEMBER_ID] }] });
+    expect(sent).toMatchObject({ p_series: series });
+    expect(tellBooked).toHaveBeenCalledOnce();
+
+    vi.setSystemTime("2027-01-05T17:00:09Z");
+    await book([], {}, { saved_at: "2027-01-05T17:00:00.000Z" });
+    expect(tellBooked).toHaveBeenCalledTimes(2);
+  });
+
   it("makes the task repeat from the visit, and Undo takes that back too", async () => {
     const sb = supabaseStub(env);
     const repeat_undo = { task_id: TASK_ID, due_on: null, due_at: null };
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
     sb.on("GET", "/rest/v1/task_assignees", () => []);
+    sb.on("GET", "/rest/v1/task_schedule_blocks", () => []);
     sb.on("GET", "/rest/v1/conversations", () => []);
     sb.on("POST", "/rest/v1/rpc/api_planner_save_with_repeat", () => ({ outcome: "ok", repeated: true, repeat_undo }));
     stubFetch(jwksRoute(auth), sb.route);
@@ -154,12 +197,11 @@ describe("booking a visit", () => {
   it("shows where a day's visits would go, and refuses a day that has passed", async () => {
     const sb = supabaseStub(env);
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
-    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", ({ body }) => {
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => {
       const plan = planWith(null);
-      const [day] = plan.days;
       const next = { date: "2027-01-08", start: "2027-01-08T05:00:00Z", end: "2027-01-09T05:00:00Z", closed: false };
       return {
-        ...plan, days: (body as { p_days: number }).p_days === 1 ? [day] : [day, next],
+        ...plan, days: [...plan.days, next],
         blocks: [{ id: "b1", task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00Z", ends_at: "2027-01-07T16:00:00Z", locked: false }],
       };
     });
@@ -169,6 +211,10 @@ describe("booking a visit", () => {
     await expect(move.json()).resolves.toMatchObject({
       to: "2027-01-08", remove: [], save: [{ id: "b1", assignee_id: MEMBER_ID, date: "2027-01-08", start: "09:00", end: "11:00" }],
     });
+    // The two weeks on screen are read from their Monday.
+    expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read").map(({ body }) => body)).toMatchObject([
+      { p_day: "2027-01-04", p_days: 14 }, { p_day: "2027-01-07", p_days: 14 },
+    ]);
     const past = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-04", { companyId: COMPANY_ID });
     expect(past.status).toBe(422);
   });

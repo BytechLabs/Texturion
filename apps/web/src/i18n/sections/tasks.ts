@@ -33,7 +33,13 @@ export const tasksEn = {
   planBookedAllOne: "1 visit booked.",
   planBookedAllMany: "{count} visits booked.",
   planNoRoom: "No room in these two weeks",
-  planTextBooked: "Text the customers about their visit",
+  planSameAgain: "{days}, same as the week before",
+  planWeekAfter: "{days}, the week after",
+  planBookedLaterOne: "1 visit booked for the week after.",
+  planBookedLaterMany: "{count} visits booked for the week after.",
+  planBookedSomeLater: "{count} visits booked, {later} of them the week after.",
+  planLastVisit: "Last visit {day}",
+  planBookedUntil: "Booked until {day}",
   planBookAllAria: "Check the days, times and people, then book them all.",
   planBookOn: "Book {name} on {day}",
   planFormAria: "Choose who, which days and what time.",
@@ -45,8 +51,11 @@ export const tasksEn = {
   planLater: "Later days",
   planAddDay: "Add a day",
   planAddDayOrPerson: "Add a day or person",
+  planAddPerson: "Add a person",
   planMove: "Move",
   planMoveDay: "Move day",
+  planMoveFrom: "Day to move",
+  planDayBooked: "{day}, already booked",
   planMoveVisits: "Move visits",
   planMoveDayTitle: "Move {day}",
   planMoveVisitsTitle: "Move {name}'s visits",
@@ -58,7 +67,6 @@ export const tasksEn = {
   planNewTimes: "New times",
   planWas: "Was {time}",
   planMoveNone: "Nothing left to move on this day.",
-  planTextCustomers: "Text the customers about the change",
   planMoved: "Moved to {when}.",
   planGiven: "{name} has these visits now.",
   planFrom: "From",
@@ -71,11 +79,18 @@ export const tasksEn = {
   planBookedNobody: "Booked for {when}. Nobody is going yet.",
   planNobody: "Nobody yet",
   planBookNobodyOn: "Book a task on {day}, with nobody going yet",
-  planText: "Text {name} about this visit",
-  planTextCustomer: "Text the customer about this visit",
+  askText: "Text {name} about it?",
+  askTextMany: "Text {count} customers about it?",
+  askTextSending: "Sending to {name}.",
+  askTextSendingMany: "Sending to {count} customers.",
+  askTextShow: "Text to {name}",
+  askTextOff: "Canceled",
+  askTextFailed: "That text wasn’t sent. Try again.",
+  askTextWhen: "Would go out {when}",
+  askTextOptedOut: "{name} opted out and can’t be texted.",
+  askTextOptedOutMany: "{count} customers opted out and can’t be texted.",
+  askTextGone: "Somebody else already took care of that text.",
   planTheCustomer: "The customer",
-  planTextToday: "{name} gets a text at {time}.",
-  planTextTomorrow: "{name} gets a text tomorrow at {time}.",
   planLaterToo: "Change the later visits too",
   planEveryTime: "Same every time it repeats.",
   planDayCount: "{count} days",
@@ -191,8 +206,8 @@ export const tasksEn = {
   bulkLabelAddedMany: "Tagged {count} tasks",
   bulkLabelRemovedOne: "Removed the tag from {count} task",
   bulkLabelRemovedMany: "Removed the tag from {count} tasks",
-  bulkDeletedOne: "Deleted {count} task",
-  bulkDeletedMany: "Deleted {count} tasks",
+  bulkDeletedOne: "{count} task moved to Trash",
+  bulkDeletedMany: "{count} tasks moved to Trash",
   bulkFailed: "That didn't go through. Nothing was changed.",
 
   // -------------------------------------------------------------------------
@@ -207,7 +222,6 @@ export const tasksEn = {
   hideDone: "Hide done",
   nothingDone: "Nothing is done yet.",
   markedDone: "Marked done.",
-  openInPlanner: "Booked {when}. Open in Planner",
   directions: "Directions",
   directionsFirst: "Directions to the first {count}",
 
@@ -249,10 +263,6 @@ export const tasksEn = {
   following: "Following",
   repeatTextCustomer: "Text {name} before each visit",
   repeatTextEveryVisit: "Text the customer before each visit",
-  correctionQueued: "{name} will be told about the schedule change.",
-  correctionQueuedAnonymous: "The customer will be told about the schedule change.",
-  correctionEdit: "Edit text",
-  correctionCancel: "Don't send",
 
   // -------------------------------------------------------------------------
   // The task detail panel — the drawer and the /tasks/[id] route.
@@ -294,10 +304,6 @@ export const tasksEn = {
   addedFile: "Added a file",
   addedFiles: "Added {count} files",
   activity: "Activity",
-  deleteConfirmTitle: "Delete this task?",
-  deleteConfirmBody:
-    "This task has {summary}. Deleting it removes the task and its activity " +
-    "for everyone. This can't be undone.",
   attachFilesAria: "Attach files to this note",
   notePlaceholder: "Add a note",
   notePost: "Post",
@@ -319,7 +325,7 @@ export const tasksEn = {
   bulkAssignApply: "Add to tasks",
   bulkAssignHint: "People you pick are added to every selected task. Nobody is taken off.",
   dueChangeFailed: "Couldn't change the due date.",
-  deleted: "Task deleted.",
+  deleted: "Task moved to Trash",
   deleteFailed: "Couldn't delete this task.",
   updateFailed: "Couldn't update this task.",
   addressSaveFailed: "Couldn't save the address.",
@@ -372,19 +378,9 @@ export const tasksEn = {
     "Marking this done needs access to the conversation it came from.",
   moveFailed: "Couldn't move that task. Try again.",
   rescheduleFailed: "Couldn't reschedule that task. Try again.",
-  remindersOffToast:
-    "Reminders off for this task. Anything queued has been cancelled.",
+  remindersOffToast: "No more reminders for this task.",
   remindersOnToast: "Reminders back on for this task.",
   remindersChangeFailed: "Couldn't change that. Try again.",
-
-  // -------------------------------------------------------------------------
-  // What a task carries, named in the delete confirmation (#89).
-  // -------------------------------------------------------------------------
-  deleteSummaryANote: "a note",
-  deleteSummaryNotes: "{count} notes",
-  deleteSummaryAFile: "a file",
-  deleteSummaryFiles: "{count} files",
-  deleteSummaryAnd: "{first} and {second}",
 
   // -------------------------------------------------------------------------
   // The task_* activity sentences (shared with the thread's system lines).
@@ -415,8 +411,6 @@ export const tasksEn = {
   // /scheduled — everything the workspace has queued (#233).
   // -------------------------------------------------------------------------
   scheduledTitle: "Scheduled",
-  scheduledOneWaiting: "1 text waiting",
-  scheduledManyWaiting: "{count} texts waiting",
   scheduledLoadFailed: "Couldn't load what's scheduled.",
   scheduledEmptyHint: "Anything you schedule shows up here.",
   scheduledNeedsYou: "Needs you",
@@ -440,6 +434,15 @@ export const tasksEn = {
   bulkSetPriority: "Set priority",
   repeat: "Repeat",
   repeats: "Repeats",
+  doAgain: "Do this again",
+  againMonths: "Every {count} months",
+  againSet: "It comes back by itself.",
+  againFailed: "Couldn't set that. Try again.",
+  nextOne: "Next one {when}",
+  lastDone: "Last done {when}",
+  doneWhen: "Done {when}",
+  doneWhenBy: "Done {when} by {name}",
+  doneBy: "Done by {name}",
   repeatDays: "Days",
   repeatAfterDone: "Repeats {count} {unit} after it's done",
   repeatApply: "Apply",
@@ -519,9 +522,6 @@ export const tasksEn = {
   relBlocks: "Blocks",
   relParent: "Part of",
   relSubTask: "Sub-tasks",
-  linkedTasks: "Linked tasks",
-  linkedHowMentioned: "Mentioned in a note",
-  linkedHowPointsAt: "Refers to this",
 } as const;
 
 /**
@@ -550,7 +550,13 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planBookedAllOne: "1 visite planifiée.",
   planBookedAllMany: "{count} visites planifiées.",
   planNoRoom: "Pas de place dans ces deux semaines",
-  planTextBooked: "Aviser les clients de leur visite par texto",
+  planSameAgain: "{days}, comme la semaine d’avant",
+  planWeekAfter: "{days}, la semaine d’après",
+  planBookedLaterOne: "1 visite planifiée la semaine d’après.",
+  planBookedLaterMany: "{count} visites planifiées la semaine d’après.",
+  planBookedSomeLater: "{count} visites planifiées, dont {later} la semaine d’après.",
+  planLastVisit: "Dernière visite : {day}",
+  planBookedUntil: "Planifiée jusqu’au {day}",
   planBookAllAria: "Vérifiez les jours, les heures et les personnes, puis planifiez tout.",
   planBookOn: "Planifier {name} le {day}",
   planFormAria: "Choisissez qui, quels jours et à quelle heure.",
@@ -562,8 +568,11 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planLater: "Jours suivants",
   planAddDay: "Ajouter un jour",
   planAddDayOrPerson: "Autre jour ou personne",
+  planAddPerson: "Ajouter une personne",
   planMove: "Déplacer",
-  planMoveDay: "Déplacer",
+  planMoveDay: "Déplacer la journée",
+  planMoveFrom: "Journée à déplacer",
+  planDayBooked: "{day}, déjà planifié",
   planMoveVisits: "Déplacer les visites",
   planMoveDayTitle: "Déplacer le {day}",
   planMoveVisitsTitle: "Déplacer les visites de {name}",
@@ -575,8 +584,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planNewTimes: "Nouveaux horaires",
   planWas: "Avant : {time}",
   planMoveNone: "Il ne reste rien à déplacer ce jour-là.",
-  planTextCustomers: "Aviser les clients du changement par texto",
-  planMoved: "Déplacé : {when}.",
+  planMoved: "Déplacé : {when}",
   planGiven: "{name} a maintenant ces visites.",
   planFrom: "De",
   planTo: "À",
@@ -588,11 +596,18 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planBookedNobody: "Planifié pour {when}, sans personne pour le moment.",
   planNobody: "Personne pour le moment",
   planBookNobodyOn: "Planifier une tâche le {day}, sans personne pour le moment",
-  planText: "Aviser {name} de cette visite par texto",
-  planTextCustomer: "Aviser le client de cette visite par texto",
+  askText: "Aviser {name} par texto?",
+  askTextMany: "Aviser {count} clients par texto?",
+  askTextSending: "Envoi à {name}.",
+  askTextSendingMany: "Envoi à {count} clients.",
+  askTextShow: "Texto à {name}",
+  askTextOff: "Annulé",
+  askTextFailed: "Ce texto n’est pas parti. Réessayez.",
+  askTextWhen: "Partirait {when}",
+  askTextOptedOut: "{name} ne veut plus recevoir de textos.",
+  askTextOptedOutMany: "{count} clients ne veulent plus recevoir de textos.",
+  askTextGone: "Quelqu’un d’autre s’est déjà occupé de ce texto.",
   planTheCustomer: "Le client",
-  planTextToday: "{name} recevra un texto à {time}.",
-  planTextTomorrow: "{name} recevra un texto demain à {time}.",
   planLaterToo: "Modifier aussi les visites suivantes",
   planEveryTime: "Pareil à chaque répétition.",
   planDayCount: "{count} jours",
@@ -692,7 +707,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // La barre de sélection.
   // -------------------------------------------------------------------------
   selectTasks: "Sélectionner des tâches",
-  bulkMarkDone: "Terminer",
+  bulkMarkDone: "Terminées",
   selectAll: "Tout sélectionner ({count})",
   bulkMarkedDoneOne: "{count} tâche terminée",
   bulkMarkedDoneMany: "{count} tâches terminées",
@@ -706,8 +721,8 @@ export const tasksFr: Translated<typeof tasksEn> = {
   bulkLabelAddedMany: "{count} tâches étiquetées",
   bulkLabelRemovedOne: "Étiquette retirée de {count} tâche",
   bulkLabelRemovedMany: "Étiquette retirée de {count} tâches",
-  bulkDeletedOne: "{count} tâche supprimée",
-  bulkDeletedMany: "{count} tâches supprimées",
+  bulkDeletedOne: "{count} tâche mise à la corbeille",
+  bulkDeletedMany: "{count} tâches mises à la corbeille",
   bulkFailed: "L'opération n'a pas abouti. Rien n'a été modifié.",
 
   // -------------------------------------------------------------------------
@@ -722,7 +737,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   hideDone: "Masquer les tâches terminées",
   nothingDone: "Rien n'est encore terminé.",
   markedDone: "Tâche terminée.",
-  openInPlanner: "Planifiée : {when}. Ouvrir dans le planificateur",
   directions: "Itinéraire",
   directionsFirst: "Itinéraire des {count} premières",
 
@@ -763,10 +777,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   following: "Tâche suivie",
   repeatTextCustomer: "Envoyer un texto à {name} avant chaque visite",
   repeatTextEveryVisit: "Envoyer un texto au client avant chaque visite",
-  correctionQueued: "{name} sera avisé du changement d’horaire.",
-  correctionQueuedAnonymous: "Le client sera avisé du changement d’horaire.",
-  correctionEdit: "Modifier le texto",
-  correctionCancel: "Ne pas envoyer",
 
   // -------------------------------------------------------------------------
   // Le panneau de détails.
@@ -804,10 +814,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   addedFile: "A ajouté un fichier",
   addedFiles: "A ajouté {count} fichiers",
   activity: "Activité",
-  deleteConfirmTitle: "Supprimer cette tâche ?",
-  deleteConfirmBody:
-    "Cette tâche contient {summary}. La supprimer retire la tâche et son " +
-    "activité pour tout le monde. Cette action est irréversible.",
   attachFilesAria: "Joindre des fichiers à cette note",
   notePlaceholder: "Ajouter une note",
   notePost: "Publier",
@@ -831,7 +837,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   bulkAssignApply: "Ajouter aux tâches",
   bulkAssignHint: "Les personnes choisies sont ajoutées à chaque tâche sélectionnée. Personne n'est retiré.",
   dueChangeFailed: "Impossible de modifier la date d'échéance.",
-  deleted: "Tâche supprimée.",
+  deleted: "Tâche mise à la corbeille",
   deleteFailed: "Impossible de supprimer cette tâche.",
   updateFailed: "Impossible de mettre à jour cette tâche.",
   addressSaveFailed: "Impossible d'enregistrer l'adresse.",
@@ -886,20 +892,9 @@ export const tasksFr: Translated<typeof tasksEn> = {
     "d'origine.",
   moveFailed: "Impossible de déplacer cette tâche. Réessayez.",
   rescheduleFailed: "Impossible de replanifier cette tâche. Réessayez.",
-  remindersOffToast:
-    "Rappels désactivés pour cette tâche. Tout ce qui était en file d'attente " +
-    "a été annulé.",
+  remindersOffToast: "Plus de rappels pour cette tâche.",
   remindersOnToast: "Rappels réactivés pour cette tâche.",
   remindersChangeFailed: "Impossible de modifier cela. Réessayez.",
-
-  // -------------------------------------------------------------------------
-  // Ce que porte une tâche, nommé dans la confirmation de suppression.
-  // -------------------------------------------------------------------------
-  deleteSummaryANote: "une note",
-  deleteSummaryNotes: "{count} notes",
-  deleteSummaryAFile: "un fichier",
-  deleteSummaryFiles: "{count} fichiers",
-  deleteSummaryAnd: "{first} et {second}",
 
   // -------------------------------------------------------------------------
   // Les phrases d'activité task_*.
@@ -930,8 +925,6 @@ export const tasksFr: Translated<typeof tasksEn> = {
   // /scheduled — tout ce que l'espace de travail a mis en file.
   // -------------------------------------------------------------------------
   scheduledTitle: "Programmés",
-  scheduledOneWaiting: "1 texto en attente",
-  scheduledManyWaiting: "{count} textos en attente",
   scheduledLoadFailed: "Impossible de charger ce qui est programmé.",
   scheduledEmptyHint: "Tout ce que vous programmez apparaît ici.",
   scheduledNeedsYou: "Nécessite votre attention",
@@ -955,6 +948,15 @@ export const tasksFr: Translated<typeof tasksEn> = {
   bulkSetPriority: "Définir la priorité",
   repeat: "Répéter",
   repeats: "Se répète",
+  doAgain: "Refaire cette tâche",
+  againMonths: "Tous les {count} mois",
+  againSet: "Elle reviendra d'elle-même.",
+  againFailed: "Impossible de régler cela. Réessayez.",
+  nextOne: "La prochaine : {when}",
+  lastDone: "Dernière fois : {when}",
+  doneWhen: "Terminée : {when}",
+  doneWhenBy: "Terminée : {when}, par {name}",
+  doneBy: "Terminée par {name}",
   repeatDays: "Jours",
   repeatAfterDone: "Se répète {count} {unit} après avoir été terminée",
   repeatApply: "Appliquer",
@@ -1034,7 +1036,4 @@ export const tasksFr: Translated<typeof tasksEn> = {
   relBlocks: "Bloque",
   relParent: "Fait partie de",
   relSubTask: "Sous-tâches",
-  linkedTasks: "Tâches liées",
-  linkedHowMentioned: "Mentionnée dans une note",
-  linkedHowPointsAt: "Y fait référence",
 };

@@ -31,6 +31,24 @@ values
   ('ea000000-0000-4000-8000-0000000000c1'::uuid, 'Links Co',
    'ea000000-0000-4000-8000-00000000000a'::uuid, 'CA', '416', now());
 
+-- What the links below open.
+insert into public.contacts (id, company_id, phone_e164) values
+  ('ea000000-0000-4000-8000-0000000000e1'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid, '+14165550170');
+insert into public.phone_numbers (id, company_id, number_e164, status, country, provisioning_key) values
+  ('ea000000-0000-4000-8000-0000000000b1'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid,
+   '+14165550171', 'active', 'CA', 'links-1');
+insert into public.conversations (id, company_id, contact_id, phone_number_id) values
+  ('ea000000-0000-4000-8000-0000000000d1'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid,
+   'ea000000-0000-4000-8000-0000000000e1'::uuid, 'ea000000-0000-4000-8000-0000000000b1'::uuid);
+insert into public.quotes (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at)
+select id::uuid, 'ea000000-0000-4000-8000-0000000000c1', 'ea000000-0000-4000-8000-0000000000d1',
+       'ea000000-0000-4000-8000-0000000000e1', 28000, 'cad', 'Replace the tap', now() + interval '30 days'
+  from unnest(array['ea000000-0000-4000-8000-0000000000f1', 'ea000000-0000-4000-8000-0000000000f2',
+                    'ea000000-0000-4000-8000-0000000000f5']) id;
+insert into public.tasks (id, company_id, title, created_by_user_id) values
+  ('ea000000-0000-4000-8000-0000000000f6'::uuid, 'ea000000-0000-4000-8000-0000000000c1'::uuid, 'Photo job',
+   'ea000000-0000-4000-8000-00000000000a'::uuid);
+
 -- 64 hex characters, the shape the Worker sends.
 create or replace function pg_temp.h(p_seed text) returns text
 language sql as $$ select encode(sha256(p_seed::bytea), 'hex') $$;
@@ -408,6 +426,7 @@ declare
   view_id uuid;
   acceptance uuid;
   decline uuid;
+  carried uuid;
 begin
   insert into public.contacts (company_id, phone_e164)
   values (tenant, '+14165550172') returning id into customer;
@@ -453,6 +472,70 @@ begin
   update public.conversations set deleted_at = null where id = thread;
   if public.api_record_quote_decision(tenant, offer, 'declined', null, decline, null, null, 'CA') is distinct from true then
     raise exception 'The restored quote should accept the scoped decline';
+  end if;
+
+  -- Somebody here heard the yes on the phone.
+  insert into public.messages (company_id, conversation_id, direction, body, status, sent_by_user_id)
+  values (tenant, thread, 'outbound', 'Here is your quote', 'delivered', owner) returning id into carried;
+  insert into public.quotes (company_id, conversation_id, contact_id, message_id, status, expires_at, amount_cents, currency, description)
+  values (tenant, thread, customer, carried, 'sent', now() + interval '1 day', 45000, 'cad', 'Replace the heater')
+  returning id into offer;
+  view_id := public.api_mint_public_link(pg_temp.h('phone-view'), tenant,
+    'quote_view', 'quote', offer, now() + interval '1 day');
+  perform public.api_issue_quote_decision_link(view_id, pg_temp.h('phone-accept'), 'quote_accept', 1);
+  if public.api_record_quote_decision(tenant, offer, 'accepted', owner, null, 'Camille', null, null) is distinct from true then
+    raise exception 'Somebody here could not record a yes';
+  end if;
+  if not exists (select 1 from public.quotes q where q.id = offer and q.status = 'accepted'
+      and q.decided_by_user_id = owner and q.decided_by_name is null)
+    or not exists (select 1 from public.conversation_events e where e.type = 'quote_accepted'
+      and e.actor_user_id = owner and e.payload->>'quote_id' = offer::text) then
+    raise exception 'A yes on the phone is recorded under who heard it, and signed by nobody';
+  end if;
+  if exists (select 1 from public.public_links l where l.subject_id = offer and l.purpose = 'quote_accept' and l.revoked_at is null) then
+    raise exception 'The customer must not be able to accept a second time';
+  end if;
+
+  -- A slip: the task it made goes with it.
+  perform public.create_task(tenant, carried, 'Replace the heater', null, null, null, owner,
+    null, null, null, null, null, null, null);
+  if public.api_undo_quote_acceptance(tenant, offer, owner) is distinct from true then
+    raise exception 'A slip could not be undone';
+  end if;
+  if exists (select 1 from public.tasks t where t.message_id = carried and t.deleted_at is null)
+    or (select q.decided_by_user_id from public.quotes q where q.id = offer) is not null
+    or (select q.status from public.quotes q where q.id = offer) is distinct from 'sent' then
+    raise exception 'Undo takes back the yes and the task nobody touched, and says nobody opened it';
+  end if;
+
+  -- With a day on it the task is work already, and stays.
+  perform public.api_record_quote_decision(tenant, offer, 'accepted', owner, null, null, null, null);
+  perform public.create_task(tenant, carried, 'Replace the heater', null, null, now() + interval '1 day', owner,
+    null, null, null, null, null, null, null);
+  if public.api_undo_quote_acceptance(tenant, offer, owner) is distinct from true then
+    raise exception 'A yes with work on it could not be undone';
+  end if;
+  if not exists (select 1 from public.tasks t where t.message_id = carried and t.deleted_at is null) then
+    raise exception 'Undo must leave a task that has a day';
+  end if;
+
+  -- The price ran out before they rang. Only somebody here can still take that yes, and undo it.
+  update public.quotes set expires_at = now() - interval '1 day' where id = offer;
+  update public.public_links set expires_at = now() - interval '1 day' where subject_id = offer;
+  if public.api_record_quote_decision(tenant, offer, 'accepted', null, view_id, 'Camille', null, 'CA') is distinct from false
+    or public.api_record_quote_decision(tenant, offer, 'declined', owner, null, null, 'Too late', null) is distinct from false
+    or public.api_record_quote_decision(tenant, offer, 'accepted', owner, null, null, null, null) is distinct from true then
+    raise exception 'After the last day a yes is taken from somebody here, and from nobody else';
+  end if;
+  if public.api_undo_quote_acceptance(tenant, offer, owner) is distinct from true then
+    raise exception 'A late yes could not be undone';
+  end if;
+  if (select q.status from public.quotes q where q.id = offer) is distinct from 'sent' then
+    raise exception 'Undo of a late yes must leave the offer as it was';
+  end if;
+  update public.quotes set status = 'accepted', decided_at = now(), decided_by_name = 'Camille' where id = offer;
+  if public.api_undo_quote_acceptance(tenant, offer, owner) is distinct from false then
+    raise exception 'A yes the customer gave themselves cannot be reopened once the price ran out';
   end if;
 end $quote_decisions$;
 

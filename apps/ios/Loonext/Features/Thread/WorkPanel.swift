@@ -17,6 +17,23 @@ func memoOf(_ detail: ConversationDetail, contact: Contact?) -> String? {
     return memo.flatMap { $0.isEmpty ? nil : $0 }
 }
 
+private let moneySectionId = "money"
+
+/// Scrolls to the money when a form opens in it, so its heading stays in sight with the way out.
+struct ShowsMoneyForm: ViewModifier {
+    let openedFor: String?
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: openedFor) { _, opened in
+                guard opened != nil else { return }
+                // The form is laid out by the next turn.
+                Task { withAnimation { proxy.scrollTo(moneySectionId, anchor: .top) } }
+            }
+        }
+    }
+}
+
 /// What somebody can press in the list behind the customer's name.
 struct WorkPanelActions {
     let onRetryTasks: @MainActor () -> Void
@@ -84,11 +101,15 @@ struct WorkPanel<MoneyForm: View>: View {
     }
 
     private var moneySection: some View {
-        WorkSection(title: t("thread.workMoney"), addLabel: t("thread.addMoneyAria"), add: money.actions) {
+        WorkSection(
+            title: t("thread.workMoney"), addLabel: t("thread.addMoneyAria"), add: money.actions,
+            onClose: money.closeForm
+        ) {
             if money.failed { couldNotRead(onRetryMoney) }
             moneyForm
             MoneyLines(lines: money.lines, lead: lead)
         }
+        .id(moneySectionId)
     }
 
     private var taskSection: some View {
@@ -97,13 +118,14 @@ struct WorkPanel<MoneyForm: View>: View {
         let newTask = LineAction(id: "task", label: t("thread.newTask"), onSelect: actions.onNewTask)
         return WorkSection(title: t("thread.workTasks"), addLabel: newTask.label, add: canWrite ? [newTask] : []) {
             if work.tasksFailed { couldNotRead(actions.onRetryTasks) }
-            ForEach(showsDone ? open + done : open) { row in taskLine(row) }
+            ForEach(open) { row in taskLine(row) }
             if !done.isEmpty {
                 FoldButton(
                     label: showsDone ? t("thread.hideDone") : t("thread.showDone", ["count": String(done.count)]),
                     isOpen: $showsDone
                 )
                 .workFold()
+                if showsDone { ForEach(done) { row in taskLine(row) } }
             }
         }
     }
@@ -154,6 +176,8 @@ private struct WorkSection<Rows: View>: View {
     let title: String
     let addLabel: String
     let add: [LineAction]
+    /// While a form is open here, the way out stands where the way in was.
+    var onClose: (@MainActor () -> Void)?
     @ViewBuilder let rows: Rows
 
     var body: some View {
@@ -164,7 +188,7 @@ private struct WorkSection<Rows: View>: View {
                     .foregroundStyle(BrandColor.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                adding
+                if let onClose { CloseFormButton(onPress: onClose) } else { adding }
             }
             .frame(minHeight: 48)
             .padding(.leading, 16)
@@ -189,7 +213,7 @@ private struct WorkSection<Rows: View>: View {
 
     private var plus: some View {
         Image(systemName: "plus")
-            .font(.scaled(IconSize.large))
+            .font(.scaled(IconSize.large, inside: 44))
             .foregroundStyle(BrandColor.muted500)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
@@ -255,7 +279,7 @@ private struct TaskLine: View {
                         if step != nil { arrow }
                     }
                     if let blocker { blocked(blocker) }
-                    if !done { under }
+                    if !done || !row.line.isEmpty { under }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if step == nil { arrow }
@@ -286,7 +310,7 @@ private struct TaskLine: View {
 
     private var under: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if blocker == nil {
+            if !done, blocker == nil {
                 TaskPriorityMark(priority: row.task.priorityValue, ink: tone?.ink)
             }
             if !row.line.isEmpty {

@@ -34,6 +34,8 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireAnyCapability, requireCapability } from "../auth/company";
+import { requireSignInProof } from "../auth/confirm-action";
+import { notWhileStopped } from "../auth/not-me";
 import { assertNumberLevel } from "../auth/number-access";
 import { assertCanCharge, connectCountryFor, createConnectAccount, createDashboardLink, createOnboardingLink, isConnectPlatformNotReady, loadConnectAccount, readinessOf, refreshConnectAccount } from '../billing/connect';
 import type { ConnectAccountRow } from '../billing/connect';
@@ -45,8 +47,8 @@ import { getEnv } from '../env';
 import type { Env } from '../env';
 import { ApiError, errorResponse } from "../http/errors";
 import { captureException, reportHandledFailure } from "../observability/capture";
-import { CARRIED_BY_EMBED, failedText } from "../messaging/failed-text";
-import type { CarriedBy } from "../messaging/failed-text";
+import { CARRIED_BY_EMBED, lastTextFailed } from "../messaging/failed-text";
+import type { CarriedRow } from "../messaging/failed-text";
 import {
   dispatchOutbound,
   gateOutboundSend,
@@ -102,12 +104,10 @@ export const REQUEST_COLUMNS =
   "status,paid_at,paid_by,refunded_at,amount_refunded_cents,disputed_at,cancelled_at," +
   `reminded_at,expires_at,created_at,created_by,${CARRIED_BY_EMBED}`;
 
-export interface PaymentRequestRow {
+export interface PaymentRequestRow extends CarriedRow {
   id: string;
   conversation_id: string;
   contact_id: string;
-  message_id: string | null;
-  message?: CarriedBy | null;
   amount_cents: number;
   currency: BillingCurrency;
   description: string;
@@ -132,12 +132,16 @@ export interface PaymentRequestRow {
  * cache, and the API needs it so a consumer that never reads our shared package
  * still gets the right word. Both call the same function.
  */
-export function requestJson({ message, ...row }: PaymentRequestRow, role: MemberRole): Record<string, unknown> {
+export function requestJson(
+  { message, reminder_message_id, reminder, ...row }: PaymentRequestRow,
+  role: MemberRole,
+): Record<string, unknown> {
   const state = paymentRequestState(row);
+  const carried = { message_id: row.message_id, message, reminder_message_id, reminder };
   return {
     ...row,
     state,
-    failed_text: state === "requested" ? failedText(row.message_id, message) : null,
+    failed_text: state === "requested" || (state === "expired" && reminder) ? lastTextFailed(carried) : null,
     // #722: what this member may do to it now, from the shared machine.
     allowed_actions: stateMachines
       .allowedActions(stateMachines.paymentRequestMachine, row.status, role)
@@ -288,7 +292,10 @@ paymentAccountRoutes.post(
   // which is the class capabilities.ts keeps with `workspace.own` — not because
   // an admin is untrusted, but because it is not theirs to answer for.
   requireCapability("workspace.own"),
+  notWhileStopped,
   async (c) => {
+    const unproved = await requireSignInProof(c, "open_payments");
+    if (unproved) return unproved;
     const env = getEnv(c.env);
     const db = getDb(env);
     const companyId = c.get("companyId");
@@ -353,7 +360,10 @@ paymentAccountRoutes.post(
 paymentAccountRoutes.get(
   "/payments/account/dashboard",
   requireCapability("billing.manage"),
+  notWhileStopped,
   async (c) => {
+    const unproved = await requireSignInProof(c, "open_payments");
+    if (unproved) return unproved;
     const env = getEnv(c.env);
     const db = getDb(env);
     const row = await loadConnectAccount(db, c.get("companyId"));

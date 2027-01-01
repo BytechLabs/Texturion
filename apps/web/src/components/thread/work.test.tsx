@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ApiError } from "@/lib/api/error";
 import type { ConversationDetail } from "@/lib/api/types";
 
 import { useMoney } from "./use-money";
@@ -16,8 +17,9 @@ import { useWork } from "./use-work";
 import { WorkBar } from "./work-bar";
 import { WorkPanel } from "./work-panel";
 
-const { apiFetch, openTask, answers } = vi.hoisted(() => ({
+const { apiFetch, openTask, undoableToast, answers } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
+  undoableToast: vi.fn(),
   openTask: vi.fn(),
   answers: {} as { current: Record<string, unknown[]> },
 }));
@@ -28,8 +30,8 @@ vi.mock("@/lib/company/provider", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/" }));
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
+vi.mock("@/components/ui/optimistic-undo", () => ({ undoableToast }));
 vi.mock("@/components/tasks/use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask }) }));
-vi.mock("@/components/tasks/linked-tasks", () => ({ LinkedTasks: () => null }));
 vi.mock("@/components/inbox/member-avatar", () => ({ useMemberNames: () => new Map([["sam", "Sam"], ["me", "Dana"]]) }));
 
 const HOUR = 3_600_000;
@@ -116,6 +118,7 @@ afterEach(() => {
   onJump.mockReset();
   onWrite.mockReset();
   openTask.mockReset();
+  undoableToast.mockClear();
 });
 
 it("isn't there when nothing is open", async () => {
@@ -172,12 +175,12 @@ it("shows the crew who is on the way, and doesn't offer to say it again", async 
   const said20 = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
   const visit = task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" });
   const { bar } = await show({ tasks: [visit], messages: [said20] });
-  await expect(bar.findByText(/^Sam is on the way, about /)).resolves.toBeInstanceOf(Element);
+  await expect(bar.findByText(/^Sam arrives about /)).resolves.toBeInstanceOf(Element);
   expect(bar.queryByRole("button", { name: "On my way" })).toBeNull();
   expect(bar.getByRole("button", { name: "Mark done" })).toBeInstanceOf(Element);
   cleanup();
   const own = await show({ tasks: [visit], messages: [{ ...said20, sent_by_user_id: "me" }] });
-  await expect(own.bar.findByText(/^You're on the way, about /)).resolves.toBeInstanceOf(Element);
+  await expect(own.bar.findByText(/^You arrive about /)).resolves.toBeInstanceOf(Element);
 });
 
 it("asks whether it is done once the visit is under way, and not before", async () => {
@@ -247,6 +250,21 @@ it("says when a request for money never arrived, and still takes that it was pai
   expect(screen.queryByRole("menuitem", { name: "Send again" })).toBeNull();
 });
 
+it("says that only the reminder never arrived", async () => {
+  const lost = { message_id: "m10", send_again: true, reminder: true };
+  const { bar, panel } = await show({
+    quotes: [quote({ status: "viewed", effective_status: "viewed", task: null, allowed_actions: ["remind", "accept"], failed_text: lost })],
+    payments: [owed({ failed_text: { ...lost, message_id: "m11" } })],
+    messages: chat,
+  });
+  await expect(panel.findByRole("button", { name: /^Quote for \$1,800, reminder not\sdelivered/ })).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText("$450 owed, reminder not\u00A0delivered", { normalizer: (text) => text })).toBeInstanceOf(Element);
+  // The top line is the first one in the list.
+  expect(bar.getByText(/^\$450 owed, reminder not\sdelivered/)).toBeInstanceOf(Element);
+  fireEvent.click(bar.getByRole("button", { name: "Send again" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => String(path)).some((path) => /messages\/m1[01]\/retry$/.test(path))).toBe(true));
+});
+
 it("doesn't repeat a note on a computer, where more of the conversation is in sight", async () => {
   const messages = [...chat, note("n1", -10)];
   const { panel } = await show({ messages, wide: true });
@@ -268,7 +286,7 @@ it("shows a teammate's note that has gone out of sight, and takes you to it", as
 it("lists the money, the tasks and the notes, each thing once", async () => {
   const { panel } = await show({
     payments: [owed()],
-    tasks: [task({ due_on: "2099-01-05", message_id: "n2" }), task({ id: "t2", title: "Old job", done: true })],
+    tasks: [task({ due_on: "2099-01-05", message_id: "n2" }), task({ id: "t2", title: "Old job", done: true, done_at: "2020-01-15T18:00:00Z", assignee_ids: ["sam"] })],
     messages: [note("n1", -40), note("n2", -41, { body: "Swap the heater when it comes in" })],
   });
   // How late it is, here as in the line under the name.
@@ -279,7 +297,8 @@ it("lists the money, the tasks and the notes, each thing once", async () => {
   expect(openTask).toHaveBeenCalledWith("t1");
   expect(panel.queryByText("Old job")).toBeNull();
   fireEvent.click(panel.getByRole("button", { name: "Show 1 done" }));
-  expect(panel.getByText("Old job")).toBeInstanceOf(Element);
+  // Who it was given to may not be who did it.
+  expect(panel.getByText("Old job").closest("li")?.textContent).toBe("Old jobDone Jan 15, 2020");
   // A note that became a task is that task.
   expect(panel.queryByText(/Swap the heater when/)).toBeNull();
   fireEvent.click(panel.getByRole("button", { name: /^Notes/ }));
@@ -325,6 +344,86 @@ it("offers the booking with the quote they said yes to, in the words of the line
   const booked = await show({ quotes: [quote({ task: { id: "t9", booked: true } })], tasks: [{ ...wanted, scheduled_at: from(30) }] });
   await expect(booked.panel.findByText("Repipe the bath")).resolves.toBeInstanceOf(Element);
   expect(booked.panel.queryByRole("button", { name: "Book the work" })).toBeNull();
+});
+
+it("says when a quote reminds them by itself, and stops it with a way back", async () => {
+  const day = new Date(Date.now() + 2 * 86_400_000);
+  const waiting = quote({
+    status: "sent", effective_status: "sent", task: null, allowed_actions: ["revise", "remind"], next_reminder_at: day.toISOString(),
+  });
+  const { bar, panel } = await show({ quotes: [waiting] });
+  const line = await panel.findByRole("button", { name: /^Quote for/ });
+  const stands = `Not opened yet, reminder ${day.toLocaleDateString("en", { weekday: "short" })}`;
+  // Apart from the work, and the same words in the conversation.
+  expect(panel.getByText(stands)).toBeInstanceOf(Element);
+  expect(panel.getByText(waiting.description)).toBeInstanceOf(Element);
+  expect(bar.getByText(stands)).toBeInstanceOf(Element);
+  // It goes out by itself, so sending one now moves out of the button.
+  expect(panel.queryByRole("button", { name: "Send a reminder" })).toBeNull();
+  fireEvent.keyDown(line, { key: "Enter" });
+  await expect(screen.findByRole("menuitem", { name: "Send a reminder" })).resolves.toBeDefined();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Stop reminders" }));
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  const path = "/v1/quotes/q1/reminders";
+  expect(apiFetch).toHaveBeenCalledWith(path, expect.objectContaining({ body: { on: false } }));
+  undoableToast.mock.calls[0][0].onUndo();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(path, expect.objectContaining({ body: { on: true } })));
+});
+
+it("says when the second reminder goes, not that the first one went", async () => {
+  const day = new Date(Date.now() + 4 * 86_400_000);
+  const { panel } = await show({ quotes: [quote({
+    status: "viewed", effective_status: "viewed", task: null, allowed_actions: ["revise"], reminded_at: from(-1), next_reminder_at: day.toISOString(),
+  })] });
+  await expect(panel.findByText(`Opened, no answer, reminder ${day.toLocaleDateString("en", { weekday: "short" })}`)).resolves.toBeInstanceOf(Element);
+  expect(panel.queryByText(/Reminded/)).toBeNull();
+});
+
+it.each(["sent", "expired"] as const)("notes a yes heard on the phone for a quote that is %s, and takes back a slip", async (stands) => {
+  const waiting = quote({ status: "sent", effective_status: stands, task: null, allowed_actions: ["revise", "accept", "decline"] });
+  const { panel } = await show({ quotes: [waiting] });
+  const press = async () => {
+    fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "They said yes" }));
+  };
+  await press();
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  expect(apiFetch).toHaveBeenCalledWith("/v1/quotes/q1/accept", expect.objectContaining({ method: "POST" }));
+  expect(undoableToast.mock.calls[0][0]).toMatchObject({ message: "They said yes", undoLabel: "Undo" });
+  undoableToast.mock.calls[0][0].onUndo();
+  await waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/v1/quotes/q1/undo-acceptance", expect.objectContaining({ method: "POST" })));
+
+  apiFetch.mockRejectedValueOnce(new ApiError("conflict", "This quote can no longer be accepted.", 409));
+  await press();
+  await waitFor(() => expect(panel.getByRole("alert").textContent).toBe("This quote can no longer be accepted."));
+});
+
+it("D282: asks which price they said yes to when there were several", async () => {
+  const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
+  const waiting = quote({ options, status: "sent", effective_status: "sent", task: null, allowed_actions: ["accept", "decline"] });
+  const { panel } = await show({ quotes: [waiting] });
+  fireEvent.keyDown(await panel.findByRole("button", { name: /^Quote for \$1,800 to \$2,400/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "They said yes" }));
+  const yes = await screen.findByRole("button", { name: "They said yes" });
+  expect(yes).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("radio", { name: /Two coats/ }));
+  fireEvent.click(yes);
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  expect(apiFetch).toHaveBeenCalledWith("/v1/quotes/q1/accept", expect.objectContaining({ body: { option: 1 } }));
+});
+
+it("D282: is the price they picked once they said yes", async () => {
+  const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
+  const { panel } = await show({ quotes: [quote({ options, chosen_option: 0 })] });
+  await expect(panel.findByText("Said yes to $1,800")).resolves.toBeInstanceOf(Element);
+});
+
+it("D282: a no is to all of the prices", async () => {
+  const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
+  const { panel } = await show({ quotes: [quote({
+    options, status: "declined", effective_status: "declined", decided_at: from(-1), task: null, allowed_actions: ["revise"],
+  })] });
+  await expect(panel.findByText("Said no to every price")).resolves.toBeInstanceOf(Element);
 });
 
 it("makes every late amount stand out when they owe more than one, with no button to press for the wrong one", async () => {

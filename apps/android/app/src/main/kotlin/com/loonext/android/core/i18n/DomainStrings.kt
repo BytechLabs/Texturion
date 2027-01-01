@@ -471,16 +471,14 @@ object DomainStrings : AppStrings.Section {
         "domain.scheduledHoldRegistrationPending" to
             "This is waiting on carrier approval for US texting. It will send once " +
             "that clears.",
-        "domain.scheduledHoldServiceUnavailable" to
-            "Texting is paused while we deal with an issue. This is still queued " +
-            "and nothing was lost.",
+        "domain.scheduledHoldServiceUnavailable" to "Texting is paused while we fix a problem. This text waits, nothing is lost.",
         "domain.scheduledHoldUsageCap" to "The workspace spending cap has been reached.",
         "domain.scheduledHoldRateLimit" to "The workspace has reached its hourly texting limit.",
         "domain.scheduledHoldQuietHours" to "This text is waiting until the customer's quiet hours end.",
         "domain.scheduledHoldOptOutUnresolved" to "Review the customer's opt-out request before this text can send.",
         "domain.scheduledHoldCalendarUnverified" to
-            "Calendar sync is disconnected or has not checked in recently, so this " +
-            "reminder is waiting. It will send after sync is verified again.",
+            "Your calendar is disconnected or hasn't answered for a while, so this " +
+            "reminder is waiting. It goes out once the calendar is back.",
         "domain.scheduledHoldCustomerReplied" to
             "They wrote back first, so this text hasn't gone out.",
         "domain.scheduledHoldOptedOut" to
@@ -493,6 +491,8 @@ object DomainStrings : AppStrings.Section {
             "late message is usually worse than none.",
         "domain.scheduledHoldWorkspaceClosed" to
             "The workspace was closed before this was due to send.",
+        "domain.scheduledHoldNeedsYes" to "Nobody has sent this yet.",
+        "domain.scheduledHoldNeedsYesOptedOut" to "They opted out, so this can't be sent.",
         "domain.scheduledHoldJobUnscheduled" to
             "That task is no longer booked, so this reminder was not sent.",
         "domain.scheduledHoldAuthorLostAccess" to
@@ -503,7 +503,7 @@ object DomainStrings : AppStrings.Section {
             "You can send it anyway, or pick a time in their morning.",
         "domain.scheduledQuietHoursUnknown" to
             "That time is inside this customer's quiet hours.",
-        "domain.scheduledCancelled" to "Cancelled. That text will not go out.",
+        "domain.scheduledCancelled" to "That text won’t go out.",
         "domain.scheduledNothingWaiting" to
             "Nothing is waiting to send. Anything you schedule shows up here.",
         "domain.clockTheirTimeContact" to "their time, set on their contact",
@@ -547,13 +547,14 @@ object DomainStrings : AppStrings.Section {
         "domain.panelLeadSources" to "Where your customers come from",
         "domain.panelRecentCalls" to "Recent calls",
         // ── Confirming a handover of the business (#537) ─────────────────────
-        "domain.handoverTitle" to "Confirm it's you",
+        "domain.handoverTitleEmail" to "Check your email",
+        "domain.handoverTitleAuthenticator" to "Open your authenticator app",
         // Two sentences rather than one that covers both: "enter your code" is
         // useless to somebody who does not know which code.
-        "domain.handoverWhereAuthenticator" to
-            "Open your authenticator app and enter the six-digit code it shows.",
+        "domain.handoverWhereAuthenticator" to "To confirm it's you, enter the code it shows.",
         "domain.handoverWhereEmail" to
-            "We emailed a code to the address on your account.",
+            "To confirm it's you, enter the code we sent to the address on your account.",
+        "domain.handoverWhereEmailTo" to "To confirm it's you, enter the code we sent to {email}.",
         "domain.handoverField" to "Six-digit code",
         "domain.handoverSubmit" to "Confirm",
         "domain.handoverResend" to "Send a new code",
@@ -562,7 +563,7 @@ object DomainStrings : AppStrings.Section {
         // the server refuses to distinguish them, so the client must not invent
         // a distinction it declined to make.
         "domain.handoverRejected" to
-            "That code didn't work. Ask for a new one and try again.",
+            "That code didn't work. Try again with a new one.",
 
         // ── An arrow and a circle on a photo (#294) ──────────────────────────
         "domain.markupArrow" to "Arrow",
@@ -1068,16 +1069,15 @@ object DomainStrings : AppStrings.Section {
             "Ceci attend l'approbation des fournisseurs pour les textos américains. " +
             "Le message partira dès que ce sera approuvé.",
         "domain.scheduledHoldServiceUnavailable" to
-            "Les textos sont en pause pendant que nous réglons un problème. Ceci est " +
-            "toujours en file et rien n'a été perdu.",
+            "Les textos sont en pause pendant que nous réglons un problème. Ce texto attend, rien " +
+            "n'est perdu.",
         "domain.scheduledHoldUsageCap" to "Le plafond de dépenses de l’espace a été atteint.",
         "domain.scheduledHoldRateLimit" to "L’espace a atteint sa limite horaire de textos.",
         "domain.scheduledHoldQuietHours" to "Ce texto attend la fin des heures de tranquillité du client.",
         "domain.scheduledHoldOptOutUnresolved" to "Examinez la demande de désabonnement du client avant l’envoi de ce texto.",
         "domain.scheduledHoldCalendarUnverified" to
-            "La synchronisation du calendrier est déconnectée ou n'a pas été " +
-            "vérifiée récemment, alors ce rappel est en attente. Il partira après " +
-            "une nouvelle vérification.",
+            "Votre calendrier est déconnecté ou ne répond plus depuis un moment, " +
+            "alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
         "domain.scheduledHoldCustomerReplied" to
             "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
         // STOP is the carrier's keyword and never translated: the customer types
@@ -1093,6 +1093,8 @@ object DomainStrings : AppStrings.Section {
             "pas de message du tout.",
         "domain.scheduledHoldWorkspaceClosed" to
             "L'espace de travail a été fermé avant l'heure d'envoi prévue.",
+        "domain.scheduledHoldNeedsYes" to "Personne n'a encore envoyé ce texto.",
+        "domain.scheduledHoldNeedsYesOptedOut" to "Désabonné, ce texto ne peut pas partir.",
         "domain.scheduledHoldJobUnscheduled" to
             "Cette tâche n'est plus prévue, alors ce rappel n'a pas été envoyé.",
         "domain.scheduledHoldAuthorLostAccess" to
@@ -1103,7 +1105,7 @@ object DomainStrings : AppStrings.Section {
             "Vous pouvez l'envoyer quand même, ou choisir une heure le matin chez eux.",
         "domain.scheduledQuietHoursUnknown" to
             "Cette heure tombe dans les heures de silence de ce client.",
-        "domain.scheduledCancelled" to "Annulé. Ce texto ne partira pas.",
+        "domain.scheduledCancelled" to "Ce texto ne partira pas.",
         "domain.scheduledNothingWaiting" to
             "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît ici.",
         "domain.clockTheirTimeContact" to "son heure locale, définie sur sa fiche",
@@ -1141,23 +1143,24 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis acceptés",
+        "domain.panelPipeline" to "Soumissions acceptées",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",
         // ── Confirming a handover of the business (#537) ─────────────────────
-        "domain.handoverTitle" to "Confirmez votre identité",
+        "domain.handoverTitleEmail" to "Vérifiez vos courriels",
+        "domain.handoverTitleAuthenticator" to "Ouvrez votre application d'authentification",
         "domain.handoverWhereAuthenticator" to
-            "Ouvrez votre application d'authentification et entrez le code à six " +
-            "chiffres qu'elle affiche.",
+            "Pour confirmer que c'est bien vous, entrez le code qu'elle affiche.",
         "domain.handoverWhereEmail" to
-            "Nous avons envoyé un code par courriel à l'adresse de votre compte.",
+            "Pour confirmer que c'est bien vous, entrez le code envoyé à l'adresse de votre compte.",
+        "domain.handoverWhereEmailTo" to "Pour confirmer que c'est bien vous, entrez le code envoyé à {email}.",
         "domain.handoverField" to "Code à six chiffres",
         "domain.handoverSubmit" to "Confirmer",
         "domain.handoverResend" to "Envoyer un nouveau code",
         "domain.handoverResent" to "Nouveau code envoyé",
         "domain.handoverRejected" to
-            "Ce code n'a pas fonctionné. Demandez-en un nouveau et réessayez.",
+            "Ce code n'a pas fonctionné. Réessayez avec un nouveau code.",
 
         // ── An arrow and a circle on a photo (#294) ──────────────────────────
         "domain.markupArrow" to "Flèche",

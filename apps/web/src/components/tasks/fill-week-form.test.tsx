@@ -15,10 +15,10 @@ vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ companyId: "co_1" }) }));
 
 const week: PlannerWeek = {
-  today: "2026-12-07", days: ["2026-12-07", "2026-12-08"], more_tasks: false, bookings: [],
+  today: "2026-12-07", days: Array.from({ length: 14 }, (_, day) => `2026-12-${String(7 + day).padStart(2, "0")}`), more_tasks: false, bookings: [],
   people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: {} })),
   tasks: ["paint", "sink"].map((id) => ({
-    id, title: id, due: null, done: false, booked: false, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null,
+    id, title: id, due: null, done: false, booked: false, repeats: false, repeat: null, minutes: null, assignee_ids: [],
   })),
 };
 const saved = (task_id: string, assignee_id: string) =>
@@ -53,19 +53,47 @@ describe("booking everything that waits", () => {
   it("shows when each visit is and who goes, then books them in one press", async () => {
     const onBook = open();
     await expect(screen.findByText("Tue, Dec 8")).resolves.toBeDefined();
-    expect(asked()).toEqual({ from: "2026-12-07", people: undefined });
+    expect(asked()).toEqual({ from: "2026-12-07", people: undefined, carry: true });
     expect(screen.getByText("9 – 11 AM, Sam").isConnected).toBe(true);
     fireEvent.click(button("Book 2 visits"));
     expect(onBook).toHaveBeenCalledWith({ save: filled.save, remove: [], texts: ["paint", "sink"] }, "2 visits booked.");
   });
 
-  it("leaves out what is unticked, and can leave the customers alone", async () => {
+  it("puts a job that goes on first, as one line for days alike, and leaves out all of it at once", async () => {
+    const day = (date: string, ...assignee_ids: string[]) =>
+      ({ task_id: "house", title: "Paint the house", date, start: "08:00", end: "16:00", assignee_ids, carried: true });
+    const visits = [day("2026-12-07", "mia", "sam"), day("2026-12-08", "mia", "sam"), day("2026-12-09", "sam"), day("2026-12-11", "sam")];
+    const save = visits.map(({ date }) => ({ ...saved("house", "sam"), id: date, date }));
+    apiFetch.mockResolvedValue({ ...filled, visits: [...visits, ...filled.visits], save: [...save, ...filled.save] });
+    const onBook = open();
+    const section = await screen.findByRole("region", { name: /^Dec 7\s–\s11, same as the week before$/ });
+    const lines = [...section.querySelectorAll("label span span")].map((line) => line.textContent.replaceAll(/\s/gu, " "));
+    expect(lines).toStrictEqual(["Paint the house", "Mon – Tue, 8 AM – 4 PM, Mia and Sam", "Wed and Fri, 8 AM – 4 PM, Sam"]);
+    expect(button("Book 6 visits").isConnected).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Paint the house/ }));
+    fireEvent.click(button("Book 2 visits"));
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ save: filled.save }), "2 visits booked.");
+  });
+
+  it("says what only fits in the week after, before and after it is booked", async () => {
+    const later = { ...filled.visits[0], date: "2026-12-15" };
+    apiFetch.mockResolvedValue({ ...filled, visits: [filled.visits[1], later] });
+    const onBook = open();
+    const section = await screen.findByRole("region", { name: "Dec 15, the week after" });
+    expect(section.textContent.replaceAll(/\s/gu, " ")).toContain("Paint the hallTue, 9 – 11 AM, Sam");
+    fireEvent.click(button("Book 2 visits"));
+    expect(onBook).toHaveBeenLastCalledWith(expect.anything(), "2 visits booked, 1 of them the week after.");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Fix the sink/ }));
+    fireEvent.click(button("Book 1 visit"));
+    expect(onBook).toHaveBeenLastCalledWith(expect.anything(), "1 visit booked for the week after.");
+  });
+
+  it("leaves out what is unticked", async () => {
     const onBook = open();
     fireEvent.click(await screen.findByRole("checkbox", { name: /Fix the sink/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Text the customers about their visit" }));
     fireEvent.click(button("Book 1 visit"));
     expect(onBook).toHaveBeenCalledWith(
-      { save: [saved("paint", "sam")], remove: [], reminders: [{ task_id: "paint", on: false }] }, "1 visit booked.",
+      { save: [saved("paint", "sam")], remove: [], texts: ["paint"] }, "1 visit booked.",
     );
   });
 
@@ -75,7 +103,7 @@ describe("booking everything that waits", () => {
     expect(button("Sam").getAttribute("aria-pressed")).toBe("true");
     expect(button("Sam").hasAttribute("disabled")).toBe(true);
     fireEvent.click(button("Mia"));
-    await waitFor(() => expect(asked()).toEqual({ from: "2026-12-07", people: "sam,mia" }));
+    await waitFor(() => expect(asked()).toEqual({ from: "2026-12-07", people: "sam,mia", carry: true }));
   });
 
   it("doesn't ask who goes when every task has somebody", async () => {

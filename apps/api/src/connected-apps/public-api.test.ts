@@ -13,7 +13,7 @@ import { getDb } from "../db";
 import { endpoint, makeHarness } from "../test/billing-support";
 import { completeEnv, stubFetch } from "../test/support";
 import type { AppAtTheDoor } from "./door";
-import { numberReach, requireKeyOrBot } from "./public-api";
+import { actorOf, botTakes, numberReach, requireKeyOrBot } from "./public-api";
 import { requireBot } from "./request";
 
 const env = completeEnv();
@@ -63,6 +63,7 @@ function ask(caller: Caller, gate = requireKeyOrBot("tasks:read", "conversations
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe(requireKeyOrBot, () => {
@@ -178,5 +179,49 @@ describe(numberReach, () => {
     const response = await app.request("http://localhost/thing", {}, env);
     expect(response.status).toBe(500);
     await expect(response.text()).resolves.toBe("a person's app has no numbers of its own to read by");
+  });
+});
+
+/** One route that says who the caller would be recorded as, after the day's count. */
+function askWho(caller: Caller) {
+  const app = new Hono<AppEnv>()
+    .use(async (c, next) => {
+      for (const [name, value] of Object.entries(caller)) c.set(name as keyof AppVariables, value as never);
+      await next();
+    })
+    .get("/who", async (c) => (await botTakes(c, getDb(env), ["app_record_changes"])) ?? c.json(actorOf(c)));
+  return app.request("http://localhost/who", {}, env);
+}
+
+describe(actorOf, () => {
+  const TAKE = /\/rest\/v1\/rpc\/app_count_take/;
+  const taken = [
+    { limit_id: "app_record_changes", allowed: 2000, used: 1, resets_at: "2099-01-02T05:00:00.000Z", refused: false },
+  ];
+
+  it("is a bot's own connection and no person", async () => {
+    const harness = makeHarness([endpoint("POST", TAKE, () => taken)]);
+    stubFetch(harness.route);
+    const response = await askWho(asBot(bot));
+    await expect(response.json()).resolves.toEqual({ userId: null, appConnectionId: bot.connectionId });
+    expect(harness.calls).toHaveLength(1);
+  });
+
+  it("is the person who made a key, and a key's writes are not counted here", async () => {
+    const harness = makeHarness([]);
+    stubFetch(harness.route);
+    const response = await askWho(asKey(["contacts:write"], "member"));
+    await expect(response.json()).resolves.toEqual({ userId: PERSON, appConnectionId: null });
+    expect(response.headers.get("RateLimit")).toBeNull();
+    expect(harness.calls).toEqual([]);
+  });
+
+  it("is never worked out for a person's app, and nothing is counted for one", async () => {
+    const harness = makeHarness([endpoint("POST", TAKE, () => taken)]);
+    stubFetch(harness.route);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await askWho(asBot(personsApp));
+    expect(response.status).toBe(500);
+    expect(harness.calls).toEqual([]);
   });
 });

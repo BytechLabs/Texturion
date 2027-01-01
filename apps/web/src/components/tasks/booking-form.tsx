@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarOff, ChevronRight, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useReducer, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,31 +18,35 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, areAllOff, clashOf, customerToText, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf, visitsLeft, workingDayAfter } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
+import { useZoneElsewhere } from "./task-clock";
 import { repeatSummary, USUAL_REPEATS } from "./task-planning";
 
 const NEVER = "never";
 
 export interface BookingStart {
   taskId?: string;
-  /** Null when it was made in the row for nobody yet. */
-  assigneeId?: string | null;
+  /** Whose row it was made in. Empty for nobody yet. */
+  assigneeIds?: string[];
   /** The day pressed. Without one, the first day with time left from `from` on. */
   date?: string;
   from?: string;
   booking?: PlannerBooking;
+  /** The visit another day comes after: the same people, for the same hours. */
+  after?: PlannerBooking;
 }
 
 const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
 /** Who a booking starts with: the only person there is, else the row it was made in, else the people on the task. */
-function likelyPeople(week: PlannerWeek, { booking, assigneeId, taskId }: BookingStart): string[] {
+function likelyPeople(week: PlannerWeek, { booking, after, assigneeIds, taskId }: BookingStart): string[] {
   if (week.people.length === 1) return [week.people[0].id];
-  if (booking) return visitOf(week, booking).flatMap((visit) => visit.assignee_id ?? []);
-  if (assigneeId !== undefined) return assigneeId ? [assigneeId] : [];
+  const like = booking ?? after;
+  if (like) return visitOf(week, like).flatMap((visit) => visit.assignee_id ?? []);
+  if (assigneeIds) return assigneeIds;
   const known = new Set(week.people.map((person) => person.id));
   return week.tasks.find((task) => task.id === taskId)?.assignee_ids.filter((id) => known.has(id)) ?? [];
 }
@@ -54,9 +58,11 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   /** `taskId` is what was typed when it's a new task. `week` has every day that was looked at. */
   onBook: (choice: BookingChoice, week: PlannerWeek) => void;
   onRemove: (bookings: PlannerBooking[], later: boolean) => void;
-  onOpenTask: (taskId: string) => void;
+  /** Left out on the task's own page, which is right behind this. */
+  onOpenTask?: (taskId: string) => void;
 }) {
   const t = useT();
+  const zone = useZoneElsewhere();
   const editing = start.booking;
   const shown = useBookingDays(opened);
   const week = shown.all;
@@ -65,30 +71,40 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
   const [people, setPeople] = useState(() => likelyPeople(week, start));
   const [dates, setDates] = useState(() =>
-    [editing?.date ?? start.date ?? nextWorkingDay(week, people[0], start.from ?? week.today)]);
-  const [typedTimes, setTypedTimes] = useState(editing ? { start: editing.start, end: editing.end } : null);
-  const [text, setText] = useState<boolean>();
+    [editing?.date ?? start.date ?? (start.after ? workingDayAfter(week, people[0], start.after.date) : nextWorkingDay(week, people[0], start.from))]);
+  const like = editing ?? start.after;
+  const [typedTimes, setTypedTimes] = useState(like ? { start: like.start, end: like.end } : null);
   const [later, setLater] = useState(false);
   const [repeatKey, setRepeatKey] = useState<string>(NEVER);
+  const filledIn = JSON.stringify([people, dates, typedTimes, later, repeatKey]);
+  const [opensWith] = useReducer((first: string) => first, filledIn);
+  /** With something to save, nothing here leads away from it. */
+  const changed = filledIn !== opensWith;
   const several = adding || likelyPeople(week, start).length > 1;
 
   /** The ones still to book, late first. What has a day already comes up when it is searched for. */
-  const choices = [...tasksToBook(week), ...week.tasks.filter(({ booked, done }) => booked && !done)].map((candidate) => {
+  const choices = [...tasksToBook(week), ...week.tasks.filter(({ booked, goes_on, done }) => booked && !goes_on && !done)].map((candidate) => {
     const next = candidate.booked && week.bookings.find((booking) => booking.task_id === candidate.id && booking.date >= week.today);
     return {
-      value: candidate.id, label: candidate.title, isOnlyFound: candidate.booked,
+      value: candidate.id, label: candidate.title, isOnlyFound: candidate.booked && !candidate.goes_on,
       description: next ? t("tasks.bookedWhen", { when: formatScheduleDay(next.date, t.locale) }) : <DueLine task={candidate} today={week.today} />,
     };
   });
   const task = week.tasks.find((candidate) => candidate.id === taskId);
   const times = typedTimes ?? usualTimes(week, task, people[0], dates);
-  const everyBooking = week.bookings.filter((booking) => booking.task_id === taskId);
   const chosen = week.people.filter((person) => people.includes(person.id));
-  const customer = customerToText(task, dates, times.start, editing);
+  /** What can be added to this visit. The task's own page adds a day itself. */
+  const addsDay = onOpenTask !== undefined;
+  /** Its own page has the repeat of a task that is booked already. */
+  const asksRepeat = !start.after && (!editing || addsDay);
+  const more = week.people.length > 1 ? (addsDay ? "tasks.planAddDayOrPerson" : "tasks.planAddPerson") : (addsDay && "tasks.planAddDay");
   /** How a task that already repeats does it is changed on its own page. */
   const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
   const visit = editing ? visitOf(week, editing) : [];
+  const left = visitsLeft(week, visit);
   const clash = clashOf(week, { taskId, assigneeIds: people, dates, ...times }, visit);
+  /** What the form was opened for. Its name leads to its own page. */
+  const named = start.taskId || editing ? task : undefined;
   const loaded = dates.every((date) => week.days.includes(date));
   const ready = loaded && taskId !== "" && dates.length > 0 && times.start !== "" && times.end !== "" &&
     times.start !== times.end;
@@ -96,19 +112,26 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   return (
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">{start.taskId || editing ? task?.title : t("tasks.planBookTask")}</DialogTitle>
+        <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
+          {named && !changed && onOpenTask ? (
+            <button type="button" title={t("tasks.planOpenTask")} onClick={() => onOpenTask(named.id)}
+              className="rounded-sm text-inherit hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              {named.title}<ChevronRight className="ml-1 inline size-4 align-[-2px] text-app-muted" strokeWidth={1.75} aria-hidden />
+            </button>
+          ) : named?.title ?? t("tasks.planBookTask")}
+        </DialogTitle>
+        {named?.place?.length ? <p className="text-sm text-app-muted">{named.place.join(", ")}</p> : null}
         <DialogDescription className="sr-only">{t("tasks.planFormAria")}</DialogDescription>
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined, ...(later && { later }), ...(repeat && { repeat }) }, week);
+        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, ...(later && { later }), ...(repeat && { repeat }) }, week);
       }}>
         {!start.taskId && !editing && (
           <div className="space-y-1.5">
             <Label htmlFor="booking-task">{t("tasks.columnTask")}</Label>
             <SearchablePicker id="booking-task" value={taskId} onValueChange={(value) => {
               setTaskId(value);
-              setText(undefined);
               setPeople(likelyPeople(week, { ...start, taskId: value }));
             }} allowCustom openAtStart placeholder={t("tasks.planTaskPlaceholder")} searchPlaceholder={t("tasks.planTaskSearch")}
               options={choices} />
@@ -141,6 +164,7 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             today={week.today}
             onPick={(date) => setDates(adding ? toggled(dates, date) : [date])}
             isOff={(date) => areAllOff(chosen.length > 0 ? chosen : week.people, date)}
+            isBooked={(date) => hasWork(week, chosen.map(({ id }) => id), date, taskId)}
             isDisabled={(date) => date < week.today && !dates.includes(date) && date !== start.date}
           />
         </fieldset>
@@ -158,29 +182,22 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
             <Input id="booking-end" type="time" required value={times.end}
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
+          {zone && <p className="-mt-1 text-sm text-app-muted min-[360px]:col-span-2">{zone}</p>}
           <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <WarningLine warning={clash} className="mt-0" />}</div>
         </div>
         {task?.repeats
-          ? <button type="button" onClick={() => onOpenTask(task.id)}
+          ? onOpenTask && <button type="button" disabled={changed} onClick={() => onOpenTask(task.id)}
               className={cn(SELECT_TRIGGER_CLASS, "min-h-9 w-full text-left whitespace-normal hover:bg-app-hover")}>
               {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
               <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
             </button>
-          : <div className="space-y-1.5">
+          : asksRepeat && <div className="space-y-1.5">
               <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
               <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
                 { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),
               ]} />
             </div>}
         <DialogFooter isPinned className="flex-row flex-wrap items-center gap-2 sm:justify-between">
-          {customer && (
-            <label className="flex min-h-9 w-full items-center gap-2 text-sm">
-              <Checkbox checked={text ?? customer.on} onCheckedChange={(checked) => setText(checked === true)} />
-              {customer.customer
-                ? t("tasks.planText", { name: customer.customer })
-                : t("tasks.planTextCustomer")}
-            </label>
-          )}
           {editing && task?.repeats && (
             <label className="flex min-h-9 w-full items-center gap-2 text-sm">
               <Checkbox checked={later} onCheckedChange={(checked) => setLater(checked === true)} />
@@ -195,18 +212,15 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                {!adding && <DropdownMenuItem onSelect={() => setAdding(true)}>
-                  {t(week.people.length > 1 ? "tasks.planAddDayOrPerson" : "tasks.planAddDay")}
-                </DropdownMenuItem>}
-                <DropdownMenuItem onSelect={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</DropdownMenuItem>
+                {!adding && more && <DropdownMenuItem onSelect={() => setAdding(true)}>{t(more)}</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => onRemove(visit, false)}>{t("tasks.planRemove")}</DropdownMenuItem>
                 {task.repeats && <DropdownMenuItem onSelect={() => onRemove(visit, true)}>{t("tasks.planRemoveLater")}</DropdownMenuItem>}
-                {!task.repeats && everyBooking.length > visit.length && <DropdownMenuItem onSelect={() => onRemove(everyBooking, false)}>
-                  {t("tasks.planRemoveAll", { count: everyBooking.length })}
+                {!task.repeats && left.count > 1 && <DropdownMenuItem onSelect={() => onRemove(left.bookings, false)}>
+                  {t("tasks.planRemoveAll", { count: left.count })}
                 </DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
-          ) : task && <Button type="button" variant="ghost" size="sm" onClick={() => onOpenTask(task.id)}>{t("tasks.planOpenTask")}</Button>}
+          ) : null}
           <Button type="submit" size="sm" className="flex-1 sm:flex-none" disabled={!ready || saving}>{editing ? t("common.save") : t("tasks.planBook")}</Button>
         </DialogFooter>
       </form>

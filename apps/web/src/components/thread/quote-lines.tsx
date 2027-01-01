@@ -1,38 +1,45 @@
-import { Ban, CalendarCheck, CircleAlert, CircleCheck, CircleX, Clock, Eye, FileText, Send, TimerOff, X } from "lucide-react";
+import { Ban, CalendarCheck, CircleAlert, CircleCheck, CircleX, Clock, Eye, FileText, Send, TimerOff } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
   billingCurrencyOf,
-  formatMoney,
   isQuoteDecided,
-  parseMoneyInputToCents,
   QUOTE_EXPIRY_DAYS,
   QUOTE_STATUS_KEYS,
 } from "@loonext/shared";
 import type { QuoteStatus } from "@loonext/shared";
 
 import { BookTaskDialog } from "@/components/tasks/book-task-dialog";
+import { ONE_PRICE, pricesOf, pricesOnOffer, quotePrice, QuotePrices, readPrices } from "@/components/thread/quote-prices";
+import type { TypedPrice } from "@/components/thread/quote-prices";
+import { RemindChoice } from "@/components/thread/remind-choice";
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
+import { useRecordYes } from "@/components/thread/use-record-yes";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { undoableToast } from "@/components/ui/optimistic-undo";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useRetryMessage } from "@/lib/api/messages";
 import { useMoneyCurrency, usePayoutAccount } from "@/lib/api/payments";
 import {
+  nextReminder,
   useChangeQuoteDraft,
   useCreateQuote,
+  useLastQuoteReminded,
   useQuoteDecision,
+  useQuoteReminders,
   useQuotes,
   useRemindAboutQuote,
   useSendQuote,
 } from "@/lib/api/quotes";
 import type { Quote, QuoteDecisionAction } from "@/lib/api/quotes";
+import { failedTitle } from "@/lib/failed-text";
+import { formatWeekday } from "@/lib/format/time";
 
 const DECISION_COPY = {
   withdraw: { title: "quotes.withdrawTitle", description: "quotes.withdrawDetail", label: "quotes.withdraw" },
@@ -79,7 +86,7 @@ const TITLES = {
   expired: "thread.leadExpired",
 } as const satisfies Record<QuoteStatus, string>;
 
-const DECISION_IDS = { withdraw: "withdraw", decline: "decline", undo_acceptance: "undo-acceptance" } as const;
+const DECISION_IDS = { decline: "decline", withdraw: "withdraw", undo_acceptance: "undo-acceptance" } as const;
 
 /**
  * What this customer has been quoted (D223), as lines for the money strip, and
@@ -100,7 +107,7 @@ export function useQuoteLines({
   draftOpen: boolean;
   onCloseDraft: () => void;
   onAskForPayment: (prefill: { amountCents: number; description: string }) => void;
-}): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode; writing: boolean } {
+}): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode; onClose: (() => void) | null } {
   const t = useT();
   const [bookingTask, setBookingTask] = useState<string | null>(null);
   const { locale } = useLocale();
@@ -108,24 +115,30 @@ export function useQuoteLines({
   const create = useCreateQuote(conversationId);
   const send = useSendQuote();
   const remind = useRemindAboutQuote();
-  const retry = useRetryMessage(conversationId);
-  const decision = useQuoteDecision(conversationId);
+  const reminders = useQuoteReminders();
+  const retry = useRetryMessage();
+  const decision = useQuoteDecision();
+  const yes = useRecordYes();
   const changeDraft = useChangeQuoteDraft(conversationId);
 
-  const [amount, setAmount] = useState("");
+  const [prices, setPrices] = useState<readonly TypedPrice[]>(ONE_PRICE);
   const [description, setDescription] = useState("");
+  /** Null until somebody presses it. */
+  const [remindChoice, setRemindChoice] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [quoteDecision, setQuoteDecision] = useState<{ id: string; action: QuoteDecisionAction } | null>(null);
+  /** Every answer but a yes is asked about first. */
+  const [quoteDecision, setQuoteDecision] = useState<{ id: string; action: Exclude<QuoteDecisionAction, "accept"> } | null>(null);
   const [reason, setReason] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   /** The sent quote the form is writing another version of. */
   const [revising, setRevising] = useState<{ id: string; open: boolean } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const focusAmount = useCallback((input: HTMLInputElement | null) => {
+  const focusForm = useCallback((input: HTMLTextAreaElement | null) => {
     input?.focus({ preventScroll: true });
-    input?.closest("[data-quote-form]")?.scrollIntoView({ block: "start" });
+    input?.closest("section")?.scrollIntoView({ block: "start" });
   }, []);
   const showForm = canSend && (draftOpen || editId !== null || revising !== null);
+  const lastReminded = useLastQuoteReminded(showForm);
   const decisionCopy = quoteDecision && DECISION_COPY[quoteDecision.action];
 
   const now = Date.now();
@@ -135,46 +148,70 @@ export function useQuoteLines({
 
   const account = usePayoutAccount(canSend && rows.some((quote) => quote.effective_status === "accepted"));
   const canCharge = account.data?.charges_enabled === true;
-  const textError = send.error ?? remind.error;
+  const textError = send.error ?? remind.error ?? reminders.error ?? yes.error ?? (quoteDecision ? null : decision.error);
   const saving = create.isPending || changeDraft.isPending || send.isPending;
-  const typedCents = parseMoneyInputToCents(amount, locale);
-  // A draft keeps the currency it was written in.
-  const draft = quotes.data?.data.find((quote) => quote.id === editId);
+  const formQuote = quotes.data?.data.find((quote) => quote.id === (editId ?? revising?.id));
+  const autoRemind = remindChoice ?? formQuote?.auto_remind ?? lastReminded;
+  // A quote keeps the currency it was written in.
   const newCurrency = useMoneyCurrency(showForm);
-  const formCurrency = draft ? billingCurrencyOf(draft.currency) : newCurrency;
-  const typedAmount = typedCents !== null && typedCents > 0
-    ? formatMoney(typedCents, formCurrency, formCurrency, locale)
-    : null;
+  const formCurrency = formQuote ? billingCurrencyOf(formQuote.currency) : newCurrency;
+  const { amountCents, options, missing } = readPrices(prices, locale);
+  const typedAmount = amountCents === null
+    ? null
+    : quotePrice({ amount_cents: amountCents, options, currency: formCurrency }, t);
 
-  const filledIn = typedAmount !== null && description.trim().length > 0;
+  const filledIn = amountCents !== null && !missing && description.trim().length > 0;
 
   function openForm(quote: Quote) {
-    setAmount((quote.amount_cents / 100).toFixed(2));
+    setPrices(pricesOf(quote));
     setDescription(quote.description);
+    setRemindChoice(null);
     setError(null);
   }
 
   function textCustomer(mutation: typeof send, quoteId: string) {
     send.reset();
     remind.reset();
+    yes.reset();
     mutation.mutate(quoteId);
+  }
+
+  function stopReminders(id: string) {
+    reminders.mutate({ id, on: false }, {
+      onSuccess: () => undoableToast({
+        message: t("quotes.remindersStopped"),
+        undoLabel: t("thread.undo"),
+        onUndo: () => reminders.mutate({ id, on: true }),
+      }),
+    });
   }
 
   function closeForm() {
     setEditId(null);
     setRevising(null);
-    setAmount("");
+    setPrices(ONE_PRICE);
     setDescription("");
+    setRemindChoice(null);
     setError(null);
     onCloseDraft();
+  }
+
+  function leaveForm() {
+    if (saving) return;
+    // A new quote keeps what was typed, in case the press was a slip.
+    if (editId || revising) {
+      closeForm();
+    } else {
+      onCloseDraft();
+      setError(null);
+    }
   }
 
   /** The draft is saved first either way, so a text that fails loses nothing typed. */
   function submit(sendNow: boolean) {
     setError(null);
-    const amountCents = parseMoneyInputToCents(amount, locale);
-    if (amountCents === null || amountCents <= 0) {
-      setError(t("quotes.needAmount"));
+    if (amountCents === null || missing) {
+      setError(t(missing ?? "quotes.needAmount"));
       return;
     }
     if (description.trim().length === 0) {
@@ -189,7 +226,7 @@ export function useQuoteLines({
     if (editId) {
       changeDraft.mutate({
         id: editId,
-        draft: { amount_cents: amountCents, description: description.trim(), expires_at: expiresAt },
+        draft: { amount_cents: amountCents, options, description: description.trim(), expires_at: expiresAt, auto_remind: autoRemind },
       }, {
         onSuccess: () => finish(editId),
         onError: () => setError(t("quotes.editDraftFailed")),
@@ -199,8 +236,10 @@ export function useQuoteLines({
     create.mutate(
       {
         amountCents,
+        options,
         description: description.trim(),
         expiresAt,
+        autoRemind,
         replaces: revising?.id,
       },
       {
@@ -218,26 +257,25 @@ export function useQuoteLines({
   }
 
   function toLine(quote: Quote): MoneyLine {
-    // A quote keeps the currency it was written in.
-    const currency = billingCurrencyOf(quote.currency);
-    const price = formatMoney(quote.amount_cents, currency, currency, t.locale);
+    const price = quotePrice(quote, t);
     const status = quote.effective_status;
     const allows = (action: string) => canSend && (quote.allowed_actions?.includes(action) ?? false);
     const open = status === "sent" || status === "viewed";
     const toBook = canSend && quote.task && !quote.task.booked ? quote.task.id : null;
     const booked = status === "accepted" && quote.task?.booked === true;
     const failed = quote.failed_text;
-    const waiting = open && !failed && quote.reminded_at && !allows("remind");
+    const reminder = nextReminder(quote, now);
+    const waiting = open && !failed && quote.reminded_at && !allows("remind") && !reminder;
 
     // The first of these is the next step, the rest are in the menu.
     const steps: LineAction[] = [];
     const step = (id: string, label: string, onSelect: () => void, destructive = false) =>
       steps.push({ id, label, onSelect, destructive });
     if (toBook) step("book", t("quotes.bookWork"), () => setBookingTask(toBook));
-    if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate(failed.message_id));
+    if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate({ conversationId, messageId: failed.message_id }));
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
-    if (allows("send") && !failed) step("send", t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
-    if (allows("remind") && !failed) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
+    if (allows("send") && !failed) step("send", quote.options ? t("quotes.sendQuote") : t("quotes.sendFor", { amount: price }), () => textCustomer(send, quote.id));
+    if (allows("remind") && !failed && !reminder) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (status === "accepted" && canSend && account.data) {
       step(
         "ask",
@@ -246,6 +284,8 @@ export function useQuoteLines({
       );
     }
     const next = steps.length;
+    // It reminds them by itself, so doing it now is no longer the next step.
+    if (reminder && allows("remind")) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (allows("revise")) {
       step("revise", t(open ? "quotes.change" : "quotes.quoteAgain"), () => {
         setEditId(null);
@@ -260,7 +300,12 @@ export function useQuoteLines({
         openForm(quote);
       });
     }
-    for (const action of ["withdraw", "decline", "undo_acceptance"] as const) {
+    if (allows("accept")) step("accept", t("quotes.markAccepted"), () => yes.record(quote));
+    for (const action of ["decline", "withdraw", "undo_acceptance"] as const) {
+      // Away from "Send a reminder", which a slip would text the customer with.
+      if (action === "withdraw" && reminder && canSend) {
+        step("stop-reminders", t("quotes.stopReminders"), () => stopReminders(quote.id));
+      }
       // Taking back a yes was never tied to being able to text (D223).
       if (action === "undo_acceptance" ? quote.allowed_actions?.includes(action) : allows(action)) {
         const decide = DECISION_IDS[action];
@@ -280,15 +325,24 @@ export function useQuoteLines({
     // Nobody presses "Change" next: only quoting again is a step of its own.
     const hasNext = next > 0 || steps[0]?.id === "revise" && !open;
     const [first, ...rest] = steps;
-    const since = [waiting && t("quotes.reminded"), booked && t("quotes.booked"), open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status])];
-    const busy = (failed && retry.isPending && retry.variables === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
+    const since = [
+      waiting && t("quotes.reminded"),
+      booked && t("quotes.booked"),
+      open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status]),
+      reminder && t("quotes.reminderOn", { day: formatWeekday(reminder, t.locale) }),
+    ];
+    const busy = (failed && retry.isPending && retry.variables.messageId === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
     return {
       id: quote.id,
       rank: failed ? 0 : rankOf(status, toBook !== null),
       icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
       tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
-      title: t(failed ? "thread.leadQuoteFailed" : TITLES[status], { amount: price }),
-      detail: [...since, quote.description].filter(Boolean).join(", "),
+      title: status === "declined" && !failed && quote.options
+        ? t("quotes.leadSaidNoToPrices")
+        : t(failed ? failedTitle("quote", failed) : TITLES[status], { amount: price }),
+      state: since.filter(Boolean).join(", "),
+      detail: quote.description,
+      prices: pricesOnOffer(quote, t),
       toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
       more: hasNext ? rest : steps,
@@ -316,6 +370,7 @@ export function useQuoteLines({
           confirmDisabled={quoteDecision.action === "decline" && !reason.trim()}
           onConfirm={() => decision.mutate({
             ...quoteDecision,
+            conversationId,
             reason: quoteDecision.action === "decline" ? reason.trim() : undefined,
           }, { onSuccess: () => setQuoteDecision(null) })}
         >
@@ -338,6 +393,8 @@ export function useQuoteLines({
           )}
         </ConfirmDialog>
       )}
+
+      {yes.dialog}
 
       <ConfirmDialog
         open={deleteId !== null}
@@ -362,49 +419,29 @@ export function useQuoteLines({
       </ConfirmDialog>
 
       {showForm && (
-        <div data-quote-form className="space-y-2 pt-2">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <Label htmlFor="quote-line-amount" className="text-[12px] text-app-muted">{t("quotes.amountLabel")}</Label>
-              <Input
-                id="quote-line-amount"
-                key={editId ?? revising?.id ?? "new"}
-                ref={focusAmount}
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                className="tabular-nums"
-              />
-            </div>
-            <Button type="button" size="icon-sm" variant="ghost" className="mb-1" aria-label={t("common.cancel")} disabled={saving} onClick={() => {
-              // A new quote keeps what was typed, in case the press was a slip.
-              if (editId || revising) {
-                closeForm();
-              } else {
-                onCloseDraft();
-                setError(null);
-              }
-            }}>
-              <X strokeWidth={1.75} aria-hidden />
-            </Button>
-          </div>
+        <div className="space-y-2">
           <div>
             <Label htmlFor="quote-line-work" className="text-[12px] text-app-muted">{t("quotes.descriptionLabel")}</Label>
             <Textarea
               id="quote-line-work"
+              key={editId ?? revising?.id ?? "new"}
+              ref={focusForm}
               rows={1}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               className="min-h-9 resize-none py-1.5"
             />
           </div>
+          <QuotePrices id="quote-line-amount" labelClassName="text-[12px] text-app-muted" prices={prices} onChange={setPrices} />
 
           {/* The default, said out loud rather than hidden in a field nobody
               filled in. A price with no expiry binds the business forever. */}
           <p className="text-[12px] text-muted-foreground">
-            {t("quotes.expiresInDays", { days: String(QUOTE_EXPIRY_DAYS) })}
+            {t(options ? "quotes.pricesExpireInDays" : "quotes.expiresInDays", { days: String(QUOTE_EXPIRY_DAYS) })}
             {revising?.open && ` ${t("quotes.replaces")}`}
           </p>
+
+          <RemindChoice id="quote-line-remind" checked={autoRemind} onCheckedChange={setRemindChoice} />
 
           {error && (
             <p role="alert" className="text-[13px] text-destructive">
@@ -429,7 +466,7 @@ export function useQuoteLines({
     // The form stands in for the quote it changes, so there is one amount and one way to send it.
     lines: rows.filter((quote) => !showForm || quote.id !== (editId ?? revising?.id)).map(toLine),
     panel,
-    writing: showForm,
+    onClose: showForm ? leaveForm : null,
     dialog: bookingTask && <BookTaskDialog taskId={bookingTask} onClose={() => setBookingTask(null)} />,
   };
 }

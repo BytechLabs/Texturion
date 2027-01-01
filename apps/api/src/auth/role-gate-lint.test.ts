@@ -174,6 +174,8 @@ const UNGATED_WRITES: Record<string, string> = {
     "Public quote acceptance requires a single-use quote_accept credential from the customer page.",
   "POST /q/:token/decline":
     "Public quote decline requires a separate single-use quote_decline credential from the customer page.",
+  "POST /not-me/:token":
+    "Public: the single-use link in an email to somebody who runs the workspace is the credential (D331).",
   "POST /widget/verify":
     "#232: public — the same surface as /widget/start, one step later. The " +
     "code it answers is the authorisation: nothing lands in an inbox until a " +
@@ -219,9 +221,21 @@ const UNGATED_WRITES: Record<string, string> = {
     "belongs to a person, not a workspace",
   "POST /device-push-tokens": "registers the caller's own device",
   "DELETE /device-push-tokens": "removes the caller's own device",
+  "POST /mfa/proof": "asks about your own sign-in and changes nothing",
+  "DELETE /mfa": "your own second factor",
   "POST /mfa/recovery-codes": "your own second factor",
   "POST /mfa/recover": "your own second factor, when it is the way back in",
   "POST /sessions/revoke": "your own sessions",
+  "POST /app-requests/look":
+    "reads the ticket the Allow page was handed and stores nothing. Checked inside " +
+    "against settings.manage, with an answer the Allow page can say",
+  "POST /app-requests":
+    "what an app asked of the person signed in, stored for that person alone. " +
+    "Checked inside against settings.manage, with an answer the Allow page can say",
+  "POST /app-requests/:id/allow":
+    "your own answer to a request stored for you. Checked inside against " +
+    "settings.manage, and for a bot again by the database",
+  "POST /app-requests/:id/refuse": "your own answer to a request stored for you",
   "POST /on-call/alerts/:id/acknowledge":
     "#244: acknowledging the page YOU were sent — the RPC is scoped to " +
     "`p_user_id: c.get(\"userId\")`, so one member cannot silence another's",

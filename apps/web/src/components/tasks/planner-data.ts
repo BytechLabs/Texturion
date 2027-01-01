@@ -1,18 +1,18 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { undoableToast } from "@/components/ui/optimistic-undo";
 import type { Translate } from "@/i18n/translate";
 import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
-import type { BookingCorrection, BusinessHours, TaskRepeat } from "@/lib/api/types";
+import { sendEach } from "@/lib/api/send-each";
+import type { BusinessHours, TaskRepeat, TextOffer } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { browserTimezone, formatScheduleDay, formatTimestamp } from "@/lib/format/time";
+import { formatScheduleDay, formatWallTimes } from "@/lib/format/time";
 
-import { dayKey, mondayOf, shiftDay, todayInZone } from "./day-keys";
-import { showBookingCorrection } from "./task-correction-toast";
+import { askToText } from "./ask-to-text";
+import { mondayOf, shiftDay } from "./day-keys";
 import type { RepeatUnit } from "./task-planning";
 
 /** Two weeks are loaded, so a booking can run into the next one. */
@@ -53,27 +53,34 @@ export interface PlannerPerson {
   own_hours: boolean;
   /** Days they are away, from today or the first day loaded on. */
   time_off: TimeOff[];
-  days: Record<string, { off: boolean; start: string; end: string; free: string }>;
+  /** `rest` is a weekend nobody said they work. */
+  days: Record<string, { off: boolean; rest?: boolean; start: string; end: string; free: string }>;
 }
 
 export interface PlannerTask {
   id: string;
   title: string;
+  /** Whose it is and where, as far as is known. */
+  place?: string[];
   due: string | null;
   done: boolean;
   booked: boolean;
+  /** It ran for several days the week before and has nothing booked since, so it is waiting too. */
+  goes_on?: boolean;
+  /** The day of its last visit, while it waits for the next one. */
+  last_day?: string | null;
   /** It is booked again by itself each time it comes round. */
   repeats: boolean;
   /** How it repeats. */
   repeat: TaskRepeat | null;
   minutes: number | null;
   assignee_ids: string[];
-  /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
-  customer_text: { customer: string | null; on: boolean; from: string } | null;
 }
 
 export interface PlannerWeek {
   today: string;
+  /** Today, or the next day with work in it once today has none left. An older server doesn't say. */
+  opens_on?: string;
   days: string[];
   people: PlannerPerson[];
   tasks: PlannerTask[];
@@ -89,21 +96,22 @@ export interface BookingChange {
   /** Only in what the server returns for Undo: who was on each task before. */
   assignees?: { task_id: string; assignee_ids: string[] }[];
   reminders?: { task_id: string; on: boolean }[];
-  /** Tasks whose customer is told about the visit. */
+  /** Tasks whose customer can be texted about the visit. The answer has the texts, for somebody to send. */
   texts?: string[];
   /** Do the same to the visits after this one, for a task that repeats. */
   later?: boolean;
   /** Make the task repeat from this visit. Without a unit, only in Undo: the task stops and is due when it was before. */
   repeat?: { task_id: string; unit?: RepeatUnit; every?: number; due_on?: string | null; due_at?: string | null };
+  /** Only in Undo, sent back as it came: what each repeat said before, and when that was saved. */
+  series?: unknown;
+  saved_at?: string;
 }
 
 interface SavedBookings {
   week: PlannerWeek;
   /** The first problem with what was saved, on whichever day it is. */
   warning: PlannerWarning | null;
-  correction: BookingCorrection | null;
-  /** Who will be told they are booked, and when. */
-  text: { recipient: string | null; send_at: string } | null;
+  offers: TextOffer[];
   /** Every time the task repeats is now booked like this. */
   repeated: boolean;
   undo: BookingChange;
@@ -125,13 +133,26 @@ export interface DayMove {
   remove: string[];
   /** Tasks whose customer is told about the change. */
   texts: string[];
+  /** Days with no room for any of the visits. */
+  full?: string[];
 }
 
 /** A day, a time and somebody for every task still to book, worked out by the server. */
+export interface FilledVisit {
+  task_id: string;
+  title: string;
+  date: string;
+  start: string;
+  end: string;
+  assignee_ids: string[];
+  /** The same weekday, hours and people as in the last week this job ran. */
+  carried?: boolean;
+}
+
 interface FilledWeek {
   /** Who the tasks nobody is on went to. Null when every task already has somebody. */
   people: string[] | null;
-  visits: { task_id: string; title: string; date: string; start: string; end: string; assignee_ids: string[] }[];
+  visits: FilledVisit[];
   save: SavedBooking[];
   /** Tasks whose customer is told they are booked. */
   texts: string[];
@@ -147,8 +168,6 @@ export interface BookingChoice {
   dates: string[];
   start: string;
   end: string;
-  /** Whether the customer is told about the visit and reminded of it. Left out when that wasn't offered. */
-  text?: boolean;
   /** Whether the visits after this one change too. */
   later?: boolean;
   /** How often the task happens again, when that was chosen here. */
@@ -184,13 +203,19 @@ export function usualTimes(week: PlannerWeek, task: PlannerTask | undefined, ass
   return { start: day.free, end: addMinutes(day.free, task?.minutes ?? USUAL_MINUTES) };
 }
 
-/** The first day this person still has time in, looking from `from`. */
-export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined, from: string): string {
+/** The first day this person still has time in, from `from` or today on. A day of rest counts only when it is `from`. */
+export function nextWorkingDay(week: PlannerWeek, assigneeId: string | undefined, from?: string): string {
   const people = whoseTime(week, assigneeId);
-  return week.days.find((date) => date >= from && people.some(({ days }) => {
+  const first = from ?? week.today;
+  return week.days.find((date) => date >= first && people.some(({ days }) => {
     const day = days[date];
-    return day && !day.off && day.free < day.end;
-  })) ?? from;
+    return day && !day.off && (!day.rest || date === from) && day.free < day.end;
+  })) ?? first;
+}
+
+/** The first day after `date` that this person still has time in. */
+export function workingDayAfter(week: PlannerWeek, assigneeId: string | undefined, date: string): string {
+  return nextWorkingDay({ ...week, today: shiftDay(date, 1) }, assigneeId);
 }
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
@@ -198,6 +223,12 @@ export function visitOf(week: PlannerWeek, booking: PlannerBooking): PlannerBook
   if (booking.assignee_id === null) return [booking];
   return week.bookings.filter((other) => other.id === booking.id || (other.assignee_id !== null &&
     other.task_id === booking.task_id && other.date === booking.date && other.start === booking.start && other.end === booking.end));
+}
+
+/** All that can be taken off with a visit: it, and every one of the task's from today on. */
+export function visitsLeft(week: PlannerWeek, visit: readonly PlannerBooking[]): { bookings: PlannerBooking[]; count: number } {
+  const bookings = week.bookings.filter((booking) => visit.includes(booking) || (booking.task_id === visit[0]?.task_id && booking.date >= week.today));
+  return { bookings, count: bookings.filter((booking) => visitOf(week, booking)[0].id === booking.id).length };
 }
 
 /** From midnight, and past it when the end is the next morning. */
@@ -261,13 +292,17 @@ export function changeFor(week: PlannerWeek, choice: BookingChoice, editing: Pla
       return { id: id ?? crypto.randomUUID(), task_id: choice.taskId, assignee_id, date, start: choice.start, end: choice.end };
     });
   });
-  const { text, later, repeat } = choice;
+  const { later, repeat } = choice;
   return {
     save, remove: spare.map((booking) => booking.id),
     ...(later && { later }),
     ...(repeat && { repeat: { task_id: choice.taskId, unit: repeat.unit, every: repeat.every } }),
-    ...(text !== undefined && { reminders: [{ task_id: choice.taskId, on: text }], texts: text ? [choice.taskId] : [] }),
   };
+}
+
+/** Takes visits off. With `later`, the ones after them go too. */
+export function removalOf(bookings: PlannerBooking[], later: boolean): BookingChange {
+  return { save: [], remove: bookings.map((booking) => booking.id), ...(later && { later }) };
 }
 
 export function warningText(warning: PlannerWarning, t: Translate): string {
@@ -295,6 +330,31 @@ export function awayOn(person: PlannerPerson, date: string): TimeOff | undefined
   return person.time_off.find(({ from, to }) => from <= date && date <= to);
 }
 
+/**
+ * People whose days here are exactly the same share a row, so a crew on one task is
+ * said once. Somebody who is free or away has their own. The apps do the same, and
+ * `vectors/planner-rows.json` holds the cases.
+ */
+export function rowsOf(week: PlannerWeek, dates: string[]): PlannerPerson[][] {
+  const rows = new Map<string, PlannerPerson[]>();
+  for (const person of week.people) {
+    const visits = week.bookings.filter((booking) => booking.assignee_id === person.id && dates.includes(booking.date));
+    const isOwn = visits.length === 0 || dates.some((date) => awayOn(person, date));
+    const key = isOwn ? person.id : JSON.stringify([
+      dates.map((date) => person.days[date]?.off ?? false),
+      visits.map(({ task_id, date, start, end, warning }) =>
+        [date, start, end, task_id, warning?.reason, warning?.minutes, warning?.title].join("\n")).toSorted(),
+    ]);
+    rows.set(key, [...rows.get(key) ?? [], person]);
+  }
+  return [...rows.values()];
+}
+
+/** "Sam, Mia" */
+export function namesOf(people: readonly PlannerPerson[], t: Translate): string {
+  return people.map(({ name }) => name ?? t("tasks.teammate")).join(", ");
+}
+
 /** Whether nobody of these can work that day. One of them being off is said beside their name, and on their visit. */
 export function areAllOff(people: readonly PlannerPerson[], date: string): boolean {
   return people.length > 0 && people.every((person) => person.days[date]?.off ?? false);
@@ -310,22 +370,22 @@ export function needsLook(week: PlannerWeek, date: string): boolean {
 
 /** Tasks waiting for a day, the first ones due first. */
 export function tasksToBook(week: PlannerWeek): PlannerTask[] {
-  return week.tasks.filter((task) => !task.done && !task.booked)
+  return week.tasks.filter((task) => !task.done && (!task.booked || task.goes_on))
     .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
 }
 
-/** The customer the form can offer to text: only for a visit that is new or moves, with time left to tell them. */
-export function customerToText(task: PlannerTask | undefined, dates: string[], start: string, editing?: PlannerBooking) {
-  const [first] = dates.toSorted();
-  if (!task?.customer_text || !first || (editing?.date === first && editing.start === start)) return null;
-  return `${first}T${start}` > task.customer_text.from ? task.customer_text : null;
-}
-
-export function textNews(text: NonNullable<SavedBookings["text"]>, t: Translate): string {
-  const name = text.recipient ?? t("tasks.planTheCustomer");
-  const time = formatTimestamp(text.send_at, { style: "timeOnly", t });
-  const dayOf = (at: Date) => dayKey(todayInZone(at, browserTimezone() ?? "UTC"));
-  return t(dayOf(new Date(text.send_at)) === dayOf(new Date()) ? "tasks.planTextToday" : "tasks.planTextTomorrow", { name, time });
+/** A job's visits, once for each hours and people, with the first and the last of the days in a row. */
+export function visitRuns(visits: readonly FilledVisit[]): { visit: FilledVisit; runs: [first: string, last: string][] }[] {
+  const alike = new Map<string, { visit: FilledVisit; runs: [string, string][] }>();
+  for (const visit of visits) {
+    const key = [visit.start, visit.end, ...visit.assignee_ids].join(" ");
+    const runs: [string, string][] = alike.get(key)?.runs ?? [];
+    const run = runs.at(-1);
+    if (run && shiftDay(run[1], 1) === visit.date) run[1] = visit.date;
+    else runs.push([visit.date, visit.date]);
+    alike.set(key, { visit, runs });
+  }
+  return [...alike.values()];
 }
 
 function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
@@ -333,7 +393,7 @@ function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
   const booked = new Set(change.save.map((booking) => booking.task_id));
   return {
     ...week,
-    tasks: week.tasks.map((task) => (booked.has(task.id) ? { ...task, booked: true } : task)),
+    tasks: week.tasks.map((task) => (booked.has(task.id) ? { ...task, booked: true, goes_on: false } : task)),
     bookings: [
       ...week.bookings.filter((booking) => !replaced.has(booking.id)),
       ...change.save.map((booking) => ({ ...booking, warning: null })),
@@ -341,8 +401,13 @@ function applied(week: PlannerWeek, change: BookingChange): PlannerWeek {
   };
 }
 
-/** "Sam is booked for Thursday, Jan 2." */
-export function bookedMessage(t: Translate, week: PlannerWeek, { assigneeIds, dates }: Pick<BookingChoice, "assigneeIds" | "dates">): string {
+/** "Booked Sam for Thu, Jan 2.", or where the visit in `was` went: "Moved to Thu, Jan 2, 9 – 11 AM." */
+export function bookedMessage(
+  t: Translate, week: PlannerWeek, { assigneeIds, dates, start, end }: Omit<BookingChoice, "taskId">, was?: PlannerBooking,
+): string {
+  if (was && dates.length === 1 && (was.date !== dates[0] || was.start !== start || was.end !== end)) {
+    return t("tasks.planMoved", { when: `${formatScheduleDay(dates[0], t.locale)}, ${formatWallTimes(start, end, t.locale)}` });
+  }
   const when = dates.length === 1 ? formatScheduleDay(dates[0], t.locale) : t("tasks.planDayCount", { count: dates.length });
   if (assigneeIds.length === 0) return t("tasks.planBookedNobody", { when });
   const names = assigneeIds.map((id) => week.people.find((person) => person.id === id)?.name ?? t("tasks.teammate"));
@@ -402,6 +467,12 @@ export function useBookingDays(week: PlannerWeek) {
   };
 }
 
+/** Whether any of these people has something that day, or anybody when nobody is named. The task's own visits always count. */
+export function hasWork(week: PlannerWeek, people: readonly string[], date: string, taskId?: string): boolean {
+  return week.bookings.some((booking) => booking.date === date &&
+    (people.length === 0 || booking.task_id === taskId || people.includes(booking.assignee_id ?? "")));
+}
+
 /** Visits that can still move off this day. */
 export function bookedOn(week: PlannerWeek, date: string): PlannerBooking[] {
   if (date < week.today) return [];
@@ -426,7 +497,7 @@ export function useFilledWeek(from: string, people: string[] | undefined) {
   return useQuery({
     queryKey: [...keys.tasks.plannerWeeks(companyId), "fill", from, people],
     queryFn: ({ signal }) => apiFetch<FilledWeek>("/v1/planner/fill", {
-      companyId, searchParams: { from, people: people?.join(",") }, signal,
+      companyId, searchParams: { from, people: people?.join(","), carry: true }, signal,
     }),
     placeholderData: keepPreviousData,
     // What it says is about to be saved, so it is always asked again.
@@ -441,14 +512,11 @@ export function useSaveBookings(monday: string, task?: string) {
   const { companyId } = useActiveCompany();
   const client = useQueryClient();
   const queryKey = keys.tasks.plannerWeek(companyId, monday, task);
-  const lastCorrection = useRef<string>(undefined);
   const mutation = useMutation({
     mutationFn: (change: BookingChange) => apiFetch<SavedBookings>("/v1/planner/bookings", {
       companyId, method: "PUT", body: { day: monday, days: LOADED_DAYS, task, ...change },
     }),
     onMutate: async (change) => {
-      // Another change replaces the text this offers to edit.
-      if (lastCorrection.current) toast.dismiss(lastCorrection.current);
       await client.cancelQueries({ queryKey });
       const before = client.getQueryData<PlannerWeek>(queryKey);
       if (before) client.setQueryData(queryKey, applied(before, change));
@@ -458,10 +526,8 @@ export function useSaveBookings(monday: string, task?: string) {
       if (context?.before) client.setQueryData(queryKey, context.before);
       toast.error(error instanceof Error ? error.message : t("tasks.updateFailed"));
     },
-    onSuccess: ({ week, correction }) => {
+    onSuccess: ({ week }) => {
       client.setQueryData(queryKey, week);
-      lastCorrection.current = correction?.id;
-      if (correction) showBookingCorrection(correction);
       // The page goes to the day that was booked, which may be in another week.
       void client.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
       void client.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
@@ -473,15 +539,17 @@ export function useSaveBookings(monday: string, task?: string) {
   });
 
   function save(change: BookingChange, message: string, onSaved?: () => void) {
-    mutation.mutate(change, {
-      onSuccess: ({ text, repeated, undo }) => {
+    sendEach(mutation, change, {
+      onSuccess: ({ offers, repeated, undo }) => {
         onSaved?.();
-        undoableToast({
+        // What was taken off is only in what puts it back.
+        const tasks = [...change.save, ...undo.save].map(({ task_id }) => task_id);
+        askToText({ tasks, offers, t, done: {
           // A problem with it is said on the visit itself, which is now in view.
-          message: [message, repeated && t("tasks.planEveryTime"), text && textNews(text, t)].filter(Boolean).join(" "),
+          message: [message, repeated && t("tasks.planEveryTime")].filter(Boolean).join(" "),
           undoLabel: t("thread.undo"),
-          onUndo: () => mutation.mutate(undo),
-        });
+          onUndo: () => sendEach(mutation, undo, { onSuccess: ({ offers: again }) => askToText({ tasks, offers: again, t }) }),
+        } });
       },
     });
   }

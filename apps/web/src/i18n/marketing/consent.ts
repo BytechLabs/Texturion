@@ -4,10 +4,11 @@ import type { MarketingLocale } from "./footer";
 
 export const consentEn = {
   bannerAria: "Cookie choices",
-  bannerTitle: "Cookies, your call.",
-  bannerBody:
-    "They show us how people find Loonext and help our ads reach the right folks. Say no and we set none of them.",
-  policyLink: "Cookie policy",
+  bannerQuestion: "Allow cookies for analytics and ads?",
+  policyLink: "Details about cookies",
+  details: "Details",
+  accept: "Allow",
+  decline: "Decline",
   allow: "Allow cookies",
   deny: "No thanks",
   preferencesGranted: "Your current choice: cookies allowed.",
@@ -18,10 +19,11 @@ export const consentEn = {
 
 export const consentFr: Translated<typeof consentEn> = {
   bannerAria: "Choix concernant les témoins",
-  bannerTitle: "Les témoins, c'est votre choix.",
-  bannerBody:
-    "Ils montrent comment on nous trouve et aident à cibler nos publicités. Dites non : aucun ne sera placé.",
-  policyLink: "Politique sur les témoins",
+  bannerQuestion: "Témoins d’analyse et de publicité ?",
+  policyLink: "Détails sur les témoins",
+  details: "Détails",
+  accept: "Accepter",
+  decline: "Refuser",
   allow: "Autoriser les témoins",
   deny: "Non merci",
   preferencesGranted: "Votre choix actuel : témoins autorisés.",

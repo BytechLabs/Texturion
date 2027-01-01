@@ -119,7 +119,7 @@ final class ConversationPicturesTests: XCTestCase {
         {"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":185000,"currency":"usd",
          "description":"Replace the water heater","status":"viewed","effective_status":"viewed",
          "expires_at":"\(from(hours: 200))","sent_at":"\(at(3, 11, 0))","created_at":"\(at(3, 11, 0))",
-         "allowed_actions":["remind","revise","withdraw","decline"],"task":null}
+         "allowed_actions":["remind","revise","accept","decline","withdraw"],"task":null}
         """
     }
 
@@ -171,22 +171,26 @@ final class ConversationPicturesTests: XCTestCase {
 
     // MARK: - Pictures
 
-    private func keepConversation(_ name: String, _ answers: [String: String]) async throws {
+    private func keepConversation(
+        _ name: String, _ answers: [String: String], size: DynamicTypeSize = .large
+    ) async throws {
         try await keepPictures(name, height: 844, answers: answers, until: "GET /v1/quotes") { server in
             ThreadView(
                 graph: AppGraph(sessionStore: signedInStore(), transport: server),
                 companyId: "co1", me: me, conversationId: "c1", onBack: {}
             )
+            .dynamicTypeSize(size)
         }
     }
 
     private func keepBehind<Shown: View>(
-        _ name: String, _ answers: [String: String]? = nil,
+        _ name: String, _ answers: [String: String]? = nil, writing: [TypedPrice] = [],
         @ViewBuilder _ shown: @escaping @MainActor (OpenConversation) -> Shown
     ) async throws {
         try await keepPictures(name, height: 844, answers: answers ?? customer(), until: "GET /v1/quotes") { server in
             BehindTheConversation(
-                graph: AppGraph(sessionStore: signedInStore(), transport: server), me: me, shown: shown
+                graph: AppGraph(sessionStore: signedInStore(), transport: server), me: me, writing: writing,
+                shown: shown
             )
         }
     }
@@ -195,8 +199,34 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepConversation("conversation", customer())
     }
 
+    /// The first waits for somebody to press Send, the second goes by itself.
+    func testATextNobodyHasSent() async throws {
+        func waiting(_ id: String, _ body: String, _ extra: String) -> String {
+            """
+            {"id":"\(id)","company_id":"co1","conversation_id":"c1","body":"\(body)","send_at":"\(from(hours: 20))",
+             "clock_timezone":"America/Los_Angeles","allowed_actions":["edit","cancel"],\(extra)}
+            """
+        }
+        let rows = [
+            waiting(
+                "s1", "Lee Plumbing: your visit has moved to Thursday, January 7 at 9 AM.",
+                #""status":"held","needs_yes":true,"held_reason_key":"domain.scheduledHoldNeedsYes""#
+            ),
+            waiting("s2", "Reminder: we come by tomorrow at 9.", #""status":"pending""#),
+        ]
+        var answers = customer()
+        answers["GET /v1/scheduled-messages"] = #"{"scheduled_messages":[\#(rows.joined(separator: ","))]}"#
+        try await keepConversation("conversation with a text nobody has sent", answers)
+        try await keepConversation(
+            "conversation with a text nobody has sent in large text", answers, size: .accessibility3
+        )
+    }
+
     func testWritingANote() async throws {
-        ComposerDrafts().saveMode("c1", mode: .note)
+        let drafts = ComposerDrafts()
+        drafts.save("c1", text: "Bring the long ladder")
+        drafts.saveMode("c1", mode: .note)
+        defer { drafts.clear("c1") }
         try await keepConversation("conversation note", customer())
     }
 
@@ -241,7 +271,7 @@ final class ConversationPicturesTests: XCTestCase {
 
     private var lostQuote: String {
         quoted.replacingOccurrences(of: "viewed", with: "draft")
-            .replacingOccurrences(of: #"["remind","revise","withdraw","decline"]"#, with: #"["send","edit","delete"]"#)
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["send","edit","delete"]"#)
             .replacingOccurrences(of: #""task":null"#, with: #""failed_text":{"message_id":"m0","send_again":true}"#)
     }
 
@@ -290,6 +320,47 @@ final class ConversationPicturesTests: XCTestCase {
         ) { open in self.behindTheLine(open) }
     }
 
+    func testAYesToAQuoteOffersTheBookingBesideIt() async throws {
+        let yes = quoted.replacingOccurrences(of: "viewed", with: "accepted")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["undo_acceptance"]"#)
+            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":false}"#)
+        try await keepBehind(
+            "conversation said yes behind the line",
+            customer(tasks: [task("t9", "Replace the water heater"), task("t2", "Order the filters")], owesMoney: false, quotes: [yes])
+        ) { open in self.behindTheLine(open) }
+    }
+
+    func testAQuoteThatRemindsThemByItself() async throws {
+        let reminds = quoted.replacingOccurrences(
+            of: #""task":null"#, with: #""task":null,"auto_remind":true,"next_reminder_at":"\#(from(hours: 48))""#
+        )
+        let answers = customer(tasks: [task("t2", "Order the filters")], owesMoney: false, quotes: [reminds])
+        try await keepConversation("conversation quote reminds", answers)
+        try await keepBehind("conversation quote reminds behind the line", answers) { open in self.behindTheLine(open) }
+    }
+
+    func testAQuoteWithSeveralPrices() async throws {
+        let prices = quoted.replacingOccurrences(
+            of: #""task":null"#,
+            with: #""task":null,"options":[{"name":"New 50 gallon heater","amount_cents":185000},{"name":"New tankless heater","amount_cents":395000}]"#
+        )
+        let draft = prices.replacingOccurrences(of: "viewed", with: "draft")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["send","edit","delete"]"#)
+        let no = prices.replacingOccurrences(of: "viewed", with: "declined")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["revise"]"#)
+            .replacingOccurrences(of: #""task":null"#, with: #""decided_at":"\#(at(0, 8, 0))","task":null"#)
+        let tasks = [task("t2", "Order the filters")]
+        try await keepConversation(
+            "conversation quote with prices", customer(tasks: tasks, owesMoney: false, quotes: [prices])
+        )
+        for (name, row) in [("offered", prices), ("draft", draft), ("declined", no)] {
+            try await keepBehind(
+                "conversation quote with prices \(name) behind the line",
+                customer(tasks: tasks, owesMoney: false, quotes: [row])
+            ) { open in self.behindTheLine(open) }
+        }
+    }
+
     private func behindTheLine(_ open: OpenConversation) -> some View {
         ScrollView {
             WorkPanel(
@@ -301,7 +372,22 @@ final class ConversationPicturesTests: XCTestCase {
                     onRetryTasks: {}, onTaskDone: { _ in }, onNewTask: {}, onOpenTask: { _ in },
                     onOpenGallery: {}, onOpenHistory: {}, onOpenDetails: {}
                 )
-            ) { EmptyView() }
+            ) {
+                if let quotes = open.moneyState.quotes, open.moneyState.form.isOpen {
+                    QuoteFormView(model: quotes, form: open.moneyState.form, currency: .usd, onSent: {})
+                }
+            }
+        }
+    }
+
+    func testWritingAQuoteUnderTheMoneyHeading() async throws {
+        let prices = [
+            TypedPrice(name: "New 50 gallon heater", amount: "1850"),
+            TypedPrice(name: "New tankless heater, with the gas line moved", amount: "3950"),
+        ]
+        try await keepBehind("conversation writing a quote", writing: [prices[0]]) { open in self.behindTheLine(open) }
+        try await keepBehind("conversation writing a quote with prices", writing: prices) { open in
+            self.behindTheLine(open)
         }
     }
 
@@ -347,6 +433,7 @@ final class ConversationPicturesTests: XCTestCase {
 private struct OpenConversation {
     let controller: ThreadController
     let detail: ConversationDetail
+    let moneyState: ThreadMoneyState
     let money: ThreadMoney
     let work: ThreadWork
     let names: [String: String]
@@ -356,6 +443,8 @@ private struct OpenConversation {
 private struct BehindTheConversation<Shown: View>: View {
     let graph: AppGraph
     let me: Me
+    /// The prices of a new quote that is being written.
+    var writing: [TypedPrice] = []
     @ViewBuilder let shown: @MainActor (OpenConversation) -> Shown
 
     @State private var controller: ThreadController?
@@ -384,6 +473,11 @@ private struct BehindTheConversation<Shown: View>: View {
         )
         .task {
             money.canSee = true
+            if !writing.isEmpty {
+                money.form.work = "Replace the water heater"
+                money.form.prices = writing
+                money.form.isNew = true
+            }
             let opened = ThreadController(
                 repo: MessagingRepository(api: graph.api),
                 meApi: graph.meApi,
@@ -403,11 +497,12 @@ private struct BehindTheConversation<Shown: View>: View {
         return OpenConversation(
             controller: controller,
             detail: detail,
+            moneyState: money,
             money: read,
             work: ThreadWork(
                 work, controller: controller, money: read,
                 viewer: WorkViewer(userId: "u1", memberNames: names, canWrite: true, canText: true),
-                locale: "en", onShowNote: { _ in }
+                locale: "en", zone: .current, onShowNote: { _ in }
             ),
             names: names
         )

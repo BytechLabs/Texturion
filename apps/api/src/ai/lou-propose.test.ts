@@ -1,0 +1,525 @@
+import { describe, expect, it } from "vitest";
+
+import { LouLedger } from "./lou-facts";
+import { LouToolRefusalError } from "./lou-loop";
+import { LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
+import type { LouProposal } from "./lou-proposals";
+import { LOU_CHANGES_AT_ONCE, louFollowWith, louProposeTool, LouProposing } from "./lou-propose";
+import type { LouQuery, LouReader } from "./lou-reader";
+
+/** Sample ids, each plainly made up. */
+const TASK = (at: number) => `aaaaaaaa-0000-4000-8000-${String(at).padStart(12, "0")}`;
+const MEMBER_1 = "cccccccc-0000-4000-8000-000000000001";
+const USER_1 = "dddddddd-0000-4000-8000-000000000001";
+const USER_ME = "dddddddd-0000-4000-8000-00000000000e";
+
+const TAG = (at: number) => `eeeeeeee-0000-4000-8000-${String(at).padStart(12, "0")}`;
+
+const CONVERSATION = (at: number) => `ffffffff-0000-4000-8000-${String(at).padStart(12, "0")}`;
+const CONTACT = (at: number) => `bbbbbbbb-0000-4000-8000-${String(at).padStart(12, "0")}`;
+
+/** L1 the tasks, L2 one crew member, L3 two tags, L4 one conversation, L5 one customer, L6 one text that waits. */
+function ledgerOf(tasks: number, more = false): LouLedger {
+  const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+  made.record("query", { table: "tasks", columns: ["title"] }, {
+    rows: Array.from({ length: tasks }, (_none, at) => ({ title: `Task ${at + 1}` })),
+    more,
+    ids: Array.from({ length: tasks }, (_none, at) => TASK(at + 1)),
+  });
+  made.record("query", { table: "company_members", columns: ["role"] }, { rows: [{ role: "member" }], more: false, ids: [MEMBER_1] });
+  made.record("query", { table: "tags", columns: ["name"] }, { rows: [{ name: "Spring" }, { name: "Urgent" }], more: false, ids: [TAG(1), TAG(2)] });
+  made.record("query", { table: "conversations", columns: ["status"] }, { rows: [{ status: "open" }], more: false, ids: [CONVERSATION(1)] });
+  made.record("query", { table: "contacts", columns: ["name", "timezone"] }, { rows: [{ name: "Sam Example", timezone: null }], more: false, ids: [CONTACT(1)] });
+  made.record("query", { table: "scheduled_messages", columns: ["body"] }, { rows: [{ body: "See you at ten." }], more: false, ids: [TAG(9)] });
+  return made;
+}
+
+/** A reader that says who the one crew member is, and notes every select. */
+function reader(selects: LouQuery[] = []): LouReader {
+  return {
+    read(query) {
+      selects.push(query);
+      return Promise.resolve(query.values.includes(MEMBER_1) ? [{ found: USER_1 }] : []);
+    },
+  };
+}
+
+function setUp(tasks = 2, selects: LouQuery[] = [], more = false) {
+  const proposing = new LouProposing();
+  const tool = louProposeTool(ledgerOf(tasks, more), proposing);
+  const context = { role: "owner", userId: USER_ME, reader: reader(selects) } as const;
+  return { proposing, run: (input: Record<string, unknown>) => tool.run(input, context), tool };
+}
+
+const ASSIGN = { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "L2.1" } };
+
+describe("the propose tool", () => {
+  it("keeps what Lou proposes and tells it that nothing has changed", async () => {
+    const { proposing, run } = setUp();
+    const told = (await run({ changes: [ASSIGN] })) as { proposed: unknown[]; waiting: number; note: string };
+    expect(told.proposed).toEqual([{ change: "C1", requests: 2, press: "one press for all of these, and it can be undone" }]);
+    expect(told.waiting).toBe(2);
+    expect(told.note).toContain("Nothing has changed");
+    const kept = { op: "PATCH /v1/tasks/:id", body: { assigned_user_id: USER_1 }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false };
+    expect(proposing.proposals).toEqual([
+      { ...kept, ids: { id: TASK(1) } },
+      { ...kept, ids: { id: TASK(2) } },
+    ]);
+    expect(told.note).not.toContain("left_out");
+    expect(told.note).not.toContain("joined");
+    expect(told.note).not.toContain("replaced");
+    expect(told.note).not.toContain("more rows");
+  });
+
+  it("hands no id back to the model", async () => {
+    const { run } = setUp();
+    expect(JSON.stringify(await run({ changes: [ASSIGN] }))).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/u);
+  });
+
+  it("says which press a change takes by what it holds", async () => {
+    const { run } = setUp();
+    const told = (await run({
+      changes: [
+        { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { due_at: "2026-03-12T14:00:00Z" } },
+        { op: "DELETE /v1/contacts/:id", ids: { id: "L5.1" } },
+        { op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { title: "Check the pump" } },
+      ],
+    })) as { proposed: { press: string }[] };
+    expect(told.proposed.map((one) => one.press)).toEqual([
+      // A new time can end in a text to the customer.
+      "the person presses for each one, with the exact words in view",
+      "the person presses for each one",
+      "one press for all of these, and it can be undone",
+    ]);
+  });
+
+  it("keeps none of a call when one of its changes is refused", async () => {
+    const { proposing, run } = setUp();
+    const asked = run({ changes: [ASSIGN, { op: "PATCH /v1/tasks/:id", ids: { id: "L1.9" }, body: { title: "Check" } }] });
+    await expect(asked).rejects.toThrow(LouToolRefusalError);
+    await expect(asked).rejects.toThrow(/^Change 2: A record is named by a row you looked up.* None of these changes was kept\.$/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("says what the route would not take, in the route's words", async () => {
+    const { run } = setUp();
+    await expect(run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { priority: "soonish" } }] })).rejects.toThrow(/Change 1: The operation would not take this\..*priority/u);
+  });
+
+  it("does not keep the same request twice, so a second asking adds nothing", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [ASSIGN] });
+    const again = (await run({ changes: [ASSIGN] })) as { waiting: number };
+    expect(again.waiting).toBe(2);
+    expect(proposing.proposals).toHaveLength(2);
+  });
+
+  it("holds as many as one answer may propose and no more", async () => {
+    const { proposing, run } = setUp(LOU_PROPOSALS_AT_ONCE);
+    await run({ changes: [ASSIGN] });
+    expect(proposing.proposals).toHaveLength(LOU_PROPOSALS_AT_ONCE);
+    // The same again is nothing new, and one more is one too many.
+    await run({ changes: [ASSIGN] });
+    const more = run({ changes: [{ op: "POST /v1/tasks", body: { title: "Check the pump" } }] });
+    await expect(more).rejects.toThrow(/more changes than one answer may propose/u);
+    expect(proposing.proposals).toHaveLength(LOU_PROPOSALS_AT_ONCE);
+    // With one taken back there is room for one.
+    await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check the pump" } }] });
+    expect(proposing.proposals).toHaveLength(LOU_PROPOSALS_AT_ONCE);
+  });
+
+  it("takes one to five changes a call", async () => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [] })).rejects.toThrow(LouToolRefusalError);
+    await expect(run({})).rejects.toThrow(LouToolRefusalError);
+    await expect(run({ changes: Array.from({ length: LOU_CHANGES_AT_ONCE + 1 }, () => ASSIGN) })).rejects.toThrow(LouToolRefusalError);
+    await expect(run({ changes: ["PATCH /v1/tasks/:id"] })).rejects.toThrow(/Change 1: There is no such operation/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("tells Lou how rows are named, and never asks for an id", () => {
+    const { tool } = setUp();
+    expect(tool.spec.description).toContain("L1.2");
+    expect(tool.spec.description).toContain("Nothing changes until they press");
+    expect(JSON.stringify(tool.spec)).not.toContain("uuid");
+    expect(tool.spec.description.length).toBeLessThan(900);
+  });
+
+  it("reads who a crew member is through the person's own reader", async () => {
+    const selects: LouQuery[] = [];
+    const { run } = setUp(2, selects);
+    await run({ changes: [ASSIGN] });
+    expect(selects.map((one) => [one.text, one.values])).toEqual([
+      ['select "company_members"."user_id" as found from "company_members" where "company_members"."id" = $1 limit 1', [MEMBER_1]],
+    ]);
+  });
+
+  it("reads a link once in an answer, however many calls name it", async () => {
+    const selects: LouQuery[] = [];
+    const { run } = setUp(2, selects);
+    await run({ changes: [ASSIGN] });
+    await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assignee_ids: ["L2.1"] } }] });
+    expect(selects).toHaveLength(1);
+  });
+
+  it("checks the most an answer may hold before it reads anything", async () => {
+    const selects: LouQuery[] = [];
+    const { proposing, run } = setUp(11, selects);
+    const asked = run({ changes: Array.from({ length: LOU_CHANGES_AT_ONCE }, () => ASSIGN) });
+    await expect(asked).rejects.toThrow(/more changes than one answer may propose.* None of these changes was kept\.$/u);
+    expect(selects).toEqual([]);
+    expect(proposing.proposals).toEqual([]);
+    // A change that names no row there is refused as early, before the ones in front of it are read for.
+    await expect(run({ changes: [ASSIGN, { op: "PATCH /v1/tasks/:id", ids: { id: "L9.*" }, body: { assigned_user_id: "L2.1" } }] })).rejects.toThrow(/^Change 2: A record is named by a row/u);
+    expect(selects).toEqual([]);
+  });
+});
+
+describe("what a card cannot show in full", () => {
+  it("is not kept, and Lou is told which fields by their names", async () => {
+    const { proposing, run } = setUp();
+    const asked = run({ changes: [ASSIGN, { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "One", address: { street: "1 Sample Street" } } }] });
+    await expect(asked).rejects.toThrow(/^Change 2: Loonext cannot show these fields to the person yet, so leave them out or leave the change to the person: address\. None of these changes was kept\.$/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("is not kept where the whole operation cannot be shown, though the route would take it", async () => {
+    const { proposing, run } = setUp();
+    const asked = run({ changes: [{ op: "POST /v1/scheduled-messages/:id/restore", ids: { id: "L6.1" }, body: { canceled_at: "2026-03-10T14:00:00Z" } }] });
+    await expect(asked).rejects.toThrow(/^Change 1: Loonext cannot show this change to the person in full yet, so it is theirs to do in the app\. None of these changes was kept\.$/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+});
+
+describe("nothing waits that no card could be made of", () => {
+  const WHOLE = /^Change 1: Loonext cannot show this change to the person in full yet, so it is theirs to do in the app\. None of these changes was kept\.$/u;
+
+  it("a set of records in one request is not kept: Lou writes one request a record", async () => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [{ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1"] } }] })).rejects.toThrow(WHOLE);
+    await expect(run({ changes: [{ op: "POST /v1/conversations/bulk", body: { action: "set_spam", ids: ["L4.1"] } }] })).rejects.toThrow(WHOLE);
+    expect(proposing.proposals).toEqual([]);
+    // The same asked for as one request a row is kept, and each says all it does.
+    await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assignee_ids: [] } }] });
+    expect(proposing.proposals).toMatchObject([{ body: { assignee_ids: [] } }, { body: { assignee_ids: [] } }]);
+  });
+
+  it("a text whose words the server writes is not kept", async () => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [{ op: "POST /v1/tasks/:id/photos/send", ids: { id: "L1.1" } }] })).rejects.toThrow(WHOLE);
+    await expect(run({ changes: [{ op: "POST /v1/conversations/:id/payment-requests", ids: { id: "L4.1" }, body: { amount_cents: 18_000, description: "Filter change" } }] })).rejects.toThrow(WHOLE);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("a field left out because its row held nothing is on the card, so one without a label is not kept", async () => {
+    const { proposing, run } = setUp();
+    const asked = run({ changes: [{ op: "PATCH /v1/contacts/:id", ids: { id: "L5.1" }, body: { name: "Sam Example", timezone: "L5.1.timezone" } }] });
+    await expect(asked).rejects.toThrow(/^Change 1: Loonext cannot show these fields to the person yet, so leave them out or leave the change to the person: timezone\. None of these changes was kept\.$/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("a change to a text that waits is not kept yet: it can carry files, and no card names them", async () => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [{ op: "PATCH /v1/scheduled-messages/:id", ids: { id: "L6.1" }, body: { send_now: true } }] })).rejects.toThrow(WHOLE);
+    await expect(run({ changes: [{ op: "PATCH /v1/scheduled-messages/:id", ids: { id: "L6.1" }, body: { send_at: "2026-03-13T14:00:00Z" } }] })).rejects.toThrow(WHOLE);
+    expect(proposing.proposals).toEqual([]);
+  });
+});
+
+describe("two changes to one record, and taking a change back", () => {
+  const ONE_PRESS = "one press for all of these, and it can be undone";
+  const priority = (to: string, row = "L1.1") => ({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { priority: to } });
+  const bodies = (proposing: LouProposing) => proposing.proposals.map((one: LouProposal) => one.body);
+
+  it("a later change to the same record is one request with the earlier, and its value stands", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [priority("high")] });
+    const told = (await run({ changes: [priority("low")] })) as { proposed: unknown[]; waiting: number; note: string };
+    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: ONE_PRESS, joined: 1 }]);
+    expect(told.waiting).toBe(1);
+    expect(told.note).toContain("where both set a field this one's value stands");
+    expect(told.note).not.toContain("took the place of");
+    expect(bodies(proposing)).toEqual([{ priority: "low" }]);
+  });
+
+  it("what only the earlier change set stays, so nothing asked for is lost", async () => {
+    const { proposing, run } = setUp();
+    const told = (await run({ changes: [ASSIGN, priority("high")] })) as { proposed: unknown[] };
+    expect(told.proposed).toEqual([
+      { change: "C1", requests: 2, press: ONE_PRESS },
+      { change: "C2", requests: 1, press: ONE_PRESS, joined: 1 },
+    ]);
+    expect(proposing.proposals).toMatchObject([
+      { ids: { id: TASK(1) }, body: { assigned_user_id: USER_1, priority: "high" } },
+      { ids: { id: TASK(2) }, body: { assigned_user_id: USER_1 } },
+    ]);
+  });
+
+  it("the press is told again from what the one request holds", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [priority("high")] });
+    await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { due_at: "2026-03-12T14:00:00Z" } }] });
+    expect(proposing.proposals).toMatchObject([{ body: { priority: "high", due_at: "2026-03-12T14:00:00Z" }, reaches: ["visit_time"] }]);
+    // Whichever came first: a new time with a new priority after it still reaches the customer.
+    await run({ changes: [priority("low")] });
+    expect(proposing.proposals).toMatchObject([{ body: { priority: "low", due_at: "2026-03-12T14:00:00Z" }, reaches: ["visit_time"] }]);
+  });
+
+  it("two changes to one record in one call leave one request", async () => {
+    const { proposing, run } = setUp();
+    const told = (await run({ changes: [priority("high"), priority("low"), priority("high", "L1.2")] })) as { proposed: unknown[] };
+    expect(told.proposed).toMatchObject([
+      { change: "C1", requests: 1 },
+      { change: "C2", requests: 1, joined: 1 },
+      { change: "C3", requests: 1 },
+    ]);
+    expect(bodies(proposing)).toEqual([{ priority: "low" }, { priority: "high" }]);
+  });
+
+  it("what sets the whole state takes the place of what waited on it", async () => {
+    const { proposing, run } = setUp();
+    const confirmed = (to: boolean) => ({ op: "PUT /v1/tasks/:id/confirmation", ids: { id: "L1.1" }, body: { confirmed: to } });
+    await run({ changes: [confirmed(true)] });
+    const told = (await run({ changes: [confirmed(false)] })) as { proposed: unknown[]; note: string };
+    expect(told.proposed).toMatchObject([{ change: "C2", requests: 1, replaced: 1 }]);
+    expect(told.note).toContain("took the place of");
+    expect(bodies(proposing)).toEqual([{ confirmed: false }]);
+    expect(proposing.holding("C1")).toHaveLength(0);
+  });
+
+  it("a delete takes the place of a change to the record, and a change the place of a delete", async () => {
+    const { proposing, run } = setUp();
+    const gone = { op: "DELETE /v1/tasks/:id", ids: { id: "L1.1" } };
+    await run({ changes: [priority("high"), priority("low", "L1.2")] });
+    const told = (await run({ changes: [gone] })) as { proposed: unknown[] };
+    expect(told.proposed).toMatchObject([{ change: "C3", requests: 1, replaced: 1 }]);
+    // It stands where the change stood, and the other task's change is as it was.
+    expect(proposing.proposals.map((one) => one.op)).toEqual(["DELETE /v1/tasks/:id", "PATCH /v1/tasks/:id"]);
+    await run({ changes: [priority("high")] });
+    expect(proposing.proposals.map((one) => [one.op, one.body])).toEqual([
+      ["PATCH /v1/tasks/:id", { priority: "high" }],
+      ["PATCH /v1/tasks/:id", { priority: "low" }],
+    ]);
+  });
+
+  it("a snooze set twice and then lifted leaves the lifting alone", async () => {
+    const { proposing, run } = setUp();
+    const until = (day: number) => ({ op: "POST /v1/conversations/:id/snooze", ids: { id: "L4.1" }, body: { until: `2026-03-${day}T14:00:00Z` } });
+    await run({ changes: [until(12)] });
+    const again = (await run({ changes: [until(14)] })) as { proposed: unknown[]; waiting: number };
+    expect(again).toMatchObject({ proposed: [{ change: "C2", requests: 1, replaced: 1 }], waiting: 1 });
+    expect(bodies(proposing)).toEqual([{ kind: "snooze", until: "2026-03-14T14:00:00Z" }]);
+    const lifted = (await run({ changes: [{ op: "DELETE /v1/conversations/:id/snooze", ids: { id: "L4.1" } }] })) as { waiting: number };
+    expect(lifted.waiting).toBe(1);
+    expect(proposing.proposals.map((one) => one.op)).toEqual(["DELETE /v1/conversations/:id/snooze"]);
+  });
+
+  it("two changes that reach differently both wait, and Lou is told so", async () => {
+    const { proposing, run } = setUp();
+    const title = { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Winter check" } };
+    const later = { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { priority: "high", scope: "future" } };
+    await run({ changes: [title] });
+    const told = (await run({ changes: [later] })) as { proposed: unknown[]; waiting: number; note: string };
+    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: ONE_PRESS, waits_beside: 1 }]);
+    expect(told.note).toContain("waits_beside counts records that keep an earlier change waiting beside this one");
+    // The title is for this visit alone, as it was asked.
+    expect(bodies(proposing)).toEqual([{ title: "Winter check" }, { priority: "high", scope: "future" }]);
+    // Taking the later one back leaves the title as it was written.
+    await run({ withdraw: ["C2"] });
+    expect(bodies(proposing)).toEqual([{ title: "Winter check" }]);
+  });
+
+  it("a change never joins a request past one written in between, so the word said last is pressed last", async () => {
+    const { proposing, run } = setUp();
+    const task = (body: Record<string, unknown>) => ({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body });
+    // A change for every later visit writes this visit too. Joined with the first, "low" would be pressed after "high".
+    await run({ changes: [priority("high")] });
+    await run({ changes: [task({ priority: "low", scope: "future" })] });
+    const told = (await run({ changes: [priority("normal")] })) as { proposed: unknown[]; waiting: number };
+    expect(told).toMatchObject({ proposed: [{ change: "C3", requests: 1, waits_beside: 1 }], waiting: 3 });
+    expect(told.proposed[0]).not.toHaveProperty("joined");
+    expect(bodies(proposing)).toEqual([{ priority: "high" }, { priority: "low", scope: "future" }, { priority: "normal" }]);
+    // With the latest it is still one request.
+    await run({ changes: [task({ title: "Winter check" })] });
+    expect(bodies(proposing)).toEqual([{ priority: "high" }, { priority: "low", scope: "future" }, { priority: "normal", title: "Winter check" }]);
+  });
+
+  it("a title for this visit between two for every later one leaves three requests in the order said", async () => {
+    const { proposing, run } = setUp();
+    const title = (to: string, scope?: string) => ({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: scope === undefined ? { title: to } : { title: to, scope } });
+    await run({ changes: [title("Every visit", "future"), title("This visit"), title("Every visit after all", "future")] });
+    expect(bodies(proposing)).toEqual([{ title: "Every visit", scope: "future" }, { title: "This visit" }, { title: "Every visit after all", scope: "future" }]);
+    // Taken back, the one in between no longer stands between the two, which stay as they were written.
+    await run({ withdraw: ["C2"] });
+    expect(bodies(proposing)).toEqual([{ title: "Every visit", scope: "future" }, { title: "Every visit after all", scope: "future" }]);
+  });
+
+  it("a correction under the thing's other name is the only one that waits", async () => {
+    const { proposing, run } = setUp();
+    const task = (body: Record<string, unknown>) => ({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body });
+    await run({ changes: [task({ assignee_ids: ["L2.1"] })] });
+    await run({ changes: [task({ assigned_user_id: "me" })] });
+    expect(bodies(proposing)).toEqual([{ assigned_user_id: USER_ME }]);
+    await run({ changes: [task({ due_on: "2026-03-14" })] });
+    await run({ changes: [task({ due_at: "2026-03-12T14:00:00Z" })] });
+    expect(bodies(proposing)).toEqual([{ assigned_user_id: USER_ME, due_at: "2026-03-12T14:00:00Z" }]);
+    await expect(run({ changes: [task({ due_on: "2026-03-14", due_at: "2026-03-12T14:00:00Z" })] })).rejects.toThrow(/due_at and due_on are two names for one thing/u);
+  });
+
+  it("the press is told from what waits, not from the change that came last", async () => {
+    const { run } = setUp();
+    const task = (body: Record<string, unknown>) => ({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body });
+    const first = (await run({ changes: [task({ due_on: "2026-03-14" })] })) as { proposed: { press: string }[] };
+    expect(first.proposed[0]?.press).not.toBe(ONE_PRESS);
+    const told = (await run({ changes: [task({ title: "Winter check" })] })) as { proposed: unknown[] };
+    // A title alone is one press for all. With the new day it waits with, it is not.
+    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: first.proposed[0]?.press, joined: 1 }]);
+  });
+
+  it("what a later change's row did not hold is gone from the request and said", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L5.1", priority: "high" } }] });
+    expect(proposing.proposals).toMatchObject([{ body: { contact_id: CONTACT(1), priority: "high" }, leftOut: [] }]);
+    // The reader finds no customer for the second task.
+    const told = (await run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L1.2.contact_id", title: "One" } }] })) as { proposed: unknown[] };
+    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: ONE_PRESS, left_out: ["contact_id"], joined: 1 }]);
+    expect(proposing.proposals).toMatchObject([{ body: { priority: "high", title: "One" }, leftOut: ["contact_id"] }]);
+    expect(proposing.proposals[0]?.body).not.toHaveProperty("contact_id");
+    // A change after it is told of the gap too, for it is part of what now waits.
+    const after = (await run({ changes: [priority("low")] })) as { proposed: unknown[] };
+    expect(after.proposed).toEqual([{ change: "C3", requests: 1, press: ONE_PRESS, left_out: ["contact_id"], joined: 1 }]);
+  });
+
+  it("where two changes of one reach both wait, a third joins the later of them", () => {
+    // Two addresses are not one address. A card cannot show one yet, so the tool never keeps this: the rule is run on its own.
+    const proposing = new LouProposing();
+    const join = (earlier: LouProposal, later: LouProposal) => louJoinProposals(earlier, later, "owner");
+    const task = (body: Record<string, unknown>): LouProposal => ({ op: "PATCH /v1/tasks/:id", ids: { id: TASK(1) }, body, query: null, press: "crew_change", reaches: [], leftOut: [], more: false });
+    proposing.take([[task({ address: { street: "1 Sample Street" } })]], [], join);
+    expect(proposing.take([[task({ address: { street: "2 Sample Street" } })]], [], join)).toMatchObject({ joined: [0], beside: [1] });
+    expect(proposing.take([[task({ priority: "low" })]], [], join)).toMatchObject({ joined: [1], beside: [0] });
+    expect(bodies(proposing)).toEqual([{ address: { street: "1 Sample Street" } }, { address: { street: "2 Sample Street" }, priority: "low" }]);
+  });
+
+  it("the same request again joins nothing and moves to the new name", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [priority("high")] });
+    const told = (await run({ changes: [priority("high")] })) as { proposed: Record<string, unknown>[] };
+    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: ONE_PRESS }]);
+    expect(proposing.holding("C1")).toHaveLength(0);
+    expect(proposing.holding("C2")).toHaveLength(1);
+  });
+
+  it("what adds to a record waits beside what was added before", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [{ op: "POST /v1/tasks/:id/tags", ids: { id: "L1.1" }, body: { tag_id: "L3.1" } }] });
+    const told = (await run({ changes: [{ op: "POST /v1/tasks/:id/tags", ids: { id: "L1.1" }, body: { tag_id: "L3.2" } }] })) as { proposed: unknown[] };
+    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: ONE_PRESS }]);
+    expect(bodies(proposing)).toEqual([{ tag_id: TAG(1) }, { tag_id: TAG(2) }]);
+    // Two new tasks with different words are two tasks, and the same one again is still one.
+    await run({ changes: [{ op: "POST /v1/tasks", body: { title: "One" } }, { op: "POST /v1/tasks", body: { title: "Two" } }] });
+    expect(proposing.proposals).toHaveLength(4);
+    await run({ changes: [{ op: "POST /v1/tasks", body: { title: "One" } }] });
+    expect(proposing.proposals).toHaveLength(4);
+  });
+
+  it("two requests that name no record of their own both wait, for each may be about another", () => {
+    const proposing = new LouProposing();
+    const hours = (day: string): LouProposal => ({ op: "PUT /v1/planner/hours", ids: {}, body: { day, hours: null }, query: null, press: "careful", reaches: [], leftOut: [], more: false });
+    proposing.take([[hours("2026-03-12")]]);
+    expect(proposing.take([[hours("2026-03-13")]])).toMatchObject({ joined: [0], replaced: [0], beside: [0] });
+    expect(proposing.proposals).toHaveLength(2);
+    // The very same one again is still one.
+    proposing.take([[hours("2026-03-13")]]);
+    expect(proposing.proposals).toHaveLength(2);
+  });
+
+  it("takes a change back by its name, alone or with new ones", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [ASSIGN, { op: "POST /v1/tasks", body: { title: "One" } }] });
+    const told = (await run({ withdraw: ["C1"] })) as { proposed: unknown[]; withdrawn: number; waiting: number };
+    expect(told).toMatchObject({ proposed: [], withdrawn: 2, waiting: 1 });
+    expect(bodies(proposing)).toEqual([{ title: "One" }]);
+    const both = (await run({ withdraw: ["C2", "C9", 7], changes: [priority("low", "L1.2")] })) as { withdrawn: number; waiting: number };
+    expect(both).toMatchObject({ withdrawn: 1, waiting: 1 });
+    expect(bodies(proposing)).toEqual([{ priority: "low" }]);
+  });
+
+  it("taking back one of two changes to a record leaves exactly the other", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [ASSIGN, priority("high"), priority("low")] });
+    expect(proposing.proposals).toMatchObject([{ body: { assigned_user_id: USER_1, priority: "low" } }, { body: { assigned_user_id: USER_1 } }]);
+    // Without the last, the one before it stands again.
+    await run({ withdraw: ["C3"] });
+    expect(proposing.proposals).toMatchObject([{ body: { assigned_user_id: USER_1, priority: "high" } }, { body: { assigned_user_id: USER_1 } }]);
+    // Without the assigning, the first task keeps its priority and the second has nothing waiting.
+    const told = (await run({ withdraw: ["C1"] })) as { withdrawn: number };
+    expect(told.withdrawn).toBe(2);
+    expect(proposing.proposals).toHaveLength(1);
+    expect(bodies(proposing)).toEqual([{ priority: "high" }]);
+  });
+
+  it("takes nothing back when the call is refused", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [priority("high")] });
+    await expect(run({ withdraw: ["C1"], changes: [priority("soonish")] })).rejects.toThrow(LouToolRefusalError);
+    expect(bodies(proposing)).toEqual([{ priority: "high" }]);
+  });
+});
+
+describe("what a row does not hold", () => {
+  it("is left out of the request, and Lou is told which field", async () => {
+    const { proposing, run } = setUp();
+    // The reader finds no customer for the task.
+    const told = (await run({ changes: [{ op: "POST /v1/tasks", body: { title: "L1.1.title", contact_id: "L1.1.contact_id" } }] })) as {
+      proposed: unknown[];
+      note: string;
+    };
+    expect(told.proposed).toEqual([{ change: "C1", requests: 1, press: "one press for all of these, and it can be undone", left_out: ["contact_id"] }]);
+    expect(told.note).toContain("left_out names fields whose row held nothing");
+    expect(proposing.proposals).toMatchObject([{ body: { title: "Task 1" }, leftOut: ["contact_id"] }]);
+  });
+
+  it("a set over a lookup that was cut says it covers only the rows Lou saw", async () => {
+    const { proposing, run } = setUp(2, [], true);
+    const told = (await run({ changes: [ASSIGN] })) as { proposed: unknown[]; note: string };
+    expect(told.proposed).toMatchObject([{ change: "C1", requests: 2, covers_only_the_rows_you_saw: true }]);
+    expect(told.note).toContain("covered only as far as you saw it");
+    expect(proposing.proposals.every((one) => one.more)).toBe(true);
+  });
+});
+
+describe("which record a row points at", () => {
+  it("is one select of one column of one row, the id travelling as a value", async () => {
+    const selects: LouQuery[] = [];
+    const follow = louFollowWith({
+      read(query) {
+        selects.push(query);
+        return Promise.resolve([{ found: USER_1 }]);
+      },
+    });
+    await expect(follow("tasks", TASK(1), "contact_id")).resolves.toBe(USER_1);
+    await expect(follow("profiles", USER_1, "user_id")).resolves.toBe(USER_1);
+    await expect(follow("contact_addresses", TASK(2), "contact_id")).resolves.toBe(USER_1);
+    expect(selects.map((one) => [one.text, one.values])).toEqual([
+      // A task's customer is its own or else its conversation's, in the one read.
+      [
+        'select coalesce("tasks"."contact_id", (select "via"."contact_id" from "conversations" as "via" where "via"."id" = "tasks"."conversation_id" limit 1)) as found from "tasks" where "tasks"."id" = $1 limit 1',
+        [TASK(1)],
+      ],
+      ['select "profiles"."user_id" as found from "profiles" where "profiles"."user_id" = $1 limit 1', [USER_1]],
+      ['select "contact_addresses"."contact_id" as found from "contact_addresses" where "contact_addresses"."id" = $1 limit 1', [TASK(2)]],
+    ]);
+  });
+
+  it("is nothing where the row is not the person's to see or points at none", async () => {
+    await expect(louFollowWith({ read: () => Promise.resolve([]) })("tasks", TASK(1), "contact_id")).resolves.toBeNull();
+    await expect(louFollowWith({ read: () => Promise.resolve([{ found: null }]) })("tasks", TASK(1), "contact_id")).resolves.toBeNull();
+  });
+
+  it("takes only a plain name for a table or a column", async () => {
+    const follow = louFollowWith({ read: () => Promise.resolve([]) });
+    await expect(follow('tasks"; drop', TASK(1), "contact_id")).rejects.toThrow("louName needs a plain table or column name");
+    await expect(follow("tasks", TASK(1), "contact_id from x")).rejects.toThrow("louName needs a plain table or column name");
+  });
+});

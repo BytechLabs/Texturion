@@ -126,7 +126,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.snooze.isSnoozed
 import com.loonext.android.core.snooze.laterKind
-import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.ConversationActionId
 import com.loonext.android.ui.common.ConversationChoiceId
 import com.loonext.android.ui.common.ConversationActionsInput
@@ -162,6 +162,7 @@ import com.loonext.android.features.thread.ThreadScreen
 import com.loonext.android.features.thread.appendPage
 import com.loonext.android.features.thread.dropVanishedFromFirstWindow
 import com.loonext.android.features.thread.mergeFirstPage
+import com.loonext.android.features.thread.sendAtLabel
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.LoadError
@@ -2416,9 +2417,9 @@ private fun ConversationRow(
                     flagAndTime()
                 }
             }
-            val firstTextAt = row.first_text_at?.takeIf { row.last_message == null }
+            val firstTextAt = row.first_text_at?.takeIf { row.last_message == null }?.let(::parseServerTime)
             val snippet = if (firstTextAt != null) {
-                t("inbox.rowScheduledFor", "when" to TimestampFormat.label(firstTextAt, TimestampFormat.Style.LONG))
+                t("inbox.rowScheduledFor", "when" to sendAtLabel(firstTextAt.atZone(ZoneId.systemDefault()), LocalAppLocale.current))
             } else {
                 messagePreview(row.last_message)
             }

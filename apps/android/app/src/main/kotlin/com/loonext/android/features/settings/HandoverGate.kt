@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.padding
@@ -9,10 +10,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
@@ -24,10 +28,11 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.ownership.HandoverConfirmation
 import com.loonext.android.ui.common.InlineError
-import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.LinkButton
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * #537 — the code the server wants before a business changes hands.
@@ -132,26 +137,38 @@ internal suspend fun attemptHandover(
         if (code != null && !HandoverConfirmation.goesToOurApi(kind)) {
             return proveFactorThenRetry(scope, proof, kind, code, locale)
         }
-        if (!alreadyOpen && kind == HandoverConfirmation.Kind.EMAIL) {
+        // Proving a passkey can be followed by the emailed code, which hasn't been sent yet.
+        val isNewDemand = !alreadyOpen || kind != proof.kind
+        if (isNewDemand && kind == HandoverConfirmation.Kind.EMAIL) {
             // Best effort. A send that fails must not replace the demand with a
             // network error — the dialog still has a working "send it again".
             runCatching { scope.repo.requestHandoverCode(scope.companyId, proof.action) }
         }
-        return HandoverOutcome.NeedsCode(kind, refused = code != null)
+        return HandoverOutcome.NeedsCode(kind, refused = code != null || !isNewDemand)
     }
 }
 
-/** Answers the sign-in service with [code] and keeps the newer session it gives back. */
-internal suspend fun proveFactor(graph: AppGraph, repo: SettingsRepository, code: String) {
+/**
+ * Answers the sign-in service with [code] and keeps the newer session it gives back.
+ * [only] is an authenticator that is still being set up, which isn't in anybody's list yet.
+ */
+internal suspend fun proveFactor(
+    graph: AppGraph,
+    repo: SettingsRepository,
+    code: String,
+    only: String? = null,
+) {
     val token = graph.api.freshSession()?.accessToken ?: error("signed out")
     val digits = code.filter { it.isDigit() }
     var failure: Exception = IllegalStateException("no factor")
-    // GET /v1/mfa returns verified factors only. Somebody with several may read the code
-    // from any of them.
-    for (factor in repo.mfa().factors) {
+    // GET /v1/mfa returns verified factors only. Somebody with several authenticators may read
+    // the code from any of them.
+    val authenticators = only?.let(::listOf)
+        ?: repo.mfa().factors.filter { it.type == FACTOR_AUTHENTICATOR }.map { it.id }
+    for (id in authenticators) {
         try {
-            val challenge = graph.supabaseAuth.challengeFactor(token, factor.id)
-            val next = graph.supabaseAuth.verifyFactor(token, factor.id, challenge, digits)
+            val challenge = graph.supabaseAuth.challengeFactor(token, id)
+            val next = graph.supabaseAuth.verifyFactor(token, id, challenge, digits)
             graph.sessionStore.save(next.toSession())
             return
         } catch (cause: CancellationException) {
@@ -170,11 +187,8 @@ internal suspend fun proveFactor(graph: AppGraph, repo: SettingsRepository, code
  * this session. Nothing on that route reads a code, so the only thing that answers it
  * is proving the factor for real and coming back with a newer token.
  *
- * The dance is the one [com.loonext.android.features.auth.MfaGate] already uses,
- * deliberately unchanged: challenge the factor, answer it, and SAVE the session the
- * answer comes back with. Saving it is the entire point — the fresh token is what
- * carries the new proof time, and without it the app keeps presenting the old one and
- * the retry below is refused exactly as before.
+ * [proveFactor] saves the fresh session, whose token carries the new proof time.
+ * Without it the retry below is refused exactly as before.
  *
  * [kind] is carried in rather than assumed, so the dialog that stays up on a failure
  * is still the dialog the server asked for.
@@ -228,6 +242,9 @@ private suspend fun proveFactorThenRetry(
  *
  * ## What binds it
  *
+ * Somebody with a passkey is asked for that first. It is proved here, and [onConfirm]
+ * then runs with null, because there is no code left to check.
+ *
  * *Zen of Clarity* — one field, one sentence, and the sentence differs by mechanism.
  * "Enter your code" is useless to somebody who does not know which code.
  *
@@ -243,17 +260,105 @@ private suspend fun proveFactorThenRetry(
  */
 @Composable
 internal fun HandoverConfirmDialog(
+    graph: AppGraph,
     kind: HandoverConfirmation.Kind,
     pending: Boolean,
     rejected: Boolean,
-    onConfirm: (String) -> Unit,
+    onConfirm: (String?) -> Unit,
     onResend: () -> Unit,
     onDismiss: () -> Unit,
     /** A new code has just gone out. */
     resent: Boolean = false,
     /** What the right code does is delete, so the button says that. */
     deletes: Boolean = false,
+    /** Where the code was emailed, when that is known here. */
+    email: String? = null,
+    /** The way on for somebody without what is asked for, and the key of what the way back says. */
+    onNoFactor: ((back: String) -> Unit)? = null,
+    askForPasskey: suspend (Context, String) -> PasskeyResult = { from, options -> usePasskey(from, options) },
 ) {
+    val coroutines = rememberCoroutineScope()
+    val context = LocalContext.current
+    val repo = remember(graph) { SettingsRepository(graph.api) }
+
+    // What they have to prove it with, once an emailed code isn't what is asked for.
+    val asksForFactor = !HandoverConfirmation.goesToOurApi(kind)
+    var factors by remember(kind) { mutableStateOf<SecondFactors?>(null) }
+    var wantsCode by remember(kind) { mutableStateOf(false) }
+    var isAsking by remember { mutableStateOf(false) }
+    var passkeyFailed by remember(kind) { mutableStateOf(false) }
+    var loads by remember(kind) { mutableIntStateOf(1) }
+    var didLoadFail by remember(kind) { mutableStateOf(false) }
+    LaunchedEffect(kind, loads) {
+        if (!asksForFactor) return@LaunchedEffect
+        try {
+            factors = repo.secondFactors()
+        } catch (cause: CancellationException) {
+            throw cause
+        } catch (_: Exception) {
+            didLoadFail = true
+        }
+    }
+
+    if (didLoadFail) {
+        ConfirmDialog(
+            title = t("auth.mfaPasskeyTitle"),
+            body = t("common.loadFailed"),
+            confirmLabel = t("common.retry"),
+            onDismiss = onDismiss,
+            onConfirm = {
+                didLoadFail = false
+                loads += 1
+            },
+        )
+        return
+    }
+
+    // It opens once we know what to ask for, so the question never changes under a finger.
+    if (asksForFactor && factors == null) return
+
+    val passkey = factors?.passkey.takeUnless { wantsCode }
+    if (passkey != null) {
+        ConfirmDialog(
+            title = t("auth.mfaPasskeyTitle"),
+            body = t("auth.mfaPasskeyBody"),
+            confirmLabel = t("auth.mfaUsePasskey"),
+            pending = pending || isAsking,
+            onDismiss = onDismiss,
+            onConfirm = {
+                isAsking = true
+                passkeyFailed = false
+                coroutines.launch {
+                    try {
+                        graph.proveWithPasskey(context, passkey, askForPasskey)
+                        onConfirm(null)
+                    } catch (cause: CancellationException) {
+                        throw cause
+                    } catch (_: Exception) {
+                        passkeyFailed = true
+                    } finally {
+                        isAsking = false
+                    }
+                }
+            },
+            extraContent = {
+                InlineError(
+                    if (passkeyFailed || (rejected && !pending)) t("auth.mfaPasskeyFailed") else null,
+                    Modifier.announcesChanges(),
+                )
+                val isFree = !pending && !isAsking
+                if (factors?.code != null) {
+                    LinkButton(onClick = { wantsCode = true }, enabled = isFree) { Text(t("auth.mfaUseCode")) }
+                } else if (onNoFactor != null) {
+                    LinkButton(onClick = { onNoFactor("auth.mfaUsePasskey") }, enabled = isFree) {
+                        Text(t("auth.mfaRecoveryTitle"))
+                    }
+                }
+            },
+        )
+        return
+    }
+
     // Keyed on the kind so a second demand starts empty. Digits left in the field
     // from a refused attempt read as though the app were retrying by itself.
     var code by remember(kind) { mutableStateOf("") }
@@ -271,8 +376,8 @@ internal fun HandoverConfirmDialog(
     }
 
     ConfirmDialog(
-        title = t(HandoverConfirmation.TITLE_KEY),
-        body = HandoverConfirmation.where(kind, LocalAppLocale.current),
+        title = t(HandoverConfirmation.titleKey(kind)),
+        body = HandoverConfirmation.where(kind, LocalAppLocale.current, email),
         confirmLabel = t(if (deletes) "common.delete" else HandoverConfirmation.SUBMIT_KEY),
         destructive = deletes,
         confirmEnabled = HandoverConfirmation.isCode(code),
@@ -280,6 +385,8 @@ internal fun HandoverConfirmDialog(
         onDismiss = onDismiss,
         onConfirm = { onConfirm(code) },
         extraContent = {
+            // The box empties after a wrong code. What is typed then is another one.
+            val wasWrong = rejected && code.isEmpty()
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = it },
@@ -289,19 +396,35 @@ internal fun HandoverConfirmDialog(
                     .focusRequester(field),
                 singleLine = true,
                 enabled = !pending,
-                isError = rejected,
+                isError = wasWrong,
                 label = { Text(t(HandoverConfirmation.FIELD_KEY)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             )
             InlineError(
-                if (rejected) t(HandoverConfirmation.REJECTED_KEY) else null,
+                if (wasWrong) t(HandoverConfirmation.REJECTED_KEY) else null,
                 Modifier.announcesChanges(),
             )
             // Only on the email path. There is nothing to resend to somebody whose
             // app is generating the codes, and the button would imply otherwise.
             if (kind == HandoverConfirmation.Kind.EMAIL) {
-                SecondaryButton(onClick = onResend, enabled = !pending && !resent, compact = true) {
+                LinkButton(onClick = onResend, enabled = !pending && !resent) {
                     Text(t(if (resent) HandoverConfirmation.RESENT_KEY else HandoverConfirmation.RESEND_KEY))
+                }
+            } else {
+                if (wantsCode) {
+                    LinkButton(
+                        onClick = {
+                            passkeyFailed = false
+                            wantsCode = false
+                        },
+                        enabled = !pending,
+                    ) { Text(t("auth.mfaUsePasskey")) }
+                }
+                if (onNoFactor != null) {
+                    val back = if (factors?.passkey == null) "auth.mfaHaveAuthenticator" else "auth.mfaUsePasskey"
+                    LinkButton(onClick = { onNoFactor(back) }, enabled = !pending) {
+                        Text(t("auth.mfaNoAuthenticatorSwitch"))
+                    }
                 }
             }
         },

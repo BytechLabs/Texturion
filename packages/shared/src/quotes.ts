@@ -36,10 +36,36 @@
 import { formatMoney } from './billing-currency';
 import type { BillingCurrency } from './billing-currency';
 import type { Locale } from "./locale";
+import { instantForWallClock, wallClockInZone } from "./two-clocks";
 
 
 /** How long a price holds unless somebody says otherwise. */
 export const QUOTE_EXPIRY_DAYS = 14;
+
+/** One of the prices a customer can pick from (D282). */
+export interface QuoteOption {
+  name: string;
+  amount_cents: number;
+}
+
+/** More than this is a price list, and nobody can weigh it on a phone. */
+export const QUOTE_OPTIONS_MAX = 3;
+
+export const QUOTE_OPTION_NAME_MAX = 60;
+
+/** What a quote with several prices is counted and listed at while nobody has picked one. */
+export function lowestQuotePrice(options: readonly QuoteOption[]): number {
+  return Math.min(...options.map((option) => option.amount_cents));
+}
+
+export function highestQuotePrice(options: readonly QuoteOption[]): number {
+  return Math.max(...options.map((option) => option.amount_cents));
+}
+
+/** What the work is called once they picked a price. The database writes the same words. */
+export function chosenQuoteWork(description: string, option: QuoteOption): string {
+  return `${description}: ${option.name.trim()}`;
+}
 
 /**
  * Every status a quote row may hold.
@@ -159,7 +185,7 @@ const ALLOWED_NEXT: Record<QuoteStatus, readonly QuoteStatus[]> = {
   sent: ["viewed", "accepted", "declined", "withdrawn", "expired"],
   // Viewing is not answering: a customer who opened it can still do either.
   viewed: ["accepted", "declined", "withdrawn", "expired"],
-  accepted: ["viewed"],
+  accepted: ["sent", "viewed"],
   declined: [],
   withdrawn: [],
   expired: [],
@@ -199,6 +225,38 @@ export function canRemindAboutQuote(
   return now.getTime() - last >= QUOTE_REMINDER_GAP_MS;
 }
 
+/** Days after a quote went out on which it reminds the customer by itself (D290). */
+export const QUOTE_REMINDER_DAYS = [3, 7] as const;
+
+/** The hour it does, on the customer's clock. */
+const QUOTE_REMINDER_HOUR = 10;
+
+/** A reminder this close to the end of the offer would only rush them. */
+const QUOTE_REMINDER_LAST_CALL_MS = 24 * 60 * 60 * 1000;
+
+/** The first reminder after `after`, or null when none is left. */
+export function nextQuoteReminderAt(
+  quote: { sent_at: string; expires_at: string },
+  timezone: string,
+  after: Date,
+): Date | null {
+  const sent = wallClockInZone(new Date(quote.sent_at), timezone);
+  if (!sent) return null;
+  const latest = Date.parse(quote.expires_at) - QUOTE_REMINDER_LAST_CALL_MS;
+  for (const days of QUOTE_REMINDER_DAYS) {
+    const day = new Date(Date.UTC(sent.year, sent.month - 1, sent.day + days));
+    const at = instantForWallClock({
+      year: day.getUTCFullYear(),
+      month: day.getUTCMonth() + 1,
+      day: day.getUTCDate(),
+      hour: QUOTE_REMINDER_HOUR,
+      minute: 0,
+    }, timezone);
+    if (at && at > after && at.getTime() <= latest) return at;
+  }
+  return null;
+}
+
 /**
  * The text the customer receives when a quote is sent.
  *
@@ -235,7 +293,7 @@ const QUOTE_SMS: Record<Locale, (business: string, amount: string, description: 
     `See the quote and accept it here:\n${url}`,
   "fr-CA": (business, amount, description, url) =>
     `${business} : ${amount} pour ${description}.\n` +
-    `Consultez le devis et acceptez-le ici :\n${url}`,
+    `Consultez la soumission et acceptez-la ici :\n${url}`,
 };
 
 const QUOTE_REMINDER_SMS: typeof QUOTE_SMS = {
@@ -243,8 +301,30 @@ const QUOTE_REMINDER_SMS: typeof QUOTE_SMS = {
     `${business}: your quote of ${amount} for ${description} is still open.\n` +
     `See it and answer here:\n${url}`,
   "fr-CA": (business, amount, description, url) =>
-    `${business} : votre devis de ${amount} pour ${description} est toujours valide.\n` +
-    `Consultez-le et répondez ici :\n${url}`,
+    `${business} : votre soumission de ${amount} pour ${description} est toujours valide.\n` +
+    `Consultez-la et répondez ici :\n${url}`,
+};
+
+/** With several prices the text says how many, and the lowest. */
+const QUOTE_OPTIONS_SMS: Record<
+  Locale,
+  (business: string, count: number, amount: string, description: string, url: string) => string
+> = {
+  en: (business, count, amount, description, url) =>
+    `${business}: ${count} prices for ${description}, from ${amount}.\n` +
+    `See them and pick one here:\n${url}`,
+  "fr-CA": (business, count, amount, description, url) =>
+    `${business} : ${count} prix pour ${description}, à partir de ${amount}.\n` +
+    `Consultez-les et choisissez ici :\n${url}`,
+};
+
+const QUOTE_OPTIONS_REMINDER_SMS: typeof QUOTE_OPTIONS_SMS = {
+  en: (business, count, amount, description, url) =>
+    `${business}: your ${count} prices for ${description}, from ${amount}, are still open.\n` +
+    `See them and answer here:\n${url}`,
+  "fr-CA": (business, count, amount, description, url) =>
+    `${business} : vos ${count} prix pour ${description}, à partir de ${amount}, sont toujours valides.\n` +
+    `Consultez-les et répondez ici :\n${url}`,
 };
 
 interface QuoteSmsArgs {
@@ -252,21 +332,30 @@ interface QuoteSmsArgs {
   amountCents: number;
   currency: BillingCurrency;
   description: string;
+  /** How many prices there are to pick from. `amountCents` is then the lowest. */
+  prices?: number;
   url: string;
   /** The CUSTOMER's language. See paymentRequestSms — required, not defaulted. */
   locale: Locale;
 }
 
-function composeQuoteSms(words: typeof QUOTE_SMS, args: QuoteSmsArgs): string {
+function composeQuoteSms(
+  words: typeof QUOTE_SMS,
+  several: typeof QUOTE_OPTIONS_SMS,
+  args: QuoteSmsArgs,
+): string {
   const amount = formatMoney(args.amountCents, args.currency, args.currency, args.locale);
+  if (args.prices !== undefined && args.prices > 1) {
+    return several[args.locale](args.businessName.trim(), args.prices, amount, args.description.trim(), args.url);
+  }
   return words[args.locale](args.businessName.trim(), amount, args.description.trim(), args.url);
 }
 
 export function quoteSms(args: QuoteSmsArgs): string {
-  return composeQuoteSms(QUOTE_SMS, args);
+  return composeQuoteSms(QUOTE_SMS, QUOTE_OPTIONS_SMS, args);
 }
 
 /** A nudge about a quote they have not answered. */
 export function quoteReminderSms(args: QuoteSmsArgs): string {
-  return composeQuoteSms(QUOTE_REMINDER_SMS, args);
+  return composeQuoteSms(QUOTE_REMINDER_SMS, QUOTE_OPTIONS_REMINDER_SMS, args);
 }

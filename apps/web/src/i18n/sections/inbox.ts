@@ -322,9 +322,12 @@ export const inboxEn = {
   forYouSectionUnassigned: "Unassigned tasks",
   forYouSectionTasks: "My other tasks",
   forYouLate: "{count} overdue",
+  forYouLost: "{count} not delivered",
   forYouMoreInInbox: "{count} more in your inbox",
   forYouPageOptions: "Page options",
   forYouShowAllNumbers: "Showing {number}. Show all phone numbers",
+  forYouNotTold: "Doesn’t know about the change",
+  forYouNotToldOptedOut: "Opted out, doesn’t know about the change",
   forYouOptOutHint: "May want to stop getting texts",
   forYouTextFailed: "Text not delivered",
   forYouFinishReminder: "Clear the reminder about {name}",
@@ -356,8 +359,7 @@ export const inboxEn = {
   forYouLeftAsSpam: "Left as spam.",
   forYouSaveFailed: "Couldn't save that.",
   forYouNewLeadsHere: "New leads will show up here.",
-  forYouLoadFailed:
-    "We couldn't load your queue. Check your connection and try again.",
+  forYouLoadFailed: "We couldn't load this page. Check your connection and try again.",
 
   // --- Where the customers came from (lead-sources-card.tsx) ----------------
   leadSourcesTitle: "Where your customers come from",
@@ -386,32 +388,19 @@ export const inboxEn = {
   responseWindowAria: "Window",
   analyticsWindowDays: "{days}d",
   responseLoadFailed: "Could not load your response time.",
-  responseNoLeads:
-    "No new customers texted you in the last {days} days, so there is nothing " +
-    "to measure yet.",
+  responseNoLeads: "No new customers texted you in the last {days} days.",
   responseToAnswer: "to answer a new customer",
+  responseDaysOne: "1 day",
+  responseDaysMany: "{count} days",
   responseArcDown: "Down from {previous} when you started",
   responseArcUp: "Up from {previous} when you started",
-  responseBaselineCollecting: "Gathering a baseline. {answered} of {required} leads answered.",
-  responseMissedCallers: "Missed callers: {total}. Reached: {reached}. Waiting for a reply: {unreached}.",
-  responseNoArcTooNew:
-    "Your starting point lands once you have been here a fortnight",
-  responseNoArcNoLeads:
-    "No answered leads in your first two weeks, so there is nothing to compare",
   responseNoArcSame: "About the same as when you started",
-  responseUnansweredOne: "1 lead nobody answered",
-  responseUnansweredMany: "{count} leads nobody answered",
-  responseDetails: "Details",
-  responseHideDetails: "Hide details",
-  responseSlowest: "Slowest 10% of answers",
-  responseDuringHours: "During hours ({count})",
-  responseAfterHours: "After hours ({count})",
-  responseByNumber: "{number}, {count} unanswered",
-  responseByMember: "{name}, {count} answered",
+  responseUnansweredOne: "1 new customer nobody answered",
+  responseUnansweredMany: "{count} new customers nobody answered",
+  responseDuringHours: "While open",
+  responseAfterHours: "While closed",
   responseMemberFallback: "Member",
-  responseSplitTruncated:
-    "The hours split covers your most recent {limit} leads; the numbers above " +
-    "it cover all {total}.",
+  responseSplitTruncated: "Hours are from your latest {limit} new customers.",
 
   // --- Satisfaction (satisfaction-card.tsx) ---------------------------------
   // Read verbatim by components/for-you/satisfaction-parity.test.ts.
@@ -419,27 +408,24 @@ export const inboxEn = {
   /* #228 — five sentences that lived in packages/shared as English only,
      feeding this card while both phones already said them in French, plus
      the poor-rating line, which no client had converted. */
-  satisfactionGapNoneAnswered: "Nobody has answered yet. Most people do not, which is why one answer is worth reading rather than counting.",
+  satisfactionGapNoneAnswered: "Nobody has answered yet.",
   satisfactionMemberTooFew: "Too few answers to average yet",
-  satisfactionGapNoneAsked: "No finished tasks have been asked about in this window. The question goes out a few hours after a task is marked done.",
-  satisfactionByMemberOff: "Per-person scores are off. In a small crew a bad week is noise, so this stays a coaching signal rather than a scoreboard. Turn it on in Settings.",
+  satisfactionGapNoneAsked:
+    "Nobody was asked in this time. Customers are asked a few hours after a" +
+    " task is marked done.",
   satisfactionPoorOne: "1 task needed a call back",
   satisfactionPoorMany: "{count} tasks needed a call back",
   satisfactionOpenJob: "Open task",
   satisfactionLoadFailed: "Could not load your ratings.",
-  satisfactionArcUp: "Up from {previous} in the prior {days} days",
-  satisfactionArcDown: "Down from {previous} in the prior {days} days",
+  satisfactionArcUp: "Up from {previous} in the {days} days before",
+  satisfactionArcDown: "Down from {previous} in the {days} days before",
   satisfactionGapTooFew: "{copy}, {answered} of {minimum}",
-  satisfactionNoBaseline: "No comparison data for the prior {days} days",
-  satisfactionSame: "About the same as the prior {days} days",
+  satisfactionSame: "About the same as the {days} days before",
   satisfactionRingAria: "{score} out of 5, from {count} answers",
   satisfactionOutOfFive: "out of 5, from {count} answers",
   satisfactionStarsOne: "1 star",
   satisfactionStarsMany: "{count} stars",
-  satisfactionAsked: "Asked",
-  satisfactionAskedValue: "{count} in {days} days",
   satisfactionMemberFallback: "Member",
-  satisfactionByMember: "{name}, {count} answered",
   satisfactionTruncated: "Showing the most recent {count} ratings.",
 
   // --- The waiting room (while-you-wait.tsx) --------------------------------
@@ -791,9 +777,12 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouSectionUnassigned: "Tâches non assignées",
   forYouSectionTasks: "Mes autres tâches",
   forYouLate: "{count} en retard",
+  forYouLost: "Non livré : {count}",
   forYouMoreInInbox: "{count} de plus dans votre boîte de réception",
   forYouPageOptions: "Options de la page",
   forYouShowAllNumbers: "Affichage de {number}. Afficher tous les numéros",
+  forYouNotTold: "Pas au courant du changement",
+  forYouNotToldOptedOut: "Désabonné, pas au courant du changement",
   forYouOptOutHint: "Ne veut peut-être plus de textos",
   forYouTextFailed: "Texto non livré",
   forYouFinishReminder: "Effacer le rappel pour {name}",
@@ -824,8 +813,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   forYouLeftAsSpam: "Laissée comme pourriel.",
   forYouSaveFailed: "Impossible d'enregistrer.",
   forYouNewLeadsHere: "Les nouveaux clients potentiels apparaîtront ici.",
-  forYouLoadFailed:
-    "Impossible de charger votre file. Vérifiez votre connexion et réessayez.",
+  forYouLoadFailed: "Impossible de charger cette page. Vérifiez votre connexion et réessayez.",
 
   // --- Customise the dashboard -----------------------------------------------
 
@@ -840,10 +828,10 @@ export const inboxFr: Translated<typeof inboxEn> = {
   leadSourcesCover: "Dites où chaque numéro est annoncé",
 
   // --- The quote pipeline ----------------------------------------------------
-  pipelineTitle: "Devis acceptés",
+  pipelineTitle: "Soumissions acceptées",
   pipelineWindow: "30 derniers jours",
   pipelineWonOf: "{won} sur {quoted} en 30 jours",
-  pipelineWinRate: "Vous gagnez {rate} % des devis qui obtiennent une réponse.",
+  pipelineWinRate: "Vous gagnez {rate} % des soumissions qui obtiennent une réponse.",
   pipelineBefore: "C'était {rate} % les 30 jours d'avant.",
   pipelineChase: "En attente de suivi",
   pipelineOpenConversation: "Ouvrir la conversation",
@@ -853,40 +841,27 @@ export const inboxFr: Translated<typeof inboxEn> = {
   responseWindowAria: "Période",
   analyticsWindowDays: "{days}j",
   responseLoadFailed: "Impossible de charger votre temps de réponse.",
-  responseNoLeads:
-    "Aucun nouveau client ne vous a texté dans les {days} derniers jours, " +
-    "alors il n'y a encore rien à mesurer.",
+  responseNoLeads: "Aucun nouveau client ne vous a texté dans les {days} derniers jours.",
   responseToAnswer: "pour répondre à un nouveau client",
+  responseDaysOne: "1 jour",
+  responseDaysMany: "{count} jours",
   responseArcDown: "En baisse depuis {previous} à vos débuts",
   responseArcUp: "En hausse depuis {previous} à vos débuts",
-  responseBaselineCollecting: "Collecte des données de référence. {answered} demandes sur {required} ont reçu une réponse.",
-  responseMissedCallers: "Appels manqués de {total} personnes, {reached} jointes, {unreached} sans réponse",
-  responseNoArcTooNew:
-    "Votre point de départ sera établi après deux semaines ici",
-  responseNoArcNoLeads:
-    "Aucun client n'a reçu de réponse durant vos deux premières semaines, " +
-    "alors il n'y a rien à comparer",
   responseNoArcSame: "À peu près comme à vos débuts",
-  responseUnansweredOne: "1 client potentiel sans réponse",
-  responseUnansweredMany: "{count} clients potentiels sans réponse",
-  responseDetails: "Détails",
-  responseHideDetails: "Masquer les détails",
-  responseSlowest: "Les 10 % de réponses les plus lentes",
-  responseDuringHours: "Pendant les heures ({count})",
-  responseAfterHours: "Hors des heures ({count})",
-  responseByNumber: "{number}, {count} sans réponse",
-  responseByMember: "{name}, {count} avec réponse",
+  responseUnansweredOne: "1 nouveau client sans réponse",
+  responseUnansweredMany: "{count} nouveaux clients sans réponse",
+  responseDuringHours: "Pendant l'ouverture",
+  responseAfterHours: "En dehors de l'ouverture",
   responseMemberFallback: "Membre",
-  responseSplitTruncated:
-    "La répartition par heures couvre vos {limit} clients potentiels les plus " +
-    "récents ; les chiffres au-dessus couvrent l'ensemble des {total}.",
+  responseSplitTruncated: "Les heures portent sur vos {limit} derniers nouveaux clients.",
 
   // --- Satisfaction ----------------------------------------------------------
   satisfactionTitle: "Satisfaction",
-  satisfactionGapNoneAnswered: "Personne n'a répondu encore. La plupart des gens ne répondent pas, c'est pourquoi une seule réponse vaut la peine d'être lue plutôt que comptée.",
+  satisfactionGapNoneAnswered: "Personne n'a encore répondu.",
   satisfactionMemberTooFew: "Trop peu de réponses pour faire une moyenne",
-  satisfactionGapNoneAsked: "Aucune tâche terminée n'a fait l'objet d'une question durant cette période. La question part quelques heures après qu'une tâche est marquée comme faite.",
-  satisfactionByMemberOff: "Les scores par personne sont désactivés. Dans une petite équipe, une mauvaise semaine n'est que du bruit ; cela reste donc un signal d'accompagnement plutôt qu'un tableau de classement. Activez-les dans les paramètres.",
+  satisfactionGapNoneAsked:
+    "Personne n'a été interrogé durant cette période. Les clients le sont " +
+    "quelques heures après qu'une tâche est terminée.",
   satisfactionPoorOne: "1 tâche a nécessité un rappel",
   satisfactionPoorMany: "{count} tâches ont nécessité un rappel",
   satisfactionOpenJob: "Ouvrir la tâche",
@@ -894,16 +869,12 @@ export const inboxFr: Translated<typeof inboxEn> = {
   satisfactionArcUp: "En hausse par rapport à {previous} au cours des {days} jours précédents",
   satisfactionArcDown: "En baisse par rapport à {previous} au cours des {days} jours précédents",
   satisfactionGapTooFew: "{copy}, {answered} sur {minimum}",
-  satisfactionNoBaseline: "Aucune donnée de comparaison pour les {days} jours précédents",
   satisfactionSame: "À peu près comme les {days} jours précédents",
   satisfactionRingAria: "{score} sur 5, à partir de {count} réponses",
   satisfactionOutOfFive: "sur 5, à partir de {count} réponses",
   satisfactionStarsOne: "1 étoile",
   satisfactionStarsMany: "{count} étoiles",
-  satisfactionAsked: "Demandées",
-  satisfactionAskedValue: "{count} en {days} jours",
   satisfactionMemberFallback: "Membre",
-  satisfactionByMember: "{name}, {count} avec réponse",
   satisfactionTruncated: "Affichage des {count} évaluations les plus récentes.",
 
   // --- The waiting room ------------------------------------------------------

@@ -31,6 +31,7 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.ownership.HandoverConfirmation
 import com.loonext.android.features.auth.AuthField
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InlineError
@@ -276,7 +277,7 @@ private fun EmailDialog(
         error = null
         coroutines.launch {
             try {
-                authClient.updateEmail(freshAccessToken(scope, locale), trimmed, locale)
+                changeSignIn(scope, locale) { authClient.updateEmail(it, trimmed, locale) }
                 onSent()
             } catch (cause: Exception) {
                 error = cause.userMessage(locale)
@@ -330,8 +331,6 @@ private fun PasswordDialog(
     onDismiss: () -> Unit,
 ) {
     var password by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-    var codeNeeded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
@@ -339,30 +338,14 @@ private fun PasswordDialog(
     // Saving a first password changes this, and the dialog keeps the name it opened with.
     val hasPassword = remember { scope.me.has_password }
     val action = t(if (hasPassword) "account.changePassword" else "account.addPassword")
-    val canSubmit = password.length >= PASSWORD_MIN && (!codeNeeded || code.isNotBlank())
-
-    suspend fun emailCode() {
-        try {
-            authClient.requestReauthenticationNonce(freshAccessToken(scope, locale), locale)
-            code = ""
-            codeNeeded = true
-            error = null
-        } catch (cause: Exception) {
-            error = cause.userMessage(locale)
-        }
-    }
+    val canSubmit = password.length >= PASSWORD_MIN
 
     fun submit() {
         saving = true
         error = null
         coroutines.launch {
             try {
-                authClient.updatePassword(
-                    accessToken = freshAccessToken(scope, locale),
-                    password = password,
-                    nonce = code.trim().ifEmpty { null },
-                    locale = locale,
-                )
+                changeSignIn(scope, locale) { authClient.updatePassword(it, password, locale) }
                 scope.showMessage(
                     AppStrings.translate(
                         locale,
@@ -372,17 +355,6 @@ private fun PasswordDialog(
                 scope.reloadMe()
                 onDismiss()
             } catch (cause: Exception) {
-                val reason = (cause as? ApiException)?.code
-                if (reason == REAUTHENTICATION_NEEDED && !codeNeeded) {
-                    // The server wants a fresh proof of who this is: it emails a code, sent with the next try.
-                    emailCode()
-                    return@launch
-                }
-                if (reason == "same_password") {
-                    // The server spent the code on this attempt, so the next one asks for another.
-                    code = ""
-                    codeNeeded = false
-                }
                 error = cause.userMessage(locale)
             } finally {
                 saving = false
@@ -410,34 +382,28 @@ private fun PasswordDialog(
                 isPassword = true,
                 onGo = { if (canSubmit && !saving) submit() },
             )
-            if (codeNeeded) {
-                ReadOnlyLine(
-                    t("settingsMore.reauthCodeNote"),
-                    Modifier.padding(vertical = 8.dp).announcesChanges(),
-                )
-                AuthField(
-                    label = t("settingsMore.codeFromEmail"),
-                    value = code,
-                    onValueChange = { code = it },
-                    autofill = ContentType.SmsOtpCode,
-                    keyboardType = KeyboardType.Number,
-                    onGo = { if (canSubmit && !saving) submit() },
-                )
-                SecondaryButton(
-                    onClick = {
-                        saving = true
-                        coroutines.launch {
-                            emailCode()
-                            saving = false
-                        }
-                    },
-                    enabled = !saving,
-                    modifier = Modifier.padding(top = 8.dp),
-                    compact = true,
-                ) { Text(t("auth.codeResend")) }
-            }
         },
     )
+}
+
+/**
+ * Changes the password or the address. When the server wants proof first, the app asks for it
+ * (`ProofDesk`) and the same change goes out once more.
+ */
+private suspend fun changeSignIn(
+    scope: SettingsScope,
+    locale: String,
+    change: suspend (accessToken: String) -> Unit,
+) {
+    try {
+        change(freshAccessToken(scope, locale))
+        return
+    } catch (cause: ApiException) {
+        val wantsProof = cause.code == REAUTHENTICATION_NEEDED || HandoverConfirmation.kindOf(cause.code) != null
+        if (!wantsProof) throw cause
+    }
+    scope.repo.proveBeforeChange(scope.companyId)
+    change(freshAccessToken(scope, locale))
 }
 
 private suspend fun freshAccessToken(scope: SettingsScope, locale: String): String =

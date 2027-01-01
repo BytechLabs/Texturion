@@ -20,6 +20,8 @@ final class ThreadMoneyState {
     var quoteToWithdraw: Quote?
     var quoteToUndo: Quote?
     var quoteToDecline: Quote?
+    /// They said yes to one of its prices, and somebody has to say which (D282).
+    var quoteToAccept: Quote?
     var quoteToDelete: Quote?
 
     func retry() {
@@ -38,6 +40,8 @@ struct ThreadMoney {
     var lines: [MoneyLine] = []
     /// What somebody can start, from the list's own "+".
     var actions: [LineAction] = []
+    /// Leaves the quote being written, while one is.
+    var closeForm: (@MainActor () -> Void)?
     /// Couldn't be read, and there is nothing older to show.
     var failed = false
 }
@@ -70,7 +74,7 @@ extension ThreadMoney {
             quoteLine(
                 quote,
                 canAct: canAct,
-                canUndo: canUndoAcceptance(quote, now: Date()),
+                canUndo: canUndoAcceptance(quote),
                 isSending: state.quotes?.sendingId == quote.id,
                 canCharge: canCharge,
                 asksForPayment: isAccountRead,
@@ -80,7 +84,10 @@ extension ThreadMoney {
             }
         }
         lines = (owed + quoted).byRank
-        if state.form.isOpen { lines = lines.map(\.withoutButton) }
+        if state.form.isOpen {
+            lines = lines.map(\.withoutButton)
+            closeForm = { if state.quotes?.busy != true { state.form.dismiss() } }
+        }
 
         guard canAct else { return }
         if state.quotes != nil {
@@ -113,15 +120,49 @@ private extension ThreadMoneyState {
         case .sendAgain(let messageId):
             Task { if await quotes?.sendAgain(quote.id, messageId: messageId, locale: locale) == true { onSent() } }
         case .remind: Task { if await quotes?.remind(quote.id, locale: locale) == true { onSent() } }
+        case .stopReminders: Task { await stopReminders(quote, locale: locale) }
         case .askForPayment:
             prefill = PaymentPrefill(amountCents: quote.amount_cents, description: quote.description)
             isAsking = true
         case .revise: form.revise(quote)
         case .edit: form.edit(quote)
+        case .saidYes:
+            if quote.options == nil {
+                Task { await recordYes(quote, locale: locale) }
+            } else {
+                quoteToAccept = quote
+            }
         case .withdraw: quoteToWithdraw = quote
         case .decline: quoteToDecline = quote
         case .undo: quoteToUndo = quote
         case .delete: quoteToDelete = quote
         }
+    }
+
+    func stopReminders(_ quote: Quote, locale: String?) async {
+        guard await quotes?.setReminders(quote, on: false, locale: locale) == true else { return }
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(locale, "quotes.remindersStopped"),
+            locale: locale,
+            undo: { Task { _ = await self.quotes?.setReminders(quote, on: true, locale: locale) } }
+        )
+    }
+}
+
+extension ThreadMoneyState {
+    /// Heard on the phone. The line then offers to book the work, so a slip is only undone.
+    @discardableResult
+    func recordYes(_ quote: Quote, option: Int? = nil, locale: String?) async -> Bool {
+        guard await quotes?.decide(quote, action: "accept", option: option, locale: locale) == true else {
+            return false
+        }
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(locale, "quotes.markAccepted"),
+            locale: locale,
+            undo: { Task { await self.quotes?.decide(quote, action: "undo-acceptance", locale: locale) } }
+        )
+        return true
     }
 }

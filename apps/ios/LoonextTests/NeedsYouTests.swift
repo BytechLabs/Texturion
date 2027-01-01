@@ -55,7 +55,7 @@ final class NeedsYouTests: XCTestCase {
 @MainActor
 final class NeedRowsTests: XCTestCase {
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
-    private let now = NeedRowsTests.at(23, 10)
+    private let clock = TaskClock(now: NeedRowsTests.at(23, 10), in: .current)
 
     private static func at(_ day: Int, _ hour: Int = 14) -> Date {
         Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
@@ -70,7 +70,7 @@ final class NeedRowsTests: XCTestCase {
     /// `fields` is JSON, such as `"overdue":true`.
     private func isForToday(_ fields: String) throws -> Bool {
         let task: ForYouTask = try decode(#"{"task_id":"t1","title":"Paint the hallway"\#(fields)}"#)
-        return task.isForToday(now)
+        return task.isForToday(clock)
     }
 
     func testATaskIsForTodayWhenItIsLateTodayOrNeedsSortingOut() throws {
@@ -90,15 +90,34 @@ final class NeedRowsTests: XCTestCase {
     }
 
     func testTheDayReadsFailedTextTodaysVisitTheNewCustomerThenTheRest() throws {
-        let day = try ForYouFixture(now: now).forYou()
-        XCTAssertEqual(day.needsYou(now: now).map(\.id), ["c1", "t2", "c4", "t1", "c2", "c5", "c3"])
+        let day = try ForYouFixture(now: clock.now).forYou()
+        XCTAssertEqual(day.needsYou(clock).map(\.id), ["c1", "t2", "c4", "t1", "c2", "c5", "c3"])
         XCTAssertEqual(day.waitingNotSent, 0)
     }
 
+    func testACustomerNobodyToldAboutAChangeStandsWithTheTextsThatDidNotGo() throws {
+        let day: ForYou = try decode(#"""
+        {"text_alerts":[{"conversation_id":"c1","kind":"text_failed",
+          "contact":{"id":"p1","name":"Jake Thompson","phone_e164":"+14155560144"}}],
+         "not_told":[
+          {"id":"s1","conversation_id":"c1","body":"Moved.","recipient":"Jake Thompson","phone_e164":"+14155560144"},
+          {"id":"s2","conversation_id":"c2","body":"Moved.","recipient":null,"phone_e164":"+14155560111","opted_out":true}],
+         "waiting_on_you":[{"conversation_id":"c3","status":"open","last_message_at":"\#(time(22))"}]}
+        """#)
+        // One row for each conversation, and the text that failed says more.
+        let rows = day.needsYou(clock)
+        XCTAssertEqual(rows.map(\.id), ["c1", "c2", "c3"])
+        guard case .textAlert(let alert) = rows[1] else { return XCTFail("\(rows[1])") }
+        XCTAssertEqual(alert.kind, "not_told_opted_out")
+        XCTAssertEqual(alert.contact.phone_e164, "+14155560111")
+    }
+
     func testAMissedCallInTheListIsLeftOutOfTheRecentCalls() throws {
-        let day = try ForYouFixture(now: now).content()
-        XCTAssertEqual(day.recentCalls.map(\.id), ["k1", "k2", "k3", "k4"])
+        let day = try ForYouFixture(now: clock.now).content()
+        XCTAssertEqual(day.recentCalls.map(\.id), ["k1", "k2", "k3", "k3b", "k4"])
         XCTAssertEqual(day.callsToShow.map(\.id), ["k1", "k3", "k4"])
+        // Two calls nobody picked up, one after the other, are one row.
+        XCTAssertEqual(day.callsToShow.map(\.times), [1, 2, 1])
     }
 
     func testCustomersTheServerCountedButDidNotSendAreStillCounted() throws {

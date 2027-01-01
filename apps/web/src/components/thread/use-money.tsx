@@ -9,7 +9,8 @@ import { roleHasCapability } from "@loonext/shared";
 
 import { AskForPayment } from "@/components/thread/ask-for-payment";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
-import type { LeadTone, Pressing } from "@/components/thread/lead-tone";
+import type { Pressing } from "@/components/thread/lead-tone";
+import { NextStep } from "@/components/thread/next-step";
 import { usePaymentLines } from "@/components/thread/payment-lines";
 import { useQuoteLines } from "@/components/thread/quote-lines";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useActionsAfterClose } from "@/components/ui/record-menu";
@@ -57,7 +59,12 @@ export interface MoneyLine {
   /** The task they said yes to, while nobody has booked it. */
   toBook?: string;
   title: string;
+  /** Where it stands, on a line of its own so it never reads as part of the work. */
+  state?: string;
+  /** The work. */
   detail: string;
+  /** What a customer who can still pick is choosing between, above the menu. */
+  prices?: { name: string; amount: string }[];
   main?: NextAction;
   /** Everything else, in the menu. */
   more: LineAction[];
@@ -76,6 +83,8 @@ export interface Money {
   actions: MoneyAction[];
   /** What a line or an action opened: a form, or a question. */
   panel: ReactNode;
+  /** Leaves the form that is open, if one is. */
+  handleClose: (() => void) | null;
   /** What a line opened over the conversation. */
   dialog: ReactNode;
   failed: boolean;
@@ -124,9 +133,9 @@ export function useMoney({
       start("payment");
     },
   });
-  const writing = quotes.writing || form === "payment";
+  const onClose = quotes.onClose ?? (form === "payment" ? () => setForm(null) : null);
   const lines = [...payments, ...quotes.lines]
-    .map((line) => (writing ? withoutButton(line) : line))
+    .map((line) => (onClose ? withoutButton(line) : line))
     .toSorted((a, b) => a.rank - b.rank);
   const actions: MoneyAction[] = canSend
     ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, onSelect: () => start("quote") }]
@@ -156,6 +165,7 @@ export function useMoney({
         />
       </>
     ),
+    handleClose: onClose,
     dialog: quotes.dialog,
     failed: requests.isLoadingError || quoteList.isLoadingError,
     retry: () => {
@@ -200,17 +210,19 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
   // Work they said yes to is green until it is booked, what is late is amber and what never
   // arrived is red, also where the conversation leads with something else.
   const tone = lead?.tone ?? (line.toBook ? "good" : (line.tone === "late" || line.tone === "failed" ? line.tone : undefined));
-  const { title, detail } = lead && !lead.quiet ? lead : line;
+  const { title, detail, state }: Pick<MoneyLine, "title" | "detail" | "state"> = lead && !lead.quiet ? lead : line;
+  const quiet = tone ? "opacity-80" : "text-app-muted";
   const Icon = line.icon;
   // Beside a row of amounts a button gets pressed for the wrong amount, so an amount keeps
   // it in the menu unless the conversation leads with it.
   const showsStep = lead?.action !== undefined || line.toBook !== undefined;
   const more = showsStep ? line.more : [...(line.main?.actions ?? []), ...line.more];
   const menu = useActionsAfterClose(more);
+  const opens = more.length > 0 || line.prices !== undefined;
   const look = cn(
     "flex min-w-0 flex-1 basis-52 items-center gap-2.5 px-4 py-2 text-left",
-    more.length > 0 && !tone && "transition-colors hover:bg-app-hover",
-    more.length > 0 && "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    opens && !tone && "transition-colors hover:bg-app-hover",
+    opens && "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
   );
   const step = showsStep && line.main;
   const words = (
@@ -229,20 +241,28 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
         {/* The arrow takes no room of its own, so it never drops to a line by itself. */}
         <span className="line-clamp-2 break-words pr-4.5 font-medium tabular-nums">
           {title}
-          {more.length > 0 && <ChevronDown className="-mr-4.5 ml-1 inline size-3.5 align-[-2px] opacity-60" strokeWidth={1.75} aria-hidden />}
+          {opens && <ChevronDown className="-mr-4.5 ml-1 inline size-3.5 align-[-2px] opacity-60" strokeWidth={1.75} aria-hidden />}
         </span>
-        <span className={cn("line-clamp-2 break-words text-[13px]", tone ? "opacity-80" : "text-app-muted")}>{detail}</span>
+        {state && <span className={cn("block text-[13px]", quiet)}>{state}</span>}
+        <span className={cn("break-words text-[13px]", state ? "line-clamp-1" : "line-clamp-2", quiet)}>{detail}</span>
       </span>
     </>
   );
   return (
     <li className={cn("flex flex-wrap items-center text-[14px]", tone && LEAD_TONES[tone])}>
-      {more.length === 0 ? <div className={look}>{words}</div> : (
+      {opens ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className={look}>{words}</button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" onCloseAutoFocus={(event) => { menu.closed(event); }}>
+          <DropdownMenuContent align="start" className="max-w-80" onCloseAutoFocus={(event) => { menu.closed(event); }}>
+            {line.prices?.map(({ name, amount }) => (
+              <DropdownMenuLabel key={name + amount} className="flex justify-between gap-6 font-normal">
+                <span className="min-w-0 break-words">{name}</span>
+                <span className="font-medium tabular-nums">{amount}</span>
+              </DropdownMenuLabel>
+            ))}
+            {line.prices && more.length > 0 && <DropdownMenuSeparator />}
             {menu.actions.map((action) => (
               <DropdownMenuItem
                 key={action.id}
@@ -254,48 +274,12 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-      )}
+      ) : <div className={look}>{words}</div>}
       {step && (
         <span className="ml-auto py-2 pr-4">
           <NextStep {...step} tone={tone} />
         </span>
       )}
     </li>
-  );
-}
-
-export function NextStep({ label, busy = false, heading, actions, tone }: NextAction & { tone?: LeadTone }) {
-  // Filled where it answers what the conversation leads with, and plain anywhere else.
-  const look = {
-    variant: tone && tone !== "plain" ? "default" as const : "outline" as const,
-    className: cn(
-      tone === "today" && "bg-app-today-ink text-app-today hover:bg-app-today-ink/90",
-      tone === "failed" && "bg-app-failed-ink text-app-failed hover:bg-app-failed-ink/90",
-    ),
-  };
-  if (actions.length === 1) {
-    return (
-      <Button type="button" {...look} size="sm" disabled={busy} onClick={() => actions[0].onSelect()}>
-        {label}
-      </Button>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" {...look} size="sm" disabled={busy}>
-          {label}
-          <ChevronDown strokeWidth={1.75} aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-w-64">
-        {heading && <DropdownMenuLabel>{heading}</DropdownMenuLabel>}
-        {actions.map((action) => (
-          <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>
-            {action.short ?? action.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

@@ -335,7 +335,9 @@ describe("PATCH /v1/webhooks/:id", () => {
         body: edit,
       });
       expect(res.status).toBe(200);
-      expect(sb.find("GET", "/rest/v1/companies")).toHaveLength(0);
+      // Only whether changes are stopped is asked, not whom to tell.
+      const asked = sb.find("GET", "/rest/v1/companies").map(({ url }) => url.searchParams.get("select"));
+      expect(asked.filter((columns) => !columns?.startsWith("changes_stopped_until"))).toEqual([]);
     },
   );
 

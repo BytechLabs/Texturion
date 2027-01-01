@@ -15,7 +15,7 @@ declare
   v_saved jsonb := public.api_planner_save(p_company, p_owner, p_blocks, '[]', p_reminders);
 begin
   if v_saved ->> 'outcome' is distinct from 'ok' then raise exception 'Could not save the booking: %', v_saved; end if;
-  return v_saved -> 'correction';
+  return public.texts_just_offered(p_company, p_owner) -> 0;
 end;
 $$;
 
@@ -34,7 +34,7 @@ end;
 $$;
 
 create function pg_temp.news(p_task uuid) returns text language sql as $$
-  select body from public.scheduled_messages where task_id = p_task and origin = 'correction' and status = 'pending'
+  select body from public.scheduled_messages where task_id = p_task and origin = 'correction' and status = 'held'
 $$;
 
 do $$
@@ -96,7 +96,29 @@ begin
   if pg_temp.news(task) is not null then raise exception 'A customer who was told nothing was sent news'; end if;
   if (select confirmed_at from public.tasks where id = task) is not null
   then raise exception 'A confirmation followed the visit to another time'; end if;
+
+  -- Put straight back it is the visit that was confirmed, also after one more move.
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '3 hours'));
   perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday));
+  if (select t.confirmed_by from public.tasks t where t.id = task and t.confirmed_at is not null) is distinct from 'crew'
+  then raise exception 'Undo of a moved visit lost its confirmation'; end if;
+
+  -- Later on, or once a text went out, the customer has to be asked again.
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '2 hours'));
+  update public.tasks t set moved_confirmation = jsonb_set(t.moved_confirmation, '{moved_at}', to_jsonb(now() - interval '11 minutes'))
+   where t.id = task;
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday));
+  if (select confirmed_at from public.tasks where id = task) is not null
+  then raise exception 'An old confirmation came back with the visit'; end if;
+  perform public.api_set_task_confirmation(company, task, owner_id, true);
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '2 hours'));
+  update public.tasks t set moved_confirmation = jsonb_set(t.moved_confirmation, '{moved_at}', to_jsonb(now() - interval '1 minute'))
+   where t.id = task;
+  perform pg_temp.told(task);
+  perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday));
+  if (select confirmed_at from public.tasks where id = task) is not null
+  then raise exception 'A confirmation came back after the customer was texted'; end if;
+  delete from public.scheduled_messages where task_id = task;
 
   -- A reminder is planned from the visit, and the task says so.
   outcome := public.api_sync_task_reminders(company, task, owner_id, jsonb_build_array(jsonb_build_object(
@@ -128,19 +150,25 @@ begin
   -- The news goes out when its turn comes, whatever the reminder settings say.
   perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '1 hour'));
   select id into news_id from public.scheduled_messages
-    where task_id = task and origin = 'correction' and status = 'pending';
+    where task_id = task and origin = 'correction' and status = 'held';
+  outcome := public.api_fire_scheduled_message(news_id, 1);
+  if outcome ->> 'outcome' is distinct from 'gone' then raise exception 'The news went out by itself: %', outcome; end if;
+  perform public.api_send_offered_texts(company, owner_id, jsonb_build_array(jsonb_build_object('id', news_id, 'send_at', now())));
   outcome := public.api_fire_scheduled_message(news_id, 1);
   if outcome ->> 'outcome' is distinct from 'fired' then raise exception 'The news did not go out: %', outcome; end if;
+  -- It went after the reminder, which one transaction's clock can't tell.
+  update public.scheduled_messages set updated_at = now() + interval '1 minute' where id = news_id;
 
-  -- With every day taken off, the customer hears it is canceled and not the due date.
+  -- With every day taken off, the customer hears which visit is canceled, and not the due date.
   perform pg_temp.save(company, owner_id, pg_temp.booking(second_day, task, owner_id, monday, true)
     || pg_temp.booking(later_day, task, owner_id, monday, true) || pg_temp.booking(first_day, task, sam, monday, true));
   if (select visit_at from public.tasks where id = task) is not null
   then raise exception 'A task with no bookings still has a visit'; end if;
-  if pg_temp.news(task) is distinct from 'Your appointment was canceled.'
+  if pg_temp.news(task) is distinct from
+    'Your appointment on ' || to_char(monday at time zone 'America/Toronto', 'FMDay, FMMonth FMDD') || ' at 10:00 AM was canceled.'
   then raise exception 'The canceled visit was described as: %', pg_temp.news(task); end if;
   update public.scheduled_messages set status = 'canceled', canceled_at = now()
-   where task_id = task and origin = 'correction' and status = 'pending';
+   where task_id = task and origin = 'correction' and status = 'held';
 
   -- A return visit starts once the first one is over, without a word to the customer.
   perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, now() - interval '20 hours')

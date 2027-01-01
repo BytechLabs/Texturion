@@ -477,7 +477,7 @@ private struct DeliveryLine: View {
                 key: "thread.sendAgain", act: message.isResentByServer ? actions.onRetry : sendAgain
             )
         }
-        return message.retryable ? FollowUp(key: "thread.retry", act: actions.onRetry) : nil
+        return message.retryable ? FollowUp(key: "thread.sendAgain", act: actions.onRetry) : nil
     }
 
     var body: some View {

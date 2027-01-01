@@ -43,6 +43,7 @@ struct RootView: View {
 
             case .signedOut:
                 AuthFlow(authManager: graph.authManager)
+                    .onAppear { AskToText.shared.close() }
 
             // #496/#314: the two-factor wall. The whole screen rather than an
             // overlay on the shell — there is no shell yet, because every
@@ -78,9 +79,9 @@ struct RootView: View {
                     justPaid: unpaidCompanyId == companyId
                 )
                 .id(companyId) // workspace switch = fresh shell state
-                .modifier(ProofPromptHost(graph: graph))
             }
         }
+        .modifier(ProofPromptHost(graph: graph))
         // #218: the adaptive Paper & Olive canvas sits behind EVERY gate state,
         // so the loading spinner and the error retry (which draw no surface of
         // their own) are legible in both themes instead of falling back to the

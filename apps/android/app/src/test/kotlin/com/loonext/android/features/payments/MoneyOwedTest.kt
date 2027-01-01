@@ -144,7 +144,7 @@ class MoneyOwedTest {
         host(dark, locale, fontScale) { actions ->
             val scope = rememberCoroutineScope()
             val changer = remember {
-                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", scope, locale, actions.notice, actions.undoable, {})
+                PaymentChanger(PaymentsRepository(server.graph.api), "co_1", scope, locale, actions.notice, actions.undoable, {}, null)
             }
             MoneyOwedPanel(owed, changer, onOpenConversation = {})
         }
@@ -216,7 +216,7 @@ class MoneyOwedTest {
     fun `the list adds it up and reminds from the row`() {
         panel()
         assertTrue(shows("$900"))
-        assertTrue(shows("Reminded"))
+        assertTrue(shows("Overdue, reminded"))
         press("Maria Alvarez")
         press("Send a reminder")
         waitUntil { server.sent.isNotEmpty() }

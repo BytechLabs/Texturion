@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ForYou, ForYouTask } from "@/lib/api/types";
 import { isForToday, needsYou, needsYouCount, waitingNotSent } from "./needs-you";
 
-const NOW = new Date(2026, 10, 12, 9);
+const NOW = { now: new Date(2026, 10, 12, 9) };
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour).toISOString();
 
 const task = (over: Partial<ForYouTask> = {}): ForYouTask => ({
@@ -49,6 +49,17 @@ describe("how many things need this member", () => {
       totals: { waiting_on_you: 60, my_tasks: 9, triage_conversations: 3, triage_tasks: 5, distinct_work: 77 },
     });
     expect(needsYouCount(data, NOW)).toBe(64);
+  });
+
+  it("says who can't be texted about a change, because they replied STOP", () => {
+    const told = { task_id: "t1", body: "Moved.", recipient: null, sends_at: null, visit: null };
+    const data = queue({
+      not_told: [
+        { ...told, id: "s1", conversation_id: "c1", phone_e164: "+14155550142" },
+        { ...told, id: "s2", conversation_id: "c2", phone_e164: "+14155550143", opted_out: true },
+      ],
+    });
+    expect(needsYou(data, NOW).map((need) => need.kind === "text_alert" && need.item.kind)).toEqual(["not_told", "not_told_opted_out"]);
   });
 
   it("is the rows with a server that sends no totals, each thing once", () => {

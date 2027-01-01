@@ -23,6 +23,7 @@
  * the write and this running, and the alert carries a contact's name or a task
  * title. A member who lost access in that window is simply not told.
  */
+import { firstOf } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -341,7 +342,7 @@ export function assignmentAlert(
   if (input.kind === "task") {
     // The member-typed title is somebody else's words: truncated, never
     // translated. Only the stand-in for an empty one is ours.
-    const title = (input.title ?? "").trim().slice(0, TITLE_LENGTH);
+    const title = firstOf((input.title ?? "").trim(), TITLE_LENGTH);
     return {
       // #414's ordering: the first line says WHAT this is before it says who
       // it is about, because a phone on a bedside table shows one line and

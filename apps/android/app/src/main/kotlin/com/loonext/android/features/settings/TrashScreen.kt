@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
@@ -53,6 +54,8 @@ import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceNow
+import com.loonext.android.features.tasks.askToText
 import com.loonext.android.features.thread.memberNames
 import com.loonext.android.features.thread.NoteYellow
 import com.loonext.android.ui.common.AppSnackbarHost
@@ -245,7 +248,13 @@ fun TrashScreen(
             loadPhoto = { repo.photoUrl(companyId, item.id).url },
             busy = busy == trashKey(item),
             error = error,
-            onRestore = { act(item) { repo.restore(companyId, item).notice(locale, "trash.restored") } },
+            onRestore = {
+                act(item) {
+                    val restored = repo.restore(companyId, item)
+                    graph.askToText(companyId, locale, listOf(item.id), restored.offers)
+                    restored.notice(locale, "trash.restored")
+                }
+            },
             onPurge = { open(TrashPanel.Purge, item) },
             onDismiss = { opened = null },
         )
@@ -277,6 +286,7 @@ private fun kindIcon(item: TrashItem): ImageVector = when (item.kind) {
     TrashKind.VOICEMAIL -> Icons.Outlined.Voicemail
     TrashKind.CONTACT -> Icons.Outlined.Person
     TrashKind.FILE -> if (trashIsPhoto(item)) Icons.Outlined.Image else Icons.Outlined.InsertDriveFile
+    TrashKind.TASK -> Icons.Outlined.Checklist
     else -> Icons.Outlined.Delete
 }
 
@@ -378,7 +388,7 @@ private fun TrashSheet(
     val words = trashWords(item)
     val detail = trashDetailLabel(item, say)
     val linked = item.message?.linked_tasks ?: item.call?.linked_tasks.orEmpty()
-    val deleted = timedText(label = { TimestampFormat.label(it, TimestampFormat.Style.LONG, locale) }) { time ->
+    val deleted = timedText(label = { TimestampFormat.label(it, TimestampFormat.Style.CLOCK, locale) }) { time ->
         trashDeletedLine(item, meUserId, names, time(item.deleted_at), say)
     }
 
@@ -412,6 +422,9 @@ private fun TrashSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp),
             )
+        }
+        listOfNotNull(trashTimeLine(item, workspaceNow(), locale), trashLaterLine(item, say)).forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         }
         Text(
             deleted.visible,

@@ -34,7 +34,8 @@ data class Task(
     val due_time_set: Boolean? = null,
     val scheduled_at: String? = null,
     val published_work: List<PublishedWork> = emptyList(),
-    val correction: BookingCorrection? = null,
+    /** Only in the answer to a change: the texts it would send. */
+    val offers: List<TextOffer> = emptyList(),
     val calendar_hold: Boolean = false,
     val created_by_user_id: String,
     val created_at: String,
@@ -49,6 +50,9 @@ data class Task(
      * done/status rather than trusting these defaults.
      */
     val done: Boolean = false,
+    /** When it was finished, and by whom. */
+    val done_at: String? = null,
+    val done_by_user_id: String? = null,
     val status: String = "open",
     /**
      * #237: whether this job texts its customer before it happens, and whether
@@ -135,8 +139,34 @@ data class ChecklistChange(
 @Serializable
 data class PublishedWork(val id: String, val starts_at: String, val ends_at: String, val assignee_id: String, val visit: Boolean)
 
+/** A text that would tell a customer about a change. It goes once somebody presses Send (D317). */
 @Serializable
-data class BookingCorrection(val id: String, val body: String, val recipient: String? = null)
+data class TextOffer(
+    val id: String,
+    val task_id: String? = null,
+    val conversation_id: String = "",
+    val body: String,
+    /** Their name, or null when nobody typed one. */
+    val recipient: String? = null,
+    val phone_e164: String? = null,
+    /** When it would go. Null means at once; it never goes at night, where they are. */
+    val sends_at: String? = null,
+    /** The time it says. Null when it is about something else. */
+    val visit: OfferedVisit? = null,
+    /** They replied STOP, so Loonext can neither text nor call them about it. */
+    val opted_out: Boolean = false,
+)
+
+/** On the clock the text says it in. With neither, the visit is off. */
+@Serializable
+data class OfferedVisit(val at: String? = null, val on: String? = null, val timezone: String? = null)
+
+/** POST /v1/scheduled-messages/send answer: the texts that go. */
+@Serializable
+data class SentOffers(val sent: List<SentOffer> = emptyList())
+
+@Serializable
+data class SentOffer(val id: String)
 
 /** #693: a workspace tag as it appears on a task. */
 @Serializable
@@ -326,6 +356,46 @@ data class TaskReminderState(
     val next_send_at: String? = null,
 )
 
+/** One visit to the customer, however many are going. */
+@Serializable
+data class TaskVisit(
+    /** One of its bookings. Null for a visit known only by its time. */
+    val id: String? = null,
+    val starts_at: String,
+    /** Empty when nobody is going yet. */
+    val assignee_ids: List<String> = emptyList(),
+)
+
+@Serializable
+data class NextTask(
+    val id: String,
+    val due_on: String? = null,
+    val due_at: String? = null,
+    val scheduled_at: String? = null,
+)
+
+@Serializable
+data class LastTask(val id: String, val done_at: String)
+
+/** One answer to "how far off are you", and the text it sends the customer. */
+@Serializable
+data class OnMyWayChoice(val minutes: Int, val text: String)
+
+/** Whoever told the customer they are driving there, and when they said they'd arrive. */
+@Serializable
+data class ComingNow(val by: String, val there_at: String)
+
+/** The visit of today, as the customer knows it (D296). */
+@Serializable
+data class TaskOnMyWay(
+    val coming: ComingNow? = null,
+    /** Somebody told them so just now, and it never arrived. */
+    val failed: Boolean = false,
+    /** What this member can tell them now. */
+    val choices: List<OnMyWayChoice> = emptyList(),
+    val conversation_id: String,
+)
+
 /** GET /v1/tasks/:id. viewer_level 'none' withholds conversation content. */
 @Serializable
 data class TaskDetail(
@@ -351,6 +421,14 @@ data class TaskDetail(
     val due_on: String? = null,
     val due_time_set: Boolean? = null,
     val scheduled_at: String? = null,
+    /** The visits still ahead, soonest first. Withheld at 'none'. */
+    val visits: List<TaskVisit> = emptyList(),
+    /** Finished, and it comes back: the next one nobody has done. */
+    val next_task: NextTask? = null,
+    /** Open, and done before: the last time it was. */
+    val last_task: LastTask? = null,
+    /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */
+    val on_my_way: TaskOnMyWay? = null,
     val calendar_hold: Boolean = false,
     val created_by_user_id: String,
     val created_at: String,
@@ -365,6 +443,9 @@ data class TaskDetail(
      * done/status rather than trusting these defaults.
      */
     val done: Boolean = false,
+    /** When it was finished, and by whom. */
+    val done_at: String? = null,
+    val done_by_user_id: String? = null,
     val status: String = "open",
     /**
      * #237: whether this job texts its customer before it happens, and whether

@@ -1,5 +1,5 @@
 import type { StoredPlan } from "./dispatch";
-import { hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock } from "./planner";
+import { hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
 import type { BookingToSave, PlannerWarning } from "./planner";
 
 type Block = StoredPlan["blocks"][number];
@@ -21,6 +21,8 @@ export interface DayMove {
   remove: string[];
   /** Tasks whose customer is told about the change. */
   texts: string[];
+  /** Days with no room for any of them, so nobody chooses one. */
+  full: string[];
 }
 
 const QUARTER_HOUR = 15 * 60_000;
@@ -91,10 +93,11 @@ export function dayMove(plan: StoredPlan, ask: {
     };
   };
   const staying = [...busy];
+  const isAsked = (day: StoredPlan["days"][number]) => day.date === (ask.to ?? (giveTo && from));
   /** Not on a day off, unless that day was asked for, and not twice on the same task in one day. */
-  const canGo = (day: StoredPlan["days"][number], crew: Block[]) => {
+  const canGo = (day: StoredPlan["days"][number], crew: Block[], asked: boolean) => {
     const people = going(crew);
-    return (day.date === to || !isOff(day, people)) && (day.date === from || !staying.some((block) =>
+    return (asked || !isOff(day, people)) && (day.date === from || !staying.some((block) =>
       block.task_id === crew[0].task_id && block.date === day.date && people.includes(block.assignee_id ?? "")));
   };
   const lengthOf = ([{ starts_at, ends_at }]: Block[]) => ms(ends_at) - ms(starts_at);
@@ -102,11 +105,11 @@ export function dayMove(plan: StoredPlan, ask: {
     ? ms(starts_at)
     : instantAt(date, wallClock(ms(starts_at), plan.timezone).time, plan.timezone) ?? ms(starts_at);
 
-  const atSameTime = (day: StoredPlan["days"][number], crew: Block[]): number | null => {
+  const atSameTime = (day: StoredPlan["days"][number], crew: Block[], asked = isAsked(day)): number | null => {
     const people = going(crew);
     const start = sameTime(day.date, crew);
     const end = start + lengthOf(crew);
-    if (!canGo(day, crew) || (day.date !== from && start < now) || isTaken(people, start, end)) return null;
+    if (!canGo(day, crew, asked) || (day.date !== from && start < now) || isTaken(people, start, end)) return null;
     const { opens, closes } = workday(day, people);
     const source = plan.days.find(({ date }) => date === from);
     const before = source && workday(source, crew.flatMap(({ assignee_id }) => assignee_id ?? []));
@@ -114,8 +117,8 @@ export function dayMove(plan: StoredPlan, ask: {
     const wasOutside = !before || before.opens > ms(crew[0].starts_at) || before.closes < ms(crew[0].ends_at);
     return people.length === 0 || wasOutside || (start >= opens && end <= closes) ? start : null;
   };
-  const inNextGap = (day: StoredPlan["days"][number], crew: Block[]): number | null => {
-    if (!canGo(day, crew)) return null;
+  const inNextGap = (day: StoredPlan["days"][number], crew: Block[], asked = isAsked(day)): number | null => {
+    if (!canGo(day, crew, asked)) return null;
     const people = going(crew);
     const { opens, closes } = workday(day, people);
     const first = Math.max(opens, Math.ceil(now / QUARTER_HOUR) * QUARTER_HOUR);
@@ -123,6 +126,10 @@ export function dayMove(plan: StoredPlan, ask: {
     return [first, ...ends.toSorted((a, b) => a - b)].find((start) =>
       start + lengthOf(crew) <= closes && !isTaken(people, start, start + lengthOf(crew))) ?? null;
   };
+
+  // Before anything is placed, and as if each day was asked for.
+  const full = plan.days.filter((day) => day.date >= today && moving.length > 0
+    && moving.every((crew) => (atSameTime(day, crew, true) ?? inNextGap(day, crew, true)) === null)).map(({ date }) => date);
 
   const placed = new Map<Block[], Pick<Block, "starts_at" | "ends_at">>();
   const place = (crew: Block[], start: number) => {
@@ -162,27 +169,30 @@ export function dayMove(plan: StoredPlan, ask: {
       .toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)),
   }, now);
   const booked = new Map(week.bookings.map((booking) => [booking.id, booking]));
-  const textable = new Map(week.tasks.flatMap(({ id, customer_text }) => customer_text?.on ? [[id, customer_text.from]] : []));
+  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text]));
   const texts = new Set<string>();
   const save = plan.blocks.flatMap((block) => {
     const booking = booked.get(block.id);
     const after = moved.get(block.id);
     if (!booking || !after) return [];
     const isLater = ms(after.starts_at) !== ms(block.starts_at);
-    if (isLater && `${booking.date}T${booking.start}` > (textable.get(block.task_id) ?? "9999")) texts.add(block.task_id);
+    const text = textable.get(block.task_id);
+    if (isLater && text && hearsAbout(text, `${booking.date}T${booking.start}`, wallTime(wallClock(ms(block.starts_at), plan.timezone)))) {
+      texts.add(block.task_id);
+    }
     const { warning: _, ...rest } = booking;
     return isLater || after.assignee_id !== block.assignee_id ? [rest] : [];
   });
-  return {
-    to, save, remove, texts: [...texts],
-    visits: [...placed.keys()].map((crew) => {
-      const kept = crew.flatMap(({ id }) => booked.get(id) ?? []);
-      const [{ task_id, date, start, end }] = kept;
-      return {
-        task_id, title: tasks.get(task_id)?.title ?? "", date, start, end,
-        assignee_ids: kept.flatMap(({ assignee_id }) => assignee_id ?? []),
-        warning: kept.find(({ warning }) => warning)?.warning ?? null,
-      };
-    }).toSorted((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)),
-  };
+  const landed = [...placed.keys()].map((crew) => {
+    const kept = crew.flatMap(({ id }) => booked.get(id) ?? []);
+    const [{ task_id, date, start, end }] = kept;
+    return {
+      task_id, title: tasks.get(task_id)?.title ?? "", date, start, end,
+      assignee_ids: kept.flatMap(({ assignee_id }) => assignee_id ?? []),
+      warning: kept.find(({ warning }) => warning)?.warning ?? null,
+    };
+  }).toSorted((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  // With no day asked for, it is the first one there was room on.
+  const day = ask.to ?? landed.at(0)?.date ?? to;
+  return { to: day, visits: landed, save, remove, texts: [...texts], full: full.filter((date) => date !== day) };
 }

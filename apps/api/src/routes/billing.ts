@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
+import { requireSignInProof } from "../auth/confirm-action";
 import { hasLiveSubscription, PLAN_IDS, PLAN_LIMITS, planForLicensedPrice, planPrices, PREPAY_MONTHS, prepayYearPrice } from '../billing/plans';
 import type { LocalSubscriptionStatus, PlanId } from '../billing/plans';
 import { PAUSE_PRORATION, pausedLicensedItem, pauseEligibility, pausePriceSnapshot, planLicensedItem } from '../billing/pause';
@@ -857,6 +858,12 @@ billingRoutes.post("/portal", async (c) => {
       "No billing account yet. Complete checkout first.",
       { key: "apiRefusals.billingAccountRequired" },
     );
+  }
+
+  // Somebody whose payment failed goes straight to where they put it right.
+  if (company.subscription_status !== "past_due" && company.subscription_status !== "unpaid") {
+    const unproved = await requireSignInProof(c, "open_payments");
+    if (unproved) return unproved;
   }
 
   const isOwner = c.get("role") === "owner";

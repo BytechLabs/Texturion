@@ -9,12 +9,14 @@ import { ScheduledStrip } from "./scheduled-strip";
 const world = vi.hoisted(() => ({
   update: vi.fn(),
   cancel: vi.fn(),
+  send: vi.fn(),
 }));
 
 vi.mock("@/lib/api/scheduled-messages", async (original) => ({
   ...(await original<typeof Scheduled>()),
   useUpdateScheduledMessage: () => ({ mutateAsync: world.update, isPending: false }),
   useCancelScheduledMessage: () => ({ mutate: world.cancel, isPending: false }),
+  useSendOfferedTexts: () => ({ mutate: world.send, isPending: false }),
 }));
 
 const waiting = (id: string, extra: Partial<Scheduled.ScheduledMessage> = {}) => ({
@@ -68,6 +70,12 @@ it("sends a held one right away, once the late hour there is confirmed", async (
   expect(world.update).toHaveBeenLastCalledWith({ id: "a", send_now: true, quiet_hours_confirmed: true });
 });
 
+it("can't send a text to somebody who opted out, only put it away once they know", () => {
+  show(waiting("a", { status: "held", needs_yes: true, held_reason_key: "domain.scheduledHoldNeedsYesOptedOut", allowed_actions: ["cancel"] }));
+  expect(screen.queryByText("Not sent")).not.toBeNull();
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Mark as told"]);
+});
+
 it("folds a long queue to the next one and any that is stuck", () => {
   show(waiting("a"), waiting("b"), waiting("c", { status: "held" }), waiting("d"));
   expect(screen.queryByText("Text b")).toBeNull();
@@ -81,4 +89,12 @@ it("only shows the text to somebody who may not change it", () => {
   show(waiting("a", { allowed_actions: [] }));
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByText("Text a")).not.toBeNull();
+});
+
+it("sends one nobody has said yes to without calling it a problem", () => {
+  show(waiting("a", { status: "held", needs_yes: true, held_reason: "Nobody has sent this yet.", held_reason_key: "domain.scheduledHoldNeedsYes" }));
+  expect(screen.getByText(/^Nobody has sent this yet\./).parentElement?.className).not.toContain("amber");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(world.send).toHaveBeenCalledWith({ texts: [{ id: "a" }], drop: [] }, expect.anything());
+  expect(world.update).not.toHaveBeenCalled();
 });

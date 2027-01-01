@@ -105,12 +105,14 @@ func attemptHandover(
                 scope: scope, proof: proof, kind: kind, code: code, auth: auth
             )
         }
-        if !alreadyOpen, kind == .email {
+        // Proving a passkey can be followed by the emailed code, which hasn't been sent yet.
+        let isNewDemand = !alreadyOpen || kind != proof.kind
+        if isNewDemand, kind == .email {
             // Best effort. A send that fails must not replace the demand with a
             // network error — the dialog still has a working "send it again".
             try? await scope.repo.requestHandoverCode(scope.companyId, action: proof.action)
         }
-        return .needsCode(kind: kind, refused: code != nil)
+        return .needsCode(kind: kind, refused: code != nil || !isNewDemand)
     }
 }
 
@@ -168,29 +170,33 @@ private func handoverProveThenRetry(
 /// Throws when the code is wrong, when Supabase cannot be reached, or when this account
 /// has no factor to challenge. The caller says the one thing worth saying about any of
 /// them and leaves the sheet up.
+///
+/// `only` is an authenticator that is still being set up, which isn't in anybody's list yet.
 @MainActor
 func handoverReproveFactor(
     graph: AppGraph,
     repo: SettingsRepository,
     code: String,
+    only: String? = nil,
     auth: SettingsAuthClient = SettingsAuthClient()
 ) async throws {
     let token = try await repo.freshAccessToken()
-    // The sentence the two-factor wall already owns. In English on purpose: the callers
-    // discard it and show the sheet's own refusal.
+    // In English on purpose: the callers discard it and show the sheet's own refusal.
     var failure: Error = ApiError(
         code: ApiErrorCode.unauthorized,
-        message: AppStrings.translate(nil, "shell.mfaNoFactorFound"),
+        message: AppStrings.translate(nil, "shell.mfaPasskeyFailed"),
         httpStatus: 401
     )
     // GET /v1/mfa lists VERIFIED factors only. Somebody with several may read the code
     // from any of them.
-    for factor in try await repo.mfa().allFactors {
+    var ids = [only].compactMap(\.self)
+    if ids.isEmpty { ids = try await repo.mfa().allFactors.filter { $0.type == factorAuthenticator }.map(\.id) }
+    for id in ids {
         do {
-            let challengeId = try await auth.challengeFactor(accessToken: token, factorId: factor.id)
+            let challengeId = try await auth.challengeFactor(accessToken: token, factorId: id)
             let session = try await auth.verifyFactor(
                 accessToken: token,
-                factorId: factor.id,
+                factorId: id,
                 challengeId: challengeId,
                 // The field is a number pad, but a code arriving from a paste or off the
                 // notification banner brings its spacing with it.
@@ -217,6 +223,9 @@ func handoverReproveFactor(
 ///
 /// ## What binds it
 ///
+/// Somebody with a passkey is asked for that first. It is proved here, and `onConfirm`
+/// then runs with nil, because there is no code left to check.
+///
 /// *Zen of Clarity* — one field, one sentence, and the sentence differs by mechanism.
 /// "Enter your code" is useless to somebody who does not know which code.
 ///
@@ -232,6 +241,7 @@ func handoverReproveFactor(
 /// keyboard behaviour the rest of Settings already has.
 @MainActor
 struct HandoverProofSheet: View {
+    let graph: AppGraph
     let kind: HandoverConfirmation.Kind
     let pending: Bool
     let rejected: Bool
@@ -239,7 +249,12 @@ struct HandoverProofSheet: View {
     var resent = false
     /// What the right code does is delete, so the button says that.
     var deletes = false
-    let onConfirm: @MainActor (String) -> Void
+    /// Where the code was emailed, when that is known here.
+    var email: String?
+    /// The way on for somebody without what is asked for, and the key of what the way back says.
+    var onNoFactor: (@MainActor (_ back: String) -> Void)?
+    /// Nil once a passkey proved it, because there is no code left to check.
+    let onConfirm: @MainActor (String?) -> Void
     let onResend: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
 
@@ -249,6 +264,12 @@ struct HandoverProofSheet: View {
     @Environment(\.appLocale) private var appLocale
 
     @State private var code = ""
+    /// What they have to prove it with. Nil while we ask.
+    @State private var factors: SecondFactors?
+    @State private var didLoadFail = false
+    @State private var wantsCode = false
+    @State private var isAsking = false
+    @State private var passkeyFailed = false
     @FocusState private var isFieldFocused: Bool
 
     /// #228: the `*Key` constants beside each English convenience getter on
@@ -259,10 +280,97 @@ struct HandoverProofSheet: View {
         AppStrings.translate(appLocale, key)
     }
 
+    private var repo: SettingsRepository {
+        SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
+    }
+
+    private var asksForFactor: Bool { !HandoverConfirmation.codeGoesToOurApi(kind) }
+
     var body: some View {
+        Group {
+            if asksForFactor, factors == nil {
+                waitingSheet
+            } else if asksForFactor, !wantsCode, let passkey = factors?.passkey {
+                passkeySheet(passkey)
+            } else {
+                codeSheet
+            }
+        }
+        .task(id: kind) {
+            factors = nil
+            wantsCode = false
+            passkeyFailed = false
+            await loadFactors()
+        }
+    }
+
+    private func loadFactors() async {
+        didLoadFail = false
+        guard asksForFactor else { return }
+        do {
+            factors = try await repo.secondFactors()
+        } catch is CancellationError {
+            // The next question looks again.
+        } catch {
+            didLoadFail = true
+        }
+    }
+
+    private var waitingSheet: some View {
         ConfirmSheet(
-            title: t(HandoverConfirmation.titleKey),
-            message: HandoverConfirmation.whereToLook(kind, locale: appLocale),
+            title: t("shell.mfaPasskeyTitle"),
+            message: didLoadFail ? t("common.loadFailed") : nil,
+            confirmLabel: t(didLoadFail ? "common.retry" : HandoverConfirmation.submitKey),
+            confirmEnabled: didLoadFail,
+            onConfirm: { Task { await loadFactors() } },
+            onDismiss: onDismiss
+        ) {
+            if !didLoadFail {
+                ProgressView().tint(BrandColor.olive).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func passkeySheet(_ factorId: String) -> some View {
+        ConfirmSheet(
+            title: t("shell.mfaPasskeyTitle"),
+            message: t("shell.mfaPasskeyBody"),
+            confirmLabel: t("shell.mfaUsePasskey"),
+            pending: pending || isAsking,
+            onConfirm: { usePasskey(factorId) },
+            onDismiss: onDismiss
+        ) {
+            InlineError(passkeyFailed || (rejected && !pending) ? t("shell.mfaPasskeyFailed") : nil)
+            if factors?.code != nil {
+                LinkButton(t("shell.mfaUseCode")) { wantsCode = true }
+                    .disabled(pending || isAsking)
+                    .padding(.top, 10)
+            } else if let onNoFactor {
+                LinkButton(t("shell.mfaRecoveryTitle")) { onNoFactor("shell.mfaUsePasskey") }
+                    .disabled(pending || isAsking)
+                    .padding(.top, 10)
+            }
+        }
+    }
+
+    private func usePasskey(_ factorId: String) {
+        isAsking = true
+        passkeyFailed = false
+        Task {
+            do {
+                try await repo.proveWithPasskey(factorId: factorId)
+                onConfirm(nil)
+            } catch {
+                passkeyFailed = true
+            }
+            isAsking = false
+        }
+    }
+
+    private var codeSheet: some View {
+        ConfirmSheet(
+            title: t(HandoverConfirmation.titleKey(kind)),
+            message: HandoverConfirmation.whereToLook(kind, locale: appLocale, email: email),
             confirmLabel: t(deletes ? "common.delete" : HandoverConfirmation.submitKey),
             destructive: deletes,
             pending: pending,
@@ -283,15 +391,28 @@ struct HandoverProofSheet: View {
                     .disabled(pending)
                     .accessibilityLabel(t(HandoverConfirmation.fieldKey))
                     .focused($isFieldFocused)
-                InlineError(rejected ? t(HandoverConfirmation.rejectedKey) : nil)
+                // The box empties after a wrong code. What is typed then is another one.
+                InlineError(rejected && code.isEmpty ? t(HandoverConfirmation.rejectedKey) : nil)
                 // Only on the email path. There is nothing to resend to somebody
                 // whose app is generating the codes, and the button would imply
                 // otherwise.
                 if kind == .email {
-                    Button(t(resent ? HandoverConfirmation.resentKey : HandoverConfirmation.resendKey)) { onResend() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
+                    LinkButton(t(resent ? HandoverConfirmation.resentKey : HandoverConfirmation.resendKey)) { onResend() }
                         .disabled(pending || resent)
+                } else {
+                    if wantsCode {
+                        LinkButton(t("shell.mfaUsePasskey")) {
+                            passkeyFailed = false
+                            wantsCode = false
+                        }
+                        .disabled(pending)
+                    }
+                    if let onNoFactor {
+                        LinkButton(t("shell.mfaNoAuthenticator")) {
+                            onNoFactor(factors?.passkey == nil ? "shell.mfaHaveItAfterAll" : "shell.mfaUsePasskey")
+                        }
+                        .disabled(pending)
+                    }
                 }
             }
             .padding(.top, 10)

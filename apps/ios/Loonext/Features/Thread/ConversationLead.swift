@@ -100,7 +100,7 @@ private func leadId(_ kind: LeadKind, _ facts: LeadFacts) -> String? {
     case .today: return facts.tasks.first { $0.today }?.id
     // They were never asked, whatever else the quote or the payment says.
     case .undelivered:
-        return facts.quotes.first { $0.undelivered }?.id ?? facts.payments.first { $0.undelivered }?.id
+        return facts.payments.first { $0.undelivered }?.id ?? facts.quotes.first { $0.undelivered }?.id
     case .toBook: return facts.quotes.first { $0.to_book }?.id
     case .owed: return facts.payments.first { $0.late }?.id
     case .overdue: return facts.tasks.first { $0.overdue }?.id

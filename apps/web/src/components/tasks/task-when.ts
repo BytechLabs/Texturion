@@ -1,9 +1,10 @@
 import type { Translate } from "@/i18n/translate";
 import type { MessageKey } from "@/i18n/provider";
 import type { Task } from "@/lib/api/types";
-import { getFormatter, zonedWallClock } from "@/lib/format/time";
+import { browserTimezone, getFormatter, zonedWallClock } from "@/lib/format/time";
 
-import { dayFromKey, dayKey, mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
+import { dayFromKey, dayInZone, mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
+import type { TaskClock } from "./task-clock";
 import { isOverdue } from "./task-format";
 
 export type TaskGroup = "overdue" | "today" | "tomorrow" | "thisWeek" | "nextWeek" | "later" | "noDate";
@@ -23,7 +24,7 @@ const HALF_YEAR_MS = 183 * 86_400_000;
 
 const TASK_GROUPS = Object.keys(TASK_GROUP_LABELS) as TaskGroup[];
 
-/** The one day a task is listed under, on the device's clock. */
+/** The one day a task is listed under, on the business's clock. */
 export interface TaskWhen {
   day: string;
   /** The instant, when a time was given. */
@@ -38,28 +39,33 @@ interface DatedTask {
 }
 
 /** While a visit is still to come, it is the task's date. */
-export function hasVisitAhead(task: Pick<DatedTask, "scheduled_at">, now: Date): boolean {
+export function hasVisitAhead(task: Pick<DatedTask, "scheduled_at">, { now, timeZone }: TaskClock): boolean {
   if (!task.scheduled_at) return false;
-  return dayKey(new Date(task.scheduled_at)) >= dayKey(now);
+  return dayInZone(new Date(task.scheduled_at), timeZone) >= dayInZone(now, timeZone);
 }
 
-export function visitWhen(at: string): TaskWhen {
-  return { day: dayKey(new Date(at)), at, booked: true };
+export function visitWhen(at: string, { timeZone }: Pick<TaskClock, "timeZone">): TaskWhen {
+  return { day: dayInZone(new Date(at), timeZone), at, booked: true };
 }
 
 /** A booking still to come wins over the due date, which wins over a visit that has passed. */
-export function taskWhen(task: DatedTask, now: Date): TaskWhen | null {
-  const booking = task.scheduled_at ? visitWhen(task.scheduled_at) : null;
-  if (hasVisitAhead(task, now)) return booking;
+export function taskWhen(task: DatedTask, clock: TaskClock): TaskWhen | null {
+  const booking = task.scheduled_at ? visitWhen(task.scheduled_at, clock) : null;
+  if (hasVisitAhead(task, clock)) return booking;
   if (task.due_on) return { day: task.due_on, at: null, booked: false };
-  if (task.due_at) return { day: dayKey(new Date(task.due_at)), at: task.due_at, booked: false };
+  if (task.due_at) return { day: dayInZone(new Date(task.due_at), clock.timeZone), at: task.due_at, booked: false };
   return booking;
 }
 
-export function taskGroup(task: Task, when: TaskWhen | null, now: Date): TaskGroup {
+/** When a finished task was finished. A row says the day, its own page the time too. */
+export function doneWhen({ done, done_at }: Pick<Task, "done" | "done_at">, { timeZone }: TaskClock): TaskWhen | null {
+  return done && done_at ? { day: dayInZone(new Date(done_at), timeZone), at: done_at, booked: false } : null;
+}
+
+export function taskGroup(task: Task, when: TaskWhen | null, clock: TaskClock): TaskGroup {
   if (!when) return "noDate";
-  const today = dayKey(now);
-  if (when.day < today || (!when.booked && isOverdue(task, now))) return "overdue";
+  const today = dayInZone(clock.now, clock.timeZone);
+  if (when.day < today || (!when.booked && isOverdue(task, clock))) return "overdue";
   if (when.day === today) return "today";
   if (when.day === shiftDay(today, 1)) return "tomorrow";
   const nextMonday = shiftDay(mondayOf(today), WEEK_DAYS);
@@ -73,11 +79,11 @@ export interface GroupedTasks {
 }
 
 /** Soonest first. A task with no time follows the timed ones on its day. */
-export function groupTasks(tasks: readonly Task[], now: Date): GroupedTasks[] {
+export function groupTasks(tasks: readonly Task[], clock: TaskClock): GroupedTasks[] {
   const groups = new Map<TaskGroup, GroupedTasks["rows"]>(TASK_GROUPS.map((group) => [group, []]));
   for (const task of tasks) {
-    const when = taskWhen(task, now);
-    groups.get(taskGroup(task, when, now))?.push({ task, when });
+    const when = taskWhen(task, clock);
+    groups.get(taskGroup(task, when, clock))?.push({ task, when });
   }
   const order = (when: TaskWhen | null) =>
     when ? `${when.day} ${when.at ? new Date(when.at).toISOString() : "any time"}` : "";
@@ -89,11 +95,6 @@ export function groupTasks(tasks: readonly Task[], now: Date): GroupedTasks[] {
     }));
 }
 
-/** The calendar day an instant falls on, on the device's clock or another. */
-export function dayInZone(at: Date, timeZone?: string): string {
-  return (timeZone && zonedWallClock(at.toISOString(), timeZone)?.date) || dayKey(at);
-}
-
 /** "9 AM" or "5:30 PM", "9 h" or "17 h 30": the minutes show only when there are any. An hour alone is "09 h" in Intl's French. */
 export function formatClock(at: Date, t: Translate, timeZone?: string): string {
   const minutes = timeZone ? zonedWallClock(at.toISOString(), timeZone)?.minute : at.getMinutes();
@@ -102,22 +103,42 @@ export function formatClock(at: Date, t: Translate, timeZone?: string): string {
     .replace(/^0(?=\d)/, "");
 }
 
+/** "EST", when that clock says something else than the device's at that moment. */
+export function zoneSign(at: Date, locale: string, timeZone?: string): string | null {
+  const here = browserTimezone();
+  if (!timeZone || !here) return null;
+  const wall = (zone: string) => JSON.stringify(zonedWallClock(at.toISOString(), zone));
+  if (wall(timeZone) === wall(here)) return null;
+  const parts = getFormatter(locale, timeZone, { hour: "numeric", timeZoneName: "short" }).formatToParts(at);
+  return parts.find((part) => part.type === "timeZoneName")?.value ?? null;
+}
+
+/** "9 AM", or "9 AM EST" on a device whose own clock says something else. */
+export function formatTaskClock(at: Date, { timeZone }: Pick<TaskClock, "timeZone">, t: Translate): string {
+  return [formatClock(at, t, timeZone), zoneSign(at, t.locale, timeZone)].filter(Boolean).join(" ");
+}
+
 /** "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due" or "Booked". `underHeading` leaves out a day the heading already says. */
+/** For a day that starts a line. */
+export const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1);
+
 export function formatWhen(
   when: TaskWhen,
-  now: Date,
+  { now, timeZone }: TaskClock,
   t: Translate,
-  { underHeading = false, timeZone }: {
+  { underHeading = false, signed = true }: {
     underHeading?: boolean;
-    /** Another clock than the device's, which `when.day` is on too. */
-    timeZone?: string;
+    /** Whether a time on another clock than the device's says so. */
+    signed?: boolean;
   } = {},
 ): string {
   const today = dayInZone(now, timeZone);
   const day = dayFromKey(when.day);
   const format = (date: Date, options: Intl.DateTimeFormatOptions) =>
     getFormatter(t.locale, undefined, options).format(date);
-  const time = when.at && formatClock(new Date(when.at), t, timeZone);
+  const at = when.at ? new Date(when.at) : null;
+  const time = at && (signed ? formatTaskClock(at, { timeZone }, t) : formatClock(at, t, timeZone));
   // Browsers disagree on the comma between a weekday and a time, so they are joined here.
   const say = (named: string, between = " ") => (time ? `${named}${between}${time}` : named);
 
@@ -129,5 +150,18 @@ export function formatWhen(
   return say(format(day, { month: "short", day: "numeric", ...(farOff && { year: "numeric" }) }), ", ");
 }
 
-export const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
-export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.slice(1);
+/** "Booked Thu 9 AM, Sam", "Was due yesterday" or "Done Dec 24", or only who has it. */
+export function taskLine(task: Task, crew: string, clock: TaskClock, t: Translate): string {
+  if (task.done) {
+    const done = doneWhen(task, clock);
+    return done ? t("tasks.doneWhen", { when: formatWhen({ ...done, at: null }, clock, t) }) : "";
+  }
+  const when = taskWhen(task, clock);
+  const isOver = taskGroup(task, when, clock) === "overdue";
+  const [booked, due] = isOver ? ["thread.leadWasBooked", "thread.leadWasDue"] as const : ["tasks.bookedWhen", "tasks.dueWhen"] as const;
+  const day = when && t(when.booked ? booked : due, { when: formatWhen(when, clock, t) });
+  return upperFirst([day, crew].filter(Boolean).join(", "));
+}
+
+/** What was finished last comes first. */
+export const byDone = (a: Task, b: Task) => (b.done_at ?? "").localeCompare(a.done_at ?? "");

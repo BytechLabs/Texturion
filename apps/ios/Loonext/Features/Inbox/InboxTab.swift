@@ -1461,6 +1461,9 @@ private struct InboxList: View {
         .onChange(of: showsScheduled) { _, shown in
             if shown { controller?.refreshScheduled() }
         }
+        .onChange(of: AskToText.shared.answers) {
+            if showsScheduled { controller?.refreshScheduled() }
+        }
         .task(id: companyId) {
             if controller == nil {
                 let created = InboxController(
@@ -1992,7 +1995,7 @@ private struct ConversationRow: View {
 
     private var snippet: String {
         if let firstTextAt {
-            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(firstTextAt, in: .current)])
+            return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(firstTextAt, locale: appLocale)])
         }
         return messagePreview(row.last_message, locale: appLocale)
     }

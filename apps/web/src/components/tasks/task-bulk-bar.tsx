@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCheck, Flag, Trash2, Undo2, UserPlus } from "lucide-react";
+import { Check, CheckCheck, Flag, Tag, Trash2, Undo2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -16,22 +16,16 @@ import {
 } from "@/components/ui/dialog";
 import { SelectionBar } from "@/components/ui/selection-bar";
 import { TagChecklist } from "@/components/ui/tag-checklist";
-import {
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
 import { useTags } from "@/lib/api/tags";
 import { useBulkTasks } from "@/lib/api/tasks";
 import type { BulkTasksBody } from "@/lib/api/tasks";
 import { useActiveMembers } from "@/lib/api/team";
 import type { Task } from "@/lib/api/types";
-import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
+import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
 import type { BulkDone } from "@/lib/inbox/bulk-selection";
 import { bulkResultMessage } from "@/lib/inbox/bulk-selection";
+import type { RecordAction } from "@/lib/record-actions/types";
 
 import { MAX_ASSIGNEES, toggleAssignee } from "./task-assignees";
 import { PRIORITY_CHOICES, priorityLabelKey } from "./task-planning";
@@ -118,79 +112,95 @@ export function TaskBulkBar({
   const tags = useTags().data?.data ?? [];
   const people = useActiveMembers();
   const bulk = useBulkTasks();
+  const announceDeleted = useDeletedToast();
   const [assigning, setAssigning] = useState(false);
   const allSelected = tasks.every((task) => selection.has(task.id));
   const openIds = new Set(tasks.map((task) => task.id));
   const hasDone = [...selection].some((id) => !openIds.has(id));
 
-  function run(body: Omit<BulkTasksBody, "ids" | "filter">) {
+  function run(body: Omit<BulkTasksBody, "ids" | "filter">, onFailed?: () => void) {
     bulk.mutate({ ...body, ids: [...selection] }, {
       onSuccess: (result) => {
-        toast.success(bulkResultMessage(BULK_DONE[body.action], result, t));
+        const message = bulkResultMessage(BULK_DONE[body.action], result, t);
+        const deleted = body.action === "delete" ? result.applied : [];
+        if (deleted.length > 0) announceDeleted(message, deleted.map(({ id }) => ({ kind: "task", id })), result.offers);
+        else toast.success(message);
         onSelectionChange(null);
       },
-      onError: () => toast.error(t("tasks.bulkFailed")),
+      onError: () => {
+        onFailed?.();
+        toast.error(t("tasks.bulkFailed"));
+      },
     });
   }
 
-  const selectAll = !allSelected && (
-    <DropdownMenuItem onSelect={() => onSelectionChange(new Set(tasks.map((task) => task.id)))}>
-      <CheckCheck strokeWidth={1.75} aria-hidden />
-      {t("tasks.selectAll", { count: tasks.length })}
-    </DropdownMenuItem>
-  );
-  const changes = selection.size > 0 && (
-    <>
-      {selectAll && <DropdownMenuSeparator />}
-      {people.length > 1 && (
-        <DropdownMenuItem onSelect={() => setAssigning(true)}>
-          <UserPlus strokeWidth={1.75} aria-hidden />
-          {t("tasks.assign")}
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger>
-          <Flag strokeWidth={1.75} aria-hidden />
-          {t("tasks.bulkSetPriority")}
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent>
-          {PRIORITY_CHOICES.map((priority) => (
-            <DropdownMenuItem key={priority} onSelect={() => run({ action: "set_priority", priority })}>
-              {t(priorityLabelKey(priority))}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
-      {tags.length > 0 && (
+  const picked = selection.size > 0;
+  const actions: RecordAction[] = [
+    {
+      id: "select-all",
+      label: t("tasks.selectAll", { count: tasks.length }),
+      icon: CheckCheck,
+      group: "primary",
+      allowed: !allSelected,
+      onSelect: () => onSelectionChange(new Set(tasks.map((task) => task.id))),
+    },
+    {
+      id: "assign",
+      label: t("tasks.assign"),
+      icon: UserPlus,
+      group: "state",
+      allowed: picked && people.length > 1,
+      onSelect: () => setAssigning(true),
+    },
+    {
+      id: "priority",
+      label: t("tasks.bulkSetPriority"),
+      icon: Flag,
+      group: "state",
+      allowed: picked,
+      submenu: PRIORITY_CHOICES.map((priority) => ({
+        id: priority ?? "none",
+        label: t(priorityLabelKey(priority)),
+        onSelect: () => run({ action: "set_priority", priority }),
+      })),
+    },
+    {
+      id: "labels",
+      label: t("tasks.labels"),
+      icon: Tag,
+      group: "state",
+      allowed: picked && tags.length > 0,
+      panel: (
         <TagChecklist
-          submenuLabel={t("tasks.labels")}
           tags={tags}
           itemTagIds={tasks
             .filter((task) => selection.has(task.id))
             .map((task) => (task.labels ?? []).map((label) => label.id))}
           selectionKey={[...selection].toSorted().join(",")}
-          onToggle={(tag, action) =>
-            run({ action: action === "add" ? "add_label" : "remove_label", tag_id: tag.id })
+          onToggle={(tag, action, failed) =>
+            run({ action: action === "add" ? "add_label" : "remove_label", tag_id: tag.id }, failed)
           }
         />
-      )}
-      {hasDone && (
-        <DropdownMenuItem onSelect={() => run({ action: "mark_undone" })}>
-          <Undo2 strokeWidth={1.75} aria-hidden />
-          {t("tasks.markNotDone")}
-        </DropdownMenuItem>
-      )}
-      {canDelete && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => run({ action: "delete" })}>
-            <Trash2 strokeWidth={1.75} aria-hidden />
-            {t("common.delete")}
-          </DropdownMenuItem>
-        </>
-      )}
-    </>
-  );
+      ),
+    },
+    {
+      id: "undone",
+      label: t("tasks.markNotDone"),
+      icon: Undo2,
+      group: "state",
+      allowed: hasDone,
+      onSelect: () => run({ action: "mark_undone" }),
+    },
+    {
+      id: "delete",
+      label: t("common.delete"),
+      icon: Trash2,
+      group: "danger",
+      allowed: picked && canDelete,
+      destructive: true,
+      onSelect: () => run({ action: "delete" }),
+    },
+  ];
 
   return (
     <>
@@ -204,14 +214,7 @@ export function TaskBulkBar({
           disabled: selection.size === 0,
           onPress: () => run({ action: "mark_done" }),
         }}
-        menu={
-          (selectAll || changes) && (
-            <>
-              {selectAll}
-              {changes}
-            </>
-          )
-        }
+        actions={actions}
       />
       {assigning && (
         <BulkAssignDialog

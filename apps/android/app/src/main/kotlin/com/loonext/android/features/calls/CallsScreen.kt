@@ -1161,7 +1161,7 @@ internal fun CallRow(
                             },
                             // #566: THE one element allowed to yield, and the only
                             // one that can be long — "Answered by <display_name> ·
-                            // 4m 32s" reaches ~100 characters. Unbounded it wrapped to
+                            // 1 hr 32 min" reaches ~100 characters. Unbounded it wrapped to
                             // three lines and starved the pill above, so it is capped.
                             // #725: the cap is two lines, not one, because this line now
                             // carries WHY the call ended ("Nobody answered in time"),

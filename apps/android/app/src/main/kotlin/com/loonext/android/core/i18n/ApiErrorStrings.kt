@@ -246,6 +246,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Already a member of this company.",
         "apiRefusals.teamInviteGone" to "This invite was already used or canceled.",
+        "apiRefusals.changesStopped" to
+            "Somebody who runs this workspace said a change wasn’t theirs. Nobody can delete, export, close it or change the team until {until}.",
         "apiRefusals.teamInviteNoLongerValid" to
             "This invite has expired or was already used. Ask your team for a new one.",
         "apiRefusals.personHasEveryNumber" to "Owners and admins can use every number.",
@@ -323,6 +325,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.paymentReminderUnavailable" to "The customer doesn't need a reminder about this right now.",
         "apiRefusals.paymentReminderFailed" to "The reminder failed. Retry it in the conversation.",
         "apiRefusals.quoteDraftLocked" to "This quote draft can no longer be changed.",
+        "apiRefusals.quoteAcceptUnavailable" to "This quote can no longer be accepted.",
+        "apiRefusals.quotePriceNeeded" to "Choose which price they said yes to.",
         "apiRefusals.quoteDeclineUnavailable" to "This quote can no longer be declined.",
         "apiRefusals.quoteUndoUnavailable" to "This quote can no longer be reopened.",
         "apiRefusals.quoteWithdrawalUnavailable" to "This quote can no longer be withdrawn.",
@@ -338,7 +342,7 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.outboundLocalTextDestination" to
             "This text can only go to an eligible US or Canadian number.",
         "apiRefusals.outboundSendPaused" to
-            "Texting is paused while we deal with an issue. Nothing you sent was lost.",
+            "Texting is paused while we fix a problem. Nothing you sent was lost.",
         "apiRefusals.paymentsNotSetUp" to
             "This workspace has not set up payments yet.",
         "apiRefusals.tooManyTries" to "Too many tries. Wait a minute and try again.",
@@ -680,6 +684,8 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.teamAlreadyMember" to
             "Cette personne est déjà membre de cet espace de travail.",
         "apiRefusals.teamInviteGone" to "Cette invitation a déjà été utilisée ou annulée.",
+        "apiRefusals.changesStopped" to
+            "Quelqu’un qui gère cet espace de travail a signalé un changement qui n’était pas le sien. Personne ne peut supprimer, exporter, fermer l’espace ni modifier l’équipe avant le {until}.",
         "apiRefusals.teamInviteNoLongerValid" to
             "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle à votre équipe.",
         "apiRefusals.personHasEveryNumber" to "Les propriétaires et les administrateurs peuvent utiliser tous les numéros.",
@@ -742,24 +748,26 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.numberCountryMismatch" to
             "Choisissez un numéro du pays où votre espace de travail est enregistré ({country}).",
         "apiRefusals.privateLinkRetryUnavailable" to "Envoyez un nouveau lien privé à ce client.",
-        "apiRefusals.quoteTextRetry" to "Le texto du devis a échoué. Réessayez dans la conversation.",
-        "apiRefusals.quoteNotFound" to "Devis introuvable.",
-        "apiRefusals.quoteExpiryFuture" to "Choisissez une date d’expiration future pour ce devis.",
-        "apiRefusals.quoteAlreadyAccepted" to "Le client vient d'accepter le devis précédent.",
+        "apiRefusals.quoteTextRetry" to "Le texto de la soumission a échoué. Réessayez dans la conversation.",
+        "apiRefusals.quoteNotFound" to "Soumission introuvable.",
+        "apiRefusals.quoteExpiryFuture" to "Choisissez une date d’expiration future pour cette soumission.",
+        "apiRefusals.quoteAlreadyAccepted" to "Le client vient d'accepter la soumission précédente.",
         "apiRefusals.photosNoConversation" to "Cette tâche n'a pas de conversation où envoyer les photos.",
         "apiRefusals.photosTextRetry" to "Le texto avec les photos a échoué. Réessayez dans la conversation.",
         "apiRefusals.photosGone" to "Ces photos ont déjà été supprimées.",
-        "apiRefusals.quoteReminderUnavailable" to "Le client n'a pas besoin d'un rappel pour ce devis en ce moment.",
+        "apiRefusals.quoteReminderUnavailable" to "Le client n'a pas besoin d'un rappel pour cette soumission en ce moment.",
         "apiRefusals.paymentNotFound" to "Ce paiement est introuvable.",
         "apiRefusals.paymentCalledOff" to "Ce paiement a été annulé.",
         "apiRefusals.paymentByCardNotOpen" to "Le paiement par carte n'est pas encore offert. Nous terminons notre configuration avec Stripe et nous avons été avertis. Réessayez plus tard.",
         "apiRefusals.paymentByCardStays" to "Un paiement par carte ne peut pas être annulé ici. Remboursez-le plutôt dans Stripe.",
         "apiRefusals.paymentReminderUnavailable" to "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
         "apiRefusals.paymentReminderFailed" to "Le rappel a échoué. Réessayez dans la conversation.",
-        "apiRefusals.quoteDraftLocked" to "Ce brouillon de devis ne peut plus être modifié.",
-        "apiRefusals.quoteDeclineUnavailable" to "Ce devis ne peut plus être refusé.",
-        "apiRefusals.quoteUndoUnavailable" to "Ce devis ne peut plus être rouvert.",
-        "apiRefusals.quoteWithdrawalUnavailable" to "Ce devis ne peut plus être retiré.",
+        "apiRefusals.quoteDraftLocked" to "Ce brouillon de soumission ne peut plus être modifié.",
+        "apiRefusals.quoteAcceptUnavailable" to "Cette soumission ne peut plus être acceptée.",
+        "apiRefusals.quotePriceNeeded" to "Choisissez le prix auquel le client a dit oui.",
+        "apiRefusals.quoteDeclineUnavailable" to "Cette soumission ne peut plus être refusée.",
+        "apiRefusals.quoteUndoUnavailable" to "Cette soumission ne peut plus être rouverte.",
+        "apiRefusals.quoteWithdrawalUnavailable" to "Cette soumission ne peut plus être retirée.",
         "apiRefusals.numberNotAssigned" to
             "Choisissez un numéro géographique attribué au Canada ou aux États-Unis.",
         "apiRefusals.optOutNotActive" to "Ce numéro ne figure pas dans la liste de désabonnement.",

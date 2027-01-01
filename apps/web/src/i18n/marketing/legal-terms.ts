@@ -55,8 +55,6 @@ export const legalTermsEn = {
     "After you cancel, we hold your number for 30 days. If you resubscribe within that window, you keep the same number. After 30 days the number is released back to the phone company and can be reassigned to another business, so anyone who still has it saved will eventually reach someone else. We cannot get it back for you. If you want to keep the number, port it out to another carrier before the 30 days are up.",
   refundsOne:
     "Payments, including the one-time registration fee, aren't refunded. When you cancel, you keep access through the period you've already paid for. We do refund a charge we made by mistake, the months you haven't used of a year you paid for ahead, and anything the law requires. Our {refunds} says how to ask.",
-  refundsTwo:
-    "If you signed up while we offered a 30-day money-back guarantee, you still have it: email us within 30 days of signing up and we'll refund your first invoice in full, the subscription and the one-time registration fee included.",
   availability:
     "We work to keep Loonext available, but we don't guarantee uninterrupted service, text delivery depends on the phone companies and carriers, which we don't control. Current service status is on our {status}. We may update the product and these terms; when we make a material change to these terms, we'll update the date above and, where appropriate, let account owners know.",
   liability:
@@ -122,8 +120,6 @@ export const legalTermsFr: Translated<typeof legalTermsEn> = {
     "Après votre annulation, nous gardons votre numéro pendant 30 jours. Si vous vous réabonnez dans ce délai, vous conservez le même numéro. Après 30 jours, le numéro est remis à la compagnie de téléphone et peut être attribué à une autre entreprise; quiconque l'a encore enregistré finira donc par joindre quelqu'un d'autre. Nous ne pouvons pas le récupérer pour vous. Si vous voulez garder le numéro, transférez-le chez un autre fournisseur avant la fin des 30 jours.",
   refundsOne:
     "Les paiements, y compris les frais uniques d'enregistrement, ne sont pas remboursés. Lorsque vous annulez, vous conservez l'accès pour la période que vous avez déjà payée. Nous remboursons toutefois un montant facturé par erreur, les mois que vous n'avez pas utilisés d'une année payée d'avance et tout ce que la loi exige. Notre {refunds} explique comment en faire la demande.",
-  refundsTwo:
-    "Si vous vous êtes inscrit pendant que nous offrions une garantie de remboursement de 30 jours, vous l'avez toujours : écrivez-nous dans les 30 jours suivant votre inscription et nous rembourserons votre première facture au complet, abonnement et frais uniques d'enregistrement compris.",
   availability:
     "Nous nous efforçons de garder Loonext disponible, mais nous ne garantissons pas un service ininterrompu : la livraison des textos dépend des compagnies de téléphone et des fournisseurs, que nous ne contrôlons pas. L'état actuel du service se trouve sur notre {status}. Nous pouvons modifier le produit et les présentes conditions; lorsque nous y apportons un changement important, nous mettons à jour la date ci-dessus et, s'il y a lieu, nous en informons les propriétaires de comptes.",
   liability:

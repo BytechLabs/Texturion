@@ -36,6 +36,7 @@ import { z } from "zod";
 import { recordAuditFromRequest } from "../audit/log";
 import { announceAppAccess } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
+import { requireSignInProof } from "../auth/confirm-action";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -128,6 +129,8 @@ apiKeysRoutes.get("/api-keys", requireCapability("settings.manage"), async (c) =
 
 apiKeysRoutes.post("/api-keys", requireCapability("settings.manage"), async (c) => {
   const body = await parseJsonBody(c, createSchema);
+  const unproved = await requireSignInProof(c, "connect_app");
+  if (unproved) return unproved;
   const db = getDb(getEnv(c.env));
   const companyId = c.get("companyId");
   const minted = await mintToken();

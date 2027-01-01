@@ -325,7 +325,7 @@ function turnItOff() {
 
 /** Type six digits into the confirmation dialog and press Confirm. */
 async function answer(digits: string) {
-  fireEvent.change(screen.getByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
+  fireEvent.change(await screen.findByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
     target: { value: digits },
   });
   // Awaited: the `reprove` path talks to Supabase before it retries, and the
@@ -363,14 +363,14 @@ describe("…and when the server asks who is doing this", () => {
   });
   afterEach(tidy);
 
-  it("gives the digits somewhere to be typed", () => {
+  it("gives the digits somewhere to be typed", async () => {
     // The visible half. A refusal with no field anywhere on the card is not a
     // missing feature — it makes the setting impossible to turn off from the only
     // screen that offers it.
     refuseOnce("mfa_reprove_required");
     mount(card());
     turnItOff();
-    expect(screen.queryByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD))).not.toBeNull();
+    await expect(screen.findByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD))).resolves.toBeInstanceOf(Element);
   });
 
   it("spends a stale-proof code on Supabase and retries with NO code", async () => {

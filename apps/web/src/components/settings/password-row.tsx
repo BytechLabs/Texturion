@@ -18,29 +18,23 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { ItemRow } from "@/components/ui/item-row";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { keys } from "@/lib/api/keys";
+import { useChangeSignIn } from "@/lib/auth/change-sign-in";
 import { linkedAccountsName } from "@/lib/auth/identities";
 import type { LinkedAccount } from "@/lib/auth/identities";
 import { authErrorMessage } from "@/lib/auth/messages";
-import { needsReauth, planPasswordSubmit } from "@/lib/auth/reauth";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 function makeSchema(t: Translate) {
-  return z.object({
-    password: z.string().min(8, t("settings.passwordTooShort")),
-    nonce: z.string(),
-  });
+  return z.object({ password: z.string().min(8, t("settings.passwordTooShort")) });
 }
 type Values = z.infer<ReturnType<typeof makeSchema>>;
 
@@ -82,11 +76,6 @@ export function PasswordRow({
   );
 }
 
-/**
- * Supabase asks for a fresh proof when the session is older than 24 hours. The change is
- * tried first; if it asks, a code is emailed and the same change is sent again
- * with it.
- */
 function PasswordForm({
   email,
   hasPassword,
@@ -98,67 +87,20 @@ function PasswordForm({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const [codeRequested, setCodeRequested] = useState(false);
-  const [sendingCode, setSendingCode] = useState(false);
+  const changeSignIn = useChangeSignIn();
 
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { password: "", nonce: "" },
+    defaultValues: { password: "" },
   });
 
-  async function submit(values: Values) {
-    const { auth } = getSupabaseBrowser();
-    const plan = planPasswordSubmit({ reauthRequested: codeRequested, nonce: values.nonce });
-    if (!plan) {
-      form.setError("nonce", { message: t("settings.passwordNonceRequired") });
-      return;
-    }
-
-    if (plan.kind === "update") {
-      const { error } = await auth.updateUser({ password: values.password });
-      if (!error) {
-        finish();
-        return;
-      }
-      if (!needsReauth(error)) {
-        form.setError("password", { message: authErrorMessage(error, t) });
-        return;
-      }
-      await emailCode();
-      return;
-    }
-
-    const { error } = await auth.updateUser({ password: values.password, nonce: plan.nonce });
-    if (error?.code === "same_password") {
-      // Supabase spent the code on this attempt, so the next one asks for another.
-      form.setValue("nonce", "");
-      setCodeRequested(false);
-    }
+  async function submit({ password }: Values) {
+    const error = await changeSignIn({ password });
     if (error) {
-      const isAboutPassword = error.code === "same_password" || error.code === "weak_password";
-      form.setError(isAboutPassword ? "password" : "nonce", {
-        message: authErrorMessage(error, t),
-      });
+      form.setError("password", { message: authErrorMessage(error, t) });
       return;
     }
-    finish();
-  }
-
-  async function emailCode() {
-    setSendingCode(true);
-    form.clearErrors();
-    const { error } = await getSupabaseBrowser().auth.reauthenticate();
-    setSendingCode(false);
-    if (error) {
-      form.setError("root", { message: authErrorMessage(error, t) });
-      return;
-    }
-    form.setValue("nonce", "");
-    setCodeRequested(true);
-  }
-
-  function finish() {
     toast.success(hasPassword ? t("settings.passwordUpdated") : t("settings.passwordSet"));
     void queryClient.invalidateQueries({ queryKey: keys.me });
     onClose();
@@ -190,45 +132,8 @@ function PasswordForm({
             </FormItem>
           )}
         />
-        {codeRequested && (
-          <FormField
-            control={form.control}
-            name="nonce"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("settings.passwordCodeLabel")}</FormLabel>
-                <FormControl>
-                  <Input
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    // oxlint-disable-next-line jsx-a11y/no-autofocus -- The code is the one thing left to type.
-                    autoFocus
-                    {...field}
-                  />
-                </FormControl>
-                <FormDescription role="status">{t("settings.passwordReauthSent")}</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
-        {form.formState.errors.root && (
-          <p role="alert" className="text-sm text-destructive">
-            {form.formState.errors.root.message}
-          </p>
-        )}
         <DialogFooter>
-          {codeRequested && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={form.formState.isSubmitting || sendingCode}
-              onClick={() => void emailCode()}
-            >
-              {t(sendingCode ? "onboarding.sending" : "onboarding.codeResend")}
-            </Button>
-          )}
-          <Button type="submit" disabled={form.formState.isSubmitting || sendingCode}>
+          <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t("common.saving")
               : t(hasPassword ? "account.changePassword" : "account.addPassword")}

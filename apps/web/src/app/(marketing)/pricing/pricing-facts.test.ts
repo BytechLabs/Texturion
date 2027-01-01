@@ -13,6 +13,7 @@ import {
   PLAN_PRICING,
   US_REGISTRATION_FEE_DOLLARS,
 } from "@/lib/api/types";
+import { miscEn } from "@/i18n/sections/misc";
 import PricingPage from "./page";
 import { COMPARE_AS_OF } from "../compare/verification";
 import {
@@ -111,7 +112,7 @@ describe("/pricing rendered strings (Law 6)", () => {
 
   it("frames the plan allowances as a fair-use line, not a hard wall (#85)", () => {
     expect(PLAN_FAIR_USE_NOTE.toLowerCase()).toContain("fair use");
-    expect(PLAN_FAIR_USE_NOTE.toLowerCase()).toContain("not a hard wall");
+    expect(PLAN_FAIR_USE_NOTE.toLowerCase()).toContain("calls, texts and photos");
     // #121: storage is free, never an "allowance".
     expect(PLAN_FAIR_USE_NOTE.toLowerCase()).not.toContain("storage allowance");
     // The price list says storage is free; the note under the cards doesn't repeat it.
@@ -199,6 +200,7 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     const terms = LEDGER.map((e) => e.term);
     expect(terms).toContain("Register with the phone companies");
     expect(terms).toContain("Extra texts");
+    expect(terms).toContain("Extra calling minutes");
     expect(terms).toContain("Storage");
     expect(terms).toContain("Extra business numbers");
     expect(terms).toContain("Tax");
@@ -221,6 +223,12 @@ describe("/pricing figures trace to the shared constants (QA gate 8)", () => {
     expect(overage?.detail).toContain("fair use policy");
     expect(overage?.detail).not.toMatch(/\d(\.\d+)?¢/);
     expect(overage?.detail).not.toContain("three texts");
+
+    const minutes = LEDGER.find((entry) => entry.id === "extra-minutes");
+    expect(minutes?.detail).toContain("Incoming and outgoing");
+    expect(minutes?.detail).toContain("fair use policy");
+    expect(minutes?.detail).toContain("spending cap");
+    expect(minutes?.detail).not.toContain("¢");
 
     // #121: storage is free, stated as its own $0 row.
     const storage = LEDGER.find((e) => e.term === "Storage");
@@ -294,6 +302,7 @@ describe("/pricing country split (owner ruling v1: no mixing, no US fee shown to
     expect(terms).toContain("No registration, no setup fee");
     // Still names every cost that actually applies to a Canadian business.
     expect(terms).toContain("Extra texts");
+    expect(terms).toContain("Extra calling minutes");
     expect(terms).toContain("Storage");
     expect(terms).toContain("Extra business numbers");
     expect(terms).toContain("Tax");
@@ -316,7 +325,7 @@ describe("/pricing country split (owner ruling v1: no mixing, no US fee shown to
   });
 
   it("the Canada ledger keeps the money-free rows byte-for-byte identical to the US ledger", () => {
-    for (const term of ["Extra texts", "Storage"]) {
+    for (const term of ["Extra texts", "Extra calling minutes", "Storage"]) {
       expect(LEDGER_CA.find((e) => e.term === term)).toEqual(
         LEDGER.find((e) => e.term === term),
       );
@@ -348,7 +357,7 @@ describe("/pricing FAQ (only what the page above hasn't answered)", () => {
     const port = FAQS.find(
       (f) => f.q === "Can I keep my current business number?",
     );
-    expect(port?.a).toContain("Bring my number");
+    expect(port?.a).toContain(miscEn.numbersUseOwn);
     expect(port?.a).toContain("Follow the transfer");
     expect(port?.a).not.toMatch(/business days|weeks/i);
     expect(port?.a).toContain("free");
@@ -384,6 +393,7 @@ describe("/pricing rendered page (#121)", () => {
   const html = renderToStaticMarkup(createElement(PricingPage));
 
   it("links the fair-use policy, where the concrete numbers live", () => {
+    expect(html).toContain('href="/legal/fair-use#allowances"');
     expect(html).toContain('href="/legal/fair-use"');
     // The rate for extra texts is there and not here (D34), so the page can't say it has every cost.
     expect(html).not.toMatch(/every cost/i);
@@ -449,8 +459,8 @@ describe("/pricing states what leaving looks like (#425)", () => {
     expect(html).toContain("reachable from inside the app");
   });
 
-  it("answers what happens if it isn't for them, and that a payment isn't refunded (D310)", () => {
-    expect(html).toContain(">Cancel any time</h2>");
+  it("keeps the exit secondary to the offer", () => {
+    expect(html).toMatch(/<summary[^>]*>What happens if I cancel\?/);
     expect(html.replaceAll("&#x27;", "'")).toContain("Monthly payments aren't refunded.");
   });
 

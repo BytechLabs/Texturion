@@ -5,11 +5,11 @@ struct Planner: View {
     let graph: AppGraph
     let companyId: String
     let me: Me
-    /// Opens with this task ready to book.
-    let initialTask: String?
     let onTask: @MainActor (String) -> Void
 
     @State private var date: String
+    /// The first answer says which day to open on.
+    @State private var hasOpened = false
     @State private var week: PlannerWeek?
     @State private var failure: String?
     @State private var refreshKey = 0
@@ -23,27 +23,16 @@ struct Planner: View {
     @State private var hoursFor: PlannerPerson?
     /// Opened once the time off sheet is closed, which would cover it.
     @State private var waitingHours: PlannerPerson?
-    @State private var offeredInitialTask = false
-    @State private var correction: BookingCorrectionNotice?
-    /// Shown once the sheet about the customer's text is closed, which would cover it.
-    @State private var waitingNotice: ThreadNotice?
-    @State private var notice: ThreadNotice?
-    @State private var noticeSeq: Int64 = 0
-    @State private var noticeDismissTask: Task<Void, Never>?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
-    init(
-        graph: AppGraph, companyId: String, me: Me, day: String? = nil, initialTask: String? = nil,
-        onTask: @escaping @MainActor (String) -> Void
-    ) {
+    init(graph: AppGraph, companyId: String, me: Me, onTask: @escaping @MainActor (String) -> Void) {
         self.graph = graph
         self.companyId = companyId
         self.me = me
-        self.initialTask = initialTask
         self.onTask = onTask
-        _date = State(initialValue: day ?? Self.today(me))
+        _date = State(initialValue: Self.today(me))
     }
 
     private static func today(_ me: Me) -> String {
@@ -65,11 +54,6 @@ struct Planner: View {
             .sheet(item: $form) { bookingSheet($0) }
             .sheet(item: $moving) { moveDaySheet($0) }
             .sheet(isPresented: $filling) { fillWeekSheet }
-            .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
-                BookingCorrectionSheet(
-                    repository: MessagingRepository(api: graph.api), companyId: companyId, notice: notice
-                )
-            }
             .sheet(item: $offFor, onDismiss: showWaitingHours) { timeOffSheet($0) }
             .sheet(item: $hoursFor) { person in
                 WorkingHoursSheet(person: person) { hours in await saveHours(hours, for: person) }
@@ -79,13 +63,16 @@ struct Planner: View {
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    ScreenTitle(text: text("contactsTasks.planner"))
-                    Spacer()
-                    Button(text("common.close")) { dismiss() }
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                        .frame(minHeight: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        ScreenTitle(text: text("contactsTasks.planner"))
+                        Spacer()
+                        Button(text("common.close")) { dismiss() }
+                            .buttonStyle(.secondary)
+                            .controlSize(.small)
+                            .frame(minHeight: 44)
+                    }
+                    ZoneLine(zone: workspaceCalendar(timeZoneId: me.company?.timezone).timeZone)
                 }
                 VStack(spacing: 8) {
                     if let shown {
@@ -115,7 +102,8 @@ struct Planner: View {
         ) {
             form = BookingStart(from: max(date, today))
         }
-        .overlay(alignment: .bottom) { noticeToast }
+        // It stays open after a change, and covers the shell, which would say it otherwise.
+        .appNotices(bottom: MainAction.size + MainAction.bottom * 2)
         .task(id: "\(monday):\(refreshKey)") { await load() }
         .task(id: companyId) {
             for await event in await graph.realtime.events()
@@ -149,7 +137,7 @@ struct Planner: View {
     private func moveDaySheet(_ day: MovingDay) -> some View {
         if let week {
             MoveDaySheet(
-                week: week, date: day.id, startWith: day.personId, loadWeek: loadWeek, loadMove: loadMove
+                week: week, date: day.id, people: day.people, loadWeek: loadWeek, loadMove: loadMove
             ) { change, message in
                 moving = nil
                 save(change, in: week.days[0], message: message)
@@ -281,9 +269,7 @@ struct Planner: View {
                     .font(.scaled(IconSize.small, weight: .bold))
                     .foregroundStyle(chosen ? BrandColor.paper : BrandColor.overdueAmber)
             } else if booked {
-                Circle()
-                    .fill(chosen ? BrandColor.paper : BrandColor.accentMark)
-                    .frame(width: 5, height: 5)
+                BookedDot(onDark: chosen)
             }
         }
         .frame(height: 12)
@@ -315,7 +301,7 @@ struct Planner: View {
         PlannerDayCard(
             week: week,
             date: date,
-            onBook: canBook ? bookPerson : nil,
+            onBook: canBook ? bookRow : nil,
             onMove: canBook ? moveVisits : nil,
             canSetOff: canSetOff,
             onTimeOff: openTimeOff,
@@ -323,12 +309,12 @@ struct Planner: View {
         )
     }
 
-    private func bookPerson(_ person: PlannerPerson) {
-        form = BookingStart(assigneeId: person.id, date: date)
+    private func bookRow(_ people: [PlannerPerson]) {
+        form = BookingStart(assigneeIds: people.map(\.id), date: date)
     }
 
-    private func moveVisits(of person: PlannerPerson) {
-        moving = MovingDay(id: date, personId: person.id)
+    private func moveVisits(of people: [PlannerPerson]) {
+        moving = MovingDay(id: date, people: people.map(\.id))
     }
 
     private func open(_ booking: PlannerBooking) {
@@ -349,7 +335,7 @@ struct Planner: View {
 
     private func loadWeek(_ day: String) async throws -> PlannerWeek {
         try await graph.api.get(
-            "/v1/planner", query: PlannerWeek.query(day: day, task: initialTask), companyId: companyId
+            "/v1/planner", query: PlannerWeek.query(day: day), companyId: companyId
         )
     }
 
@@ -361,7 +347,7 @@ struct Planner: View {
     private func loadFilledWeek(_ from: String, _ people: [String]?) async throws -> FilledWeek {
         try await graph.api.get(
             "/v1/planner/fill",
-            query: ["from": from, "people": people?.joined(separator: ",")],
+            query: ["from": from, "people": people?.joined(separator: ","), "carry": "true"],
             companyId: companyId,
             useOfflineFallback: false
         )
@@ -374,17 +360,17 @@ struct Planner: View {
             let fresh = try await loadWeek(asked)
             guard !Task.isCancelled, !saving.contains(asked) else { return }
             week = fresh
-            offerInitialTask()
+            openOnFirstDay(fresh)
         } catch {
             guard !Task.isCancelled else { return }
             failure = error.userMessage
         }
     }
 
-    private func offerInitialTask() {
-        guard !offeredInitialTask else { return }
-        offeredInitialTask = true
-        if let initialTask, canBook { form = BookingStart(taskId: initialTask) }
+    private func openOnFirstDay(_ fresh: PlannerWeek) {
+        guard !hasOpened else { return }
+        hasOpened = true
+        date = fresh.openingDay(from: date)
     }
 
     /// `days` has every day looked at in the sheet.
@@ -404,18 +390,22 @@ struct Planner: View {
         guard let week else { return nil }
         form = nil
         if let first = choice.dates.min() { date = first }
-        save(days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0], message: week.bookedMessage(choice, locale: appLocale))
+        save(
+            days.change(for: choice, editing: editing.map(days.visit) ?? []), in: week.days[0],
+            message: week.bookedMessage(choice, was: editing, locale: appLocale)
+        )
         return nil
     }
 
-    private func remove(_ bookings: [PlannerBooking], later: Bool) {
-        guard let week else { return }
+    private func remove(_ bookings: [PlannerBooking], later: Bool) -> String? {
+        guard let week else { return nil }
         form = nil
         save(
-            BookingChange(remove: bookings.map(\.id), later: later ? true : nil),
+            .removing(bookings, later: later),
             in: week.days[0],
             message: text("contactsTasks.planRemoved")
         )
+        return nil
     }
 
     /// `day` is the Monday the change was made in. No message for an undo.
@@ -427,27 +417,27 @@ struct Planner: View {
             do {
                 let saved: SavedBookings = try await graph.api.put(
                     "/v1/planner/bookings",
-                    body: BookingsRequest(day: day, task: initialTask, change: change),
+                    body: BookingsRequest(day: day, change: change),
                     companyId: companyId
                 )
                 finishSaving(day)
                 show(saved.week)
-                correction = saved.correction
-                if let message {
-                    let undoable = Toast.undoable(
-                        id: nextNotice(),
-                        text: saved.news(message, locale: appLocale),
-                        locale: appLocale
+                let undoable = message.map { message in
+                    Toast.undoable(
+                        id: AppRouter.newNoticeId(), text: saved.news(message, locale: appLocale), locale: appLocale
                     ) {
                         save(saved.undo, in: day, message: nil)
                     }
-                    if correction == nil { present(undoable) } else { waitingNotice = undoable }
                 }
+                AskToText.shared.changed(
+                    tasks: saved.tasks(of: change), offers: saved.offers, done: undoable, api: graph.api,
+                    companyId: companyId
+                )
             } catch {
                 finishSaving(day)
                 if let before, week?.days == before.days { week = before }
                 refreshKey += 1
-                present(ThreadNotice(id: nextNotice(), text: error.userMessage))
+                AppRouter.shared.say(error.userMessage)
             }
         }
     }
@@ -462,7 +452,7 @@ struct Planner: View {
         let saved: SavedTimeOff = try await graph.api.post(
             "/v1/planner/time-off",
             body: TimeOffRequest(
-                day: day, task: initialTask, assignee_id: person.id, from: from, to: to, undo: undo
+                day: day, assignee_id: person.id, from: from, to: to, undo: undo
             ),
             companyId: companyId
         )
@@ -471,7 +461,7 @@ struct Planner: View {
     }
 
     private func deleteTimeOff(_ id: String, in day: String, undo: Bool) async throws {
-        var query = PlannerWeek.query(day: day, task: initialTask)
+        var query = PlannerWeek.query(day: day)
         query["undo"] = undo ? "true" : "false"
         let removed: RemovedTimeOff = try await graph.api.deleteReturning(
             "/v1/planner/time-off/\(id)", query: query, companyId: companyId
@@ -480,15 +470,15 @@ struct Planner: View {
     }
 
     private func presentUndoable(_ message: String, undo: @escaping @MainActor () async throws -> Void) {
-        present(Toast.undoable(id: nextNotice(), text: message, locale: appLocale) {
+        AppRouter.shared.notice = Toast.undoable(id: AppRouter.newNoticeId(), text: message, locale: appLocale) {
             Task {
                 do {
                     try await undo()
                 } catch {
-                    present(ThreadNotice(id: nextNotice(), text: error.userMessage))
+                    AppRouter.shared.say(error.userMessage)
                 }
             }
-        })
+        }
     }
 
     private func saveTimeOff(_ from: String, _ to: String, for person: PlannerPerson) async -> String? {
@@ -534,7 +524,7 @@ struct Planner: View {
         do {
             let saved: PlannerWeek = try await graph.api.put(
                 "/v1/planner/hours",
-                body: PlannerWeek.hoursBody(day: day, task: initialTask, assigneeId: person.id, hours: hours),
+                body: PlannerWeek.hoursBody(day: day, assigneeId: person.id, hours: hours),
                 companyId: companyId
             )
             show(saved)
@@ -558,35 +548,5 @@ struct Planner: View {
         form = nil
         dismiss()
         onTask(taskId)
-    }
-
-    // MARK: - Notice
-
-    private func nextNotice() -> Int64 {
-        noticeSeq += 1
-        return noticeSeq
-    }
-
-    private func showWaitingNotice() {
-        guard let waitingNotice else { return }
-        self.waitingNotice = nil
-        present(waitingNotice)
-    }
-
-    private func present(_ shown: ThreadNotice) {
-        notice = shown
-        noticeDismissTask?.cancel()
-        noticeDismissTask = Task {
-            try? await Task.sleep(for: .seconds(shown.seconds))
-            if !Task.isCancelled, notice?.id == shown.id { notice = nil }
-        }
-    }
-
-    @ViewBuilder
-    private var noticeToast: some View {
-        if let notice {
-            ToastView(notice: notice) { self.notice = nil }
-                .padding(.bottom, MainAction.size + MainAction.bottom * 2)
-        }
     }
 }

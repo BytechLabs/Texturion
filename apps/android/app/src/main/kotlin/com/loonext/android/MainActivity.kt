@@ -82,7 +82,9 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.asRecordId
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.update.UpdateNotice
 import com.loonext.android.core.update.Updates
@@ -146,9 +148,12 @@ import com.loonext.android.push.clearConversationNotifications
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
+import com.loonext.android.ui.common.LocalNoticeFloor
 import com.loonext.android.ui.common.LocalWindowSizeClass
 import com.loonext.android.ui.common.MainActionButton
+import com.loonext.android.ui.common.NoticeFloor
 import com.loonext.android.ui.common.ResyncOnResume
+import com.loonext.android.ui.common.aboveNoticeFloor
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
@@ -171,6 +176,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.loonext.android.ui.common.asButton
+import com.loonext.android.ui.common.noticeHost
 
 /** A navigation request parsed from a notification tap / app-link intent. */
 sealed interface DeepLink {
@@ -560,12 +566,16 @@ private fun Root(graph: AppGraph, deepLinks: MutableStateFlow<DeepLink?>) {
         // than over the shell — there is no shell yet, because every
         // company-scoped read behind it is being refused.
         is RootState.NeedsMfa -> PreShellHost {
-            MfaGate(
-                graph = graph,
-                enrolmentRequired = current.enrolmentRequired,
-                onSatisfied = root::retry,
-                onSignOut = root::signOut,
-            )
+            val session by graph.sessionStore.session.collectAsStateWithLifecycle(null)
+            // Setting two-factor up takes an emailed code.
+            ProofPrompt(graph, session?.userId.orEmpty()) {
+                MfaGate(
+                    graph = graph,
+                    enrolmentRequired = current.enrolmentRequired,
+                    onSatisfied = root::retry,
+                    onSignOut = root::signOut,
+                )
+            }
         }
 
         is RootState.Failed -> PreShellHost {
@@ -895,7 +905,7 @@ private fun ReadyShell(
         currentCoroutineContext().ensureActive()
         workspace?.let { hydratedMe = it }
         counts = counts.updating(
-            forYou = forYou?.needsYou(ZonedDateTime.now())?.size,
+            forYou = forYou?.needsYou(ZonedDateTime.now(workspaceZone(hydratedMe.company?.timezone)))?.size,
             unread = badges?.unread_conversations,
             openTasks = openTasks,
         )
@@ -944,6 +954,8 @@ private fun ReadyShell(
     // self-heals too. (The call.updated → softphone forward above stays purely
     // event-driven; only the badge counter needs the resync.)
     ResyncOnResume(companyId) { countsKey++ }
+    // D317: a text nobody has sent counts on For you until it is answered for.
+    LaunchedEffect(companyId) { graph.textQuestion.answered.collect { countsKey++ } }
 
     // Roles without conversation access use Settings as their root.
     val membership = hydratedMe.memberships.firstOrNull { it.company_id == companyId }
@@ -962,7 +974,11 @@ private fun ReadyShell(
             oriented = runCatching { graph.meRepo.firsts(companyId).oriented }.getOrNull()
         }
     }
-    CompositionLocalProvider(LocalOpenTrash provides { openTrash() }) {
+    CompositionLocalProvider(
+        LocalOpenTrash provides { openTrash() },
+        LocalWorkspaceZone provides workspaceZone(hydratedMe.company?.timezone),
+        LocalNoticeFloor provides remember { NoticeFloor() },
+    ) {
     ReadyShellFrame(
         when {
             offline && waitingToSend -> t("shell.offlineKept")
@@ -1113,7 +1129,8 @@ private fun ReadyShell(
                 openConversation = { push(Overlay.Thread(it)) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 96.dp),
+                    .padding(bottom = 96.dp)
+                    .aboveNoticeFloor(),
             )
 
             // Global inbound toast for conversations the user is NOT viewing
@@ -1377,10 +1394,12 @@ private fun ReadyShell(
         // sit on three of them and their confirmation has to be seen on each.
         TaskNoticeHost(
             graph = graph,
+            companyId = companyId,
             onOpenTask = { push(Overlay.Task(it)) },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp),
+                .statusBarsPadding()
+                .noticeHost(overTabs = hasInbox && routeStack.isEmpty()),
         )
         AppSnackbarHost(
             state = contactTrash,
@@ -1447,7 +1466,7 @@ private fun RegistrationSetupBanner(step: String?, role: String?, onOpen: () -> 
 private fun TwoFactorDeadlineBanner(company: CompanyView?, onOpen: () -> Unit) {
     val setup = company?.mfa_setup ?: return
     if (setup.enrolled) return
-    val zone = runCatching { java.time.ZoneId.of(company.timezone) }.getOrDefault(java.time.ZoneId.systemDefault())
+    val zone = workspaceZone(company.timezone)
     val deadline = TimestampFormat.exact(setup.grace_until, LocalAppLocale.current, zone)
     if (deadline.isEmpty()) return
 

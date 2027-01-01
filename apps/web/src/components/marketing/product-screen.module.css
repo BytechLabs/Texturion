@@ -1,0 +1,151 @@
+.preview {
+  display: block;
+  cursor: zoom-in;
+  min-width: 0;
+  background: #f3f3f3;
+}
+/* The native lazy-load distance can exceed two screens. Reserve the box
+   and let the browser skip its content until it approaches the viewport. */
+.frame {
+  display: block;
+  border-radius: var(--corner, 0);
+  background: #f3f3f3 center / 100% 100% no-repeat;
+  color: #161712;
+}
+.frame[data-defer] {
+  content-visibility: auto;
+}
+.preview[data-failed] {
+  cursor: pointer;
+}
+.recover {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  text-wrap: balance;
+  gap: 1rem;
+  min-height: 100%;
+  padding: 1rem;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.recover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+}
+.preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+:global(.app-scope) .preview:focus-visible {
+  position: relative;
+  outline: 3px solid transparent;
+  outline-offset: -3px;
+}
+/* The device frame clips outside rings. Paint both colours above the
+   screenshot, including when content-visibility creates a stacking context. */
+:global(.app-scope) .preview:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--corner, 1rem);
+  box-shadow: inset 0 0 0 3px var(--fr-brand);
+  outline: 3px solid #151713;
+  outline-offset: -6px;
+}
+html:has(.viewer[open]) {
+  overflow: hidden;
+}
+.viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 3.75rem 0.75rem 1.25rem;
+  border: none;
+  background: transparent;
+  color: #fff;
+  overscroll-behavior: contain;
+  overflow: auto;
+  cursor: zoom-out;
+}
+.viewer::backdrop {
+  background: rgb(7 8 6 / 0.92);
+}
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.waiting {
+  position: fixed;
+  pointer-events: none;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.waiting:not(:empty) {
+  padding: 0.8em 1.2em;
+  border-radius: 0.75rem;
+  background: rgb(23 24 17 / 0.9);
+  font-size: 1rem;
+  font-weight: 550;
+  text-align: center;
+  width: max-content;
+  max-width: 90%;
+}
+.viewer button:focus-visible {
+  outline: 2px solid #c2fb30;
+  outline-offset: 4px;
+}
+.close,
+.scale {
+  position: fixed;
+  top: 0.5rem;
+  z-index: 1;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2rem;
+  color: #141512;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(7 8 6 / 0.18);
+}
+.close {
+  right: 0.75rem;
+  width: 2.75rem;
+}
+.scale {
+  left: 0.75rem;
+  padding: 0.5rem 1rem;
+  gap: 0.5rem;
+  font-weight: 560;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+.close:hover,
+.scale:hover {
+  background: #c2fb30;
+}
+.image {
+  cursor: zoom-in;
+  margin: auto;
+  flex: none;
+  max-width: 100%;
+}
+.image img {
+  background-size: 100% 100%;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.image[data-zoom="true"] {
+  cursor: zoom-out;
+  max-width: none;
+}

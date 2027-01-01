@@ -4,14 +4,17 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -29,12 +32,22 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.model.TextOffer
+import com.loonext.android.core.time.LocalWorkspaceZone
+import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -62,23 +75,26 @@ class TaskDetailTest {
 
     private val opened = mutableListOf<String>()
 
-    private fun show(vararg fields: String, waitFor: String = "Fix the sink") {
+    private fun show(vararg fields: String, waitFor: String = "Fix the sink", zone: ZoneId = ZoneId.systemDefault()) {
         server.task = TaskTestServer.task("Fix the sink", *fields)
         compose.setContent {
             LoonextTheme {
-                Column {
-                    TaskDetailScreen(
-                        graph = server.graph,
-                        mutations = TaskMutations(server.graph.api),
-                        companyId = "co_1",
-                        me = previewMe(),
-                        taskId = "t1",
-                        onBack = { opened += "back" },
-                        onOpenConversation = { id, message -> opened += "conversation $id $message" },
-                        onOpenContact = { opened += "customer $it" },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TaskNoticeHost(server.graph, onOpenTask = {})
+                CompositionLocalProvider(LocalWorkspaceZone provides zone) {
+                    Column {
+                        TaskDetailScreen(
+                            graph = server.graph,
+                            mutations = TaskMutations(server.graph.api),
+                            companyId = "co_1",
+                            me = previewMe(),
+                            taskId = "t1",
+                            onBack = { opened += "back" },
+                            onOpenConversation = { id, message -> opened += "conversation $id $message" },
+                            onOpenContact = { opened += "customer $it" },
+                            onOpenTask = { opened += "task $it" },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TaskNoticeHost(server.graph, "co_1", onOpenTask = {})
+                    }
                 }
             }
         }
@@ -155,6 +171,330 @@ class TaskDetailTest {
         compose.onNodeWithText("Booked tomorrow 9", substring = true).assertExists()
         assertTrue(!shows("Add a due date"))
         assertTrue(!shows("Book a time"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a visit and a due time are on the business's clock, whatever the phone's says`() = onAPhoneIn("America/Vancouver") {
+        val toronto = ZoneId.of("America/Toronto")
+        val nine = ZonedDateTime.now(toronto).plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
+        show(""""assignee_ids":["usr_1"],"scheduled_at":"${nine.toInstant()}","due_at":"${nine.withHour(23).toInstant()}"""", zone = toronto)
+        val sign = TimestampFormat.zoneSign(nine, "en")
+        compose.onNodeWithText("Booked tomorrow 9 AM $sign").assertExists()
+        compose.onNodeWithText("Due tomorrow 11 PM $sign").assertExists()
+        compose.keepPicture("task-elsewhere")
+        press("Due tomorrow 11 PM $sign")
+        compose.onNodeWithText("Eastern Time").assertExists()
+        compose.keepPicture("due-elsewhere")
+    }
+
+    // Booking
+
+    private val tomorrow = LocalDate.now().plusDays(1)
+    private val nine = tomorrow.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
+
+    /** The two weeks around tomorrow, with this task's visits in them. */
+    private fun plan(vararg visits: PlannerBooking, offers: List<TextOffer> = emptyList()) {
+        val days = (0L until 14).map { mondayOf(tomorrow).plusDays(it).toString() }
+        val open = days.associateWith { PlannerDay(off = false, start = "08:00", end = "17:00", free = "08:00") }
+        val week = PlannerWeek(
+            today = LocalDate.now().toString(),
+            days = days,
+            people = listOf(PlannerPerson("usr_1", "Jordan", days = open), PlannerPerson("usr_2", "Sam", days = open)),
+            tasks = listOf(PlannerTask("t1", "Fix the sink", booked = visits.isNotEmpty(), assignee_ids = listOf("usr_2"), place = listOf("Maria Alvarez", "14 Birch Lane"))),
+            bookings = visits.toList(),
+        )
+        server.answer("GET /v1/planner", Json.encodeToString(week))
+        server.answer("PUT /v1/planner/bookings", Json.encodeToString(SavedBookings(week, BookingChange(remove = listOf("undo-this")), offers = offers)))
+    }
+
+    private fun inSheet(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")))
+
+    private fun lastChange(): BookingChange {
+        assertTrue(server.sent.last(), server.sent.last().startsWith("PUT /v1/planner/bookings"))
+        return Json { ignoreUnknownKeys = true }.decodeFromString(server.sent.last().substringAfter("bookings "))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a task is booked on its own page, which is still there afterwards`() {
+        plan()
+        show(""""assignee_ids":["usr_2"]""")
+        press("Book a time")
+        waitForText("Who")
+        // Its page is right behind the sheet, so its name doesn't lead there.
+        compose.onNode(hasText("Fix the sink") and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet"))).assertDoesNotExist()
+        compose.keepPicture("book-from-task")
+        inSheet("Book").performClick()
+        waitForText("Undo")
+        assertEquals(listOf("usr_2"), lastChange().save.map { it.assignee_id })
+        compose.onNodeWithText("Fix the sink").assertExists()
+        assertTrue(opened.isEmpty())
+        press("Undo")
+        waitForSent(2)
+        assertEquals(listOf("undo-this"), lastChange().remove)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `pressing when it is booked changes that visit`() {
+        plan(PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"))
+        show(""""assignee_ids":["usr_2"],"scheduled_at":"$nine"""")
+        compose.onNode(hasText("Booked tomorrow 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        compose.keepPicture("change-from-task")
+        inSheet("Jordan").performClick()
+        inSheet("Save").performClick()
+        waitForText("Undo")
+        val change = lastChange()
+        assertEquals(listOf("b1" to "usr_1"), change.save.map { it.id to it.assignee_id })
+        assertTrue(change.remove.isEmpty())
+    }
+
+    /** What the server sends for visits on the coming mornings, each with who goes. */
+    private fun visits(vararg crews: List<String>): String {
+        val all = crews.mapIndexed { at, crew ->
+            val start = tomorrow.plusDays(at.toLong()).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
+            """{"id":"b$at","starts_at":"$start","assignee_ids":${Json.encodeToString(crew)}}"""
+        }
+        return """"scheduled_at":"$nine","visits":[${all.joinToString()}]"""
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `every visit still ahead has a line that opens that visit`() {
+        val days = (0L until 6).map { tomorrow.plusDays(it) }
+        plan(*days.mapIndexed { at, day -> PlannerBooking("b$at", "t1", "usr_2", day.toString(), "09:00", "17:00") }.toTypedArray())
+        show(""""assignee_ids":["usr_2"]""", visits(*Array(days.size) { listOf("usr_2") }))
+        compose.keepPicture("visits-of-a-long-job")
+        press("Show 3 more")
+        val third = TimestampFormat.shortWeekday(days[2], "en")
+        compose.onNode(hasText("$third 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        inSheet("Jordan").performClick()
+        inSheet("Save").performClick()
+        waitForText("Undo")
+        assertEquals(listOf("b2" to "usr_1"), lastChange().save.map { it.id to it.assignee_id })
+    }
+
+    /** What the server sends on the day itself, with the rest in [said]. */
+    private fun today(said: String, who: String = "usr_1", customer: String = "Maria Alvarez"): String {
+        val start = ZonedDateTime.now().withHour(23).withMinute(30).toInstant()
+        return """"scheduled_at":"$start","visits":[{"id":"b0","starts_at":"$start","assignee_ids":["$who"]}],""" +
+            """"assignee_ids":["$who"],"contact":{"id":"c1","name":"$customer"},"conversation_id":"th1",""" +
+            """"addr_street":"1214 Cypress Ave","on_my_way":{"conversation_id":"th1",$said}"""
+    }
+
+    private val onMyWayWords = """"choices":[{"minutes":10,"text":"En route - environ 10 minutes."},{"minutes":20,"text":"En route - environ 20 minutes."}]"""
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `on the day the customer is told that somebody is on the way`() {
+        server.answers["POST /v1/messages/send"] = MockResponse(
+            code = 201,
+            body = """{"id":"m9","conversation_id":"th1","direction":"outbound","body":"","created_at":"2026-12-23T10:00:00Z"}""",
+        )
+        show(today(onMyWayWords))
+        compose.keepPicture("on-my-way")
+        press("On my way")
+        waitForText("Text them you'll arrive in")
+        compose.keepPicture("on-my-way-menu")
+        // To five minutes, as the server says it.
+        val soon = Instant.ofEpochSecond((Instant.now().epochSecond / 300 + 4) * 300)
+        server.task = TaskTestServer.task("Fix the sink", today(""""coming":{"by":"usr_1","there_at":"$soon"}"""))
+        press("20 min")
+        waitForText("You arrive about")
+        compose.keepPicture("on-the-way")
+        compose.onNodeWithText("On my way").assertDoesNotExist()
+        assertEquals(
+            listOf("""POST /v1/messages/send {"conversation_id":"th1","body":"En route - environ 20 minutes."}"""),
+            server.sent.toList(),
+        )
+    }
+
+    @Test
+    fun `a text about the way there that didn't go out is offered again`() {
+        refuseWrites()
+        show(today(onMyWayWords))
+        press("On my way")
+        press("10 min")
+        waitForText("It could not be saved.")
+        press("On my way")
+        press("10 min")
+        waitForSent(2)
+        assertEquals(1, server.sentKeys.distinct().size)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `everybody sees when somebody arrives, and the reminder makes room for it`() {
+        val soon = Instant.ofEpochSecond((Instant.now().epochSecond / 300 + 4) * 300)
+        show(
+            today(""""coming":{"by":"usr_2","there_at":"$soon"}""", who = "usr_2", customer = "Maria Alvarez-Montgomery and Sons"),
+            """"due_on":"${LocalDate.now()}","reminders":{"state":"queued"}""",
+        )
+        // The names of the team come after the task.
+        waitForText("Sam Okafor arrives about")
+        compose.onNodeWithText("Remind this customer").assertDoesNotExist()
+        compose.keepPicture("somebody-arrives")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a text about the way there that never arrived says so`() {
+        show(today(""""failed":true,$onMyWayWords""", customer = "Maria Alvarez-Montgomery and Sons"))
+        compose.onNodeWithText("Text not delivered").assertExists()
+        compose.onNodeWithText("On my way").assertExists()
+        compose.keepPicture("on-my-way-failed")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `visits say who goes when it isn't everybody every time`() {
+        fun booking(id: String, who: String?, after: Long) =
+            PlannerBooking(id, "t1", who, tomorrow.plusDays(after).toString(), "09:00", "11:00")
+        plan(booking("b0", "usr_1", 0), booking("b9", "usr_2", 0), booking("b1", "usr_2", 1), booking("b2", null, 2))
+        show(""""assignee_ids":["usr_1","usr_2"]""", visits(listOf("usr_1", "usr_2"), listOf("usr_2"), emptyList()))
+        compose.keepPicture("visits-of-two-people")
+        compose.onNodeWithText("Booked tomorrow 9 AM, you and Sam Okafor").assertExists()
+        compose.onNodeWithText("9 AM, Sam Okafor", substring = true).assertExists()
+        compose.onNodeWithText("9 AM, nobody yet", substring = true).assertExists()
+        // The visits name everybody already.
+        compose.onNodeWithContentDescription("Assignee", substring = true).assertDoesNotExist()
+        // The crew's visit opens and comes off as one.
+        press("Booked tomorrow 9 AM, you and Sam Okafor")
+        waitForText("Who")
+        compose.keepPicture("visit-of-two-people")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Remove all 3 visits").assertExists()
+        // The page behind adds the day.
+        compose.onNodeWithText("Add a person").assertExists()
+        compose.keepPicture("visit-of-two-people-menu")
+        press("Remove this visit")
+        waitForText("Undo")
+        assertEquals(listOf("b0", "b9"), lastChange().remove)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `another day starts from the last visit, with its people and its hours`() {
+        val last = tomorrow.plusDays(1)
+        plan(
+            PlannerBooking("b0", "t1", "usr_1", tomorrow.toString(), "09:00", "17:00"),
+            PlannerBooking("b1", "t1", "usr_1", last.toString(), "09:00", "15:30"),
+        )
+        show(""""assignee_ids":["usr_1"]""", visits(listOf("usr_1"), listOf("usr_1")))
+        assertTrue(!shows("Book a time"))
+        compose.keepPicture("add-a-day-chip")
+        press("Add a day")
+        waitForText("Who")
+        compose.keepPicture("add-a-day")
+        // It is one more day of the same job.
+        compose.onNodeWithText("Never").assertDoesNotExist()
+        inSheet("Book").performClick()
+        waitForText("Undo")
+        val added = lastChange().save.single()
+        assertEquals(listOf("usr_1", last.plusDays(1).toString(), "09:00", "15:30"), listOf(added.assignee_id, added.date, added.start, added.end))
+        assertTrue(added.id !in listOf("b0", "b1"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a visit nobody is going to says so, and is where somebody is chosen`() {
+        plan(PlannerBooking("b0", "t1", null, tomorrow.toString(), "09:00", "11:00"))
+        show(visits(emptyList()))
+        waitForText("Booked tomorrow 9 AM, nobody yet")
+        assertTrue(!shows("Assign someone"))
+        compose.keepPicture("visit-for-nobody")
+        press("Booked tomorrow 9 AM, nobody yet")
+        waitForText("Who")
+        inSheet("Sam").performClick()
+        inSheet("Save").performClick()
+        waitForText("Undo")
+        assertEquals(listOf("b0" to "usr_2"), lastChange().save.map { it.id to it.assignee_id })
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a long job never folds away the first visit nobody is going to`() {
+        val sam = listOf("usr_2")
+        show(""""assignee_ids":["usr_2"]""", visits(sam, sam, sam, sam, emptyList(), emptyList(), sam))
+        waitForText("Show 3 more")
+        compose.onAllNodesWithText("nobody yet", substring = true).assertCountEquals(1)
+        // The lines above name everybody already.
+        compose.onAllNodesWithText("Sam Okafor").assertCountEquals(0)
+        compose.keepPicture("long-job-with-nobody")
+    }
+
+    @Test
+    fun `one person working alone isn't told that nobody is going`() {
+        server.answer("GET /v1/members", ONE_PERSON)
+        show(visits(emptyList()))
+        waitUntil { !shows("Assign someone") }
+        compose.onNodeWithText("nobody yet", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the booking form says nothing about texting`() {
+        plan()
+        show(""""assignee_ids":["usr_2"]""")
+        press("Book a time")
+        waitForText("Who")
+        compose.onAllNodesWithText("Text ", substring = true).assertCountEquals(0)
+        compose.keepPicture("booking form")
+        inSheet("Book").performClick()
+        waitForText("Booked Sam")
+        assertEquals(listOf("t1"), lastChange().texts)
+        assertEquals(null, lastChange().reminders)
+    }
+
+    @Test
+    fun `a visit is taken off where it is, and its customer is asked about beside Undo`() {
+        plan(
+            PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
+            offers = listOf(TextOffer("text-1", "t1", "cv-1", "Your visit is off.", "Maria")),
+        )
+        show(""""scheduled_at":"$nine"""")
+        compose.onNode(hasText("Booked tomorrow 9", substring = true) and hasClickAction()).performClick()
+        waitForText("Who")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        press("Remove this visit")
+        waitForText("Text Maria about it?")
+        assertEquals(listOf("b1"), lastChange().remove)
+        assertEquals(null, lastChange().texts)
+        assertTrue(shows("Undo"))
+        press("Don't send")
+        waitUntil { !shows("Text Maria about it?") }
+        assertEquals("""POST /v1/scheduled-messages/drop {"ids":["text-1"]}""", server.sent.last())
+    }
+
+    @Test
+    fun `another due date takes back the question about the old one, and new notes don't`() {
+        show(""""due_on":"${LocalDate.now().plusDays(1)}"""")
+        val moved = TextOffer("text-1", "t1", "cv-1", "We come on Friday.", "Maria")
+        compose.runOnIdle { server.graph.askToText("co_1", "en", listOf("t1"), listOf(moved)) }
+        waitForText("Text Maria about it?")
+        press("More")
+        press("Priority")
+        press("High")
+        waitForSent()
+        waitForText("High")
+        assertTrue(shows("Text Maria about it?"))
+
+        press("Due tomorrow")
+        press("Today")
+        waitUntil { !shows("Text Maria about it?") }
+    }
+
+    @Test
+    fun `a visit that is over stays as it was, and the next is booked`() {
+        plan()
+        show(""""scheduled_at":"${nine.minus(3, ChronoUnit.DAYS)}"""")
+        compose.onNode(hasText("Was booked", substring = true) and hasClickAction()).assertDoesNotExist()
+        press("Book again")
+        waitForText("Who")
+        inSheet("Book").assertExists()
     }
 
     @Test
@@ -286,6 +626,73 @@ class TaskDetailTest {
         assertTrue(server.sent.single(), """"due_on":"${LocalDate.now()}"""" in server.sent.single())
         waitForText("Repeats")
         compose.onNodeWithText("Due today").assertExists()
+    }
+
+    private val furnace = """"assignee_ids":["usr_2"],"contact":{"id":"p1","name":"Maria Alvarez"},"contact_id":"p1","addr_street":"14 Birch Lane","description":"Filter is 16 x 25. The key is with the neighbour.""""
+    private val done = """"done":true,"status":"done","done_at":"2020-01-15T18:10:00Z","done_by_user_id":"usr_2""""
+    private val yearly = """"repeat":{"id":"s1","kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"}}"""
+    private val nextYear = LocalDate.now().plusYears(1)
+    private val nextOne = """"next_task":{"id":"t9","due_on":"$nextYear"}"""
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `finished work offers to do it again, in place of what plans open work`() {
+        show(furnace, done, """"due_on":"2020-01-10","scheduled_at":"2020-01-14T18:10:00Z"""")
+        compose.onNodeWithText("Done Jan 15, 2020, ", substring = true).assertTextContains("by Sam Okafor", substring = true)
+        compose.onNodeWithText("Was booked Jan 14, 2020", substring = true).assertExists()
+        listOf("Due", "Repeat", "Add due date", "Book a time").forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
+        press("Do this again")
+        waitForText("Every year")
+        compose.keepPicture("do-again")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, yearly, nextOne)
+        press("Every year")
+        waitForText("It comes back by itself.")
+        assertEquals(
+            """PATCH /v1/tasks/t1 {"repeat":{"kind":"after_done","unit":"month","every":12,"ends":{"kind":"never"},"books_itself":false}}""",
+            server.sent.single(),
+        )
+        waitForText("Next one")
+        compose.keepPicture("next-one")
+        press("Undo")
+        waitForSent(2)
+        assertEquals("""PATCH /v1/tasks/t1 {"repeat":null}""", server.sent.last())
+    }
+
+    @Test
+    fun `whoever finished it is named once, and somebody else it was given to as well`() {
+        show(furnace, done)
+        waitForText("by Sam Okafor")
+        compose.onNodeWithText("Sam Okafor").assertDoesNotExist()
+    }
+
+    @Test
+    fun `ticking it says that you did it, just now`() {
+        show(furnace)
+        compose.onNodeWithContentDescription("Mark done").performClick()
+        waitForText("Done today")
+        compose.onNodeWithText("by you", substring = true).assertExists()
+        // "You" is known before the team has loaded.
+        waitForText("Sam Okafor")
+    }
+
+    @Test
+    fun `once it is done it says when the next one is, and opens it`() {
+        show(furnace, done, yearly, nextOne)
+        compose.onNodeWithText("after it's done", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Do this again").assertDoesNotExist()
+        compose.onNode(hasText("Next one", substring = true) and hasClickAction()).assertTextContains("${nextYear.year}", substring = true).performClick()
+        assertEquals(listOf("task t9"), opened)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the one that came back says when it was done last, and opens that`() {
+        val lastYear = LocalDate.now().year - 1
+        show(furnace, yearly, """"due_on":"${LocalDate.now()}","last_task":{"id":"t0","done_at":"$lastYear-01-15T18:00:00Z"}""")
+        waitForText("Repeats 1 year after it's done")
+        compose.keepPicture("last-one")
+        compose.onNode(hasText("Last done Jan 15, $lastYear") and hasClickAction()).performClick()
+        assertEquals(listOf("task t0"), opened)
     }
 
     @Test
@@ -425,41 +832,6 @@ class TaskDetailTest {
         assertEquals(listOf("DELETE /v1/tasks/t1/subscription", "PUT /v1/tasks/t1/confirmation"), server.sent.map { it.substringBefore(" {") })
     }
 
-    @Test
-    fun `a plain task is deleted at once and the screen closes`() {
-        show()
-        menu("Delete task")
-        waitForSent()
-        waitUntil { opened == listOf("back") }
-        assertEquals("DELETE /v1/tasks/t1", server.sent.single())
-        waitForText("Task deleted.")
-    }
-
-    @Test
-    fun `a task with a note asks before it's deleted`() {
-        server.answer(
-            "GET /v1/tasks/t1/activity",
-            """{"data":[{"kind":"comment","id":"n1","created_at":"2026-12-21T10:00:00Z","body":"Gate code 4411","author":{"user_id":"usr_2","display_name":"Sam Okafor"}}],"next_cursor":null}""",
-        )
-        show(waitFor = "Gate code 4411")
-        menu("Delete task")
-        waitForText("This task has a note.")
-        compose.onNodeWithText("Keep task").assertExists()
-        assertTrue(server.sent.isEmpty())
-        press("Delete")
-        waitForSent()
-        assertEquals("DELETE /v1/tasks/t1", server.sent.single())
-    }
-
-    @Test
-    fun `a task whose notes can't be read asks before it's deleted`() {
-        server.answers["GET /v1/tasks/t1/activity"] = MockResponse(code = 500, body = "{}")
-        show()
-        menu("Delete task")
-        waitForText("This task will be removed for everyone on your team.")
-        assertTrue(server.sent.isEmpty())
-    }
-
     private fun showFiles(waitFor: String) = show(
         """"attachments":[
           {"id":"f1","source":"note","kind":"file","file_name":"permit.pdf","content_type":"application/pdf","size_bytes":2048,"created_at":"2026-12-21T10:00:00Z","note_id":"n1"},
@@ -501,14 +873,6 @@ class TaskDetailTest {
         pressDeleteFile()
         waitForText("It could not be saved.")
         compose.onNodeWithText("Delete this file?").assertExists()
-    }
-
-    @Test
-    fun `the question counts what goes with the task`() {
-        assertEquals(null, taskDeleteSummary(0, 0, "en"))
-        assertEquals("3 notes", taskDeleteSummary(3, 0, "en"))
-        assertEquals("a note and 2 files", taskDeleteSummary(1, 2, "en"))
-        assertEquals("2 notes et un fichier", taskDeleteSummary(2, 1, "fr-CA"))
     }
 
     // The customer's photos

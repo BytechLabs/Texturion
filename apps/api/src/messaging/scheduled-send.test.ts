@@ -354,6 +354,19 @@ it("holds a late text until quiet hours end at the destination", async () => {
   })]);
 });
 
+it("sends what somebody pressed Send for, at night and with a calendar nobody has checked", async () => {
+  const { sb, fires } = harness({
+    due: [scheduledRow({
+      origin: "correction", approved_at: "2026-08-03T07:00:00Z", task_id: "33333333-0000-4000-8000-000000000003",
+      send_at: "2026-08-03T07:00:00Z", claimed_at: "2026-08-03T07:01:00Z",
+    })],
+    calendarOutbox: [{ id: "waiting" }],
+  });
+  stubFetch(sb.route);
+  await runScheduledSendJob(env, new Date("2026-08-03T07:01:00Z"));
+  expect(fires).toHaveLength(1);
+});
+
 describe("the workspace decides whether a reply holds an automatic text", () => {
   const replied = "2026-08-03T11:00:00Z";
 

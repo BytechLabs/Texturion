@@ -174,10 +174,12 @@ Trash, restore and spam changes invalidate a baseline that could include the
 affected activity. A member with hidden lines gets a baseline computed from
 their visible conversations. The owner recap uses the workspace baseline.
 
-Details and the owner recap count distinct callers who had a missed or
-voicemail call during the selected window. A caller is reached once the crew
-answers by text or phone before the window closes. The Details link opens the
-live list of conversations awaiting a reply.
+Until there is a baseline the clients show the figure alone (D284).
+
+The owner recap counts distinct callers who had a missed or voicemail call
+during the selected window. A caller is reached once the crew answers by text or
+phone before the window closes. The report still returns the count, but the panel
+leaves it out: missed callers are in the list at the top of For you (D284).
 
 ## Per-member numbers are the owner's choice
 
@@ -192,8 +194,8 @@ the owner has made it, the whole crew sees it: a leaderboard nobody may look at
 is not a leaderboard, and the opt-in is the control.
 
 `null` rather than `[]` is deliberate — "the owner has not opted in" and "nobody
-has answered anything" are different facts, and the clients say different things
-about them.
+has answered anything" are different facts. Neither has rows on the panel
+(D284). The setting is on the server only: no app shows a switch for it yet.
 
 ## Exactness, and the one cap
 

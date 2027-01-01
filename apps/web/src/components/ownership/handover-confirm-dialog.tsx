@@ -1,8 +1,7 @@
 "use client";
 
-import { HANDOVER_CONFIRM_FIELD, HANDOVER_CONFIRM_REJECTED, HANDOVER_CONFIRM_RESEND, HANDOVER_CONFIRM_RESENT, HANDOVER_CONFIRM_SUBMIT, HANDOVER_CONFIRM_SUBMITTING, HANDOVER_CONFIRM_TITLE, HANDOVER_CONFIRM_WHERE, isHandoverCode } from '@loonext/shared';
-import type { HandoverConfirmationKind } from '@loonext/shared';
-import { useEffect, useRef, useState } from "react";
+import { HANDOVER_CODE_DESTINATION, HANDOVER_CONFIRM_FIELD, HANDOVER_CONFIRM_REJECTED, HANDOVER_CONFIRM_RESEND, HANDOVER_CONFIRM_RESENT, HANDOVER_CONFIRM_SUBMIT, HANDOVER_CONFIRM_SUBMITTING, HANDOVER_CONFIRM_TITLE, HANDOVER_CONFIRM_WHERE, isHandoverCode } from '@loonext/shared';
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +15,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sayWith, useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/translate";
+import { wayTo } from "@/lib/auth/second-step-ways";
+import type { ActionConfirmation } from "@/lib/hooks/use-action-confirmation";
+import { secondFactors } from "@/lib/supabase/second-factor";
+import type { SecondFactors } from "@/lib/supabase/second-factor";
 
 /**
  * #537 — the confirmation in front of a handover.
@@ -28,12 +32,9 @@ import { sayWith, useT } from "@/i18n/provider";
  * to the account — and without this dialog the refusal was a dead end: the action
  * failed with a message about a code nobody could enter.
  *
- * All three collect the same thing here, and there is deliberately no branch for the
- * third: the person opens the same app and reads the same six digits, so a second
- * phrasing for the identical physical act would read as a different demand. What
- * differs is where the digits GO, which is `useActionConfirmation`'s business — for
- * `reprove` they are proved against Supabase in the browser and the action is
- * retried with none. This component never needs to know which.
+ * The first two are the same thing to the person, so they look the same: their
+ * passkey if they have one, six digits from their app if not. The third asks for the
+ * emailed digits. Where an answer GOES is `useActionConfirmation`'s business.
  *
  * ## What binds it
  *
@@ -56,29 +57,28 @@ import { sayWith, useT } from "@/i18n/provider";
  * `kind === "email"` rather than a list of the kinds that do not get it.
  */
 export function HandoverConfirmDialog({
-  kind,
-  pending,
-  rejected,
+  gate,
+  pending: retrying = false,
   resent = false,
   deletes = false,
-  onConfirm,
-  onResend,
-  onCancel,
+  email = null,
+  onNoFactor,
 }: {
-  /** Which prompt the server asked for, or null when nothing is being confirmed. */
-  kind: HandoverConfirmationKind | null;
-  pending: boolean;
-  /** True after a code came back refused, so the copy can say so once. */
-  rejected: boolean;
+  gate: Omit<ActionConfirmation, "demanded">;
+  /** The action itself is running again. */
+  pending?: boolean;
   /** A new code has just gone out. */
   resent?: boolean;
   /** What the right code does is delete, so the button says that. */
   deletes?: boolean;
-  onConfirm: (code: string) => void;
-  onResend: () => void;
-  onCancel: () => void;
+  /** Where the code was emailed, when that is known here. */
+  email?: string | null;
+  /** The way on for somebody without what is asked for, and what the way back says. */
+  onNoFactor?: (back: MessageKey) => void;
 }) {
   const t = useT();
+  const { kind, rejected } = gate;
+  const pending = retrying || gate.requesting;
   // #228: the shared handover copy names catalogue keys, so this dialog says
   // them in the reader's language.
   const say = sayWith(t);
@@ -108,61 +108,170 @@ export function HandoverConfirmDialog({
     if (resent) field.current?.focus();
   }, [resent]);
 
+  // What they have to prove it with, once an emailed code isn't what is asked for.
+  const [loaded, setLoaded] = useState<SecondFactors | "failed" | null>(null);
+  const [wantsCode, setWantsCode] = useState(false);
+  /** What was refused before they went to the other way isn't about this one. */
+  const [isFresh, setIsFresh] = useState(false);
+  useEffect(() => { if (pending) setIsFresh(false); }, [pending]);
+  function askForCode(wanted: boolean) {
+    setWantsCode(wanted);
+    setIsFresh(true);
+  }
+  /** Counts the questions, so the answer to an older one isn't used. */
+  const question = useRef(0);
+  const loadFactors = useCallback(async () => {
+    question.current += 1;
+    const asked = question.current;
+    const found = await secondFactors().catch(() => "failed" as const);
+    if (question.current === asked) setLoaded(found);
+  }, []);
+  useEffect(() => {
+    setLoaded(null);
+    setWantsCode(false);
+    if (kind === null || HANDOVER_CODE_DESTINATION[kind] === "api") return;
+    void loadFactors();
+    return () => { question.current += 1; };
+  }, [kind, loadFactors]);
+  const didLoadFail = loaded === "failed";
+  const factors = didLoadFail ? null : loaded;
+
+  // It opens once we know what to ask for, so the question never changes under a hand.
+  const isWaiting = kind !== null && HANDOVER_CODE_DESTINATION[kind] !== "api" && loaded === null;
+  const passkey = wantsCode ? undefined : factors?.passkey;
+  const needsOtherBrowser = factors?.passkeyElsewhere === true && !factors.code;
+  const asksForCode = !passkey && !didLoadFail && !needsOtherBrowser;
   const valid = isHandoverCode(code);
 
+  function describe() {
+    if (kind === null) return null;
+    if (didLoadFail) return t("common.loadFailed");
+    if (needsOtherBrowser) return t("onboarding.mfaPasskeyElsewhere");
+    if (passkey) return t("onboarding.mfaPasskeyBody");
+    return kind === "email" && email
+      ? t("domain.handoverWhereEmailTo", { email })
+      : say(HANDOVER_CONFIRM_WHERE[kind]);
+  }
+
+  /** The other ways on, under what is asked for. */
+  function instead() {
+    if (didLoadFail) return null;
+    if (kind === "email") {
+      return (
+        <InsteadLink onClick={gate.handleResend} disabled={pending || resent}>
+          {say(resent ? HANDOVER_CONFIRM_RESENT : HANDOVER_CONFIRM_RESEND)}
+        </InsteadLink>
+      );
+    }
+    if (passkey && factors?.code) {
+      return (
+        <InsteadLink onClick={() => askForCode(true)} disabled={pending}>
+          {t(wayTo("code", "passkey"))}
+        </InsteadLink>
+      );
+    }
+    const hasPasskey = factors?.passkey !== undefined || needsOtherBrowser;
+    return (
+      <>
+        {wantsCode && (
+          <InsteadLink onClick={() => askForCode(false)} disabled={pending}>
+            {t(wayTo("passkey", "code"))}
+          </InsteadLink>
+        )}
+        {onNoFactor && (
+          <InsteadLink
+            onClick={() => onNoFactor(wayTo(hasPasskey ? "passkey" : "code", "recovery"))}
+            disabled={pending}
+          >
+            {t(wayTo("recovery", asksForCode ? "code" : "passkey"))}
+          </InsteadLink>
+        )}
+      </>
+    );
+  }
+
   return (
-    <Dialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
+    <Dialog open={kind !== null && !isWaiting} onOpenChange={(open) => !open && gate.handleDismiss()}>
       <DialogContent className="sm:max-w-sm" asksForProof>
         <DialogHeader>
-          <DialogTitle>{say(HANDOVER_CONFIRM_TITLE)}</DialogTitle>
+          <DialogTitle>
+            {asksForCode ? kind && say(HANDOVER_CONFIRM_TITLE[kind]) : t("onboarding.mfaPasskeyTitle")}
+          </DialogTitle>
           <DialogDescription>
-            {kind ? say(HANDOVER_CONFIRM_WHERE[kind]) : ""}
+            {describe()}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
-          <Label htmlFor="handover-code">{say(HANDOVER_CONFIRM_FIELD)}</Label>
-          <Input
-            id="handover-code"
-            ref={field}
-            // `text` with a numeric keypad rather than `number`: a number input
-            // strips leading zeros, and a code beginning 0 is one in ten.
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            // oxlint-disable-next-line jsx-a11y/no-autofocus -- The confirmation dialog opens in response to an action.
-            autoFocus
-            maxLength={7}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && valid && !pending) onConfirm(code);
-            }}
-          />
-          {rejected && (
+          {asksForCode && (
+            <>
+              <Label htmlFor="handover-code">{say(HANDOVER_CONFIRM_FIELD)}</Label>
+              <Input
+                id="handover-code"
+                ref={field}
+                // `text` with a numeric keypad rather than `number`: a number input
+                // strips leading zeros, and a code beginning 0 is one in ten.
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                // oxlint-disable-next-line jsx-a11y/no-autofocus -- The confirmation dialog opens in response to an action.
+                autoFocus
+                maxLength={7}
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && valid && !pending) gate.handleConfirm(code);
+                }}
+              />
+            </>
+          )}
+          {/* The box empties after a wrong code. What is typed then is another one. */}
+          {rejected && !isFresh && code === "" && (
             <p role="status" className="text-[12.5px] text-app-clay">
-              {say(HANDOVER_CONFIRM_REJECTED)}
+              {passkey ? t("onboarding.mfaPasskeyFailed") : say(HANDOVER_CONFIRM_REJECTED)}
             </p>
           )}
-          {kind === "email" && (
-            <Button variant="outline" size="sm" onClick={onResend} disabled={pending || resent}>
-              {say(resent ? HANDOVER_CONFIRM_RESENT : HANDOVER_CONFIRM_RESEND)}
-            </Button>
-          )}
+          {instead()}
         </div>
 
         <DialogFooter>
-          <Button
-            variant={deletes ? "destructive" : "default"}
-            disabled={!valid || pending}
-            onClick={() => onConfirm(code)}
-          >
-            {deletes
-              ? t("common.delete")
-              : say(pending ? HANDOVER_CONFIRM_SUBMITTING : HANDOVER_CONFIRM_SUBMIT)}
-          </Button>
+          {didLoadFail && (
+            <Button onClick={() => { void loadFactors(); }}>{t("common.retry")}</Button>
+          )}
+          {passkey && (
+            <Button disabled={pending} onClick={() => gate.handlePasskey(passkey)}>
+              {pending ? say(HANDOVER_CONFIRM_SUBMITTING) : t("onboarding.mfaUsePasskey")}
+            </Button>
+          )}
+          {asksForCode && (
+            <Button
+              variant={deletes ? "destructive" : "default"}
+              disabled={!valid || pending}
+              onClick={() => gate.handleConfirm(code)}
+            >
+              {deletes
+                ? t("common.delete")
+                : say(pending ? HANDOVER_CONFIRM_SUBMITTING : HANDOVER_CONFIRM_SUBMIT)}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Under the field: for somebody who can't type the code yet. */
+export function InsteadLink({
+  children, onClick, disabled,
+}: { children: React.ReactNode; onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      className="block py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:no-underline"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {children}
+    </button>
   );
 }

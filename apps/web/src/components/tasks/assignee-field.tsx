@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { MemberAvatar, useMemberNames } from "@/components/inbox/member-avatar";
+import { MemberAvatar } from "@/components/inbox/member-avatar";
 import {
   Popover,
   PopoverContent,
@@ -22,6 +22,7 @@ import {
   STACK_LIMIT,
   toggleAssignee,
 } from "./task-assignees";
+import { useCrewNames } from "./use-crew-names";
 
 /**
  * Up to three overlapping avatars, then "+N". The whole stack is one image to
@@ -30,10 +31,13 @@ import {
 export function AssigneeStack({
   names,
   memberIds,
+  label,
   className,
 }: {
   names: readonly string[];
   memberIds: readonly string[];
+  /** What is read out instead of who the task is given to. */
+  label?: string;
   className?: string;
 }) {
   const t = useT();
@@ -48,7 +52,7 @@ export function AssigneeStack({
   return (
     <span
       role="img"
-      aria-label={t("tasks.assigneesAria", { names: spoken })}
+      aria-label={label ?? t("tasks.assigneesAria", { names: spoken })}
       className={cn("flex shrink-0 items-center gap-0.5", className)}
     >
       {shown.map((name, index) => (
@@ -107,13 +111,9 @@ export function AssigneeField({
   const t = useT();
   const me = useMe();
   const members = useActiveMembers();
-  const roster = useMemberNames();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([...value]);
-
-  // The viewer's own name is known before everyone else's.
-  const ownName = (userId: string) => (userId === me.data?.user_id ? me.data.display_name : "");
-  const names = value.map((userId) => (roster.get(userId) ?? ownName(userId)) || t("tasks.teammate"));
+  const names = useCrewNames()(value);
   const summary = assigneeSummary(names, t);
   const atMax = draft.length >= MAX_ASSIGNEES;
 

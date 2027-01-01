@@ -4,6 +4,10 @@ private struct PanelLineOpenedKey: EnvironmentKey {
     static let defaultValue: (@MainActor () -> Void)? = nil
 }
 
+private struct PanelRowOpenedKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (String) -> Void)? = nil
+}
+
 private struct OpenPanelLinesKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -13,6 +17,12 @@ extension EnvironmentValues {
     var openPanelLines: Bool {
         get { self[OpenPanelLinesKey.self] }
         set { self[OpenPanelLinesKey.self] = newValue }
+    }
+
+    /// Inside `PanelLines`: what to do once a row in a panel has opened, by the row's id.
+    var panelRowOpened: (@MainActor (String) -> Void)? {
+        get { self[PanelRowOpenedKey.self] }
+        set { self[PanelRowOpenedKey.self] = newValue }
     }
 }
 
@@ -38,6 +48,7 @@ struct PanelLines<Panel: View>: View {
                 VStack(alignment: .leading, spacing: 0) { panel(id) }
                     .id(id)
                     .environment(\.panelLineOpened) { bringIntoView(id) }
+                    .environment(\.panelRowOpened, bringIntoView)
             }
         }
     }
@@ -50,6 +61,7 @@ struct PanelSection<Action: View, Content: View>: View {
     private let figure: String?
     private let glance: TimedText?
     private let alert: String?
+    private let failure: String?
     private let action: Action?
     private let opens: Bool
     private let content: Content
@@ -63,6 +75,7 @@ struct PanelSection<Action: View, Content: View>: View {
     ///   - figure: What it adds up to.
     ///   - glance: The same for the line alone, where the open panel leads with it.
     ///   - alert: Only for something wrong. Opened, the rows say it themselves.
+    ///   - failure: Only for something that never arrived. It stands in place of `alert`.
     ///   - opens: False when the figure is all there is: one plain row, with nothing to press.
     ///   - action: A control that changes what the panel shows.
     init(
@@ -70,6 +83,7 @@ struct PanelSection<Action: View, Content: View>: View {
         figure: String? = nil,
         glance: TimedText? = nil,
         alert: String? = nil,
+        failure: String? = nil,
         opens: Bool = true,
         @ViewBuilder action: () -> Action,
         @ViewBuilder content: () -> Content
@@ -78,6 +92,7 @@ struct PanelSection<Action: View, Content: View>: View {
         self.figure = figure
         self.glance = glance
         self.alert = alert
+        self.failure = failure
         self.action = action()
         self.opens = opens
         self.content = content()
@@ -148,12 +163,12 @@ struct PanelSection<Action: View, Content: View>: View {
                     Text(label)
                         .font(.golos(13.5, weight: .medium))
                         .foregroundStyle(BrandColor.ink)
-                    if let alert, !isOpen {
-                        Text(alert)
-                            .font(.golos(12, weight: .semibold))
-                            .foregroundStyle(BrandColor.overdueAmber)
-                    }
                     if textSize.isAccessibilitySize { lineFigure }
+                    if let wrong = failure ?? alert, !isOpen {
+                        Text(wrong)
+                            .font(.golos(12, weight: .semibold))
+                            .foregroundStyle(failure == nil ? BrandColor.overdueAmber : BrandColor.destructive)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -218,6 +233,7 @@ extension PanelSection where Action == EmptyView {
         figure: String? = nil,
         glance: TimedText? = nil,
         alert: String? = nil,
+        failure: String? = nil,
         opens: Bool = true,
         @ViewBuilder content: () -> Content
     ) {
@@ -225,6 +241,7 @@ extension PanelSection where Action == EmptyView {
         self.figure = figure
         self.glance = glance
         self.alert = alert
+        self.failure = failure
         self.action = nil
         self.opens = opens
         self.content = content()

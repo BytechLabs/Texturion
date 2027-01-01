@@ -31,7 +31,7 @@ import Foundation
 ///
 /// The shared vocabulary, so the phone and the laptop agree word for word:
 /// texto · conversation · client · équipe · espace de travail · numéro · tâche ·
-/// rappel · devis · acompte · forfait · facturation · paramètres ·
+/// rappel · soumission · acompte · forfait · facturation · paramètres ·
 /// boîte de réception.
 enum ThreadStrings {
     static let section = AppStrings.Section(
@@ -55,7 +55,9 @@ enum ThreadStrings {
             "quotes.withdrawTitle": "Withdraw this quote?",
             "quotes.withdrawDetail": "The customer will no longer be able to accept it.",
             "quotes.undoAcceptance": "Undo their yes",
-            "quotes.undoAcceptanceDetail": "The customer will be able to answer the quote again before it expires.",
+            "quotes.undoAcceptanceDetail": "The quote goes back to how it was.",
+            "quotes.markAccepted": "They said yes",
+            "quotes.nameSaidYes": "{name} said yes",
             "quotes.markDeclined": "They said no",
             "quotes.declineReason": "Why they said no",
             "quotes.declineCrewDetail": "The customer will no longer be able to accept this quote.",
@@ -64,17 +66,22 @@ enum ThreadStrings {
             "quotes.statusExpired":
                 "Expired",
             "quotes.outstandingTitle":
-                "Quotes with no answer",
+                "Quotes to follow up",
             "quotes.showAll": "Show all {count}",
             "quotes.remind": "Send a reminder",
             "quotes.reminded": "Reminded",
+            "quotes.reminderLost": "Reminder not delivered",
+            "quotes.remindChoice": "Remind them after {first} and {last} days",
+            "quotes.reminderOn": "reminder {day}",
+            "quotes.stopReminders": "Stop reminders",
+            "quotes.remindersStopped": "Reminders stopped",
             "quotes.opened": "Opened",
             "quotes.change": "Change",
             "quotes.quoteAgain": "Quote again",
             "quotes.replaces": "Sending this withdraws the quote they have now.",
             "quotes.bookWork": "Book the work",
             "quotes.lineFor": "Quote for {amount}",
-            "quotes.booked": "Said yes and booked",
+            "quotes.booked": "Booked",
             "quotes.sendQuote": "Send quote",
             "quotes.askForPayment": "Ask for payment",
             "quotes.newQuote":
@@ -82,6 +89,15 @@ enum ThreadStrings {
             "quotes.quoteFor": "Quote for {name}",
             "quotes.sendFor":
                 "Send for {amount}",
+            "quotes.addPrice": "Add another price",
+            "quotes.priceName": "Option",
+            "quotes.priceNameOf": "Name of price {number}",
+            "quotes.priceAmountOf": "Amount of price {number}",
+            "quotes.removePrice": "Remove price {number}",
+            "quotes.needPriceNames": "Give each price a name. The customer picks between them.",
+            "quotes.priceRange": "{low} to {high}",
+            "quotes.leadSaidNoToPrices": "Said no to every price",
+            "quotes.whichPrice": "Which price did they say yes to?",
             "quotes.sending":
                 "Sending…",
             "quotes.saveDraft":
@@ -94,6 +110,8 @@ enum ThreadStrings {
                 "The work",
             "quotes.expiresInDays":
                 "The price holds for {days} days.",
+            "quotes.pricesExpireInDays":
+                "The prices hold for {days} days.",
             "quotes.needAmount":
                 "Put a number in, and make it more than zero.",
             "quotes.needDescription":
@@ -162,7 +180,6 @@ enum ThreadStrings {
             "thread.sent": "Sent",
             "thread.delivered": "Delivered",
             "thread.sendNow": "Send now",
-            "thread.retry": "Retry",
             "thread.sendAgain": "Send again",
             "thread.finishCurrentDraft": "Finish or clear your current draft first.",
             "thread.onePhoto": "1 photo",
@@ -267,11 +284,11 @@ enum ThreadStrings {
             "thread.automationMissedCallText": "Missed-call text",
             "thread.automationJobRating": "Rating request",
             "thread.automationReminder": "Task reminder",
+            "thread.automationQuoteReminder": "Quote reminder",
             "thread.openTask": "Open task",
             "thread.photoUnavailable": "Photo unavailable. Tap to retry.",
             "thread.copyText": "Copy text",
             "thread.done": "Done",
-            "thread.retrySend": "Retry send",
             "thread.makeTask": "Make a task",
 
             // --- Make a task (#214) -----------------------------------------------
@@ -318,6 +335,7 @@ enum ThreadStrings {
             "thread.scheduledWaiting": "Waiting",
             "thread.scheduledGoesOut": "Goes out {when}",
             "thread.scheduledGoingOut": "Going out now",
+            "thread.scheduledMarkTold": "Mark as told",
             "thread.scheduledDontSend": "Don't send",
 
             // --- Photos & files (#165 / #317) --------------------------------------
@@ -362,6 +380,7 @@ enum ThreadStrings {
             "thread.noShareThreads": "No conversations you can text match this search.",
             "thread.savedReply": "Saved reply",
             "thread.sendLater": "Send later",
+            "thread.send": "Send",
             "thread.sendMessage": "Send message",
             "thread.saveNote": "Save note",
             "thread.removeAttachment": "Remove attachment",
@@ -484,11 +503,13 @@ enum ThreadStrings {
             "thread.leadQuoteFailed": "Quote for {amount}, not\u{00A0}delivered",
             "thread.leadRequestFailed": "Request for {amount}, not\u{00A0}delivered",
             "thread.leadNoAnswer": "Quote for {amount}, no answer yet",
+            "thread.leadQuoteReminderFailed": "Quote for {amount}, reminder not\u{00A0}delivered",
+            "thread.leadOwedReminderFailed": "{amount} owed, reminder not\u{00A0}delivered",
             "thread.leadOwedDay": "{amount} owed for 1 day",
             "thread.leadOwedDays": "{amount} owed for {days} days",
             "thread.leadAndMore": "{what}, and {count} more",
-            "thread.leadOnTheWay": "{name} is on the way, about {time}",
-            "thread.leadYouOnTheWay": "You're on the way, about {time}",
+            "thread.leadOnTheWay": "{name} arrives about {time}",
+            "thread.leadYouOnTheWay": "You arrive about {time}",
             "thread.leadWasBooked": "Was booked {when}",
             "thread.leadWasDue": "Was due {when}",
             "thread.openWorkAria": "{line}. Open money, tasks and notes",
@@ -496,7 +517,7 @@ enum ThreadStrings {
             "thread.workTasks": "Tasks",
             "thread.workNotes": "Notes",
             "thread.showDone": "Show {count} done",
-            "thread.hideDone": "Hide what's done",
+            "thread.hideDone": "Hide done",
             "thread.addMoneyAria": "Send a quote or ask for a payment",
             "thread.whatHappened": "What happened",
             "thread.nothingHappened": "Nothing yet.",
@@ -731,6 +752,7 @@ enum ThreadStrings {
             "thread.sysQuoteSent": "{by} sent a quote",
             "thread.sysQuoteAccepted": "They said yes to the quote",
             "thread.sysQuoteDeclined": "They said no to the quote",
+            "thread.sysQuoteAcceptedBy": "{by} noted that they said yes",
             "thread.sysQuoteDeclinedBy": "{by} noted that they said no",
             "thread.sysQuoteWithdrawn": "{by} withdrew the quote",
             "thread.sysQuoteReopened": "{by} reopened the quote",
@@ -854,47 +876,63 @@ enum ThreadStrings {
             // so the three clients say one thing; pinned by
             // quote-copy-parity.test.ts.
             "quotes.statusDraft":
-                "Pas envoyé",
+                "Pas envoyée",
             "quotes.statusSent":
-                "Pas encore ouvert",
+                "Pas encore ouverte",
             "quotes.statusViewed":
-                "Ouvert, sans réponse",
+                "Ouverte, sans réponse",
             "quotes.statusAccepted":
                 "A dit oui",
             "quotes.statusDeclined":
                 "A dit non",
-            "quotes.statusWithdrawn": "Retiré",
+            "quotes.statusWithdrawn": "Retirée",
             "quotes.withdraw": "Retirer",
-            "quotes.withdrawTitle": "Retirer ce devis ?",
+            "quotes.withdrawTitle": "Retirer cette soumission ?",
             "quotes.withdrawDetail": "Le client ne pourra plus l’accepter.",
             "quotes.undoAcceptance": "Annuler son oui",
-            "quotes.undoAcceptanceDetail": "Le client pourra répondre de nouveau avant l’expiration du devis.",
+            "quotes.undoAcceptanceDetail": "La soumission redevient comme avant.",
+            "quotes.markAccepted": "Le client a dit oui",
+            "quotes.nameSaidYes": "{name} a dit oui",
             "quotes.markDeclined": "Le client a dit non",
             "quotes.declineReason": "Raison du non",
-            "quotes.declineCrewDetail": "Le client ne pourra plus accepter ce devis.",
-            "quotes.deleteDraft": "Supprimer le devis",
-            "quotes.deleteDraftDetail": "Le devis non envoyé sera retiré de la conversation.",
+            "quotes.declineCrewDetail": "Le client ne pourra plus accepter cette soumission.",
+            "quotes.deleteDraft": "Supprimer la soumission",
+            "quotes.deleteDraftDetail": "La soumission non envoyée sera retirée de la conversation.",
             "quotes.statusExpired":
-                "Expiré",
+                "Expirée",
             "quotes.outstandingTitle":
-                "Devis sans réponse",
+                "Soumissions à relancer",
             "quotes.showAll": "Tout afficher ({count})",
             "quotes.remind": "Envoyer un rappel",
             "quotes.reminded": "Rappel envoyé",
-            "quotes.opened": "Ouvert",
+            "quotes.reminderLost": "Rappel non livré",
+            "quotes.remindChoice": "Envoyer un rappel après {first} et {last} jours",
+            "quotes.reminderOn": "rappel {day}",
+            "quotes.stopReminders": "Arrêter les rappels",
+            "quotes.remindersStopped": "Rappels arrêtés",
+            "quotes.opened": "Ouverte",
             "quotes.change": "Modifier",
-            "quotes.quoteAgain": "Refaire le devis",
-            "quotes.replaces": "L'envoi de ce devis retire celui que le client a déjà.",
+            "quotes.quoteAgain": "Refaire la soumission",
+            "quotes.replaces": "L'envoi de cette soumission retire celle que le client a déjà.",
             "quotes.bookWork": "Planifier le travail",
-            "quotes.lineFor": "Devis de {amount}",
-            "quotes.booked": "A dit oui, planifié",
-            "quotes.sendQuote": "Envoyer le devis",
+            "quotes.lineFor": "Soumission de {amount}",
+            "quotes.booked": "Planifié",
+            "quotes.sendQuote": "Envoyer la soumission",
             "quotes.askForPayment": "Demander le paiement",
             "quotes.newQuote":
-                "Faire un devis",
-            "quotes.quoteFor": "Devis pour {name}",
+                "Faire une soumission",
+            "quotes.quoteFor": "Soumission pour {name}",
             "quotes.sendFor":
                 "Envoyer pour {amount}",
+            "quotes.addPrice": "Ajouter un autre prix",
+            "quotes.priceName": "Option",
+            "quotes.priceNameOf": "Nom du prix {number}",
+            "quotes.priceAmountOf": "Montant du prix {number}",
+            "quotes.removePrice": "Retirer le prix {number}",
+            "quotes.needPriceNames": "Donnez un nom à chaque prix. Le client choisit entre eux.",
+            "quotes.priceRange": "{low} à {high}",
+            "quotes.leadSaidNoToPrices": "A dit non à tous les prix",
+            "quotes.whichPrice": "À quel prix le client a-t-il dit oui ?",
             "quotes.sending":
                 "Envoi…",
             "quotes.saveDraft":
@@ -907,6 +945,8 @@ enum ThreadStrings {
                 "Les travaux",
             "quotes.expiresInDays":
                 "Le prix tient pendant {days} jours.",
+            "quotes.pricesExpireInDays":
+                "Les prix tiennent pendant {days} jours.",
             "quotes.needAmount":
                 "Inscrivez un montant supérieur à zéro.",
             "quotes.needDescription":
@@ -972,7 +1012,6 @@ enum ThreadStrings {
             "thread.sent": "Envoyé",
             "thread.delivered": "Livré",
             "thread.sendNow": "Envoyer maintenant",
-            "thread.retry": "Réessayer",
             "thread.sendAgain": "Renvoyer",
             "thread.finishCurrentDraft": "Terminez ou effacez d’abord votre brouillon.",
             "thread.onePhoto": "1 photo",
@@ -1078,11 +1117,11 @@ enum ThreadStrings {
             "thread.automationMissedCallText": "Texto d’appel manqué",
             "thread.automationJobRating": "Demande d’évaluation",
             "thread.automationReminder": "Rappel de tâche",
+            "thread.automationQuoteReminder": "Rappel de soumission",
             "thread.openTask": "Ouvrir la tâche",
             "thread.photoUnavailable": "Photo indisponible. Touchez pour réessayer.",
             "thread.copyText": "Copier le texte",
             "thread.done": "Fait",
-            "thread.retrySend": "Renvoyer",
             "thread.makeTask": "Créer une tâche",
 
             // --- Make a task (#214) -----------------------------------------------
@@ -1131,6 +1170,7 @@ enum ThreadStrings {
             "thread.scheduledWaiting": "En attente",
             "thread.scheduledGoesOut": "Part {when}",
             "thread.scheduledGoingOut": "Part maintenant",
+            "thread.scheduledMarkTold": "Marquer comme prévenu",
             "thread.scheduledDontSend": "Ne pas envoyer",
 
             // --- Photos & files (#165 / #317) --------------------------------------
@@ -1177,6 +1217,7 @@ enum ThreadStrings {
             "thread.noShareThreads": "Aucune conversation où vous pouvez envoyer des textos ne correspond à cette recherche.",
             "thread.savedReply": "Réponse enregistrée",
             "thread.sendLater": "Envoyer plus tard",
+            "thread.send": "Envoyer",
             "thread.sendMessage": "Envoyer le message",
             "thread.saveNote": "Enregistrer la note",
             "thread.removeAttachment": "Retirer la pièce jointe",
@@ -1296,17 +1337,19 @@ enum ThreadStrings {
             "thread.leadDisputed": "{amount} contestés",
             "thread.leadSaidYes": "A dit oui à {amount}",
             "thread.leadSaidNo": "A dit non à {amount}",
-            "thread.leadWithdrawn": "Devis de {amount}, retiré",
-            "thread.leadExpired": "Devis de {amount}, expiré",
-            "thread.leadNotSent": "Devis de {amount}, pas\u{00A0}envoyé",
-            "thread.leadQuoteFailed": "Devis de {amount}, non\u{00A0}livré",
+            "thread.leadWithdrawn": "Soumission de {amount}, retirée",
+            "thread.leadExpired": "Soumission de {amount}, expirée",
+            "thread.leadNotSent": "Soumission de {amount}, pas\u{00A0}envoyée",
+            "thread.leadQuoteFailed": "Soumission de {amount}, non\u{00A0}livrée",
             "thread.leadRequestFailed": "Demande de {amount}, non\u{00A0}livrée",
-            "thread.leadNoAnswer": "Devis de {amount}, sans réponse",
+            "thread.leadNoAnswer": "Soumission de {amount}, sans réponse",
+            "thread.leadQuoteReminderFailed": "Soumission de {amount}, rappel non\u{00A0}livré",
+            "thread.leadOwedReminderFailed": "{amount} à payer, rappel non\u{00A0}livré",
             "thread.leadOwedDay": "{amount} dus depuis 1 jour",
             "thread.leadOwedDays": "{amount} dus depuis {days} jours",
             "thread.leadAndMore": "{what}, et {count} de plus",
-            "thread.leadOnTheWay": "{name} est en route, vers {time}",
-            "thread.leadYouOnTheWay": "Vous êtes en route, vers {time}",
+            "thread.leadOnTheWay": "{name} arrive vers {time}",
+            "thread.leadYouOnTheWay": "Vous arrivez vers {time}",
             "thread.leadWasBooked": "Était prévu {when}",
             "thread.leadWasDue": "Était à faire {when}",
             "thread.openWorkAria": "{line}. Ouvrir l'argent, les tâches et les notes",
@@ -1315,7 +1358,7 @@ enum ThreadStrings {
             "thread.workNotes": "Notes",
             "thread.showDone": "Afficher les terminées ({count})",
             "thread.hideDone": "Masquer les terminées",
-            "thread.addMoneyAria": "Envoyer un devis ou demander un paiement",
+            "thread.addMoneyAria": "Envoyer une soumission ou demander un paiement",
             "thread.whatHappened": "Ce qui s'est passé",
             "thread.nothingHappened": "Rien pour l'instant.",
             "thread.customerDetails": "Détails du client",
@@ -1574,12 +1617,13 @@ enum ThreadStrings {
             "thread.sysPaymentDisputed": "Sa banque a repris {amount}",
             "thread.sysPaymentDisputedGeneric": "Sa banque a repris ce paiement",
             "thread.sysPaymentWithDescription": "{line}, {description}",
-            "thread.sysQuoteSent": "{by} a envoyé un devis",
-            "thread.sysQuoteAccepted": "Le client a dit oui au devis",
-            "thread.sysQuoteDeclined": "Le client a dit non au devis",
+            "thread.sysQuoteSent": "{by} a envoyé une soumission",
+            "thread.sysQuoteAccepted": "Le client a dit oui à la soumission",
+            "thread.sysQuoteDeclined": "Le client a dit non à la soumission",
+            "thread.sysQuoteAcceptedBy": "{by} a noté que le client a dit oui",
             "thread.sysQuoteDeclinedBy": "{by} a noté que le client a dit non",
-            "thread.sysQuoteWithdrawn": "{by} a retiré le devis",
-            "thread.sysQuoteReopened": "{by} a rouvert le devis",
+            "thread.sysQuoteWithdrawn": "{by} a retiré la soumission",
+            "thread.sysQuoteReopened": "{by} a rouvert la soumission",
             "thread.sysQuoteDetail": "{line} : {amount}, {description}",
             "thread.sysMediaDownloadFailed": "Impossible de télécharger une pièce jointe. Demandez à la personne de la renvoyer.",
             "thread.sysMediaTooLarge":

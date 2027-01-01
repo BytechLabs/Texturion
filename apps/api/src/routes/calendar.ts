@@ -15,6 +15,7 @@
 import { Hono } from "hono";
 
 import { requireCapability } from "../auth/company";
+import { notWhileStopped } from "../auth/not-me";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -44,6 +45,7 @@ function feedUrl(origin: string, token: string): string {
 calendarRoutes.post(
   "/calendar/feed",
   requireCapability("conversations.read"),
+  notWhileStopped,
   async (c) => {
     const env = getEnv(c.env);
     const db = getDb(env);

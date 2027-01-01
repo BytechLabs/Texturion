@@ -112,7 +112,6 @@ export function TermsPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
             }}
           />
         </p>
-        <p>{copy.refundsTwo}</p>
       </LegalSectionBlock>
 
       <LegalSectionBlock id="availability" number="8" heading={copy.sectionAvailability}>

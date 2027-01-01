@@ -6,7 +6,7 @@
  * The line says it all until five quotes have been answered. From then on it
  * opens on the rate, and the 30 days before. Customers somebody only marked as
  * quoted are listed too, because no other list has them. How many quotes have no
- * answer is "Quotes with no answer", and isn't said again here.
+ * answer is "Quotes to follow up", and isn't said again here.
  */
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -43,7 +43,7 @@ export function PipelineCard() {
   // older than the key.
   const said = key ? t(key, vars ?? {}) : insight;
   const before = rateBefore(rate, previous);
-  // A quote sent from here is in "Quotes with no answer", with what can be done
+  // A quote sent from here is in "Quotes to follow up", with what can be done
   // about it. This is for the customers somebody only marked as quoted.
   const marked = (current.open_items ?? []).filter((item) => item.id === item.conversation_id);
 

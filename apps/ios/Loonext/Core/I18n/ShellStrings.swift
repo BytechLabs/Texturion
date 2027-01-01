@@ -96,6 +96,7 @@ enum ShellStrings {
             "shell.authSignUpFailed": "Sign-up failed.",
             "shell.authCodeNotSent": "Couldn't send the code. Try again shortly.",
             "shell.authNewPasswordFailed": "Couldn't save your password. Try again shortly.",
+            "shell.authNewPasswordTooLate": "That took over an hour. You can still change your password in Settings.",
             "shell.authErrInvalidCredentials": "That email or password isn't right. Try again.",
             "shell.authErrEmailTaken": "You already have an account with this email. Sign in instead.",
             "shell.authErrWeakPassword": "Choose another password: this one has leaked online.",
@@ -142,13 +143,12 @@ enum ShellStrings {
             "shell.mfaEnrolTitle": "This workspace needs two-factor",
             "shell.mfaSetupDeadline": "Set up two-factor authentication by {when} to keep access to this workspace.",
             "shell.mfaSetupAction": "Set up two-factor",
+            "shell.mfaEnrolWhy": "The owner turned it on, and the grace period has ended.",
             "shell.mfaEnrolBody":
-                "The owner turned it on, and the grace period has ended. Open your "
-                + "authenticator app, add the key below, then type the six digits it shows.",
+                "Open your authenticator app, add the key below, then type the six digits it shows.",
             "shell.mfaRecoveryTitle": "Use a recovery code",
             "shell.mfaRecoveryBody":
-                "One of the ten codes you saved when you set two-factor up. Using one "
-                + "turns two-factor OFF so you can get in and set it up again.",
+                "This turns two-factor off. Use one of the ten codes you saved when you set it up.",
             "shell.mfaOpenAuthenticator": "Open my authenticator",
             "shell.mfaNoAuthenticatorApp":
                 "No authenticator app answered. Copy the key below instead.",
@@ -157,12 +157,15 @@ enum ShellStrings {
             "shell.mfaChecking": "Checking…",
             "shell.mfaUseThisCode": "Use this code",
             "shell.mfaContinue": "Continue",
-            "shell.mfaHaveItAfterAll": "I have my authenticator after all",
+            "shell.mfaPasskeyTitle": "Confirm it's you",
+            "shell.mfaPasskeyBody": "Your device will ask for your face, fingerprint or screen lock.",
+            "shell.mfaUsePasskey": "Use my passkey",
+            "shell.mfaPasskeyFailed": "We couldn't confirm it's you. Try again.",
+            "shell.mfaUseCode": "Use a code instead",
+            "shell.mfaHaveItAfterAll": "I have my authenticator",
             "shell.mfaNoAuthenticator": "I don't have my authenticator",
             "shell.mfaSetupFailed": "Couldn't start setup.",
             "shell.mfaCodeInvalid": "That code is not valid.",
-            "shell.mfaNoFactorFound":
-                "We couldn't find an authenticator on this account. Sign out and back in.",
             "shell.mfaCodeMismatch":
                 "That code didn't match. Check your app and try the next one.",
 
@@ -385,6 +388,7 @@ enum ShellStrings {
             "trash.kindContact": "Contact",
             "trash.kindFile": "File",
             "trash.kindPhoto": "Photo",
+            "trash.kindTask": "Task",
             "trash.contactDeleted": "Contact moved to Trash",
             "trash.unknownContact": "Unknown contact",
             "trash.messageCountOne": "{count} message",
@@ -416,6 +420,8 @@ enum ShellStrings {
             "trash.includesJob": "Includes task #{number}",
             "trash.linkedTask": "Linked to the task “{title}”",
             "trash.includesTask": "Includes the task “{title}”",
+            "trash.includesLaterOne": "Includes the one after it",
+            "trash.includesLaterMany": "Includes the {count} after it",
             "trash.deleteMessage": "Delete message",
             "trash.deleteMessageOnly": "Delete text only",
             "trash.deleteMessageAndJob": "Delete text and task",
@@ -435,6 +441,7 @@ enum ShellStrings {
             "trash.purgeContact": "The contact {who} can't be brought back.",
             "trash.purgePhoto": "This photo can't be brought back.",
             "trash.purgeFile": "The file “{name}” can't be brought back.",
+            "trash.purgeTask": "The task “{title}” can't be brought back.",
             "trash.purgeUnnamed": "This can't be brought back.",
             "trash.deleteForeverConfirm": "Delete forever",
             "trash.restored": "Restored",
@@ -483,7 +490,7 @@ enum ShellStrings {
             "shell.callEndedRejectedOverLimit": "Calling limit reached",
             "shell.callEndedLinePaused": "Number paused",
             "shell.callEndedStuckCallCleanedUp": "The call stopped responding and was ended",
-            "shell.callEndedIntentExpired": "The transfer timed out",
+            "shell.callEndedIntentExpired": "The transfer took too long",
             "shell.callEndedVoicemailFailed": "The voicemail could not record",
             "shell.callEndedCarrierRefused": "The carrier refused the call",
             "shell.callEndedPlacerHungUp": "Hung up on our side",
@@ -568,6 +575,8 @@ enum ShellStrings {
             "shell.authCodeNotSent": "Impossible d'envoyer le code. Réessayez dans un instant.",
             "shell.authNewPasswordFailed":
                 "Impossible d'enregistrer votre mot de passe. Réessayez dans un instant.",
+            "shell.authNewPasswordTooLate":
+                "Cela a pris plus d'une heure. Vous pouvez encore changer votre mot de passe dans les réglages.",
             "shell.authErrInvalidCredentials":
                 "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
             "shell.authErrEmailTaken":
@@ -605,19 +614,17 @@ enum ShellStrings {
             "shell.mfaChallengeTitle": "Entrez votre code",
             "shell.mfaChallengeBody":
                 "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
-            "shell.mfaSetupDeadline": "Configurez l’authentification à deux facteurs avant le {when} pour garder accès à cet espace.",
-            "shell.mfaSetupAction": "Configurer l’authentification",
+            "shell.mfaSetupDeadline": "Configurez la double authentification avant le {when} pour garder accès à cet espace.",
+            "shell.mfaSetupAction": "Configurer la double authentification",
             "shell.mfaEnrolTitle":
-                "Cet espace de travail exige l'authentification à deux facteurs",
+                "Cet espace de travail exige la double authentification",
+            "shell.mfaEnrolWhy": "Le propriétaire l'a activée et la période de grâce est terminée.",
             "shell.mfaEnrolBody":
-                "Le propriétaire l'a activée et la période de grâce est terminée. "
-                + "Ouvrez votre application d'authentification, ajoutez la clé "
+                "Ouvrez votre application d'authentification, ajoutez la clé "
                 + "ci-dessous, puis tapez les six chiffres affichés.",
             "shell.mfaRecoveryTitle": "Utiliser un code de récupération",
             "shell.mfaRecoveryBody":
-                "Un des dix codes que vous avez conservés lors de la configuration. "
-                + "En utiliser un DÉSACTIVE l'authentification à deux facteurs pour "
-                + "que vous puissiez entrer et la reconfigurer.",
+                "Ceci désactive la double authentification. Utilisez un des dix codes enregistrés à son activation.",
             "shell.mfaOpenAuthenticator": "Ouvrir mon application d'authentification",
             "shell.mfaNoAuthenticatorApp":
                 "Aucune application d'authentification n'a répondu. Copiez plutôt la clé ci-dessous.",
@@ -626,13 +633,16 @@ enum ShellStrings {
             "shell.mfaChecking": "Vérification…",
             "shell.mfaUseThisCode": "Utiliser ce code",
             "shell.mfaContinue": "Continuer",
-            "shell.mfaHaveItAfterAll": "J'ai finalement mon application d'authentification",
+            "shell.mfaPasskeyTitle": "Confirmez votre identité",
+            "shell.mfaPasskeyBody":
+                "Votre appareil vous demandera votre visage, votre empreinte ou le verrouillage de l'écran.",
+            "shell.mfaUsePasskey": "Utiliser ma clé d'accès",
+            "shell.mfaPasskeyFailed": "Nous n'avons pas pu confirmer votre identité. Réessayez.",
+            "shell.mfaUseCode": "Utiliser un code",
+            "shell.mfaHaveItAfterAll": "J'ai mon application d'authentification",
             "shell.mfaNoAuthenticator": "Je n'ai pas mon application d'authentification",
             "shell.mfaSetupFailed": "Impossible de démarrer la configuration.",
             "shell.mfaCodeInvalid": "Ce code n'est pas valide.",
-            "shell.mfaNoFactorFound":
-                "Nous n'avons trouvé aucune application d'authentification sur ce "
-                + "compte. Déconnectez-vous et reconnectez-vous.",
             "shell.mfaCodeMismatch":
                 "Ce code ne correspond pas. Vérifiez votre application et essayez le suivant.",
 
@@ -814,6 +824,7 @@ enum ShellStrings {
             "trash.kindContact": "Contact",
             "trash.kindFile": "Fichier",
             "trash.kindPhoto": "Photo",
+            "trash.kindTask": "Tâche",
             "trash.contactDeleted": "Client déplacé dans la corbeille",
             "trash.unknownContact": "Contact inconnu",
             "trash.messageCountOne": "{count} message",
@@ -845,6 +856,8 @@ enum ShellStrings {
             "trash.includesJob": "Inclut la tâche nº {number}",
             "trash.linkedTask": "Lié à la tâche « {title} »",
             "trash.includesTask": "Inclut la tâche « {title} »",
+            "trash.includesLaterOne": "Inclut la suivante",
+            "trash.includesLaterMany": "Inclut les {count} suivantes",
             "trash.deleteMessage": "Supprimer le message",
             "trash.deleteMessageOnly": "Supprimer le texto seulement",
             "trash.deleteMessageAndJob": "Supprimer le texto et la tâche",
@@ -864,6 +877,7 @@ enum ShellStrings {
             "trash.purgeContact": "Le client {who} ne pourra pas être récupéré.",
             "trash.purgePhoto": "Cette photo ne pourra pas être récupérée.",
             "trash.purgeFile": "Le fichier « {name} » ne pourra pas être récupéré.",
+            "trash.purgeTask": "La tâche « {title} » ne pourra pas être récupérée.",
             "trash.purgeUnnamed": "Cet élément ne pourra pas être récupéré.",
             "trash.deleteForeverConfirm": "Supprimer définitivement",
             "trash.restored": "Restauré",
@@ -911,7 +925,7 @@ enum ShellStrings {
             "shell.callEndedRejectedOverLimit": "Limite d'appels atteinte",
             "shell.callEndedLinePaused": "Ligne en pause",
             "shell.callEndedStuckCallCleanedUp": "L'appel ne répondait plus et a été terminé",
-            "shell.callEndedIntentExpired": "Le transfert a expiré",
+            "shell.callEndedIntentExpired": "Le transfert a pris trop de temps",
             "shell.callEndedVoicemailFailed": "Le message vocal n'a pas pu être enregistré",
             "shell.callEndedCarrierRefused": "L'opérateur a refusé l'appel",
             "shell.callEndedPlacerHungUp": "Raccroché de notre côté",

@@ -18,6 +18,9 @@ struct InCallView: View {
     let companyId: String
     let openConversation: (String) -> Void
     let onClose: @MainActor () -> Void
+    /// A call to draw without one going on, for pictures and the accessibility
+    /// audit.
+    var pictured: SoftphoneSnapshot?
 
     @State private var dtmfOpen = false
     @State private var transferOpen = false
@@ -26,6 +29,8 @@ struct InCallView: View {
     /// same bar, a headset being plugged in, or CarPlay can all change it — so
     /// the old standalone bool went stale and lit the wrong button.
     @State private var routeIsSpeaker = false
+    /// Whether there is more to choose from than the earpiece and the speaker.
+    @State private var hasOtherRoute = false
     /// A tap holds an OPTIMISTIC choice only until the OS confirms or reverts,
     /// the same shape as Android's pendingRoute.
     @State private var speakerPending: Bool?
@@ -45,16 +50,12 @@ struct InCallView: View {
     /// stay on screen (and the scroll backstop guarantees reachability below).
     @Environment(\.verticalSizeClass) private var vSizeClass
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     private var compactHeight: Bool { vSizeClass == .compact }
-    private var avatarSize: CGFloat { compactHeight ? 76 : 112 }
-    private var avatarRingInner: CGFloat { compactHeight ? 94 : 130 }
-    private var avatarRingOuter: CGFloat { compactHeight ? 110 : 150 }
-    private var avatarBlockHeight: CGFloat { compactHeight ? 112 : 152 }
-
-    private var snapshot: SoftphoneSnapshot { manager.state }
+    private var snapshot: SoftphoneSnapshot { pictured ?? manager.state }
 
     private var featured: CallSnapshot? {
         snapshot.activeCall
@@ -66,20 +67,43 @@ struct InCallView: View {
         snapshot.liveCalls.filter { $0.phase != .ringing }
     }
 
+    /// Held calls to swap back to.
+    private var otherCalls: [CallSnapshot] {
+        answeredCalls.filter { $0.id != featured?.id && $0.id != manager.consultation?.originalCallId }
+    }
+
     var body: some View {
-        // #180: the live-call surface fills the viewport and distributes its
-        // rhythm on tall screens, but scrolls the instant the fixed content
-        // (avatar, controls, End-call pill, Hide) can't fit — so no control is
-        // ever stranded on a short/square viewport.
-        GeometryReader { proxy in
-            ScrollView {
-                callColumn
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+        // #180: what the call is about takes what the buttons leave, and scrolls
+        // only when it can't get smaller. Only a phone on its side is too low to
+        // keep all the buttons in place. There End still stays.
+        VStack(spacing: 0) {
+            topBar
+            if compactHeight {
+                ScrollView {
+                    details(avatar: .small)
+                    controls
+                }
+            } else {
+                // The circle gives way first. The buttons never do.
+                ViewThatFits(in: .vertical) {
+                    details(avatar: textSize.isAccessibilitySize ? nil : .large)
+                    details(avatar: textSize.isAccessibilitySize ? nil : .small)
+                    details(avatar: nil)
+                    ScrollView { details(avatar: nil) }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                controls
             }
+            endCallBar
+                .padding(.top, 12)
+                .padding(.bottom, compactHeight ? 8 : 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandColor.insetDeep.ignoresSafeArea())
-        .onAppear { routeIsSpeaker = currentRouteIsSpeaker() }
+        .onAppear {
+            routeIsSpeaker = currentRouteIsSpeaker()
+            hasOtherRoute = otherRouteIsConnected()
+        }
         // The OS spoke: confirm, or revert a request it never honoured. This
         // also catches route changes nobody asked for here, such as plugging in
         // a headset or the picker in this same bar.
@@ -89,6 +113,7 @@ struct InCallView: View {
             )
         ) { _ in
             routeIsSpeaker = currentRouteIsSpeaker()
+            hasOtherRoute = otherRouteIsConnected()
             speakerPending = nil
         }
         // A request the OS never answered: drop the optimism rather than keep a
@@ -113,6 +138,11 @@ struct InCallView: View {
             serverAddressable = false
             noteLookupGaveUp = false
             guard let session = featured?.sessionId else { return }
+            if pictured != nil {
+                conversationId = session
+                serverAddressable = true
+                return
+            }
             for attempt in 0 ..< 4 {
                 if let facts = try? await manager.liveFacts(sessionId: session) {
                     conversationId = facts.conversation_id
@@ -141,33 +171,42 @@ struct InCallView: View {
         }
     }
 
-    /// The identity + controls + actions column. Its top rhythm collapses under
-    /// a compact vertical size class (landscape / square) so the whole surface
-    /// stays on screen; the scroll backstop covers anything shorter still.
-    private var callColumn: some View {
+    private var topBar: some View {
+        HStack {
+            PaperIconButton(
+                systemImage: "chevron.down",
+                label: t("contactsTasks.hideCallScreen"),
+                action: onClose
+            )
+            Spacer()
+            if hasOtherRoute {
+                // The iPhone's own list of what sound can go to.
+                AudioRoutePicker()
+                    .frame(width: 44, height: 44)
+                    .background(BrandColor.paper, in: Circle())
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 8)
+    }
+
+    private enum AvatarSize: CGFloat { case small = 76, large = 112 }
+
+    /// Who is on the line, and the calls on hold.
+    private func details(avatar: AvatarSize?) -> some View {
         VStack(spacing: 0) {
-            Spacer().frame(height: compactHeight ? 14 : 48)
+            Spacer().frame(height: 8)
 
             if let featured {
-                ZStack {
-                    Circle()
-                        .stroke(BrandColor.lime.opacity(0.55), lineWidth: 2)
-                        .frame(width: avatarRingInner, height: avatarRingInner)
-                    Circle()
-                        .stroke(
-                            BrandColor.ink.opacity(0.2),
-                            style: StrokeStyle(lineWidth: 2, dash: [2, 5])
-                        )
-                        .frame(width: avatarRingOuter, height: avatarRingOuter)
-                    InitialsAvatar(name: featured.peerName, size: avatarSize)
+                if let avatar {
+                    callerCircle(featured.peerName, size: avatar.rawValue)
+                    Spacer().frame(height: avatar == .small ? 10 : 20)
                 }
-                .frame(height: avatarBlockHeight)
-                Spacer().frame(height: compactHeight ? 10 : 20)
                 let numberIsName = !featured.peerNumber.isEmpty
                     && (featured.peerName == featured.peerNumber || featured.peerName == formatPhone(featured.peerNumber))
                 Group {
                     if numberIsName {
-                        CopyablePhoneNumber(number: featured.peerNumber, label: featured.peerName)
+                        CopyablePhoneNumber(number: featured.peerNumber, label: featured.peerName, minimumHeight: 44)
                     } else {
                         Text(featured.peerName).kerning(-0.26)
                     }
@@ -175,13 +214,19 @@ struct InCallView: View {
                     .font(.display(26))
                     .foregroundStyle(BrandColor.ink)
                     .multilineTextAlignment(.center)
+                    // Large already. Any larger, a name takes the buttons' room.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                    .padding(.horizontal, 22)
                 if !featured.peerNumber.isEmpty, !numberIsName {
-                    CopyablePhoneNumber(number: featured.peerNumber)
+                    CopyablePhoneNumber(number: featured.peerNumber, minimumHeight: 44)
                         .font(.golos(12.5))
                         .foregroundStyle(BrandColor.muted600)
-                        .padding(.top, 4)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                        // The room to press lies partly under the name.
+                        .padding(.top, -8)
+                } else {
+                    Spacer().frame(height: 8)
                 }
-                Spacer().frame(height: 8)
                 CallPhaseLine(call: featured)
             }
 
@@ -194,19 +239,15 @@ struct InCallView: View {
                     .padding(.horizontal, 24)
             }
 
-            // Other calls: held lines to swap back to.
-            let others = answeredCalls.filter { $0.id != featured?.id && $0.id != manager.consultation?.originalCallId }
-            if !others.isEmpty {
+            if !otherCalls.isEmpty {
                 Spacer().frame(height: 16)
                 VStack(spacing: 8) {
-                    ForEach(others) { other in
+                    ForEach(otherCalls) { other in
                         OtherCallRow(call: other, manager: manager)
                     }
                 }
                 .padding(.horizontal, 22)
             }
-
-            Spacer(minLength: compactHeight ? 16 : 0)
 
             if let consultation = manager.consultation {
                 ConsultActions(
@@ -215,29 +256,34 @@ struct InCallView: View {
                     manager: manager
                 )
                 .padding(.horizontal, 22)
+                .padding(.top, 16)
             }
-            if let featured {
-                controls(for: featured)
-            }
+        }
+        .frame(maxWidth: .infinity)
+    }
 
-            Spacer().frame(height: compactHeight ? 16 : 22)
+    private func callerCircle(_ name: String, size: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .stroke(BrandColor.lime.opacity(0.55), lineWidth: 2)
+                .frame(width: size + 18, height: size + 18)
+            Circle()
+                .stroke(
+                    BrandColor.ink.opacity(0.2),
+                    style: StrokeStyle(lineWidth: 2, dash: [2, 5])
+                )
+                .frame(width: size + 36, height: size + 36)
+            InitialsAvatar(name: name, size: size)
+        }
+        .frame(height: size + 38)
+    }
 
-            endCallBar
-
-            Spacer().frame(height: 14)
-            HStack {
-                Button(t("contactsTasks.hide"), action: onClose)
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .accessibilityLabel(t("contactsTasks.hideCallScreen"))
-                Spacer()
-                // Bluetooth/AirPods routing is system-owned on iOS.
-                AudioRoutePicker()
-                    .frame(width: 44, height: 44)
-                    .background(BrandColor.paper, in: Circle())
-            }
-            .padding(.horizontal, 22)
-            Spacer().frame(height: 16)
+    @ViewBuilder
+    private var controls: some View {
+        if let featured {
+            controls(for: featured)
+                .padding(.top, 16)
+                .padding(.bottom, 10)
         }
     }
 
@@ -252,7 +298,7 @@ struct InCallView: View {
                     .font(.golos(15, weight: .semibold))
                 Spacer()
                 Image(systemName: "phone.down")
-                    .font(.scaled(19, weight: .medium))
+                    .font(.scaled(19, weight: .medium, inside: 44))
                     .frame(width: 44, height: 44)
                     .background(BrandColor.destructive.opacity(0.12), in: Circle())
             }
@@ -320,10 +366,10 @@ struct InCallView: View {
                     on: false,
                     systemImage: "text.bubble",
                     label: t("contactsTasks.addNoteAction"),
-                    title: noteControlLabel(
+                    title: t(noteControlKey(
                         linked: conversationId != nil,
                         resolving: conversationId == nil && !noteLookupGaveUp
-                    ),
+                    )),
                     enabled: conversationId != nil
                 ) {
                     if let conversationId { openConversation(conversationId) }
@@ -332,8 +378,8 @@ struct InCallView: View {
                 ControlToggle(
                     on: speakerPending ?? routeIsSpeaker,
                     systemImage: "speaker.wave.2",
-                    label: "Speaker",
-                    title: "Speaker"
+                    label: t("contactsTasks.speaker"),
+                    title: t("contactsTasks.speaker")
                 ) {
                     let next = !(speakerPending ?? routeIsSpeaker)
                     speakerPending = next
@@ -360,27 +406,27 @@ private struct ControlToggle: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: systemImage)
-                    .font(.scaled(20, weight: .regular))
+                    .font(.scaled(20, weight: .regular, inside: 60))
                     .foregroundStyle(on ? BrandColor.paper : BrandColor.ink)
                     .frame(width: 60, height: 60)
                     .background(
                         on ? BrandColor.ink : BrandColor.paper,
                         in: Circle()
                     )
+                    .opacity(enabled ? 1 : 0.4)
                 if let title {
                     Text(title)
                         .font(.golos(10.5, weight: on ? .bold : .semibold))
                         .foregroundStyle(on ? BrandColor.ink : BrandColor.muted700)
-                        // Larger than this, the words under the buttons run into each other.
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
             }
+            // Larger than this, the words run into each other.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(label)
         // Announce the on/off state (e.g. "Speaker, selected") — the toggle was
         // otherwise a silent icon flip for VoiceOver.
@@ -392,9 +438,14 @@ private struct ControlToggle: View {
 struct CallPhaseLine: View {
     let call: CallSnapshot
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         VStack(spacing: 4) {
-            CallPhaseBadge(phase: call.phase)
+            // With large words the running clock says it alone.
+            if call.phase != .active || call.activeSince == nil || !textSize.isAccessibilitySize {
+                CallPhaseBadge(phase: call.phase)
+            }
             if call.phase == .active, let anchor = call.activeSince {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(formatTimer(
@@ -403,6 +454,7 @@ struct CallPhaseLine: View {
                     .font(.golos(48, weight: .regular))
                     .foregroundStyle(BrandColor.ink)
                     .monospacedDigit()
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
         }
@@ -438,16 +490,13 @@ private struct OtherCallRow: View {
                     manager.toggleHold(call.id)
                 } label: {
                     Text(t("contactsTasks.swap"))
-                        .font(.golos(11.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted900)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 8)
-                        .background(BrandColor.inset, in: Capsule())
+                        .frame(maxWidth: largeText ? .infinity : nil)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("contactsTasks.swap"))
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .frame(maxWidth: largeText ? .infinity : nil, alignment: .leading)
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
@@ -462,6 +511,7 @@ private struct OtherCallRow: View {
 private struct DtmfSheet: View {
     let onDigit: (String) -> Void
 
+    @Environment(\.appLocale) private var appLocale
     @State private var sent = ""
 
     private let rows: [[String]] = [
@@ -473,7 +523,7 @@ private struct DtmfSheet: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(sent.isEmpty ? "Keypad" : sent)
+            Text(sent.isEmpty ? AppStrings.translate(appLocale, "contactsTasks.keypad") : sent)
                 .font(.golos(22, weight: .semibold))
                 .foregroundStyle(sent.isEmpty ? BrandColor.muted400 : BrandColor.ink)
                 .padding(.vertical, 12)
@@ -743,6 +793,16 @@ private func currentRouteIsSpeaker() -> Bool {
         .contains { $0.portType == .builtInSpeaker }
 }
 
+/// Whether a headset or a car is connected. With only the phone itself, the
+/// Speaker button already says all there is to choose.
+@MainActor
+private func otherRouteIsConnected() -> Bool {
+    let others: Set<AVAudioSession.Port> = [.bluetoothHFP, .bluetoothLE, .bluetoothA2DP, .carAudio]
+    let session = AVAudioSession.sharedInstance()
+    return session.currentRoute.outputs.contains { others.contains($0.portType) }
+        || (session.availableInputs ?? []).contains { others.contains($0.portType) }
+}
+
 /// System audio-route picker (AirPods / Bluetooth / CarPlay) — routing is
 /// OS-owned on iOS; this is the honest native control for it.
 private struct AudioRoutePicker: UIViewRepresentable {
@@ -755,110 +815,53 @@ private struct AudioRoutePicker: UIViewRepresentable {
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
 
-// MARK: - Previews (inline mock CallSnapshots — the live surface renders from
-// CallsManager state, which has no injection seam by design, so the previews
-// exercise the visual components with mock data)
+#if DEBUG
+// MARK: - Fixtures
 
-private func previewSnapshot(
-    id: String,
-    name: String,
-    number: String,
-    phase: CallPhase,
-    direction: CallDirection = .inbound,
-    muted: Bool = false,
-    activeSince: Date? = nil
-) -> CallSnapshot {
-    CallSnapshot(
-        id: id,
-        direction: direction,
-        peerName: name,
-        peerNumber: number,
-        phase: phase,
-        muted: muted,
-        sessionId: nil,
-        activeSince: activeSince
-    )
-}
+/// What a pictured call is doing.
+enum PicturedCall { case alone, withOneOnHold, muted, onHold }
 
-#Preview("In-call states") {
-    inCallControlsFixture()
-}
-
-/// The live-call pieces on one screen: phase lines, the held row and the
-/// control toggles. Shared by the preview and the #238 accessibility
-/// audit.
-@MainActor
-@ViewBuilder
-func inCallControlsFixture() -> some View {
-    let manager = CallsManager.get(graph: AppGraph())
-    let caller = "Dana Whitcomb"
-    VStack(spacing: 24) {
-        VStack(spacing: 8) {
-            InitialsAvatar(name: caller, size: 112)
-            Text(caller)
-                .font(.display(26))
-                .foregroundStyle(BrandColor.ink)
-            Text("(415) 555-0134")
-                .font(.golos(12.5))
-                .foregroundStyle(BrandColor.muted600)
-            CallPhaseLine(call: previewSnapshot(
-                id: "a",
-                name: caller,
-                number: "+14155550134",
-                phase: .active,
-                activeSince: Date().addingTimeInterval(-272)
-            ))
-        }
-        CallPhaseLine(call: previewSnapshot(
-            id: "c", name: "Ari", number: "+15559998888", phase: .held
-        ))
-        OtherCallRow(
-            call: previewSnapshot(
-                id: "e", name: "Marta Reyes", number: "+15551230000", phase: .held
-            ),
-            manager: manager
+/// A call that has been going on for a while.
+func callsFixture(_ pictured: PicturedCall) -> SoftphoneSnapshot {
+    func call(_ id: String, _ name: String, _ number: String, _ phase: CallPhase) -> CallSnapshot {
+        CallSnapshot(
+            id: id,
+            direction: .inbound,
+            peerName: name,
+            peerNumber: number,
+            phase: phase,
+            muted: pictured == .muted,
+            sessionId: id,
+            activeSince: phase == .active ? Date().addingTimeInterval(-272) : nil
         )
-        HStack(alignment: .top, spacing: 12) {
-            ControlToggle(on: true, systemImage: "mic.slash", label: "Unmute", title: "Unmute") {}
-            ControlToggle(on: false, systemImage: "circle.grid.3x3", label: "Keypad", title: "Keypad") {}
-            ControlToggle(on: false, systemImage: "pause", label: "Hold", title: "Hold") {}
-            ControlToggle(
-                on: false,
-                systemImage: "arrow.left.arrow.right",
-                label: "Transfer",
-                title: "Transfer",
-                enabled: false
-            ) {}
-        }
     }
-    .padding()
-    .background(BrandColor.insetDeep)
+    let first = call("a", "Dana Whitcomb", "+14155550134", pictured == .onHold ? .held : .active)
+    let second = call("b", "Marta Reyes", "+14155550187", .held)
+    return SoftphoneSnapshot(
+        status: .ready,
+        calls: pictured == .withOneOnHold ? [first, second] : [first],
+        activeId: pictured == .onHold ? nil : "a"
+    )
 }
 
-// #180 responsive matrix — the live surface renders from CallsManager state
-// (no injection seam by design), so these prove the callColumn + scroll
-// backstop compile and lay out at a landscape and a square ratio.
-
-#Preview("In-call · landscape frame") {
+/// The screen people see during a call, for the preview, the pictures and the
+/// #238 accessibility audit.
+@MainActor
+func inCallFixture(_ pictured: PicturedCall) -> some View {
     let graph = AppGraph()
-    InCallView(
+    return InCallView(
         manager: CallsManager.get(graph: graph),
         service: CallsService(api: graph.api),
         companyId: "co-preview",
         openConversation: { _ in },
-        onClose: {}
+        onClose: {},
+        pictured: callsFixture(pictured)
     )
-    .frame(width: 740, height: 360)
 }
 
-#Preview("In-call · 1:1 square frame") {
-    let graph = AppGraph()
-    InCallView(
-        manager: CallsManager.get(graph: graph),
-        service: CallsService(api: graph.api),
-        companyId: "co-preview",
-        openConversation: { _ in },
-        onClose: {}
-    )
-    .frame(width: 400, height: 400)
-}
+#Preview("In a call") { inCallFixture(.withOneOnHold) }
+
+#Preview("In a call, on its side") { inCallFixture(.withOneOnHold).frame(width: 740, height: 360) }
+
+#Preview("In a call, square") { inCallFixture(.withOneOnHold).frame(width: 400, height: 400) }
+#endif

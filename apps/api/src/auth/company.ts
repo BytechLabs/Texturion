@@ -120,11 +120,23 @@ export const COMPANY_EXEMPT_ROUTES = new Set([
   // own account. An enforcement gate with no exit is an outage with a good
   // reason attached.
   "GET /v1/mfa",
+  "POST /v1/mfa/proof",
+  "DELETE /v1/mfa",
   "POST /v1/mfa/recovery-codes",
   "POST /v1/mfa/recover",
   // A closed workspace refuses everybody, its owner included. The route checks that the
   // caller owns the workspace, and answers with nothing from inside it.
   "POST /v1/company/reopen",
+]);
+
+/**
+ * What a member may still do in a workspace that waits for them to set up two-factor:
+ * ask for the emailed code that setting it up takes, and give it. Neither reads or
+ * changes anything of the workspace.
+ */
+const BEFORE_SETTING_UP_ROUTES = new Set([
+  "POST /v1/company/ownership/confirm-code",
+  "POST /v1/company/ownership/confirm",
 ]);
 
 /**
@@ -223,7 +235,9 @@ export function companyContext() {
     // stays reachable at aal1. An enforcement gate with no exit is not a
     // security feature, it is an outage with a good reason attached.
     const stepUp = mfaStepUpRequired(authorized.mfa, c.get("aal"));
-    if (stepUp) return errorResponse(c, stepUp.code, stepUp.message);
+    const isSettingUp =
+      stepUp?.code === "mfa_required" && BEFORE_SETTING_UP_ROUTES.has(`${c.req.method} ${c.req.path}`);
+    if (stepUp && !isSettingUp) return errorResponse(c, stepUp.code, stepUp.message);
 
     c.set("companyId", companyId);
     c.set("role", parsedRow.data.role);
@@ -292,7 +306,7 @@ export function mfaStepUpRequired(
   if (posture?.enrolled) {
     return {
       code: "mfa_challenge_required",
-      message: "Enter the code from your authenticator app to continue.",
+      message: "Confirm it's you to continue.",
     };
   }
   if (posture?.enforcing) {

@@ -351,6 +351,31 @@ messageRoutes.post("/messages/send", requireCapability("conversations.send"), as
   return c.json(messageJson(sent, attachments), 201);
 });
 
+/**
+ * What a quote or a payment request says about its texts, once one went out
+ * again: in a new text it is now carried by that one, and a reminder that left
+ * after all counts from now, so the next one waits its turn.
+ */
+async function carryOver(db: ReturnType<typeof getDb>, companyId: string, from: string, to: string | null) {
+  const at = new Date().toISOString();
+  const carriedBy = to === null ? [] : [
+    ["quotes", "message_id", { message_id: to, sent_at: at }],
+    ["payment_requests", "message_id", { message_id: to }],
+  ] as const;
+  const reminder = { reminded_at: at, reminder_message_id: to ?? from };
+  for (const [table, column, patch] of [
+    ...carriedBy,
+    ["quotes", "reminder_message_id", reminder],
+    ["payment_requests", "reminder_message_id", reminder],
+  ] as const) {
+    unwrap(
+      await db.from(table).update({ ...patch, updated_at: at })
+        .eq("company_id", companyId).eq(column, from).select("id"),
+      `${table} resend`,
+    );
+  }
+}
+
 messageRoutes.post("/messages/:id/retry", requireCapability("conversations.send"), async (c) => {
   const env = getEnv(c.env);
   const companyId = c.get("companyId");
@@ -439,18 +464,7 @@ messageRoutes.post("/messages/:id/retry", requireCapability("conversations.send"
       idempotencyKey: message.id,
       segmentsEstimate: estimateSegments(text).segments,
     });
-    // The quote or the payment request is now carried by the new text.
-    const at = new Date().toISOString();
-    for (const [table, patch] of [
-      ["quotes", { message_id: fresh.id, sent_at: at }],
-      ["payment_requests", { message_id: fresh.id }],
-    ] as const) {
-      unwrap(
-        await db.from(table).update({ ...patch, updated_at: at })
-          .eq("company_id", companyId).eq("message_id", message.id).select("id"),
-        `${table} resend`,
-      );
-    }
+    await carryOver(db, companyId, message.id, fresh.id);
     if (existing) return c.json(messageJson(fresh, []));
     const resent = await dispatchOutbound(env, db, fresh, {
       from: fromNumber,
@@ -532,6 +546,8 @@ messageRoutes.post("/messages/:id/retry", requireCapability("conversations.send"
     mediaUrls,
     clearance,
   });
+  // A reminder that goes out after all counts from now, so the next one waits its turn.
+  if (sent.telnyx_message_id) await carryOver(db, companyId, message.id, null);
   return c.json(
     messageJson(
       sent,

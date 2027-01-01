@@ -96,13 +96,11 @@ const FR_CA: ScheduledDisclosureCopy = {
       "Ceci attend l'approbation des fournisseurs pour les textos américains. " +
       "Le message partira dès que ce sera approuvé.",
     service_unavailable:
-      "Les textos sont en pause pendant que nous réglons un problème. " +
-      "Ceci est toujours en file et rien n'a été perdu.",
+      "Les textos sont en pause pendant que nous réglons un problème. Ce texto attend, rien n'est perdu.",
     ...OUTBOUND_HOLD_COPY["fr-CA"],
     calendar_unverified:
-      "La synchronisation du calendrier est déconnectée ou n'a pas été " +
-      "vérifiée récemment, alors ce rappel est en attente. Il partira après " +
-      "une nouvelle vérification.",
+      "Votre calendrier est déconnecté ou ne répond plus depuis un moment, " +
+      "alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
     // The French NAMES the actor where the English says "They". French has no
     // comfortable subject-less equivalent, and "Le client" is who it is — the
     // sentence is asking the crew to decide about a conversation, so being
@@ -128,6 +126,8 @@ const FR_CA: ScheduledDisclosureCopy = {
     author_lost_access:
       "La personne qui a programmé ceci ne peut plus texter depuis ce numéro. " +
       "Changez l'heure pour l'envoyer vous-même.",
+    needs_yes: "Personne n'a encore envoyé ce texto.",
+    needs_yes_opted_out: "Désabonné, ce texto ne peut pas partir.",
   },
 };
 

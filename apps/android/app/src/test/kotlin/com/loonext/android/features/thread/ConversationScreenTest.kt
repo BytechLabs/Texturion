@@ -3,30 +3,44 @@ package com.loonext.android.features.thread
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.contacts.samplePhoto
+import com.loonext.android.features.tasks.TaskNoticeHost
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.features.tasks.askToText
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
@@ -39,6 +53,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
+import com.loonext.android.core.model.TextOffer
+import mockwebserver3.MockResponse
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,7 +117,7 @@ class ConversationScreenTest {
     private fun quote(status: String = "viewed", task: String = "null", cents: Int = 185_000) =
         """{"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":$cents,"currency":"usd","description":"Replace the water heater",
             "status":"$status","effective_status":"$status","expires_at":"${from(200.0)}","sent_at":"${at(3, "11:00")}","created_at":"${at(3, "11:00")}",
-            "allowed_actions":${mapOf("viewed" to """["remind","revise","withdraw","decline"]""", "draft" to """["send","edit","delete"]""", "declined" to """["revise"]""", "withdrawn" to """["revise"]""")[status] ?: "[]"},"task":$task}"""
+            "allowed_actions":${mapOf("viewed" to """["remind","revise","accept","withdraw","decline"]""", "draft" to """["send","edit","delete"]""", "declined" to """["revise"]""", "withdrawn" to """["revise"]""")[status] ?: "[]"},"task":$task}"""
 
     /** One whose text never arrived. */
     private fun lost(textId: String) = quote("draft", cents = 125_000)
@@ -149,7 +165,7 @@ class ConversationScreenTest {
         texts = texts, events = happened, payments = listOf(owed()), quotes = listOf(quote()),
         tasks = listOf(
             task("t1", "Order the 50 gallon Rheem", ""","message_id":"n1","due_at":"${at(-1, "09:00")}","due_time_set":true"""),
-            task("t2", "Confirm the tank is in stock").replace("\"done\":false", "\"done\":true"),
+            task("t2", "Confirm the tank is in stock").replace("\"done\":false", """"done":true,"done_at":"2020-01-15T18:00:00Z""""),
         ),
         detail = detail,
     )
@@ -210,6 +226,7 @@ class ConversationScreenTest {
                             onOpenContact = { opened += "contact $it" },
                             onOpenConversation = { opened += "conversation $it" },
                         )
+                        TaskNoticeHost(server.graph, "co_1", onOpenTask = {}, Modifier.wrapContentHeight(Alignment.Bottom))
                     }
                 }
             }
@@ -291,7 +308,7 @@ class ConversationScreenTest {
         val open = days.joinToString(",") { """"$it":{"off":false,"start":"08:00","end":"17:00","free":"${if (it == today) "17:00" else "08:00"}"}""" }
         val people = listOf(ME to "Jordan Lee", SAM to "Sam Rivera").joinToString(",") { (id, name) -> """{"id":"$id","name":"$name","days":{$open}}""" }
         val week = """{"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"people":[$people],"tasks":[{"id":"t1","title":"Replace the water heater",
-            "assignee_ids":["$SAM"],"customer_text":{"customer":"Maria","on":true,"from":"2000-01-01T00:00"}}],"bookings":[]}"""
+            "assignee_ids":["$SAM"]}],"bookings":[]}"""
         server.answer("GET /v1/planner", week)
         server.answer("PUT /v1/planner/bookings", """{"week":$week,"undo":{}}""")
         show(
@@ -314,6 +331,180 @@ class ConversationScreenTest {
         waitFor("Undo")
         assertTrue("booked from here", shows("Booked Sam Rivera"))
         assertTrue("and still with the customer", shows("Send the invoice"))
+    }
+
+    @Test fun `a yes heard on the phone is noted from the quote, and a slip is taken back`() {
+        server.answer("POST /v1/quotes/q1/accept", """{"accepted":true}""")
+        server.answer("POST /v1/quotes/q1/undo-acceptance", """{"reopened":true}""")
+        show(Given(firstTexts, quotes = listOf(quote()), tasks = listOf(task("t2", "Send the invoice"))))
+        press("Quote for $1,850")
+        waitFor("Send the invoice")
+        press("Quote for $1,850")
+        waitFor("They said yes")
+        shoot("thread-quote-menu")
+        server.answer("GET /v1/quotes", """{"data":[${quote("accepted", """{"id":"t1","booked":false}""")}],"next_cursor":null}""")
+        press("They said yes")
+        waitFor("Undo")
+        waitFor("Said yes to $1,850")
+        assertTrue("the next step is right there", shows("Book the work"))
+        shoot("thread-quote-yes")
+        server.answer("GET /v1/quotes", """{"data":[${quote()}],"next_cursor":null}""")
+        press("Undo")
+        waitFor("Quote for $1,850")
+        assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/undo-acceptance") })
+    }
+
+    private val heaters = listOf("Repair the one you have" to 48_000, "New 50 gallon tank" to 185_000, "Tankless heater" to 395_000)
+
+    private fun severalPrices(status: String = "viewed", task: String = "null", cents: Int = 48_000, chosen: Int? = null) =
+        quote(status, task, cents).replaceFirst(
+            "{",
+            """{"options":[${heaters.joinToString(",") { (name, price) -> """{"name":"$name","amount_cents":$price}""" }}],"chosen_option":$chosen,""",
+        )
+
+    @Test fun `a yes on the phone to one of several prices says which`() {
+        server.answer("POST /v1/quotes/q1/accept", """{"accepted":true}""")
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices()), given.tasks))
+        press("owed for")
+        waitFor("Quote for $480 to $3,950")
+        shoot("thread-work-several-prices")
+        press("Quote for $480 to $3,950")
+        waitFor("Tankless heater")
+        shoot("thread-several-prices-menu")
+        press("They said yes")
+        waitFor("Which price did they say yes to?")
+        val yes = compose.onNode(hasText("They said yes") and hasClickAction())
+        yes.assertIsNotEnabled()
+        shoot("thread-which-price")
+        press("New 50 gallon tank")
+        shoot("thread-which-price-chosen")
+        server.answer("GET /v1/quotes", """{"data":[${severalPrices("accepted", """{"id":"t1","booked":false}""", 185_000, chosen = 1).replace("Replace the water heater", "Replace the water heater: New 50 gallon tank")}],"next_cursor":null}""")
+        yes.performClick()
+        waitFor("Said yes to $1,850")
+        waitFor("Undo")
+        shoot("thread-several-prices-yes")
+        assertTrue(server.sent.toString(), "POST /v1/quotes/q1/accept {\"option\":1}" in server.sent)
+    }
+
+    @Test fun `several prices are said once, on the line`() {
+        show(Given(firstTexts, happened, quotes = listOf(severalPrices("draft"))))
+        waitFor("Quote for $480 to $3,950, not")
+        waitFor("Send quote")
+        shoot("thread-several-prices")
+    }
+
+    @Test fun `several prices are changed together, and back to one`() {
+        server.answer("PATCH /v1/quotes/q1", severalPrices("draft"))
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices("draft")), given.tasks))
+        press("owed for")
+        press("Quote for $480 to $3,950")
+        press("Change")
+        waitFor("Send for $480 to $3,950")
+        compose.onNode(hasText("The work") and hasSetTextAction()).assertIsFocused()
+        assertEquals("the way out stands where the plus was", 0, compose.onAllNodes(hasContentDescription("Send a quote or ask for a payment")).fetchSemanticsNodes().size)
+        shoot("thread-three-prices")
+        press("Remove price 3")
+        press("Remove price 2")
+        waitFor("Send for $480")
+        shoot("thread-back-to-one-price")
+        press("Save draft")
+        waitUntil { server.sent.any { it.startsWith("PATCH /v1/quotes/q1 {") && "\"amount_cents\":48000,\"options\":null" in it } }
+    }
+
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.6f)
+    fun `picture of three prices in French, small and large`() {
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices("draft")), given.tasks), locale = "fr-CA", fontScale = 1.6f)
+        press("depuis")
+        press("Soumission de")
+        waitFor("Tankless heater")
+        shoot("thread-several-prices-menu-fr")
+        compose.onNodeWithText("Supprimer la soumission").performScrollTo().assertIsDisplayed()
+        press("Modifier")
+        waitFor("Envoyer pour")
+        shoot("thread-three-prices-fr")
+        compose.onNodeWithContentDescription("Annuler").assertIsDisplayed()
+        compose.onNodeWithText("Enregistrer le brouillon").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Annuler").performScrollTo().performClick()
+        waitUntil { !shows("Envoyer pour") }
+        waitFor("Soumission de")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `the way out of a form is in sight when it opens from the foot of a long list`() {
+        val given = full()
+        val paid = (1..3).map { owed("p$it", days = 9L - it, about = "Visit $it") }
+        show(Given(given.texts, given.events, paid, listOf(severalPrices("draft")), given.tasks), fontScale = 1.4f)
+        press("owed")
+        press("1 more")
+        compose.onNodeWithText("Quote for $480", substring = true).performScrollTo()
+        press("Quote for $480")
+        press("Change")
+        waitFor("Send for")
+        compose.onNodeWithContentDescription("Cancel").assertIsDisplayed()
+        compose.onNode(hasText("The work") and hasSetTextAction()).assertIsFocused().assertIsDisplayed()
+        shoot("thread-three-prices-from-the-foot")
+    }
+
+    @Test fun `picture of three prices in the dark`() {
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(severalPrices("draft")), given.tasks), dark = true)
+        press("owed for")
+        press("Quote for $480 to $3,950")
+        press("Change")
+        waitFor("Send for $480 to $3,950")
+        shoot("thread-three-prices-dark")
+    }
+
+    @Test fun `picture of a no to every price`() {
+        val no = severalPrices("declined").dropLast(1) + ""","decided_at":"${at(1, "09:00")}"}"""
+        val given = full()
+        show(Given(given.texts, given.events, given.payments, listOf(no), given.tasks))
+        press("owed for")
+        waitFor("Said no to every price")
+        shoot("thread-several-prices-no")
+        press("Said no to every price")
+        waitFor("Quote again")
+        shoot("thread-several-prices-no-menu")
+    }
+
+    @Test fun `a quote that reminds them by itself waits quietly, says when, and is stopped from its menu`() {
+        val row = quote().replaceFirst("{", """{"auto_remind":true,"next_reminder_at":"${from(48.0)}",""")
+        server.answer("POST /v1/quotes/q1/reminders", quote())
+        show(Given(firstTexts, happened, quotes = listOf(row)))
+        waitFor("Quote for $1,850")
+        assertFalse("nobody has to chase it", shows("no answer yet"))
+        shoot("thread-quote-reminds")
+        press("Quote for $1,850")
+        waitFor("What happened")
+        press("Quote for $1,850")
+        waitFor("Stop reminders")
+        shoot("thread-quote-reminds-menu")
+        server.answer("GET /v1/quotes", """{"data":[${quote()}],"next_cursor":null}""")
+        press("Stop reminders")
+        waitFor("Reminders stopped")
+        waitFor("no answer yet")
+        shoot("thread-quote-reminds-stopped")
+        assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/reminders") && "false" in it })
+    }
+
+    @Test fun `a quote written here starts as the last one did`() {
+        server.answer("GET /v1/quotes/last-choice", """{"auto_remind":true}""")
+        show(Given(firstTexts, tasks = listOf(task("t2", "Send the invoice"))))
+        waitFor("Sounds good")
+        pressName()
+        press("Send a quote or ask for a payment")
+        press("New quote")
+        compose.onNode(hasText("Amount") and hasSetTextAction()).performTextInput("1850")
+        compose.onNode(hasText("The work") and hasSetTextAction()).performTextInput("Replace the water heater")
+        waitUntil { compose.onAllNodes(hasText("Remind them after 3 and 7 days") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        shoot("thread-new-quote")
+        server.answer("POST /v1/quotes", quote("draft"))
+        press("Remind them after 3 and 7 days")
+        press("Save draft")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/quotes {") && "\"auto_remind\":false" in it } }
     }
 
     @Test fun `picture of a task that is late`() {
@@ -369,7 +560,7 @@ class ConversationScreenTest {
         val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         val coming = ours("m10", from(0.0), "On my way - about 20 minutes.", by = SAM)
         show(Given(listOf(coming) + firstTexts.drop(2), tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME))))
-        waitFor("Sam Rivera is on the way, about ")
+        waitFor("Sam Rivera arrives about ")
         waitFor("Mark done")
         compose.onNode(hasText("On my way") and hasClickAction()).assertDoesNotExist()
     }
@@ -394,6 +585,7 @@ class ConversationScreenTest {
         assertFalse(shows("Confirm the tank is in stock"))
         press("Show 1 done")
         waitFor("Confirm the tank is in stock")
+        assertTrue(shows("Done Jan 15, 2020"))
         assertFalse("a note that became a task is that task", shows("Rheem and an expansion tank"))
     }
 
@@ -445,6 +637,42 @@ class ConversationScreenTest {
         shoot("thread-later")
     }
 
+    @Test fun `a text nobody has sent is sent from the conversation, and no longer asked about`() {
+        val unsent = """{"id":"w1","conversation_id":"c1","body":"Hi Maria, your appointment is now Thu 9 AM to 11 AM.","send_at":"${at(-1, "08:00")}",
+            "clock_timezone":"${ZoneId.systemDefault().id}","allowed_actions":["edit","cancel"],
+            "status":"held","held_reason_key":"domain.scheduledHoldNeedsYes","needs_yes":true}"""
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[$unsent]}""")
+        server.answer("POST /v1/scheduled-messages/send", """{"sent":[{"id":"w1","sends_at":null}]}""")
+        show(full())
+        waitFor("Nobody has sent this yet.")
+        shoot("thread-unsent")
+        compose.runOnIdle { server.graph.askToText("co_1", "en", listOf("t1"), listOf(TextOffer("w1", "t1", "c1", "Your appointment is now Thu.", "Maria"))) }
+        waitFor("Text Maria about it?")
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
+        // The question lies over it, and a finger would press that.
+        compose.onAllNodes(hasText("Send") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { !shows("Nobody has sent this yet.") && !shows("Text Maria about it?") }
+        assertEquals(1, server.sent.count { it.startsWith("POST /v1/scheduled-messages/send") })
+    }
+
+    @Test fun `Don't send beside an unsent text takes it away with Undo beside it, and a failed Send says so`() {
+        val unsent = """{"id":"w1","conversation_id":"c1","body":"Your appointment is now Thu 9 AM.","send_at":"${at(-1, "08:00")}",
+            "clock_timezone":"${ZoneId.systemDefault().id}","allowed_actions":["edit","cancel"],"status":"held","held_reason_key":"domain.scheduledHoldNeedsYes","needs_yes":true}"""
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[$unsent]}""")
+        server.answers["POST /v1/scheduled-messages/send"] = MockResponse(code = 500, body = "{}")
+        server.answer("DELETE /v1/scheduled-messages/w1", """{"canceled_at":"${at(0, "08:30")}"}""")
+        show(full())
+        waitFor("Nobody has sent this yet.")
+        compose.onAllNodes(hasText("Send") and hasClickAction()).onFirst().performClick()
+        waitFor("That text wasn’t sent. Try again.")
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
+        // Once the waiting texts have been read again.
+        waitUntil { compose.onAllNodes(hasText("Don't send") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        press("Don't send")
+        waitUntil { !shows("Nobody has sent this yet.") && shows("Undo") }
+        shoot("thread-after-dont-send")
+    }
+
     @Test fun `picture of a customer who owes twice`() {
         val given = full()
         show(Given(given.texts, given.events, listOf(owed(), owed("p2", days = 1, cents = 18_500, about = "Drain clearing")), given.quotes, given.tasks))
@@ -491,6 +719,19 @@ class ConversationScreenTest {
         waitFor("Quote for $1,400, withdrawn")
         waitFor("No longer owed, $450")
         shoot("thread-work-decided")
+    }
+
+    @Test fun `a quote that ran out can still be written again, or noted as a yes`() {
+        val ranOut = Regex("\"expires_at\":\"[^\"]*\"").replace(quote("viewed"), "\"expires_at\":\"${at(1, "09:00")}\"")
+            .let { Regex("\"allowed_actions\":\\[[^]]*]").replace(it, "\"allowed_actions\":[\"revise\",\"accept\"]") }
+        show(Given(firstTexts, quotes = listOf(ranOut)))
+        waitFor("Sounds good")
+        pressName()
+        waitFor("Quote for $1,850, expired")
+        shoot("thread-work-expired")
+        press("Quote for $1,850, expired")
+        waitFor("They said yes")
+        shoot("thread-work-expired-pressed")
     }
 
     @Test fun `their photos and files open from the same list`() {
@@ -550,6 +791,26 @@ class ConversationScreenTest {
         pressName()
         waitFor("5 more")
         shoot("thread-work-paid-often")
+    }
+
+    @Test fun `a reminder that never arrived leads in red, and the list starts with the same one`() {
+        val never = """"failed_text":{"message_id":"m0","send_again":true,"reminder":true},"""
+        val reminded = quote().replaceFirst("{", "{$never")
+        val owes = owed().replaceFirst("{", "{${never.replace("m0", "m00")}")
+        show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), payments = listOf(owes), quotes = listOf(reminded)))
+        waitFor("$450 owed, reminder not\u00A0delivered")
+        shoot("thread-reminder-lost")
+        press("$450 owed, reminder")
+        waitFor("What happened")
+        val (first, second) = listOf("$450 owed, reminder", "Quote for $1,850, reminder").map {
+            compose.onNode(hasText(it, substring = true) and hasClickAction()).fetchSemanticsNode().positionInRoot.y
+        }
+        assertTrue(first < second)
+        shoot("thread-work-reminder-lost")
+        press("Quote for $1,850, reminder")
+        waitFor("They said yes")
+        compose.onNode(hasText("Send a reminder")).assertDoesNotExist()
+        shoot("thread-work-reminder-lost-pressed")
     }
 
     @Test fun `and it goes again from the line`() {

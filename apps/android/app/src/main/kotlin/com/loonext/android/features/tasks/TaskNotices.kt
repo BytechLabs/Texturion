@@ -1,15 +1,34 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import com.loonext.android.AppGraph
+import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.RestoredRecord
+import com.loonext.android.core.model.TextOffer
+import com.loonext.android.core.model.TrashKind
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.LocalNoticeFloor
+import com.loonext.android.ui.common.NoticeFloor
 import com.loonext.android.ui.common.showOpen
 import com.loonext.android.ui.common.showUndo
+import com.loonext.android.ui.common.userMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * #724: what just happened to a task, said after the form or screen it happened on
@@ -25,9 +44,51 @@ data class TaskNotice(
     val undo: (suspend () -> Unit)? = null,
 )
 
+/** Sends a change that goes through even when the screen it was pressed on closes right away. */
+internal fun AppGraph.finish(change: suspend () -> Unit) {
+    appScope.launch(Dispatchers.Main.immediate) { change() }
+}
+
+private const val RESTORES_AT_ONCE = 5
+
+/**
+ * Says that tasks went to the Trash. Undo brings back everything that was on them. [offers]
+ * are the texts telling customers that their visit is off.
+ */
+internal fun AppGraph.sayDeleted(
+    companyId: String,
+    taskIds: List<String>,
+    offers: List<TextOffer>,
+    message: String,
+    locale: String,
+    onRestored: () -> Unit = {},
+) {
+    val deletion = RecordDeletionRepository(api)
+    fun say(text: String) = taskNotices.tryEmit(TaskNotice(text))
+    askToText(
+        companyId, locale, taskIds, offers,
+        TaskNotice(message, inTrash = true) {
+            try {
+                val restored = taskIds.chunked(RESTORES_AT_ONCE).flatMap { ids ->
+                    coroutineScope { ids.map { async { deletion.restore(companyId, TrashKind.TASK, it) } }.awaitAll() }
+                }
+                askToText(companyId, locale, taskIds, restored.flatMap { it.offers })
+                say(RestoredRecord(scheduled_missed = restored.sumOf { it.scheduled_missed }).notice(locale, "trash.restored"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                say(cause.userMessage(locale))
+            }
+            onRestored()
+        },
+    )
+}
+
+/** The notices, and under them the question about texting customers when there is one. */
 @Composable
 fun TaskNoticeHost(
     graph: AppGraph,
+    companyId: String,
     onOpenTask: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -45,5 +106,16 @@ fun TaskNoticeHost(
             }
         }
     }
-    AppSnackbarHost(snackbar, modifier = modifier)
+    // Notices of the screen underneath, and the call chip, move above whatever is said here.
+    val floor = LocalNoticeFloor.current
+    DisposableEffect(floor) { onDispose { floor.top = null } }
+    CompositionLocalProvider(LocalNoticeFloor provides remember { NoticeFloor() }) {
+        Column(
+            modifier.onGloballyPositioned { floor.top = if (it.size.height == 0) null else it.positionInRoot().y },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AppSnackbarHost(snackbar)
+            TextQuestionCard(graph, companyId, Modifier.weight(1f, fill = false))
+        }
+    }
 }

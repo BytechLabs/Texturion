@@ -631,6 +631,7 @@ export {
   APPLE_APP_LINK_COMPONENTS,
 } from "./app-links";
 export type { AppLinkSegment } from "./app-links";
+export { ANDROID_CERTIFICATES, APPLE_APP_IDS, offersPasskeys } from "./our-apps";
 
 // #293 — when "later" is. One ladder of presets, resolved in the device's own
 // clock (#292), so a snooze set on a phone means the same instant as the same
@@ -794,7 +795,7 @@ export {
   ON_MY_WAY_TEMPLATE,
   type OnMyWayKey,
 } from "./on-my-way";
-export { onTheWay } from "./on-the-way";
+export { isDriving, onTheWay } from "./on-the-way";
 export type { OnTheWay } from "./on-the-way";
 export type { OnMyWayPreset } from "./on-my-way";
 export {
@@ -874,6 +875,7 @@ export {
   type SayReminder,
 } from "./appointment-reminders";
 export { trimTrailingCharacters } from "./trim-trailing-characters";
+export { firstOf, mendJson, parseWhole, wholeText } from "./whole-text";
 export {
   SCHEDULED_BODY_MAX,
   SCHEDULED_HOLD_REASONS,
@@ -902,10 +904,17 @@ export type {
   SchedulePreset,
 } from "./scheduled-send";
 export {
+  QUOTE_OPTIONS_MAX,
+  QUOTE_OPTION_NAME_MAX,
   QUOTE_STATUSES,
+  chosenQuoteWork,
+  highestQuotePrice,
+  lowestQuotePrice,
   canRemindAboutQuote,
   QUOTE_EXPIRY_DAYS,
+  QUOTE_REMINDER_DAYS,
   QUOTE_REMINDER_GAP_MS,
+  nextQuoteReminderAt,
   quoteReminderSms,
   quoteSms,
   QUOTE_STATUS_KEYS,
@@ -915,6 +924,7 @@ export {
   isQuoteDecidedForWinRate,
   isQuoteOutstanding,
   isQuoteStatus,
+  type QuoteOption,
   type QuoteState,
   type QuoteStatus,
   type QuoteStatusKey,
@@ -1090,9 +1100,9 @@ export {
   type Resolved,
 } from "./number-identity";
 
+export { normalizeDeviceLocale } from "./device-locale";
 export {
   LOCALES,
-  normalizeDeviceLocale,
   resolveUiLocale,
   DEFAULT_LOCALE,
   LOCALE_LABELS,
