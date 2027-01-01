@@ -125,7 +125,8 @@ internal fun WorkPanel(
             WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions, money.onClose) {
                 if (money.failed) LoadError(onRetry = money.retry, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
                 money.panel()
-                MoneyLines(money.lines, lead)
+                // Beside a form, the amount of another job gets typed into it.
+                if (money.onClose == null) MoneyLines(money.lines, lead)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }

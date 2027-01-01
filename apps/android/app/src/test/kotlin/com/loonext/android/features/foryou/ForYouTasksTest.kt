@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
@@ -48,6 +49,7 @@ class ForYouTasksTest {
 
     private var opened: String? = null
     private var switchedTo: String? = null
+    private var asked: String? = null
 
     private fun open(day: String = ONE_TASK, until: String = TITLE) {
         server.answer("GET /v1/for-you", day)
@@ -65,6 +67,7 @@ class ForYouTasksTest {
                         onOpenUnanswered = {},
                         onOpenTasks = {},
                         onSwitchWorkspace = { switchedTo = it },
+                        onAskForPayment = { conversationId, _ -> asked = conversationId },
                     )
                 }
             }
@@ -174,5 +177,39 @@ class ForYouTasksTest {
         server.refusal = MockResponse(code = 403, body = """{"error":{"code":"forbidden","message":"You can't change this conversation."}}""")
         compose.onNodeWithText("Not spam").performClick()
         waitFor("You can't change this conversation.")
+    }
+
+    private fun workToBill(isReady: Boolean) {
+        server.answer(
+            "GET /v1/payment-requests",
+            """{"data":[],"total":0,"totals":[],"to_bill":[{"quote_id":"q1","conversation_id":"c3","amount_cents":120000,
+                "currency":"cad","description":"Replace the panel","can_ask":true,"contact":{"name":"Rita Long","phone_e164":"+14155550166"}}]}""",
+        )
+        server.answer(
+            "GET /v1/payments/account",
+            """{"connected":$isReady,"readiness":"${if (isReady) "ready" else "not_connected"}","currency":"cad","charges_enabled":$isReady}""",
+        )
+        open()
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); server.graph.storeCache.flowOf<Any>(CacheKeys.payoutAccount("co_1")).value != null }
+        waitFor("Money you're owed")
+        compose.onNodeWithText("Money you're owed").performClick()
+        waitFor("Rita Long")
+        compose.onNodeWithText("Rita Long").performClick()
+        waitFor("Paid in cash")
+    }
+
+    @Test
+    fun `finished work is asked for from its row`() {
+        workToBill(isReady = true)
+        waitFor("Ask for payment")
+        compose.onNodeWithText("Ask for payment").performClick()
+        assertEquals("c3", asked)
+    }
+
+    @Test
+    fun `without card payments nobody can be asked, so only paid or left is there`() {
+        workToBill(isReady = false)
+        compose.onNodeWithText("Nothing left to bill").assertExists()
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
     }
 }

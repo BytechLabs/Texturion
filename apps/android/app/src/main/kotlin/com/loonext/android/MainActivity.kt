@@ -1,6 +1,7 @@
 package com.loonext.android
 
 import com.loonext.android.features.foryou.needsYou
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
@@ -693,8 +694,8 @@ private fun ReadyShell(
     var sheetOpen by remember { mutableStateOf(false) }
     var sharePicker by remember(companyId) { mutableStateOf<IncomingShare?>(null) }
     var shareForThread by remember(companyId) { mutableStateOf<Pair<String, IncomingShare>?>(null) }
-    /** The conversation that is about to open, and the quote whose money it asks for (D338). */
-    var askForThread by remember(companyId) { mutableStateOf<Pair<String, String>?>(null) }
+    /** The conversation that is about to open, and the work whose money it asks for (D338, D345). */
+    var askForThread by remember(companyId) { mutableStateOf<Pair<String, PaymentPrefill>?>(null) }
     val offline by graph.connectionWatch.offline.collectAsStateWithLifecycle()
     val waitingToSend by remember(graph) { graph.outbox.rows.map { rows -> rows.any { !it.blocked } } }
         .collectAsStateWithLifecycle(initialValue = false)
@@ -710,8 +711,8 @@ private fun ReadyShell(
         }
     }
     fun push(route: Overlay) = routeStack.add(route)
-    fun askForPayment(conversationId: String, quoteId: String) {
-        askForThread = conversationId to quoteId
+    fun askForPayment(conversationId: String, about: PaymentPrefill) {
+        askForThread = conversationId to about
         push(Overlay.Thread(conversationId))
     }
     fun openTrash() { if (routeStack.lastOrNull() !is Overlay.Trash) push(Overlay.Trash) }
@@ -1186,7 +1187,7 @@ private fun ReadyShell(
                         conversationId = active.conversationId,
                         highlightMessageId = active.highlightMessageId,
                         findQuery = active.findQuery,
-                        askForQuoteId = askForThread?.takeIf { it.first == active.conversationId }?.second,
+                        askFor = askForThread?.takeIf { it.first == active.conversationId }?.second,
                         onAsked = { askForThread = null },
                         incomingShare = shareForThread?.takeIf { it.first == active.conversationId }?.second,
                         onShareConsumed = { shareForThread = null },

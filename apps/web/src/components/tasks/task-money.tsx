@@ -11,12 +11,13 @@ import type { LineAction } from "@/components/thread/use-money";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/provider";
 import { usePayoutAccount } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import type { TaskDetail } from "@/lib/api/types";
 import { threadHref } from "@/lib/inbox/thread-href";
 
-import { FieldButton, FieldRow, FieldValue } from "./field-row";
+import { FieldButton, FieldRow, FieldValue, PromptButton } from "./field-row";
 
 /** Where the price they agreed to for finished work stands (D338), with the signs and words of the conversation. */
 export function TaskMoney({ task }: { task: TaskDetail }) {
@@ -50,7 +51,7 @@ function ToBill({ work }: { work: NonNullable<TaskDetail["to_bill"]> }) {
       // Not before it is known which of the two it is.
       action={!account.isPending && (
         <Button asChild size="sm">
-          <Link href={threadHref(work.conversation_id, { askFor: work.quote_id })}>{t(account.data?.charges_enabled ? "quotes.askForPayment" : "payments.recordAction")}</Link>
+          <Link href={threadHref(work.conversation_id, { askFor: work.quote_id })}>{t(askKey(account.data?.charges_enabled === true))}</Link>
         </Button>
       )}
     >
@@ -61,6 +62,22 @@ function ToBill({ work }: { work: NonNullable<TaskDetail["to_bill"]> }) {
       />
     </FieldRow>
   );
+}
+
+/** Nobody quoted or asked for it (D345). The place is kept until it is known what they can do. */
+export function AskForWork({ taskId, conversationId }: { taskId: string; conversationId: string }) {
+  const t = useT();
+  const account = usePayoutAccount();
+  if (account.isError) return null;
+  return (
+    <PromptButton icon={Banknote} href={threadHref(conversationId, { askForTask: taskId })} className={account.isPending ? "invisible" : undefined}>
+      {t(askKey(account.data?.charges_enabled ?? true))}
+    </PromptButton>
+  );
+}
+
+function askKey(canCharge: boolean): MessageKey {
+  return canCharge ? "quotes.askForPayment" : "payments.recordAction";
 }
 
 function Asked({ payment }: { payment: PaymentRequest }) {

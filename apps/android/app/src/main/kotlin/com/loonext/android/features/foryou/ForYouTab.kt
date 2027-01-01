@@ -3,7 +3,9 @@ package com.loonext.android.features.foryou
 import com.loonext.android.features.shell.phoneLineName
 import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.ASSIGNEE_NONE
+import com.loonext.android.features.tasks.rememberPayoutAccount
 import com.loonext.android.features.tasks.VisitOffersApi
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
@@ -85,8 +87,8 @@ fun ForYouTab(
     modifier: Modifier = Modifier,
     onOpenCalls: (() -> Unit)? = null,
     onOpenThread: ((conversationId: String) -> Unit)? = null,
-    /** Opens the conversation with the form filled in for this quote (D338). */
-    onAskForPayment: ((conversationId: String, quoteId: String) -> Unit)? = null,
+    /** Opens the conversation with the form filled in for this work (D338). */
+    onAskForPayment: ((conversationId: String, about: PaymentPrefill) -> Unit)? = null,
     /** #689: opens a task that has no conversation to open instead. */
     onOpenTask: ((taskId: String) -> Unit)? = null,
     onOpenNotifications: (() -> Unit)? = null,
@@ -285,6 +287,7 @@ fun ForYouTab(
                 event.event.startsWith("task.") ||
                 event.event == PAYMENT_UPDATED ||
                 event.event == "quote.updated" ||
+                event.event == "contact.changed" ||
                 event.event.startsWith("call.") || event.isReadBy(me.user_id)
             ) {
                 refreshKey++
@@ -520,9 +523,12 @@ fun ForYouTab(
         }
         return
     }
+    // Without card payments the customer can't be asked, and it only counts for finished work.
+    val canCharge = !moneyOwed.valueOrNull()?.to_bill.isNullOrEmpty() &&
+        rememberPayoutAccount(graph, companyId).valueOrNull()?.canCharge == true
     val actions = ForYouActions(
         openConversation = { onOpenThread?.invoke(it) },
-        askForPayment = if (canText) onAskForPayment else null,
+        askForPayment = if (canText && canCharge) onAskForPayment else null,
         openTask = { onOpenTask?.invoke(it) },
         openTasks = onOpenTasks,
         openCalls = onOpenCalls,

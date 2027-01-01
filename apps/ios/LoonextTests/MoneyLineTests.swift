@@ -46,12 +46,6 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(shown.more.map(\.id), ["accept"])
     }
 
-    func testWhileAFormIsOpenALineKeepsItsButtonInItsMenu() throws {
-        let shown = line(try quote("draft", ["edit"], lost)).withoutButton
-        XCTAssertNil(shown.main)
-        XCTAssertEqual(shown.more.map(\.id), ["again", "edit"])
-    }
-
     func testADraftNobodySentIsNotAFailedOne() throws {
         let shown = line(try quote("draft", ["send"]))
         XCTAssertEqual(shown.title, "Quote for $480, not\u{00A0}sent")
@@ -128,7 +122,6 @@ final class MoneyLineTests: XCTestCase {
         let shown = line(try quote("sent", [], prices), canAct: false)
         XCTAssertEqual(shown.prices, ["Repair, $480", "New, $3,950"])
         XCTAssertTrue(shown.more.isEmpty)
-        XCTAssertEqual(shown.withoutButton.prices, shown.prices)
         XCTAssertTrue(line(try quote("accepted", [], prices + #","chosen_option":1"#)).prices.isEmpty)
         XCTAssertTrue(line(try quote("sent", [])).prices.isEmpty)
     }
@@ -234,23 +227,61 @@ final class MoneyLineTests: XCTestCase {
     func testAskingFromAnotherScreenOpensTheFormOnce() async throws {
         let state = await openMoney(AnsweringServer(billed))
         XCTAssertTrue(state.canAsk)
-        state.askOnce(for: "q1")
+        state.askOnce(for: PaymentPrefill(quoteId: "q1", description: "Deck"))
         XCTAssertTrue(state.isAsking)
         XCTAssertEqual(state.agreed, PaymentPrefill(quoteId: "q1", amountCents: 45_000, description: "Deck"))
 
         // Coming back to the conversation isn't asking again, and a payment of its own starts empty.
         state.isAsking = false
-        state.askOnce(for: "q1")
+        state.askOnce(for: PaymentPrefill(quoteId: "q1", description: "Deck"))
         XCTAssertFalse(state.isAsking)
-        state.ask(for: nil)
+        state.askForNewPayment()
         XCTAssertNil(state.agreed)
+        XCTAssertTrue(state.isAsking)
+    }
+
+    func testWorkNobodyQuotedIsNamedAndItsPriceIsLeftToThem() async throws {
+        let work = PaymentPrefill(taskId: "t9", description: " Replace the blower motor ")
+        let state = await openMoney(AnsweringServer(billed))
+        state.askOnce(for: work)
+        XCTAssertEqual(state.agreed, work)
+        XCTAssertEqual(work.suggested, "Replace the blower motor")
+        // Somebody chose the work, so other words are still for it.
+        XCTAssertEqual(work.taskId(describedAs: "Blower motor and labour"), "t9")
+    }
+
+    func testANewPaymentStartsWithTheWorkFinishedLast() async throws {
+        var answers = billed
+        answers["GET /v1/conversations/c1/payment-requests"] =
+            #"{"payment_requests":[],"work_done":{"task_id":"t9","title":"Replace the blower motor"}}"#
+        let state = await openMoney(AnsweringServer(answers))
+        state.askForNewPayment()
+        XCTAssertEqual(state.agreed?.description, "Replace the blower motor")
+        XCTAssertNil(state.agreed?.amountCents)
+        XCTAssertEqual(state.agreed?.taskId(describedAs: "Replace the blower motor"), "t9")
+        XCTAssertNil(state.agreed?.taskId(describedAs: "Deposit for the furnace"))
+    }
+
+    func testAPaymentSaysOnlyTheWorkItIsFor() async throws {
+        let server = AnsweringServer(["POST /v1/conversations/c1/payments": "{}"])
+        let api = PaymentsApi(api: AppGraph(sessionStore: signedInStore(), transport: server).api)
+        try? await api.record(companyId: "co-1", conversationId: "c1", id: "p1", amountCents: 100, description: "Deposit", paidBy: nil)
+        try? await api.record(
+            companyId: "co-1", conversationId: "c1", id: "p2", amountCents: 100, description: "Motor", paidBy: nil, taskId: "t9"
+        )
+        let bodies = await server.sent.map(\.body)
+        let common: [String: JSONValue] = ["amount_cents": .number(100), "paid_by": .null]
+        XCTAssertEqual(bodies, [
+            .object(common.merging(["id": .string("p1"), "description": .string("Deposit")]) { $1 }),
+            .object(common.merging(["id": .string("p2"), "description": .string("Motor"), "task_id": .string("t9")]) { $1 }),
+        ])
     }
 
     func testAskingForWhatSomebodyElseAskedForOpensNothing() async throws {
         var answers = billed
         answers["GET /v1/quotes"] = billed["GET /v1/quotes"]?.replacingOccurrences(of: "45000", with: "null")
         let state = await openMoney(AnsweringServer(answers))
-        state.askOnce(for: "q1")
+        state.askOnce(for: PaymentPrefill(quoteId: "q1", description: "Deck"))
         XCTAssertFalse(state.isAsking)
     }
 
@@ -361,6 +392,36 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(shown.tone, .failed)
         XCTAssertEqual(shown.main?.label, "Send again")
         XCTAssertEqual(shown.more.map(\.id), paidByHand + ["cancel"])
+    }
+
+    func testAFinishedTaskAsksOnlyWhereCardsAreTaken() async {
+        for (readiness, key) in [("ready", "quotes.askForPayment"), ("not_connected", "payments.recordAction")] {
+            let server = AnsweringServer([
+                "GET /v1/tasks/t9": """
+                {"id":"t9","number":57,"company_id":"co1","title":"Replace the blower motor","created_by_user_id":"u1","done":true,
+                 "status":"done","created_at":"2026-12-27T15:00:00Z","updated_at":"2026-12-27T15:00:00Z","ask_in":"c1"}
+                """,
+                "GET /v1/payments/account": #"{"connected":true,"readiness":"\#(readiness)","currency":"cad"}"#,
+            ])
+            let model = TaskDetailModel(
+                graph: AppGraph(sessionStore: signedInStore(), transport: server), companyId: "co-task-\(readiness)", taskId: "t9"
+            )
+            await model.load()
+            await model.loadPayoutAccount()
+            XCTAssertEqual(model.canCharge, readiness == "ready")
+            XCTAssertEqual(model.askKey, key)
+        }
+    }
+
+    func testForYouAsksOnlyWhereCardsAreTaken() async {
+        for (readiness, canCharge) in [("ready", true), ("not_connected", false)] {
+            let server = AnsweringServer(["GET /v1/payments/account": #"{"connected":true,"readiness":"\#(readiness)","currency":"cad"}"#])
+            let api = AppGraph(sessionStore: signedInStore(), transport: server).api
+            let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co-\(readiness)", canText: true) {}
+            XCTAssertFalse(changer.canCharge)
+            await changer.loadAccount()
+            XCTAssertEqual(changer.canCharge, canCharge, readiness)
+        }
     }
 
     func testAReceiptForWhatTheyPaidGoesInTheMessageBox() throws {

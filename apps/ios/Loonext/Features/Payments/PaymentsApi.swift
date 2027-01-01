@@ -218,6 +218,14 @@ struct PaymentRequest: Codable, Sendable, Identifiable {
 /// GET /v1/conversations/:id/payment-requests.
 struct PaymentRequestPage: Codable, Sendable {
     let payment_requests: [PaymentRequest]
+    /// What a new payment is most likely for (D345).
+    var work_done: WorkDone? = nil
+}
+
+/// The work finished last, when nobody quoted it or asked for anything since.
+struct WorkDone: Codable, Sendable {
+    let task_id: String
+    let title: String
 }
 
 struct PaymentContact: Codable, Sendable {
@@ -255,6 +263,11 @@ struct WorkToBill: Codable, Sendable, Identifiable {
     var contact: PaymentContact? = nil
 
     var id: String { quote_id }
+
+    /// What the form starts with. The conversation reads how much is left again.
+    var prefill: PaymentPrefill {
+        PaymentPrefill(quoteId: quote_id, amountCents: amount_cents, description: description)
+    }
 
     func amountLabel(locale: String?) -> String {
         MoneyTotal(currency: currency, amount_cents: amount_cents).label(locale: locale)
@@ -319,7 +332,9 @@ struct PaymentsApi: Sendable {
         description: String,
         idempotencyKey: String,
         /// The accepted quote it is for (D338).
-        quoteId: String? = nil
+        quoteId: String? = nil,
+        /// Or the finished task nobody quoted (D345).
+        taskId: String? = nil
     ) async throws -> PaymentRequest {
         var body: [String: JSONValue] = [
             // Cents, as an integer, named so. A float amount in dollars is
@@ -329,6 +344,7 @@ struct PaymentsApi: Sendable {
             "description": .string(description),
         ]
         if let quoteId { body["quote_id"] = .string(quoteId) }
+        if let taskId { body["task_id"] = .string(taskId) }
         return try await api.post(
             "/v1/conversations/\(conversationId)/payment-requests",
             body: JSONValue.object(body),
@@ -358,7 +374,8 @@ struct PaymentsApi: Sendable {
         amountCents: Int,
         description: String,
         paidBy: String?,
-        quoteId: String? = nil
+        quoteId: String? = nil,
+        taskId: String? = nil
     ) async throws {
         var body: [String: JSONValue] = [
             "id": .string(id),
@@ -367,6 +384,7 @@ struct PaymentsApi: Sendable {
             "paid_by": paidBy.map { JSONValue.string($0) } ?? .null,
         ]
         if let quoteId { body["quote_id"] = .string(quoteId) }
+        if let taskId { body["task_id"] = .string(taskId) }
         let _: PaymentRequest = try await api.post(
             "/v1/conversations/\(conversationId)/payments",
             body: JSONValue.object(body),

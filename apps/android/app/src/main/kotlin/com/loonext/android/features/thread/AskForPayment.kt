@@ -44,6 +44,7 @@ import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.wrappedGap
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -73,10 +74,22 @@ data class PaymentAsk(
     val currency: BillingCurrency,
     /** The accepted quote it is for, if it started from one. */
     val quoteId: String? = null,
+    /** Or the finished task nobody quoted. */
+    val taskId: String? = null,
 )
 
-/** What an accepted quote puts in the form: what is left of its price, and the work the customer agreed to. */
-data class PaymentPrefill(val quoteId: String, val amountCents: Int, val description: String)
+/** What the form starts with, and the work it is for. */
+data class PaymentPrefill(
+    val description: String,
+    /** Null when only the work is known. */
+    val amountCents: Int? = null,
+    /** They said yes to this price. */
+    val quoteId: String? = null,
+    /** Finished work that nobody quoted (D345). */
+    val taskId: String? = null,
+    /** Nobody chose the work, it is what was finished last. Other words make it a payment for something else. */
+    val isGuess: Boolean = false,
+)
 
 /** Money as somebody would type it: "450", or "450.50". */
 internal fun typedAmount(cents: Int): String =
@@ -148,11 +161,10 @@ fun AskForPayment(
         if (canCharge) "thread.askDefaultDescription" else "payments.workDone",
     )
 
-    var amount by remember { mutableStateOf(agreed?.let { typedAmount(it.amountCents) }.orEmpty()) }
+    var amount by remember { mutableStateOf(agreed?.amountCents?.let(::typedAmount).orEmpty()) }
     // Smart Defaults: the ask this feature was built for, editable in one tap.
-    var description by remember(messageLocale, canCharge) {
-        mutableStateOf(agreed?.description?.take(Payments.DESCRIPTION_MAX) ?: defaultDescription)
-    }
+    val suggested = agreed?.description?.trim()?.take(Payments.DESCRIPTION_MAX)
+    var description by remember(messageLocale, canCharge) { mutableStateOf(suggested ?: defaultDescription) }
     // Minted once per ASK, not per tap. A tap that timed out on a cell
     // connection and the tap the person makes again are the same request, and
     // the server dedupes them on this key; a fresh key per tap would send the
@@ -191,6 +203,7 @@ fun AskForPayment(
                     idempotencyKey = idempotencyKey,
                     currency = currency,
                     quoteId = agreed?.quoteId,
+                    taskId = agreed?.taskId?.takeIf { !agreed.isGuess || description.trim() == suggested },
                 ),
             )
             onSending(false)
@@ -201,7 +214,7 @@ fun AskForPayment(
 
     // A price they said yes to is filled in, and the keyboard would only cover what is left to press.
     val amountField = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (agreed == null) amountField.requestFocus() }
+    LaunchedEffect(Unit) { if (agreed?.amountCents == null) amountField.requestFocus() }
     Column(
         modifier
             .fillMaxWidth()
@@ -276,6 +289,7 @@ fun AskForPayment(
         FlowRow(
             itemVerticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(wrappedGap()),
         ) {
             if (canCharge) {
                 Button(onClick = { send(onAsk) }, enabled = ready && !sending) {

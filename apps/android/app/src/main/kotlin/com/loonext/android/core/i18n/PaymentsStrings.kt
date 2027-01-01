@@ -135,7 +135,7 @@ object PaymentsStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
-        "payments.askAction" to "Demander un paiement",
+        "payments.askAction" to "Demander le paiement",
         "payments.recordAction" to "Nouveau paiement",
         "payments.workDone" to "Travaux effectués",
         "payments.alreadyPaid" to "Déjà payé",

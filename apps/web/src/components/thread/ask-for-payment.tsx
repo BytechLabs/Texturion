@@ -17,10 +17,16 @@ import { useCompany } from "@/lib/api/companies";
 import { useActiveCompany } from "@/lib/company/provider";
 import { useCreatePaymentRequest, useMoneyCurrency, usePayoutAccount, useRecordPayment } from "@/lib/api/payments";
 
-/** What an agreed price fills in, and the quote it belongs to. */
+/** What the form starts with, and the work it is for. */
 export interface PaymentPrefill {
-  quoteId: string;
-  amountCents: number;
+  /** They said yes to this price. */
+  quoteId?: string;
+  /** Finished work that nobody quoted (D345). */
+  taskId?: string;
+  /** Nobody chose the work, it is what was finished last. Other words make it a payment for something else. */
+  isGuess?: boolean;
+  /** Null when only the work is known. */
+  amountCents: number | null;
   description: string;
 }
 
@@ -63,7 +69,8 @@ export function AskForPayment({
   open: boolean;
   onClose: () => void;
   /**
-   * #287 — an accepted quote, opening this form with its own numbers in it.
+   * #287 — an accepted quote, opening this form with its own numbers in it,
+   * or finished work that nobody quoted, with its name (D345).
    *
    * The agreed price and the agreed work, so the crew does not retype a figure
    * the customer has already said yes to. Retyping is not merely friction here:
@@ -73,14 +80,15 @@ export function AskForPayment({
    * EDITABLE, not locked. A deposit is often a part of the quote rather than
    * all of it, and the crew decides which.
    *
-   * Read once: give each quote its own `key`.
+   * Read once: give each quote and each task its own `key`.
    */
   agreed?: PaymentPrefill | null;
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const [amount, setAmount] = useState(agreed ? String(agreed.amountCents / 100) : "");
-  const [descriptionDraft, setDescriptionDraft] = useState(agreed ? agreed.description.slice(0, PAYMENT_DESCRIPTION_MAX) : null);
+  const suggested = agreed ? agreed.description.trim().slice(0, PAYMENT_DESCRIPTION_MAX) : null;
+  const [amount, setAmount] = useState(agreed?.amountCents ? String(agreed.amountCents / 100) : "");
+  const [descriptionDraft, setDescriptionDraft] = useState(suggested);
   // One key for one ask: a retry keeps it, and changing what is typed is another ask.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
@@ -127,6 +135,8 @@ export function AskForPayment({
 
   if (!open || !canAsk || !account.data) return null;
 
+  const isItsWork = !agreed?.isGuess || description.trim() === suggested;
+  const work = { quoteId: agreed?.quoteId, taskId: isItsWork ? agreed?.taskId : undefined };
   const ready = cents !== null && problem === null && description.trim().length > 0;
   const busy = create.isPending || record.isPending;
 
@@ -142,7 +152,7 @@ export function AskForPayment({
   function writeDown(paidBy: PaidByHand | null) {
     if (cents === null || !ready) return;
     record.mutate(
-      { id: idempotencyKey, conversationId, amountCents: cents, description: description.trim(), quoteId: agreed?.quoteId, paidBy },
+      { id: idempotencyKey, conversationId, amountCents: cents, description: description.trim(), ...work, paidBy },
       {
         onSuccess: () => {
           toast.success(t("payments.recorded", { amount: formatMoney(cents, currency, currency, t.locale) }));
@@ -160,7 +170,7 @@ export function AskForPayment({
       await create.mutateAsync({
         amountCents: cents,
         description: description.trim(),
-        quoteId: agreed?.quoteId,
+        ...work,
         idempotencyKey,
       });
       toast.success(

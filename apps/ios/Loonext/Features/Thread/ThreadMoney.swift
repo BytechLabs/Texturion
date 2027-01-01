@@ -11,11 +11,11 @@ final class ThreadMoneyState {
 
     var payments: ThreadPaymentsModel?
     var changer: PaymentChanger?
-    /// The payment form is open, and the accepted quote it asks for, when it is for one (D223).
+    /// The payment form is open, and the work it asks for, when that is known (D223, D345).
     var isAsking = false
     var agreed: PaymentPrefill?
-    /// The quote whose money somebody asked for on another screen, once its form has opened here.
-    private var askedFor: String?
+    /// The work whose money somebody asked for on another screen, once its form has opened here.
+    private var askedFor: PaymentPrefill?
 
     var quotes: ThreadQuotesModel?
     let form = QuoteForm()
@@ -26,12 +26,16 @@ final class ThreadMoneyState {
     var quoteToAccept: Quote?
     var quoteToDelete: Quote?
 
-    func ask(for quote: Quote?) {
-        agreed = quote.map {
-            PaymentPrefill(
-                quoteId: $0.id, amountCents: $0.to_bill_cents ?? $0.amount_cents, description: $0.description
-            )
-        }
+    func ask(for quote: Quote) {
+        agreed = PaymentPrefill(
+            quoteId: quote.id, amountCents: quote.to_bill_cents ?? quote.amount_cents, description: quote.description
+        )
+        isAsking = true
+    }
+
+    /// Most likely for the work finished last, when nobody asked for it (D345).
+    func askForNewPayment() {
+        agreed = payments?.workDone.map { PaymentPrefill(taskId: $0.task_id, isGuess: true, description: $0.title) }
         isAsking = true
     }
 
@@ -40,9 +44,14 @@ final class ThreadMoneyState {
 
     /// Once, or coming back to the conversation would open it again. Somebody may have asked
     /// already, and then the conversation says so itself (D338).
-    func askOnce(for quoteId: String) {
-        guard askedFor != quoteId else { return }
-        askedFor = quoteId
+    func askOnce(for work: PaymentPrefill) {
+        guard askedFor != work else { return }
+        askedFor = work
+        guard let quoteId = work.quoteId else {
+            agreed = work
+            isAsking = true
+            return
+        }
         if let quote = quotes?.rows.first(where: { $0.id == quoteId }), quote.to_bill_cents != nil { ask(for: quote) }
     }
 
@@ -94,7 +103,7 @@ extension ThreadMoney {
         let owed = (state.payments?.visibleRequests ?? []).map {
             paymentLine($0, changer: canAct ? state.changer : nil, locale: locale, onWrite: onWrite)
         }
-        let quoted = quotes.filter { $0.id != state.form.quoteId }.map { quote in
+        let quoted = quotes.map { quote in
             quoteLine(
                 quote,
                 canAct: canAct,
@@ -110,7 +119,6 @@ extension ThreadMoney {
         }
         lines = (owed + quoted).byRank
         if state.form.isOpen {
-            lines = lines.map(\.withoutButton)
             closeForm = { if state.quotes?.busy != true { state.form.dismiss() } }
         }
 
@@ -124,7 +132,7 @@ extension ThreadMoney {
         // The form draws once the workspace's own answer is in, so the way to it waits too.
         if isAccountRead {
             actions.append(LineAction(id: "ask", label: AppStrings.translate(locale, "payments.recordAction")) {
-                state.ask(for: nil)
+                state.askForNewPayment()
             })
         }
     }

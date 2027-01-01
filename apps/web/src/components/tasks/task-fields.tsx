@@ -103,6 +103,8 @@ export interface TaskFieldsProps {
   onBook?: () => void;
   /** When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes. */
   finished?: ReactNode;
+  /** Asks for the money of finished work, when nobody did. */
+  billing?: ReactNode;
   /** Has the finished work done again, that many months from now. */
   onAgain?: (months: number) => void;
   /** When the next one is, once this one is finished. */
@@ -112,7 +114,7 @@ export interface TaskFieldsProps {
 }
 
 /** What a task can still say, chosen from "More". */
-type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority" | "label";
+type Detail = "checklist" | "due" | "customer" | "address" | "notes" | "priority" | "label" | "again";
 
 /**
  * What a task says about itself, starting with what is out of the ordinary: that it
@@ -125,7 +127,7 @@ export function TaskFields({
   readOnly = false,
   due, onDue, overdue, missesDue = false, dueMarks, blockers, booking, bookedDay, assigneeIds, peopleAreNamed = false, onAssignees, customer, onCustomer, onMyWay, told, threadLink, reminder, address,
   onAddress,  addressSource, notes, onNotes, onAddChecklist, priority, onPriority, labels, onAddLabel, onNewLabel, onRemoveLabel, repeat, onRepeat,
-  repeatSaved = false, textingCustomer, onBook, finished, onAgain, nextOne, lastOne,
+  repeatSaved = false, textingCustomer, onBook, finished, billing, onAgain, nextOne, lastOne,
 }: TaskFieldsProps) {
   const done = Boolean(finished);
   const t = useT();
@@ -138,6 +140,18 @@ export function TaskFields({
   /** Until it is saved there is no visit to book, so the day it's due is the first thing to say. */
   const offersDue = due === null && !repeatSaved && !done;
   const isShown = (detail: Detail, filled: boolean) => filled || adding === detail;
+  const empty = [
+    !done && onAddChecklist && "checklist",
+    !done && due === null && !offersDue && "due",
+    customer === null && onCustomer && "customer",
+    address === "" && "address",
+    notes === "" && "notes",
+    !done && !flagged && "priority",
+    labels.length === 0 && "label",
+  ].filter((detail): detail is Detail => Boolean(detail));
+  const offersAgain = done && !repeat;
+  /** Money comes first, so with something else to hold it waits behind "More". */
+  const againWaits = offersAgain && Boolean(billing) && empty.length > 0;
 
   const today = dayInZone(clock.now, clock.timeZone);
   const bookedOrToday = bookedDay && bookedDay > today ? bookedDay : today;
@@ -285,15 +299,7 @@ export function TaskFields({
         </FieldRow>
       )}
         {!readOnly && <Offers
-          details={[
-            !done && onAddChecklist && "checklist",
-            !done && due === null && !offersDue && "due",
-            customer === null && onCustomer && "customer",
-            address === "" && "address",
-            notes === "" && "notes",
-            !done && !flagged && "priority",
-            labels.length === 0 && "label",
-          ].filter((detail): detail is Detail => Boolean(detail) && detail !== adding)}
+          details={(againWaits ? ["again" as const, ...empty] : empty).filter((detail) => detail !== adding)}
           onAdd={(detail) => {
             if (detail === "checklist") onAddChecklist?.();
             else setAdding(detail);
@@ -309,7 +315,8 @@ export function TaskFields({
             </AssigneeField>
           )}
           {!repeat && !done && <RepeatField {...repeatField}><PromptButton icon={Repeat}>{t("tasks.repeat")}</PromptButton></RepeatField>}
-          {!repeat && done && onAgain && <AgainMenu onAgain={onAgain} />}
+          {billing}
+          {offersAgain && onAgain && (!againWaits || adding === "again") && <AgainMenu onAgain={onAgain} defaultOpen={adding === "again"} />}
         </Offers>}
     </div>
   );
@@ -323,6 +330,7 @@ const DETAILS: Record<Detail, { icon: LucideIcon; label: MessageKey }> = {
   notes: { icon: AlignLeft, label: "tasks.addDetails" },
   priority: { icon: Flag, label: "tasks.priority" },
   label: { icon: TagIcon, label: "tasks.label" },
+  again: { icon: Repeat, label: "tasks.doAgain" },
 };
 
 /** What to do about a task next, with the details few tasks need behind "More". */
@@ -362,10 +370,10 @@ function Offers({ details, onAdd, children }: { details: Detail[]; onAdd: (detai
 }
 
 /** Finished work that is worth doing again later: a yearly service, a check after the winter. */
-function AgainMenu({ onAgain }: { onAgain: (months: number) => void }) {
+function AgainMenu({ onAgain, defaultOpen }: { onAgain: (months: number) => void; defaultOpen: boolean }) {
   const t = useT();
   return (
-    <DropdownMenu>
+    <DropdownMenu defaultOpen={defaultOpen}>
       <DropdownMenuTrigger asChild><PromptButton icon={Repeat}>{t("tasks.doAgain")}</PromptButton></DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         {AGAIN_AFTER.map((months) => (

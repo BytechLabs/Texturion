@@ -1642,6 +1642,8 @@ export interface TaskDetail extends Task {
   payment?: PaymentRequest | null;
   /** Or that somebody said so. */
   settled?: { quote_id: string; amount_cents: number; currency: string } | null;
+  /** Or that nobody quoted or asked for it: the conversation where its money can be asked for (D345). */
+  ask_in?: string | null;
   /** Open, and done before: the last time it was. */
   last_task?: { id: string; done_at: string } | null;
   /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */

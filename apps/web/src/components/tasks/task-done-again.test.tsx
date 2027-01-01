@@ -117,6 +117,28 @@ describe("a finished task", () => {
     await expect(screen.findByRole("link", { name: "New payment" })).resolves.toBeDefined();
   });
 
+  it("D345: work nobody quoted can be asked for too, where the customer can be", async () => {
+    open({ ...finished, ask_in: "c1" });
+    const ask = await screen.findByRole("link", { name: "Ask for payment" });
+    expect(ask.getAttribute("href")).toBe(`/inbox/c1?askTask=${finished.id}`);
+    cleanup();
+    open({ ...finished, ask_in: "c1" }, false);
+    await expect(screen.findByRole("link", { name: "New payment" })).resolves.toBeDefined();
+    cleanup();
+    open({ ...finished, ask_in: null });
+    await screen.findByRole("button", { name: "Do this again" });
+    expect(screen.queryByRole("link", { name: "Ask for payment" })).toBeNull();
+  });
+
+  it("D345: keeps doing it again behind More while there is money to ask for", async () => {
+    open({ ...finished, ask_in: "c1" });
+    await screen.findByRole("link", { name: "Ask for payment" });
+    expect(screen.queryByRole("button", { name: "Do this again" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Do this again" }));
+    await expect(screen.findByRole("menuitem", { name: "Every year" })).resolves.toBeDefined();
+  });
+
   it("D338: writes down that they paid in cash without leaving the task", async () => {
     const work = { quote_id: "q1", conversation_id: "c1", amount_cents: 45_000, currency: "cad", description: "Replace the sink" };
     open({ ...finished, to_bill: work });

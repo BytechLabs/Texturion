@@ -1824,8 +1824,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
         read.route,
         stubRoute(restMatch(env, "GET", "task_series"), () => [{ id: SERIES_ID, kind, unit: "month", every: 6, ends_kind: "never" }]).route,
         stubRoute(restMatch(env, "POST", "rpc/api_work_to_bill"), () => []).route,
-        stubRoute(restMatch(env, "GET", "quotes"), () => []).route,
-        ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments", "task_tags"].map(
+        ...["quotes", "payment_requests", "profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments", "task_tags"].map(
           (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
         ),
       );
@@ -1853,7 +1852,7 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
   });
 
   describe("\"On my way\" on the day of the visit (D296)", () => {
-    async function read(task: Record<string, unknown> = {}, role: "member" | "read_only" = "member", about: { left?: number; asked?: string; settled?: string | null } = {}) {
+    async function read(task: Record<string, unknown> = {}, role: "member" | "read_only" = "member", about: { left?: number; asked?: string; settled?: string | null; quoted?: boolean } = {}) {
       const visit = {
         id: "visit", assignee_id: auth.subject, starts_at: new Date().toISOString(),
         ends_at: new Date(Date.now() + 3_600_000).toISOString(), member: { deactivated_at: null },
@@ -1869,15 +1868,20 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
         stubRoute(restMatch(env, "POST", "rpc/api_work_to_bill"), ({ body }) => (about.left === 0 ? [] : [{
           quote_id: "quote", conversation_id: CONVERSATION_ID, amount_cents: 45_000, currency: "cad", description: "Deck stain", asked: body,
         }])).route,
-        stubRoute(restMatch(env, "GET", "quotes"), () => [{ id: "quote", amount_cents: 45_000, currency: "cad", settled_at: about.settled ?? null }]).route,
-        stubRoute(restMatch(env, "GET", "payment_requests"), () => (about.asked ? [{
-          id: "first", quote_id: "quote", status: "paid", created_at: "2026-07-01T12:00:00.000Z",
-        }, { id: "last", quote_id: "quote", amount_cents: 45_000, status: "requested", created_at: about.asked }] : [])).route,
+        stubRoute(restMatch(env, "GET", "quotes"), () =>
+          (about.quoted === false ? [] : [{ id: "quote", amount_cents: 45_000, currency: "cad", settled_at: about.settled ?? null }])).route,
+        stubRoute(restMatch(env, "GET", "payment_requests"), ({ url }) => {
+          if (!about.asked) return [];
+          const last = { id: "last", amount_cents: 45_000, status: "requested", created_at: about.asked };
+          return about.quoted === false
+            ? [{ ...last, description: url.searchParams.get("task_id") }]
+            : [{ id: "first", quote_id: "quote", status: "paid", created_at: "2026-07-01T12:00:00.000Z" }, { ...last, quote_id: "quote" }];
+        }).route,
         ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments", "opt_outs"].map(
           (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
         ),
       );
-      return (await request("GET", `/v1/tasks/${TASK_ID}`)).json<{ on_my_way: { choices: unknown[]; conversation_id: string } | null; to_bill: unknown; payment: unknown; settled: unknown }>();
+      return (await request("GET", `/v1/tasks/${TASK_ID}`)).json<{ on_my_way: { choices: unknown[]; conversation_id: string } | null; to_bill: unknown; payment: unknown; settled: unknown; ask_in: unknown }>();
     }
     const detail = async (...about: Parameters<typeof read>) => (await read(...about)).on_my_way;
 
@@ -1912,7 +1916,19 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
       await expect(read(done, "member", { left: 0, asked, settled: "2026-07-04T12:00:00.000Z" })).resolves.toMatchObject({ payment: null, settled });
       await expect(read(done, "member", { left: 0, asked, settled: "2026-07-03T09:00:00.000Z" })).resolves.toMatchObject({ payment: { id: "last" }, settled: null });
       // Work from before D338 was settled at the moment it was done, and nobody said so.
-      await expect(read(done, "member", { left: 0, settled: done.done_state })).resolves.toMatchObject({ to_bill: null, payment: null, settled: null });
+      await expect(read(done, "member", { left: 0, settled: done.done_state })).resolves.toMatchObject({ to_bill: null, payment: null, settled: null, ask_in: null });
+    });
+
+    it("says where the money for work nobody quoted can be asked for, and then where that stands (D345)", async () => {
+      const done = { done_state: "2026-07-02T12:00:00.000Z" };
+      const unquoted = { left: 0, quoted: false };
+      const nothing = { to_bill: null, payment: null, settled: null, ask_in: null };
+      await expect(read(done, "member", unquoted)).resolves.toMatchObject({ ...nothing, ask_in: CONVERSATION_ID });
+      await expect(read(done, "member", { ...unquoted, asked: "2026-07-03T12:00:00.000Z" })).resolves.toMatchObject({
+        ...nothing, payment: { id: "last", state: "requested", description: `eq.${TASK_ID}` },
+      });
+      await expect(read({}, "member", unquoted)).resolves.toMatchObject(nothing);
+      await expect(read(done, "read_only", unquoted)).resolves.toMatchObject(nothing);
     });
   });
 

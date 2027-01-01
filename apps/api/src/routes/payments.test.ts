@@ -116,6 +116,7 @@ function buildHarness(options: {
   rest.table("stripe_connect_accounts", {}, [["company_id"]]);
   rest.table("payment_requests", { status: "requested" });
   rest.table("quotes");
+  rest.table("tasks");
   rest.table("public_links");
   rest.table("messages");
   rest.table("conversation_events");
@@ -1193,6 +1194,61 @@ describe("what customers owe (D259)", () => {
       }
       expect(harness.rest.rows("payment_requests")).toEqual([]);
       expect(harness.stripeCalls).toEqual([]);
+    });
+
+    it("can be a task nobody quoted, of this customer and of no other (D345)", async () => {
+      const taskId = "55555555-0000-4000-8000-000000000345";
+      for (const [about, status] of [
+        [{ conversation_id: CONVERSATION_ID, contact_id: null }, 201],
+        [{ conversation_id: null, contact_id: CONTACT_ID }, 201],
+        [{ conversation_id: "55555555-0000-4000-8000-000000000340", contact_id: null }, 404],
+        [{ conversation_id: null, contact_id: null }, 404],
+        [{ conversation_id: CONVERSATION_ID, contact_id: null, deleted_at: "2026-07-01T00:00:00Z" }, 404],
+      ] as const) {
+        const harness = buildHarness();
+        harness.rest.insert("tasks", { id: taskId, company_id: COMPANY_ID, deleted_at: null, ...about });
+        const written = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payments`,
+          post({ id: REQUEST_ID, amount_cents: 5000, description: "Deck stain", paid_by: "cash", task_id: taskId }));
+        const asked = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`,
+          post({ amount_cents: 20_000, description: "Deck stain", task_id: taskId }));
+        expect([written.status, asked.status], JSON.stringify(about)).toEqual([status, status]);
+        expect(harness.rest.rows("payment_requests").map((row) => row.task_id)).toEqual(status === 201 ? [taskId, taskId] : []);
+      }
+    });
+  });
+
+  describe("what a new payment is most likely for (D345)", () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    async function workDone({ done = 2, asked, quoted, role }: { done?: number; asked?: Record<string, unknown>; quoted?: string; role?: "read_only" } = {}) {
+      const harness = buildHarness({ role, requests: asked && [{ ...owed(), id: REQUEST_ID, ...asked }] });
+      harness.rest.rpc("member_number_levels", () => []);
+      const at = daysAgo(done);
+      for (const [id, title, when] of [["older", "Seal the driveway", daysAgo(done + 1)], ["last", "Replace the blower motor", at]] as const) {
+        harness.rest.insert("tasks", {
+          id, title, company_id: COMPANY_ID, conversation_id: CONVERSATION_ID, message_id: "asked-for-it", independent_source: false,
+          deleted_at: null, task_done_at: when, done_state: when,
+        });
+      }
+      if (quoted) harness.rest.insert("quotes", { id: QUOTE_ID, company_id: COMPANY_ID, message_id: "asked-for-it", status: quoted });
+      const body = await (await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`)).json<{ work_done: unknown }>();
+      return body.work_done;
+    }
+
+    it("is the work finished last", async () => {
+      await expect(workDone()).resolves.toEqual({ task_id: "last", title: "Replace the blower motor" });
+      await expect(workDone({ quoted: "declined" })).resolves.toMatchObject({ task_id: "last" });
+      await expect(workDone({ asked: { created_at: daysAgo(3) } })).resolves.toMatchObject({ task_id: "last" });
+      await expect(workDone({ asked: { created_at: daysAgo(1), quote_id: QUOTE_ID } })).resolves.toMatchObject({ task_id: "last" });
+      await expect(workDone({ asked: { created_at: daysAgo(1), task_id: "other" } })).resolves.toMatchObject({ task_id: "last" });
+      // A text that never went out asked nobody for anything.
+      await expect(workDone({ asked: { created_at: daysAgo(1), status: "cancelled", cancelled_by: null } })).resolves.toMatchObject({ task_id: "last" });
+    });
+
+    it("is nothing in particular once it was asked for, was quoted or is long done", async () => {
+      await expect(workDone({ asked: { created_at: daysAgo(1) } })).resolves.toBeNull();
+      await expect(workDone({ quoted: "accepted" })).resolves.toBeNull();
+      await expect(workDone({ done: 15 })).resolves.toBeNull();
+      await expect(workDone({ role: "read_only" })).resolves.toBeNull();
     });
   });
 

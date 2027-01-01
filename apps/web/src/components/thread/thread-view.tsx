@@ -45,6 +45,7 @@ import { useDocumentTitle } from "@/lib/push/document-title";
 import {
   inboxHref,
   THREAD_ASK_PARAM,
+  THREAD_ASK_TASK_PARAM,
   THREAD_CALL_PARAM,
   THREAD_FIND_PARAM,
   THREAD_MESSAGE_PARAM,
@@ -104,7 +105,10 @@ function closeThreadTask() {
 }
 
 function forgetAsk() {
-  updateSearch((params) => params.delete(THREAD_ASK_PARAM));
+  updateSearch((params) => {
+    params.delete(THREAD_ASK_PARAM);
+    params.delete(THREAD_ASK_TASK_PARAM);
+  });
 }
 
 // Back to the plain thread: the anchor is dropped and the newest page loads.
@@ -434,6 +438,7 @@ function ThreadLoaded({
         }
       : undefined,
     askFor: uuidOrNull(searchParams.get(THREAD_ASK_PARAM)),
+    askForTask: uuidOrNull(searchParams.get(THREAD_ASK_TASK_PARAM)),
     onAskedFor: forgetAsk,
   });
   /** To a message, from the panel: on a phone the panel gives way to it. */

@@ -201,7 +201,13 @@ data class WorkToBill(
 @Serializable
 data class PaymentRequestPage(
     val payment_requests: List<PaymentRequest> = emptyList(),
+    /** What a new payment is most likely for (D345). */
+    val work_done: WorkDone? = null,
 )
+
+/** The work finished last, when nobody quoted it or asked for anything since. */
+@Serializable
+data class WorkDone(val task_id: String, val title: String = "")
 
 /**
  * `POST /v1/payments/account/onboarding` — the hosted flow.
@@ -226,6 +232,8 @@ internal data class CreatePaymentRequestBody(
     val description: String,
     /** The accepted quote it is for (D338). */
     val quote_id: String?,
+    /** Or the finished task nobody quoted (D345). */
+    val task_id: String?,
 )
 
 @Serializable
@@ -234,6 +242,7 @@ internal data class RecordPaymentBody(
     val amount_cents: Int,
     val description: String,
     val quote_id: String?,
+    val task_id: String?,
     /** Left out when they still owe it, which the API reads as null. */
     val paid_by: String?,
 )
@@ -281,9 +290,10 @@ class PaymentsRepository(private val api: ApiClient) {
         description: String,
         idempotencyKey: String,
         quoteId: String? = null,
+        taskId: String? = null,
     ): PaymentRequest = api.post(
         "/v1/conversations/${pathSegment(conversationId)}/payment-requests",
-        body = CreatePaymentRequestBody(amountCents, description, quoteId),
+        body = CreatePaymentRequestBody(amountCents, description, quoteId, taskId),
         companyId = companyId,
         idempotencyKey = idempotencyKey,
     )
@@ -307,9 +317,10 @@ class PaymentsRepository(private val api: ApiClient) {
         description: String,
         paidBy: String?,
         quoteId: String? = null,
+        taskId: String? = null,
     ): PaymentRequest = api.post(
         "/v1/conversations/${pathSegment(conversationId)}/payments",
-        body = RecordPaymentBody(id, amountCents, description, quoteId, paidBy),
+        body = RecordPaymentBody(id, amountCents, description, quoteId, taskId, paidBy),
         companyId = companyId,
     )
 

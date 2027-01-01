@@ -64,7 +64,7 @@ import { TaskFields } from "./task-fields";
 import { isOverdue, taskCustomerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
-import { TaskMoney } from "./task-money";
+import { AskForWork, TaskMoney } from "./task-money";
 import { TaskNotes } from "./task-notes";
 import { OnMyWayButton, OnMyWayLine, whoIsComing } from "./task-on-my-way";
 import { againRequest, draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
@@ -467,6 +467,7 @@ function TaskDetailLoaded({
               );
             }}
             textingCustomer={task.conversation_id ? { name: task.contact?.name } : undefined}
+            billing={task.ask_in && <AskForWork taskId={task.id} conversationId={task.ask_in} />}
             onAgain={canChange ? doAgain : undefined}
             nextOne={next && <OtherOne icon={Repeat} task={task.next_task}>{t("tasks.nextOne", { when: formatWhen(next, clock, t) })}</OtherOne>}
             lastOne={last && <OtherOne icon={History} task={task.last_task}>{t("tasks.lastDone", { when: formatWhen(last, clock, t) })}</OtherOne>}

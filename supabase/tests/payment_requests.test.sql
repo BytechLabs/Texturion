@@ -1229,4 +1229,43 @@ begin
   raise notice 'PR-17 PASSED: what is no longer owed can be owed again';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- PR-18: money asked for a task nobody quoted (D345). The task is this
+-- workspace's own, and money that was asked for outlives a deleted task.
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_ours   uuid;
+  v_theirs uuid;
+  v_asked  uuid := 'ba000000-0000-4000-8000-000000001801';
+  v_task   uuid;
+  v_found  boolean;
+begin
+  insert into public.tasks (company_id, title, created_by_user_id)
+  values ('ba000000-0000-4000-8000-0000000000c1', 'Clean the gutters', 'ba000000-0000-4000-8000-00000000000a')
+  returning id into v_ours;
+  insert into public.tasks (company_id, title, created_by_user_id)
+  values ('ba000000-0000-4000-8000-0000000000c2', 'Clean the gutters', 'ba000000-0000-4000-8000-00000000000b')
+  returning id into v_theirs;
+
+  insert into public.payment_requests
+    (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, task_id)
+  values
+    (v_asked, 'ba000000-0000-4000-8000-0000000000c1', 'ba000000-0000-4000-8000-0000000000f1',
+     'ba000000-0000-4000-8000-0000000000d1', 18000, 'usd', 'Clean the gutters', now() + interval '30 days', v_ours);
+  begin
+    update public.payment_requests set task_id = v_theirs where id = v_asked;
+    raise exception 'PR-18 FAILED: a payment was hung on another workspace''s task';
+  exception when foreign_key_violation or check_violation or insufficient_privilege then null;
+  end;
+
+  delete from public.tasks where id = v_ours;
+  select true, task_id into v_found, v_task from public.payment_requests where id = v_asked;
+  if v_found is distinct from true or v_task is not null then
+    raise exception 'PR-18 FAILED: deleting the task took the money with it (%, %)', v_found, v_task;
+  end if;
+  raise notice 'PR-18 PASSED: money for a task stays in its workspace and outlives the task';
+end $$;
+
 rollback;
