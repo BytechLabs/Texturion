@@ -319,6 +319,7 @@ data class ForYouTotals(
 @Serializable
 data class ForYouTextAlert(
     val conversation_id: String,
+    /** text_failed, opt_out_hint, or not_told (not_told_opted_out for somebody who replied STOP): their visit changed, and nobody has sent the text about it (D317). */
     val kind: String,
     val contact: ContactSummary,
 )
@@ -331,6 +332,8 @@ data class ForYou(
      */
     val follow_ups: List<ForYouFollowUp> = emptyList(),
     val text_alerts: List<ForYouTextAlert> = emptyList(),
+    /** Unsent texts for customers who still believe what they were told before. */
+    val not_told: List<TextOffer> = emptyList(),
     val waiting_on_you: List<ForYouWaiting> = emptyList(),
     val my_tasks: List<ForYouTask> = emptyList(),
     val triage: ForYouTriage? = null,

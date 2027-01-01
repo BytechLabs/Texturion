@@ -78,6 +78,9 @@ enum ScheduledSend {
         // roster exists to prevent.
         "job_no_longer_scheduled": "domain.scheduledHoldJobUnscheduled",
         "author_lost_access": "domain.scheduledHoldAuthorLostAccess",
+        // D317: nothing is wrong. It waits for somebody to press Send.
+        "needs_yes": "domain.scheduledHoldNeedsYes",
+        "needs_yes_opted_out": "domain.scheduledHoldNeedsYesOptedOut",
     ]
 
     /// Every reason, resolved, in the reader's language.
@@ -111,7 +114,7 @@ enum ScheduledSend {
         case "subscription_inactive", "workspace_paused", "registration_pending",
              "service_unavailable", "calendar_unverified", "customer_replied",
         "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved",
-             "author_lost_access":
+             "author_lost_access", "needs_yes":
             return true
         default:
             return false

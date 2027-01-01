@@ -82,15 +82,6 @@ extension [PlannerPerson] {
     }
 }
 
-/// Texting the customer about a visit. It has to start after `from` for them to hear about it in time.
-struct CustomerText: Decodable, Equatable, Sendable {
-    let customer: String?
-    let on: Bool
-    let from: String
-    /// When the visit they already expect starts.
-    var next: String?
-}
-
 struct PlannerTask: Decodable, Identifiable, Sendable {
     let id: String
     let title: String
@@ -105,8 +96,6 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var place: [String]? = nil
     let minutes: Int?
     let assignee_ids: [String]
-    /// Nil when there is no customer to text.
-    var customer_text: CustomerText? = nil
     /// It is booked again by itself each time it comes round.
     var repeats: Bool? = nil
     /// How it repeats.
@@ -120,17 +109,6 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var goesOn: Bool { goes_on ?? false }
 
     func isOverdue(on today: String) -> Bool { due.map { $0 < today } ?? false }
-
-    /// The customer the sheet can offer to text: only for a visit that is new or moves, with time left to tell them.
-    /// A day after the visit they already expect is more of the same one, which they aren't told about.
-    func customerToText(on dates: [String], start: String, editing: PlannerBooking? = nil) -> CustomerText? {
-        guard let customer_text, let first = dates.min() else { return nil }
-        let at = "\(first)T\(start)"
-        let was = editing.map { "\($0.date)T\($0.start)" }
-        guard at != was, at > customer_text.from else { return nil }
-        if let next = customer_text.next, next != was, at >= next { return nil }
-        return customer_text
-    }
 }
 
 struct PlannerWeek: Decodable, Sendable {
@@ -166,10 +144,10 @@ struct ReminderChoice: Codable, Equatable, Sendable {
 struct BookingChange: Codable, Equatable, Sendable {
     var save: [SavedBooking] = []
     var remove: [String] = []
-    /// Only in what the server returns for Undo: who was on each task before.
+    /// Only in what the server returns for Undo: who was on each task before, and who is reminded.
     var assignees: [TaskCrew]? = nil
     var reminders: [ReminderChoice]? = nil
-    /// Tasks whose customer is told about the visit.
+    /// Tasks whose customer can be texted about the visit. The answer has the texts, for somebody to send.
     var texts: [String]? = nil
     /// Do the same to the visits after this one, for a task that repeats.
     var later: Bool? = nil
@@ -223,43 +201,23 @@ struct BookingsRequest: Encodable, Sendable {
     }
 }
 
-/// The customer who will be told they are booked, and when.
-struct VisitText: Decodable, Equatable, Sendable {
-    let recipient: String?
-    let send_at: String
-
-    func news(locale: String?, now: Date = Date(), timeZone: TimeZone = .current) -> String? {
-        guard let at = parseWireTimestamp(send_at) else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let today = calendar.isDate(at, inSameDayAs: now)
-        return AppStrings.translate(
-            locale,
-            today ? "contactsTasks.planTextToday" : "contactsTasks.planTextTomorrow",
-            [
-                "name": recipient ?? AppStrings.translate(locale, "contactsTasks.planTheCustomer"),
-                "time": TimestampFormat.clock(at, locale: locale, timeZone: timeZone),
-            ]
-        )
-    }
-}
-
 struct SavedBookings: Decodable, Sendable {
     let week: PlannerWeek
     let undo: BookingChange
     /// The first problem with what was saved, on whichever day it is.
     let warning: PlannerWarning?
-    /// The text a customer will get because their visit changed.
-    let correction: BookingCorrectionNotice?
-    let text: VisitText?
+    /// The texts for customers whose visit changed.
+    let offers: [TextOffer]?
     /// Every time the task repeats is now booked like this.
     let repeated: Bool?
 
-    /// `message`, and what else came of it: every repeat booked like this, or a text to the customer.
+    /// `message`, and that every repeat is booked like this.
     func news(_ message: String, locale: String?) -> String {
-        let everyTime = repeated == true ? AppStrings.translate(locale, "contactsTasks.planEveryTime") : nil
-        return [message, everyTime, text?.news(locale: locale)].compactMap { $0 }.joined(separator: " ")
+        repeated == true ? message + " " + AppStrings.translate(locale, "contactsTasks.planEveryTime") : message
     }
+
+    /// The tasks it changed. What was taken off is only in what puts it back.
+    func tasks(of change: BookingChange) -> [String] { (change.save + undo.save).map(\.task_id) }
 }
 
 extension PlannerWeek {
@@ -326,8 +284,6 @@ struct BookingChoice: Sendable {
     let assigneeIds: [String]
     let dates: [String]
     let times: BookingTimes
-    /// Whether the customer is told about the visit and reminded of it. Nil when that wasn't offered.
-    var text: Bool? = nil
     /// Whether the visits after this one change too.
     var later = false
     /// How often the task happens again, when that was chosen here.
@@ -375,19 +331,12 @@ struct DayMove: Decodable, Equatable, Sendable {
     let visits: [MovedVisit]
     let save: [SavedBooking]
     let remove: [String]
-    /// Tasks whose customer is told about the change.
+    /// Tasks whose customer can be texted about the change.
     let texts: [String]
     /// Days with no room for any of the visits.
     var full: [String]? = nil
 
-    func change(textsCustomers: Bool) -> BookingChange {
-        BookingChange(
-            save: save,
-            remove: remove,
-            reminders: textsCustomers ? nil : texts.map { ReminderChoice(task_id: $0, on: false) },
-            texts: textsCustomers ? texts : nil
-        )
-    }
+    var change: BookingChange { BookingChange(save: save, remove: remove, texts: texts) }
 }
 
 /// What the sheet asks for. Without `to`, the server picks the day.
@@ -408,7 +357,7 @@ struct FilledWeek: Decodable, Equatable, Sendable {
     let people: [String]?
     let visits: [FilledVisit]
     let save: [SavedBooking]
-    /// Tasks whose customer is told they are booked.
+    /// Tasks whose customer can be texted that they are booked.
     let texts: [String]
     /// How many tasks there was no room for.
     let left: Int
@@ -426,14 +375,7 @@ struct FilledWeek: Decodable, Equatable, Sendable {
         )
     }
 
-    func change(textsCustomers: Bool) -> BookingChange {
-        BookingChange(
-            save: save,
-            remove: [],
-            reminders: textsCustomers ? nil : texts.map { ReminderChoice(task_id: $0, on: false) },
-            texts: textsCustomers ? texts : nil
-        )
-    }
+    var change: BookingChange { BookingChange(save: save, texts: texts) }
 }
 
 /// People whose days are the same, drawn once.
@@ -785,10 +727,7 @@ extension PlannerWeek {
         if let rule = choice.repeats?.draft {
             change.repeat = BookingRepeat(task_id: choice.taskId, unit: rule.unit, every: rule.every)
         }
-        if let on = choice.text {
-            change.reminders = [ReminderChoice(task_id: choice.taskId, on: on)]
-            change.texts = on ? [choice.taskId] : []
-        }
+        change.texts = [choice.taskId]
         return change
     }
 

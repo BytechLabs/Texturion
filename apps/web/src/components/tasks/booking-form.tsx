@@ -18,7 +18,7 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
-import { addMinutes, areAllOff, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf, visitsLeft, workingDayAfter } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf, visitsLeft, workingDayAfter } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { useZoneElsewhere } from "./task-clock";
@@ -74,10 +74,9 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
     [editing?.date ?? start.date ?? (start.after ? workingDayAfter(week, people[0], start.after.date) : nextWorkingDay(week, people[0], start.from))]);
   const like = editing ?? start.after;
   const [typedTimes, setTypedTimes] = useState(like ? { start: like.start, end: like.end } : null);
-  const [text, setText] = useState<boolean>();
   const [later, setLater] = useState(false);
   const [repeatKey, setRepeatKey] = useState<string>(NEVER);
-  const filledIn = JSON.stringify([people, dates, typedTimes, text, later, repeatKey]);
+  const filledIn = JSON.stringify([people, dates, typedTimes, later, repeatKey]);
   const [opensWith] = useReducer((first: string) => first, filledIn);
   /** With something to save, nothing here leads away from it. */
   const changed = filledIn !== opensWith;
@@ -94,7 +93,6 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const task = week.tasks.find((candidate) => candidate.id === taskId);
   const times = typedTimes ?? usualTimes(week, task, people[0], dates);
   const chosen = week.people.filter((person) => people.includes(person.id));
-  const customer = customerToText(task, dates, times.start, editing);
   /** What can be added to this visit. The task's own page adds a day itself. */
   const addsDay = onOpenTask !== undefined;
   /** Its own page has the repeat of a task that is booked already. */
@@ -127,14 +125,13 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
       </DialogHeader>
       <form className="space-y-5" onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, text: customer ? text ?? customer.on : undefined, ...(later && { later }), ...(repeat && { repeat }) }, week);
+        if (ready) onBook({ taskId, assigneeIds: people, dates: dates.toSorted(), ...times, ...(later && { later }), ...(repeat && { repeat }) }, week);
       }}>
         {!start.taskId && !editing && (
           <div className="space-y-1.5">
             <Label htmlFor="booking-task">{t("tasks.columnTask")}</Label>
             <SearchablePicker id="booking-task" value={taskId} onValueChange={(value) => {
               setTaskId(value);
-              setText(undefined);
               setPeople(likelyPeople(week, { ...start, taskId: value }));
             }} allowCustom openAtStart placeholder={t("tasks.planTaskPlaceholder")} searchPlaceholder={t("tasks.planTaskSearch")}
               options={choices} />
@@ -201,14 +198,6 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               ]} />
             </div>}
         <DialogFooter isPinned className="flex-row flex-wrap items-center gap-2 sm:justify-between">
-          {customer && (
-            <label className="flex min-h-9 w-full items-center gap-2 text-sm">
-              <Checkbox checked={text ?? customer.on} onCheckedChange={(checked) => setText(checked === true)} />
-              {customer.customer
-                ? t("tasks.planText", { name: customer.customer })
-                : t("tasks.planTextCustomer")}
-            </label>
-          )}
           {editing && task?.repeats && (
             <label className="flex min-h-9 w-full items-center gap-2 text-sm">
               <Checkbox checked={later} onCheckedChange={(checked) => setLater(checked === true)} />

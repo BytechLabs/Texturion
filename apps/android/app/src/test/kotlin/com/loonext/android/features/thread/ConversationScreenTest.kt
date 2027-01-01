@@ -3,11 +3,14 @@ package com.loonext.android.features.thread
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -16,18 +19,23 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.contacts.samplePhoto
+import com.loonext.android.features.tasks.TaskNoticeHost
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.features.tasks.askToText
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
@@ -40,6 +48,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
+import com.loonext.android.core.model.TextOffer
+import mockwebserver3.MockResponse
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -211,6 +221,7 @@ class ConversationScreenTest {
                             onOpenContact = { opened += "contact $it" },
                             onOpenConversation = { opened += "conversation $it" },
                         )
+                        TaskNoticeHost(server.graph, "co_1", onOpenTask = {}, Modifier.wrapContentHeight(Alignment.Bottom))
                     }
                 }
             }
@@ -292,7 +303,7 @@ class ConversationScreenTest {
         val open = days.joinToString(",") { """"$it":{"off":false,"start":"08:00","end":"17:00","free":"${if (it == today) "17:00" else "08:00"}"}""" }
         val people = listOf(ME to "Jordan Lee", SAM to "Sam Rivera").joinToString(",") { (id, name) -> """{"id":"$id","name":"$name","days":{$open}}""" }
         val week = """{"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"people":[$people],"tasks":[{"id":"t1","title":"Replace the water heater",
-            "assignee_ids":["$SAM"],"customer_text":{"customer":"Maria","on":true,"from":"2000-01-01T00:00"}}],"bookings":[]}"""
+            "assignee_ids":["$SAM"]}],"bookings":[]}"""
         server.answer("GET /v1/planner", week)
         server.answer("PUT /v1/planner/bookings", """{"week":$week,"undo":{}}""")
         show(
@@ -503,6 +514,42 @@ class ConversationScreenTest {
         show(full())
         waitFor("They wrote back first")
         shoot("thread-later")
+    }
+
+    @Test fun `a text nobody has sent is sent from the conversation, and no longer asked about`() {
+        val unsent = """{"id":"w1","conversation_id":"c1","body":"Hi Maria, your appointment is now Thu 9 AM to 11 AM.","send_at":"${at(-1, "08:00")}",
+            "clock_timezone":"${ZoneId.systemDefault().id}","allowed_actions":["edit","cancel"],
+            "status":"held","held_reason_key":"domain.scheduledHoldNeedsYes","needs_yes":true}"""
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[$unsent]}""")
+        server.answer("POST /v1/scheduled-messages/send", """{"sent":[{"id":"w1","sends_at":null}]}""")
+        show(full())
+        waitFor("Nobody has sent this yet.")
+        shoot("thread-unsent")
+        compose.runOnIdle { server.graph.askToText("co_1", "en", listOf("t1"), listOf(TextOffer("w1", "t1", "c1", "Your appointment is now Thu.", "Maria"))) }
+        waitFor("Text Maria about it?")
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
+        // The question lies over it, and a finger would press that.
+        compose.onAllNodes(hasText("Send") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil { !shows("Nobody has sent this yet.") && !shows("Text Maria about it?") }
+        assertEquals(1, server.sent.count { it.startsWith("POST /v1/scheduled-messages/send") })
+    }
+
+    @Test fun `Don't send beside an unsent text takes it away with Undo beside it, and a failed Send says so`() {
+        val unsent = """{"id":"w1","conversation_id":"c1","body":"Your appointment is now Thu 9 AM.","send_at":"${at(-1, "08:00")}",
+            "clock_timezone":"${ZoneId.systemDefault().id}","allowed_actions":["edit","cancel"],"status":"held","held_reason_key":"domain.scheduledHoldNeedsYes","needs_yes":true}"""
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[$unsent]}""")
+        server.answers["POST /v1/scheduled-messages/send"] = MockResponse(code = 500, body = "{}")
+        server.answer("DELETE /v1/scheduled-messages/w1", """{"canceled_at":"${at(0, "08:30")}"}""")
+        show(full())
+        waitFor("Nobody has sent this yet.")
+        compose.onAllNodes(hasText("Send") and hasClickAction()).onFirst().performClick()
+        waitFor("That text wasn’t sent. Try again.")
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
+        // Once the waiting texts have been read again.
+        waitUntil { compose.onAllNodes(hasText("Don't send") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        press("Don't send")
+        waitUntil { !shows("Nobody has sent this yet.") && shows("Undo") }
+        shoot("thread-after-dont-send")
     }
 
     @Test fun `picture of a customer who owes twice`() {

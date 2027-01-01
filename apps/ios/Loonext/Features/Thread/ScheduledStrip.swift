@@ -13,12 +13,15 @@ struct ScheduledTextChange: Equatable, Sendable {
 /// that went. Pressing it changes or stops it.
 ///
 /// A held one says why in the words the server chose, in amber, with the way out under
-/// it (docs/DECISIONS.md: a text never disappears in silence).
+/// it (docs/DECISIONS.md: a text never disappears in silence). One that nobody has said yes
+/// to (D317) isn't stuck, so it is dashed and grey, with both answers under it.
 @MainActor
 struct ScheduledStrip: View {
     let rows: [ScheduledMessage]
     let clock: DestinationClock?
     let onUpdate: @MainActor (String, ScheduledTextChange) async -> ScheduleOutcome
+    /// Says yes to one that nobody has sent yet.
+    let onSend: @MainActor (String) async -> Void
     let onCancel: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
@@ -43,6 +46,7 @@ struct ScheduledStrip: View {
                         row: row,
                         clock: clock,
                         onUpdate: { change in await onUpdate(row.id, change) },
+                        onSend: { await onSend(row.id) },
                         onCancel: { onCancel(row.id) }
                     )
                 }
@@ -67,6 +71,7 @@ private struct ScheduledText: View {
     let row: ScheduledMessage
     let clock: DestinationClock?
     let onUpdate: @MainActor (ScheduledTextChange) async -> ScheduleOutcome
+    let onSend: @MainActor () async -> Void
     let onCancel: @MainActor () -> Void
 
     /// What was asked for, and the hour it is there, until somebody confirms it.
@@ -85,26 +90,31 @@ private struct ScheduledText: View {
 
     private var mediaLabel: String? { scheduledMediaLabel(row, locale: appLocale) }
     private var canEdit: Bool { row.allowed_actions.allows("edit") }
-    private var ink: Color { row.isHeld ? BrandColor.overdueAmber : BrandColor.muted500 }
+    // #722: no cancel where the server will not take it.
+    private var canCancel: Bool { row.allowed_actions.allows("cancel") }
+    private var ink: Color { row.isHeld && !row.isUnasked ? BrandColor.overdueAmber : BrandColor.muted500 }
+    private var sendLabel: String { t(row.isUnasked ? "thread.send" : "thread.sendNow") }
+    private var sign: String {
+        if row.isOptedOut { return "bubble.left.and.exclamationmark.bubble.right" }
+        if row.isUnasked { return "ellipsis.bubble" }
+        return row.isHeld ? "exclamationmark.triangle" : "clock"
+    }
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     private var actions: [LineAction] {
         var found: [LineAction] = []
         if canEdit {
-            found.append(LineAction(id: "now", label: t("thread.sendNow")) { sendNow() })
+            found.append(LineAction(id: "now", label: sendLabel) { sendNow() })
             found.append(LineAction(id: "edit", label: t("thread.scheduledEditText")) {
                 draft = row.body
                 editing = true
             })
             found.append(LineAction(id: "time", label: t("thread.scheduledChangeTime")) { pickingTime = true })
         }
-        // #722: no cancel where the server will not take it.
-        if row.allowed_actions.allows("cancel") {
-            found.append(LineAction(id: "cancel", label: t("thread.scheduledDontSend"), isDestructive: true) {
-                Haptics.reject()
-                onCancel()
-            })
+        // An unasked one has it in sight, beside Send.
+        if canCancel, !row.isUnasked {
+            found.append(LineAction(id: "cancel", label: t("thread.scheduledDontSend"), isDestructive: true) { cancel() })
         }
         return found
     }
@@ -126,11 +136,14 @@ private struct ScheduledText: View {
                 }
                 .disabled(saving)
             }
-            if row.isHeld, canEdit {
-                Button(t("thread.sendNow")) { sendNow() }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .disabled(saving)
+            if row.isHeld {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { answers }
+                    // Far enough apart that a press can't land on the other one.
+                    VStack(alignment: .trailing, spacing: 14) { answers }
+                }
+                .controlSize(.small)
+                .disabled(saving)
             }
         }
         .sheet(isPresented: $editing) { editor }
@@ -152,10 +165,22 @@ private struct ScheduledText: View {
         }
     }
 
+    @ViewBuilder
+    private var answers: some View {
+        if canEdit {
+            Button(sendLabel) { sendNow() }
+                .buttonStyle(.secondary)
+        }
+        if canCancel, row.isUnasked {
+            Button(t(row.isOptedOut ? "thread.scheduledMarkTold" : "thread.scheduledDontSend")) { cancel() }
+                .buttonStyle(.secondary(row.isOptedOut ? BrandColor.ink : BrandColor.muted600))
+        }
+    }
+
     /// When it goes, or why it hasn't, with the arrow of something that opens.
     private func line(opens: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: row.isHeld ? "exclamationmark.triangle" : "clock")
+            Image(systemName: sign)
                 .font(.scaled(IconSize.small))
                 .accessibilityHidden(true)
             Text(scheduledWords(row, locale: appLocale))
@@ -192,7 +217,7 @@ private struct ScheduledText: View {
         .padding(.vertical, 10)
         .frame(minHeight: 44)
         .background(BrandColor.paper, in: speechShape(MessageDirection.outbound))
-        .edge(speechShape(MessageDirection.outbound), ink)
+        .edge(speechShape(MessageDirection.outbound), ink, dash: row.isUnasked ? [5, 4] : [])
         .contentShape(speechShape(MessageDirection.outbound))
     }
 
@@ -215,7 +240,21 @@ private struct ScheduledText: View {
         }
     }
 
-    private func sendNow() { save(ScheduledTextChange(sendNow: true)) }
+    private func cancel() {
+        Haptics.reject()
+        onCancel()
+    }
+
+    /// An unasked one waits for the morning by itself, so there is no late hour to confirm.
+    private func sendNow() {
+        guard row.isUnasked else { return save(ScheduledTextChange(sendNow: true)) }
+        guard !saving else { return }
+        saving = true
+        Task { @MainActor in
+            await onSend()
+            saving = false
+        }
+    }
 
     private func save(_ change: ScheduledTextChange) {
         guard !saving else { return }
@@ -236,6 +275,8 @@ private struct ScheduledText: View {
 
 /// When it goes out, or why it hasn't.
 func scheduledWords(_ row: ScheduledMessage, locale: String, now: Date = Date()) -> String {
+    // The header and the foot of the conversation say why.
+    if row.isOptedOut { return AppStrings.translate(locale, "thread.outboxNotSent") }
     if row.isHeld {
         let reason = ScheduledSend.holdText(
             reasonKey: row.held_reason_key, storedEnglish: row.held_reason, locale: locale

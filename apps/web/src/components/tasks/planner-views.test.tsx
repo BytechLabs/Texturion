@@ -17,7 +17,7 @@ const person = (id: string, name: string, over: Partial<PlannerPerson> = {}): Pl
   ...over,
 });
 const task = (id: string, title: string, over: object = {}) => ({
-  id, title, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null, ...over,
+  id, title, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], ...over,
 });
 const visit = (id: string, assignee_id: string | null, date: string, over: object = {}) =>
   ({ id, task_id: "paint", assignee_id, date, start: "09:00", end: "11:00", warning: null, ...over });

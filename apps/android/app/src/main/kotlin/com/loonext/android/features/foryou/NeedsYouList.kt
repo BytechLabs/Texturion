@@ -30,6 +30,7 @@ import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
+import com.loonext.android.ui.common.UnsentTextIcon
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.timedText
@@ -140,14 +141,19 @@ private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
 
 @Composable
 private fun TextAlertRow(alert: ForYouTextAlert, onOpen: () -> Unit) {
-    val failed = alert.kind == "text_failed"
-    val ink = if (failed) MaterialTheme.colorScheme.error else warningInk()
+    val (words, sign) = when (alert.kind) {
+        "text_failed" -> "inbox.forYouTextFailed" to Icons.Outlined.SmsFailed
+        "not_told" -> "inbox.forYouNotTold" to UnsentTextIcon
+        "not_told_opted_out" -> "inbox.forYouNotToldOptedOut" to Icons.Outlined.SpeakerNotesOff
+        else -> "inbox.forYouOptOutHint" to Icons.Outlined.SpeakerNotesOff
+    }
+    val ink = if (alert.kind == "text_failed") MaterialTheme.colorScheme.error else warningInk()
     PersonRow(
         name = alert.contact.name,
         phone = alert.contact.phone_e164,
-        detail = plain(t(if (failed) "inbox.forYouTextFailed" else "inbox.forYouOptOutHint")),
+        detail = plain(t(words)),
         detailColor = ink,
-        sign = { RowSign(if (failed) Icons.Outlined.SmsFailed else Icons.Outlined.SpeakerNotesOff, ink) },
+        sign = { RowSign(sign, ink) },
         onOpen = onOpen,
     )
 }

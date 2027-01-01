@@ -195,21 +195,14 @@ final class TaskPriorityRepeatTests: XCTestCase {
         }
     }
 
-    func testDeletingSeveralSaysHowManyCustomersAreTold() throws {
-        func said(_ told: String) throws -> String {
-            let body = #"{"action":"delete","matched":2,"applied":[{"id":"a"},{"id":"b"}]\#(told)}"#
-            let result = try JSONDecoder().decode(BulkTasksResult.self, from: Data(body.utf8))
-            return TaskBulkChange.delete.message(for: result, locale: "en")
-        }
-        XCTAssertEqual(try said(""), "2 tasks moved to Trash")
-        XCTAssertEqual(
-            try said(#","customers_told":1"#),
-            "2 tasks moved to Trash. A text will tell the customer that their visit is canceled."
-        )
-        XCTAssertEqual(
-            try said(#","customers_told":2"#),
-            "2 tasks moved to Trash. A text will tell 2 customers that their visit is canceled."
-        )
+    func testDeletingSeveralAnswersWithTheTextsForTheirCustomers() throws {
+        let body = #"""
+        {"action":"delete","matched":2,"applied":[{"id":"a"},{"id":"b"}],
+         "offers":[{"id":"s1","task_id":"a","conversation_id":"c1","body":"Your visit is canceled."}]}
+        """#
+        let result = try JSONDecoder().decode(BulkTasksResult.self, from: Data(body.utf8))
+        XCTAssertEqual(TaskBulkChange.delete.message(for: result, locale: "en"), "2 tasks moved to Trash")
+        XCTAssertEqual(result.offers.map(\.task_id), ["a"])
     }
 
     // MARK: priority

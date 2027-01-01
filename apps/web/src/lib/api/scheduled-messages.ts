@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { mmsMediaKind } from "@loonext/shared";
@@ -12,6 +13,7 @@ import type { Translate } from "@/i18n/translate";
 
 import { apiFetch } from "./client";
 import type { ApiError } from "./error";
+import { keys } from "./keys";
 import type { OutboundMedia } from "./messages";
 import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
 import { useCompanyId } from "@/lib/company/provider";
@@ -41,6 +43,8 @@ export interface ScheduledMessage {
    */
   held_reason_key: string | null;
   held_at: string | null;
+  /** D317: nobody has said that it may go. Absent from an older server. */
+  needs_yes?: boolean;
   expires_at: string;
   sent_message_id: string | null;
   created_by: string;
@@ -199,6 +203,42 @@ export function useUpdateScheduledMessage() {
       void queryClient.invalidateQueries({ queryKey: scheduledKeys.all(companyId) });
     },
   });
+}
+
+/** Send: lets offered texts go. The ones left out go nowhere. `sent` misses what a teammate settled first. */
+export function useSendOfferedTexts() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ texts, drop }: { texts: { id: string; body?: string }[]; drop: string[] }) => {
+      const answer = await apiFetch<{ sent: { id: string; sends_at: string | null }[] }>("/v1/scheduled-messages/send", {
+        method: "POST", companyId, body: { texts },
+      });
+      // The others are on their way by now, so this failing leaves these waiting and says nothing.
+      if (drop.length > 0) await dropOffers(companyId, drop).catch(() => undefined);
+      return answer;
+    },
+    onSettled: () => refreshOffers(queryClient, companyId),
+  });
+}
+
+/** Don't send. */
+export function useDropOfferedTexts() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => dropOffers(companyId, ids),
+    onSettled: () => refreshOffers(queryClient, companyId),
+  });
+}
+
+const dropOffers = (companyId: string, ids: string[]) =>
+  apiFetch<undefined>("/v1/scheduled-messages/drop", { method: "POST", companyId, body: { ids } });
+
+/** They wait in the conversation and on For you, which must stop saying so. */
+function refreshOffers(queryClient: QueryClient, companyId: string) {
+  void queryClient.invalidateQueries({ queryKey: scheduledKeys.all(companyId) });
+  void queryClient.invalidateQueries({ queryKey: keys.forYou(companyId) });
 }
 
 export function useCancelScheduledMessage() {

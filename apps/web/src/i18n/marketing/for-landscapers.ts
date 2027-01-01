@@ -51,7 +51,7 @@ export const LANDSCAPERS_WORDS: Record<MarketingLocale, PageWords> = {
     points: [
       {
         title: "Rain moves the whole day",
-        body: "Move every visit to the next working day at once. Customers who get texts about their visits hear the new time.",
+        body: "Move every visit to the next working day at once. Press Send, and customers who knew the old time get the new one.",
       },
       {
         title: "Price it from a photo",
@@ -91,7 +91,7 @@ export const LANDSCAPERS_WORDS: Record<MarketingLocale, PageWords> = {
     points: [
       {
         title: "La pluie déplace toute la journée",
-        body: "Remettez toutes les visites au prochain jour ouvrable d'un seul coup. Les clients qui reçoivent des textos sur leurs visites apprennent la nouvelle heure.",
+        body: "Remettez toutes les visites au prochain jour ouvrable d'un seul coup. Touchez ensuite Envoyer, et les clients qui connaissaient l'ancienne heure reçoivent la nouvelle par texto.",
       },
       {
         title: "Donnez un prix d'après une photo",

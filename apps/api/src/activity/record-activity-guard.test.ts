@@ -93,6 +93,8 @@ const CLASSIFIED: Record<string, Classification> = {
   "messages#POST /messages/:id/retry": "trigger:messages",
   "messages#PATCH /messages/:id": "trigger:task_events",
   "scheduled-messages#POST /scheduled-messages": "trigger:scheduled_messages",
+  "scheduled-messages#POST /scheduled-messages/send": "trigger:scheduled_messages",
+  "scheduled-messages#POST /scheduled-messages/drop": "none: nobody ever said it would go",
   "scheduled-messages#PATCH /scheduled-messages/:id": "trigger:scheduled_messages",
   "scheduled-messages#DELETE /scheduled-messages/:id": "trigger:scheduled_messages",
   "scheduled-messages#POST /scheduled-messages/:id/restore": "none: only requeues the existing scheduled text",

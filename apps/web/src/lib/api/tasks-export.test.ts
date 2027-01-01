@@ -1,48 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import { createApiClient } from "./core";
 import { fetchTasksExport } from "./tasks-export";
+import { fetchInputUrl } from "./test-support";
 
-function deps(response: Response) {
-  const fetchSpy = vi.fn(async () => response);
-  return {
-    fetchSpy,
-    deps: {
-      fetch: fetchSpy as unknown as typeof fetch,
-      getToken: async () => "tok",
-      baseUrl: "https://api.example.com/",
-    },
-  };
-}
-
-describe("fetchTasksExport (#745)", () => {
-  it("asks the direct CSV route with the view's filters, never /v1/exports", async () => {
-    const { fetchSpy, deps: d } = deps(
-      new Response("a,b", { headers: { "Content-Disposition": 'attachment; filename="tasks.csv"' } }),
-    );
-    const out = await fetchTasksExport(
-      "co-1",
-      { status: "open", assigned_user_id: "me" },
-      "fr-CA",
-      d,
-    );
-    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
-    const parsed = new URL(url);
-    expect(parsed.pathname).toBe("/v1/tasks/export.csv");
-    expect(parsed.pathname).not.toContain("/v1/exports");
-    expect(parsed.searchParams.get("status")).toBe("open");
-    expect(parsed.searchParams.get("assigned_user_id")).toBe("me");
-    expect(parsed.searchParams.get("lang")).toBe("fr-CA");
-    expect(parsed.searchParams.has("cursor")).toBe(false);
-    expect((init.headers as Record<string, string>)["X-Company-Id"]).toBe("co-1");
-    expect(out.filename).toBe("tasks.csv");
+it("asks for the tasks of this view, in the reader's language (#745)", async () => {
+  const fetch = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response("a,b"));
+  const request = createApiClient({
+    baseUrl: "https://api.example.com/", getAccessToken: async () => "tok", fetch,
   });
-
-  it("throws the server's error on a refusal", async () => {
-    const { deps: d } = deps(
-      Response.json({ error: { code: "forbidden", message: "No." } }, {
-        status: 403,
-      }),
-    );
-    await expect(fetchTasksExport("co-1", {}, "en", d)).rejects.toMatchObject({ status: 403 });
-  });
+  const { filename } = await fetchTasksExport(
+    request, "co-1", { status: "open", assigned_user_id: "me" }, "fr-CA",
+  );
+  const [[url, init]] = fetch.mock.calls;
+  const sent = new URL(fetchInputUrl(url));
+  expect(sent.pathname).toBe("/v1/tasks/export.csv");
+  expect(sent.searchParams.get("status")).toBe("open");
+  expect(sent.searchParams.get("assigned_user_id")).toBe("me");
+  expect(sent.searchParams.get("lang")).toBe("fr-CA");
+  expect(sent.searchParams.has("cursor")).toBe(false);
+  expect(init?.headers).toMatchObject({ "X-Company-Id": "co-1" });
+  expect(filename).toBe("tasks.csv");
 });

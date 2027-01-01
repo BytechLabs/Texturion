@@ -32,7 +32,10 @@ private const val WEEKLY =
     """"repeat":{"id":"r1","kind":"schedule","unit":"week","every":1,"weekdays":[1]}"""
 
 private const val CANCELED =
-    """{"correction":{"id":"text-1","body":"Your appointment was canceled.","recipient":"Maria"}}"""
+    """{"offers":[{"id":"text-1","task_id":"t1","conversation_id":"cv-1","body":"Your appointment was canceled.","recipient":"Maria"}]}"""
+
+private const val BOOKED_AGAIN =
+    """{"offers":[{"id":"text-2","task_id":"t1","conversation_id":"cv-1","body":"Your appointment is on again.","recipient":"Maria"}]}"""
 
 /** Deleting a task, from the task and from the list, and taking it back. */
 @RunWith(RobolectricTestRunner::class)
@@ -68,7 +71,7 @@ class TaskDeletionTest {
                         onOpenTask = {},
                         modifier = Modifier.weight(1f),
                     )
-                    TaskNoticeHost(server.graph, onOpenTask = {})
+                    TaskNoticeHost(server.graph, "co_1", onOpenTask = {})
                 }
             }
         }
@@ -87,7 +90,7 @@ class TaskDeletionTest {
             LoonextTheme {
                 Column {
                     TasksTab(server.graph, "co_1", previewMe(), Modifier.weight(1f), onOpenTask = {})
-                    TaskNoticeHost(server.graph, onOpenTask = {})
+                    TaskNoticeHost(server.graph, "co_1", onOpenTask = {})
                 }
             }
         }
@@ -143,18 +146,19 @@ class TaskDeletionTest {
     }
 
     @Test
-    fun `the customer's text comes first, then Undo, which says what they are told`() {
+    fun `the customer is asked about beside Undo, and again about the visit it brings back`() {
         server.answer("DELETE /v1/tasks/t1", CANCELED)
-        server.answer("POST /v1/trash/restore", CANCELED)
+        server.answer("POST /v1/trash/restore", BOOKED_AGAIN)
         openTask()
-        waitForText("Maria will get this text unless you stop it.")
-        assertEquals(0, closed)
-        assertTrue(!shows("Task moved to Trash"))
-        press("Close")
-        waitForText("Task moved to Trash")
+        waitForText("Text Maria about it?")
         assertEquals(1, closed)
+        assertTrue(shows("Task moved to Trash") && shows("Your appointment was canceled."))
+        compose.keepPicture("a deleted visit and its customer")
         press("Undo")
-        waitForText("Restored. Maria will be told about the schedule change.")
+        waitForText("Your appointment is on again.")
+        waitForText("Restored")
+        assertTrue(!shows("Your appointment was canceled."))
+        assertEquals(2, server.sent.size)
     }
 
     @Test
@@ -186,10 +190,13 @@ class TaskDeletionTest {
         openList("Service the furnace", fields = """"done":false,$WEEKLY""")
         deleteFromList("Service the furnace")
         press("Delete this one")
-        waitForText("Maria will get this text unless you stop it.")
+        waitForText("Text Maria about it?")
         press("Don't send")
-        waitForText("Task moved to Trash")
-        assertEquals("DELETE /v1/tasks/t1?scope=this", server.sent.first())
+        waitUntil { !shows("Text Maria about it?") }
+        assertEquals(
+            listOf("DELETE /v1/tasks/t1?scope=this", """POST /v1/scheduled-messages/drop {"ids":["text-1"]}"""),
+            server.sent,
+        )
     }
 
     @Test

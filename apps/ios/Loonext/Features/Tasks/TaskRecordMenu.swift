@@ -61,8 +61,6 @@ extension View {
 final class TaskMenuController {
     /// A task that repeats is waiting to hear which ones to delete.
     var asksWhich = false
-    /// The text the customer of a deleted task will get.
-    var correction: BookingCorrectionNotice?
     /// Opens the list of people for a task. Nil where nobody else could have it.
     var onAssign: (@MainActor (TaskItem) -> Void)?
 
@@ -129,11 +127,14 @@ final class TaskMenuController {
             let scope = taskNeedsScope(task.repeatRule) ? "this" : nil
             Task {
                 do {
-                    try await api.update(
+                    let saved = try await api.update(
                         companyId: companyId,
                         taskId: task.id,
                         body: .object(fields),
                         scope: scope
+                    )
+                    AskToText.shared.changed(
+                        tasks: [task.id], offers: saved.offers, api: api.api, companyId: companyId
                     )
                     onChanged()
                 } catch {
@@ -154,40 +155,28 @@ final class TaskMenuController {
         Haptics.reject()
         Task {
             do {
-                correction = try await api.delete(companyId: companyId, taskId: task.id, scope: scope)
+                let offers = try await api.delete(companyId: companyId, taskId: task.id, scope: scope)
                 onChanged()
-                if correction == nil { sayDeleted() }
+                let locale = UiLocaleStore.shared.resolved
+                sayTasksDeleted(
+                    AppStrings.translate(locale, "contactsTasks.deleted"),
+                    ids: [task.id], offers: offers, api: api.api, companyId: companyId, locale: locale,
+                    onRestored: onChanged
+                )
             } catch {
                 onError(error.userMessage)
             }
         }
     }
-
-    func sayDeleted() {
-        guard let task = deleting else { return }
-        let locale = UiLocaleStore.shared.resolved
-        sayTasksDeleted(
-            AppStrings.translate(locale, "contactsTasks.deleted"),
-            ids: [task.id], api: api.api, companyId: companyId, locale: locale, onRestored: onChanged
-        )
-    }
 }
 
-/// Asks which ones of a repeating task go, and shows the text a customer gets about it. Mounted
-/// outside any menu: a dialog inside menu content unmounts the moment the menu closes.
+/// Asks which ones of a repeating task go. Mounted outside any menu: a dialog inside menu
+/// content unmounts the moment the menu closes.
 private struct TaskDeleteQuestions: ViewModifier {
     @Bindable var controller: TaskMenuController
 
     func body(content: Content) -> some View {
-        content
-            .deleteScopeDialog(isPresented: $controller.asksWhich) { controller.delete(scope: $0) }
-            .sheet(item: $controller.correction, onDismiss: { controller.sayDeleted() }) { notice in
-                BookingCorrectionSheet(
-                    repository: MessagingRepository(api: controller.api.api),
-                    companyId: controller.companyId,
-                    notice: notice
-                )
-            }
+        content.deleteScopeDialog(isPresented: $controller.asksWhich) { controller.delete(scope: $0) }
     }
 }
 

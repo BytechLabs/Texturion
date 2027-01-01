@@ -120,7 +120,6 @@ internal fun BookingSheet(
     }
     val hadCrew = remember { people.size > 1 }
     var typedTimes by remember { mutableStateOf((editing ?: start.after)?.let { it.start to it.end }) }
-    var text by remember { mutableStateOf<Boolean?>(null) }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
     // The task's own page adds a day itself, and has the repeat of one that is booked already.
@@ -129,7 +128,7 @@ internal fun BookingSheet(
         week.people.size > 1 -> if (addsDay) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddPerson"
         else -> "contactsTasks.planAddDay".takeIf { addsDay }
     }
-    val filledIn = listOf(people, dates, typedTimes, text, later, repeat)
+    val filledIn = listOf(people, dates, typedTimes, later, repeat)
     val opensWith = remember { filledIn }
     // With something to save, nothing here leads away from it.
     val changed = filledIn != opensWith
@@ -139,7 +138,6 @@ internal fun BookingSheet(
     val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
         ?: week.usualTimes(task, people.firstOrNull(), dates)
-    val customer = task?.customerToText(dates, begins, editing)
     val visit = editing?.let(week::visitOf).orEmpty()
     val left = week.visitsLeft(visit)
     val clash = week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
@@ -157,7 +155,6 @@ internal fun BookingSheet(
     }
     fun choose(id: String) {
         taskId = id
-        text = null
         if (start.assigneeIds.isEmpty()) people = week.likelyPeople(BookingStart(taskId = id))
     }
     if (taskId.isEmpty()) {
@@ -194,21 +191,13 @@ internal fun BookingSheet(
             }
         },
         footer = {
-            if (customer != null) {
-                SwitchRow(
-                    label = customer.customer?.let { t("contactsTasks.planText", "name" to it) }
-                        ?: t("contactsTasks.planTextCustomer"),
-                    checked = text ?: customer.on,
-                    onChange = { text = it },
-                )
-            }
             if (editing != null && task?.repeats == true) {
                 SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
             }
             InlineError(error)
             Button(
                 onClick = {
-                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
+                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, later, repeat.takeIf { task?.repeats != true }), week)
                 },
                 enabled = ready && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

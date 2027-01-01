@@ -131,6 +131,18 @@ final class DashboardScreenshotTests: XCTestCase {
         try await keepPictures("for you being arranged", height: 844) { _ in
             ArrangeSheet(page: fixture.arrangement(self.keptOpen("money_owed")), failed: false)
         }
+        let untold = """
+        {"not_told":[{"id":"s1","conversation_id":"c1","body":"Your visit has moved.","recipient":"Maria Alvarez",
+          "phone_e164":"+14155560111"}],
+         "waiting_on_you":[{"conversation_id":"c2","status":"open","last_message_at":"\(fixture.ago(90))",
+          "contact":{"id":"p2","name":"Leo Martin","phone_e164":"+14155560155"}}]}
+        """
+        for (name, locale, width) in [("", "en", CGFloat(390)), (" in French", MessageLocale.frCA, 320)] {
+            let content = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data(untold.utf8)))
+            try await keepPictures("for you with somebody not told\(name)", width: width, height: 500, locale: locale) { _ in
+                fixture.page(content, lines: false, locale: locale)
+            }
+        }
         let nothing = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data("{}".utf8)))
         try await keepPictures("for you with nothing to do", height: 844) { _ in
             fixture.page(nothing, lines: false)

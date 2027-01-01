@@ -171,12 +171,15 @@ final class ConversationPicturesTests: XCTestCase {
 
     // MARK: - Pictures
 
-    private func keepConversation(_ name: String, _ answers: [String: String]) async throws {
+    private func keepConversation(
+        _ name: String, _ answers: [String: String], size: DynamicTypeSize = .large
+    ) async throws {
         try await keepPictures(name, height: 844, answers: answers, until: "GET /v1/quotes") { server in
             ThreadView(
                 graph: AppGraph(sessionStore: signedInStore(), transport: server),
                 companyId: "co1", me: me, conversationId: "c1", onBack: {}
             )
+            .dynamicTypeSize(size)
         }
     }
 
@@ -193,6 +196,29 @@ final class ConversationPicturesTests: XCTestCase {
 
     func testTheConversation() async throws {
         try await keepConversation("conversation", customer())
+    }
+
+    /// The first waits for somebody to press Send, the second goes by itself.
+    func testATextNobodyHasSent() async throws {
+        func waiting(_ id: String, _ body: String, _ extra: String) -> String {
+            """
+            {"id":"\(id)","company_id":"co1","conversation_id":"c1","body":"\(body)","send_at":"\(from(hours: 20))",
+             "clock_timezone":"America/Los_Angeles","allowed_actions":["edit","cancel"],\(extra)}
+            """
+        }
+        let rows = [
+            waiting(
+                "s1", "Lee Plumbing: your visit has moved to Thursday, January 7 at 9 AM.",
+                #""status":"held","needs_yes":true,"held_reason_key":"domain.scheduledHoldNeedsYes""#
+            ),
+            waiting("s2", "Reminder: we come by tomorrow at 9.", #""status":"pending""#),
+        ]
+        var answers = customer()
+        answers["GET /v1/scheduled-messages"] = #"{"scheduled_messages":[\#(rows.joined(separator: ","))]}"#
+        try await keepConversation("conversation with a text nobody has sent", answers)
+        try await keepConversation(
+            "conversation with a text nobody has sent in large text", answers, size: .accessibility3
+        )
     }
 
     func testWritingANote() async throws {

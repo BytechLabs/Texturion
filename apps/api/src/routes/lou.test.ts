@@ -67,6 +67,7 @@ const ANSWER: LouAnswer = {
   answer: "2 (tasks where done at is empty)",
   parts: [{ kind: "server", text: "2 (tasks where done at is empty)" }],
   costCents: 0.21,
+  proposals: [],
   steps: 2,
   calls: [{ name: "query", ok: true }],
   lookedAt: [],

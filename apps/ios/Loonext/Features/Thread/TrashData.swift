@@ -395,6 +395,7 @@ final class TrashModel {
         do {
             let result = try await deletion.restore(companyId: companyId, kind: kind, id: row.id)
             rows.removeAll { $0.rowKey == row.rowKey }
+            AskToText.shared.changed(tasks: [row.id], offers: result.offers, api: deletion.api, companyId: companyId)
             // Restoring a conversation also takes its calls out of the Trash.
             await refresh()
             return .done(result.notice(locale: locale, fallback: "trash.restored"))

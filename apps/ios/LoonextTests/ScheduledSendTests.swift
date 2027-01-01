@@ -123,6 +123,7 @@ final class ScheduledSendTests: XCTestCase {
         XCTAssertTrue(ScheduledSend.reasonRecovers("calendar_unverified"))
         XCTAssertTrue(ScheduledSend.reasonRecovers("customer_replied"))
         XCTAssertTrue(ScheduledSend.reasonRecovers("author_lost_access"))
+        XCTAssertTrue(ScheduledSend.reasonRecovers("needs_yes"))
     }
 
     func testOffersNoRemedyForTheOneThatHasNone() {

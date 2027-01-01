@@ -479,6 +479,8 @@ struct ScheduledMessage: Codable, Sendable, Identifiable {
     /// `scheduledHoldText`.
     var held_reason_key: String? = nil
     var held_at: String? = nil
+    /// D317: nobody has said that it may go. Nil from an older API.
+    var needs_yes: Bool? = nil
     var expires_at: String? = nil
     var sent_message_id: String? = nil
     var created_by: String? = nil
@@ -497,6 +499,49 @@ struct ScheduledMessage: Codable, Sendable, Identifiable {
 
     var rung: String { clock_source ?? "company" }
     var isHeld: Bool { status == "held" }
+    /// Held, and not stuck: it waits for somebody to press Send.
+    var isUnasked: Bool { isHeld && needs_yes == true }
+    /// D317: nobody can send it, because they opted out.
+    var isOptedOut: Bool { held_reason_key == "domain.scheduledHoldNeedsYesOptedOut" }
+}
+
+/// A text that would tell a customer about a change. It goes once somebody presses Send (D317).
+struct TextOffer: Codable, Equatable, Sendable, Identifiable {
+    let id: String
+    var task_id: String? = nil
+    let conversation_id: String
+    let body: String
+    /// Their name, or nil when nobody typed one.
+    var recipient: String? = nil
+    var phone_e164: String? = nil
+    /// When it would go. Nil means at once; it never goes at night, where they are.
+    var sends_at: String? = nil
+    /// The time it says. Nil when it is about something else.
+    var visit: OfferedVisit? = nil
+    /// They replied STOP, so Loonext can neither text nor call them about it.
+    var opted_out: Bool? = nil
+}
+
+/// On the clock the text says it in. With neither `at` nor `on`, the visit is off.
+struct OfferedVisit: Codable, Equatable, Sendable {
+    var at: String? = nil
+    var on: String? = nil
+    var timezone: String? = nil
+}
+
+/// An offered text that may go, with the words somebody changed.
+struct OfferedText: Encodable, Equatable, Sendable {
+    let id: String
+    var body: String? = nil
+}
+
+struct SentText: Decodable, Equatable, Sendable {
+    let id: String
+    var sends_at: String? = nil
+}
+
+struct SentTexts: Decodable, Sendable {
+    let sent: [SentText]
 }
 
 struct ScheduledMedia: Codable, Sendable {
@@ -716,8 +761,8 @@ struct BulkConversationsResult: Decodable, Sendable {
     let applied: [BulkAppliedRow]
     let failed: [BulkFailedRow]
     let capped: Bool
-    /// How many customers get a text because their visit was deleted. Only tasks have it.
-    let customersTold: Int
+    /// Texts for the customers whose visit was deleted. Only tasks have them.
+    let offers: [TextOffer]
 
     init(
         action: String = "",
@@ -725,19 +770,18 @@ struct BulkConversationsResult: Decodable, Sendable {
         applied: [BulkAppliedRow] = [],
         failed: [BulkFailedRow] = [],
         capped: Bool = false,
-        customersTold: Int = 0
+        offers: [TextOffer] = []
     ) {
         self.action = action
         self.matched = matched
         self.applied = applied
         self.failed = failed
         self.capped = capped
-        self.customersTold = customersTold
+        self.offers = offers
     }
 
     private enum CodingKeys: String, CodingKey {
-        case action, matched, applied, failed, capped
-        case customersTold = "customers_told"
+        case action, matched, applied, failed, capped, offers
     }
 
     init(from decoder: Decoder) throws {
@@ -748,6 +792,6 @@ struct BulkConversationsResult: Decodable, Sendable {
             try container.decodeIfPresent([BulkAppliedRow].self, forKey: .applied) ?? []
         failed = try container.decodeIfPresent([BulkFailedRow].self, forKey: .failed) ?? []
         capped = try container.decodeIfPresent(Bool.self, forKey: .capped) ?? false
-        customersTold = try container.decodeIfPresent(Int.self, forKey: .customersTold) ?? 0
+        offers = try container.decodeIfPresent([TextOffer].self, forKey: .offers) ?? []
     }
 }

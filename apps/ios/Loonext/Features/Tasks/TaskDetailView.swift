@@ -39,11 +39,11 @@ struct TaskDetailView: View {
 
     var body: some View {
         screen
-            .modifier(TaskDetailQuestions(model: model, onClose: { dismiss() }))
+            .modifier(TaskDetailQuestions(model: model))
             .sheet(item: $openBooking) { open in
                 BookTaskSheet(
                     graph: graph, companyId: companyId, me: me, taskId: taskId, visit: open.visit,
-                    after: open.after, onSaved: booked
+                    after: open.after, onSaved: model.refresh
                 )
             }
             .referencePickerSheet(
@@ -56,7 +56,7 @@ struct TaskDetailView: View {
             .onAppear { model.isShown = true }
             .onDisappear { model.isShown = false }
             .onChange(of: model.isDeleted) { _, isDeleted in
-                if isDeleted, model.correction == nil { dismiss() }
+                if isDeleted { dismiss() }
             }
             .task(id: model.refreshes) {
                 await model.load()
@@ -247,20 +247,6 @@ struct TaskDetailView: View {
             blockers: task.isHidden ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: unlink)
         )
         .id(model.resets)
-    }
-
-    private func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
-        model.refresh()
-        AppRouter.shared.notice = Toast.undoable(id: AppRouter.newNoticeId(), text: news, locale: appLocale) {
-            Task {
-                do {
-                    try await undo()
-                    model.refresh()
-                } catch {
-                    AppRouter.shared.say(error.userMessage)
-                }
-            }
-        }
     }
 
     private func fieldActions(_ task: TaskDetail) -> TaskFieldActions {
@@ -457,22 +443,14 @@ private struct OpenBooking: Identifiable {
     let after: VisitAhead?
 }
 
-/// What a change can ask before it goes through, and the text a customer gets about it.
+/// What a change can ask before it goes through.
 private struct TaskDetailQuestions: ViewModifier {
     @Bindable var model: TaskDetailModel
-    let onClose: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $model.correction, onDismiss: { closeIfDeleted() }) { notice in
-                BookingCorrectionSheet(
-                    repository: MessagingRepository(api: model.graph.api),
-                    companyId: model.companyId,
-                    notice: notice
-                )
-            }
             .confirmationDialog(
                 text("contactsTasks.scopeTitle"), isPresented: $model.asksScope, titleVisibility: .visible
             ) {
@@ -491,11 +469,5 @@ private struct TaskDetailQuestions: ViewModifier {
 
     private func text(_ key: String) -> String {
         AppStrings.translate(appLocale, key)
-    }
-
-    private func closeIfDeleted() {
-        guard model.isDeleted else { return }
-        model.sayDeleted()
-        onClose()
     }
 }

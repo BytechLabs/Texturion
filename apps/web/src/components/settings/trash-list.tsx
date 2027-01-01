@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SettingsCard } from "@/components/settings/section";
 import { dayInZone } from "@/components/tasks/day-keys";
 import { useTaskClock } from "@/components/tasks/task-clock";
-import { showBookingCorrection } from "@/components/tasks/task-correction-toast";
+import { askToText } from "@/components/tasks/ask-to-text";
 import { formatWhen, taskWhen } from "@/components/tasks/task-when";
 import { WarnBadge } from "@/components/settings/warn-badge";
 import { LoadError } from "@/components/ui/load-error";
@@ -315,9 +315,9 @@ function TrashDetails({
             onClick={() => {
               setError(null);
               restore.mutate([{ kind: row.kind, id: row.id }], {
-                onSuccess: ({ scheduledMissed, corrections }) => {
+                onSuccess: ({ scheduledMissed, offers }) => {
                   toast.success(restoreNotice(t, scheduledMissed));
-                  for (const correction of corrections) showBookingCorrection(correction);
+                  askToText({ tasks: [row.id], offers, t });
                   onClose();
                 },
                 onError: (cause) =>

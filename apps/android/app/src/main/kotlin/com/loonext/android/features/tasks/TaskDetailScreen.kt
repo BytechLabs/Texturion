@@ -194,10 +194,6 @@ internal fun TaskDetailScreen(
         runCatching { references.repo.links(companyId, taskId) }.onSuccess { value = it }
     }
 
-    editor.correction?.let { queued ->
-        BookingCorrectionSheet(queued, graph, companyId, onClose = editor::correctionHandled)
-    }
-
     val shown = task
     if (shown == null) {
         Column(modifier.fillMaxSize()) {
@@ -282,21 +278,7 @@ private fun TaskDetailContent(
             timezone = me.company?.timezone,
             onClose = { booking = null },
             onOpenTask = null,
-            onSaved = { news, undo ->
-                editor.refresh()
-                graph.taskNotices.tryEmit(
-                    TaskNotice(news) {
-                        try {
-                            undo()
-                            editor.refresh()
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (cause: Exception) {
-                            editor.report(cause.userMessage(locale))
-                        }
-                    },
-                )
-            },
+            onChanged = editor::refresh,
         )
     }
     var linking by remember { mutableStateOf<String?>(null) }

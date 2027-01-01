@@ -82,7 +82,9 @@ internal fun TaskRecordMenu(
                     val next = quickDueDays(now.toLocalDate())[choice]?.let { dueOnDay(it, due?.time, now) }
                     graph.finish {
                         try {
-                            mutations.setDue(companyId, task.id, next, zone, scope = if (needsScopeChoice(task.repeat)) TaskScope.This else null)
+                            val scope = if (needsScopeChoice(task.repeat)) TaskScope.This else null
+                            val saved = mutations.setDue(companyId, task.id, next, zone, scope)
+                            graph.askToText(companyId, locale, listOf(task.id), saved.offers)
                             onChanged()
                         } catch (cause: CancellationException) {
                             throw cause

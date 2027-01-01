@@ -46,6 +46,7 @@ import { z } from "zod";
 import { recordAuditFromRequest } from "../audit/log";
 import { announceAppAccess } from "../auth/account-notices";
 import { requireCapability } from "../auth/company";
+import { requireSignInProof } from "../auth/confirm-action";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -175,6 +176,8 @@ webhooksRoutes.post("/webhooks", requireCapability("settings.manage"), async (c)
   const body = await parseJsonBody(c, createSchema);
   const rejected = rejectUrl(c, env, body.url);
   if (rejected) return rejected;
+  const unproved = await requireSignInProof(c, "connect_app");
+  if (unproved) return unproved;
 
   const db = getDb(env);
   const companyId = c.get("companyId");
@@ -256,6 +259,10 @@ webhooksRoutes.patch("/webhooks/:id", requireCapability("settings.manage"), asyn
   ) as EndpointRow[];
   const [before] = existing;
   if (!before) return errorResponse(c, "not_found", "No such webhook endpoint.");
+  if (body.url !== undefined && body.url !== before.url) {
+    const unproved = await requireSignInProof(c, "connect_app");
+    if (unproved) return unproved;
+  }
 
   const patch: Record<string, unknown> = {};
   if (body.url !== undefined) patch.url = body.url;
@@ -356,6 +363,8 @@ webhooksRoutes.post(
   requireCapability("settings.manage"),
   async (c) => {
     const id = pathUuid(c, "id");
+    const unproved = await requireSignInProof(c, "connect_app");
+    if (unproved) return unproved;
     const env = getEnv(c.env);
     const db = getDb(env);
     const companyId = c.get("companyId");

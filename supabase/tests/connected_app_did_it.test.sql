@@ -363,12 +363,12 @@ begin
     (select count(*) = 12 and bool_and(not has_function_privilege(r.role, f.rule, 'execute'))
        from unnest(array['service_role', 'authenticated', 'anon']) as r(role),
             unnest(array['public.contacts_one_added_it()', 'public.contacts_one_changed_it()',
-                         'public.contacts_app_named_it()', 'public.contacts_unnamed_change_ends_app()']) as f(rule)));
+                         'public.contacts_app_named_it()', 'public.contacts_unnamed_change_names_nobody()']) as f(rule)));
   -- The rule that ends an app's standing reads the note the other leaves, so it runs after it.
   perform pg_temp.must('AD-5 the rules of the table run in the order they need',
     (select array_agg(t.tgname::text order by t.tgname)
-              filter (where t.tgname in ('contacts_app_named_it', 'contacts_unnamed_change_ends_app'))
-            = array['contacts_app_named_it', 'contacts_unnamed_change_ends_app']
+              filter (where t.tgname in ('contacts_app_named_it', 'contacts_unnamed_change_names_nobody'))
+            = array['contacts_app_named_it', 'contacts_unnamed_change_names_nobody']
        from pg_trigger t where t.tgrelid = 'public.contacts'::regclass and not t.tgisinternal));
   perform pg_temp.must('AD-5 the old rule of the table is gone',
     to_regprocedure('public.contacts_one_did_it()') is null);
@@ -437,10 +437,10 @@ begin
        from public.record_activity a
       where a.record_id = v_contact and a.kind = 'edited' and a.payload->>'to' = 'P. Shah'));
 
-  -- A member's statement says nothing of an app, so it leaves the note alone.
+  -- A member's statement says who did it too, so it is noted, and it says nothing of an app (D329).
   update public.contacts set name = 'Priya Shah', updated_by_user_id = v_crew where id = v_contact;
-  perform pg_temp.must('AD-6 a member''s change leaves the note alone, is the member''s, and takes the app off',
-    (select c.updated_by_named_at = v_next and c.updated_by_user_id = v_crew
+  perform pg_temp.must('AD-6 a member''s change is noted, is the member''s, and takes the app off',
+    (select c.updated_by_named_at > v_next and c.updated_by_user_id = v_crew
         and c.updated_by_app_connection_id is null
        from public.contacts c where c.id = v_contact)
     and (select a.actor_type = 'member' and a.actor_id = v_crew and a.actor_app_connection_id is null
@@ -536,19 +536,22 @@ begin
     (select c.updated_by_app_connection_id is null from public.contacts c where c.id = v_contact)
     and (select c.updated_by_app_connection_id = v_ours from public.contacts c where c.id = v_other));
 
-  -- The whole rule rests on the list of what is no change. It is these eight,
-  -- each a column of the table, and a ninth is a decision somebody has to make here.
-  perform pg_temp.must('AD-7 what counts as no change is exactly the eight columns the system keeps for itself',
-    (select count(*) = 8 and array_agg(m[1]) @> array['custom_values', 'geocode_status', 'geocoded_at',
-                                                       'last_activity_at', 'lat', 'lng', 'name_t9', 'updated_at']
+  -- The whole rule rests on the list of what is no change. It is these twelve,
+  -- each a column of the table, and one more is a decision somebody has to make here.
+  perform pg_temp.must('AD-7 what counts as no change is exactly the twelve columns that say nothing of the customer',
+    (select count(*) = 12 and array_agg(m[1]) @> array['custom_values', 'geocode_status', 'geocoded_at',
+                                                       'last_activity_at', 'lat', 'lng', 'name_t9', 'updated_at',
+                                                       'first_identification_sent_at',
+                                                       'created_by_user_id', 'deleted_by_user_id', 'merged_by']
        from regexp_matches(
-              (regexp_match(pg_get_functiondef('public.contacts_unnamed_change_ends_app'::regproc),
+              (regexp_match(pg_get_functiondef('public.contacts_unnamed_change_names_nobody'::regproc),
                             'kept constant text\[\] := array\[([^\]]*)\]'))[1],
               '''([a-z0-9_]+)''', 'g') as m)
-    and (select count(*) = 8 from information_schema.columns k
+    and (select count(*) = 12 from information_schema.columns k
           where k.table_schema = 'public' and k.table_name = 'contacts'
             and k.column_name in ('custom_values', 'geocode_status', 'geocoded_at', 'last_activity_at',
-                                  'lat', 'lng', 'name_t9', 'updated_at')));
+                                  'lat', 'lng', 'name_t9', 'updated_at', 'first_identification_sent_at',
+                                  'created_by_user_id', 'deleted_by_user_id', 'merged_by')));
   raise notice 'AD-7 PASSED: no later change is left standing under an app''s name';
 end $$;
 

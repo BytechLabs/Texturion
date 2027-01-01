@@ -72,7 +72,7 @@ export function BookTaskDialog({ taskId, title, visit, after, isOnItsPage = fals
           week={week.data}
           start={start}
           saving={saving}
-          onBook={(choice, days) => save(changeFor(days, choice, start.booking && visitOf(days, start.booking)), bookedMessage(t, days, choice, start.booking), onClose)}
+          onBook={(choice, days) => save({ ...changeFor(days, choice, start.booking && visitOf(days, start.booking)), texts: [choice.taskId] }, bookedMessage(t, days, choice, start.booking), onClose)}
           onRemove={(bookings, later) => save(removalOf(bookings, later), t("tasks.planRemoved"), onClose)}
           onOpenTask={isOnItsPage ? undefined : (id) => {
             onClose();

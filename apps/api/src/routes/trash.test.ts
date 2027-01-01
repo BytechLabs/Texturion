@@ -20,6 +20,7 @@ import {
 } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
+import { textOffer } from "../test/text-offer";
 import { ATTACHMENT_SIGNED_URL_TTL_SECONDS } from "./core/attachments";
 import { trashRoutes } from "./trash";
 
@@ -135,9 +136,9 @@ describe("a code before deleting for good, or a lot at once", () => {
   it("erases nothing until this sign-in has given its code", async () => {
     const asked: Rpc[] = [];
     const sb = world("owner", {
-      api_sign_in_proved: (args) => {
+      api_missing_proof: (args) => {
         asked.push(args);
-        return false;
+        return "email";
       },
     });
     const res = await call(sb, "DELETE", forever);
@@ -150,33 +151,14 @@ describe("a code before deleting for good, or a lot at once", () => {
     expect(sb.find("POST", /purge|trash/)).toHaveLength(0);
   });
 
-  it("asks somebody with an authenticator for that, and never settles for the email", async () => {
+  it("asks somebody with an authenticator for that", async () => {
     const erased = vi.fn(() => []);
-    const rpc = {
-      user_has_verified_mfa: () => true,
-      api_sign_in_proved: () => true,
-      api_purge_trash_item: erased,
-    };
-    const old = await call(world("owner", rpc), "DELETE", forever, undefined, {
-      aal: "aal2", factorProvedSecondsAgo: 11 * 60,
-    });
-    await expect(demand(old)).resolves.toMatchObject({
+    const sb = world("owner", { api_missing_proof: () => "authenticator", api_purge_trash_item: erased });
+    await expect(demand(await call(sb, "DELETE", forever))).resolves.toMatchObject({
       code: "mfa_reprove_required",
       prove: "delete_records",
     });
     expect(erased).not.toHaveBeenCalled();
-  });
-
-  it("also wants the email from an authenticator added during this sign-in", async () => {
-    const sb = world("owner", {
-      user_has_verified_mfa: () => true,
-      second_factor_timing: () => "during",
-      api_sign_in_proved: () => false,
-    });
-    const res = await call(sb, "DELETE", forever, undefined, {
-      aal: "aal2", factorProvedSecondsAgo: 5,
-    });
-    await expect(demand(res)).resolves.toMatchObject({ code: "confirmation_code_required" });
   });
 
   it("counts what goes to the Trash, and asks once it is a lot", async () => {
@@ -188,7 +170,7 @@ describe("a code before deleting for good, or a lot at once", () => {
         counted.push(args);
         return args.p_proved;
       },
-      api_sign_in_proved: () => proved,
+      api_missing_proof: () => (proved ? null : "email"),
       api_trash_conversations: moved,
     };
     const ids = [CONV_ID, MESSAGE_ID, CONV_ID];
@@ -436,13 +418,13 @@ describe("#691 trash, restore, delete forever", () => {
     });
   });
 
-  it("restores a task, and says what its customer is about to be told", async () => {
-    const correction = { id: CALL_ID, body: "Your appointment is now Tue, Jan 5.", recipient: "Ann" };
-    let told: typeof correction | null = correction;
-    const sb = world("admin", { api_restore_trash: () => ({ outcome: "restored", correction: told }) });
+  it("restores a task, and offers the text its customer would get", async () => {
+    const offer = textOffer({ body: "Your appointment is now Tue, Jan 5." });
+    let offers = [offer];
+    const sb = world("admin", { api_restore_trash: () => ({ outcome: "restored", offers }) });
     const target = { kind: "task", id: MESSAGE_ID };
-    await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toEqual({ ...target, correction });
-    told = null;
+    await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toMatchObject({ ...target, offers: [{ id: offer.id, body: offer.body }] });
+    offers = [];
     await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toEqual(target);
     expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
       action: "record.restored", target_type: "task", target_id: MESSAGE_ID,

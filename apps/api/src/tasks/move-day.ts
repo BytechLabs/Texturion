@@ -169,7 +169,7 @@ export function dayMove(plan: StoredPlan, ask: {
       .toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)),
   }, now);
   const booked = new Map(week.bookings.map((booking) => [booking.id, booking]));
-  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text?.on ? customer_text : null]));
+  const textable = new Map(week.tasks.map(({ id, customer_text }) => [id, customer_text]));
   const texts = new Set<string>();
   const save = plan.blocks.flatMap((block) => {
     const booking = booked.get(block.id);

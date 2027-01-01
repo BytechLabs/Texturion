@@ -47,6 +47,14 @@ export function useRequestDataExport() {
   });
 }
 
+/** Links that download one export. The list's own only say how big its files are. */
+export function useExportLinks() {
+  const companyId = useCompanyId();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<DataExport>(`/v1/exports/${id}`, { companyId }),
+  });
+}
+
 /**
  * #304 — the bookkeeper's usage export.
  *

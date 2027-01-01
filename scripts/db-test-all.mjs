@@ -281,16 +281,20 @@ const SUITES = [
   "connected_app_counts",
   "connected_app_switches",
   "connected_app_did_it",
+  "a_change_names_who_made_it",
   "lou_reader",
   "lou_search",
   "lou_spend",
   "lou_asking",
+  "lou_proposals",
   "email_sends",
   "alert_email_days",
   "waiting_emails",
   "links_stay_in_their_workspace",
   "quote_reminders",
   "deleted_tasks_come_back",
+  "a_batch_keeps_to_its_size",
+  "nobody_is_texted_without_a_yes",
 ];
 
 const args = process.argv.slice(2);

@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
 import cases from "../../../../../packages/shared/vectors/planner-rows.json";
-import { addMinutes, bookedMessage, changeFor, clashOf, customerToText, hasWork, minutesBetween, nextWorkingDay, rowsOf, textNews, usualTimes, visitOf, visitsLeft, withDaysOf } from "./planner-data";
+import { addMinutes, bookedMessage, changeFor, clashOf, hasWork, minutesBetween, nextWorkingDay, rowsOf, usualTimes, visitOf, visitsLeft, withDaysOf } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -14,7 +14,7 @@ function person(id: string, days: Partial<PlannerPerson["days"]> = {}): PlannerP
 }
 
 function task(id: string, minutes: number | null = null): PlannerTask {
-  return { id, title: id, due: null, done: false, booked: false, repeats: false, repeat: null, minutes, assignee_ids: [], customer_text: null };
+  return { id, title: id, due: null, done: false, booked: false, repeats: false, repeat: null, minutes, assignee_ids: [] };
 }
 
 function booking(id: string, fields: Partial<PlannerBooking> = {}): PlannerBooking {
@@ -109,43 +109,6 @@ describe("what is wrong with a booking while it is made", () => {
     expect(clashOf(crew, at("13:00", "14:00"), [visit])).toEqual(visit.warning);
     expect(clashOf(crew, at("13:30", "14:30"), [visit])).toBeNull();
     expect(clashOf(crew, at("13:00", "14:00", []), [visit])).toBeNull();
-  });
-});
-
-describe("telling the customer", () => {
-  const paint = { ...task("paint"), customer_text: { customer: "Ana", on: true, from: "2026-12-22T09:00" } };
-
-  afterEach(() => vi.useRealTimers());
-
-  it("is offered for a visit that is new or moves, while there is time", () => {
-    expect(customerToText(paint, ["2026-12-23", "2026-12-22"], "10:00")?.customer).toBe("Ana");
-    expect(customerToText(paint, ["2026-12-22"], "09:00")).toBeNull();
-    expect(customerToText(paint, [], "10:00")).toBeNull();
-    expect(customerToText(task("order"), ["2026-12-22"], "10:00")).toBeNull();
-    expect(customerToText(paint, ["2026-12-22"], "10:00", booking("b", { start: "10:00" }))).toBeNull();
-    expect(customerToText(paint, ["2026-12-22"], "11:00", booking("b", { start: "10:00" }))?.customer).toBe("Ana");
-  });
-
-  it("isn't offered for another day of the visit they already expect", () => {
-    const booked = { ...paint, customer_text: { ...paint.customer_text, next: "2026-12-23T10:00" } };
-    expect(customerToText(booked, ["2026-12-24"], "10:00")).toBeNull();
-    expect(customerToText(booked, ["2026-12-22"], "10:00")?.customer).toBe("Ana");
-    expect(customerToText(booked, ["2026-12-24"], "10:00", booking("b", { date: "2026-12-23", start: "10:00" }))?.customer).toBe("Ana");
-    expect(customerToText(booked, ["2026-12-25"], "10:00", booking("c", { date: "2026-12-24", start: "10:00" }))).toBeNull();
-  });
-
-  it("says when the text goes", () => {
-    vi.useFakeTimers({ now: new Date("2026-12-22T14:31:00Z") });
-    const news = (recipient: string | null, send_at: string) => textNews({ recipient, send_at }, makeTranslate("en"));
-    expect(news("Ana", "2026-12-22T14:41:00Z")).toBe("Ana gets a text at 2:41 PM.");
-    expect(news(null, "2026-12-23T08:00:00Z")).toBe("The customer gets a text tomorrow at 8:00 AM.");
-  });
-
-  it("sends the choice, and asks for the text only when it's on", () => {
-    const choice = { taskId: "paint", assigneeIds: ["sam"], dates: ["2026-12-22"], ...times };
-    expect(changeFor(week(), { ...choice, text: true })).toMatchObject({ reminders: [{ task_id: "paint", on: true }], texts: ["paint"] });
-    expect(changeFor(week(), { ...choice, text: false })).toMatchObject({ reminders: [{ task_id: "paint", on: false }], texts: [] });
-    expect(changeFor(week(), choice)).not.toHaveProperty("texts");
   });
 });
 

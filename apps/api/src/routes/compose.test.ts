@@ -512,11 +512,13 @@ describe("POST /v1/conversations — consent attestation (§5, D4)", () => {
     const response = await postCompose(VALID_BODY);
     expect(response.status).toBe(201);
 
-    // New contact created BARE — no consent claim before the gate passes.
+    // New contact created BARE — no consent claim before the gate passes —
+    // and under the name of whoever texted them (D329).
     expect(stubs.contactInsert.calls).toHaveLength(1);
     expect(stubs.contactInsert.calls[0].body).toEqual({
       company_id: COMPANY_ID,
       phone_e164: "+16135551000",
+      created_by_user_id: auth.subject,
       creation_origin: "app",
     });
 
@@ -538,6 +540,7 @@ describe("POST /v1/conversations — consent attestation (§5, D4)", () => {
       consent_source: "attested",
       consent_attested_by: auth.subject,
       consent_at: expect.any(String),
+      updated_by_user_id: auth.subject,
     });
     expect(
       stubs.contactPatch.calls[0].url.searchParams.get("consent_source"),
@@ -573,9 +576,8 @@ describe("POST /v1/conversations — consent attestation (§5, D4)", () => {
     const response = await postCompose(VALID_BODY);
     expect(response.status).toBe(201);
 
-    // Update touched deleted_at only — consent fields left alone.
-    expect(stubs.contactPatch.calls).toHaveLength(1);
-    expect(stubs.contactPatch.calls[0].body).toEqual({ deleted_at: null });
+    // Consent stands and the contact is here already, so nothing about them is written.
+    expect(stubs.contactPatch.calls).toHaveLength(0);
     const events = stubs.events.calls[0].body as Record<string, unknown>[];
     expect(events[0]).toMatchObject({ type: "consent_attested" });
   });
@@ -597,7 +599,7 @@ describe("POST /v1/conversations to a contact in the Trash", () => {
     expect(stubs.telnyx.calls).toHaveLength(0);
   });
 
-  it("starts fresh when only the number of a contact deleted forever is left", async () => {
+  it("starts fresh when only the number of a contact deleted forever is left, and says who did", async () => {
     const stubs = composeStubs({
       existingContact: contactRow({
         deleted_at: DAYTIME.toISOString(),
@@ -606,6 +608,7 @@ describe("POST /v1/conversations to a contact in the Trash", () => {
     });
     stubFetch(...stubs.all);
     expect((await postCompose(VALID_BODY)).status).toBe(201);
+    expect(stubs.contactPatch.calls[0].body).toEqual({ deleted_at: null, updated_by_user_id: auth.subject });
   });
 });
 

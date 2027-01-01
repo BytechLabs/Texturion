@@ -50,7 +50,7 @@ import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { resolveDestinationClock } from "../messaging/destination-clock";
 import { assertMintRateWithinLimit } from "../attachments/egress";
 import { requireCapability } from "../auth/company";
-import { requireDeletingProof, requireProofForMany } from "../auth/confirm-action";
+import { requireDeletingProof, requireProofForMany, requireSignInProof } from "../auth/confirm-action";
 import { NOTE_ONLY_MESSAGE, resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { answerersByCall } from "../calls/answerers";
@@ -703,6 +703,28 @@ function importConsent(
   };
 }
 
+interface ImportExisting {
+  consent_at: string | null;
+  consent_source: string | null;
+  deleted_at: string | null;
+}
+
+/**
+ * Who a file's row names (D329): the importer as the one who adds somebody new,
+ * or who changes somebody by bringing them back or vouching for their consent.
+ * A row that does none of that changes nobody, so it names nobody. What the
+ * file says about them is written and named by `api_merge_import_contact_details`.
+ */
+function importedBy(
+  existing: ImportExisting | undefined,
+  consent: Record<string, unknown>,
+  userId: string,
+): Partial<ImportedContact> {
+  if (!existing) return { created_by_user_id: userId, creation_origin: "import" };
+  if (existing.deleted_at === null && Object.keys(consent).length === 0) return {};
+  return { updated_by_user_id: userId };
+}
+
 /**
  * The consent basis every one of these phones already has, keyed by phone.
  *
@@ -716,19 +738,16 @@ async function existingConsentBasis(
   db: Db,
   companyId: string,
   phones: string[],
-): Promise<Map<string, { consent_at: string | null; consent_source: string | null }>> {
-  const basis = new Map<
-    string,
-    { consent_at: string | null; consent_source: string | null }
-  >();
+): Promise<Map<string, ImportExisting>> {
+  const basis = new Map<string, ImportExisting>();
   for (let i = 0; i < phones.length; i += IMPORT_CHUNK) {
     const chunk = phones.slice(i, i + IMPORT_CHUNK);
     const found = unwrap<
-      { phone_e164: string; consent_at: string | null; consent_source: string | null }[]
+      (ImportExisting & { phone_e164: string })[]
     >(
       await db
         .from("contacts")
-        .select("phone_e164,consent_at,consent_source")
+        .select("phone_e164,consent_at,consent_source,deleted_at")
         .eq("company_id", companyId)
         .in("phone_e164", chunk),
       "import pre-check",
@@ -737,6 +756,7 @@ async function existingConsentBasis(
       basis.set(row.phone_e164, {
         consent_at: row.consent_at ?? null,
         consent_source: row.consent_source ?? null,
+        deleted_at: row.deleted_at ?? null,
       });
     }
   }
@@ -971,7 +991,9 @@ function groupByKeySet<Row extends Record<string, unknown>>(rows: Row[]): Row[][
 
 type ImportedContact = Record<string, unknown> & {
   phone_e164: string;
+  /** One of the two at most, see `importedBy`. */
   created_by_user_id?: string;
+  updated_by_user_id?: string;
 };
 
 async function upsertImportedContacts(
@@ -1036,6 +1058,7 @@ type ImportContactDetails = {
 async function mergeImportedContactDetails(
   db: Db,
   companyId: string,
+  userId: string,
   { ids, created, skipped }: Awaited<ReturnType<typeof upsertImportedContacts>>,
   details: Map<string, ImportContactDetails>,
   options: { replace: boolean; mayCreateTags: boolean },
@@ -1058,6 +1081,7 @@ async function mergeImportedContactDetails(
         p_rows: batch.map(({ row: _row, ...contactDetails }) => contactDetails),
         p_replace: options.replace,
         p_may_create_tags: options.mayCreateTags,
+        p_actor: userId,
       }),
       "merge imported contact details",
     );
@@ -1686,6 +1710,8 @@ export const EXPORT_HEADER = [
  * the param route.
  */
 contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async (c) => {
+  const unproved = await requireSignInProof(c, "export_data");
+  if (unproved) return unproved;
   const companyId = c.get("companyId");
   const rawQ = c.req.query("q")?.trim();
   const env = getEnv(c.env);
@@ -1916,7 +1942,7 @@ contactsRoutes.post("/contacts", requireCapability("conversations.note"), async 
   const existing = await contactNumberOwner(db, companyId, phone);
   if (existing && existing.phone_e164 !== phone) return contactNumberTaken(c, existing.id);
   const live = existing?.deleted_at === null ? existing : null;
-  if (existing) await refuseContactInTrash(db, companyId, existing, c.get("role"));
+  const inTrash = existing ? await refuseContactInTrash(db, companyId, existing, c.get("role")) : false;
 
   const write = live
     ? await db
@@ -1934,6 +1960,8 @@ contactsRoutes.post("/contacts", requireCapability("conversations.note"), async 
             deleted_at: null,
             created_by_user_id: userId,
             ...fields,
+            // D329: somebody who was here before is changed by this, and the history says by whom.
+            ...(existing ? { updated_by_user_id: userId } : {}),
           },
           { onConflict: "company_id,phone_e164" },
         )
@@ -1945,7 +1973,9 @@ contactsRoutes.post("/contacts", requireCapability("conversations.note"), async 
     const owner = await contactNumberOwner(db, companyId, phone);
     return owner ? contactNumberTaken(c, owner.id) : errorResponse(c, "not_found", "No such contact.");
   }
-  return c.json(rows[0], 201);
+  // The apps read somebody who changed them as "was here already". A customer who
+  // was deleted forever and is added again is new to whoever adds them.
+  return c.json(existing && !live && !inTrash ? { ...rows[0], updated_by_user_id: null } : rows[0], 201);
 });
 
 /**
@@ -2873,16 +2903,13 @@ contactsRoutes.post(
         company_id: companyId,
         phone_e164: phone,
         deleted_at: null,
+        ...importedBy(existingBasis.get(phone), consentByPhone.get(phone) ?? {}, userId),
+        // #226 basis, #248 rule: written only where there is none AND nothing
+        // standing forbids it. A contact who texted this business first keeps
+        // `inbound_sms` and the date they did it, however many times the
+        // spreadsheet is re-uploaded; a contact who texted STOP gets nothing.
+        ...consentByPhone.get(phone),
       };
-      if (!existingPhones.has(phone)) {
-        row.created_by_user_id = userId;
-        row.creation_origin = "import";
-      }
-      // #226 basis, #248 rule: written only where there is none AND nothing
-      // standing forbids it. A contact who texted this business first keeps
-      // `inbound_sms` and the date they did it, however many times the
-      // spreadsheet is re-uploaded; a contact who texted STOP gets nothing.
-      Object.assign(row, consentByPhone.get(phone) ?? {});
       const profile: Record<string, unknown> = {};
       // A blank name cell means "this file says nothing about the name", never
       // "erase the name you already have". The column is decided for the whole
@@ -2978,7 +3005,7 @@ contactsRoutes.post(
       const { ids, skipped } = saved;
       reportImportNumberSkips(skipped, byPhone, errors, refusals);
       writtenPhones = phones.filter((phone) => !skipped.has(phone));
-      kept = await mergeImportedContactDetails(db, companyId, saved, details, {
+      kept = await mergeImportedContactDetails(db, companyId, userId, saved, details, {
         replace,
         mayCreateTags: roleHasCapability(c.get("role"), "settings.manage"),
       }, warnings);
@@ -3273,8 +3300,6 @@ contactsRoutes.post(
           deleted_at: null,
         };
         if (!existingPhones.has(phone)) {
-          row.created_by_user_id = userId;
-          row.creation_origin = "import";
           Object.assign(row, profile);
           if (typeof profile.address === "string") Object.assign(row, geocodeReset(profile.address));
         }
@@ -3290,7 +3315,7 @@ contactsRoutes.post(
           importedAt,
           userId,
         );
-        Object.assign(row, decision.columns);
+        Object.assign(row, importedBy(existingBasis.get(phone), decision.columns, userId), decision.columns);
         if (decision.refused) {
           refusals.push({
             row: cardNumber,
@@ -3326,7 +3351,7 @@ contactsRoutes.post(
       const { ids, skipped } = saved;
       reportImportNumberSkips(skipped, byPhone, errors, refusals);
       writtenPhones = phones.filter((phone) => !skipped.has(phone));
-      kept = await mergeImportedContactDetails(db, companyId, saved, byPhone, {
+      kept = await mergeImportedContactDetails(db, companyId, userId, saved, byPhone, {
         replace,
         mayCreateTags: false,
       }, warnings);
@@ -3598,6 +3623,7 @@ contactsRoutes.post(
       await db.rpc("api_unmerge_contact", {
         p_company_id: companyId,
         p_contact_id: id,
+        p_actor: c.get("userId"),
       }),
       "contact unmerge",
     );

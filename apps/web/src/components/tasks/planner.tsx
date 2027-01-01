@@ -83,7 +83,8 @@ export function Planner() {
         return;
       }
     }
-    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(t, days, choice, form?.booking));
+    const change = changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking));
+    save({ ...change, texts: [taskId] }, bookedMessage(t, days, choice, form?.booking));
     setForm(null);
     goTo(choice.dates[0]);
   }

@@ -138,7 +138,7 @@ export function fillWeek(
       filled.visits.push({ task_id: task.id, title: task.title, date, start, end, assignee_ids: crew, carried });
     }
     const text = shown.get(task.id)?.customer_text;
-    if (text?.on && hearsAbout(text, wallTime(wallClock(visits[0].time, plan.timezone)))) filled.texts.push(task.id);
+    if (text && hearsAbout(text, wallTime(wallClock(visits[0].time, plan.timezone)))) filled.texts.push(task.id);
     return true;
   };
 

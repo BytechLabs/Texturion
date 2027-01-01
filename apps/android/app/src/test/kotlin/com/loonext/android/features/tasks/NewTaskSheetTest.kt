@@ -75,7 +75,7 @@ class NewTaskSheetTest {
             LoonextTheme {
                 CompositionLocalProvider(LocalAppLocale provides locale) {
                     Column {
-                        TaskNoticeHost(server.graph, onOpenTask = { opened += it })
+                        TaskNoticeHost(server.graph, "co_1", onOpenTask = { opened += it })
                         if (open) NewTaskSheet(server.graph, "co_1", start, onDismiss = { open = false }, onOpenTask = { opened += it })
                     }
                 }

@@ -55,7 +55,7 @@ import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceNow
-import com.loonext.android.features.tasks.restoredLine
+import com.loonext.android.features.tasks.askToText
 import com.loonext.android.features.thread.memberNames
 import com.loonext.android.features.thread.NoteYellow
 import com.loonext.android.ui.common.AppSnackbarHost
@@ -248,7 +248,13 @@ fun TrashScreen(
             loadPhoto = { repo.photoUrl(companyId, item.id).url },
             busy = busy == trashKey(item),
             error = error,
-            onRestore = { act(item) { restoredLine(repo.restore(companyId, item), locale) } },
+            onRestore = {
+                act(item) {
+                    val restored = repo.restore(companyId, item)
+                    graph.askToText(companyId, locale, listOf(item.id), restored.offers)
+                    restored.notice(locale, "trash.restored")
+                }
+            },
             onPurge = { open(TrashPanel.Purge, item) },
             onDismiss = { opened = null },
         )
