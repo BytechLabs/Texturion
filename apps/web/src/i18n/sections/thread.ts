@@ -524,10 +524,13 @@ export const threadEn = {
 
   // --- What was said, and the work behind it (D245) -------------------------
   noteForTheCrew: "Note for the crew",
+  noteToYourself: "Note to yourself",
   notePlaceholder: "Note",
   noteHeading: "Note, only your crew sees it",
+  noteHeadingAlone: "Note, the customer doesn't see it",
   backToTexting: "Back to texting",
   noteFrom: "Note from {name}",
+  noteOwn: "Note",
   /** The customer's own hour, in a message's details, when it isn't ours. */
   sentTheirTime: "{time} their time",
   openTask: "Open task",
@@ -1334,10 +1337,13 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- What was said, and the work behind it (D245) -------------------------
   noteForTheCrew: "Note pour l'équipe",
+  noteToYourself: "Note pour vous",
   notePlaceholder: "Note",
   noteHeading: "Note, visible par votre équipe seulement",
+  noteHeadingAlone: "Note, le client ne la voit pas",
   backToTexting: "Revenir au texto",
   noteFrom: "Note de {name}",
+  noteOwn: "Note",
   sentTheirTime: "{time} chez le client",
   openTask: "Ouvrir la tâche",
   leadPaid: "{amount} payés",

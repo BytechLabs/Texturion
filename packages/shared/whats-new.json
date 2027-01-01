@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "worksAlone",
+      "date": "2027-01-01",
+      "href": "/tasks",
+      "en": {
+        "title": "Simpler when you work alone",
+        "body": "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team."
+      },
+      "fr": {
+        "title": "Plus simple quand il n’y a que vous",
+        "body": "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe."
+      }
+    },
+    {
       "id": "shortTaskNames",
       "date": "2027-01-01",
       "href": "/tasks",

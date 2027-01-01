@@ -1298,6 +1298,7 @@ private struct ThreadBody: View {
             // #101: the first question about a text of ours is who already answered,
             // asked once for each run.
             namesSender: opensRun && message.direction == MessageDirection.outbound && !isMine,
+            ownNote: !controller.members.hasTeammates && message.sent_by_user_id == me.user_id,
             showsArrival: message.id == look.arrivalId,
             task: taskLink(of: message).flatMap { look.tasks[$0.id] },
             theirZone: look.theirZone,
@@ -1745,6 +1746,7 @@ private struct ThreadBody: View {
             state: composer,
             noteOnly: detail.viewer_level == "note",
             readOnly: viewerReadOnly,
+            hasTeammates: controller.members.hasTeammates,
             banner: banner,
             contactName: detail.contact.name,
             businessName: controller.company?.name,

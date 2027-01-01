@@ -179,6 +179,11 @@ it("names the author of a note, and of a teammate's text", () => {
   bubble({ direction: "note", status: null }, { senderName: "Sam" });
   expect(screen.getAllByText("Note from Sam").length).toBeGreaterThan(0);
   cleanup();
+  // The only person here knows who wrote it (D336).
+  bubble({ direction: "note", status: null }, { senderName: "Sam", ownNote: true });
+  expect(screen.getAllByText("Note").length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Sam/)).toBeNull();
+  cleanup();
   bubble({ direction: "outbound", status: "sent" }, { senderName: "Sam", namesSender: true });
   expect(screen.getByText("Sam")).toBeInstanceOf(Element);
 });

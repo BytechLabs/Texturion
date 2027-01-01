@@ -198,6 +198,7 @@ import kotlinx.coroutines.launch
 import com.loonext.android.features.compose.MergeFields
 import androidx.compose.material3.IconButton
 import com.loonext.android.core.model.PhoneNumberSummary
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.features.shell.onlyLine
 import com.loonext.android.features.shell.phoneLineName
 import com.loonext.android.ui.common.ListPicker
@@ -1458,6 +1459,7 @@ internal class InboxController(
                     hasCatchUp = false,
                 ),
                 assignChoices = assignChoices(),
+                hasTeammates = members.hasTeammates,
                 laterChoices = laterChoices(laterKind(row.last_message?.direction), zone, locale),
             ),
         )
@@ -1879,6 +1881,7 @@ private fun InboxHeader(
             activeId = shown?.id,
             canSaveCurrent = shown == null && controller.activeFilterCount > 0,
             canShare = canShare,
+            hasTeammates = controller.members.hasTeammates,
             onApply = { id -> controller.savedViews.firstOrNull { it.id == id }?.let(controller::applyView) },
             onSaveCurrent = { saveOpen = true },
             onDefault = controller::setDefaultView,
@@ -1898,7 +1901,7 @@ private fun InboxHeader(
         SaveViewSheet(
             controller = controller,
             lineLabel = lineLabel,
-            canShare = canShare,
+            canShare = canShare && controller.members.hasTeammates,
             onDismiss = { saveOpen = false },
         )
     }
@@ -2134,8 +2137,9 @@ private fun ConversationListPane(
     // inside item lambdas, which are not composition.
     val youLabel = t("inbox.assigneeYou")
     val teammateLabel = t("inbox.teammateFallback")
+    val hasTeammates = controller.members.hasTeammates
     fun assigneeName(row: ConversationListItem): String? =
-        row.assigned_user_id?.let { userId ->
+        row.assigned_user_id?.takeIf { hasTeammates }?.let { userId ->
             membersById[userId]?.display_name?.ifBlank { null }
                 ?: if (userId == meUserId) youLabel else teammateLabel
         }
@@ -2657,42 +2661,44 @@ private fun FiltersSheet(
                 )
             }
 
-            Column {
-                SectionHeader(t("inbox.filterGroupAssignee"))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    FilterPill(
-                        text = t("inbox.filterAnyone"),
-                        selected = !controller.assignedToMe && controller.assigneeUserId == null && !controller.unassignedOnly,
-                        onClick = { controller.setAssigneeFilter(null) },
-                    )
-                    FilterPill(
-                        text = t("inbox.forYouSectionUnassigned"),
-                        selected = controller.unassignedOnly,
-                        onClick = { controller.setUnassignedFilter() },
-                    )
-                    controller.members.filter { it.deactivated_at == null }.forEach { member ->
-                        val label = if (member.user_id == meUserId) {
-                            t("inbox.filterMe")
-                        } else {
-                            member.display_name.ifBlank { t("inbox.teammateFallback") }
-                        }
+            if (controller.members.hasTeammates) {
+                Column {
+                    SectionHeader(t("inbox.filterGroupAssignee"))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
                         FilterPill(
-                            text = label,
-                            selected = controller.assigneeUserId == member.user_id ||
-                                (controller.assignedToMe && member.user_id == meUserId),
-                            onClick = { controller.setAssigneeFilter(member) },
-                            leading = {
-                                InitialsAvatar(
-                                    member.display_name.ifBlank { null },
-                                    24.dp,
-                                    glyph = 9.sp,
-                                    memberId = member.user_id,
-                                )
-                            },
+                            text = t("inbox.filterAnyone"),
+                            selected = !controller.assignedToMe && controller.assigneeUserId == null && !controller.unassignedOnly,
+                            onClick = { controller.setAssigneeFilter(null) },
                         )
+                        FilterPill(
+                            text = t("inbox.forYouSectionUnassigned"),
+                            selected = controller.unassignedOnly,
+                            onClick = { controller.setUnassignedFilter() },
+                        )
+                        controller.members.filter { it.deactivated_at == null }.forEach { member ->
+                            val label = if (member.user_id == meUserId) {
+                                t("inbox.filterMe")
+                            } else {
+                                member.display_name.ifBlank { t("inbox.teammateFallback") }
+                            }
+                            FilterPill(
+                                text = label,
+                                selected = controller.assigneeUserId == member.user_id ||
+                                    (controller.assignedToMe && member.user_id == meUserId),
+                                onClick = { controller.setAssigneeFilter(member) },
+                                leading = {
+                                    InitialsAvatar(
+                                        member.display_name.ifBlank { null },
+                                        24.dp,
+                                        glyph = 9.sp,
+                                        memberId = member.user_id,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -3405,7 +3411,7 @@ private fun BoxScope.BulkSelectionBar(
             RecordAction(ConversationActionId.MARK_READ, "inbox.bulkMarkRead", ActionGroup.STATE),
             RecordAction(
                 ConversationActionId.ASSIGN, "recordMenu.assign", ActionGroup.STATE,
-                allowed = viewer.canWrite,
+                allowed = viewer.canWrite && controller.members.hasTeammates,
                 submenu = controller.assignChoices(),
             ),
             tagsAction,

@@ -43,8 +43,10 @@ vi.mock("@/lib/api/conversations", () => ({
   }),
   useUpdateConversation: () => ({ mutate: vi.fn() }),
 }));
+const roster = vi.hoisted(() => ({ hasTeammates: true }));
 vi.mock("@/lib/api/team", () => ({
-  useMembers: () => ({ data: { data: [] } }),
+  useActiveMembers: () => [{ user_id: "u-1", display_name: "Alex Reed" }],
+  useHasTeammates: () => roster.hasTeammates,
 }));
 vi.mock("@/lib/api/search", () => ({
   useSearch: () => ({ data: undefined, isFetching: false }),
@@ -73,6 +75,18 @@ describe("ConversationActions — no dead rows", () => {
     expect(html).toContain('data-value="unassign conversation"');
     expect(html).toContain("Unassign");
     expect(html).toContain('data-value="change status closed"');
+  });
+
+  it("assigns nothing to somebody who works alone", () => {
+    expect(render()).toContain("Assign to Alex Reed");
+    roster.hasTeammates = false;
+    try {
+      const html = render();
+      expect(html).not.toMatch(/assign/i);
+      expect(html).toContain("Mark done");
+    } finally {
+      roster.hasTeammates = true;
+    }
   });
 
   it("prints no accelerator keys — the app binds no single-letter hotkeys, so none may be advertised", () => {

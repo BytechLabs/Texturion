@@ -405,8 +405,7 @@ export const appShellEn = {
   templatesEmpty: "No saved replies yet. Save one you type all the time.",
   templateNew: "New saved reply",
   templateDeleteTitle: "Delete \"{name}\"?",
-  templateDeleteBody:
-    "It disappears for the whole team. This can't be undone.",
+  templateDeleteBody: "This can't be undone.",
   templateKeepIt: "Keep it",
   templateDeleting: "Deleting…",
   templateDeleted: "Saved reply deleted.",
@@ -877,9 +876,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
     "tout le temps.",
   templateNew: "Nouvelle réponse enregistrée",
   templateDeleteTitle: "Supprimer « {name} » ?",
-  templateDeleteBody:
-    "Elle disparaît pour toute l'équipe. " +
-    "Cette action est irréversible.",
+  templateDeleteBody: "Cette action est irréversible.",
   templateKeepIt: "La garder",
   templateDeleting: "Suppression…",
   templateDeleted: "Réponse enregistrée supprimée.",

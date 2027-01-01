@@ -44,6 +44,7 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.ReferralMoment
 import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.showUndo
@@ -68,6 +69,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.loonext.android.core.model.Member
 
 /**
  * The first tab, which everybody lands on (D262). This half reads and writes;
@@ -474,12 +476,17 @@ fun ForYouTab(
         }
     }
 
+    // Already kept for the lists that show who has what.
+    val members by remember(companyId) {
+        graph.storeCache.flowOf<List<Member>>(CacheKeys.inboxMembers(companyId))
+    }.collectAsStateWithLifecycle()
     val arrangement = PageArrangement(
         stored = layout,
         hidden = hidden,
         locale = locale,
         saveLayout = ::saveLayout,
         saveHidden = ::saveHidden,
+        hasTeammates = members.orEmpty().hasTeammates,
     )
     val loaded = state as? LoadState.Ready
     val header: @Composable () -> Unit = {

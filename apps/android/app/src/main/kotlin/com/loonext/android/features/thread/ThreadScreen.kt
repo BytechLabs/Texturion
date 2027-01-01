@@ -109,6 +109,7 @@ import com.loonext.android.core.model.canDeleteFile
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.customerStillHasCopy
 import com.loonext.android.core.model.shouldOfferThreadSummaryFor
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.features.attachments.openOriginal
 import com.loonext.android.features.compose.bannerKind
@@ -1051,6 +1052,7 @@ private fun ThreadLoaded(
                                                 // who already answered, asked once for each run.
                                                 namesSender = item.opensRun && message.direction == MessageDirection.OUTBOUND &&
                                                     (message.automated || message.sent_by_user_id != me.user_id),
+                                                ownNote = !controller.members.hasTeammates && message.sent_by_user_id == me.user_id,
                                                 showsArrival = message.id == arrivalOf,
                                                 task = workTasks[taskOf(message)?.id],
                                                 pressed = actionsFor?.id == message.id,
@@ -1371,6 +1373,7 @@ private fun ThreadLoaded(
                     references = references,
                     noteOnly = detail.viewer_level == "note",
                     readOnly = viewerReadOnly,
+                    hasTeammates = controller.members.hasTeammates,
                     onNewQuote = money.newQuote,
                     onAskForPayment = money.askForPayment,
                     onTyping = {
