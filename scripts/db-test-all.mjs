@@ -292,6 +292,7 @@ const SUITES = [
   "links_stay_in_their_workspace",
   "quote_reminders",
   "deleted_tasks_come_back",
+  "a_batch_keeps_to_its_size",
 ];
 
 const args = process.argv.slice(2);
