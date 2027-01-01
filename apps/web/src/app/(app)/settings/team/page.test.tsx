@@ -200,7 +200,7 @@ describe("the people on the team", () => {
     press(/Sam/);
     chooseOption(screen.getByLabelText("Role"), "read_only");
 
-    expect(screen.getByRole("button", { name: "Make me a view only" })).toBeInstanceOf(Element);
+    expect(screen.getByRole("button", { name: "Change role" })).toBeInstanceOf(Element);
     expect(updateRole).not.toHaveBeenCalled();
   });
 });

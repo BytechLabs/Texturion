@@ -110,6 +110,7 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.customerStillHasCopy
 import com.loonext.android.core.model.shouldOfferThreadSummaryFor
 import com.loonext.android.core.model.hasTeammates
+import com.loonext.android.core.model.workers
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.features.attachments.openOriginal
 import com.loonext.android.features.compose.bannerKind
@@ -1799,7 +1800,7 @@ internal fun AssigneePickerSheet(
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            members.filter { it.deactivated_at == null }.forEach { member ->
+            members.workers(listOf(selectedUserId)).forEach { member ->
                 Row(
                     Modifier
                         .fillMaxWidth()

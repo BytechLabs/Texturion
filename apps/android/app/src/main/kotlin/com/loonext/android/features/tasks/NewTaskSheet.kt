@@ -48,6 +48,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.addressProvenanceLabel
+import com.loonext.android.core.model.workers
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.compose.AiOutcome
@@ -84,7 +85,7 @@ fun NewTaskSheet(
 
     val people = rememberCacheFirst(graph.storeCache, CacheKeys.inboxMembers(companyId)) {
         mutations.members(companyId).data
-    }.valueOrNull()?.filter { it.deactivated_at == null }
+    }.valueOrNull()?.workers()
     val tags = rememberCacheFirst(graph.storeCache, CacheKeys.inboxTags(companyId)) {
         mutations.tags(companyId).data
     }.valueOrNull().orEmpty()

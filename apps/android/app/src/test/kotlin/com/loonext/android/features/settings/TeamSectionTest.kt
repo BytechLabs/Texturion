@@ -183,7 +183,7 @@ class TeamSectionTest {
         press("Dana (you)")
         assertTrue(!isShown("Remove from team"))
         pickRole(from = "Admin", to = "View only")
-        waitFor("Make me view only")
+        waitFor("Change role")
         assertTrue(server.sent.isEmpty())
     }
 

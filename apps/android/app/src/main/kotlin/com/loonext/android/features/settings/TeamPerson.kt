@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,7 +15,10 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Member
+import com.loonext.android.core.model.MemberHoldings
+import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.roles.SelfDowngrade
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.InitialsAvatar
@@ -30,8 +34,8 @@ private sealed interface PersonWindow {
 
     data object Removing : PersonWindow
 
-    /** #538: a lesser role somebody asked to give themselves, which they can't take back. */
-    data class GivingUp(val role: String) : PersonWindow
+    /** A role that asks something first: their own way back (#538), or who takes over their work (D348). */
+    data class NewRole(val role: String) : PersonWindow
 }
 
 /** One person on the team. Pressing them opens their role, their numbers and removing them. */
@@ -41,6 +45,11 @@ internal fun MemberRow(scope: SettingsScope, member: Member, teammates: List<Mem
     val name = member.display_name.ifBlank { t("settingsMore.teammate") }
     var window by remember { mutableStateOf<PersonWindow?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var holdings by remember { mutableStateOf<MemberHoldings?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    // Whoever changes the role, as when removing somebody. Nobody takes over from themselves.
+    var takesOver by remember { mutableStateOf(scope.me.user_id.takeIf { !isSelf }) }
     val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
@@ -57,20 +66,38 @@ internal fun MemberRow(scope: SettingsScope, member: Member, teammates: List<Mem
     fun say(key: String, vararg vars: Pair<String, String>) =
         scope.showMessage(AppStrings.translate(locale, key, mapOf(*vars)))
 
-    fun changeRole(role: String, acknowledged: Boolean = false) {
+    fun stopsAnswering(role: String) =
+        MemberRole.has(member.role, Capability.CONVERSATIONS_SEND) && !MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+    fun givesUp(role: String) = isSelf && SelfDowngrade.isDowngrade(member.role, role)
+
+    fun changeRole(role: String) {
         busy = true
+        error = null
         saves.launch {
             try {
-                scope.repo.setMemberRole(scope.companyId, member.id, role, confirmLosingAccess = acknowledged)
+                scope.repo.setMemberRole(
+                    scope.companyId, member.id, role,
+                    confirmLosingAccess = givesUp(role),
+                    handOver = if (stopsAnswering(role)) HandOver(takesOver) else null,
+                )
                 haptics.confirm()
+                if (window is PersonWindow.NewRole) window = null
                 say("settingsMore.roleChanged", "name" to name, "role" to roleLabelIn(locale, role).lowercase())
                 onChanged()
             } catch (cause: Exception) {
-                scope.showMessage(cause.userMessage(locale))
+                val message = cause.userMessage(locale)
+                if (window is PersonWindow.NewRole) error = message else scope.showMessage(message)
             } finally {
                 busy = false
             }
         }
+    }
+
+    val isOpen = window != null
+    LaunchedEffect(member.id, isOpen) {
+        if (!isOpen) return@LaunchedEffect
+        holdings = scope.holdingsOf(member)
+        loading = false
     }
 
     when (val open = window) {
@@ -78,8 +105,9 @@ internal fun MemberRow(scope: SettingsScope, member: Member, teammates: List<Mem
 
         PersonWindow.Person -> SettingSheet(title = name, onDismiss = { window = null }) {
             RoleField(member.role, enabled = !busy) { role ->
-                if (isSelf && SelfDowngrade.isDowngrade(member.role, role)) {
-                    window = PersonWindow.GivingUp(role)
+                if (givesUp(role) || stopsAnswering(role) && (loading || holdings.any)) {
+                    error = null
+                    window = PersonWindow.NewRole(role)
                 } else {
                     changeRole(role)
                 }
@@ -106,17 +134,28 @@ internal fun MemberRow(scope: SettingsScope, member: Member, teammates: List<Mem
             },
         )
 
-        is PersonWindow.GivingUp -> ConfirmDialog(
-            title = t("settingsMore.giveUpAccessTitle"),
-            // From the shared rule, so the phone, the laptop and the server agree about what a role costs.
-            body = SelfDowngrade.warning(member.role, open.role) ?: "",
-            confirmLabel = t("settingsMore.makeMeRole", "role" to roleLabel(open.role).lowercase()),
-            dismissLabel = t("settingsMore.keepMyAccess"),
-            onDismiss = { window = PersonWindow.Person },
-            onConfirm = {
-                window = null
-                changeRole(open.role, acknowledged = true)
-            },
-        )
+        is PersonWindow.NewRole -> {
+            val own = givesUp(open.role)
+            val asksWho = stopsAnswering(open.role)
+            val role = roleLabel(open.role)
+            ConfirmDialog(
+                title = if (own) t("settingsMore.giveUpAccessTitle")
+                else t("settingsMore.changeRoleTitle", "name" to name, "role" to role),
+                // From the shared rule, so the phone, the laptop and the server agree about what a role costs.
+                body = if (own) SelfDowngrade.warning(member.role, open.role) else null,
+                confirmLabel = t("settingsMore.changeRole"),
+                dismissLabel = if (own) t("settingsMore.keepMyAccess") else t("common.cancel"),
+                pending = busy,
+                confirmEnabled = !(asksWho && loading),
+                error = error,
+                onDismiss = { window = PersonWindow.Person },
+                onConfirm = { changeRole(open.role) },
+                extraContent = {
+                    if (asksWho) {
+                        TakesOver(holdings, teammates, scope.me.user_id, takesOver, enabled = !busy) { takesOver = it }
+                    }
+                },
+            )
+        }
     }
 }

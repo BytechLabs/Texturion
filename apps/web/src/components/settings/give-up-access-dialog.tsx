@@ -2,8 +2,8 @@
 
 import { isDowngrade, selfDowngradeWarning } from '@loonext/shared';
 import type { AssignableRole, MemberRole } from "@loonext/shared";
+import type { ReactNode } from "react";
 
-import { roleLabels } from '@/components/settings/role-select';
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useT } from "@/i18n/provider";
 
@@ -32,15 +32,20 @@ export function GiveUpAccessDialog({
   from,
   to,
   pending,
+  confirmDisabled,
   onCancel,
   onConfirm,
+  children,
 }: {
   from: MemberRole;
   /** The role being asked for, or null when nothing is being given up. */
   to: AssignableRole | null;
   pending: boolean;
+  confirmDisabled?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Who takes over their open work, when the new role can't. */
+  children?: ReactNode;
 }) {
   const t = useT();
   // The warning comes from the shared rule, so the three clients and the server
@@ -54,13 +59,13 @@ export function GiveUpAccessDialog({
       title={t("settings.giveUpAccessTitle")}
       description={warning}
       cancelLabel={t("settings.giveUpAccessKeep")}
-      confirmLabel={t("settings.giveUpAccessMakeMe", {
-        // Lowercased inside the sentence, as Android does.
-        role: to ? roleLabels(t)[to].toLowerCase() : "",
-      })}
+      confirmLabel={t("appShell.teamChangeRole")}
       pendingLabel={t("settings.giveUpAccessChanging")}
       pending={pending}
+      confirmDisabled={confirmDisabled}
       onConfirm={onConfirm}
-    />
+    >
+      {children}
+    </ConfirmDialog>
   );
 }

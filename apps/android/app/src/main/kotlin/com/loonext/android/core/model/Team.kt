@@ -20,6 +20,11 @@ data class Member(
 val List<Member>.hasTeammates: Boolean
     get() = isEmpty() || count { it.deactivated_at == null } > 1
 
+/** Who can be given work: a viewer and a bookkeeper can't do any. Somebody who has it already stays, to be taken off. */
+fun List<Member>.workers(onIt: Collection<String?> = emptyList()): List<Member> = filter {
+    it.deactivated_at == null && (MemberRole.has(it.role, Capability.CONVERSATIONS_NOTE) || it.user_id in onIt)
+}
+
 /** The open work somebody holds: what needs a new person when they leave. */
 @Serializable
 data class MemberHoldings(

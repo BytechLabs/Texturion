@@ -1917,7 +1917,7 @@ struct AssigneePickerSheet: View {
                         }
                     }
                 }
-                ForEach(members.filter { $0.deactivated_at == nil }, id: \.user_id) { member in
+                ForEach(members.workers(onIt: [selectedUserId].compactMap { $0 }), id: \.user_id) { member in
                     Button {
                         onPick(member.user_id)
                     } label: {

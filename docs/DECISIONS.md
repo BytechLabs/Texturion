@@ -12642,3 +12642,14 @@ A job runs over at eleven. The painter then has four more visits, each booked by
 - **A visit whose customer can't be texted says so**, so that somebody calls them. The question after it then doesn't name them again.
 - **Undo puts every visit back**, and a text nobody has sent yet goes with it.
 - It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.
+
+## D348 - a role that can't answer customers hands the work on (amends D184 and #538)
+
+Taking somebody off the team asked who takes over. Making them "View only" or "Bookkeeper" didn't, and left every conversation, task and visit with somebody who can no longer do them. The apps also offered these people when giving work away.
+
+- **The new role asks the same question**: "Who takes over 2 conversations and 1 task?", with whoever makes the change chosen first, or nobody yet. Without open work the role changes at once, as before.
+- **The role and the work change together**, or neither does. Whoever takes over is told once.
+- **An admin who gives up their own role is asked both things in one window.** Nobody is chosen first there. Its button says "Change role", like the other one.
+- **Work goes only to somebody who can do it.** A viewer and a bookkeeper are no longer offered for a conversation or a task, and have no row in the Planner unless a visit there is still theirs. Somebody who has the work already stays in the list, to be taken off.
+- **Finished work keeps who did it.** When it opens again it is free to take if that person can't answer any more.
+- An app from before this changes only the role. D347 covers the work it leaves: the whole crew hears those customers.

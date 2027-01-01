@@ -45,7 +45,7 @@ vi.mock("@/lib/api/ai-settings", () => ({
 vi.mock("@/lib/api/task-enrichment", () => ({ enrichTaskFromVoicemail: vi.fn() }));
 vi.mock("./reference-picker", () => ({ ReferencePicker: () => null }));
 vi.mock("@/lib/api/team", () => ({
-  useActiveMembers: () => members,
+  useWorkers: () => members,
   useHasTeammates: () => members.length > 1,
   useMembers: () => ({ data: { data: members } }),
 }));

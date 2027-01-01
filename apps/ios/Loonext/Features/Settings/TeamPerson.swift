@@ -48,8 +48,8 @@ struct PersonSheet: View {
     private enum Page {
         case person
         case removing
-        /// #538: a lesser role somebody asked to give themselves, which they can't take back.
-        case givingUp(String)
+        /// A role that asks something first.
+        case newRole(RoleChange)
     }
 
     let scope: SettingsScope
@@ -61,9 +61,25 @@ struct PersonSheet: View {
     @State private var page = Page.person
     @State private var busy = false
     @State private var failure: String?
+    @State private var holdings: MemberHoldings?
+    @State private var loading = true
+    /// Whoever changes the role, as when removing somebody. Nobody takes over from themselves.
+    @State private var takesOver: String?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
+
+    init(
+        scope: SettingsScope, member: Member, name: String, teammates: [Member],
+        onChanged: @escaping @MainActor () -> Void
+    ) {
+        self.scope = scope
+        self.member = member
+        self.name = name
+        self.teammates = teammates
+        self.onChanged = onChanged
+        _takesOver = State(initialValue: member.user_id == scope.me.user_id ? nil : scope.me.user_id)
+    }
 
     private var isSelf: Bool { member.user_id == scope.me.user_id }
 
@@ -88,17 +104,11 @@ struct PersonSheet: View {
                     onChanged()
                 }
             )
-        case .givingUp(let role):
-            ConfirmSheet(
-                title: t("settingsMore.giveUpAccessTitle"),
-                // From the shared rule, so the phone, the laptop and the server agree about what a role costs.
-                message: SelfDowngrade.warning(from: member.role, to: role, locale: appLocale) ?? "",
-                confirmLabel: t("settingsMore.makeMeRole", ["role": roleLabel(role, appLocale).lowercased()]),
-                destructive: true,
-                pending: busy,
-                error: failure,
-                dismissLabel: t("settingsMore.keepMyAccess"),
-                onConfirm: { change(to: role, acknowledged: true) },
+        case .newRole(let change):
+            RoleChangeSheet(
+                change: change, holdings: holdings, loading: loading, teammates: teammates,
+                meUserId: scope.me.user_id, pending: busy, error: failure, takesOver: $takesOver,
+                onConfirm: { save(change) },
                 onDismiss: {
                     failure = nil
                     page = .person
@@ -110,10 +120,12 @@ struct PersonSheet: View {
     private var person: some View {
         SettingSheet(title: name) {
             RoleField(role: member.role, enabled: !busy) { role in
-                if isSelf, SelfDowngrade.isDowngrade(from: member.role, to: role) {
-                    page = .givingUp(role)
+                let change = RoleChange(member: member, name: name, isSelf: isSelf, role: role)
+                if change.givesUp || (change.stopsAnswering && (loading || holdings?.any == true)) {
+                    failure = nil
+                    page = .newRole(change)
                 } else {
-                    change(to: role)
+                    save(change)
                 }
             }
             InlineError(failure)
@@ -125,9 +137,15 @@ struct PersonSheet: View {
                     .padding(.top, 20)
             }
         }
+        .task {
+            // Not knowing what they hold stops nothing: the work still goes to `takesOver`.
+            holdings = try? await scope.repo.memberHoldings(scope.companyId, memberId: member.id)
+            loading = false
+        }
     }
 
-    private func change(to role: String, acknowledged: Bool = false) {
+    private func save(_ change: RoleChange) {
+        let role = change.role
         guard role != member.role else { return }
         Haptics.tap()
         busy = true
@@ -135,11 +153,12 @@ struct PersonSheet: View {
         Task {
             do {
                 _ = try await scope.repo.setMemberRole(
-                    scope.companyId, memberId: member.id, role: role, confirmLosingAccess: acknowledged
+                    scope.companyId, memberId: member.id, role: role, confirmLosingAccess: change.givesUp,
+                    handOver: change.stopsAnswering ? HandOver(to: takesOver) : nil
                 )
                 let said = ["name": name, "role": roleLabel(role, appLocale).lowercased()]
                 scope.showMessage(t("settingsMore.roleChanged", said))
-                if acknowledged { dismiss() }
+                if case .newRole = page { dismiss() }
                 onChanged()
             } catch {
                 failure = error.userMessage
