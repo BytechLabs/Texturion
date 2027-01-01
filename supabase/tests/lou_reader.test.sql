@@ -18,7 +18,11 @@
 --   LR-10 a number hidden from the person asking is hidden from Lou, with
 --         its conversations and what hangs off them
 --   LR-11 a pass that does not say which numbers are hidden reads nothing
---   LR-12 what is in the Trash is not read, and neither is what hangs off it
+--   LR-12 what is in the Trash is not read, and neither is what hangs off it.
+--         lou_private.proposals_leave_with_record() counts on exactly this: it
+--         keeps a proposal written after a record went to the Trash, because
+--         nothing read since then can hold that record's words. Loosen one of
+--         these rules and that count has to change with it.
 --   LR-13 a pass is believed only when one of our keys signed it and its
 --         time is not up: a workspace cannot be named by hand
 --   LR-14 it reads the names of its own workspace's crew and nobody else's
