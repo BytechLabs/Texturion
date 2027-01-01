@@ -49,7 +49,7 @@ shared inbox, and a shared inbox that forgets is not one.
 | Name, email | The crew member's own profile and sign-in | Account | Contact info | Personal info |
 | Phone numbers | The business's number and every customer number it texts | App functionality | Contact info | Personal info → Phone number |
 | Message content | Every text sent and received, and internal notes | App functionality | User content → Other | Messages → Other in-app messages |
-| Photos and files | MMS pictures and files attached to notes and jobs | App functionality | User content → Photos or videos | Photos and videos, Files and docs |
+| Photos and files | MMS pictures, and photos, videos and files attached to notes and jobs | App functionality | User content → Photos or videos | Photos and videos, Files and docs |
 | Voice recordings | Voicemail audio, stored in our bucket | App functionality | User content → Audio data | Audio → Voice or sound recordings |
 | Call history | Who called, when, how it ended, duration | App functionality | Usage data | Personal info |
 | Contacts | Customer records the business keeps: name, phone, address, notes | App functionality | Contacts | Personal info, Contacts |
@@ -87,7 +87,7 @@ Contacts is the one Play requires a written justification for; it is in
 
 | Key | String |
 |---|---|
-| `NSMicrophoneUsageDescription` | "Loonext uses the microphone for phone calls, to write down the wrap-up you speak after one, and to record your voicemail greeting in your own voice." |
+| `NSMicrophoneUsageDescription` | "Loonext uses the microphone for phone calls, to write down the wrap-up you speak after one, to record your voicemail greeting in your own voice, and for the sound of a video you record for a note." |
 | `NSLocationWhenInUseUsageDescription` | "Loonext shows where you are on the job map so you can see which jobs are nearby." |
 | `NSContactsUsageDescription` | "Loonext shows your phone's contacts alongside your crew's, so you can text someone without adding them first. Your contacts stay on your phone." |
 | `NSFaceIDUsageDescription` | "Loonext uses Face ID to keep customer conversations locked when you hand your phone to someone else." |
@@ -158,6 +158,14 @@ Both are the same routine: `apps/api/src/attachments/location.ts`. It never resi
 file, so JPEG, PNG, WebP and HEIC are all handled by one TIFF walk without any
 container rewriting. Known gaps, recorded rather than assumed away: a position
 written only into a vendor-private MakerNote, and any format outside the allow-list.
+
+**A video's goes too (D343).** `apps/api/src/attachments/recording-location.ts` blanks
+everything in an MP4, QuickTime or 3GP that isn't its picture or sound, and keeps the
+file's length: also a dashcam's stretches that no list names. It goes by what the file
+holds, and runs at the same two doors and on what goes out to a customer. Known gaps: a
+file whose boxes can't be read, one that keeps its lists compressed or doesn't say where
+each piece starts (its stretches between picture and sound stay), and a position inside
+the picture itself.
 
 Stated for customers in the privacy policy under "What stays on your phone".
 

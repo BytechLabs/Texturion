@@ -10,7 +10,8 @@ final class NoteFilesTests: XCTestCase {
     {"id":"n1","conversation_id":"conv1","direction":"note","body":"Spec sheet for the new heater.",\
     "created_at":"2026-07-10T12:00:00Z","attachments":[\
     {"id":"f1","content_type":"application/pdf","size_bytes":193000,"file_name":"heater-spec.pdf"},\
-    {"id":"f2","content_type":"audio/mp4","size_bytes":88000,"file_name":"walkthrough.m4a"}]}
+    {"id":"f2","content_type":"audio/mp4","size_bytes":88000,"file_name":"walkthrough.m4a"},\
+    {"id":"f3","content_type":"video/mp4","size_bytes":9100000,"file_name":"video.mp4"}]}
     """
 
     private var thread: [String: String] {
@@ -29,18 +30,18 @@ final class NoteFilesTests: XCTestCase {
     func testADeletedFileLeavesItsNoteAndTheNoteKeepsTheOthers() async throws {
         let controller = try await openThread(thread.merging(["DELETE /v1/attachments/f1": ""]) { $1 })
         await controller.deleteFile("f1")
-        XCTAssertEqual(controller.messages.first?.attachments.map(\.id), ["f2"])
+        XCTAssertEqual(controller.messages.first?.attachments.map(\.id), ["f2", "f3"])
     }
 
     func testAFileThatCouldNotBeDeletedStaysOnItsNote() async throws {
         let controller = try await openThread(thread)
         await controller.deleteFile("f1")
-        XCTAssertEqual(controller.messages.first?.attachments.map(\.id), ["f1", "f2"])
+        XCTAssertEqual(controller.messages.first?.attachments.map(\.id), ["f1", "f2", "f3"])
     }
 
     func testANotesFilesInBothThemes() async throws {
         let message = try JSONDecoder().decode(Message.self, from: Data(note.utf8))
-        try await keepPictures("note files", height: 320) { _ in
+        try await keepPictures("note files", height: 370) { _ in
             VStack(spacing: 0) {
                 MessageBubble(
                     message: message,

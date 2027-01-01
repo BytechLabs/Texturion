@@ -42,6 +42,7 @@ advertising, and none is sold.
 | Personal info → Address | Yes | Yes | App functionality (job addresses) |
 | Messages → Other in-app messages | Yes | Yes | App functionality |
 | Photos and videos → Photos | Yes | Yes | App functionality (picture messages, job photos) |
+| Photos and videos → Videos | Yes | Yes | App functionality (videos in notes, D343) |
 | Audio → Voice or sound recordings | Yes | Yes | App functionality (voicemail) |
 | Files and docs | Yes | Yes | App functionality (attachments; a spreadsheet or vCard the user imports contacts from) |
 | Contacts | Yes | Yes | App functionality |

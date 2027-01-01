@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageOff } from "lucide-react";
+import { ImageOff, Play } from "lucide-react";
 import { useState } from "react";
 
 import { attachmentFileName } from "@/lib/attachments/download";
@@ -150,5 +150,77 @@ export function AttachmentImage({
         />
       )}
     </>
+  );
+}
+
+/**
+ * A video with a still of it, the size of a photo. Without the still it is a plain
+ * square with the same play sign: what the press does is the same.
+ */
+export function AttachmentVideoStill({ attachment, label }: { attachment: AttachmentSummary; label: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const url = useAttachmentUrl(attachment.id);
+  const still = url.data?.variant === "preview" ? url.data.url : undefined;
+  const { loaded, failed, onLoad, onError } = useThumbnailReveal(still);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t("misc.attachmentPlayAria", { name: label })}
+        className="relative block size-44 overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {still && !failed && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={still}
+            alt=""
+            decoding="async"
+            onLoad={onLoad}
+            onError={onError}
+            className={cn("size-full object-cover transition-opacity duration-200 ease-out", loaded ? "opacity-100" : "opacity-0")}
+          />
+        )}
+        <PlaySign className="size-11 p-3" />
+      </button>
+      {open && (
+        <AttachmentViewer
+          id={attachment.id}
+          kind="video"
+          label={label}
+          fileName={attachmentFileName(attachment)}
+          preview={failed ? undefined : still}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The square at the start of a video's row: its still, or only the play sign. */
+export function VideoRowStill({ src }: { src?: string }) {
+  const { failed, onLoad, onError } = useThumbnailReveal(src);
+  return (
+    <span className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+      {src && !failed ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" decoding="async" onLoad={onLoad} onError={onError} className="size-full object-cover" />
+          <PlaySign className="size-5 p-1" />
+        </>
+      ) : (
+        <Play className="size-4" strokeWidth={1.75} aria-hidden />
+      )}
+    </span>
+  );
+}
+
+/** What tells a video's still from a photo. */
+export function PlaySign({ className }: { className?: string }) {
+  return (
+    <span className="absolute inset-0 grid place-items-center">
+      <Play className={cn("rounded-full bg-background/90 text-foreground", className)} strokeWidth={1.75} aria-hidden />
+    </span>
   );
 }

@@ -302,7 +302,7 @@ private struct ThreadBody: View {
         for url in share.files.prefix(max(0, room)) {
             if Task.isCancelled { return }
             if forNote {
-                switch await Task.detached(operation: { stageNoteFile(pickedURL: url, locale: locale) }).value {
+                switch await stageNotePickedFile(url, locale: locale) {
                 case .ready(let file): files.append(file)
                 case .rejected(let reason): notice = reason
                 }
@@ -1014,7 +1014,11 @@ private struct ThreadBody: View {
             .noteFilePicker(
                 $noteFileSource,
                 room: maxNoteFiles - filesOnNote(addingFilesTo),
-                onPicked: addPickedFiles,
+                // The note the files were picked for: a video can take a while, and another note may be open by then.
+                onPicked: { [noteId = addingFilesTo] files in addPickedFiles(files, to: noteId) },
+                onPreparingVideo: {
+                    if $0 != nil { controller.notifyExternally(AppStrings.translate(appLocale, "thread.videoPreparing")) }
+                },
                 onProblem: { controller.notifyExternally($0) }
             )
             .newTaskSheet($newTask, graph: graph, companyId: companyId) { made in
@@ -1326,9 +1330,9 @@ private struct ThreadBody: View {
         controller.messages.first { $0.id == noteId }?.attachments.count ?? 0
     }
 
-    private func addPickedFiles(_ files: [StagedFile]) {
-        guard let addingFilesTo else { return }
-        controller.addFiles(files, toNote: addingFilesTo)
+    private func addPickedFiles(_ files: [StagedFile], to noteId: String?) {
+        guard let noteId else { return }
+        controller.addFiles(files, toNote: noteId)
     }
 
     private func addFiles(to note: Message, from source: NoteFileSource) {

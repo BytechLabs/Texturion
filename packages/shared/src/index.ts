@@ -158,8 +158,10 @@ export {
 
 export {
   ALLOWED_IMAGE_TYPES,
+  ALLOWED_VIDEO_TYPES,
   attachmentAcceptList,
   isAllowedImageType,
+  isAllowedVideoType,
 } from "./attachment-types";
 
 export {
@@ -1269,7 +1271,6 @@ export {
 // of the same column.
 export {
   WORK_PHASES,
-  WORK_PHASE_HINT,
   WORK_PHASE_LABELS,
   WORK_PHASE_UNSET_LABEL,
   groupJobPhotos,

@@ -289,6 +289,8 @@ enum ContactsTasksStrings {
             "contactsTasks.files": "Photos and files",
             "contactsTasks.addedPhoto": "Added a photo",
             "contactsTasks.addedPhotos": "Added {count} photos",
+            "contactsTasks.addedVideo": "Added a video",
+            "contactsTasks.addedVideos": "Added {count} videos",
             "contactsTasks.addedFile": "Added a file",
             "contactsTasks.addedFiles": "Added {count} files",
             "contactsTasks.activity": "Activity",
@@ -310,7 +312,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentEdit": "Edit",
             "contactsTasks.commentDelete": "Delete",
             "contactsTasks.commentSave": "Save",
-            "contactsTasks.removeNamed": "Remove {name}",
             "contactsTasks.noteFileTooBig": "Files must be 25 MB or less.",
 
             // The visit a strip of photos arrived on (#294)
@@ -1114,6 +1115,8 @@ enum ContactsTasksStrings {
             "contactsTasks.files": "Photos et fichiers",
             "contactsTasks.addedPhoto": "A ajouté une photo",
             "contactsTasks.addedPhotos": "A ajouté {count} photos",
+            "contactsTasks.addedVideo": "A ajouté une vidéo",
+            "contactsTasks.addedVideos": "A ajouté {count} vidéos",
             "contactsTasks.addedFile": "A ajouté un fichier",
             "contactsTasks.addedFiles": "A ajouté {count} fichiers",
             "contactsTasks.activity": "Activité",
@@ -1135,7 +1138,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentEdit": "Modifier",
             "contactsTasks.commentDelete": "Supprimer",
             "contactsTasks.commentSave": "Enregistrer",
-            "contactsTasks.removeNamed": "Retirer {name}",
             "contactsTasks.noteFileTooBig": "Les fichiers doivent faire 25 Mo ou moins.",
 
             // La visite dont provient une bande de photos (#294)

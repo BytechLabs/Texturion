@@ -34,7 +34,7 @@ import type { CrewNotifyVerdict } from "../notifications/pending-inbound";
 import { captureEvent, errorLogText, reportHandledFailure } from "../observability/capture";
 import { phoneCountry } from "./delivery-by-country";
 import { classifyInbound } from "./spam-flag";
-import { stripImageLocation } from "../attachments/location";
+import { stripLocation } from "../attachments/location";
 import { qualifyReferral } from "../referrals/referrals";
 import { scanAttachment } from "../attachments/scan";
 import { bytesMatchDeclaredType } from "../routes/core/attachments";
@@ -1130,7 +1130,7 @@ async function storeInboundMediaItem(
     return;
   }
 
-  stripImageLocation(file, contentType);
+  stripLocation(file, contentType);
 
   const path = mediaStoragePath(args.companyId, args.messageId, index);
   const upload = await db.storage.from(MMS_BUCKET).upload(path, bytes, {

@@ -18,14 +18,16 @@ import {
   useAttachmentUrl,
   useReportAttachment,
 } from "@/lib/api/attachments";
-import { ApiError } from "@/lib/api/error";
+import { heldReason } from "@/lib/attachments/held";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
-import { useThumbnailReveal } from "@/components/thread/attachment-image";
+import { useThumbnailReveal, VideoRowStill } from "@/components/thread/attachment-image";
+import { AttachmentViewer } from "@/components/thread/attachment-viewer";
+import { attachmentFileName } from "@/lib/attachments/download";
 
-import { attachmentLabel, isImageAttachment } from './derived-attachments';
+import { attachmentLabel, isImageAttachment, isVideoAttachment } from './derived-attachments';
 import type { AttachmentLike } from './derived-attachments';
 
 // Re-exported for existing importers; the pure logic lives in
@@ -35,7 +37,7 @@ export type { AttachmentLike } from "./derived-attachments";
 
 /**
  * One attachment row (D19 / D28 / APP-FEATURES-V2 §2.5). Images render a
- * small blur-up preview that opens a signed-URL lightbox; every other type
+ * small blur-up preview that opens a signed-URL lightbox, a video plays; every other type
  * (PDF, doc, csv, zip…) is a calm file chip whose name links to a freshly
  * signed download URL. The signed URL is minted on demand from
  * `GET /v1/attachments/:id/url` (one route, three sources — generic AND MMS
@@ -60,11 +62,10 @@ export function AttachmentItem({
   const t = useT();
   const [reporting, setReporting] = useState(false);
   const label = attachmentLabel(attachment);
-  const row = isImageAttachment(attachment) ? (
-    <ImageAttachmentRow attachment={attachment} meta={meta} />
-  ) : (
-    <FileAttachmentRow attachment={attachment} meta={meta} />
-  );
+  const Row = isImageAttachment(attachment)
+    ? ImageAttachmentRow
+    : (isVideoAttachment(attachment) ? VideoAttachmentRow : FileAttachmentRow);
+  const row = <Row attachment={attachment} meta={meta} />;
 
   // #317: reporting is on every attachment, not only the deletable ones. It matters
   // most for the files nobody here chose, like a customer's texted-in photo.
@@ -85,19 +86,6 @@ export function AttachmentItem({
       <ReportFileDialog file={reporting ? attachment : null} onClose={() => setReporting(false)} />
     </>
   );
-}
-
-/**
- * #317: is this failure "the file is held" rather than "the mint failed"?
- *
- * `forbidden` is unambiguous on this route. A file hidden by number access
- * (#106) returns not_found on purpose — hiding its existence — so the only way
- * to get a 403 from the URL mint is a reported file.
- */
-export function heldReason(error: unknown): string | null {
-  return error instanceof ApiError && error.code === "forbidden"
-    ? error.message
-    : null;
 }
 
 /**
@@ -246,6 +234,44 @@ function ImageAttachmentRow({
           )}
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+/** Only its still is fetched before somebody plays it: a video is the heaviest file a note has. */
+function VideoAttachmentRow({ attachment, meta }: { attachment: AttachmentLike; meta?: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const label = attachment.has_preview ? t("thread.mediaVideo") : attachmentLabel(attachment);
+  const url = useAttachmentUrl(attachment.id, attachment.has_preview === true);
+  const preview = url.data?.variant === "preview" ? url.data.url : undefined;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t("misc.attachmentPlayAria", { name: label })}
+        className="flex w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover md:pr-10"
+      >
+        <VideoRowStill src={preview} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm text-foreground">{label}</span>
+          <span className="block text-[11px] tabular-nums text-muted-foreground">
+            {meta && `${meta}, `}
+            <Timestamp at={attachment.created_at} style="short" />
+          </span>
+        </span>
+      </button>
+      {open && (
+        <AttachmentViewer
+          id={attachment.id}
+          kind="video"
+          label={label}
+          fileName={attachmentFileName(attachment)}
+          preview={preview}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

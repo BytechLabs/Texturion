@@ -1,6 +1,8 @@
 import { isMmsMediaType, MMS_MAX_MEDIA_BYTES, MMS_MAX_MEDIA_ITEMS } from "@loonext/shared";
 import type { MmsMediaType, WorkPhase } from "@loonext/shared";
 
+import { dropAllNoteUploads } from "@/lib/attachments/note-uploads";
+
 /**
  * Client-side composer drafts, one per conversation (SPEC: the server keeps NO
  * drafts, so cross-open persistence is purely ours). Keyed per conversation
@@ -46,6 +48,7 @@ export function openComposerDraftsFor(userId: string): void {
   owner = userId;
   unstored.clear();
   noteFiles.clear();
+  dropAllNoteUploads();
   removeStored((key) => !STORED_PREFIXES.some((prefix) => key.startsWith(`${prefix}${userId}:`)));
 }
 
@@ -54,6 +57,7 @@ export function closeComposerDrafts(): void {
   owner = null;
   unstored.clear();
   noteFiles.clear();
+  dropAllNoteUploads();
   removeStored(() => true);
 }
 

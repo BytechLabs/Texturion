@@ -11,15 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -31,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
@@ -49,9 +45,14 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.features.compose.AttachmentMenu
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.compose.ComposerState
+import com.loonext.android.features.compose.FileChipsRow
 import com.loonext.android.features.compose.MAX_NOTE_FILES
 import com.loonext.android.features.compose.MAX_NOTE_FILE_BYTES
+import com.loonext.android.features.compose.isVideo
 import com.loonext.android.features.compose.outboxFile
+import com.loonext.android.features.compose.StagedFile
+import com.loonext.android.features.compose.PreparingVideoLine
+import com.loonext.android.features.compose.prepareNoteFiles
 import com.loonext.android.features.compose.rememberAttachmentPicker
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.QueuedSend
@@ -62,6 +63,7 @@ import com.loonext.android.ui.common.rememberHaptics
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private data class TaskNoteFile(val uri: Uri, val name: String, val size: Long, val mime: String) {
@@ -93,6 +95,9 @@ internal fun TaskNoteComposer(
     val body = bodyField.text
     var staged by remember(taskId) { mutableStateOf(listOf<TaskNoteFile>()) }
     var error by remember(taskId) { mutableStateOf<String?>(null) }
+    var preparingVideo by remember(taskId) { mutableStateOf(false) }
+    var videoWork by remember(taskId) { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(draft) { draft.loadDraftOnce() }
     LaunchedEffect(savedText) {
@@ -141,16 +146,27 @@ internal fun TaskNoteComposer(
     val attachmentPicker = rememberAttachmentPicker(
         mimeTypes = arrayOf("*/*"),
         onCameraError = { error = photoReadFailed },
+        forNote = true,
         onPick = stageFiles@{ uris ->
             if (uris.isEmpty()) return@stageFiles
             val room = MAX_NOTE_FILES - staged.size
-            val (fits, tooBig) = uris.take(room).map { describeFile(context, it) }.partition { it.size <= MAX_NOTE_FILE_BYTES }
-            error = when {
-                uris.size > room -> AppStrings.translate(locale, "thread.attachLimitNote")
-                tooBig.isNotEmpty() -> AppStrings.translate(locale, "contactsTasks.noteFileTooBig")
-                else -> null
+            error = if (uris.size > room) AppStrings.translate(locale, "thread.attachLimitNote") else null
+            val (videos, others) = uris.take(room).partition { isVideo(context, it) }
+            fun add(files: List<TaskNoteFile>, problems: List<String> = emptyList()) {
+                val (fits, tooBig) = files.partition { it.size <= MAX_NOTE_FILE_BYTES }
+                staged = (staged + fits).distinctBy(TaskNoteFile::uri)
+                error = problems.firstOrNull()
+                    ?: AppStrings.translate(locale, "contactsTasks.noteFileTooBig").takeIf { tooBig.isNotEmpty() }
+                    ?: error
             }
-            staged = (staged + fits).distinctBy(TaskNoteFile::uri)
+            // What can be attached at once doesn't wait for the videos, and stays when they are stopped.
+            scope.launch { add(others.map { describeFile(context, it) }) }
+            if (videos.isNotEmpty()) {
+                videoWork = scope.launch {
+                    val (ready, problems) = prepareNoteFiles(context, videos, locale, { preparingVideo = it })
+                    add(ready.map { describeFile(context, it) }, problems)
+                }
+            }
         },
     )
 
@@ -160,35 +176,17 @@ internal fun TaskNoteComposer(
             .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
     ) {
         if (staged.isNotEmpty()) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(bottom = 4.dp),
-            ) {
-                items(staged.size, key = { staged[it].uri.toString() }) { index ->
-                    val file = staged[index]
-                    AssistChip(
-                        enabled = !keeping,
-                        onClick = {
-                            haptics.tap()
-                            staged = staged - file
-                        },
-                        label = {
-                            Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = t(
-                                    "contactsTasks.removeNamed",
-                                    "name" to file.name,
-                                ),
-                                modifier = Modifier.size(IconSize.Small),
-                            )
-                        },
-                    )
-                }
-            }
+            FileChipsRow(
+                files = staged.map { StagedFile(it.uri.toString(), it.uri, it.name, it.mime, it.size) },
+                onRemove = { id ->
+                    haptics.tap()
+                    staged = staged.filterNot { it.uri.toString() == id }
+                },
+                enabled = !keeping,
+                inset = 0.dp,
+            )
         }
+        if (preparingVideo) PreparingVideoLine({ videoWork?.cancel() })
         if (error != null) {
             Text(
                 error.orEmpty(),
@@ -215,7 +213,7 @@ internal fun TaskNoteComposer(
             ) {
                 Box {
                     IconButton(
-                        enabled = !keeping && staged.size < MAX_NOTE_FILES,
+                        enabled = !keeping && !preparingVideo && staged.size < MAX_NOTE_FILES,
                         onClick = {
                             haptics.tap()
                             attachMenuOpen = true
@@ -262,7 +260,7 @@ internal fun TaskNoteComposer(
                 )
                 val sendInteraction = remember { MutableInteractionSource() }
                 IconButton(
-                    enabled = !keeping && (body.isNotBlank() || staged.isNotEmpty()),
+                    enabled = !keeping && !preparingVideo && (body.isNotBlank() || staged.isNotEmpty()),
                     onClick = ::post,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primary,

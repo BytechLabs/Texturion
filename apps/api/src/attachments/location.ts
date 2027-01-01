@@ -41,6 +41,8 @@
  * phone camera does.
  */
 
+import { holdsRecording, isRecording, stripRecordingLocation } from "./recording-location";
+
 /** Tag 0x8825 in IFD0: "the GPS directory starts here". */
 const GPS_IFD_POINTER = 0x88_25;
 
@@ -81,7 +83,7 @@ interface TiffBlock {
 }
 
 /**
- * Overwrite every location in an image, IN PLACE. Returns whether anything went.
+ * Overwrite every location in a photo or a recording, IN PLACE. Returns whether anything went.
  *
  * In place rather than returning a copy: the caller holds a freshly read upload
  * buffer, and duplicating a 25 MB file for no reason is 25 MB of Worker memory. It
@@ -91,12 +93,13 @@ interface TiffBlock {
  * refusing an upload because its metadata is unusual would fail a customer's photo
  * to protect a third party who is not in the request.
  */
-export function stripImageLocation(
+export function stripLocation(
   bytes: Uint8Array,
   contentType: string,
 ): boolean {
   let changed = false;
   try {
+    if (isRecording(contentType) || holdsRecording(bytes)) return stripRecordingLocation(bytes);
     for (const block of findTiffBlocks(bytes, contentType)) {
       if (neutraliseGpsInTiff(bytes, block)) changed = true;
     }

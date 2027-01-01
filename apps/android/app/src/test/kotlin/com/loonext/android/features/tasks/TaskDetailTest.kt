@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -1058,6 +1059,36 @@ class TaskDetailTest {
             ),
             server.sent.toList(),
         )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a video stands between the photos without its name, and opens even when its still is lost`() {
+        val still = pictureOnDisk()
+        server.answer("GET /v1/attachments/f1/url", """{"url":"$still","expires_at":"$opensUntil"}""")
+        show(
+            """"attachments":[
+                {"id":"f1","source":"note","kind":"image","note_id":"n1","work_phase":"before","created_at":"2026-12-20T15:00:00Z"},
+                {"id":"v1","source":"note","kind":"file","note_id":"n1","work_phase":"before","has_preview":true,
+                 "file_name":"VID_20261220_150000.mp4","content_type":"video/mp4","created_at":"2026-12-20T15:00:01Z"},
+                {"id":"d1","source":"note","kind":"file","note_id":"n1",
+                 "file_name":"quote.pdf","content_type":"application/pdf","created_at":"2026-12-20T15:00:02Z"}
+            ]""",
+            waitFor = "Photos and files",
+        )
+        waitForText("quote.pdf")
+        compose.keepPicture("task-with-a-video")
+        assertTrue(!shows("VID_20261220_150000.mp4"))
+        compose.onNode(hasContentDescription("Video, Before", substring = true)).performClick()
+        waitUntil { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun pictureOnDisk(): String {
+        val file = java.io.File.createTempFile("still", ".png").apply { deleteOnExit() }
+        val bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.rgb(120, 140, 110))
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return file.toURI().toString()
     }
 
     @Test

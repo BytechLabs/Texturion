@@ -1,7 +1,8 @@
 import {
-  ALLOWED_IMAGE_TYPES,
+  attachmentAcceptList,
   DEFAULT_LOCALE,
   isAllowedImageType,
+  isAllowedVideoType,
 } from "@loonext/shared";
 
 import { makeTranslate } from '@/i18n/translate';
@@ -13,7 +14,7 @@ import type { Translate } from '@/i18n/translate';
  * plain sentence BEFORE the multipart round-trip — the API re-validates (and
  * additionally sniffs the bytes), so this is a courtesy check, never the only
  * one. The ceiling + allow-list MUST stay in step with the API's
- * `apps/api/src/routes/core/attachments.ts` (25 MB; images minus SVG + PDF +
+ * `apps/api/src/routes/core/attachments.ts` (25 MB; images minus SVG + videos + PDF +
  * Office/OpenDocument + text/csv + zip; executables/scripts blocked).
  *
  * D28: uploads are notes-only — files enter through messages (MMS) and notes;
@@ -55,10 +56,7 @@ const ALLOWED_EXACT_TYPES = new Set([
  * control (the API is) — just steers the OS picker toward the allow-list so the
  * common case never trips the error path. Executables aren't offered.
  */
-export const ATTACHMENT_ACCEPT = [
-  // #262: the exact image types, never a bare `image/*`. A picker that offers a
-  // TIFF is a picker that walks the user into a rejection.
-  ...ALLOWED_IMAGE_TYPES,
+export const ATTACHMENT_ACCEPT = attachmentAcceptList([
   "application/pdf",
   "text/plain",
   "text/csv",
@@ -72,7 +70,7 @@ export const ATTACHMENT_ACCEPT = [
   ".odt",
   ".ods",
   ".odp",
-].join(",");
+]).join(",");
 
 /**
  * True when `contentType` is in the D19 allow-list. Image types match by the
@@ -86,7 +84,7 @@ export function isAllowedAttachmentType(contentType: string): boolean {
   // #262: enumerated, from the same shared list the API and the Storage bucket
   // use. The prefix rule this replaces offered the user files the bucket would
   // refuse, and turned their upload into a 500.
-  if (isAllowedImageType(type)) return true;
+  if (isAllowedImageType(type) || isAllowedVideoType(type)) return true;
   return ALLOWED_EXACT_TYPES.has(type);
 }
 
@@ -126,7 +124,7 @@ export function validateAttachment(
   if (file.size > MAX_ATTACHMENT_BYTES) {
     return {
       ok: false,
-      reason: t("thread.attachmentTooBig", {
+      reason: t(isAllowedVideoType(file.type ?? "") ? "thread.attachmentVideoTooBig" : "thread.attachmentTooBig", {
         megabytes: MAX_ATTACHMENT_BYTES / (1024 * 1024),
       }),
     };

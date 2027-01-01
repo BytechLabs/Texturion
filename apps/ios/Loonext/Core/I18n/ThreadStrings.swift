@@ -129,6 +129,8 @@ enum ThreadStrings {
             "thread.photo": "Photo",
             "thread.openPhoto": "Open photo",
             "thread.videoAttachment": "Video",
+            "thread.playNamed": "Play {name}",
+            "thread.drawOnPhoto": "Draw on the photo",
             "thread.fileAttachment": "File",
             "thread.zoomIn": "Zoom in",
             "thread.zoomOut": "Zoom out",
@@ -375,7 +377,12 @@ enum ThreadStrings {
             "thread.attachFile": "Attach a file",
             "thread.attachFilesToNote": "Attach files to this note",
             "thread.takePhoto": "Take photo",
+            "thread.takePhotoOrVideo": "Take photo or video",
+            "thread.videoPreparing": "Preparing video…",
+            "thread.videoReadFailed": "Couldn't read that video. Try attaching it again.",
+            "thread.videoTooLong": "That video is too long. Keep it to about a minute.",
             "thread.photoLibrary": "Photo library",
+            "thread.photosAndVideos": "Photos and videos",
             "thread.shareToThread": "Share to a conversation",
             "thread.noShareThreads": "No conversations you can text match this search.",
             "thread.savedReply": "Saved reply",
@@ -590,7 +597,7 @@ enum ThreadStrings {
             "thread.fileSizeReadFailed":
                 "Couldn't read that file's size. Try picking it again.",
             "thread.fileTypeBlocked":
-                "That file type isn't allowed. Images, PDFs, and documents only.",
+                "That file type isn't allowed. Photos, videos, PDFs, and documents only.",
             "thread.fileSizeLimit": "Files can be up to 25 MB each.",
             "thread.mergeFirstName": "First name",
             "thread.mergeAddress": "Address",
@@ -970,6 +977,8 @@ enum ThreadStrings {
             "thread.photo": "Photo",
             "thread.openPhoto": "Ouvrir la photo",
             "thread.videoAttachment": "Vidéo",
+            "thread.playNamed": "Lire {name}",
+            "thread.drawOnPhoto": "Dessiner sur la photo",
             "thread.fileAttachment": "Fichier",
             "thread.zoomIn": "Agrandir",
             "thread.zoomOut": "Réduire",
@@ -1218,7 +1227,12 @@ enum ThreadStrings {
             "thread.attachFile": "Joindre un fichier",
             "thread.attachFilesToNote": "Joindre des fichiers à cette note",
             "thread.takePhoto": "Prendre une photo",
+            "thread.takePhotoOrVideo": "Prendre une photo ou une vidéo",
+            "thread.videoPreparing": "Préparation de la vidéo…",
+            "thread.videoReadFailed": "Impossible de lire cette vidéo. Joignez-la de nouveau.",
+            "thread.videoTooLong": "Cette vidéo est trop longue. Tenez-vous à environ une minute.",
             "thread.photoLibrary": "Photothèque",
+            "thread.photosAndVideos": "Photos et vidéos",
             "thread.shareToThread": "Partager dans une conversation",
             "thread.noShareThreads": "Aucune conversation où vous pouvez envoyer des textos ne correspond à cette recherche.",
             "thread.savedReply": "Réponse enregistrée",
@@ -1443,7 +1457,7 @@ enum ThreadStrings {
                 "Impossible de lire la taille de ce fichier. Choisissez-le de "
                 + "nouveau.",
             "thread.fileTypeBlocked":
-                "Ce type de fichier n'est pas autorisé. Images, PDF et documents "
+                "Ce type de fichier n'est pas autorisé. Photos, vidéos, PDF et documents "
                 + "seulement.",
             "thread.fileSizeLimit": "Les fichiers peuvent atteindre 25 Mo chacun.",
             "thread.mergeFirstName": "Prénom",

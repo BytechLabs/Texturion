@@ -41,7 +41,7 @@
  * storage — it is bounded per message instead (messaging/media.ts
  * MAX_INBOUND_MEDIA_ITEMS).
  */
-import { INTERNAL_ERROR_CODE, roleHasCapability } from '@loonext/shared';
+import { INTERNAL_ERROR_CODE, isAllowedVideoType, roleHasCapability } from '@loonext/shared';
 import type { ApiErrorCode, ErrorCode } from '@loonext/shared';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -59,7 +59,7 @@ import {
   previewStoragePath,
   sha256Hex,
 } from "../attachments/preview";
-import { stripImageLocation } from "../attachments/location";
+import { stripLocation } from "../attachments/location";
 import { scanAttachment } from "../attachments/scan";
 import { requireCapability } from "../auth/company";
 import { requireProofForMany } from "../auth/confirm-action";
@@ -75,7 +75,7 @@ import { recordAuditFromRequest } from "../audit/log";
 import { ApiError, errorResponse } from "../http/errors";
 import { captureException } from "../observability/capture";
 import { dispositionOptions } from "../storage/disposition";
-import { assertAllowedType, ATTACHMENT_SIGNED_URL_TTL_SECONDS, ATTACHMENTS_BUCKET, attachmentStoragePath, bytesMatchDeclaredType, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_OWNER, OWNER_TYPES, UPLOAD_OWNER_TYPES } from './core/attachments';
+import { assertAllowedType, ATTACHMENT_SIGNED_URL_TTL_SECONDS, ATTACHMENTS_BUCKET, attachmentStoragePath, bytesMatchDeclaredType, isIsoMedia, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_OWNER, OWNER_TYPES, previewFlag, UPLOAD_OWNER_TYPES } from './core/attachments';
 import type { OwnerType } from './core/attachments';
 import { insertConversationEvents } from './core/events';
 import type { ConversationEventRow, ConversationEventType } from './core/events';
@@ -100,10 +100,10 @@ const MMS_TTL_SECONDS = 3600;
 const MAX_UPLOAD_BODY_BYTES =
   MAX_ATTACHMENT_BYTES + MAX_PREVIEW_BYTES + 1024 * 1024;
 
-/** Columns the generic attachment row API returns (never storage_path). */
+/** What the list reads. The caller learns only whether there is a preview, never its path. */
 const ATTACHMENT_COLUMNS =
   "id,owner_type,owner_id,conversation_id,file_name,content_type," +
-  "size_bytes,created_at,uploaded_by_user_id";
+  "size_bytes,created_at,uploaded_by_user_id,preview_path";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -615,7 +615,10 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
   }
   // Re-validate the type from the bytes (D19 §2.3) — the client-declared type
   // is advisory; a mismatch (e.g. an .exe renamed .pdf) is rejected here.
-  if (!bytesMatchDeclaredType(bytes, declaredType)) {
+  if (
+    !bytesMatchDeclaredType(bytes, declaredType) ||
+    (isAllowedVideoType(declaredType) && !isIsoMedia(bytes))
+  ) {
     throw new ApiError(
       "validation_failed",
       "file: content does not match its declared type.",
@@ -669,7 +672,7 @@ attachmentsRoutes.post("/attachments", requireCapability("conversations.note"), 
   // same spot produce files that differ only in their GPS timestamps, and hashing
   // first would store both. After the scan, equally deliberately: this rewrites
   // bytes, and it must never run on a file we were going to refuse.
-  stripImageLocation(bytes, declaredType);
+  stripLocation(bytes, declaredType);
   // The PREVIEW is stripped too, inside `acceptUploadedPreview` above. #581/13: it
   // was not, so the derivative went to the bucket carrying the coordinates the
   // original had just had removed — and #581/9 had made that derivative the object
@@ -1036,7 +1039,7 @@ attachmentsRoutes.get("/attachments", requireCapability("conversations.read"), a
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),
     "attachment list",
-  ) as Record<string, unknown>[];
+  ) as (Record<string, unknown> & { preview_path: string | null })[];
   // #106: an owner's attachments all share one conversation — if that number is
   // hidden from the caller, so is the list (404, indistinguishable from empty).
   // Zero rows leak nothing, so the check only runs when there's something to
@@ -1051,7 +1054,7 @@ attachmentsRoutes.get("/attachments", requireCapability("conversations.read"), a
       need: "read",
     });
   }
-  return c.json({ data: rows });
+  return c.json({ data: rows.map(({ preview_path, ...row }) => ({ ...row, ...previewFlag(preview_path) })) });
 });
 
 attachmentsRoutes.get(

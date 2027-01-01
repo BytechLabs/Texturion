@@ -34,6 +34,9 @@ final class ComposerState {
     }
     var photos: [StagedPhoto] = []
     var files: [StagedFile] = []
+    /// The phone is making a video smaller for this note, which can't be saved before (D343).
+    /// The work on a video picked for a note. The note waits for it.
+    var preparingVideo: Task<Void, Never>?
 
     /// #294: whether these photos are the before or the after.
     ///
@@ -362,7 +365,7 @@ struct ThreadComposerView: View {
 
     private var canSend: Bool {
         if isNote {
-            return !state.text.isBlank || !state.files.isEmpty
+            return state.preparingVideo == nil && (!state.text.isBlank || !state.files.isEmpty)
         }
         return !state.text.isBlank || !state.photos.isEmpty
     }
@@ -428,21 +431,34 @@ struct ThreadComposerView: View {
             isPresented: $photosPickerOpen,
             selection: $photoSelection,
             maxSelectionCount: max(1, isNote ? maxNoteFiles - state.files.count : maxPhotos - state.photos.count),
-            matching: .images
+            matching: isNote ? .any(of: [.images, .videos]) : .images
         )
         .onChange(of: photoSelection) { _, items in
             guard !items.isEmpty else { return }
             photoSelection = []
-            ingestPhotos(items)
+            if isNote {
+                stageForNote(items, isVideo: { isVideoPick($0.supportedContentTypes) }, with: stageNotePick)
+            } else {
+                ingestPhotos(items)
+            }
         }
         .fullScreenCover(isPresented: $cameraOpen) {
-            AttachmentCamera(onCapture: { data in
+            AttachmentCamera(onVideo: isNote ? { video in
+                cameraOpen = false
+                stageForNote([video], isVideo: { _ in true }, with: stageNoteVideo)
+            } : nil, onCapture: { data in
                 cameraOpen = false
                 guard let data else {
                     onNotice(t("thread.photoReadFailed"))
                     return
                 }
-                Task { await stageImage(data, forNote: isNote) }
+                if isNote {
+                    stageForNote([data], isVideo: { _ in false }) { data, locale in
+                        await Task.detached { stageNotePhoto(data: data, locale: locale) }.value
+                    }
+                } else {
+                    Task { await stagePhoto(data) }
+                }
             }, onCancel: { cameraOpen = false })
             .ignoresSafeArea()
         }
@@ -455,7 +471,8 @@ struct ThreadComposerView: View {
             allowsMultipleSelection: true
         ) { result in
             if isNote {
-                stageFiles(result)
+                guard case .success(let urls) = result else { return }
+                stageForNote(urls, isVideo: isVideoFile, with: stageNotePickedFile)
             } else {
                 stageMedia(result)
             }
@@ -567,9 +584,19 @@ struct ThreadComposerView: View {
                 // #294: only once there are photos to describe. A before/after choice
                 // on a text-only note is noise on the most common thing anybody does
                 // in this composer.
-                WorkPhaseRow(value: state.workPhase) { next in
-                    state.workPhase = next
+                if state.files.contains(where: { $0.contentType.hasPrefix("image/") }) {
+                    WorkPhaseRow(value: state.workPhase) { next in
+                        state.workPhase = next
+                    }
                 }
+            }
+
+            if isNote, let work = state.preparingVideo {
+                PreparingVideoChip {
+                    work.cancel()
+                    state.preparingVideo = nil
+                }
+                .padding(.leading, 16)
             }
 
             // #507: above the pill, where the drafts strip sits in text mode.
@@ -1338,6 +1365,7 @@ struct ThreadComposerView: View {
     private var attachmentSourceActions: some View {
         AttachmentSourceActions(
             locale: appLocale,
+            forNote: isNote,
             onCamera: { cameraOpen = true },
             onPhotos: { photosPickerOpen = true },
             onFiles: { fileImporterOpen = true }
@@ -1345,11 +1373,10 @@ struct ThreadComposerView: View {
     }
 
     private func ingestPhotos(_ items: [PhotosPickerItem]) {
-        let forNote = isNote
         Task {
             var trimmed = false
             for item in items {
-                if (forNote ? state.files.count >= maxNoteFiles : state.photos.count >= maxPhotos) {
+                if state.photos.count >= maxPhotos {
                     trimmed = true
                     break
                 }
@@ -1357,38 +1384,51 @@ struct ThreadComposerView: View {
                     onNotice(t("thread.photoReadFailed"))
                     continue
                 }
-                await stageImage(data, forNote: forNote)
+                await stagePhoto(data)
             }
             if trimmed {
-                onNotice(forNote ? t("thread.attachLimitNote") : t("thread.attachLimitPhotos", ["max": String(maxPhotos)]))
+                onNotice(t("thread.attachLimitPhotos", ["max": String(maxPhotos)]))
             }
         }
     }
 
-    private func stageImage(_ data: Data, forNote: Bool) async {
+    private func stagePhoto(_ data: Data) async {
         let locale = appLocale
-        if forNote {
-            switch await Task.detached(operation: { stageNotePhoto(data: data, locale: locale) }).value {
-            case .ready(let file):
-                if state.files.count < maxNoteFiles {
-                    state.files.append(file)
-                } else {
-                    discardStagedFile(file)
-                    onNotice(t("thread.attachLimitNote"))
-                }
-            case .rejected(let reason): onNotice(reason)
+        switch await Task.detached(operation: { preparePhoto(data: data, locale: locale) }).value {
+        case .ready(let photo):
+            if state.photos.count < maxPhotos {
+                state.photos.append(photo)
+            } else {
+                onNotice(t("thread.attachLimitPhotos", ["max": String(maxPhotos)]))
             }
-        } else {
-            switch await Task.detached(operation: { preparePhoto(data: data, locale: locale) }).value {
-            case .ready(let photo):
-                if state.photos.count < maxPhotos {
-                    state.photos.append(photo)
-                } else {
-                    onNotice(t("thread.attachLimitPhotos", ["max": String(maxPhotos)]))
-                }
-            case .rejected(let reason): onNotice(reason)
-            }
+        case .rejected(let reason): onNotice(reason)
         }
+    }
+
+    /// Photos, videos and files for a note, wherever they come from.
+    private func stageForNote<Item: Sendable>(
+        _ items: [Item],
+        isVideo: (Item) -> Bool,
+        with prepare: @escaping @MainActor (Item, String) async -> FileStageResult
+    ) {
+        let locale = appLocale
+        let room = maxNoteFiles - state.files.count
+        if items.count > room { onNotice(t("thread.attachLimitNote")) }
+        let videoWork = stageNoteItems(
+            Array(items.prefix(max(0, room))),
+            isVideo: isVideo,
+            prepare: { await prepare($0, locale) },
+            onResults: { results in
+                for result in results {
+                    switch result {
+                    case .ready(let file): state.files.append(file)
+                    case .rejected(let reason): onNotice(reason)
+                    }
+                }
+            },
+            onVideosDone: { state.preparingVideo = nil }
+        )
+        if let videoWork { state.preparingVideo = videoWork }
     }
 
     /// Stage picked documents as outbound media. Same ceiling as photos (3 per
@@ -1409,24 +1449,6 @@ struct ThreadComposerView: View {
             }
         }
         if trimmed { onNotice(t("thread.attachLimitText", ["max": String(maxPhotos)])) }
-    }
-
-    private func stageFiles(_ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result else { return }
-        var trimmed = false
-        for url in urls {
-            if state.files.count >= maxNoteFiles {
-                trimmed = true
-                break
-            }
-            switch stageNoteFile(pickedURL: url, locale: appLocale) {
-            case .ready(let file):
-                state.files.append(file)
-            case .rejected(let reason):
-                onNotice(reason)
-            }
-        }
-        if trimmed { onNotice(t("thread.attachLimitNote")) }
     }
 }
 
@@ -1609,14 +1631,14 @@ struct PhotoChipsRow: View {
     }
 }
 
-/// Removable staged note-file chips.
+/// What was picked for a note: photos and videos as they look, and other files by name.
 struct FileChipsRow: View {
     let files: [StagedFile]
     let onRemove: @MainActor (String) -> Void
-    /// #294: open the markup editor on this photo. Nil where marking up makes no
-    /// sense — these chips carry documents too, and an editor on a PDF is a control
-    /// that does nothing.
+    /// #294: a press on a photo opens it to draw on.
     var onMarkUp: (@MainActor (String) -> Void)?
+    /// Free space before the first and after the last.
+    var inset: CGFloat = 16
 
     @Environment(\.appLocale) private var appLocale
 
@@ -1624,40 +1646,60 @@ struct FileChipsRow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(files) { file in
-                    HStack(spacing: 6) {
-                        // #294: the name is the handle for marking up, so pointing
-                        // at something costs one tap on the thing already on screen.
-                        let markable =
-                            onMarkUp != nil && file.contentType.hasPrefix("image/")
-                        Text(file.name)
-                            .font(.golos(13))
-                            .lineLimit(1)
-                            .frame(maxWidth: 160)
-                            .underline(markable)
-                            .onTapGesture { if markable { onMarkUp?(file.id) } }
-                        Button {
-                            onRemove(file.id)
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.scaled(IconSize.small, weight: .semibold))
-                                .foregroundStyle(BrandColor.muted500)
-                        }
-                        .accessibilityLabel(
-                            AppStrings.translate(
-                                appLocale,
-                                "thread.removeNamed",
-                                ["name": file.name]
-                            )
-                        )
+                    if file.contentType.hasPrefix("image/") || file.contentType.hasPrefix("video/") {
+                        thumbnail(file)
+                    } else {
+                        nameChip(file)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .edge(RoundedRectangle(cornerRadius: 16), BrandColor.insetDeep)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
+            .padding(.horizontal, inset)
+            .padding(.vertical, 6)
         }
+    }
+
+    private func thumbnail(_ file: StagedFile) -> some View {
+        ZStack(alignment: .topTrailing) {
+            if let onMarkUp, file.contentType.hasPrefix("image/") {
+                Button { onMarkUp(file.id) } label: { StagedFilePicture(file: file) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(file.name)
+                    .accessibilityHint(AppStrings.translate(appLocale, "thread.drawOnPhoto"))
+            } else {
+                StagedFilePicture(file: file)
+                    .accessibilityElement()
+                    .accessibilityLabel(file.name)
+            }
+            Button { onRemove(file.id) } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.scaled(IconSize.standard))
+                    .foregroundStyle(BrandColor.ink, BrandColor.paper)
+            }
+            .accessibilityLabel(removes(file))
+            .offset(x: 6, y: -6)
+        }
+    }
+
+    private func nameChip(_ file: StagedFile) -> some View {
+        HStack(spacing: 6) {
+            Text(file.name)
+                .font(.golos(13))
+                .lineLimit(1)
+                .frame(maxWidth: 160)
+            Button { onRemove(file.id) } label: {
+                Image(systemName: "xmark")
+                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .foregroundStyle(BrandColor.muted500)
+            }
+            .accessibilityLabel(removes(file))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .edge(RoundedRectangle(cornerRadius: 16), BrandColor.insetDeep)
+    }
+
+    private func removes(_ file: StagedFile) -> String {
+        AppStrings.translate(appLocale, "thread.removeNamed", ["name": file.name])
     }
 }
 

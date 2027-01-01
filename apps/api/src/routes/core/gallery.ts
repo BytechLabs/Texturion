@@ -52,6 +52,10 @@ function attachmentKind(contentType: string | null): "image" | "file" {
   return contentType?.toLowerCase().startsWith("image/") ? "image" : "file";
 }
 
+function isVideo(contentType: string | null): boolean {
+  return contentType?.toLowerCase().startsWith("video/") ?? false;
+}
+
 /**
  * Descending `(created_at, id)` comparison — the gallery's merge/sort order
  * (APP-FEATURES-V2 §4.2: "merges/sorts (created_at, id) DESC in the API layer").
@@ -282,7 +286,11 @@ export async function galleryPage(
       MMS_SIGNED_URL_TTL_SECONDS,
       currentPeriodStart,
     );
-  await claim(pageRows);
+  // D343: nothing of a video but its picture is fetched before somebody plays it, and the
+  // player asks for its own link then. Claiming 25 MB for each one listed would empty the
+  // allowance.
+  const shown = pageRows.filter((row) => !isVideo(row.content_type) || row.renderPath !== row.objectPath);
+  await claim(shown);
 
   // Sign the page (short-lived), the single authorize+sign point.
   // #317: the disposition follows the type. This is the gallery for a
@@ -305,20 +313,30 @@ export async function galleryPage(
     );
     return rows.map((row, index) => ({ row, result: signed[index] }));
   };
-  const signed = await sign(pageRows);
+  const signed = await sign(shown);
 
   // A photo whose preview is gone is served whole, instead of missing from the page.
   const lost = signed.filter(({ row, result }) =>
-    "error" in result && result.isGone && row.renderPath !== row.objectPath);
+    "error" in result && result.isGone && row.renderPath !== row.objectPath && !isVideo(row.content_type));
   const wholes = lost.map(({ row }) => ({ ...row, renderPath: row.objectPath, renderBytes: row.size_bytes }));
   if (wholes.length > 0) {
     await claim(wholes);
     for (const again of await sign(wholes)) {
-      signed[pageRows.findIndex((row) => row.id === again.row.id)] = again;
+      signed[shown.findIndex((row) => row.id === again.row.id)] = again;
     }
   }
 
-  const data = signed.flatMap(({ row, result }) => {
+  const signedById = new Map(
+    signed
+      // A video whose picture is gone still plays.
+      .filter(({ row, result }) => !("error" in result && result.isGone && isVideo(row.content_type)))
+      .map((item) => [item.row.id, item]),
+  );
+  const data = pageRows.flatMap((listed) => {
+    const { row, result } = signedById.get(listed.id) ?? {
+      row: listed,
+      result: { url: "", expiresAt: new Date(Date.now() + ttlOf(listed) * 1000).toISOString() },
+    };
     if ("error" in result) {
       const reason = `gallery signed URL failed (${row.bucket}/${row.renderPath}): ${result.error}`;
       if (!result.isGone) throw new Error(reason);

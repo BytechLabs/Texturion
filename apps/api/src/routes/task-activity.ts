@@ -65,6 +65,7 @@ import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { buildPage, decodeCursor } from "../http/pagination";
 import { filterToTaskViewers, notifyTaskChangeSafely } from "../tasks/notify";
 import { mayHoldReference, syncReferences } from "../tasks/references";
+import { previewFlag } from "./core/attachments";
 import {
   executionCtxOf,
   isUniqueViolation,
@@ -101,6 +102,7 @@ interface FileRef {
   size_bytes: number | null;
   created_at: string;
   uploaded_by_user_id: string | null;
+  has_preview?: true;
 }
 
 interface ActivityRow {
@@ -153,10 +155,10 @@ async function loadFiles(
 ): Promise<Map<string, FileRef[]>> {
   const files = new Map<string, FileRef[]>();
   if (ownerIds.length === 0) return files;
-  const rows = unwrap<(FileRef & { owner_id: string })[]>(
+  const rows = unwrap<(FileRef & { owner_id: string; preview_path: string | null })[]>(
     await db
       .from("attachments")
-      .select("id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id")
+      .select("id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id,preview_path")
       .eq("company_id", companyId)
       .in("owner_type", ["task_comment", "note"])
       .in("owner_id", ownerIds)
@@ -166,8 +168,8 @@ async function loadFiles(
     "task activity files",
   );
   for (const row of rows) {
-    const { owner_id, ...file } = row;
-    files.set(owner_id, [...(files.get(owner_id) ?? []), file]);
+    const { owner_id, preview_path, ...file } = row;
+    files.set(owner_id, [...(files.get(owner_id) ?? []), { ...file, ...previewFlag(preview_path) }]);
   }
   return files;
 }

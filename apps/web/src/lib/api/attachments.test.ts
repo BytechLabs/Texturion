@@ -13,7 +13,6 @@ import {
   validateAttachment,
 } from "@/lib/attachments/validate";
 
-import { uploadFilesSequentially } from "@/lib/attachments/upload-chain";
 
 // The pure invalidation helper lives in its own module (importable WITHOUT
 // attachments.ts's hook/client/env graph), so this is a plain static import —
@@ -49,8 +48,8 @@ vi.mock(import("@/lib/company/provider"), () => ({ useCompanyId: () => "company-
  * exercise exactly that composition with the HTTP edge stubbed by an injected
  * fetch (the same pattern as core.test.ts): what the multipart POST looks like
  * on the wire, that the 201 row parses, and that a rejected file never reaches
- * the network. D28: upload owners are notes-only. The staged-note-upload chain
- * (`uploadFilesSequentially`) and the delete request shape are covered the
+ * the network. D28: upload owners are notes-only. What becomes of
+ * a note's files is in note-uploads.test.tsx. The delete request shape is covered the
  * same way — pure logic, injected edges, no DOM/react-query harness.
  */
 
@@ -222,84 +221,6 @@ describe("attachment upload — client gate short-circuits the network", () => {
       }),
     ).rejects.toThrow(/up to 10/i);
     expect(fetchSpy).not.toHaveBeenCalled();
-  });
-});
-
-describe("uploadFilesSequentially (the staged-note-upload chain, D28)", () => {
-  const file = (name: string) =>
-    new File(["x"], name, { type: "application/pdf" });
-
-  it("uploads every file in order and reports the count", async () => {
-    const seen: string[] = [];
-    const uploadOne = vi.fn(async (f: File) => {
-      seen.push(f.name);
-    });
-
-    const result = await uploadFilesSequentially(uploadOne, [
-      file("a.pdf"),
-      file("b.pdf"),
-      file("c.pdf"),
-    ]);
-
-    expect(result).toEqual({ uploaded: 3, failed: [] });
-    expect(seen).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
-  });
-
-  it("runs strictly sequentially — one upload at a time", async () => {
-    let inFlight = 0;
-    let maxInFlight = 0;
-    const uploadOne = async () => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((resolve) => { setTimeout(resolve, 0); });
-      inFlight -= 1;
-    };
-
-    await uploadFilesSequentially(uploadOne, [file("a"), file("b"), file("c")]);
-    expect(maxInFlight).toBe(1);
-  });
-
-  it("collects a partial failure without dropping the rest of the batch", async () => {
-    const uploadOne = async (f: File) => {
-      if (f.name === "b.pdf") {
-        throw new Error("file: content does not match its declared type.");
-      }
-    };
-
-    const result = await uploadFilesSequentially(uploadOne, [
-      file("a.pdf"),
-      file("b.pdf"),
-      file("c.pdf"),
-    ]);
-
-    expect(result.uploaded).toBe(2);
-    expect(result.failed).toEqual([
-      {
-        file: expect.objectContaining({ name: "b.pdf" }),
-        name: "b.pdf",
-        message: "file: content does not match its declared type.",
-      },
-    ]);
-  });
-
-  it("never rejects — even when every upload throws non-Errors", async () => {
-    const uploadOne = vi.fn().mockRejectedValue("boom");
-    const result = await uploadFilesSequentially(uploadOne, [file("a.pdf")]);
-    expect(result.uploaded).toBe(0);
-    expect(result.failed).toEqual([
-      {
-        file: expect.objectContaining({ name: "a.pdf" }),
-        name: "a.pdf",
-        message: "That file didn't upload. Try again.",
-      },
-    ]);
-  });
-
-  it("handles an empty staged list as a no-op", async () => {
-    const uploadOne = vi.fn();
-    const result = await uploadFilesSequentially(uploadOne, []);
-    expect(result).toEqual({ uploaded: 0, failed: [] });
-    expect(uploadOne).not.toHaveBeenCalled();
   });
 });
 

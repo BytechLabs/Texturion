@@ -198,6 +198,8 @@ struct TaskFeedFile: Codable, Sendable {
     let content_type: String?
     let size_bytes: Int?
     let created_at: String
+    /// A smaller picture stands in for it: for a video, one still of it.
+    var has_preview: Bool?
 }
 
 /// One entry of GET /v1/tasks/:id/activity (#689): kind 'event' (a change to
@@ -268,6 +270,8 @@ struct TaskAttachmentItem: Codable, Sendable, JobPhotoLike {
     var added_by_user_id: String?
     /// Who added the file itself: they may delete it. Nil for a customer's own media.
     var uploaded_by_user_id: String?
+    /// A smaller picture stands in for it: for a video, one still of it.
+    var has_preview: Bool?
 
     var noteId: String? { note_id }
     var workPhase: String? { work_phase }

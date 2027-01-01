@@ -47,8 +47,7 @@ export const WORK_PHASE_LABELS: Record<WorkPhase, WorkPhaseKey> = {
 export type WorkPhaseKey =
   | "domain.workPhaseBefore"
   | "domain.workPhaseAfter"
-  | "domain.workPhaseUnset"
-  | "domain.workPhaseHint";
+  | "domain.workPhaseUnset";
 
 /**
  * The choice offered when there is no label yet.
@@ -58,9 +57,6 @@ export type WorkPhaseKey =
  * they have failed to fill something in.
  */
 export const WORK_PHASE_UNSET_LABEL: WorkPhaseKey = "domain.workPhaseUnset";
-
-/** One line under the control, for somebody who has never seen it. */
-export const WORK_PHASE_HINT: WorkPhaseKey = "domain.workPhaseHint";
 
 export function isWorkPhase(value: unknown): value is WorkPhase {
   return typeof value === "string" && (WORK_PHASES as readonly string[]).includes(value);

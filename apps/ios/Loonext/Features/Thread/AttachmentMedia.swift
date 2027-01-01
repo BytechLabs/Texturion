@@ -221,7 +221,7 @@ struct AttachmentFileChip: View {
         .padding(.bottom, 4)
         .fullScreenCover(isPresented: $openVideo) {
             AttachmentViewer(
-                label: label,
+                label: kindLabel,
                 contentType: attachment.content_type,
                 fileName: attachment.file_name,
                 mintOriginal: mintOriginal,

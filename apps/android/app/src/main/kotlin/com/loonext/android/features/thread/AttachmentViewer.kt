@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -166,7 +167,14 @@ internal fun AttachmentViewer(
                             onError = { failed = true },
                         )
                     } else if (!failed) {
-                        LoadingIndicator()
+                        if (preview == null) {
+                            LoadingIndicator()
+                        } else {
+                            AsyncImage(preview, label, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)) {
+                                LoadingIndicator(Modifier.padding(6.dp))
+                            }
+                        }
                     }
                     if (failed) {
                         Surface(
@@ -290,7 +298,11 @@ private fun AttachmentVideo(source: String, onError: () -> Unit) {
             VideoView(context).apply {
                 val controls = MediaController(context)
                 setMediaController(controls)
-                setOnPreparedListener { controls.show(0) }
+                // Opening it was the press on play.
+                setOnPreparedListener {
+                    it.start()
+                    controls.show()
+                }
                 setOnErrorListener { _, _, _ ->
                     onError()
                     true

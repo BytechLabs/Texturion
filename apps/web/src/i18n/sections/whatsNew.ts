@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  videoInNotesTitle: "Put a short video in a note",
+  videoInNotesBody: "Show the crew a leak, or let them hear the pump. Record about a minute from the paperclip of a note, or pick a video you have. Only your crew sees it.",
   textsToSeveralTitle: "See who else got a text",
   textsToSeveralBody: "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
   runningLateTitle: "Running late? Move the rest of your day",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   codeBeforePasswordBody: "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
   askedBeforeTextingTitle: "You decide if a customer hears about it",
   askedBeforeTextingBody: "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
-  doneSaysWhenTitle: "See when work was finished",
-  doneSaysWhenBody: "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  videoInNotesTitle: "Mettez une courte vidéo dans une note",
+  videoInNotesBody: "Montrez une fuite à l’équipe, ou faites-lui entendre la pompe. Filmez environ une minute avec le trombone d’une note, ou choisissez une vidéo que vous avez. Seule votre équipe la voit.",
   textsToSeveralTitle: "Voyez qui d’autre a reçu un texto",
   textsToSeveralBody: "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
   runningLateTitle: "En retard ? Repoussez le reste de la journée",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   codeBeforePasswordBody: "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
   askedBeforeTextingTitle: "Vous décidez si le client est averti",
   askedBeforeTextingBody: "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
-  doneSaysWhenTitle: "Voyez quand le travail a été terminé",
-  doneSaysWhenBody: "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
 };

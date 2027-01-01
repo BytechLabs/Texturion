@@ -270,7 +270,7 @@ enum FileStageResult: Sendable {
 /// Resolve name/size/type for a document-picker URL, enforce the D19 limits,
 /// and copy the bytes into a scratch file that outlives the picker's
 /// security scope.
-/// The D19 note-attachment allow-list: images (never SVG), PDFs, plain text,
+/// The D19 note-attachment allow-list: images (never SVG), videos, PDFs, plain text,
 /// CSV, zip, and the Office/OpenDocument family. The server is the authority
 /// (it sniffs the bytes), so this only stops a file the picker should never
 /// have offered — an .exe, say — before it is staged, with the same sentence
@@ -290,16 +290,17 @@ private let allowedNoteFileTypes: Set<String> = [
     "application/vnd.oasis.opendocument.text",
     "application/vnd.oasis.opendocument.spreadsheet",
     "application/vnd.oasis.opendocument.presentation",
+    "video/mp4",
+    "video/quicktime",
+    "video/3gpp",
 ]
 
 nonisolated func isAllowedNoteFileType(_ contentType: String) -> Bool {
     let type = contentType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    if type == "image/svg+xml" { return false }
-    if type.hasPrefix("image/") { return type.count > "image/".count }
-    return allowedNoteFileTypes.contains(type)
+    return AttachmentPreview.allowedImageTypes.contains(type) || allowedNoteFileTypes.contains(type)
 }
 
-private var noteStagingDirectory: URL {
+nonisolated var noteStagingDirectory: URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("note-staging", isDirectory: true)
 }
 

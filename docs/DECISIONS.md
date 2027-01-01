@@ -12668,6 +12668,20 @@ could answer as if only that customer, or as if everybody, would read it.
 - Another number of the same workspace isn't somebody else.
 - The others' numbers go when the text is deleted for good, and an erased customer's number leaves the texts of others too.
 
+## D343 - A note can hold a short video (amends D19 and D128)
+
+A photo can't show a noise, a leak that drips now and then, or how a gate sticks.
+
+- **A note takes a video from the paperclip it already has.** On the phones it is recorded there, up to a minute, or comes from the photo library. The website takes a file, and the camera of a phone that has it open.
+- **The phone makes it smaller first.** A phone's own video fills the 25 MB of a note in twelve to twenty seconds. About a minute stays sharp, and a longer one gets less sharp until it doesn't fit. It becomes the one kind that plays on every phone and computer. A note waits for it, because a video that arrives after "Save" would miss its note. It can be taken out again meanwhile, and photos picked with it stay.
+- **The website doesn't make it smaller.** One over 25 MB is refused, and it says about how long fits. One that the browser can't play can be downloaded.
+- **A video doesn't say where it was filmed**, as D128 has it for a photo. What isn't picture or sound is blanked where it lies: what a phone writes beside it, and the place a drone or an action camera writes every second. That holds for what customers send, and for what goes out to them.
+- **It looks like what it shows.** The phone or browser that uploads it sends one still with it, and that stands in the note with a play sign. Nothing else of it is fetched before somebody presses play. Without a still, such as from a browser that can't open the video, it goes by its name.
+- **On the website a file stands in its note while it uploads**, and one that didn't upload stays there with "Try again". A video takes long on a weak signal, and one filmed in a browser is nowhere else. Leaving the page before asks first. The phones already keep them.
+- **It counts toward the workspace's storage** like any file.
+- **The pages a customer can open show photos only**, as before.
+- **A text to a customer stays at one megabyte.** Phone companies drop more, so a video recorded for a note isn't offered there.
+
 ## D344 - who is told when an app is let in (adds to D275)
 
 An app that somebody lets in reads what that person reads, or works in the workspace as a bot. The people who should know are told by email every time, whether the app is new or was allowed again.

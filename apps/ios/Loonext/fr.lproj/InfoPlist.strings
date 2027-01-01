@@ -1,4 +1,4 @@
-"NSMicrophoneUsageDescription" = "Loonext utilise le microphone pour les appels, pour transcrire le compte rendu que vous dictez après un appel et pour enregistrer votre message d’accueil vocal.";
+"NSMicrophoneUsageDescription" = "Loonext utilise le microphone pour les appels, pour transcrire le compte rendu que vous dictez après un appel, pour enregistrer votre message d’accueil vocal et pour le son d’une vidéo que vous filmez pour une note.";
 "NSContactsUsageDescription" = "Loonext affiche les contacts de votre téléphone à côté de ceux de votre équipe pour que vous puissiez leur écrire sans les ajouter. Vos contacts restent sur votre téléphone.";
 "NSFaceIDUsageDescription" = "Loonext utilise Face ID pour verrouiller les conversations avec les clients lorsque vous prêtez votre téléphone.";
-"NSCameraUsageDescription" = "Loonext utilise l’appareil photo lorsque vous prenez une photo à joindre à un message ou à une note.";
+"NSCameraUsageDescription" = "Loonext utilise l’appareil photo lorsque vous prenez une photo pour un message ou une note, ou filmez une vidéo pour une note.";

@@ -22,9 +22,9 @@ struct TaskFilesSection: View {
         VStack(alignment: .leading, spacing: 6) {
             TaskSectionTitle(text: AppStrings.translate(appLocale, "contactsTasks.files"))
             LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(listed.filter(\.isPhoto)) { photo($0) }
+                ForEach(listed.filter(\.isPicture)) { photo($0) }
             }
-            ForEach(listed.filter { !$0.isPhoto }) { cell($0) }
+            ForEach(listed.filter { !$0.isPicture }) { cell($0) }
             if task.allowed_actions?.contains("share_photos") == true {
                 ShareJobPhotos(task: task, model: model)
             }
@@ -36,7 +36,7 @@ struct TaskFilesSection: View {
         let item: TaskAttachmentItem
         let visit: JobPhotoGroup<TaskAttachmentItem>
         var id: String { item.id }
-        var isPhoto: Bool { item.kind == "image" }
+        var isPicture: Bool { item.isPicture }
     }
 
     private func photo(_ file: ListedFile) -> some View {
@@ -87,11 +87,16 @@ struct TaskFileRow: View {
             HStack(spacing: 8) {
                 ForEach(files, id: \.id) { file in
                     TaskFileCell(item: file, mutations: mutations, companyId: companyId, onError: onError)
-                        .frame(width: file.kind == "image" ? 96 : nil, height: file.kind == "image" ? 96 : nil)
+                        .frame(width: file.isPicture ? 96 : nil, height: file.isPicture ? 96 : nil)
                 }
             }
         }
     }
+}
+
+private extension TaskAttachmentItem {
+    /// A video with a still stands between the photos.
+    var isPicture: Bool { kind == "image" || isVideoWithStill(content_type, has_preview) }
 }
 
 /// One file. Its address only works for a short time, so it is asked for each time it's shown or opened.
@@ -118,7 +123,7 @@ struct TaskFileCell: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        if item.kind == "image" {
+        if item.isPicture {
             photo
         } else {
             file
@@ -154,9 +159,12 @@ struct TaskFileCell: View {
     }
 
     private var photoName: String {
-        let words = [AppStrings.translate(appLocale, "contactsTasks.photo"), label, about]
+        let kind = AppStrings.translate(appLocale, isVideo ? "thread.videoAttachment" : "contactsTasks.photo")
+        let words = [kind, label, about]
         return words.compactMap(\.self).joined(separator: ", ")
     }
+
+    private var isVideo: Bool { isVideoWithStill(item.content_type, item.has_preview) }
 
     private var label: String? {
         phase.map { WorkPhase.label($0, locale: appLocale) }
@@ -166,6 +174,7 @@ struct TaskFileCell: View {
         Button(action: press) {
             Color.clear
                 .overlay { picture }
+                .overlay { if isVideo { PlaySign(size: 36) } }
                 .overlay(alignment: .bottomLeading) { tag }
                 .background(BrandColor.inset)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -189,7 +198,7 @@ struct TaskFileCell: View {
             AsyncImage(url: url) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
-                } else if phase.error != nil {
+                } else if phase.error != nil, !isVideo {
                     Color.clear.onAppear { failed = true }
                 }
             }
@@ -231,7 +240,8 @@ struct TaskFileCell: View {
         do {
             url = URL(string: try await address(item.id, "preview"))
         } catch {
-            failed = !(error is CancellationError)
+            // A video plays without its still.
+            failed = !isVideo && !(error is CancellationError)
         }
     }
 
@@ -240,7 +250,8 @@ struct TaskFileCell: View {
             id: item.id,
             content_type: item.content_type ?? "application/octet-stream",
             size_bytes: item.size_bytes,
-            file_name: item.file_name
+            file_name: item.file_name,
+            has_preview: item.has_preview
         )
     }
 

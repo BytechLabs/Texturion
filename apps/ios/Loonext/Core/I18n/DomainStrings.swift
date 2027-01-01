@@ -505,9 +505,6 @@ enum DomainStrings {
             "domain.workPhaseBefore": "Before",
             "domain.workPhaseAfter": "After",
             "domain.workPhaseUnset": "Not a before or after",
-            "domain.workPhaseHint":
-                "Marks these photos as how it looked when you arrived, or how you "
-                + "left it.",
             "domain.jobPhaseCountBefore": "{count} before",
             "domain.jobPhaseCountAfter": "{count} after",
             // ── When “later” is (#293) — SnoozeLogic.swift ──────────────────────────
@@ -1019,9 +1016,6 @@ enum DomainStrings {
             "domain.workPhaseBefore": "Avant",
             "domain.workPhaseAfter": "Après",
             "domain.workPhaseUnset": "Ni un avant ni un après",
-            "domain.workPhaseHint":
-                "Marque ces photos comme l'état à votre arrivée, ou l'état à votre "
-                + "départ.",
             "domain.jobPhaseCountBefore": "{count} avant",
             "domain.jobPhaseCountAfter": "{count} après",
             // ── When “later” is (#293) — SnoozeLogic.swift ──────────────────────────

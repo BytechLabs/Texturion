@@ -62,6 +62,7 @@ export const miscEn = {
   attachmentActionsAria: "Actions for {name}",
   photoActionsAria: "More for this photo",
   attachmentOpenAria: "Open {name}",
+  attachmentPlayAria: "Play {name}",
   attachmentDownloadAria: "Download {name}",
   attachmentKindImage: "Image",
   attachmentKindFile: "File",
@@ -82,7 +83,7 @@ export const miscEn = {
   attachmentsAtCap: "Up to {count} files. Remove one to add another.",
   attaching: "Attaching…",
   attachFiles: "Attach files",
-  attachHint: "Images, PDFs, and documents up to 25 MB, or drop files here.",
+  attachHint: "Photos, videos, PDFs, and documents up to 25 MB, or drop files here.",
   dropToAttach: "Drop to attach",
   dropWhileUploading: "Uploading, wait to add more",
 
@@ -339,6 +340,7 @@ export const miscFr: Translated<typeof miscEn> = {
   attachmentActionsAria: "Actions pour {name}",
   photoActionsAria: "Plus d'options pour cette photo",
   attachmentOpenAria: "Ouvrir {name}",
+  attachmentPlayAria: "Lire {name}",
   attachmentDownloadAria: "Télécharger {name}",
   attachmentKindImage: "Image",
   attachmentKindFile: "Fichier",
@@ -362,7 +364,7 @@ export const miscFr: Translated<typeof miscEn> = {
   attaching: "Ajout en cours…",
   attachFiles: "Joindre des fichiers",
   attachHint:
-    "Images, PDF et documents jusqu'à 25 Mo, ou déposez des fichiers ici.",
+    "Photos, vidéos, PDF et documents jusqu'à 25 Mo, ou déposez des fichiers ici.",
   dropToAttach: "Déposez pour joindre",
   dropWhileUploading: "Téléversement en cours, attendez avant d'en ajouter",
 

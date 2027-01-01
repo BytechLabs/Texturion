@@ -584,8 +584,6 @@ object DomainStrings : AppStrings.Section {
         // Named rather than "None": most notes are neither, and "None" invites a
         // tech to think they failed to fill something in.
         "domain.workPhaseUnset" to "Not a before or after",
-        "domain.workPhaseHint" to
-            "Marks these photos as how it looked when you arrived, or how you left it.",
         "domain.jobPhaseCountBefore" to "{count} before",
         "domain.jobPhaseCountAfter" to "{count} after",
 
@@ -1177,8 +1175,6 @@ object DomainStrings : AppStrings.Section {
         "domain.workPhaseBefore" to "Avant",
         "domain.workPhaseAfter" to "Après",
         "domain.workPhaseUnset" to "Ni un avant ni un après",
-        "domain.workPhaseHint" to
-            "Marque ces photos comme l'état à votre arrivée, ou l'état à votre départ.",
         "domain.jobPhaseCountBefore" to "{count} avant",
         "domain.jobPhaseCountAfter" to "{count} après",
 

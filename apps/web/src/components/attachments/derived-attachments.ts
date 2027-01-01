@@ -15,6 +15,8 @@ export interface AttachmentLike {
   content_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
 }
 
 /** A readable name for a row: the stored name, else a type-derived fallback. */
@@ -33,6 +35,18 @@ export function isImageAttachment(
   attachment: Pick<AttachmentLike, "content_type">,
 ): boolean {
   return (attachment.content_type ?? "").toLowerCase().startsWith("image/");
+}
+
+/** True when the row plays (D343). */
+export function isVideoAttachment(
+  attachment: Pick<AttachmentLike, "content_type">,
+): boolean {
+  return (attachment.content_type ?? "").toLowerCase().startsWith("video/");
+}
+
+/** Shown as a picture: a photo, or a video with a still. Without one it goes by its name. */
+export function isPictureAttachment(attachment: Pick<AttachmentLike, "content_type" | "has_preview">): boolean {
+  return isImageAttachment(attachment) || (isVideoAttachment(attachment) && attachment.has_preview === true);
 }
 
 /**

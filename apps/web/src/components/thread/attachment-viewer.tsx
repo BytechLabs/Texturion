@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, ImageOff, Play, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, ImageOff, ZoomIn, ZoomOut } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -9,6 +9,14 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/i18n/provider";
 import { useAttachmentUrl } from "@/lib/api/attachments";
 import { downloadAttachment } from "@/lib/attachments/download";
+import { heldReason } from "@/lib/attachments/held";
+import { cn } from "@/lib/utils";
+
+/** `MediaError`: 3 is a video it can't read, 4 a kind it doesn't know. Below that it didn't load. */
+const MEDIA_ERR_DECODE = 3;
+
+/** As wide as there is room for, in its own shape. */
+const VIDEO_FIT = "h-auto max-h-[min(65dvh,40rem)] w-full object-contain";
 
 const ZOOM_LEVELS = [1, 1.5, 2, 3, 4] as const;
 
@@ -43,6 +51,7 @@ export function AttachmentViewer({
   const original = useAttachmentUrl(id, !initialOriginal || refresh, "original");
   const src = original.data?.url ?? initialOriginal;
   const [failedSrc, setFailedSrc] = useState<string>();
+  const [cannotPlay, setCannotPlay] = useState(false);
   const [failedPreview, setFailedPreview] = useState<string>();
   const [loadedSrc, setLoadedSrc] = useState<string>();
   const [zoomIndex, setZoomIndex] = useState(0);
@@ -65,14 +74,17 @@ export function AttachmentViewer({
   }, [zoom]);
 
   function retry() {
+    setCannotPlay(false);
     setFailedSrc(undefined);
     setRefresh(true);
     if (!initialOriginal || refresh) void original.refetch();
   }
 
+  // A video shows its still until its own link is here, and then as its first picture.
   const shownPreview =
-    usablePreview === src || (!failed && src && loadedSrc === src) ? undefined : usablePreview;
+    (kind === "video" && src) || usablePreview === src || (!failed && src && loadedSrc === src) ? undefined : usablePreview;
   const playbackFailed = failed || original.isError;
+  const held = heldReason(original.error);
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
@@ -94,14 +106,18 @@ export function AttachmentViewer({
         </DialogTitle>
         <div
           ref={viewport}
-          className="h-[min(65dvh,40rem)] overflow-auto overscroll-contain bg-background"
+          className={cn(
+            "overflow-auto overscroll-contain bg-background",
+            // A photo can be zoomed in the space it has. A video only takes what it needs.
+            kind === "image" ? "h-[min(65dvh,40rem)]" : "grid min-h-48 place-items-center",
+          )}
           tabIndex={kind === "image" && zoom > 1 ? 0 : undefined}
           role={kind === "image" && zoom > 1 ? "region" : undefined}
           aria-label={kind === "image" && zoom > 1 ? label : undefined}
         >
           <div
             className="relative grid place-items-center"
-            style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
+            style={{ width: `${zoom * 100}%`, height: kind === "image" ? `${zoom * 100}%` : undefined }}
           >
             {shownPreview && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -109,7 +125,7 @@ export function AttachmentViewer({
                 src={shownPreview}
                 alt={label}
                 onError={() => setFailedPreview(shownPreview)}
-                className="absolute inset-0 size-full object-contain"
+                className={kind === "image" ? "absolute inset-0 size-full object-contain" : VIDEO_FIT}
               />
             )}
             {src && !failed && kind === "image" && (
@@ -128,22 +144,33 @@ export function AttachmentViewer({
               <video
                 src={src}
                 aria-label={label}
+                poster={usablePreview}
                 controls
+                // Download has its own button, below.
+                controlsList="nodownload"
+                autoPlay
                 playsInline
-                preload="metadata"
-                onError={() => setFailedSrc(src)}
-                className="absolute inset-0 size-full object-contain"
+                onError={(event) => {
+                  const code = event.currentTarget.error?.code;
+                  setCannotPlay(code !== undefined && code >= MEDIA_ERR_DECODE);
+                  setFailedSrc(src);
+                }}
+                className={VIDEO_FIT}
               />
             )}
             {!src && !shownPreview && !original.isError && (
               <p role="status" className="text-sm text-app-muted">{t("thread.loadingAttachment")}</p>
             )}
             {playbackFailed && !shownPreview && (
-              <div className="flex flex-col items-center gap-2 text-app-muted">
-                {kind === "image" ? <ImageOff aria-hidden /> : <Play aria-hidden />}
-                <Button type="button" variant="ghost" onClick={retry}>
-                  {t("thread.didntLoadRetry")}
-                </Button>
+              <div className="flex max-w-sm flex-col items-center gap-2 px-4 text-center text-balance text-sm text-app-muted">
+                {kind === "image" && <ImageOff aria-hidden />}
+                {held}
+                {!held && cannotPlay && t("thread.videoCantPlay")}
+                {!held && !cannotPlay && (
+                  <Button type="button" variant="ghost" onClick={retry}>
+                    {t("thread.didntLoadRetry")}
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -191,7 +218,7 @@ export function AttachmentViewer({
           )}
           <Button
             type="button"
-            variant="outline"
+            variant={cannotPlay && !held ? "default" : "outline"}
             disabled={!src}
             onClick={() => {
               if (src) downloadAttachment(src, fileName);
