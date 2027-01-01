@@ -581,9 +581,11 @@ export class Office {
     };
   }
 
-  private visitOf({ task_id, date, start, end, assignee_id }: Booking) {
+  /** `before` is where a visit that moves stands now: its old time is named when that has to change. */
+  private visitOf({ id, task_id, date, start, end, assignee_id }: Booking, before: Booking[] = []) {
     const { title } = rowOf(this.tasks, task_id);
-    return { task_id, title, date, start, end, assignee_ids: assignee_id ? [assignee_id] : [], warning: null };
+    const old = before.find((one) => one.id === id && (one.start !== start || one.end !== end));
+    return { task_id, title, date, start, end, was: old ? { start: old.start, end: old.end } : null, assignee_ids: assignee_id ? [assignee_id] : [], warning: null };
   }
 
   /** "Book all": each task without a day gets free hours of whoever has it, or of anybody: on the day it is due, or the first. */
@@ -622,7 +624,7 @@ export class Office {
       taken.push(moved);
       save.push(moved);
     }
-    return { to: save[0]?.date ?? days[0], visits: save.map((one) => this.visitOf(one)), save, remove: [], texts: [] };
+    return { to: save[0]?.date ?? days[0], visits: save.map((one) => this.visitOf(one, leaving)), save, remove: [], texts: [] };
   }
 
   // ---- Routes --------------------------------------------------------------------------------

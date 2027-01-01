@@ -32,7 +32,7 @@ export function FieldRow({ icon: Icon, iconClass = "text-app-muted", action, wra
       <span className="flex h-10 w-5 shrink-0 md:h-9 items-center justify-center">
         <Icon className={cn("size-4", !late && iconClass)} strokeWidth={1.75} aria-hidden />
       </span>
-      <div className={cn("min-w-0 flex-1", wraps && "basis-32")}>{children}</div>
+      <div className={cn("min-w-0 flex-1", wraps && "basis-auto")}>{children}</div>
       {action && <div className="ml-auto flex h-10 shrink-0 items-center md:h-9">{action}</div>}
     </div>
   );
@@ -90,12 +90,19 @@ export function FieldText({
 }) {
   const [draft, setDraft] = useState(value);
   const saved = useRef(value);
+  const over = useRef<string>(undefined);
   // While rendering, since an effect would undo what somebody typed just before it ran.
   const [given, setGiven] = useState(value);
   if (given !== value) {
     setGiven(value);
-    setDraft(value);
-    saved.current = value;
+    // A colleague's change doesn't replace words that are still being typed.
+    if (draft === saved.current) {
+      setDraft(value);
+      saved.current = value;
+    } else if (value === over.current) {
+      // The last save didn't go through, so what is stored is the text before it again.
+      saved.current = value;
+    }
   }
   const commit = (text: string) => {
     const was = saved.current;

@@ -465,6 +465,22 @@ final class TaskDetailModel {
         })
     }
 
+    /// Where today's visits of `person` land when they are that much later (D313).
+    func loadLate(_ person: String, _ minutes: Int) async throws -> DayMove {
+        try await graph.api.get(
+            "/v1/planner/late", query: RunningLateSheet.query(person: person, minutes: minutes), companyId: companyId,
+            useOfflineFallback: false
+        )
+    }
+
+    func saveVisits(_ change: BookingChange, today: String) async throws -> SavedBookings {
+        try await graph.api.put(
+            "/v1/planner/bookings",
+            body: BookingsRequest(day: PlannerClock.monday(of: today), change: change),
+            companyId: companyId
+        )
+    }
+
     func toggleConfirmed() {
         guard let task else { return }
         let isConfirmed = task.confirmed_at == nil

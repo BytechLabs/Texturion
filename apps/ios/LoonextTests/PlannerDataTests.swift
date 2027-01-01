@@ -457,6 +457,27 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(week.bookings[1].warning?.text(locale: "en"), "Needs 13 more min to drive there")
     }
 
+    func testTheCustomersOfWhoeverRunsLateAreToldSo() throws {
+        let json = """
+        {"to":"2026-12-24","visits":[
+          {"task_id":"roof","title":"Roof","date":"2026-12-24","start":"10:30","end":"11:30",
+           "was":{"start":"10:00","end":"11:00"},"assignee_ids":["ana"],"warning":null},
+          {"task_id":"fence","title":"Fence","date":"2026-12-24","start":"14:00","end":"15:00",
+           "was":null,"assignee_ids":["ana"],"warning":null}],
+         "save":[{"id":"b1","task_id":"roof","assignee_id":"ana","date":"2026-12-24","start":"10:30","end":"11:30"}],
+         "remove":[],"texts":["roof"],"full":[]}
+        """
+        let move = try JSONDecoder().decode(DayMove.self, from: Data(json.utf8))
+        XCTAssertEqual(move.visits.map(\.was), [VisitTimes(start: "10:00", end: "11:00"), nil])
+        var change = move.change
+        XCTAssertNil(BookingsRequest(day: "2026-12-21", change: change).late)
+        change.late = true
+        let request = BookingsRequest(day: "2026-12-21", change: change)
+        XCTAssertEqual(request.late, true)
+        XCTAssertEqual(request.texts, ["roof"])
+        XCTAssertEqual(RunningLateSheet.query(person: "ana", minutes: 60), ["person": "ana", "by": "60"])
+    }
+
     func testASaveAnswersWithTheTextsToAskAboutAndWhatUndoSendsBack() throws {
         let json = """
         {"week":{"today":"2026-12-24","days":[],"people":[],"tasks":[],"bookings":[],"more_tasks":false},

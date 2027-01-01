@@ -3,17 +3,16 @@ package com.loonext.android.features.settings
 
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
+    WhatsNewEntry("2027-01-01", "whatsNew.runningLateTitle", "whatsNew.runningLateBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.worksAloneTitle", "whatsNew.worksAloneBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.shortTaskNamesTitle", "whatsNew.shortTaskNamesBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.dueBeforeVisitTitle", "whatsNew.dueBeforeVisitBody"),
+    WhatsNewEntry("2027-01-01", "whatsNew.changesShowRightAwayTitle", "whatsNew.changesShowRightAwayBody"),
+    WhatsNewEntry("2027-01-01", "whatsNew.bothKeepTheirWordsTitle", "whatsNew.bothKeepTheirWordsBody"),
+    WhatsNewEntry("2027-01-01", "whatsNew.numberAnswersAtAGlanceTitle", "whatsNew.numberAnswersAtAGlanceBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.thisWasNotMeTitle", "whatsNew.thisWasNotMeBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.codeBeforePasswordTitle", "whatsNew.codeBeforePasswordBody"),
     WhatsNewEntry("2026-12-28", "whatsNew.askedBeforeTextingTitle", "whatsNew.askedBeforeTextingBody"),
     WhatsNewEntry("2026-12-28", "whatsNew.doneSaysWhenTitle", "whatsNew.doneSaysWhenBody"),
     WhatsNewEntry("2026-12-28", "whatsNew.deletedTasksComeBackTitle", "whatsNew.deletedTasksComeBackBody"),
-    WhatsNewEntry("2026-12-28", "whatsNew.onMyWayFromTaskTitle", "whatsNew.onMyWayFromTaskBody"),
-    WhatsNewEntry("2026-12-28", "whatsNew.doThisAgainTitle", "whatsNew.doThisAgainBody"),
-    WhatsNewEntry("2026-12-28", "whatsNew.weekCarriesOnTitle", "whatsNew.weekCarriesOnBody"),
-    WhatsNewEntry("2026-12-28", "whatsNew.chaseFromForYouTitle", "whatsNew.chaseFromForYouBody"),
-    WhatsNewEntry("2026-12-28", "whatsNew.bookFromTheTaskTitle", "whatsNew.bookFromTheTaskBody"),
 )

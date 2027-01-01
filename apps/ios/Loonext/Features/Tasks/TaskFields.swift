@@ -71,6 +71,8 @@ struct TaskFieldActions {
     var openConversation: (@MainActor () -> Void)?
     /// Tells them somebody is driving there.
     var sayOnMyWay: (@MainActor (OnMyWayChoice) -> Void)?
+    /// Pushes back what they still have today. Nil when somebody else goes there.
+    var runLate: (@MainActor () -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
@@ -160,12 +162,17 @@ struct TaskFields: View {
         spoken: String? = nil,
         color: Color = BrandColor.ink,
         iconColor: Color? = nil,
-        action: @escaping @MainActor () -> Void
+        action: (@MainActor () -> Void)?
     ) -> some View {
-        Button(action: action) {
-            TaskRow(icon: icon, iconColor: iconColor ?? (color == BrandColor.ink ? BrandColor.muted600 : color)) {
-                Text(title).foregroundStyle(color)
-            }
+        let row = TaskRow(icon: icon, iconColor: iconColor ?? (color == BrandColor.ink ? BrandColor.muted600 : color)) {
+            Text(title).foregroundStyle(color)
+        }
+        if let action {
+            Button(action: action) { row }
+                .buttonStyle(.plain)
+                .accessibilityLabel(spoken ?? title)
+        } else {
+            row.accessibilityLabel(spoken ?? title)
         }
     }
 
@@ -261,8 +268,9 @@ struct TaskFields: View {
                         ["when": words(due.when)]
                     ),
                     color: isLate ? LeadTone.late.ink : BrandColor.ink,
-                    iconColor: isTooLate ? BrandColor.overdueAmber : nil
-                ) { sheet = .due }
+                    iconColor: isTooLate ? BrandColor.overdueAmber : nil,
+                    action: opens(.due)
+                )
             } actions: {
                 if !isBooked { dateMarks }
             }
@@ -308,7 +316,10 @@ struct TaskFields: View {
                 customerName(customer)
             } actions: {
                 if let say = actions.sayOnMyWay, !values.onMyWay.isEmpty {
-                    NextStepButton(step: onMyWayStep(values.onMyWay, locale: appLocale, onChoose: say), tone: .plain)
+                    NextStepButton(
+                        step: onMyWayStep(values.onMyWay, locale: appLocale, onLate: actions.runLate, onChoose: say),
+                        tone: .plain
+                    )
                 }
                 if let openConversation = actions.openConversation {
                     TaskRowIconButton(

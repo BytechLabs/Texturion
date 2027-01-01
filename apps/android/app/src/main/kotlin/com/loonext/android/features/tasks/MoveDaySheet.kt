@@ -2,6 +2,8 @@ package com.loonext.android.features.tasks
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -9,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SpeakerNotesOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +27,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -82,13 +87,6 @@ internal fun MoveDaySheet(
 
     fun nameOf(id: String) = opened.people.firstOrNull { it.id == id }?.name
         ?: AppStrings.translate(locale, "contactsTasks.teammate")
-
-    /** The time a visit has now, when it has to change. */
-    fun timeBefore(visit: MovedVisit): String? {
-        val before = bookings.filter { it.task_id == visit.task_id }
-        val first = before.firstOrNull()?.takeIf { before.none { it.start == visit.start && it.end == visit.end } } ?: return null
-        return TimestampFormat.timeRange(LocalTime.parse(first.start), LocalTime.parse(first.end), locale)
-    }
 
     val move = answer?.second
     val going = ask.giveTo ?: ask.person
@@ -172,9 +170,9 @@ internal fun MoveDaySheet(
                         // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
                         if (byDay.keys != setOf(move.to) || day !in opened.days) SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(day), false, locale).replaceFirstChar(Char::titlecase))
                         // The ones to look at come first: another time, then something wrong or nobody going.
-                        for (visit in visits.sortedWith(compareBy({ timeBefore(it) == null }, { it.warning == null && it.assignee_ids.isNotEmpty() }))) {
+                        for (visit in visits.sortedWith(compareBy({ it.was == null }, { it.warning == null && it.assignee_ids.isNotEmpty() }))) {
                             val repeats = opened.task(visit.task_id)?.repeats == true
-                            MovedVisitCard(visit, repeats, timeBefore(visit), namesOn(visit))
+                            MovedVisitCard(visit, namesOn(visit), repeats)
                         }
                     }
                 }
@@ -191,10 +189,15 @@ private fun <T> Choices(label: String, options: List<SelectOption<T>>, chosen: T
     }
 }
 
+/** Where one visit lands, before it is saved: the new time, and the one it had when that has to change. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MovedVisitCard(visit: MovedVisit, repeats: Boolean, before: String?, names: List<String>) {
+internal fun MovedVisitCard(visit: MovedVisit, names: List<String>, repeats: Boolean = false) {
     val locale = LocalAppLocale.current
-    val time = TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale)
+    fun range(start: String, end: String) = TimestampFormat.timeRange(LocalTime.parse(start), LocalTime.parse(end), locale)
+    val was = visit.was
+    val quiet = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+    val small = MaterialTheme.typography.bodySmall
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -203,20 +206,31 @@ private fun MovedVisitCard(visit: MovedVisit, repeats: Boolean, before: String?,
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text((listOf(time) + names).joinToString(", "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
-                if (repeats) {
-                    Icon(Icons.Outlined.Repeat, contentDescription = t("contactsTasks.repeats"), modifier = Modifier.size(IconSize.Small))
-                }
-            }
-            if (visit.assignee_ids.isEmpty()) WarningLine(t("contactsTasks.planNobody"))
-            if (before != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(IconSize.Small))
-                    Text(t("contactsTasks.planWas", "time" to before), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(range(visit.start, visit.end)) }
+                            if (was == null) names.forEach { append(", $it") }
+                        },
+                        style = small,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (repeats) {
+                        Icon(Icons.Outlined.Repeat, contentDescription = t("contactsTasks.repeats"), modifier = Modifier.size(IconSize.Small))
+                    }
+                }
+                if (was != null) Text(t("contactsTasks.planWas", "time" to range(was.start, was.end)), style = small, color = quiet)
+            }
+            if (was != null && names.isNotEmpty()) Text(names.joinToString(", "), style = small)
+            if (visit.assignee_ids.isEmpty()) WarningLine(t("contactsTasks.planNobody"))
+            visit.warning?.let { WarningRow(it) }
+            if (visit.untold) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(Icons.Outlined.SpeakerNotesOff, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+                    Text(t("contactsTasks.planLateUntold", "name" to (visit.customer ?: t("contactsTasks.planTheCustomer"))), style = small)
                 }
             }
-            visit.warning?.let { WarningRow(it) }
         }
     }
 }

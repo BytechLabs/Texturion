@@ -203,16 +203,6 @@ struct MoveDaySheet: View {
         }
     }
 
-    /// The time a visit has now, when it has to change.
-    private func timeBefore(_ visit: MovedVisit) -> String? {
-        let before = bookings.filter { $0.task_id == visit.task_id }
-        guard let first = before.first,
-              !before.contains(where: { $0.start == visit.start && $0.end == visit.end }) else { return nil }
-        return TimestampFormat.clockRange(
-            wallClockDate(first.start), wallClockDate(first.end), locale: appLocale, timeZone: .gmt
-        )
-    }
-
     private func days(of move: DayMove) -> [String] { Set(move.visits.map(\.date)).sorted() }
 
     private func dayVisits(_ day: String, in move: DayMove) -> some View {
@@ -232,53 +222,22 @@ struct MoveDaySheet: View {
 
     /// The ones to look at come first: another time, then something wrong or nobody going.
     private func lookFirst(_ visits: [MovedVisit]) -> [MovedVisit] {
-        let changed = visits.filter { timeBefore($0) != nil }
-        let others = visits.filter { timeBefore($0) == nil }
+        let changed = visits.filter { $0.was != nil }
+        let others = visits.filter { $0.was == nil }
         return changed + others.filter(needsLook) + others.filter { !needsLook($0) }
     }
 
     private func needsLook(_ visit: MovedVisit) -> Bool { visit.warning != nil || visit.assignee_ids.isEmpty }
 
     private func card(_ visit: MovedVisit) -> some View {
-        let time = TimestampFormat.clockRange(
-            wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
-        )
         // Nobody is named on a visit when only those chosen above go to it.
         let chosen = going.map { [$0] } ?? people
         let isPlain = opened.people.count == 1 || visit.assignee_ids.allSatisfy(chosen.contains)
-        let who = isPlain ? [] : visit.assignee_ids.map(name)
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(visit.title)
-                .font(.golos(15, weight: .medium))
-            HStack(spacing: 5) {
-                Text(([time] + who).joined(separator: ", "))
-                    .font(.golos(13))
-                    .monospacedDigit()
-                if opened.task(visit.task_id)?.repeats == true {
-                    Image(systemName: "repeat")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .accessibilityLabel(text("contactsTasks.repeatingTask"))
-                }
-            }
-            if visit.assignee_ids.isEmpty { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
-            if let before = timeBefore(visit) {
-                HStack(spacing: 5) {
-                    Image(systemName: "clock")
-                        .font(.scaled(IconSize.small, weight: .medium))
-                        .accessibilityHidden(true)
-                    Text(text("contactsTasks.planWas", ["time": before]))
-                        .font(.golos(13, weight: .medium))
-                        .monospacedDigit()
-                }
-            }
-            if let warning = visit.warning?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
-        }
-        .foregroundStyle(BrandColor.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .accessibilityElement(children: .combine)
+        return MovedVisitCard(
+            visit: visit,
+            names: isPlain ? [] : visit.assignee_ids.map(name),
+            repeats: opened.task(visit.task_id)?.repeats == true
+        )
     }
 
     // MARK: - Loading and saving
@@ -319,6 +278,75 @@ struct MoveDaySheet: View {
 private struct MoveAttempt: Equatable {
     let ask: DayMoveAsk
     let number: Int
+}
+
+/// Where one visit lands, before it is saved: the new time, and the one it had when that has to change.
+struct MovedVisitCard: View {
+    let visit: MovedVisit
+    let names: [String]
+    var repeats = false
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func text(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    private func range(_ start: String, _ end: String) -> String {
+        TimestampFormat.clockRange(wallClockDate(start), wallClockDate(end), locale: appLocale, timeZone: .gmt)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(visit.title)
+                .font(.golos(15, weight: .medium))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { times }
+                VStack(alignment: .leading, spacing: 2) { times }
+            }
+            if visit.was != nil, !names.isEmpty {
+                Text(names.joined(separator: ", "))
+                    .font(.golos(13))
+            }
+            if visit.assignee_ids.isEmpty { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
+            if let warning = visit.warning?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
+            if visit.untold == true {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
+                        .font(.scaled(IconSize.small))
+                        .accessibilityHidden(true)
+                    Text(text("contactsTasks.planLateUntold", ["name": visit.customer ?? text("contactsTasks.planTheCustomer")]))
+                        .font(.golos(13))
+                }
+            }
+        }
+        .foregroundStyle(BrandColor.ink)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var times: some View {
+        let who = visit.was == nil ? names.map { ", " + $0 }.joined() : ""
+        HStack(spacing: 5) {
+            (Text(range(visit.start, visit.end)).font(.golos(13, weight: .semibold)) + Text(who).font(.golos(13)))
+                .monospacedDigit()
+            if repeats {
+                Image(systemName: "repeat")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .accessibilityLabel(text("contactsTasks.repeatingTask"))
+            }
+        }
+        if let was = visit.was {
+            Text(text("contactsTasks.planWas", ["time": range(was.start, was.end)]))
+                .font(.golos(13))
+                .monospacedDigit()
+                .opacity(0.75)
+        }
+    }
 }
 
 /// Over the visits of one day.

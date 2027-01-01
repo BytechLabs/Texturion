@@ -71,6 +71,15 @@ describe("booking a visit", () => {
     });
   });
 
+  it("offers a text that says so when somebody runs late", async () => {
+    const offer = textOffer({ task_id: TASK_ID });
+    // Whoever opted out was named on their visit before this was saved.
+    const stopped = textOffer({ id: "abababab-0000-4000-8000-000000000009", task_id: TASK_ID, opted_out: true });
+    const { sent, answer } = await book([TASK_ID], { offers: [offer, stopped] }, { late: true });
+    expect(sent).toMatchObject({ p_texts: [{ task_id: TASK_ID, late: true }] });
+    expect(answer).toMatchObject({ offers: [{ id: offer.id }] });
+  });
+
   it("offers nothing otherwise, and Undo offers again what this dropped", async () => {
     const { sent, answer } = await book([], { offers: [], stopped_texts: [TASK_ID] });
     expect(sent).toMatchObject({ p_texts: [] });
@@ -217,6 +226,26 @@ describe("booking a visit", () => {
     ]);
     const past = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-04", { companyId: COMPANY_ID });
     expect(past.status).toBe(422);
+  });
+
+  it("shows where today's visits land when somebody runs late", async () => {
+    vi.setSystemTime("2027-01-08T02:00:00Z");
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => ({
+      ...planWith(null),
+      blocks: [{ id: "b1", task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-08T02:30:00Z", ends_at: "2027-01-08T03:30:00Z" }],
+    }));
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token();
+    const ask = (query: string) => apiRequest(app, env, token, `/v1/planner/late?${query}`, { companyId: COMPANY_ID });
+    // It is still the 7th in Toronto.
+    await expect((await ask(`person=${MEMBER_ID}&by=60`)).json()).resolves.toMatchObject({
+      to: "2027-01-07", visits: [{ start: "22:30", was: { start: "21:30", end: "22:30" } }], save: [{ id: "b1", date: "2027-01-07", start: "22:30", end: "23:30" }],
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read")[0].body).toMatchObject({ p_day: "2027-01-07", p_days: 4 });
+    const refused = await Promise.all([ask(`person=${TASK_ID}&by=60`), ask(`person=${MEMBER_ID}&by=7`), ask("by=30")]);
+    expect(refused.map(({ status }) => status)).toEqual([404, 422, 422]);
   });
 
   it("books what waits on paper, and refuses a day that has passed or somebody it doesn't know", async () => {
