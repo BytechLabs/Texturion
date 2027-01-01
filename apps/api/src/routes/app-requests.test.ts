@@ -137,13 +137,16 @@ interface Sent {
   text: string;
 }
 
-async function call(sb: ReturnType<typeof world>, path: string, body?: unknown, options: { env?: typeof env; sent?: Sent[] } = {}) {
+type Counter = { limit: ReturnType<typeof vi.fn<(asked: { key: string }) => Promise<{ success: boolean }>>> };
+const counter = (answer = true): Counter => ({ limit: vi.fn(async () => ({ success: answer })) });
+
+async function call(sb: ReturnType<typeof world>, path: string, body?: unknown, options: { env?: object; sent?: Sent[] } = {}) {
   stubFetch(jwksRoute(auth), sb.route, async (url, request) => {
     if (url.href !== EMAIL_URL) return undefined;
     options.sent?.push(await sentEmail(request));
     return Response.json({ MessageId: "email_1" });
   });
-  return apiRequest(app, options.env ?? env, await auth.token(), `/v1/app-requests${path}`, {
+  return apiRequest(app, (options.env ?? env) as typeof env, await auth.token(), `/v1/app-requests${path}`, {
     method: "POST",
     companyId: COMPANY_ID,
     ...(body === undefined ? {} : { body }),
@@ -166,6 +169,23 @@ const ALLOW = `/${REQUEST_ID}/allow`;
 const REFUSE = `/${REQUEST_ID}/refuse`;
 const EVERY_NUMBER = { all_numbers: true, number_ids: [] };
 
+describe("what a refusal is told with", () => {
+  it("is a word and a status, and only what can work later says to come back", () => {
+    expect(APP_REQUEST_REFUSALS).toEqual({
+      link: 422,
+      ask_an_admin: 403,
+      ran_out: 410,
+      numbers: 422,
+      too_many_today: 409,
+      too_many_at_once: 409,
+      wait: 429,
+      off: 503,
+      busy: 503,
+    });
+    expect(Object.isFrozen(APP_REQUEST_REFUSALS)).toBe(true);
+  });
+});
+
 describe("while nothing connects", () => {
   it.each([
     ["", askedByPersonApp],
@@ -173,7 +193,7 @@ describe("while nothing connects", () => {
     [REFUSE, undefined],
   ])("POST /v1/app-requests%s is not there without the keys of the check", async (path, body) => {
     const sb = world("owner", pressed({ app_allow_open: () => REQUEST_ID, app_allow_refuse: () => goesBack() }));
-    const res = await call(sb, path, body, { env: completeEnv() as typeof env });
+    const res = await call(sb, path, body, { env: completeEnv() });
     expect(res.status).toBe(404);
     expect(reached(sb)).toEqual([]);
   });
@@ -279,6 +299,31 @@ describe("POST /v1/app-requests", () => {
     const res = await call(sb, "", body);
     expect(res.status).toBe(422);
     expect(reached(sb)).toEqual([]);
+  });
+
+  it("counts every open for the person, before it reads what the page handed over", async () => {
+    const ten = counter();
+    const sb = world("member", { app_allow_open: () => REQUEST_ID });
+    await call(sb, "", askedByPersonApp, { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
+    await call(sb, "", { nothing: "of ours" }, { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
+    expect(ten.limit.mock.calls.map(([one]) => one.key)).toEqual([`allow_page_opens:${auth.subject}`, `allow_page_opens:${auth.subject}`]);
+  });
+
+  it("past the count, stores nothing and says to wait a minute", async () => {
+    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
+    const res = await call(sb, "", askedByPersonApp, { env: { ...env, APP_COUNT_10_PER_MINUTE: counter(false) } });
+    expect(res.headers.get("Retry-After")).toBe("60");
+    await expect(refused(res)).resolves.toEqual(refusal("wait"));
+    expect(reached(sb)).toEqual([]);
+  });
+
+  it("counts an answer to a request for nobody: each answers one open, which was counted", async () => {
+    const ten = counter(false);
+    const counted = { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } };
+    expect((await call(world("owner", pressed()), ALLOW, EVERY_NUMBER, counted)).status).toBe(200);
+    const cancelled = world("owner", { app_allow_read: () => storedForPerson, app_allow_refuse: () => [{ redirect_uri: PERSON_BACK, state: STATE }] });
+    expect((await call(cancelled, REFUSE, undefined, counted)).status).toBe(200);
+    expect(ten.limit).not.toHaveBeenCalled();
   });
 
   it.each([

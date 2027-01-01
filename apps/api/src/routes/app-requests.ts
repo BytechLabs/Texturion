@@ -29,6 +29,7 @@ import { z } from "zod";
 import { announceAppConnected } from "../auth/account-notices";
 import { requireProofToConnectApp } from "../auth/confirm-action";
 import { ALLOW_REQUEST_NAMES, backToTheApp, checkAllowRequest } from "../connected-apps/allow-request";
+import { APP_EDGE_WINDOW_SECONDS, appEdgeTake } from "../connected-apps/edge-count";
 import { APP_TOKENS_BUSY_RETRY_AFTER_SECONDS, connecting } from "../connected-apps/oauth-token";
 import { APP_OFF_RETRY_AFTER_SECONDS } from "../connected-apps/request";
 import { mintAppToken } from "../connected-apps/token";
@@ -53,6 +54,8 @@ export const APP_REQUEST_REFUSALS = Object.freeze({
   too_many_today: 409,
   /** This person has as many of their own apps connected as one person may. */
   too_many_at_once: 409,
+  /** This person opened the Allow page as often as anybody may in a minute. */
+  wait: 429,
   /** We switched this app off, or every app. */
   off: 503,
   /** The database could not take the turn in time. Nothing happened. */
@@ -61,6 +64,7 @@ export const APP_REQUEST_REFUSALS = Object.freeze({
 export type AppRequestRefusal = keyof typeof APP_REQUEST_REFUSALS;
 
 const RETRY_AFTER_SECONDS: Readonly<Partial<Record<AppRequestRefusal, number>>> = Object.freeze({
+  wait: APP_EDGE_WINDOW_SECONDS,
   off: APP_OFF_RETRY_AFTER_SECONDS,
   busy: APP_TOKENS_BUSY_RETRY_AFTER_SECONDS,
 });
@@ -116,6 +120,11 @@ const askedSchema = z.strictObject(
 appRequestRoutes.post("/app-requests", async (c) => {
   const env = getEnv(c.env);
   if (!connecting(env)) return c.notFound();
+  // The same ten a minute as for the address the browser came from, held for the
+  // person now that there is one. Every press answers one stored request, so
+  // this bounds the presses and the emails after them as well.
+  const opens = await appEdgeTake(env, "allow_page_opens", c.get("userId"));
+  if (!opens.allowed) return refuse(c, "wait");
   const checked = checkAllowRequest(env, await parseJsonBody(c, askedSchema));
   // Whatever is wrong, the person is told the same and the browser is sent nowhere:
   // an app's own mistakes were told to the app before the browser got here.
