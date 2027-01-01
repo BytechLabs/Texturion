@@ -969,6 +969,7 @@
     "is_on_legal_hold": [{"args":[["p_company_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "job_rating_cooldown_days": [{"args":[],"set":false,"saves":false,"returns":"value","table":null}],
     "lapsed_text_enablement_orders": [{"args":[["p_phone_e164","text",true],["p_company_id","uuid",true]],"set":true,"saves":false,"returns":"value","table":null}],
+    "late_visit_words": [{"args":[["p_business","text",false],["p_at","timestamp with time zone",false],["p_time_zone","text",false],["p_french","boolean",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "led_a_week_before": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_at","timestamp with time zone",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "live_access_moved": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",true]],"set":false,"saves":true,"returns":"void","table":null}],
     "live_contact_id": [{"args":[["p_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],

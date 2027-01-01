@@ -1594,6 +1594,8 @@ export interface TaskOnMyWay {
   failed: boolean;
   /** What this member can tell them now. */
   choices: OnMyWayChoice[];
+  /** They go there themselves, so they can push it back when they run late. */
+  late?: boolean;
   conversation_id: string;
 }
 

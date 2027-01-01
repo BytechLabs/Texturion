@@ -3,6 +3,11 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2027-01-01",
+        title: "whatsNew.runningLateTitle",
+        body: "whatsNew.runningLateBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-01",
         title: "whatsNew.worksAloneTitle",
         body: "whatsNew.worksAloneBody"
     ),
@@ -15,6 +20,21 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2027-01-01",
         title: "whatsNew.dueBeforeVisitTitle",
         body: "whatsNew.dueBeforeVisitBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-01",
+        title: "whatsNew.changesShowRightAwayTitle",
+        body: "whatsNew.changesShowRightAwayBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-01",
+        title: "whatsNew.bothKeepTheirWordsTitle",
+        body: "whatsNew.bothKeepTheirWordsBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-01",
+        title: "whatsNew.numberAnswersAtAGlanceTitle",
+        body: "whatsNew.numberAnswersAtAGlanceBody"
     ),
     WhatsNewEntry(
         date: "2027-01-01",
@@ -40,30 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-28",
         title: "whatsNew.deletedTasksComeBackTitle",
         body: "whatsNew.deletedTasksComeBackBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.onMyWayFromTaskTitle",
-        body: "whatsNew.onMyWayFromTaskBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.doThisAgainTitle",
-        body: "whatsNew.doThisAgainBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.weekCarriesOnTitle",
-        body: "whatsNew.weekCarriesOnBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.chaseFromForYouTitle",
-        body: "whatsNew.chaseFromForYouBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.bookFromTheTaskTitle",
-        body: "whatsNew.bookFromTheTaskBody"
     ),
 ]

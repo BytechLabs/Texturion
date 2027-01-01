@@ -10,12 +10,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 /** The button for the one thing to do next. With more than one way to do it, it asks which. */
-export function NextStep({ label, busy = false, heading, actions, tone }: NextAction & { tone?: LeadTone }) {
+export function NextStep({ label, busy = false, heading, actions, instead, tone }: NextAction & { tone?: LeadTone }) {
   // Filled where it answers what the conversation leads with, and plain anywhere else.
   const look = {
     variant: tone && tone !== "plain" ? "default" as const : "outline" as const,
@@ -24,7 +25,7 @@ export function NextStep({ label, busy = false, heading, actions, tone }: NextAc
       tone === "failed" && "bg-app-failed-ink text-app-failed hover:bg-app-failed-ink/90",
     ),
   };
-  if (actions.length === 1) {
+  if (actions.length === 1 && !instead) {
     return (
       <Button type="button" {...look} size="sm" disabled={busy} onClick={() => actions[0].onSelect()}>
         {label}
@@ -34,7 +35,7 @@ export function NextStep({ label, busy = false, heading, actions, tone }: NextAc
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" {...look} size="sm" disabled={busy}>
+        <Button type="button" {...look} className={cn(look.className, "gap-1 pr-2!")} size="sm" disabled={busy}>
           {label}
           <ChevronDown strokeWidth={1.75} aria-hidden />
         </Button>
@@ -46,6 +47,12 @@ export function NextStep({ label, busy = false, heading, actions, tone }: NextAc
             {action.short ?? action.label}
           </DropdownMenuItem>
         ))}
+        {instead && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => instead.onSelect()}>{instead.label}</DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

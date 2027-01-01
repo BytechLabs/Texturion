@@ -4,6 +4,12 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2027-01-01",
+    title: "whatsNew.runningLateTitle",
+    body: "whatsNew.runningLateBody",
+    href: "/tasks/planner",
+  },
+  {
+    date: "2027-01-01",
     title: "whatsNew.worksAloneTitle",
     body: "whatsNew.worksAloneBody",
     href: "/tasks",
@@ -19,6 +25,24 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.dueBeforeVisitTitle",
     body: "whatsNew.dueBeforeVisitBody",
     href: "/tasks",
+  },
+  {
+    date: "2027-01-01",
+    title: "whatsNew.changesShowRightAwayTitle",
+    body: "whatsNew.changesShowRightAwayBody",
+    href: "/contacts",
+  },
+  {
+    date: "2027-01-01",
+    title: "whatsNew.bothKeepTheirWordsTitle",
+    body: "whatsNew.bothKeepTheirWordsBody",
+    href: "/contacts",
+  },
+  {
+    date: "2027-01-01",
+    title: "whatsNew.numberAnswersAtAGlanceTitle",
+    body: "whatsNew.numberAnswersAtAGlanceBody",
+    href: "/settings/numbers",
   },
   {
     date: "2027-01-01",
@@ -48,36 +72,6 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-28",
     title: "whatsNew.deletedTasksComeBackTitle",
     body: "whatsNew.deletedTasksComeBackBody",
-    href: "/tasks",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.onMyWayFromTaskTitle",
-    body: "whatsNew.onMyWayFromTaskBody",
-    href: "/tasks",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.doThisAgainTitle",
-    body: "whatsNew.doThisAgainBody",
-    href: "/tasks",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.weekCarriesOnTitle",
-    body: "whatsNew.weekCarriesOnBody",
-    href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.chaseFromForYouTitle",
-    body: "whatsNew.chaseFromForYouBody",
-    href: "/for-you",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.bookFromTheTaskTitle",
-    body: "whatsNew.bookFromTheTaskBody",
     href: "/tasks",
   },
 ];

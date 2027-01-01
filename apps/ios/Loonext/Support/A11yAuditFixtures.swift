@@ -103,6 +103,7 @@ enum A11yFixtureData {
         case "/v1/company/ai-settings": return json([String: Any]())
         case "/v1/planner": return json(planner())
         case "/v1/planner/move": return json(movedDay())
+        case "/v1/planner/late": return json(lateDay())
         case "/v1/planner/fill": return json(filledWeek())
         case "/v1/calls": return json(page(query.contains(contactId) ? calls() : []))
         case "/v1/contacts/\(contactId)": return json(contact())
@@ -509,8 +510,10 @@ enum A11yFixtureData {
         [
             "to": plannerDay(1),
             "visits": [
-                placed("sink", "Install sink", on: 1, "10:30", "12:30", ["u1"]),
-                placed("faucet", "Replace faucet", on: 1, "13:00", "14:30", ["u1"]),
+                placed("sink", "Install sink", on: 1, "10:30", "12:30", ["u1"])
+                    .merging(["was": ["start": "09:00", "end": "11:00"]]) { $1 },
+                placed("faucet", "Replace faucet", on: 1, "13:00", "14:30", ["u1"])
+                    .merging(["was": ["start": "10:30", "end": "12:00"]]) { $1 },
                 placed("fence", "Mend fence", on: 1, "13:00", "14:30", []),
                 placed("drain", "Clear drain", on: 1, "13:00", "15:00", ["u3"])
                     .merging(["warning": ["reason": "off"]]) { $1 },
@@ -518,6 +521,21 @@ enum A11yFixtureData {
             "save": [savedVisit("sink-today", "sink", on: 1, "10:30", "12:30")],
             "remove": [Any](),
             "texts": [String](),
+        ]
+    }
+
+    private static func lateDay() -> [String: Any] {
+        [
+            "to": plannerDay(0),
+            "visits": [
+                placed("sink", "Install sink", on: 0, "11:00", "13:00", ["u1"])
+                    .merging(["was": ["start": "10:30", "end": "12:30"]]) { $1 },
+                placed("faucet", "Replace faucet", on: 0, "13:30", "15:00", ["u1", "u3"])
+                    .merging(["was": ["start": "13:00", "end": "14:30"], "untold": true, "customer": "Maria Alvarez"]) { $1 },
+            ],
+            "save": [savedVisit("sink-today", "sink", on: 0, "11:00", "13:00")],
+            "remove": [Any](),
+            "texts": ["sink"],
         ]
     }
 

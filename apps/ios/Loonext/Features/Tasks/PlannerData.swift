@@ -126,6 +126,8 @@ struct PlannerWeek: Decodable, Sendable {
     let more_tasks: Bool
     /// Today, or the next day with work in it once today has none left.
     var opens_on: String?
+    /// Whoever has a visit today they can still be late for.
+    var can_run_late: [String]? = nil
 }
 
 struct SavedBooking: Codable, Equatable, Sendable {
@@ -155,6 +157,8 @@ struct BookingChange: Codable, Equatable, Sendable {
     var reminders: [ReminderChoice]? = nil
     /// Tasks whose customer can be texted about the visit. The answer has the texts, for somebody to send.
     var texts: [String]? = nil
+    /// They are told that somebody runs late, and at once.
+    var late: Bool? = nil
     /// Do the same to the visits after this one, for a task that repeats.
     var later: Bool? = nil
     var `repeat`: BookingRepeat? = nil
@@ -187,6 +191,7 @@ struct BookingsRequest: Encodable, Sendable {
     let assignees: [TaskCrew]?
     let reminders: [ReminderChoice]?
     let texts: [String]?
+    let late: Bool?
     let later: Bool?
     let `repeat`: BookingRepeat?
     let series: JSONValue?
@@ -200,6 +205,7 @@ struct BookingsRequest: Encodable, Sendable {
         assignees = change.assignees
         reminders = change.reminders
         texts = change.texts
+        late = change.late
         later = change.later
         `repeat` = change.repeat
         series = change.series
@@ -299,6 +305,12 @@ struct BookingChoice: Sendable {
     var repeats: TaskRepeatChoice? = nil
 }
 
+/// Two times on the clock of the business.
+struct VisitTimes: Decodable, Equatable, Sendable {
+    let start: String
+    let end: String
+}
+
 /// One visit of a day being moved, where it lands.
 struct MovedVisit: Decodable, Equatable, Sendable {
     let task_id: String
@@ -308,6 +320,11 @@ struct MovedVisit: Decodable, Equatable, Sendable {
     let end: String
     let assignee_ids: [String]
     var warning: PlannerWarning? = nil
+    /// The time it had, when it has to change.
+    var was: VisitTimes? = nil
+    /// When somebody runs late: no text reaches this customer.
+    var untold: Bool? = nil
+    var customer: String? = nil
 }
 
 /// One visit "Book all" proposes.

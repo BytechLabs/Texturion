@@ -11,7 +11,7 @@ import { reportHandledFailure } from "../observability/capture";
 import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
 import { syncRemindersAfterWrite } from "../tasks/follow-ups";
 import { fillWeek } from "../tasks/fill-week";
-import { dayMove, joinedPlans } from "../tasks/move-day";
+import { dayLater, dayMove, joinedPlans } from "../tasks/move-day";
 import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } from "../tasks/planner";
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { visitTexts } from "../tasks/visit-texts";
@@ -45,6 +45,8 @@ export const saveRequest = range.extend({
   reminders: z.array(z.object({ task_id: id, on: z.boolean() })).max(200).default([]),
   /** Tasks to offer their customer a text for, about the visit booked here. Nothing goes until somebody sends it. */
   texts: z.array(id).max(200).default([]),
+  /** The text says that somebody runs late. */
+  late: z.boolean().default(false),
   /** Do the same to the visits after this one, for a task that repeats. */
   later: z.boolean().default(false),
   /** What each repeat said before, sent back by Undo. */
@@ -91,6 +93,13 @@ const moveRequest = z.object({
   person: id.optional(),
   give_to: id.optional(),
 }).refine((ask) => !ask.give_to || (ask.person && ask.person !== ask.give_to));
+
+const lateRequest = z.object({
+  /** Whose visits of today. */
+  person: id,
+  /** By how many minutes. */
+  by: z.coerce.number().int().multipleOf(15).min(15).max(480),
+});
 
 const fillRequest = z.object({
   from: date,
@@ -193,6 +202,16 @@ plannerRoutes.get("/planner/move", requireCapability("conversations.note"), asyn
   return c.json(dayMove(plan, { from, to, person, giveTo }, now));
 });
 
+/** Where the visits somebody still has today land when they run late. Saving it is a plain save of its answer. */
+plannerRoutes.get("/planner/late", requireCapability("conversations.note"), async (c) => {
+  const { person, by } = parseWith(lateRequest, c.req.query());
+  const now = Date.now();
+  // Today is yesterday or tomorrow in some places, compared with the server.
+  const plan = await readPlan(c, { day: shiftDay(new Date(now).toISOString().slice(0, 10), -1), days: 4 });
+  if (!plan.members.some((member) => member.id === person)) throw refusal("not_found");
+  return c.json(dayLater(plan, { date: plannerWeek(plan, now).today, person, minutes: by }, now));
+});
+
 /** A day, a time and somebody for every task still to book. Saving it is a plain save of its answer. */
 plannerRoutes.get("/planner/fill", requireCapability("conversations.note"), async (c) => {
   const { from, people, carry } = parseWith(fillRequest, c.req.query());
@@ -237,7 +256,7 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const quiet = isUndo ? taskIds.filter((task) => !body.texts.includes(task)).map((task_id) => ({ task_id, off: true })) : [];
   const [before, texts, crews] = await Promise.all([
     upcomingBookings(db, companyId, taskIds),
-    visitTexts(db, companyId, plan.tasks.filter((task) => taskIds.includes(task.id) && body.texts.includes(task.id))),
+    visitTexts(db, companyId, plan.tasks.filter((task) => taskIds.includes(task.id) && body.texts.includes(task.id)), body.late),
     db.from("task_assignees").select("task_id,user_id").eq("company_id", companyId)
       .in("task_id", taskIds).order("added_at")
       .then((result) => unwrap<{ task_id: string; user_id: string }[]>(result, "people on booked tasks")),
@@ -279,10 +298,12 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const [week, laterWeek] = await Promise.all([body, farDay && { ...body, day: farDay }]
     .map(async (days) => days ? [plannerWeek(await readPlan(c, days), Date.now())] : []));
   const saved = new Set(changes.map((change) => change.id));
+  const texted = await textOffers(db, companyId, offers);
   return c.json({
     week: week[0],
     warning: savedWarning(saved, [...week, ...laterWeek]),
-    offers: await textOffers(db, companyId, offers),
+    // Whoever runs late has read on the visit itself that its customer can't be texted.
+    offers: body.late ? texted.filter((offer) => !offer.opted_out) : texted,
     repeated,
     undo: {
       // A visit booked twice goes too: it was booked here, only the answer to it got lost.

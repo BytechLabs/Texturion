@@ -1652,7 +1652,7 @@ class IssueEvidenceScreenshotTest {
         val visits = listOf(
             "" to """{"task_id":"t6","title":"Hang the gutters at Cypress Ave","date":"$to","start":"08:00","end":"12:00","assignee_ids":[]}""",
             "usr_1" to """{"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]}""",
-            "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","assignee_ids":["usr_1"]}""",
+            "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","was":{"start":"10:30","end":"11:00"},"assignee_ids":["usr_1"]}""",
             "usr_2" to """{"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}""",
             "usr_4" to """{"task_id":"t8","title":"Fix the laundry drain","date":"$to","start":"13:00","end":"15:00","assignee_ids":["usr_4"],"warning":{"reason":"off"}}""",
         ).filter { (whose, _) -> person == null || whose == person }.joinToString(",") { it.second }

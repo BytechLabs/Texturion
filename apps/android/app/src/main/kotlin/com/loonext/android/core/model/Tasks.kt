@@ -395,6 +395,8 @@ data class TaskOnMyWay(
     val failed: Boolean = false,
     /** What this member can tell them now. */
     val choices: List<OnMyWayChoice> = emptyList(),
+    /** They go there themselves, so they can push it back when they run late. */
+    val late: Boolean = false,
     val conversation_id: String,
 )
 

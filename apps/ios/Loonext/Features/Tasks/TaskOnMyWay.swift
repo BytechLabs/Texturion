@@ -26,10 +26,12 @@ extension ToldCustomer {
     }
 }
 
-/// The button that tells the customer somebody is driving there, on the day of the visit (D296).
+/// The button that tells the customer somebody is driving there, on the day of the visit (D296),
+/// or that it will be later (D313).
 @MainActor
 func onMyWayStep(
-    _ choices: [OnMyWayChoice], locale: String?, onChoose: @escaping @MainActor (OnMyWayChoice) -> Void
+    _ choices: [OnMyWayChoice], locale: String?, onLate: (@MainActor () -> Void)? = nil,
+    onChoose: @escaping @MainActor (OnMyWayChoice) -> Void
 ) -> NextStep {
     NextStep(
         label: AppStrings.translate(locale, OnMyWay.Copy.action),
@@ -37,6 +39,9 @@ func onMyWayStep(
             LineAction(id: String(choice.minutes), label: OnMyWay.presetLabel(choice.minutes)) { onChoose(choice) }
         },
         // It says that pressing one sends a text, so that is no surprise.
-        heading: AppStrings.translate(locale, OnMyWay.Copy.prompt)
+        heading: AppStrings.translate(locale, OnMyWay.Copy.prompt),
+        instead: onLate.map {
+            LineAction(id: "late", label: AppStrings.translate(locale, "contactsTasks.planLate"), onSelect: $0)
+        }
     )
 }

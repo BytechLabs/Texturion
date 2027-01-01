@@ -28,7 +28,7 @@ const week: PlannerWeek = {
   bookings: [booked("b1", "paint", "sam"), booked("b2", "sink", "mia")],
 };
 const save = [{ id: "b1", task_id: "paint", assignee_id: "sam", date: "2026-12-09", start: "09:00", end: "11:00" }];
-const visit = { task_id: "paint", title: "Paint the hall", date: "2026-12-09", start: "09:00", end: "11:00", assignee_ids: ["sam"], warning: null };
+const visit = { task_id: "paint", title: "Paint the hall", date: "2026-12-09", start: "09:00", end: "11:00", was: null, assignee_ids: ["sam"], warning: null };
 
 function open(shown = week, people?: string[], dates = ["2026-12-08"]) {
   const onMove = vi.fn();
@@ -53,7 +53,7 @@ describe("moving a day", () => {
   it("names the days only when the visits land on more than one, with the changed times first", async () => {
     apiFetch.mockResolvedValue({
       to: "2026-12-09", save, remove: [], texts: [],
-      visits: [visit, { ...visit, task_id: "sink", title: "Fix the sink", start: "13:00", end: "15:00" }, { ...visit, title: "Paint again", date: "2026-12-10" }],
+      visits: [visit, { ...visit, task_id: "sink", title: "Fix the sink", start: "13:00", end: "15:00", was: { start: "09:00", end: "11:00" } }, { ...visit, title: "Paint again", date: "2026-12-10" }],
     });
     open();
     await expect(screen.findByText("Was 9 – 11 AM")).resolves.toBeDefined();
@@ -97,7 +97,7 @@ describe("moving a day", () => {
 
   it("shows where the visits go, then moves them in one press", async () => {
     const onMove = open();
-    await expect(screen.findByText("9 – 11 AM, Sam")).resolves.toBeDefined();
+    expect((await screen.findByText("9 – 11 AM")).parentElement?.textContent.replaceAll(/\s/gu, " ")).toBe("9 – 11 AM, Sam");
     expect(button(/December 9/).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(button("Move"));
     expect(onMove).toHaveBeenCalledWith({ save, remove: [], texts: ["paint"] }, "Moved to Wed, Dec 9.");
@@ -147,7 +147,7 @@ describe("moving a day", () => {
   it("puts the visits whose time changes first, and says what it was", async () => {
     apiFetch.mockResolvedValue({
       to: "2026-12-09", save, remove: [], texts: [],
-      visits: [visit, { ...visit, task_id: "sink", title: "Fix the sink", start: "13:00", end: "15:00", assignee_ids: ["mia"] }],
+      visits: [visit, { ...visit, task_id: "sink", title: "Fix the sink", start: "13:00", end: "15:00", was: { start: "09:00", end: "11:00" }, assignee_ids: ["mia"] }],
     });
     open();
     await screen.findByText("Fix the sink");
