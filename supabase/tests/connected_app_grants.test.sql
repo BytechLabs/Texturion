@@ -1445,15 +1445,17 @@ begin
        values (%L, 'company', %L, %s, 'sample: a number for one test')$q$, p_limit, p_company, p_value));
 end $$;
 
--- Moves a request to seven tenths into a second, and says when that is. Sign-in
--- writes a proof's moment as the nearest whole second, so a proof from just
+-- Moves a request to a microsecond past the half of a second (or as far before
+-- a whole second as the test says), and says when that is. Sign-in writes a
+-- proof's moment as the nearest whole second, so a proof from the microsecond
 -- before such a request is written as the second after it.
-create function pg_temp.stored_late_in_a_second(p_request uuid) returns timestamptz
+create function pg_temp.stored_late_in_a_second(p_request uuid, p_before interval default '0.499999 second')
+returns timestamptz
 language plpgsql as $$
 begin
   perform pg_temp.owner_does(format(
     $q$update public.app_allow_requests
-          set created_at = date_trunc('second', created_at) - interval '0.3 second' where id = %L$q$, p_request));
+          set created_at = date_trunc('second', created_at) - %L::interval where id = %L$q$, p_before, p_request));
   return pg_temp.owner_says(format('select created_at from public.app_allow_requests where id = %L', p_request))::timestamptz;
 end $$;
 
@@ -1849,7 +1851,7 @@ begin
   perform pg_temp.must('CG-12 signing in by emailed code after the request was stored is proof for it',
     pg_temp.stopped_by(v_request, v_plain, v_c1, s_code) = 'nothing');
   reset role;
-  update sign_in.sessions set proofs = proofs || jsonb_build_object('otp', extract(epoch from v_stored - interval '0.1 second')::bigint)
+  update sign_in.sessions set proofs = proofs || jsonb_build_object('otp', extract(epoch from v_stored - interval '1 microsecond')::bigint)
    where session_id = s_code;
   set local role service_role;
   perform pg_temp.proved_at(v_plain, v_stored + interval '1 second', s_plain);
@@ -1871,7 +1873,7 @@ begin
   v_request := pg_temp.opens('sample_twelve', array['contacts:read'], true, v_keyed, 'twelve-keyed');
   v_stored := pg_temp.stored_late_in_a_second(v_request);
   reset role;
-  update sign_in.sessions set proofs = proofs || jsonb_build_object('totp', extract(epoch from v_stored - interval '0.1 second')::bigint)
+  update sign_in.sessions set proofs = proofs || jsonb_build_object('totp', extract(epoch from v_stored - interval '1 microsecond')::bigint)
    where session_id = s_keyed;
   set local role service_role;
   perform pg_temp.must('CG-12 an authenticator''s code from a moment before the request, written as the second after, is proof for every other action and not for this press',
@@ -1891,6 +1893,14 @@ begin
    where session_id = s_keyed;
   set local role service_role;
   perform pg_temp.must('CG-12 and so is a passkey''s',
+    pg_temp.stopped_by(v_request, v_keyed, v_c1, s_keyed) = 'nothing');
+  -- No later than it has to be: a request stored on the second, and a code half a second after it.
+  v_stored := pg_temp.stored_late_in_a_second(v_request, interval '1 second');
+  reset role;
+  update sign_in.sessions set proofs = (proofs - 'mfa/webauthn') || jsonb_build_object('totp', extract(epoch from v_stored + interval '0.5 second')::bigint)
+   where session_id = s_keyed;
+  set local role service_role;
+  perform pg_temp.must('CG-12 a code from half a second after the request, written as the second after, is proof too',
     pg_temp.stopped_by(v_request, v_keyed, v_c1, s_keyed) = 'nothing');
 
   -- An authenticator added during this sign-in says nothing about who began it:

@@ -297,7 +297,6 @@ begin
       || case when v_request.for_person then p_person_id::text else 'bot' end, 0));
   perform pg_advisory_xact_lock(hashtextextended(
     'app_counts:' || p_company_id::text || ':proof_changes:company', 0));
-  v_now := clock_timestamp();
 
   -- The connection this press is for, when there is one, held from here on: what
   -- the stop step reads is what the press then writes.
@@ -323,6 +322,9 @@ begin
       when 'email'            then 'this press takes proof by emailed code'
     end;
   end if;
+  -- The moment of this press is read once nothing stops it, after every wait,
+  -- so the proof it was made on is older than the press and is used by it.
+  v_now := clock_timestamp();
 
   if v_id is null then
     insert into public.app_connections
