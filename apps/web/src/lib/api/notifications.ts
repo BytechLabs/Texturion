@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
 import { useCompanyId } from "@/lib/company/provider";
+import { useCanSeeCustomers } from "@/lib/hooks/use-may";
 
 import { apiFetch } from "./client";
 import { keys } from "./keys";
@@ -100,6 +101,7 @@ const UNREAD_POLL_MS = 5 * 60_000;
  */
 export function useNotificationsUnreadCount() {
   const companyId = useCompanyId();
+  const enabled = useCanSeeCustomers();
   return useQuery({
     queryKey: keys.notifications.unreadCount(companyId),
     // Always mounted, so a superseding refetch aborts the running request.
@@ -108,6 +110,7 @@ export function useNotificationsUnreadCount() {
         companyId,
         signal,
       }),
+    enabled,
     staleTime: 15_000,
     refetchInterval: UNREAD_POLL_MS,
   });

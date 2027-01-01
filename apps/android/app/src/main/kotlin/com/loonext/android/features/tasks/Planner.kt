@@ -351,10 +351,10 @@ internal fun Planner(
                             ZoneLine(zone = zone)
                         }
                     }
-                    if (week != null) {
+                    if (week != null && canBook) {
                         ToBookLine(
                             week,
-                            onBookAll = { filling = true }.takeIf { canBook },
+                            onBookAll = { filling = true },
                             onPick = { open(BookingStart(taskId = it.id)) },
                         )
                     }
@@ -792,7 +792,7 @@ internal fun Modifier.awayStripes(): Modifier {
 
 /** What is waiting for a day, one line until it is pressed. Not there when nothing waits. */
 @Composable
-private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (PlannerTask) -> Unit) {
+private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (PlannerTask) -> Unit) {
     val waiting = week.toBook()
     var isOpen by rememberSaveable { mutableStateOf(false) }
     if (waiting.isEmpty()) return
@@ -825,10 +825,8 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: (() -> Unit)?, onPick: (Pla
                     contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default),
                 )
             }
-            if (onBookAll != null) {
-                SecondaryButton(onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() }, compact = true) {
-                    Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll"))
-                }
+            SecondaryButton(onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() }, compact = true) {
+                Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll"))
             }
         }
         if (isOpen) {

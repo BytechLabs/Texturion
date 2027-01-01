@@ -61,9 +61,4 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         title: "whatsNew.crewsShareARowTitle",
         body: "whatsNew.crewsShareARowBody"
     ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.plannerOpensAheadTitle",
-        body: "whatsNew.plannerOpensAheadBody"
-    ),
 ]

@@ -81,7 +81,7 @@ internal class CallRecordActions(
             callerE164 = call.caller_e164,
             hasVoicemail = (call.voicemail_seconds ?: 0) > 0,
             canDelete = canDeleteRecords(role),
-            canBlock = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
+            canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE),
             blocked = isBlocked(call),
             canMakeTask = call.outcome == CallOutcome.ANSWERED && call.conversation_id != null,
             canOpenDetails = routes.openCall != null,

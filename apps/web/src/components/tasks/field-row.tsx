@@ -38,6 +38,11 @@ export function FieldRow({ icon: Icon, iconClass = "text-app-muted", action, wra
   );
 }
 
+/** A value to read, for somebody who can't change it. */
+export function FieldValue({ className, children }: { className?: string; children: ReactNode }) {
+  return <p className={cn("min-w-0 break-words px-2 py-2 text-base text-app-ink md:text-sm", className)}>{children}</p>;
+}
+
 export function FieldButton({ empty, className, ...props }: ComponentProps<"button"> & { empty?: boolean }) {
   return <button type="button" className={cn(PRESS_CLASS, empty && "text-app-muted", className)} {...props} />;
 }

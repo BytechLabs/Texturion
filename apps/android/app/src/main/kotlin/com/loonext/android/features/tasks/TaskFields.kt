@@ -118,6 +118,8 @@ internal fun TaskFields(
     modifier: Modifier = Modifier,
     /** The task exists, so each change saves by itself. */
     saved: Boolean = false,
+    /** What it says is text, and nothing is offered. */
+    readOnly: Boolean = false,
     /** When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes. */
     finished: (@Composable () -> Unit)? = null,
     /** Left out once there is a checklist, and before the task exists. */
@@ -181,7 +183,7 @@ internal fun TaskFields(
             FieldRow(priorityIcon(values.priority), iconInk = ink) {
                 FieldButton(
                     text = t(TaskPriority.labelKey(values.priority)),
-                    onClick = { pick(Picking.Priority) },
+                    onClick = { pick(Picking.Priority) }.takeUnless { readOnly },
                     label = t("contactsTasks.priority"),
                     color = ink,
                     weight = FontWeight.SemiBold,
@@ -195,7 +197,7 @@ internal fun TaskFields(
             FieldRow(Icons.Outlined.CalendarToday, late = late, action = dueMarks) {
                 FieldButton(
                     text = t(if (late) "thread.leadWasDue" else "contactsTasks.dueWhen", "when" to formatWhen(due.toWhen(now.zone), now, locale)),
-                    onClick = { pick(Picking.Due) },
+                    onClick = { pick(Picking.Due) }.takeUnless { readOnly },
                     color = if (late) LeadTone.LATE.colors().ink else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -204,7 +206,7 @@ internal fun TaskFields(
             FieldRow(Icons.Outlined.Group) {
                 FieldButton(
                     text = peopleText(values.assigneeIds, choices),
-                    onClick = { pick(Picking.People) },
+                    onClick = { pick(Picking.People) }.takeUnless { readOnly },
                     label = t("contactsTasks.assignee"),
                 )
             }
@@ -233,7 +235,7 @@ internal fun TaskFields(
                 }
             },
         ) {
-            FieldText(
+            if (readOnly) FieldButton(values.address, onClick = null) else FieldText(
                 value = values.address,
                 onSave = { text, _ -> edits.onAddress(text) },
                 label = t("contactsTasks.address"),
@@ -253,7 +255,7 @@ internal fun TaskFields(
             }
         }
         if (values.notes.isNotEmpty() || typing == Typed.Notes) FieldRow(Icons.AutoMirrored.Outlined.Notes) {
-            FieldText(
+            if (readOnly) ReadNotes(values.notes, references) else FieldText(
                 value = values.notes,
                 onSave = edits.onNotes,
                 label = t("contactsTasks.detailsField"),
@@ -272,7 +274,7 @@ internal fun TaskFields(
             FieldRow(Icons.Outlined.Repeat) {
                 FieldButton(
                     text = repeatSummary(values.repeat.toRepeat(countsFrom), locale),
-                    onClick = { pick(Picking.Repeat) },
+                    onClick = { pick(Picking.Repeat) }.takeUnless { readOnly },
                 )
             }
         }
@@ -280,12 +282,12 @@ internal fun TaskFields(
             FieldRow(Icons.AutoMirrored.Outlined.Label) {
                 FieldButton(
                     text = values.labels.joinToString(", ", transform = TaskLabel::name),
-                    onClick = { pick(Picking.Tags) },
+                    onClick = { pick(Picking.Tags) }.takeUnless { readOnly },
                     label = t("contactsTasks.labels"),
                 )
             }
         }
-        FlowRow(
+        if (!readOnly) FlowRow(
             Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(wrappedGap()),
@@ -387,6 +389,13 @@ internal fun TaskFields(
             onDismiss = close,
         )
     }
+}
+
+/** The notes to read, with what they refer to. */
+@Composable
+private fun ReadNotes(notes: String, references: ReferenceSource?) {
+    val style = MaterialTheme.typography.bodyLarge
+    ReferenceText(notes, references, Modifier.padding(vertical = fieldLinePadding(style)), style)
 }
 
 private fun offer(detail: Enum<*>, label: String) = RecordAction(detail.name, label, ActionGroup.STATE)

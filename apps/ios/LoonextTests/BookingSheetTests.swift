@@ -387,6 +387,27 @@ final class BookingSheetTests: XCTestCase {
         }
     }
 
+    /// Somebody who can only look reads the same page without a single button on it (D335).
+    func testATaskToReadOffersNothing() async throws {
+        let clock = TaskClock(in: .current)
+        let soon = Date(timeIntervalSinceNow: 86_400)
+        let values = TaskFieldValues(
+            booked: TaskWhen(day: clock.day(of: soon), at: soon, booked: true),
+            due: TaskDue(day: clock.day(of: soon)),
+            people: [AssigneeFace(id: "Sam", name: "Sam Rivera")],
+            customer: TaskCustomer(contactId: "c1", name: "Priya Shah"), address: "14 Birch Lane",
+            notes: "Shut the water off first", priority: .high,
+            labels: [TaskLabel(id: "l1", name: "Warranty", color: nil)]
+        )
+        let clear = TaskFieldActions(
+            setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _, _ in }, setPriority: { _ in },
+            setRepeat: { _, _ in }, addTag: { _ in }, createTag: { _ in }, removeTag: { _ in }
+        )
+        try await keepPictures("a task to read", height: 520) { _ in
+            taskPage(values, actions: clear, isReadOnly: true)
+        }
+    }
+
     /// The customer's row on the day of the visit: before the text, on the way, and when it never arrived.
     func testOnTheDayTheCustomerCanBeToldFromTheTask() async throws {
         let clock = TaskClock(in: .current)
@@ -404,6 +425,20 @@ final class BookingSheetTests: XCTestCase {
         try await keepPictures("on the way to a task", height: 440) { _ in taskPage(values) }
     }
 
+    private func taskPage(_ values: TaskFieldValues, actions: TaskFieldActions, isReadOnly: Bool) -> some View {
+        TaskFields(
+            values: values,
+            actions: actions,
+            choices: TaskFieldChoices(
+                members: [], tags: [], meUserId: "Dana", textingCustomer: nil,
+                searchCustomers: { _ in nil }, searchReferences: { _ in [] }
+            ),
+            isReadOnly: isReadOnly
+        )
+        .padding(18)
+        .background(BrandColor.canvas)
+    }
+
     private func taskPage(_ values: TaskFieldValues) -> some View {
         var actions = TaskFieldActions(
             setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _, _ in }, setPriority: { _ in },
@@ -413,16 +448,7 @@ final class BookingSheetTests: XCTestCase {
         actions.again = { _ in }
         actions.sayOnMyWay = { _ in }
         actions.openConversation = {}
-        return TaskFields(
-            values: values,
-            actions: actions,
-            choices: TaskFieldChoices(
-                members: [], tags: [], meUserId: "Dana", textingCustomer: nil,
-                searchCustomers: { _ in nil }, searchReferences: { _ in [] }
-            )
-        )
-        .padding(18)
-        .background(BrandColor.canvas)
+        return taskPage(values, actions: actions, isReadOnly: false)
     }
 
     private func visitsOfTwoPeople() -> some View {

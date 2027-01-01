@@ -12418,3 +12418,17 @@ A customer or a task that was open kept its old words until the page was loaded 
 - **A customer's page shows a conversation with a reminder on it too.** It was left out, and "Text" then stood where "Open conversation" belongs.
 - **A price a colleague is preparing shows in the conversation** (`quote.updated`), so a customer doesn't get two.
 - **Words being typed stay** (D330).
+
+## D335 - somebody is offered only what they may do
+
+Somebody with "View only" saw the same task, customer and calls as everybody else, with every button. Each one ended in a refusal. A bookkeeper who opened a link to a task was told to check their connection.
+
+- **A button the server would refuse isn't drawn.** Not greyed out, and no message after the press. What a page says stays the same, as text instead of a field.
+- **What only opens something stays for everybody who can see it**: the customer, the conversation, Directions, the task a task waits on.
+- **What is somebody's own stays theirs**: marking a conversation read, a reminder, a mute, alerts about a task. The server asks only that they can see the conversation.
+- **What is done stays visible** with its check. A task that is open has no circle, because there is nothing to press.
+- **A part with nothing in it isn't there.** "Details" without a single detail, and "⋯" without an action, are left out.
+- **A page somebody can't have says so**, with a way on, on a shared link too. A bookkeeper sees the bill and nothing about customers.
+- **A step only the owner can take says that it is the owner's**: connecting Stripe.
+- **The control asks by itself** (`use-may.ts` on the website, `MemberRole.has` with a capability on the phones). A new button that writes, texts or calls needs the same question. The server's refusal stays the real guard.
+- **What asks for work is shown to those who can do it.** The Planner's "2 tasks to book" isn't there for somebody who can't book. Anybody can still tell the crew about their own time off.

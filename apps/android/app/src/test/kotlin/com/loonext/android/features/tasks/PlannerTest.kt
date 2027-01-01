@@ -252,7 +252,7 @@ class PlannerTest {
                 }
             }
         }
-        waitFor("to book")
+        waitFor(if (role == MemberRole.READ_ONLY) "Inspect sink leak" else "to book")
     }
 
     private fun inSheet(text: String) =
@@ -977,6 +977,8 @@ class PlannerTest {
     fun `someone who can only read opens the task instead`() {
         show(role = MemberRole.READ_ONLY)
         compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
+        // What waits to be booked is work for somebody who can book it (D335).
+        compose.onNodeWithText("1 task to book").assertDoesNotExist()
         compose.onNodeWithText("Inspect sink leak").performClick()
         assertEquals(listOf("sink"), opened)
     }

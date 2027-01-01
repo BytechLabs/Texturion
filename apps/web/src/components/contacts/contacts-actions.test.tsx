@@ -12,11 +12,13 @@ afterEach(cleanup);
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 const exportContacts = vi.hoisted(() => vi.fn());
+const viewer = vi.hoisted(() => ({ role: "member" }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
+vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => viewer }));
 vi.mock("@/lib/api/contacts-export-hook", () => ({
   useExportContacts: () => ({ mutate: exportContacts, isPending: false }),
 }));
@@ -50,6 +52,13 @@ describe(NewContactAction, () => {
     expect(replace).toHaveBeenCalledWith(null, "", "/contacts?q=smith");
     expect(window.location.search).toBe("?q=smith");
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("isn't there for somebody who can only look, whatever the address says", () => {
+    viewer.role = "read_only";
+    render(<NewContactAction />);
+    expect(screen.queryByRole("button")).toBeNull();
+    viewer.role = "member";
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, SquarePen } from "lucide-react";
+import { ChevronLeft, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect } from "react";
@@ -34,6 +34,7 @@ import { useRecordActivity } from "@/lib/api/record-activity";
 import { isCarrierEnforcedOptOut } from "@/lib/api/types";
 import type { ContactDetail } from "@/lib/api/types";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
+import { useCanReachCustomers } from "@/lib/hooks/use-may";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import { updateSearch } from "@/lib/url/search-state";
@@ -49,8 +50,9 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
   const conversations = useConversations({ q: contact.phone_e164, snoozed: "all" });
   const existingConversation = flattenPages(conversations.data)
     .find((row) => row.contact_id === contact.id && !row.is_spam) ?? null;
+  const canReach = useCanReachCustomers();
   const callPhone = existingConversation?.contact_phone_e164 ?? contact.phone_e164;
-  const canText = existingConversation !== null || !contact.opted_out;
+  const canText = existingConversation !== null || (canReach && !contact.opted_out);
 
   // In the URL, so the link above a conversation's reply box can ask for their time zone.
   const editing = useSearchParams().get("edit");
@@ -115,7 +117,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
                         : `/inbox/new?contact=${contact.id}`
                     }
                   >
-                    <SquarePen strokeWidth={1.75} aria-hidden />
+                    <MessageSquare strokeWidth={1.75} aria-hidden />
                     {existingConversation
                       ? t("appShell.contactOpenConversation")
                       : t("appShell.contactMessage")}

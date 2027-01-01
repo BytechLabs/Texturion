@@ -11,6 +11,7 @@ import { PhoneLineProvider } from "@/components/shell/phone-line";
 import { PortalScope } from "@/components/shell/portal-scope";
 import { ProofPrompt } from "@/components/shell/proof-prompt";
 import { UpdatePrompt } from "@/components/shell/update-prompt";
+import { WorkGate } from "@/components/shell/work-gate";
 import { InertWhileAriaHidden } from "@/components/a11y/inert-while-aria-hidden";
 import { Toaster } from "@/components/ui/sonner";
 import { golosText } from "@/lib/app/fonts";
@@ -92,7 +93,7 @@ export default function AppLayout({
                 that fixes it, rather than thirty broken panels. */}
             <MfaGate>
               <PhoneLineProvider>
-                <AppShell>{children}</AppShell>
+                <AppShell><WorkGate>{children}</WorkGate></AppShell>
               </PhoneLineProvider>
               {/* #286: what a new tech gets on their first sign-in.
                   Mounted on the shell rather than a route because it belongs to

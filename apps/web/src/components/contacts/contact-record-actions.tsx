@@ -56,8 +56,8 @@ export interface ContactActionsInput {
   blocked: boolean;
   unblocking: boolean;
   viewer: {
-    /** `conversations.note`: block and unblock. */
-    canBlock: boolean;
+    /** May change things. Somebody who only reads can neither text, call nor block. */
+    canWrite: boolean;
     /** `records.delete`. */
     canDelete: boolean;
     /** False when the server says this member may not allow texts again. */
@@ -102,7 +102,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("recordMenu.text"),
       icon: MessageSquareText,
       group: "primary",
-      allowed: !isOwnPage && !input.optedOut,
+      allowed: !isOwnPage && input.viewer.canWrite && !input.optedOut,
       onSelect: run.text,
     },
     {
@@ -110,7 +110,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("recordMenu.call"),
       icon: Phone,
       group: "primary",
-      allowed: !isOwnPage && !input.optedOut,
+      allowed: !isOwnPage && input.viewer.canWrite && !input.optedOut,
       disabled: input.calling,
       onSelect: run.call,
     },
@@ -128,7 +128,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
           label: t("blockedNumbers.unblockAction"),
           icon: Undo2,
           group: "danger",
-          allowed: input.viewer.canBlock,
+          allowed: input.viewer.canWrite,
           disabled: input.unblocking,
           onSelect: run.unblock,
         }
@@ -137,7 +137,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
           label: t("blockedNumbers.blockAction"),
           icon: Ban,
           group: "danger",
-          allowed: input.viewer.canBlock,
+          allowed: input.viewer.canWrite,
           onSelect: run.askBlock,
         },
     {
@@ -145,7 +145,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("appShell.contactMarkOptedIn"),
       icon: Undo2,
       group: "danger",
-      allowed: input.optedOut && !input.carrierEnforced && input.viewer.canOptIn !== false,
+      allowed: input.viewer.canWrite && input.optedOut && !input.carrierEnforced && input.viewer.canOptIn !== false,
       onSelect: run.optIn,
     },
     {
@@ -160,7 +160,7 @@ export function buildContactActions(input: ContactActionsInput): RecordAction[] 
       label: t("appShell.contactOptOutAction"),
       icon: MessageCircleOff,
       group: "danger",
-      allowed: !input.optedOut,
+      allowed: input.viewer.canWrite && !input.optedOut,
       destructive: true,
       onSelect: run.askOptOut,
     },
@@ -234,7 +234,7 @@ export function useContactActions({
     blocked: blockedNumber.blocked !== undefined,
     unblocking: blockedNumber.unblocking,
     viewer: {
-      canBlock: blockedNumber.canManage,
+      canWrite: blockedNumber.canManage,
       canDelete,
       canOptIn: contact.can_opt_in,
       canExport: roleHasCapability(role, "contacts.bulk"),

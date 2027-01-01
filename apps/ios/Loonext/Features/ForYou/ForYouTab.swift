@@ -283,7 +283,7 @@ struct ForYouTab: View {
                 AppRouter.shared.openSettingsAnchor = leadSourcesAnchor
                 AppRouter.shared.openSettingsSection = .numbers
             },
-            completeTask: { setDone($0, true) },
+            completeTask: completeTask,
             finishReminder: { finishReminder($0, true) },
             answerSpamReview: answerSpamReview,
             pickReportDays: { pickedDays = $0 },
@@ -426,8 +426,16 @@ struct ForYouTab: View {
         await decisions?.load()
     }
 
+    private var completeTask: (@MainActor (ForYouTask) -> Void)? {
+        guard canWrite else { return nil }
+        return { setDone($0, true) }
+    }
+
+    private var canWrite: Bool { MemberRole.has(membership?.role, Capability.conversationsNote) }
+
+    /// Only for somebody who may unmark one.
     private func reloadSpamReview() async {
-        if let page = try? await graph.forYouApi.spamReview(companyId: companyId) {
+        if canWrite, let page = try? await graph.forYouApi.spamReview(companyId: companyId) {
             spamReview = page.data
         }
     }

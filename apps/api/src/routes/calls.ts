@@ -18,7 +18,7 @@
  * and the #106 deny list still applies inside the SQL: a restricted member
  * cannot see a hidden number's calls by asking for the contact directly.
  */
-import { CALL_END_REASONS, CALL_ROUTINGS, emergencyOrServiceCode, stateMachines, voicemailTaskDraft } from '@loonext/shared';
+import { CALL_END_REASONS, CALL_ROUTINGS, emergencyOrServiceCode, roleHasCapability, stateMachines, voicemailTaskDraft } from '@loonext/shared';
 import type { CallEndReason, CallRouting, MemberRole } from '@loonext/shared';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -157,7 +157,8 @@ function callAllowedActions(
         role,
       )
     : undefined;
-  return optedOut ? (allowed ?? []).filter((action) => action !== "call_back") : allowed;
+  const canCall = !optedOut && roleHasCapability(role, "conversations.send");
+  return canCall ? allowed : (allowed ?? []).filter((action) => action !== "call_back");
 }
 
 export const callsRoutes = new Hono<AppEnv>();

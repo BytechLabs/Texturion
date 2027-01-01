@@ -88,7 +88,8 @@ internal class ForYouActions(
     /** The inbox, showing customers nobody has answered. */
     val openUnanswered: () -> Unit,
     val openLeadSources: () -> Unit,
-    val completeTask: (ForYouTask) -> Unit,
+    /** Null for somebody who can only look. */
+    val completeTask: ((ForYouTask) -> Unit)?,
     val finishReminder: (ForYouFollowUp) -> Unit,
     val answerSpamReview: (conversationId: String, notSpam: Boolean) -> Unit,
     val pickReportDays: (Int) -> Unit,

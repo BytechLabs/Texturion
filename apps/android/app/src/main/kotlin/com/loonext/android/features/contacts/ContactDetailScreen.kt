@@ -82,6 +82,7 @@ import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.ContactActionId
 import com.loonext.android.ui.common.ContactActionsInput
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.visible
 import com.loonext.android.ui.common.contactActions
 import androidx.compose.material.icons.outlined.MoreHoriz
 import com.loonext.android.core.model.Capability
@@ -504,12 +505,15 @@ private fun ContactDetailBody(
             optedOut = contact.opted_out,
             carrierEnforced = isCarrierEnforcedOptOut(contact.opt_out_source),
             blocked = blockedSender != null,
-            canBlock = canWrite,
+            canWrite = canWrite,
             canDelete = canDelete,
             canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
             canOptIn = contact.can_opt_in != false,
         ),
     )
+    // Only somebody who may text and call customers, and only one who can be.
+    val mayReach = MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+    val canReach = mayReach && !contact.opted_out
     fun startCall(number: String? = null) {
         if (softphone.hasMicPermission()) {
             placeCall(number)
@@ -539,7 +543,7 @@ private fun ContactDetailBody(
     }
 
     ContactTopBar(onBack) {
-        Box {
+        if (contactMenuActions.visible().isNotEmpty()) Box {
             PaperIconButton(
                 onClick = { contactMenuOpen = true },
                 contentDescription = t("recordMenu.moreActionsFor", "name" to displayName),
@@ -611,7 +615,7 @@ private fun ContactDetailBody(
                             onOpenConversation(conversation.id)
                         },
                     )
-                } else if (conversation == null && onComposeNew != null && !contact.opted_out) {
+                } else if (conversation == null && onComposeNew != null && canReach) {
                     ActionPill(
                         label = t("contactsTasks.textAction"),
                         container = MaterialTheme.colorScheme.primary,
@@ -622,7 +626,7 @@ private fun ContactDetailBody(
                         },
                     )
                 }
-                if (!contact.opted_out) {
+                if (canReach) {
                     ActionPill(
                         label = if (placingCall) {
                             t("contactsTasks.calling")
@@ -638,10 +642,9 @@ private fun ContactDetailBody(
                         },
                     )
                 }
-                val canQuote = onOpenConversation != null && !contact.opted_out &&
-                    MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+                val canQuote = onOpenConversation != null && canReach
                 var newMenuOpen by remember { mutableStateOf(false) }
-                Box {
+                if (canWrite) Box {
                     ActionPill(
                         label = t(if (canQuote) "contactsTasks.new" else "thread.newTask"),
                         container = MaterialTheme.colorScheme.surface,
@@ -735,8 +738,8 @@ private fun ContactDetailBody(
             details = details,
             tags = contact.tags,
             onEdit = onEdit.takeIf { canWrite },
-            onText = onComposeNumber?.let { compose -> { number -> compose(contact.id, number) } },
-            onCall = ::startCall,
+            onText = onComposeNumber?.takeIf { mayReach }?.let { compose -> { number -> compose(contact.id, number) } },
+            onCall = ::startCall.takeIf { mayReach },
         )
         // Undoing a merge gives part of these lists back to the other customer.
         key(contact.merged_from?.id) {

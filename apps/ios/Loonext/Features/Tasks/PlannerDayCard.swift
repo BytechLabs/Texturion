@@ -362,8 +362,7 @@ struct AwayBand: View {
 /// What is waiting for a day, one line until it is pressed. Not there when nothing waits.
 struct ToBookLine: View {
     let week: PlannerWeek
-    /// Nil for somebody who can look but not book.
-    let onBookAll: (@MainActor () -> Void)?
+    let onBookAll: @MainActor () -> Void
     let onPick: @MainActor (PlannerTask) -> Void
 
     @State private var isOpen = false
@@ -433,13 +432,13 @@ struct ToBookLine: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if let onBookAll { bookButton(waiting, onBookAll) }
+            bookButton(waiting)
         }
         .padding(.leading, 15)
         .padding(.trailing, 10)
     }
 
-    private func bookButton(_ waiting: [PlannerTask], _ onBookAll: @escaping @MainActor () -> Void) -> some View {
+    private func bookButton(_ waiting: [PlannerTask]) -> some View {
         Button(text(waiting.count == 1 ? "contactsTasks.planBook" : "contactsTasks.planBookAll")) {
             if waiting.count == 1, !waiting[0].goesOn { onPick(waiting[0]) } else { onBookAll() }
         }

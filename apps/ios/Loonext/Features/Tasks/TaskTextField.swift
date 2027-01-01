@@ -14,6 +14,8 @@ struct TaskTextField: View {
     let savesWhileTyping: Bool
     /// It was just asked for, so the keyboard comes up with it.
     let startsFocused: Bool
+    /// Only what it says, for somebody who may not change it.
+    let isReadOnly: Bool
     /// `#` offers tasks and customers to refer to.
     let references: (@MainActor (String) async -> [ReferencePick])?
     /// Whether the cursor is in it, for a row that shows more while it is.
@@ -36,6 +38,7 @@ struct TaskTextField: View {
         allowsEmpty: Bool = true,
         savesWhileTyping: Bool = false,
         startsFocused: Bool = false,
+        isReadOnly: Bool = false,
         references: (@MainActor (String) async -> [ReferencePick])? = nil,
         isWriting: Binding<Bool>? = nil,
         onSave: @escaping @MainActor (_ text: String, _ was: String) -> Void
@@ -48,6 +51,7 @@ struct TaskTextField: View {
         self.allowsEmpty = allowsEmpty
         self.savesWhileTyping = savesWhileTyping
         self.startsFocused = startsFocused
+        self.isReadOnly = isReadOnly
         self.references = references
         self.isWriting = isWriting
         self.onSave = onSave
@@ -57,6 +61,16 @@ struct TaskTextField: View {
     }
 
     var body: some View {
+        if isReadOnly {
+            Text(value)
+                .textSelection(.enabled)
+                .padding(.vertical, 12)
+        } else {
+            field
+        }
+    }
+
+    private var field: some View {
         TextField(offer, text: $text, prompt: Text(offer).foregroundStyle(BrandColor.muted600), axis: .vertical)
             .lineLimit(1 ... 12)
             .submitLabel(isMultiline ? .return : .done)

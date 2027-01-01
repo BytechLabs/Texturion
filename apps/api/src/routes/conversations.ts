@@ -2468,7 +2468,7 @@ conversationsRoutes.post(
 
 conversationsRoutes.post(
   "/conversations/:id/read",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
@@ -2506,7 +2506,7 @@ conversationsRoutes.post(
 
 conversationsRoutes.delete(
   "/conversations/:id/read",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
@@ -2574,7 +2574,7 @@ export const snoozeSchema = z.object({
 
 conversationsRoutes.post(
   "/conversations/:id/snooze",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
@@ -2637,7 +2637,7 @@ conversationsRoutes.post(
 
 conversationsRoutes.delete(
   "/conversations/:id/snooze",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");

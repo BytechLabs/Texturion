@@ -70,6 +70,8 @@ private val BUTTON_INSET = 6.dp
 internal class TaskRowActions(
     /** Off in a one-person workspace, where every task is theirs. */
     val showPeople: Boolean,
+    /** Off for somebody who can only look. They see what is done, and nothing to tick. */
+    val canWrite: Boolean,
     val memberName: (String?) -> String?,
     val onOpen: (Task) -> Unit,
     val onToggleDone: (Task, Boolean) -> Unit,
@@ -242,6 +244,7 @@ internal fun TaskListRow(
     }
     // Beside the day it was finished stands who did, and no longer who it was given to.
     val people = if (task.done) listOfNotNull(task.done_by_user_id) else task.assigneeIdList
+    val showsCircle = selected != null || actions.canWrite || task.done
     val names = if (actions.showPeople) taskAssigneeNames(people, task.assignees, actions.memberName) else emptyList()
     Box(modifier) {
         Row(
@@ -249,13 +252,15 @@ internal fun TaskListRow(
                 .fillMaxWidth()
                 .background(pickedRowColor(selected == true || menuOpen, otherwise = Color.Transparent))
                 .then(press)
-                .padding(start = TASK_ROW_START),
+                .padding(start = if (showsCircle) TASK_ROW_START else TASK_SIDE),
         ) {
-            if (selected == null) {
+            if (!showsCircle) {
+                Unit
+            } else if (selected == null) {
                 DoneCircle(
                     done = task.done,
                     onToggle = { actions.onToggleDone(task, it) },
-                    enabled = task.doneToggleAllowed(),
+                    enabled = actions.canWrite && task.doneToggleAllowed(),
                 )
             } else {
                 PickedMark(selected, TASK_TOUCH)

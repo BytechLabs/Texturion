@@ -24,6 +24,7 @@ import type { Contact, Message, TaskPriority } from "@/lib/api/types";
 import { browserTimezone } from "@/lib/format/time";
 import { useCompanyId } from "@/lib/company/provider";
 import { formatPhone } from "@/lib/format/phone";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 import { findConversation } from "./find-conversation";
@@ -73,6 +74,8 @@ export function NewTaskButton({
   isPlusOnPhone?: boolean;
 }) {
   const t = useT();
+  const canWrite = useCanWrite();
+  if (!canWrite) return null;
   return (
     <Button
       type="button"

@@ -21,6 +21,7 @@ import type { Translate } from "@/i18n/provider";
 import { useRetryMessage } from "@/lib/api/messages";
 import type { AttachmentSummary, ChecklistTask, Message, MessageTaskLink } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
+import { useCanReachCustomers } from "@/lib/hooks/use-may";
 import { requestSendAgain } from "@/lib/messaging/composer-drafts";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ export function DeliveryState({
 }) {
   const t = useT();
   const retry = useRetryMessage();
+  const canReach = useCanReachCustomers();
 
   if (message.status === "failed") {
     // #241: the reason, not the vendor code it was derived from.
@@ -70,6 +72,7 @@ export function DeliveryState({
       && message.body.trim() !== "" && !hasLink;
     const retryable =
       (message.allowed_actions?.includes("retry") ?? true) &&
+      canReach &&
       (message.telnyx_message_id === null || (hasLink && nextAction === "send_again")) &&
       !optedOut && !call && !sendAgain;
     return (

@@ -1016,7 +1016,7 @@ private fun ReadyShell(
                         UpdateNotice(graph.updates, graph.playUpdates)
                     }
                 },
-                floatingAction = if (tab == ShellTab.Inbox) {
+                floatingAction = if (tab == ShellTab.Inbox && MemberRole.has(role, Capability.CONVERSATIONS_SEND)) {
                     {
                         // #732: New text is the tab's one main action, the shared
                         // button, hosted in the shell slot so it can never be

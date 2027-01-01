@@ -349,9 +349,7 @@ export const shellEn = {
   emptyVoicemail: "No voicemails.",
   emptyCalls: "Calls to your business number will show up here.",
   emptyCallsDescription:
-    "Calls ring right here in the app; unanswered ones go to your voicemail " +
-    "and land in this log. Your greeting, call screening, and the missed-call " +
-    "text-back live in Settings › Calling.",
+    "Calls ring right here in the app. Ones nobody answers go to your voicemail.",
   setUpCalls: "Set up calls",
   loadMore: "Load more",
 
@@ -743,10 +741,8 @@ export const shellFr: Translated<typeof shellEn> = {
   emptyVoicemail: "Aucun message vocal.",
   emptyCalls: "Les appels à votre numéro d'entreprise apparaîtront ici.",
   emptyCallsDescription:
-    "Les appels sonnent ici même dans l'application ; ceux qui restent sans " +
-    "réponse vont à votre messagerie vocale et se retrouvent dans ce journal. " +
-    "Votre message d'accueil, le filtrage des appels et le texto de rappel " +
-    "automatique se trouvent dans Paramètres › Appels.",
+    "Les appels sonnent ici même dans l'application. Ceux qui restent sans " +
+    "réponse vont à votre messagerie vocale.",
   setUpCalls: "Configurer les appels",
   loadMore: "Afficher plus",
 

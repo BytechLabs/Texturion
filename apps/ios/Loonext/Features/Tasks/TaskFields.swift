@@ -108,6 +108,8 @@ struct TaskFields: View {
     let choices: TaskFieldChoices
     /// A form sends everything at once, so it reads each letter.
     var isForm = false
+    /// Nothing to press but what opens something: what it says is text, and nothing is offered.
+    var isReadOnly = false
     /// The tasks that have to be done first.
     var blockers: TaskBlockers?
 
@@ -135,7 +137,7 @@ struct TaskFields: View {
             if !values.address.isEmpty || typing == .address { address }
             if !values.notes.isEmpty || typing == .notes { notes }
             extras
-            offers.padding(.top, 8)
+            if !isReadOnly { offers.padding(.top, 8) }
         }
         .sheet(item: $sheet) { sheetContent($0) }
     }
@@ -150,21 +152,31 @@ struct TaskFields: View {
         formatWhen(when, clock: clock, underHeading: false, locale: appLocale)
     }
 
-    /// A row that opens something.
+    /// A row that opens something, and only says it when there is nothing to open.
+    @ViewBuilder
     private func pressable(
         _ icon: String,
         _ title: String,
         spoken: String? = nil,
         color: Color = BrandColor.ink,
-        action: @escaping @MainActor () -> Void
+        action: (@MainActor () -> Void)?
     ) -> some View {
-        Button(action: action) {
-            TaskRow(icon: icon, iconColor: color == BrandColor.ink ? BrandColor.muted600 : color) {
-                Text(title).foregroundStyle(color)
-            }
+        let row = TaskRow(icon: icon, iconColor: color == BrandColor.ink ? BrandColor.muted600 : color) {
+            Text(title).foregroundStyle(color)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(spoken ?? title)
+        if let action {
+            Button(action: action) { row }
+                .buttonStyle(.plain)
+                .accessibilityLabel(spoken ?? title)
+        } else {
+            row.accessibilityLabel(spoken ?? title)
+        }
+    }
+
+    /// Opens what changes it. Nil for somebody who may only look.
+    private func opens(_ next: Sheet) -> (@MainActor () -> Void)? {
+        guard !isReadOnly else { return nil }
+        return { sheet = next }
     }
 
     // MARK: - When
@@ -216,9 +228,7 @@ struct TaskFields: View {
         if let next = values.visits.first, let book = actions.book {
             pressable("calendar.badge.clock", title, color: ink) { book(next) }
         } else {
-            TaskRow(icon: "calendar.badge.clock", iconColor: ink == BrandColor.ink ? BrandColor.muted600 : ink) {
-                Text(title).foregroundStyle(ink)
-            }
+            pressable("calendar.badge.clock", title, color: ink, action: nil)
         }
     }
 
@@ -249,8 +259,9 @@ struct TaskFields: View {
                         values.isOverdue ? "thread.leadWasDue" : "contactsTasks.dueWhen",
                         ["when": words(due.when)]
                     ),
-                    color: values.isOverdue ? LeadTone.late.ink : BrandColor.ink
-                ) { sheet = .due }
+                    color: values.isOverdue ? LeadTone.late.ink : BrandColor.ink,
+                    action: opens(.due)
+                )
             } actions: {
                 if !isBooked { dateMarks }
             }
@@ -284,8 +295,9 @@ struct TaskFields: View {
         return pressable(
             "person.2",
             names,
-            spoken: text("contactsTasks.assignees") + ", " + names
-        ) { sheet = .people }
+            spoken: text("contactsTasks.assignees") + ", " + names,
+            action: opens(.people)
+        )
     }
 
     @ViewBuilder
@@ -355,6 +367,7 @@ struct TaskFields: View {
                         limit: taskAddressMax,
                         savesWhileTyping: isForm,
                         startsFocused: typing == .address,
+                        isReadOnly: isReadOnly,
                         onSave: { text, _ in actions.setAddress(text) }
                     )
                     .textInputAutocapitalization(.words)
@@ -384,6 +397,7 @@ struct TaskFields: View {
                 isMultiline: true,
                 savesWhileTyping: isForm,
                 startsFocused: typing == .notes,
+                isReadOnly: isReadOnly,
                 references: choices.searchReferences,
                 onSave: actions.setNotes
             )
@@ -426,11 +440,13 @@ struct TaskFields: View {
             TaskRow(icon: "tag", verticalPadding: 0) {
                 WrappingRows(spacing: 8) {
                     ForEach(values.labels, id: \.id) { tagChip($0) }
-                    Button { sheet = .tag } label: {
-                        TaskAddLabel(title: text("contactsTasks.addLabel"), icon: "plus")
+                    if !isReadOnly {
+                        Button { sheet = .tag } label: {
+                            TaskAddLabel(title: text("contactsTasks.addLabel"), icon: "plus")
+                        }
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
                     }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
                 }
             }
         }
@@ -508,33 +524,43 @@ struct TaskFields: View {
         }
     }
 
+    @ViewBuilder
     private func priorityMenu<Shown: View>(@ViewBuilder label: () -> Shown) -> some View {
         let chosen = values.priority.isFlagged ? values.priority : .normal
         let shown = label()
-        return Menu {
-            ForEach([TaskPriority.urgent, .high, .normal]) { choice in
-                Toggle(
-                    text(choice.labelKey),
-                    isOn: Binding(get: { choice == chosen }, set: { _ in actions.setPriority(choice) })
-                )
-            }
-        } label: {
+        if isReadOnly {
             shown
+        } else {
+            Menu {
+                ForEach([TaskPriority.urgent, .high, .normal]) { choice in
+                    Toggle(
+                        text(choice.labelKey),
+                        isOn: Binding(get: { choice == chosen }, set: { _ in actions.setPriority(choice) })
+                    )
+                }
+            } label: {
+                shown
+            }
         }
     }
 
+    @ViewBuilder
     private func repeatMenu<Shown: View>(@ViewBuilder label: () -> Shown) -> some View {
         let shown = label()
-        return Menu {
-            ForEach(TaskRepeatChoice.allCases, id: \.self) { choice in
-                Button(text(choice.labelKey)) { repeats(choice.draft) }
-            }
-            Button(text("contactsTasks.repeatCustom")) { openCustomRepeat() }
-            if values.repeatRule != nil {
-                Button(text("contactsTasks.repeatStop")) { actions.setRepeat(nil, nil) }
-            }
-        } label: {
+        if isReadOnly {
             shown
+        } else {
+            Menu {
+                ForEach(TaskRepeatChoice.allCases, id: \.self) { choice in
+                    Button(text(choice.labelKey)) { repeats(choice.draft) }
+                }
+                Button(text("contactsTasks.repeatCustom")) { openCustomRepeat() }
+                if values.repeatRule != nil {
+                    Button(text("contactsTasks.repeatStop")) { actions.setRepeat(nil, nil) }
+                }
+            } label: {
+                shown
+            }
         }
     }
 
@@ -565,24 +591,29 @@ struct TaskFields: View {
         actions.setRepeat(draft, first.map { TaskDue(day: $0) })
     }
 
+    @ViewBuilder
     private func tagChip(_ label: TaskLabel) -> some View {
-        Button { actions.removeTag(label) } label: {
-            HStack(spacing: 6) {
-                Text(label.name)
-                    .font(.golos(14))
+        let chip = HStack(spacing: 6) {
+            Text(label.name)
+                .font(.golos(14))
+            if !isReadOnly {
                 Image(systemName: "xmark")
                     .font(.scaled(IconSize.small))
                     .foregroundStyle(BrandColor.muted600)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(BrandColor.insetDeep, in: Capsule())
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(text("contactsTasks.labelRemove", ["name": label.name]))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(BrandColor.insetDeep, in: Capsule())
+        .frame(minHeight: 44)
+        if isReadOnly {
+            chip
+        } else {
+            Button { actions.removeTag(label) } label: { chip.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(text("contactsTasks.labelRemove", ["name": label.name]))
+        }
     }
 
     // MARK: - Sheets

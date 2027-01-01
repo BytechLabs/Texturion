@@ -74,10 +74,4 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     body: "whatsNew.crewsShareARowBody",
     href: "/tasks/planner",
   },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.plannerOpensAheadTitle",
-    body: "whatsNew.plannerOpensAheadBody",
-    href: "/tasks/planner",
-  },
 ];

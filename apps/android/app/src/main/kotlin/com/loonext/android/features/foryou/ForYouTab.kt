@@ -198,6 +198,7 @@ fun ForYouTab(
     // so asking on a tech's phone would be a 403 on every trip through the home
     // screen for a card they were never going to be shown.
     val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+    val canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
     val canCollectReferral = MemberRole.has(role, Capability.BILLING_MANAGE)
     val referralMoment = rememberCacheFirst(
         cache = graph.storeCache,
@@ -226,12 +227,12 @@ fun ForYouTab(
 
     // #342: spam marks that do not look like spam. Empty on nearly every day,
     // and deliberately NOT a badge or a push — a signal you find, not one that
-    // finds you.
+    // finds you. Only for somebody who may unmark one.
     val spamReview = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.spamReview(companyId),
         refreshKey = refreshKey,
-    ) { graph.forYouRepo.spamReview(companyId).data }
+    ) { if (canWrite) graph.forYouRepo.spamReview(companyId).data else emptyList() }
 
     // Recent calls (#165): the newest few, refetched on the same
     // realtime ticks as the queue (call.updated is in the filter below).
@@ -492,7 +493,7 @@ fun ForYouTab(
         openCalls = onOpenCalls,
         openUnanswered = onOpenUnanswered,
         openLeadSources = onOpenLeadSources,
-        completeTask = { setDone(it, true) },
+        completeTask = { it: ForYouTask -> setDone(it, true) }.takeIf { canWrite },
         finishReminder = { finishReminder(it, true) },
         answerSpamReview = { conversationId, notSpam ->
             coroutines.launch {

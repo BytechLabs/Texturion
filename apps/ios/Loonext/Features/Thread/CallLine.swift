@@ -14,6 +14,8 @@ struct CallLine: View {
     let time: String?
     let memberNames: [String: String]
     let contactName: String
+    /// Whether holding it can make a task.
+    var canWrite = true
 
     @State private var newTask: NewTaskContext?
     @Environment(\.appLocale) private var appLocale
@@ -66,7 +68,7 @@ struct CallLine: View {
     @ViewBuilder
     private func held(_ call: some View) -> some View {
         let answered = answeredCallSessionId(of: event)
-        if answered != nil || event.voicemail_task != nil {
+        if canWrite, answered != nil || event.voicemail_task != nil {
             call.contextMenu {
                 Button {
                     newTask = .call(

@@ -486,7 +486,7 @@ export function Sidebar({
             <>
               {navRows.includes(TRASH) && <div className="w-full">{renderRow(TRASH)}</div>}
               {collapseToggle}
-              <NotificationBell appVariant tooltip />
+              {canRead && <NotificationBell appVariant tooltip />}
               <Tooltip>
                 <MemberMenu>
                   <TooltipTrigger asChild>{memberButton}</TooltipTrigger>
@@ -499,7 +499,7 @@ export function Sidebar({
               {navRows.includes(TRASH) && renderRow(TRASH)}
               <div className="mb-1 flex items-center justify-between px-0.5">
                 {collapseToggle}
-                <NotificationBell appVariant />
+                {canRead && <NotificationBell appVariant />}
               </div>
               <MemberMenu>{memberButton}</MemberMenu>
             </>

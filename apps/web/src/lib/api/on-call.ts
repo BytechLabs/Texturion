@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { keys } from "./keys";
 import { useCompanyId } from "@/lib/company/provider";
+import { useCanSeeCustomers } from "@/lib/hooks/use-may";
 
 export interface OnCallShift {
   id: string;
@@ -21,12 +22,14 @@ export interface OnCallShift {
 
 export function useOnCallShifts() {
   const companyId = useCompanyId();
+  const enabled = useCanSeeCustomers();
   return useQuery({
     queryKey: keys.onCall(companyId),
     queryFn: () =>
       apiFetch<{ data: OnCallShift[] }>("/v1/on-call", { companyId }).then(
         (response: { data: OnCallShift[] }) => response.data,
       ),
+    enabled,
   });
 }
 

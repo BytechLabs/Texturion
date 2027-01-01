@@ -119,7 +119,9 @@ struct ContactDetailView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             if let contact, !contactMenuActions(contact).visible.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) { contactMenu(contact) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if !contactMenuActions(contact).visible.isEmpty { contactMenu(contact) }
+                }
             }
         }
     }
@@ -383,7 +385,7 @@ struct ContactDetailView: View {
                 optedOut: contact.opted_out,
                 carrierEnforced: isCarrierEnforcedOptOut(contact.opt_out_source),
                 blocked: blockedSender != nil,
-                canBlock: canWrite,
+                canWrite: canWrite,
                 canDelete: canDelete,
                 canExport: MemberRole.has(role, Capability.contactsBulk),
                 canOptIn: contact.can_opt_in != false
@@ -482,7 +484,7 @@ struct ContactDetailView: View {
                         rows: contactDetailRows(contact, fields: fields, locale: appLocale),
                         onEdit: canWrite ? edit : nil,
                         onText: texting(contact),
-                        onCall: { callWithMicPreflight(contact, number: $0) }
+                        onCall: calling(contact)
                     )
                     ContactTasksSection(
                         graph: graph, companyId: companyId, contactId: contact.id, reloadKey: tasksMade,
@@ -511,12 +513,20 @@ struct ContactDetailView: View {
         }
     }
 
+    /// Only somebody who may text and call customers is offered it.
+    private var mayReach: Bool { MemberRole.has(role, Capability.conversationsSend) }
+
     private func edit() { editing = ContactEditing(place: nil) }
 
     /// Nil where this page can't start a text.
     private func texting(_ contact: Contact) -> (@MainActor (String) -> Void)? {
-        guard let onComposeNumber else { return nil }
+        guard mayReach, let onComposeNumber else { return nil }
         return { number in onComposeNumber(contact.id, number) }
+    }
+
+    private func calling(_ contact: Contact) -> (@MainActor (String) -> Void)? {
+        guard mayReach else { return nil }
+        return { number in callWithMicPreflight(contact, number: number) }
     }
 
     /// A list the page was opened at is scrolled to once it is there.
@@ -611,7 +621,7 @@ struct ContactDetailView: View {
                 // There is one, and which it is will be known in a moment.
                 Button(t("contactsTasks.openConversation")) {}
                     .disabled(true)
-            } else if let onComposeNew, !contact.opted_out {
+            } else if let onComposeNew, mayReach, !contact.opted_out {
                 Button(t("contactsTasks.messageAria")) { onComposeNew(contact.id) }
             }
         }
@@ -620,7 +630,7 @@ struct ContactDetailView: View {
 
     @ViewBuilder
     private func callButton(_ contact: Contact) -> some View {
-        if !contact.opted_out {
+        if mayReach, !contact.opted_out {
             Button(t(placingCall ? "contactsTasks.calling" : "contactsTasks.call")) {
                 callWithMicPreflight(contact)
             }
@@ -633,8 +643,7 @@ struct ContactDetailView: View {
     @ViewBuilder
     private func newMenu(_ contact: Contact) -> some View {
         if canWrite {
-            if onOpenConversation != nil, !contact.opted_out,
-               MemberRole.has(role, Capability.conversationsSend) {
+            if onOpenConversation != nil, mayReach, !contact.opted_out {
                 Menu {
                     Button(t("thread.newTask")) { startTask(contact) }
                     Button(t("quotes.newQuote")) { isQuoting = true }

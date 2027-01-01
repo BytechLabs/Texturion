@@ -26,7 +26,8 @@ struct ForYouActions {
     /// The inbox, showing customers nobody has answered.
     let openUnanswered: @MainActor () -> Void
     let openLeadSources: @MainActor () -> Void
-    let completeTask: @MainActor (ForYouTask) -> Void
+    /// Nil for somebody who can only look.
+    let completeTask: (@MainActor (ForYouTask) -> Void)?
     let finishReminder: @MainActor (ForYouFollowUp) -> Void
     let answerSpamReview: @MainActor (_ conversationId: String, _ notSpam: Bool) -> Void
     let pickReportDays: @MainActor (Int) -> Void

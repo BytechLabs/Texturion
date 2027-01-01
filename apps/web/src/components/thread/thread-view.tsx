@@ -604,13 +604,15 @@ function ThreadLoaded({
                 because the composer and the message list are siblings: React
                 requires keys to be unique among siblings, and matching two
                 different components on one key is undefined behaviour. */}
-            <Composer
-              key={`composer-${conversationId}`}
-              threadActions={threadActions}
-              conversationId={conversationId}
-              onSent={showWhatWasSent}
-              noteOnly
-            />
+            {canWrite ? (
+              <Composer
+                key={`composer-${conversationId}`}
+                threadActions={threadActions}
+                conversationId={conversationId}
+                onSent={showWhatWasSent}
+                noteOnly
+              />
+            ) : threadActions}
           </>
         ) : (
           // #106: a notes-only member (viewer_level 'note') gets the note

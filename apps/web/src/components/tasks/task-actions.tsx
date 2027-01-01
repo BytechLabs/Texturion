@@ -9,6 +9,7 @@ import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task, TaskRelation } from "@/lib/api/types";
 import { useActiveMembers } from "@/lib/api/team";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
 
@@ -208,6 +209,7 @@ export function useTaskRowActions(task: Task) {
   const t = useT();
   const { hrefForTask, openTask } = useTaskDrawer();
   const canDelete = useCanDeleteRecords();
+  const canWrite = useCanWrite();
   const { tick } = useTickTask();
   const reschedule = useTaskReschedule();
   const update = useUpdateTask();
@@ -245,14 +247,14 @@ export function useTaskRowActions(task: Task) {
           toast.error(t("thread.copyFailed"));
         }
       },
-      toggleDone: () => tick(task),
-      toggleAssignee: (userId) =>
+      toggleDone: canWrite ? () => tick(task) : undefined,
+      toggleAssignee: canWrite ? (userId) =>
         sendEach(
           update,
           { taskId: task.id, assignee_ids: toggleAssignee(onTask, userId) },
           { onError: () => toast.error(t("tasks.reassignFailed")) },
-        ),
-      setDue: hasVisitAhead(task, clock)
+        ) : undefined,
+      setDue: !canWrite || hasVisitAhead(task, clock)
         ? undefined
         : (due) =>
             reschedule.mutate({

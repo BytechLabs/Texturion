@@ -36,7 +36,7 @@ class TaskRecordMenuTest {
     private var assigned: String? = null
     private var deleted: String? = null
 
-    private fun show(dueOn: String? = null, scheduledAt: String? = null) {
+    private fun show(dueOn: String? = null, scheduledAt: String? = null, canWrite: Boolean = true) {
         server.task = TaskTestServer.task("Fix the sink")
         compose.setContent {
             LoonextTheme {
@@ -48,6 +48,7 @@ class TaskRecordMenuTest {
                     expanded = true,
                     onDismiss = {},
                     canDelete = true,
+                    canWrite = canWrite,
                     graph = server.graph,
                     companyId = "co_1",
                     onToggleDone = { _, _ -> },
@@ -87,6 +88,12 @@ class TaskRecordMenuTest {
     fun `a task with a visit still to come has no due date to move`() {
         show(scheduledAt = OffsetDateTime.now().plusDays(1).toString())
         compose.onNodeWithText("Delete task").assertIsDisplayed()
+        compose.onAllNodesWithText("Due date").assertCountEquals(0)
+    }
+
+    @Test
+    fun `someone who can only look has no due date to move`() {
+        show(dueOn = LocalDate.now().toString(), canWrite = false)
         compose.onAllNodesWithText("Due date").assertCountEquals(0)
     }
 

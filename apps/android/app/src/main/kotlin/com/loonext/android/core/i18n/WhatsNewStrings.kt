@@ -27,8 +27,6 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.bookFromTheTaskBody" to "A task shows every visit still ahead. Press one to change the time or who goes. Does it take longer? Press “Add a day”: the same people and hours are filled in. Undo puts anything back.",
         "whatsNew.crewsShareARowTitle" to "A crew is one row in the Planner",
         "whatsNew.crewsShareARowBody" to "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
-        "whatsNew.plannerOpensAheadTitle" to "The Planner opens where the work is",
-        "whatsNew.plannerOpensAheadBody" to "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
     )
 
     override val frCA = mapOf(
@@ -56,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.bookFromTheTaskBody" to "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout.",
         "whatsNew.crewsShareARowTitle" to "Une équipe tient sur une ligne dans le Planificateur",
         "whatsNew.crewsShareARowBody" to "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
-        "whatsNew.plannerOpensAheadTitle" to "Le Planificateur s’ouvre là où il y a du travail",
-        "whatsNew.plannerOpensAheadBody" to "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
     )
 }

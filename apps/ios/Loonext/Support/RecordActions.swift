@@ -91,16 +91,19 @@ struct RecordViewer: Equatable, Sendable {
     let canWrite: Bool
     let canDelete: Bool
 
+    /// May text and call customers.
+    let canReach: Bool
+
     init(canWrite: Bool, canDelete: Bool) {
         self.canWrite = canWrite
         self.canDelete = canDelete
+        canReach = canWrite
     }
 
     init(role: String?) {
-        self.init(
-            canWrite: MemberRole.has(role, Capability.conversationsNote),
-            canDelete: RecordDeletion.canDelete(role: role)
-        )
+        canWrite = MemberRole.has(role, Capability.conversationsNote)
+        canDelete = RecordDeletion.canDelete(role: role)
+        canReach = MemberRole.has(role, Capability.conversationsSend)
     }
 }
 
@@ -274,7 +277,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     list.append(RecordAction(
         id: ConversationActionId.optIn, labelKey: "recordMenu.optIn",
         group: .danger,
-        allowed: input.optOut?.canOptIn == true && optedOut && !carrier
+        allowed: viewer.canWrite && input.optOut?.canOptIn == true && optedOut && !carrier
     ))
     list.append(RecordAction(
         id: ConversationActionId.carrierStop, labelKey: "recordMenu.carrierStop",
@@ -293,7 +296,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
             ),
             RecordAction(
                 id: ConversationActionId.optOut, labelKey: "recordMenu.optOut",
-                group: .danger, allowed: input.optOut != nil && !optedOut
+                group: .danger, allowed: viewer.canWrite && input.optOut != nil && !optedOut
             ),
             RecordAction(
                 id: ConversationActionId.delete, labelKey: "recordMenu.deleteConversation",
@@ -375,7 +378,7 @@ func messageActions(
     return [
         RecordAction(
             id: MessageActionId.retry, labelKey: "recordMenu.retry",
-            group: .primary, allowed: message.retryable
+            group: .primary, allowed: message.retryable && viewer.canWrite
         ),
         RecordAction(
             id: MessageActionId.openTask, labelKey: "thread.openTask",
@@ -385,12 +388,12 @@ func messageActions(
             id: MessageActionId.makeTask,
             // One text can ask for two things, and each is a task of its own (D173).
             labelKey: hasTask ? "thread.makeAnotherTask" : "recordMenu.makeTask",
-            group: .primary, allowed: sent
+            group: .primary, allowed: sent && viewer.canWrite
         ),
         RecordAction(
             id: MessageActionId.done,
             labelKey: message.done_at == nil ? "thread.markDone" : "thread.markNotDone",
-            group: .primary, allowed: sent
+            group: .primary, allowed: sent && viewer.canWrite
         ),
         RecordAction(
             id: MessageActionId.copyText, labelKey: "recordMenu.copyText",
@@ -402,7 +405,7 @@ func messageActions(
         ),
         RecordAction(
             id: MessageActionId.pin, labelKey: "thread.pinnedOnTop",
-            group: .state, checked: message.pinned_at != nil
+            group: .state, allowed: viewer.canWrite, checked: message.pinned_at != nil
         ),
         RecordAction(
             id: MessageActionId.edit, labelKey: "recordMenu.editNote",
@@ -447,7 +450,8 @@ struct CallActionsInput: Sendable {
     var canMakeTask: Bool = false
     /// The call's own page; false where that page is already open.
     var canOpenDetails: Bool = false
-    var canBlock: Bool = false
+    /// May change things: save the caller, make a task, block the number.
+    var canWrite: Bool = false
     var blocked: Bool = false
     /// #722: the server's call_back for this member; nil keeps the checks above alone.
     var allowedActions: [String]? = nil
@@ -461,12 +465,12 @@ func callActions(_ input: CallActionsInput) -> [RecordAction] {
         RecordAction(
             id: CallActionId.callBack, labelKey: input.isOutbound ? "recordMenu.call" : "recordMenu.callBack",
             group: .primary,
-            allowed: (input.hasConversation || input.hasContact || hasNumber)
+            allowed: input.canWrite && (input.hasConversation || input.hasContact || hasNumber)
                 && input.allowedActions.allows("call_back")
         ),
         RecordAction(
-            id: CallActionId.text, labelKey: "recordMenu.text",
-            group: .primary, allowed: input.hasConversation || hasNumber
+            id: CallActionId.text, labelKey: input.canWrite ? "recordMenu.text" : "recordMenu.openConversation",
+            group: .primary, allowed: input.hasConversation || (input.canWrite && hasNumber)
         ),
         RecordAction(
             id: CallActionId.contact, labelKey: "shell.callActionContact",
@@ -474,11 +478,11 @@ func callActions(_ input: CallActionsInput) -> [RecordAction] {
         ),
         RecordAction(
             id: CallActionId.addContact, labelKey: "shell.callActionAddContact",
-            group: .primary, allowed: !input.hasContact && hasNumber
+            group: .primary, allowed: input.canWrite && !input.hasContact && hasNumber
         ),
         RecordAction(
             id: CallActionId.task, labelKey: "shell.callActionTask",
-            group: .primary, allowed: input.canMakeTask
+            group: .primary, allowed: input.canWrite && input.canMakeTask
         ),
         RecordAction(
             id: CallActionId.details, labelKey: "shell.callActionDetails",
@@ -487,7 +491,7 @@ func callActions(_ input: CallActionsInput) -> [RecordAction] {
         RecordAction(
             id: input.blocked ? CallActionId.unblock : CallActionId.block,
             labelKey: input.blocked ? "recordMenu.unblock" : "recordMenu.block",
-            group: .danger, allowed: input.canBlock && hasNumber
+            group: .danger, allowed: input.canWrite && hasNumber
         ),
         RecordAction(
             id: CallActionId.deleteVoicemail, labelKey: "recordMenu.deleteVoicemail",
@@ -632,7 +636,8 @@ struct ContactActionsInput: Sendable {
     let carrierEnforced: Bool
     /// Nil where the surface does not know: neither block nor unblock is offered.
     let blocked: Bool?
-    let canBlock: Bool
+    /// May change things. Somebody who only reads can neither text, call nor block.
+    let canWrite: Bool
     let canDelete: Bool
     /// Take a copy of the texts and calls. Only on the contact's own screen.
     let canExport: Bool
@@ -648,11 +653,11 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
         ),
         RecordAction(
             id: ContactActionId.text, labelKey: "recordMenu.text",
-            group: .primary, allowed: input.canOpen && !input.optedOut
+            group: .primary, allowed: input.canOpen && input.canWrite && !input.optedOut
         ),
         RecordAction(
             id: ContactActionId.call, labelKey: "recordMenu.call",
-            group: .primary, allowed: input.canOpen && !input.optedOut
+            group: .primary, allowed: input.canOpen && input.canWrite && !input.optedOut
         ),
         RecordAction(
             id: ContactActionId.export, labelKey: "recordMenu.exportHistory",
@@ -661,15 +666,15 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
         input.blocked == true
             ? RecordAction(
                 id: ContactActionId.unblock, labelKey: "recordMenu.unblock",
-                group: .danger, allowed: input.canBlock
+                group: .danger, allowed: input.canWrite
             )
             : RecordAction(
                 id: ContactActionId.block, labelKey: "recordMenu.block",
-                group: .danger, allowed: input.canBlock && input.blocked != nil
+                group: .danger, allowed: input.canWrite && input.blocked != nil
             ),
         RecordAction(
             id: ContactActionId.optIn, labelKey: "recordMenu.optIn",
-            group: .danger, allowed: input.optedOut && !input.carrierEnforced && input.canOptIn
+            group: .danger, allowed: input.canWrite && input.optedOut && !input.carrierEnforced && input.canOptIn
         ),
         RecordAction(
             id: ContactActionId.carrierStop, labelKey: "recordMenu.carrierStop",
@@ -677,7 +682,7 @@ func contactActions(_ input: ContactActionsInput) -> [RecordAction] {
         ),
         RecordAction(
             id: ContactActionId.optOut, labelKey: "recordMenu.optOut",
-            group: .danger, allowed: !input.optedOut
+            group: .danger, allowed: input.canWrite && !input.optedOut
         ),
         RecordAction(
             id: ContactActionId.delete, labelKey: "recordMenu.deleteContact",

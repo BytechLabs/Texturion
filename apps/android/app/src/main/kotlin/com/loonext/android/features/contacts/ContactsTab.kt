@@ -521,6 +521,7 @@ private fun ContactListScreen(
     val listState = rememberListFromTop(if (showsDuplicates) "duplicates" else rows.firstOrNull()?.id)
     // Saved, because the system's file screen can close this app behind it.
     var exportingIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    val canPick = canTag || canDelete || canExport
     BackHandler(enabled = selecting && LocalShellPageActive.current, onBack = selection::clear)
 
     // Load-more appends into the cached snapshot (or the live search one) so
@@ -760,7 +761,7 @@ private fun ContactListScreen(
             val nobodyYet = state is LoadState.Ready && rows.isEmpty() && query.isBlank() && debouncedQ.isEmpty() && !narrowed
             ContactsHeader(
                 isPicking = selecting,
-                onSelect = selection::start.takeIf { rows.isNotEmpty() },
+                onSelect = selection::start.takeIf { canPick && rows.isNotEmpty() },
                 // With nobody on the list, the page has this button itself.
                 onImport = { askingConsent = true }.takeIf { canImport && !nobodyYet },
                 isImporting = importing,
@@ -907,7 +908,7 @@ private fun ContactListScreen(
                                                         onOpenContact(contact.id)
                                                     }
                                                 },
-                                                onHold = { selection.toggle(contact.id) },
+                                                onHold = { selection.toggle(contact.id) }.takeIf { canPick },
                                                 isPicked = isPicked.takeIf { selecting },
                                                 blocked = contact.phone_e164 in blockedPhones,
                                             )
@@ -1055,7 +1056,7 @@ private fun ContactListScreen(
         }
         // #732: New contact is the tab's one main action, the shared button.
         if (!selecting) {
-            MainActionButton(
+            if (canTag) MainActionButton(
                 icon = Icons.Outlined.PersonAdd,
                 contentDescription = t("contactsTasks.newContact"),
                 onClick = { createOpen = true },
@@ -1090,6 +1091,7 @@ private fun ContactListScreen(
                         graph = graph,
                         mutations = mutations,
                         companyId = companyId,
+                        canWrite = canTag,
                         canDelete = canDelete,
                         callerIdName = callerIdName,
                         onText = onComposeTo,
@@ -1359,7 +1361,8 @@ private fun DeviceContactRowItem(
 internal fun ContactRow(
     contact: Contact,
     onClick: () -> Unit,
-    onHold: () -> Unit,
+    /** Null where there is nothing they may do with the ones they pick. */
+    onHold: (() -> Unit)?,
     /** Null outside of picking, when the row opens the contact. */
     isPicked: Boolean? = null,
     blocked: Boolean = false,
@@ -1373,11 +1376,13 @@ internal fun ContactRow(
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = {
-                    haptics.tick()
-                    onHold()
+                onLongClick = onHold?.let { hold ->
+                    {
+                        haptics.tick()
+                        hold()
+                    }
                 },
-                onLongClickLabel = t("contactsTasks.selectContact"),
+                onLongClickLabel = t("contactsTasks.selectContact").takeIf { onHold != null },
             )
             .padding(horizontal = 15.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

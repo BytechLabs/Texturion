@@ -189,6 +189,9 @@ const paymentsEn = {
   payoutsOn: "On. Money reaches your bank",
   payoutsOff: "Stripe has not switched payouts on yet",
   chargedIn: "Charged in",
+  onlyOwnerConnectsStripe:
+    "Only the account owner can connect Stripe. It needs their business " +
+    "details and their bank account.",
   refundNote:
     "Refunds, receipts and payout history all live in your Stripe dashboard. " +
     "We never hold your money and we take nothing on top of what you charge. " +
@@ -331,6 +334,9 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   payoutsOn: "Actifs. L'argent se rend à votre banque",
   payoutsOff: "Stripe n'a pas encore activé les versements",
   chargedIn: "Facturé en",
+  onlyOwnerConnectsStripe:
+    "Seul le propriétaire du compte peut relier Stripe. Cela exige ses " +
+    "renseignements d'entreprise et son compte bancaire.",
   refundNote:
     "Les remboursements, les reçus et l'historique des versements se trouvent " +
     "dans votre tableau de bord Stripe. Nous ne détenons jamais votre argent et " +

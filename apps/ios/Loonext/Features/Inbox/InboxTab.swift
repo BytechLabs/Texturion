@@ -1524,6 +1524,11 @@ private struct InboxList: View {
         Task { @MainActor in AppRouter.shared.inboxDestination = nil }
     }
 
+    private var startAssigning: (@MainActor (ConversationListItem) -> Void)? {
+        guard viewer.canWrite else { return nil }
+        return { assignFor = $0 }
+    }
+
     private var viewer: RecordViewer {
         RecordViewer(role: me.memberships.first(where: { $0.company_id == companyId })?.role)
     }
@@ -1572,7 +1577,7 @@ private struct InboxList: View {
                 compact: $compact,
                 onlyLine: onlyLine,
                 isPicking: isSelecting(controller),
-                onCompose: onCompose
+                onCompose: viewer.canReach ? onCompose : nil
             )
 
             if searchVisible {
@@ -1627,7 +1632,7 @@ private struct InboxList: View {
                             controller.markLocallyRead(id)
                             onOpen(id, nil)
                         },
-                        onAssign: { assignFor = $0 },
+                        onAssign: startAssigning,
                         viewer: viewer
                     )
                 }
@@ -1707,7 +1712,8 @@ private struct InboxHeader: View {
     @Binding var compact: Bool
     var onlyLine: PhoneNumberSummary?
     var isPicking = false
-    let onCompose: @MainActor () -> Void
+    /// Nil for somebody who can't text customers.
+    let onCompose: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -1756,7 +1762,9 @@ private struct InboxHeader: View {
                 onlyLine: onlyLine,
                 onSelect: { compact = $0 }
             )
-            HeaderMainAction(systemImage: "pencil", label: t("inbox.composeAria"), action: onCompose)
+            if let onCompose {
+                HeaderMainAction(systemImage: "pencil", label: t("inbox.composeAria"), action: onCompose)
+            }
         }
     }
 
@@ -1782,7 +1790,8 @@ private struct ConversationListPane: View {
     let outboxStatuses: [String: Bool]
     @Binding var selection: String?
     let onOpen: @MainActor (String) -> Void
-    let onAssign: @MainActor (ConversationListItem) -> Void
+    /// Nil for somebody who can only look.
+    let onAssign: (@MainActor (ConversationListItem) -> Void)?
     /// #712: what this member may do to a conversation, for the single-row menu.
     let viewer: RecordViewer
 
@@ -1935,7 +1944,7 @@ private struct ConversationListPane: View {
                     }
                     .tint(BrandColor.swipeDone)
                 }
-                if !selecting {
+                if !selecting, let onAssign {
                     Button {
                         Haptics.tap()
                         onAssign(row)

@@ -53,6 +53,12 @@ struct TasksTab: View {
     private var people: [Member] { members.filter { $0.deactivated_at == nil } }
     private var showsPeople: Bool { people.count > 1 }
     private var role: String? { me.memberships.first { $0.company_id == companyId }?.role }
+    private var canWrite: Bool { MemberRole.has(role, Capability.conversationsNote) }
+    /// Nil for somebody who can only look.
+    private func forWriters(_ action: @escaping @MainActor () -> Void) -> (@MainActor () -> Void)? {
+        canWrite ? action : nil
+    }
+
     private var canDelete: Bool { RecordDeletion.canDelete(role: role) }
 
     var body: some View {
@@ -111,10 +117,10 @@ struct TasksTab: View {
                 TasksHeader(
                     isPicking: selection != nil,
                     onPlanner: { plannerOpen = true },
-                    onSelect: { selection = selection ?? [] },
+                    onSelect: forWriters { selection = selection ?? [] },
                     onExport: MemberRole.has(role, Capability.contactsBulk) ? exportCsv : nil,
                     isExporting: exporting,
-                    onNew: { newTask = NewTaskContext() }
+                    onNew: forWriters { newTask = NewTaskContext() }
                 )
                 TasksFilterRow(
                     narrowing: $narrowing,
@@ -193,7 +199,7 @@ struct TasksTab: View {
             selection: selection,
             ticks: ticks,
             onOpen: { AppRouter.shared.openTaskId = $0 },
-            onTick: tick,
+            onTick: canWrite ? tick : nil,
             onAssign: { assigning = $0 },
             onSelect: toggleSelected
         )
@@ -387,6 +393,7 @@ struct TasksTab: View {
         menu = TaskMenuController(
             api: TaskMutations(api: graph.api),
             companyId: companyId,
+            canWrite: canWrite,
             canDelete: canDelete,
             onOpen: { AppRouter.shared.openTaskId = $0 },
             onToggleDone: tick,
@@ -397,7 +404,7 @@ struct TasksTab: View {
     }
 
     private func offerAssign() {
-        guard showsPeople else {
+        guard showsPeople, canWrite else {
             menu?.onAssign = nil
             return
         }
@@ -532,11 +539,12 @@ private struct OpenTasks {
 private struct TasksHeader: View {
     let isPicking: Bool
     let onPlanner: @MainActor () -> Void
-    let onSelect: @MainActor () -> Void
+    /// Nil for someone who can only look, like `onNew`.
+    let onSelect: (@MainActor () -> Void)?
     /// Nil for someone who may not export.
     let onExport: (@MainActor () -> Void)?
     let isExporting: Bool
-    let onNew: @MainActor () -> Void
+    let onNew: (@MainActor () -> Void)?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -564,31 +572,41 @@ private struct TasksHeader: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                Menu {
-                    Button(AppStrings.translate(appLocale, "contactsTasks.selectTasks"), action: onSelect)
-                    if let onExport {
-                        Button(
-                            AppStrings.translate(
-                                appLocale, isExporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv"
-                            ),
-                            action: onExport
-                        )
-                        .disabled(isExporting)
-                    }
-                } label: {
-                    PaperIconButton.icon(systemImage: "ellipsis", foreground: BrandColor.ink)
-                        .contentShape(Circle())
+                if onSelect != nil || onExport != nil { moreMenu }
+                if let onNew {
+                    HeaderMainAction(
+                        systemImage: "plus",
+                        label: AppStrings.translate(appLocale, "thread.newTask"),
+                        action: onNew
+                    )
                 }
-                .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.moreActions"))
-                HeaderMainAction(
-                    systemImage: "plus",
-                    label: AppStrings.translate(appLocale, "thread.newTask"),
-                    action: onNew
-                )
             }
             .fixedSize()
             .stepsAside(isPicking: isPicking)
         }
+    }
+}
+
+private extension TasksHeader {
+    var moreMenu: some View {
+        Menu {
+            if let onSelect {
+                Button(AppStrings.translate(appLocale, "contactsTasks.selectTasks"), action: onSelect)
+            }
+            if let onExport {
+                Button(
+                    AppStrings.translate(
+                        appLocale, isExporting ? "contactsTasks.exporting" : "contactsTasks.exportCsv"
+                    ),
+                    action: onExport
+                )
+                .disabled(isExporting)
+            }
+        } label: {
+            PaperIconButton.icon(systemImage: "ellipsis", foreground: BrandColor.ink)
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(AppStrings.translate(appLocale, "recordMenu.moreActions"))
     }
 }
 

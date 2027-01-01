@@ -21,6 +21,7 @@ const state: {
   isPlaceholderData: boolean;
   search: string;
   softphoneReady: boolean;
+  role: string;
 } = {
   rows: [],
   isPending: false,
@@ -29,6 +30,7 @@ const state: {
   isPlaceholderData: false,
   search: "",
   softphoneReady: false,
+  role: "owner",
 };
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -42,6 +44,7 @@ afterEach(() => {
   callQueries.mockClear();
   window.history.replaceState(null, "", "/");
   state.softphoneReady = false;
+  state.role = "owner";
   ringMe.mockReset();
   vi.useRealTimers();
 });
@@ -62,6 +65,7 @@ vi.mock("@/lib/hooks/use-records-delete", () => ({
   useCanDeleteRecords: () => false,
   useDeletedToast: () => () => undefined,
 }));
+vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "co-1", useActiveCompany: () => ({ role: state.role }) }));
 vi.mock("@/lib/api/calls", () => ({
   useCalls: (outcome?: string, reason?: string) => {
     callQueries(outcome, reason);
@@ -233,13 +237,18 @@ describe("CallsView (#129)", () => {
     state.rows = [];
     const html = render();
     expect(html).toContain("Calls to your business number will show up here.");
-    // D43: the browser is the phone — the pointer names the Calling page.
-    expect(html).toContain(
-      "Your greeting, call screening, and the missed-call text-back live in Settings",
-    );
+    expect(html).toContain("Ones nobody answers go to your voicemail.");
     expect(html).not.toContain("Calling add-on");
     expect(html).toContain('href="/settings/missed-calls"');
     expect(html).not.toContain('href="/settings/billing"');
+  });
+
+  it("offers no keypad and no settings to somebody who can only look", () => {
+    state.rows = [];
+    state.role = "read_only";
+    const html = render();
+    expect(html).not.toContain("Dial");
+    expect(html).not.toContain('href="/settings/missed-calls"');
   });
 
   it("#133: each row carries a muted direction glyph next to the outcome", () => {

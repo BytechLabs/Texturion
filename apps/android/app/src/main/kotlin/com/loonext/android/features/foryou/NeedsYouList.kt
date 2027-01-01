@@ -47,7 +47,7 @@ internal fun NeedsYouList(
     emptyTitle: String,
     onOpenConversation: (String) -> Unit,
     onOpenTask: (String) -> Unit,
-    onTaskDone: (ForYouTask) -> Unit,
+    onTaskDone: ((ForYouTask) -> Unit)?,
     onReminderDone: (ForYouFollowUp) -> Unit,
     onOpenInbox: () -> Unit,
     modifier: Modifier = Modifier,
@@ -70,7 +70,7 @@ internal fun NeedsYouList(
                 when (need) {
                     is NeedRow.TextAlert -> TextAlertRow(need.item) { onOpenConversation(need.id) }
 
-                    is NeedRow.Work -> TaskQueueRow(need.item, onClick = { onOpenTask(need.id) }, onDone = { onTaskDone(need.item) })
+                    is NeedRow.Work -> TaskQueueRow(need.item, onClick = { onOpenTask(need.id) }, onDone = onTaskDone?.let { { it(need.item) } })
 
                     is NeedRow.Reminder -> ReminderRow(need.item, { onOpenConversation(need.id) }) { onReminderDone(need.item) }
 
