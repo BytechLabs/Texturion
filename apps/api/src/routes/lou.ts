@@ -207,26 +207,34 @@ function standsAt(answer: unknown, names: readonly string[]): unknown {
 }
 
 /**
- * The word a route's yes holds at the first of these places that holds anything, and whether a
- * reason stands beside it. No word where none does, what stands there is no short word, or the
- * answer cannot be read.
+ * The word an answer holds at the first of these places that holds anything, and whether a
+ * reason stands beside it. No word where none does, or what stands there is no short word.
  */
-async function becameOf(response: Response, places: readonly (readonly string[])[]): Promise<{ became: string | null; why: boolean }> {
-  const none = { became: null, why: false };
+function becameOf(answer: unknown, places: readonly (readonly string[])[]): { became: string | null; why: boolean } {
+  for (const names of places) {
+    const at = standsAt(answer, names);
+    if (at === undefined || at === null) continue;
+    if (typeof at !== "string" || at.length > 64) break;
+    const reason = standsAt(answer, [...names.slice(0, -1), LOU_SAYS_WHY]);
+    return { became: at, why: typeof reason === "string" && reason !== "" };
+  }
+  return { became: null, why: false };
+}
+
+/** How many an answer says were done: the number that stands there, or how many things a list there holds. Of a list nothing else is read. */
+function didOf(answer: unknown, names: readonly string[]): number | null {
+  const at = standsAt(answer, names);
+  if (Array.isArray(at)) return at.length;
+  return typeof at === "number" && Number.isInteger(at) && at >= 0 ? at : null;
+}
+
+/** A yes read whole, or undefined where it is too long or cannot be read. */
+async function yesOf(response: Response): Promise<unknown> {
   try {
     const text = await response.text();
-    if (text.length > BECAME_CHARS) return none;
-    const answer: unknown = JSON.parse(text);
-    for (const names of places) {
-      const at = standsAt(answer, names);
-      if (at === undefined || at === null) continue;
-      if (typeof at !== "string" || at.length > 64) return none;
-      const reason = standsAt(answer, [...names.slice(0, -1), LOU_SAYS_WHY]);
-      return { became: at, why: typeof reason === "string" && reason !== "" };
-    }
-    return none;
+    return text.length > BECAME_CHARS ? undefined : (JSON.parse(text) as unknown);
   } catch {
-    return none;
+    return undefined;
   }
 }
 
@@ -249,7 +257,7 @@ function sendAs(c: Context<AppEnv>): (request: LouSent) => Promise<LouTook> {
   } catch {
     // No execution context where a test calls the app directly.
   }
-  return async function send({ method, path, body, key, went }) {
+  return async function send({ method, path, body, key, went, many }) {
     // No way to send is not a yes, and neither is a press that brought no sign-in.
     if (serve === null || !headers.has("Authorization")) throw new Error("lou: nothing to send through");
     const sent = new Headers(headers);
@@ -261,8 +269,11 @@ function sendAs(c: Context<AppEnv>): (request: LouSent) => Promise<LouTook> {
     let code: string | null = null;
     let became: string | null = null;
     let why = false;
-    if (response.status >= 200 && response.status <= 299 && went !== null) {
-      ({ became, why } = await becameOf(response, went));
+    let did: number | null = null;
+    if (response.status >= 200 && response.status <= 299 && (went !== null || many !== undefined)) {
+      const answer = await yesOf(response);
+      if (went !== null) ({ became, why } = becameOf(answer, went));
+      if (many !== undefined) did = didOf(answer, many.at);
     } else if (response.status >= 400) {
       try {
         const refusal: unknown = JSON.parse((await response.text()).slice(0, REFUSAL_CHARS));
@@ -274,7 +285,7 @@ function sendAs(c: Context<AppEnv>): (request: LouSent) => Promise<LouTook> {
     } else {
       await response.body?.cancel().catch(() => {});
     }
-    return { status: response.status, code, became, why };
+    return many === undefined ? { status: response.status, code, became, why } : { status: response.status, code, became, why, did };
   };
 }
 
