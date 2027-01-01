@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.40.0](https://github.com/BytechLabs/Texturion/compare/api-v0.39.0...api-v0.40.0) (2027-01-01)
+
+
+### Features
+
+* **clients:** confirm it's you before a new password ([#1631](https://github.com/BytechLabs/Texturion/issues/1631)) ([3130ea2](https://github.com/BytechLabs/Texturion/commit/3130ea23186798b73454d867107c623c5807b657))
+* **clients:** jobs changed in a calendar, answered one at a time ([b96df3c](https://github.com/BytechLabs/Texturion/commit/b96df3c99665a62b918bab6f2d08da2b8d981469))
+* **clients:** offer three prices on a quote, the customer picks ([b882455](https://github.com/BytechLabs/Texturion/commit/b882455b06fa295a66656e63c64a751bf967d3eb))
+* **clients:** stop changes from the email about them ([#1641](https://github.com/BytechLabs/Texturion/issues/1641)) ([4bb3001](https://github.com/BytechLabs/Texturion/commit/4bb30019cae9b583d318ac7f6b9e862441e141f4))
+
+
+### Bug Fixes
+
+* **api:** a reminder somebody reworded keeps their words ([#1653](https://github.com/BytechLabs/Texturion/issues/1653)) ([ccbf9b7](https://github.com/BytechLabs/Texturion/commit/ccbf9b7498df44819c496d2173542621bfa44183))
+* **clients:** a failed text says send again, and help answers in brief ([6d74f92](https://github.com/BytechLabs/Texturion/commit/6d74f92509f78f5a2c2ecf9a2d0bbb32ccf2b3d2))
+* **clients:** a late reminder says overdue, a price says whose it is ([95a809a](https://github.com/BytechLabs/Texturion/commit/95a809adccf86e5996db0eef2ca7ca8a71933a44))
+* **clients:** a quote is a soumission everywhere in French ([87a6da1](https://github.com/BytechLabs/Texturion/commit/87a6da1c421778e17146db08df85487743473d14))
+
 ## [0.39.0](https://github.com/BytechLabs/Texturion/compare/api-v0.38.1...api-v0.39.0) (2027-01-01)
 
 
