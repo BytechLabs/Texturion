@@ -204,6 +204,14 @@ const PROOF_WORDS: Record<ProvedAction, Record<Locale, { subject: string; purpos
       not: "vous n’êtes pas en train de modifier la double authentification",
     },
   },
+  connect_app: {
+    en: { subject: "to connect an app", purpose: "to connect an app to", not: "you are not connecting an app" },
+    "fr-CA": {
+      subject: "pour connecter une application",
+      purpose: "pour connecter une application à",
+      not: "vous n’êtes pas en train de connecter une application",
+    },
+  },
 };
 
 /** The code asked for before deleting for good or making somebody an admin, to the person who asked. */
@@ -258,6 +266,72 @@ export function announceAppAccess(c: Context<AppEnv>, access: AppAccess): void {
   afterResponse(
     c,
     work().catch((error: unknown) => reportHandledFailure(env, "app-access-notice", error)),
+  );
+}
+
+/** The page where a connection is ended. */
+const CONNECTIONS_PATH = "/settings/connections";
+
+function appConnectedNotice(locale: Locale, workspace: string, app: string, forPerson: boolean): Notice {
+  const french = locale === "fr-CA";
+  if (forPerson) {
+    return french
+      ? {
+          subject: `${app} est maintenant connecté à votre compte Loonext`,
+          body:
+            `Vous venez de permettre à ${app} de voir ce que vous voyez dans ${workspace}. ` +
+            "Ce qu’il veut modifier attend votre confirmation dans Loonext.\n\n" +
+            "Si ce n’était pas vous, déconnectez-le, changez votre mot de passe et " +
+            "déconnectez vos autres appareils.",
+          path: CONNECTIONS_PATH,
+        }
+      : {
+          subject: `${app} is now connected to your Loonext account`,
+          body:
+            `You just let ${app} see what you see in ${workspace}. What it wants to change ` +
+            "waits for you to confirm it in Loonext.\n\n" +
+            "If this was not you, disconnect it, change your password, and sign your other " +
+            "devices out.",
+          path: CONNECTIONS_PATH,
+        };
+  }
+  return french
+    ? {
+        subject: `${app} est maintenant connecté à ${workspace}`,
+        body:
+          `${app} vient d’être connecté à ${workspace}. Il peut travailler dans cet espace de ` +
+          "travail jusqu’à ce que quelqu’un le déconnecte.\n\n" +
+          "Si vous ne vous y attendiez pas, déconnectez-le.",
+        path: CONNECTIONS_PATH,
+      }
+    : {
+        subject: `${app} is now connected to ${workspace}`,
+        body:
+          `${app} was just connected to ${workspace}. It can work in this workspace until ` +
+          "somebody disconnects it.\n\n" +
+          "If you were not expecting this, disconnect it.",
+        path: CONNECTIONS_PATH,
+      };
+}
+
+/**
+ * Tell whoever an app can now reach that it was let in (D275), every time. An
+ * app for one person reaches that person's own account, so they are told; a
+ * bot reaches the workspace, so its owner is, whoever pressed.
+ */
+export function announceAppConnected(c: Context<AppEnv>, app: { name: string; forPerson: boolean }): void {
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const companyId = c.get("companyId");
+  const userId = c.get("userId");
+  const work = async () => {
+    const company = await workspaceNamed(db, companyId);
+    const told = await accountHolder(db, app.forPerson ? userId : company.owner_user_id);
+    if (told) await send(env, told, appConnectedNotice(told.locale, company.name, app.name, app.forPerson));
+  };
+  afterResponse(
+    c,
+    work().catch((error: unknown) => reportHandledFailure(env, "app-connected-notice", error)),
   );
 }
 

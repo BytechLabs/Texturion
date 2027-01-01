@@ -345,13 +345,16 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
 /**
  * Routes that change something and that Lou never proposes: the plan and its payment,
  * the team, numbers and their registration, ownership, sign-in and security, keys and
- * webhooks, opt-outs, permanent deletion, imports and exports, live calls, a person's
- * own preferences, and the helpers that only draft.
+ * webhooks, letting an app in, opt-outs, permanent deletion, imports and exports, live
+ * calls, a person's own preferences, and the helpers that only draft.
  */
 export const LOU_NEVER: readonly string[] = [
   "DELETE /v1/account",
   "POST /v1/api-keys",
   "DELETE /v1/api-keys/:id",
+  "POST /v1/app-requests",
+  "POST /v1/app-requests/:id/allow",
+  "POST /v1/app-requests/:id/refuse",
   "POST /v1/attachments/:id/report",
   "POST /v1/attachments/:id/release",
   "POST /v1/attachments",

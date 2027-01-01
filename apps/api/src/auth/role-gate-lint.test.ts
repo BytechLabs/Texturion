@@ -224,6 +224,14 @@ const UNGATED_WRITES: Record<string, string> = {
   "POST /mfa/recovery-codes": "your own second factor",
   "POST /mfa/recover": "your own second factor, when it is the way back in",
   "POST /sessions/revoke": "your own sessions",
+  "POST /app-requests":
+    "what an app asked of the person signed in, stored for that person alone. " +
+    "A bot for the workspace is checked inside against settings.manage",
+  "POST /app-requests/:id/allow":
+    "your own answer to a request stored for you. An app for one person sees " +
+    "only what you see; a bot is checked inside against settings.manage, and " +
+    "again by the database",
+  "POST /app-requests/:id/refuse": "your own answer to a request stored for you",
   "POST /on-call/alerts/:id/acknowledge":
     "#244: acknowledging the page YOU were sent — the RPC is scoped to " +
     "`p_user_id: c.get(\"userId\")`, so one member cannot silence another's",

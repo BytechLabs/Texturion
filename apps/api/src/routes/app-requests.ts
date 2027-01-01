@@ -1,0 +1,298 @@
+/**
+ * The three steps behind the Allow page (D275), for the person signed in.
+ *
+ *   POST /v1/app-requests               what the app asked, to be stored and shown
+ *   POST /v1/app-requests/:id/allow     the press on Allow
+ *   POST /v1/app-requests/:id/refuse    the press on Cancel
+ *
+ * The page hands over what `/oauth/authorize` passed it through the browser's
+ * address bar. None of it is believed: it is checked again, by the same check,
+ * and only then stored for this person. From there on the page names the
+ * request by its id and the database uses what was stored, never what a page
+ * sends back.
+ *
+ * The press on Allow is the one place a connection is made. It asks for proof
+ * that this sign-in is the person's own, for every app, and a bot for the whole
+ * workspace is only an admin's to let in. The database holds both rules again,
+ * and the highest numbers of how many apps one person connects; the lower
+ * numbers in force are held here.
+ *
+ * What these answer is for one page of our own, which says it in the person's
+ * language. So a refusal here is a word from a short list and no sentence.
+ */
+import { effectiveAppLimit, registeredAppOfId, roleHasCapability } from "@loonext/shared";
+import type { RegisteredApp } from "@loonext/shared";
+import { Hono } from "hono";
+import type { Context } from "hono";
+import { z } from "zod";
+
+import { announceAppConnected } from "../auth/account-notices";
+import { requireProofToConnectApp } from "../auth/confirm-action";
+import { ALLOW_REQUEST_NAMES, backToTheApp, checkAllowRequest } from "../connected-apps/allow-request";
+import { APP_TOKENS_BUSY_RETRY_AFTER_SECONDS, connecting } from "../connected-apps/oauth-token";
+import { APP_OFF_RETRY_AFTER_SECONDS } from "../connected-apps/request";
+import { mintAppToken } from "../connected-apps/token";
+import type { AppEnv } from "../context";
+import { getDb } from "../db";
+import { getEnv } from "../env";
+import { parseJsonBody, pathUuid } from "./core/http";
+
+export const appRequestRoutes = new Hono<AppEnv>();
+
+/** Why a step did not happen, and the status it is told with. The page has a sentence for each. */
+export const APP_REQUEST_REFUSALS = Object.freeze({
+  /** What the page handed over is no request an app of ours could have made. */
+  link: 422,
+  /** A bot for the whole workspace, and this person does not run the workspace. */
+  ask_an_admin: 403,
+  /** The request was answered already, or its ten minutes are over. */
+  ran_out: 410,
+  /** Some numbers were to be chosen and none was, or one is not this workspace's. */
+  numbers: 422,
+  /** This person connected as many apps as one person may in a day. */
+  too_many_today: 409,
+  /** This person has as many of their own apps connected as one person may. */
+  too_many_at_once: 409,
+  /** We switched this app off, or every app. */
+  off: 503,
+  /** The database could not take the turn in time. Nothing happened. */
+  busy: 503,
+} as const);
+export type AppRequestRefusal = keyof typeof APP_REQUEST_REFUSALS;
+
+const RETRY_AFTER_SECONDS: Readonly<Partial<Record<AppRequestRefusal, number>>> = Object.freeze({
+  off: APP_OFF_RETRY_AFTER_SECONDS,
+  busy: APP_TOKENS_BUSY_RETRY_AFTER_SECONDS,
+});
+
+function refuse(c: Context<AppEnv>, refusal: AppRequestRefusal): Response {
+  const wait = RETRY_AFTER_SECONDS[refusal];
+  if (wait !== undefined) c.header("Retry-After", String(wait));
+  return c.json({ refused: refusal }, APP_REQUEST_REFUSALS[refusal]);
+}
+
+/**
+ * What the database says when it refuses a press, word for word
+ * (supabase/tests/connected_app_grants.test.sql holds the same sentences).
+ * Anything else it says is our own fault and is never turned into an answer.
+ */
+const DATABASE_REFUSALS: ReadonlyMap<string, AppRequestRefusal> = new Map([
+  ["this request can no longer be answered", "ran_out"],
+  ["this person may not allow that here", "ask_an_admin"],
+  ["this person has connected too many apps today", "too_many_today"],
+  ["this person has too many apps connected", "too_many_at_once"],
+  ["a connection uses only its own workspace's numbers", "numbers"],
+]);
+
+const CHECK_VIOLATION = "23514";
+const SWITCHED_OFF = "LXOFF";
+const BUSY: ReadonlySet<unknown> = new Set(["55P03", "57014"]);
+
+/** The database did not take a step: as a word for the page where it refused, and a throw where it failed. */
+function refusedBy(c: Context<AppEnv>, step: string, error: { code?: unknown; message?: unknown }): Response {
+  if (error.code === SWITCHED_OFF) return refuse(c, "off");
+  if (BUSY.has(error.code)) return refuse(c, "busy");
+  const refusal = error.code === CHECK_VIOLATION ? DATABASE_REFUSALS.get(String(error.message)) : undefined;
+  if (refusal !== undefined) return refuse(c, refusal);
+  // The code only. The database's own sentence can quote what it was sent.
+  const code = typeof error.code === "string" && /^[0-9A-Z]{5}$/.test(error.code) ? error.code : "unknown";
+  throw new Error(`${step} failed (${code})`);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The one row a database function answered, or a throw. */
+function oneRow(step: string, data: unknown): Record<string, unknown> {
+  const rows: unknown = data;
+  const row: unknown = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  if (typeof row !== "object" || row === null) throw new TypeError(`${step} did not answer one row`);
+  return row as Record<string, unknown>;
+}
+
+const askedSchema = z.strictObject(
+  Object.fromEntries(ALLOW_REQUEST_NAMES.map((name) => [name, z.string().optional()])),
+);
+
+appRequestRoutes.post("/app-requests", async (c) => {
+  const env = getEnv(c.env);
+  if (!connecting(env)) return c.notFound();
+  const checked = checkAllowRequest(env, await parseJsonBody(c, askedSchema));
+  // Whatever is wrong, the person is told the same and the browser is sent nowhere:
+  // an app's own mistakes were told to the app before the browser got here.
+  if (checked.outcome !== "ask") return refuse(c, "link");
+  const { app } = checked;
+  const forPerson = app.kind === "person";
+  if (!forPerson && !roleHasCapability(c.get("role"), "settings.manage")) return refuse(c, "ask_an_admin");
+
+  const { data, error } = await getDb(env).rpc("app_allow_open", {
+    p_registered_app: app.id,
+    p_client_id: app.client_id,
+    p_redirect_uri: checked.redirectUri,
+    p_scopes: [...checked.scopes],
+    p_code_challenge: checked.codeChallenge,
+    p_audience: app.works_at,
+    p_state: checked.state,
+    p_for_person: forPerson,
+    p_person_id: c.get("userId"),
+  });
+  if (error) return refusedBy(c, "app_allow_open", error);
+  const id: unknown = data;
+  if (typeof id !== "string" || !UUID.test(id)) throw new TypeError("app_allow_open did not answer a request");
+
+  return c.json(
+    {
+      request: {
+        id,
+        app: { id: app.id, name: app.name, kind: app.kind },
+        // Where the browser goes afterwards, so the page can say it before the press.
+        returns_to: new URL(checked.redirectUri).host,
+        scopes: [...checked.scopes],
+      },
+    },
+    201,
+  );
+});
+
+interface StoredRequest {
+  readonly app: Readonly<RegisteredApp>;
+  readonly forPerson: boolean;
+}
+
+/**
+ * The request as it was stored, for the person it was stored for, while it
+ * can still be answered. Null when there is none, and also when its app has
+ * left our list since: such an app is let in by nobody.
+ */
+async function storedRequest(c: Context<AppEnv>, id: string): Promise<StoredRequest | Response | null> {
+  const { data, error } = await getDb(getEnv(c.env)).rpc("app_allow_read", {
+    p_request_id: id,
+    p_person_id: c.get("userId"),
+  });
+  if (error) return refusedBy(c, "app_allow_read", error);
+  if (Array.isArray(data) && data.length === 0) return null;
+  const row = oneRow("app_allow_read", data);
+  const app = registeredAppOfId(row.registered_app);
+  if (!app) return null;
+  if (row.for_person !== (app.kind === "person")) {
+    throw new TypeError("app_allow_read answered a request this server would not have stored");
+  }
+  return { app, forPerson: row.for_person };
+}
+
+/** A count the database answered, or a throw. */
+function counted(step: string, value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError(`${step} did not answer a count`);
+  }
+  return value;
+}
+
+/**
+ * Whether this press would take this person past a number in force. The
+ * database holds the highest numbers whatever is said here; these are the
+ * lower ones, so that our own number is the one a person meets.
+ */
+async function pastALimit(c: Context<AppEnv>, id: string): Promise<AppRequestRefusal | Response | null> {
+  const step = "app_allow_standing";
+  const { data, error } = await getDb(getEnv(c.env)).rpc(step, {
+    p_request_id: id,
+    p_person_id: c.get("userId"),
+    p_company_id: c.get("companyId"),
+  });
+  if (error) return refusedBy(c, step, error);
+  const row = oneRow(step, data);
+  const today = counted(step, row.connected_today);
+  const atWork = counted(step, row.at_work);
+  for (const said of [row.known, row.makes_a_connection, row.takes_a_place]) {
+    if (typeof said !== "boolean") throw new TypeError(`${step} answered a row this server does not understand`);
+  }
+  if (row.known !== true) return "ran_out";
+  // No row raises these two, and not knowing how old a workspace is gives the lower number.
+  const inForce = (limit: string) => effectiveAppLimit(limit, undefined, { inFirst14Days: true }).value;
+  if (row.makes_a_connection !== false && today >= inForce("new_connections")) return "too_many_today";
+  if (row.takes_a_place !== false && atWork >= inForce("ai_connections_at_once")) return "too_many_at_once";
+  return null;
+}
+
+const allowSchema = z.strictObject({
+  all_numbers: z.boolean(),
+  number_ids: z.array(z.string().regex(UUID)).max(200),
+});
+
+appRequestRoutes.post("/app-requests/:id/allow", async (c) => {
+  const env = getEnv(c.env);
+  const keyring = connecting(env);
+  if (!keyring) return c.notFound();
+  const id = pathUuid(c, "id");
+  const body = await parseJsonBody(c, allowSchema);
+
+  const stored = await storedRequest(c, id);
+  if (stored instanceof Response) return stored;
+  if (!stored) return refuse(c, "ran_out");
+  if (!stored.forPerson && !roleHasCapability(c.get("role"), "settings.manage")) return refuse(c, "ask_an_admin");
+  // An app for one person sees what that person sees, so there are no numbers to choose.
+  const allNumbers = stored.forPerson || body.all_numbers;
+  const numberIds = allNumbers ? [] : [...new Set(body.number_ids)];
+  if (!allNumbers && numberIds.length === 0) return refuse(c, "numbers");
+  // Before the proof, so nobody types a code for a press that cannot be made.
+  const past = await pastALimit(c, id);
+  if (past instanceof Response) return past;
+  if (past) return refuse(c, past);
+  const unproved = await requireProofToConnectApp(c);
+  if (unproved) return unproved;
+
+  const code = await mintAppToken(keyring, "code");
+  const { data, error } = await getDb(env).rpc("app_allow", {
+    p_request_id: id,
+    p_person_id: c.get("userId"),
+    p_company_id: c.get("companyId"),
+    p_all_numbers: allNumbers,
+    p_number_ids: numberIds,
+    p_code_hash: code.hash,
+  });
+  if (error) return refusedBy(c, "app_allow", error);
+  const back = backAddress("app_allow", oneRow("app_allow", data), stored.app);
+
+  announceAppConnected(c, { name: stored.app.name, forPerson: stored.forPerson });
+  c.header("Cache-Control", "no-store");
+  return c.json({ go_to: backToTheApp(env, back.redirectUri, { code: code.token }, back.state) });
+});
+
+appRequestRoutes.post("/app-requests/:id/refuse", async (c) => {
+  const env = getEnv(c.env);
+  if (!connecting(env)) return c.notFound();
+  const id = pathUuid(c, "id");
+  const stored = await storedRequest(c, id);
+  if (stored instanceof Response) return stored;
+  if (!stored) return refuse(c, "ran_out");
+
+  const { data, error } = await getDb(env).rpc("app_allow_refuse", {
+    p_request_id: id,
+    p_person_id: c.get("userId"),
+  });
+  if (error) return refusedBy(c, "app_allow_refuse", error);
+  // Answered or over between the two steps: nothing was refused just now, so nobody is sent anywhere.
+  if (Array.isArray(data) && data.length === 0) return refuse(c, "ran_out");
+  const back = backAddress("app_allow_refuse", oneRow("app_allow_refuse", data), stored.app);
+  c.header("Cache-Control", "no-store");
+  return c.json({ go_to: backToTheApp(env, back.redirectUri, { error: "access_denied" }, back.state) });
+});
+
+/**
+ * Where the database says the browser goes back to. It is the address that
+ * was stored, which was one of the app's own when it was stored. It is held
+ * to the app's own list once more here, so that nothing else is ever handed
+ * to a browser as a place to go.
+ */
+function backAddress(
+  step: string,
+  row: Record<string, unknown>,
+  app: Readonly<RegisteredApp>,
+): { redirectUri: string; state: string | null } {
+  const { state } = row;
+  const redirectUri = app.redirect_uris.find((own) => own === row.redirect_uri);
+  if (redirectUri === undefined || (state !== null && typeof state !== "string")) {
+    throw new TypeError(`${step} answered a row this server does not understand`);
+  }
+  return { redirectUri, state };
+}

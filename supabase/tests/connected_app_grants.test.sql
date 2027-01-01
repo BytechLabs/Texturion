@@ -1162,4 +1162,120 @@ begin
   raise notice 'CG-10 PASSED: a refresh token names its connection while the next step would look at it, and nothing else does';
 end $$;
 
+-- ===========================================================================
+-- CG-11. Where a press on Allow would stand: asked before the press, so the
+--        server can hold its own, lower numbers.
+-- ===========================================================================
+
+-- What the function says, as whoever asks: five words, or that it was not one row.
+create function pg_temp.stands(p_request uuid, p_person uuid, p_company uuid) returns text
+language sql as $$
+  select case when count(*) <> 1 then 'not one row'
+              else min(concat_ws(' ',
+                     case when said.known then 'known' when not said.known then 'unknown' end,
+                     case when said.makes_a_connection then 'new' when not said.makes_a_connection then 'same' end,
+                     case when said.takes_a_place then 'place' when not said.takes_a_place then 'none' end,
+                     said.connected_today, said.at_work))
+         end
+    from public.app_allow_standing(p_request, p_person, p_company) said
+$$;
+
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_crew  constant uuid := 'c0ab0000-0000-4000-8000-000000000002';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_c2    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c2';
+  v_today integer;
+  v_work  integer;
+  v_owner_today integer;
+  v_owner_work  integer;
+  v_request uuid;
+  v_second  uuid;
+  v_bot     uuid;
+  v_connection uuid;
+begin
+  set local role service_role;
+  select connected_today, at_work into v_today, v_work
+    from public.app_allow_standing(gen_random_uuid(), v_crew, v_c1);
+  select connected_today, at_work into v_owner_today, v_owner_work
+    from public.app_allow_standing(gen_random_uuid(), v_owner, v_c1);
+  perform pg_temp.must('CG-11 no such request is a row that says so, with the counts',
+    pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work)
+    and pg_temp.stands(null, v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work)
+    and pg_temp.stands(gen_random_uuid(), null, v_c1) = 'unknown same none 0 0');
+
+  v_request := pg_temp.opens('sample_eleven', array['contacts:read'], true, v_crew, 'eleven');
+  perform pg_temp.must('CG-11 a first press would make a connection and take a place',
+    pg_temp.stands(v_request, v_crew, v_c1) = format('known new place %s %s', v_today, v_work));
+  perform pg_temp.must('CG-11 a request is known only to the person it was stored for',
+    pg_temp.stands(v_request, v_owner, v_c1) = format('unknown same none %s %s', v_owner_today, v_owner_work));
+  perform pg_temp.must('CG-11 asking answers nothing: the press still works',
+    (select connection_id from public.app_allow(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('eleven code'))) is not null);
+  perform pg_temp.must('CG-11 an answered request is known no more, and the press was counted twice over',
+    pg_temp.stands(v_request, v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work + 1));
+
+  v_second := pg_temp.opens('sample_eleven', array['contacts:read'], true, v_crew, 'eleven-b');
+  perform pg_temp.must('CG-11 a press for an app connected here already makes nothing new and takes no place',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same none %s %s', v_today + 1, v_work + 1));
+  perform pg_temp.must('CG-11 in another workspace it would be a new one',
+    pg_temp.stands(v_second, v_crew, v_c2) = format('known new place %s %s', v_today + 1, v_work + 1));
+  perform pg_temp.must('CG-11 and it is nobody else''s: the same app for another person would be new',
+    pg_temp.stands(pg_temp.opens('sample_eleven', array['contacts:read'], true, v_owner, 'eleven-c'), v_owner, v_c1)
+      = format('known new place %s %s', v_owner_today, v_owner_work));
+
+  select id into v_connection from public.app_connections
+   where company_id = v_c1 and registered_app = 'sample_eleven' and person_id = v_crew and disconnected_at is null;
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set expires_at = clock_timestamp() + interval '1 hour' where id = %L$q$, v_connection));
+  perform pg_temp.must('CG-11 a connection that has time left holds its place',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same none %s %s', v_today + 1, v_work + 1));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set expires_at = clock_timestamp() - interval '1 second' where id = %L$q$, v_connection));
+  perform pg_temp.must('CG-11 one that ran out holds no place, and the press that brings it back takes one',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same place %s %s', v_today + 1, v_work));
+
+  -- When it was connected never changes, so the test moves the day with the rules set aside.
+  perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
+    update public.app_connections set connected_at = clock_timestamp() - interval '25 hours' where id = %L;
+    alter table public.app_connections enable trigger user$q$, v_connection));
+  perform pg_temp.must('CG-11 a connection made more than a day ago is not one of today''s',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same place %s %s', v_today, v_work));
+  update public.app_connections set disconnected_at = clock_timestamp(), disconnected_by = v_crew where id = v_connection;
+  perform pg_temp.must('CG-11 a disconnected one holds no place, and the app would be new again',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known new place %s %s', v_today, v_work));
+
+  perform pg_temp.owner_does(format(
+    $q$update public.app_allow_requests set expires_at = clock_timestamp() - interval '1 second' where id = %L$q$, v_second));
+  perform pg_temp.must('CG-11 a request past its ten minutes is known no more',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work));
+
+  -- A bot is the workspace's, so it takes nobody's place, and it is there for everybody.
+  v_bot := pg_temp.opens('sample_eleven_bot', array['contacts:read'], false, v_owner, 'eleven-bot');
+  perform pg_temp.must('CG-11 a bot would be new and takes no place',
+    pg_temp.stands(v_bot, v_owner, v_c1) = format('known new none %s %s', v_owner_today, v_owner_work));
+  perform pg_temp.connects('sample_eleven_bot', array['contacts:read'], false, v_owner, v_c1, 'eleven-bot-b');
+  perform pg_temp.must('CG-11 a bot that is here already is the same one, counted for who connected it and at nobody''s place',
+    pg_temp.stands(v_bot, v_owner, v_c1) = format('known same none %s %s', v_owner_today + 1, v_owner_work));
+
+  perform pg_temp.must('CG-11 and it is the same one for whoever asks, not only for who connected it',
+    pg_temp.stands(pg_temp.opens('sample_eleven_bot', array['contacts:read'], false, v_crew, 'eleven-bot-c'), v_crew, v_c1)
+      = format('known same none %s %s', v_today, v_work));
+
+  -- One with no end, so that only its disconnecting takes it out of the count.
+  v_connection := pg_temp.connects('sample_eleven_d', array['contacts:read'], true, v_crew, v_c1, 'eleven-d');
+  perform pg_temp.must('CG-11 an app at work with no end holds a place',
+    pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work + 1));
+  update public.app_connections set disconnected_at = clock_timestamp(), disconnected_by = v_crew where id = v_connection;
+  perform pg_temp.must('CG-11 and none once it is disconnected, though it was still one of today''s',
+    pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work));
+
+  perform pg_temp.must('CG-11 only the server may ask',
+    has_function_privilege('service_role', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')
+    and not has_function_privilege('public', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute'));
+  raise notice 'CG-11 PASSED: the server learns what a press would make and how many there are, and the press itself is left alone';
+end $$;
+
 rollback;

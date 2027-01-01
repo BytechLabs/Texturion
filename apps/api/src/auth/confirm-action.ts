@@ -216,7 +216,7 @@ export async function requireRecentProof(c: Context<AppEnv>): Promise<Response |
 type Proof = "given" | "authenticator" | "email";
 
 /** What a proof lasts for. The names go to the apps, which say which one they ask for. */
-export const PROVED_ACTIONS = ["delete_records", "make_admin", "change_second_step"] as const;
+export const PROVED_ACTIONS = ["delete_records", "make_admin", "change_second_step", "connect_app"] as const;
 export type ProvedAction = (typeof PROVED_ACTIONS)[number];
 
 /** Whether this sign-in proved in the last ten minutes who is asking, and if not, how it can. */
@@ -266,6 +266,10 @@ async function requireRecentSignInProof(
 /** Before something is deleted for good. Null when this sign-in has given proof. */
 export const requireDeletingProof = (c: Context<AppEnv>) =>
   requireRecentSignInProof(c, "delete_records");
+
+/** Before an app is let in (D275): the press on Allow, whoever's app it is. */
+export const requireProofToConnectApp = (c: Context<AppEnv>) =>
+  requireRecentSignInProof(c, "connect_app");
 
 /** Before somebody gets a role that may delete, unless they had one already. */
 export async function requireProofToGiveRole(

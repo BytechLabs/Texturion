@@ -441,6 +441,7 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     // connected apps (D275): where an app gets its tokens, outside the /v1 chain
     ["GET", "/.well-known/oauth-authorization-server"],
     ["POST", "/oauth/token"],
+    ["GET", "/oauth/authorize"],
     // webhooks (unversioned, outside the /v1 chain)
     ["POST", "/webhooks/telnyx"],
     ["POST", "/webhooks/stripe"],
