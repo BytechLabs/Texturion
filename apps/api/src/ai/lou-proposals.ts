@@ -15,7 +15,10 @@
  * - Any other body value may be a row's own value, `L1.2.title`, copied by the server
  *   and never retyped.
  * - `L1.*` in place of a row makes one request for each row of L1.
- * - Where the row holds nothing, or points at no record, the field is left out.
+ * - Where the row holds nothing, or points at no record, the field is left out, and the
+ *   request says which fields were. A list that would come out empty that way is refused:
+ *   an empty list clears what is saved, and only a model's own `[]` asks for that.
+ * - A task's customer is its own or else its conversation's, as the app shows it.
  *
  * What comes out has been read by the route's own schema (`louCheckRequest`), has its
  * press told from the request, and holds nothing of the model's but the values it wrote
@@ -116,6 +119,8 @@ export type LouProposalRefusal =
   | "typed_an_id"
   | "rows_of_two_lookups"
   | "too_many"
+  | "too_much_reading"
+  | "list_came_to_nothing"
   | "not_lous"
   | "not_valid";
 
@@ -127,6 +132,9 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
   typed_an_id: "Never type an id. Name a record by the row you looked up, such as L1.2.",
   rows_of_two_lookups: "L1.* stands for each row of one lookup. One change cannot run over the rows of two.",
   too_many: `That is more changes than one answer may propose. The most is ${LOU_PROPOSALS_AT_ONCE}.`,
+  too_much_reading: "That takes more reading than one answer may do. Propose fewer rows at a time.",
+  list_came_to_nothing:
+    "Every row you named for a list holds nothing there, so the list would come out empty and clear what is saved. Leave the field out, or write [] yourself to empty it on purpose.",
   not_lous: "This holds something only the person can say or set, so it is not yours to propose. Leave that field out.",
   not_valid: "The operation would not take this. Ask the actions tool what it takes.",
 };
@@ -140,6 +148,10 @@ export interface LouProposal {
   readonly query: unknown;
   readonly press: LouPress;
   readonly reaches: readonly LouReach[];
+  /** Fields the change named a row for, where that row held nothing: left out of this request, and said so. */
+  readonly leftOut: readonly string[];
+  /** The lookup this stands for had more rows than were handed over, so more records like this one are not covered. */
+  readonly more: boolean;
 }
 
 export type LouResolved =
@@ -158,9 +170,13 @@ export interface LouChange {
 /**
  * The record a row points at: the id in `column` of the row of `table` with that id, read
  * by the server as the person. The table and the column are always a link the database
- * declares (lou-follows.json), and the id is one the ledger kept.
+ * declares (lou-follows.json), and the id is one the ledger kept. The customer of a record
+ * that is also in a conversation is its own or else its conversation's (`louIsCustomerOf`).
  */
 export type LouFollow = (table: string, id: string, column: string) => Promise<string | null>;
+
+/** As many links as one answer reads to find the records its rows point at. */
+export const LOU_FOLLOWS_AN_ANSWER = 100;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -174,6 +190,24 @@ class RefusedError extends Error {
     this.name = "RefusedError";
     this.why = why;
   }
+}
+
+/**
+ * A follow for one answer: each link is read once, and no more than an answer may read.
+ * Past that the change is refused, so a few written lines cannot ask for thousands of reads.
+ */
+export function louFollowOnce(follow: LouFollow, most = LOU_FOLLOWS_AN_ANSWER): LouFollow {
+  const read = new Map<string, Promise<string | null>>();
+  async function once(table: string, id: string, column: string): Promise<string | null> {
+    const key = `${table} ${id} ${column}`;
+    const before = read.get(key);
+    if (before !== undefined) return before;
+    if (read.size >= most) throw new RefusedError("too_much_reading");
+    const reading = follow(table, id, column);
+    read.set(key, reading);
+    return reading;
+  }
+  return once;
 }
 
 function tableOf(lookup: LouLookup): string | null {
@@ -191,6 +225,15 @@ function leadsTo(table: string, column: string): string | undefined {
   return leads?.split(".")[0];
 }
 
+/**
+ * Whether a column is the customer of a record that is also in a conversation. A task made
+ * from a text keeps no customer of its own: its customer is its conversation's, and the app
+ * shows it so. Followed by its own link alone, such a task would be nobody's.
+ */
+export function louIsCustomerOf(table: string, column: string): boolean {
+  return column === "contact_id" && leadsTo(table, "contact_id") === "contacts" && leadsTo(table, "conversation_id") === "conversations";
+}
+
 /** Every `L1.*` in a value, by lookup. */
 function starred(value: unknown, into: Set<string>): void {
   if (typeof value === "string") {
@@ -200,6 +243,33 @@ function starred(value: unknown, into: Set<string>): void {
     for (const inner of value) starred(inner, into);
   } else if (isRecord(value)) {
     for (const inner of Object.values(value)) starred(inner, into);
+  }
+}
+
+/** The lookup a change runs over, one request a row, and how many requests it stands for. Nothing is read. */
+function sized(change: LouChange, ledger: LouLedger): { readonly over: LouLookup | null; readonly times: number } {
+  const stars = new Set<string>();
+  starred([change.ids, change.body, change.query], stars);
+  if (stars.size > 1) throw new RefusedError("rows_of_two_lookups");
+  const [each] = [...stars];
+  const over = each === undefined ? null : (lookupOf(ledger, each) ?? null);
+  if (each !== undefined && over === null) throw new RefusedError("not_a_row");
+  const times = over === null ? 1 : over.rows.length;
+  if (times < 1) throw new RefusedError("not_a_row");
+  if (times > LOU_PROPOSALS_AT_ONCE) throw new RefusedError("too_many");
+  return { over, times };
+}
+
+/**
+ * How many requests a written change stands for, told before anything is read, so that
+ * the most an answer may hold is checked first.
+ */
+export function louChangeSize(change: LouChange, ledger: LouLedger): number | LouProposalRefusal {
+  try {
+    return sized(change, ledger).times;
+  } catch (error) {
+    if (error instanceof RefusedError) return error.why;
+    throw error;
   }
 }
 
@@ -241,15 +311,7 @@ export async function louResolveChange(
     // A model has no id to type, so one in a request came from somewhere it should not have.
     if (AN_ID.test(JSON.stringify([change.ids ?? null, change.body ?? null, change.query ?? null]))) throw new RefusedError("typed_an_id");
     if (Object.keys(written).some((name) => !params.includes(name))) throw new RefusedError("not_a_row");
-    const stars = new Set<string>();
-    starred([change.ids, change.body, change.query], stars);
-    if (stars.size > 1) throw new RefusedError("rows_of_two_lookups");
-    const [each] = [...stars];
-    const over = each === undefined ? null : (lookupOf(ledger, each) ?? null);
-    if (each !== undefined && over === null) throw new RefusedError("not_a_row");
-    const times = over === null ? 1 : over.rows.length;
-    if (times < 1) throw new RefusedError("not_a_row");
-    if (times > LOU_PROPOSALS_AT_ONCE) throw new RefusedError("too_many");
+    const { over, times } = sized(change, ledger);
 
     const pointed = (found: RegExpExecArray, row: number): Pointed => {
       const lookup = lookupOf(ledger, `L${found[1] ?? ""}`);
@@ -286,16 +348,27 @@ export async function louResolveChange(
       return read(one.table, one.id, column);
     };
 
-    const filled = async (value: unknown, field: string | null, row: number): Promise<unknown> => {
+    /**
+     * `top` is the body's own field the value stands in, and `left` gathers the fields
+     * a row held nothing for.
+     */
+    const filled = async (value: unknown, field: string | null, row: number, top: string | null, left: Set<string>): Promise<unknown> => {
       const want = field === null ? undefined : tableFor(field, first);
+      const nothing = (): typeof NOTHING => {
+        left.add(top ?? field ?? "");
+        return NOTHING;
+      };
       if (want !== undefined) {
         if (value === null || value === undefined) return value;
-        if (!Array.isArray(value)) return (await record(value, want, row)) ?? NOTHING;
+        if (!Array.isArray(value)) return (await record(value, want, row)) ?? nothing();
         const ids: string[] = [];
         for (const inner of value) {
           const id = await record(inner, want, row);
-          if (id !== null) ids.push(id);
+          if (id === null) nothing();
+          else ids.push(id);
         }
+        // An empty list takes everybody off. Only a list the model wrote empty asks for that.
+        if (value.length > 0 && ids.length === 0) throw new RefusedError("list_came_to_nothing");
         return ids;
       }
       if (typeof value === "string") {
@@ -310,17 +383,21 @@ export async function louResolveChange(
         if (held === undefined || (typeof held === "object" && held !== null)) throw new RefusedError("not_a_row");
         // An id is never copied as words: it would stand in a title or a note, where no record goes.
         if (ID_NAME.test(column.split(".").at(-1) ?? "") || (typeof held === "string" && AN_ID.test(held))) throw new RefusedError("not_a_row");
-        return held ?? NOTHING;
+        return held ?? nothing();
       }
       if (Array.isArray(value)) {
         const list: unknown[] = [];
-        for (const inner of value) list.push(await filled(inner, field, row));
-        return list.filter((inner) => inner !== NOTHING);
+        for (const inner of value) {
+          const made = await filled(inner, field, row, top, left);
+          if (made !== NOTHING) list.push(made);
+        }
+        if (value.length > 0 && list.length === 0) throw new RefusedError("list_came_to_nothing");
+        return list;
       }
       if (isRecord(value)) {
         const into: Record<string, unknown> = {};
         for (const [key, inner] of Object.entries(value)) {
-          const made = await filled(inner, key, row);
+          const made = await filled(inner, key, row, top ?? key, left);
           if (made !== NOTHING) into[key] = made;
         }
         return into;
@@ -339,13 +416,23 @@ export async function louResolveChange(
         if (id === null) throw new RefusedError("not_a_row");
         ids[param] = id;
       }
-      const body = change.body === undefined || change.body === null ? null : await filled(change.body, null, row);
-      const query = change.query === undefined || change.query === null ? null : await filled(change.query, null, row);
+      const left = new Set<string>();
+      const body = change.body === undefined || change.body === null ? null : await filled(change.body, null, row, null, left);
+      const query = change.query === undefined || change.query === null ? null : await filled(change.query, null, row, null, left);
       const checked = louCheckRequest(operation, body, query);
       if (!checked.ok) {
         return checked.why === "not_valid" ? { ok: false, why: "not_valid", problems: checked.problems } : { ok: false, why: "not_lous" };
       }
-      proposals.push({ op: operation.op, ids, body: checked.body, query: checked.query, press: checked.press, reaches: checked.reaches });
+      proposals.push({
+        op: operation.op,
+        ids,
+        body: checked.body,
+        query: checked.query,
+        press: checked.press,
+        reaches: checked.reaches,
+        leftOut: [...left].toSorted(),
+        more: over?.more === true,
+      });
     }
     return { ok: true, proposals };
   } catch (error) {
@@ -411,6 +498,32 @@ export function louPathRows(op: string): Record<string, { row_of: string } | { c
     into[part.slice(1)] = table === undefined ? { cannot_name_yet: true } : { row_of: table };
   }
   return into;
+}
+
+/**
+ * Two changes to one record as one request, or null where the route would not take both
+ * together. Only a PATCH sets some fields and leaves the rest: what the later change sets
+ * wins, and what only the earlier set stays. The one request is read by the route's schema
+ * again, and its press is told from what it now holds.
+ */
+export function louJoinProposals(earlier: LouProposal, later: LouProposal, role: MemberRole): LouProposal | null {
+  if (!later.op.startsWith("PATCH ") || earlier.op !== later.op || !isRecord(earlier.body) || !isRecord(later.body)) return null;
+  const operation = louOperationsFor(role).find((one) => one.op === later.op);
+  if (operation === undefined) return null;
+  const checked = louCheckRequest(operation, { ...earlier.body, ...later.body }, later.query);
+  if (!checked.ok) return null;
+  // A field the later change wrote is no longer left out, whatever the earlier row held.
+  const written = new Set(Object.keys(later.body));
+  return {
+    op: later.op,
+    ids: later.ids,
+    body: checked.body,
+    query: checked.query,
+    press: checked.press,
+    reaches: checked.reaches,
+    leftOut: [...new Set([...earlier.leftOut.filter((field) => !written.has(field)), ...later.leftOut])].toSorted(),
+    more: earlier.more || later.more,
+  };
 }
 
 /** The operation a proposal is for, as it stands in the list today. */

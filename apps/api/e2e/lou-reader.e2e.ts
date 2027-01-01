@@ -33,6 +33,7 @@ import { louIndexOnce } from "../src/ai/lou-index";
 import { LOU_MAX_CALLS_PER_TURN, LOU_MAX_STEPS } from "../src/ai/lou-loop";
 import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
 import type { LouRequest, LouTurn } from "../src/ai/lou-model";
+import { louFollowWith } from "../src/ai/lou-propose";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
@@ -705,6 +706,47 @@ describe("Lou's query tool, on the real database", () => {
         delete from public.tasks where company_id = '${OURS}' and title like 'Eighteen:%';
         delete from public.contacts where id = '${unnamed}';
       `);
+    }
+  });
+
+  it("reads which record a row points at as the person, and a task's customer through its conversation", async () => {
+    const own = "10000000-0000-4000-8000-0000000041a1";
+    const fromText = "10000000-0000-4000-8000-0000000041a2";
+    const nobodys = "10000000-0000-4000-8000-0000000041a3";
+    const theirs = "10000000-0000-4000-8000-0000000041a4";
+    h.sql(`
+      insert into public.tasks (id, company_id, title, created_by_user_id, contact_id, conversation_id)
+      values ('${own}', '${OURS}', 'Forty-one: its own customer', '${OWNER_ID}', '${GONE_CONTACT}', '${OPEN_TALK}'),
+             ('${fromText}', '${OURS}', 'Forty-one: from a text', '${OWNER_ID}', null, '${OPEN_TALK}'),
+             ('${nobodys}', '${OURS}', 'Forty-one: nobody', '${OWNER_ID}', null, null),
+             ('${theirs}', '${THEIRS}', 'Forty-one: theirs', '${OWNER_ID}', null, null);
+    `);
+    const one = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+    const closedCustomer = h.sql(`copy (select contact_id from public.conversations where id = '${CLOSED_TALK}') to stdout;`).trim();
+    const memberRow = h.sql(`copy (select id from public.company_members where company_id = '${OURS}' and user_id = '${MEMBER_ID}') to stdout;`).trim();
+    const followAs = async (who: "owner" | "member") =>
+      louFollowWith(await louReaderFor(env, getDb(env), { companyId: OURS, userId: who === "owner" ? OWNER_ID : MEMBER_ID, role: who }));
+    try {
+      const owner = await followAs("owner");
+      // Its own customer where it has one, else its conversation's, as the app shows it.
+      await expect(owner("tasks", own, "contact_id")).resolves.toBe(GONE_CONTACT);
+      await expect(owner("tasks", fromText, "contact_id")).resolves.toBe(one);
+      await expect(owner("tasks", nobodys, "contact_id")).resolves.toBeNull();
+      await expect(owner("tasks", fromText, "conversation_id")).resolves.toBe(OPEN_TALK);
+      await expect(owner("company_members", memberRow, "user_id")).resolves.toBe(MEMBER_ID);
+      await expect(owner("profiles", MEMBER_ID, "user_id")).resolves.toBe(MEMBER_ID);
+      // A task on a line is the customer's of that line's conversation, for somebody who may open it.
+      expect(closedCustomer).toMatch(/^[0-9a-f-]{36}$/u);
+      await expect(owner("tasks", CLOSED_TASK, "contact_id")).resolves.toBe(closedCustomer);
+      // A member kept off that line reads neither the task nor, through it, its customer.
+      const member = await followAs("member");
+      await expect(member("tasks", CLOSED_TASK, "contact_id")).resolves.toBeNull();
+      await expect(member("tasks", CLOSED_TASK, "conversation_id")).resolves.toBeNull();
+      await expect(member("tasks", fromText, "contact_id")).resolves.toBe(one);
+      // Another workspace's record points at nothing from here.
+      await expect(owner("tasks", theirs, "contact_id")).resolves.toBeNull();
+    } finally {
+      h.sql(`delete from public.tasks where id in ('${own}', '${fromText}', '${nobodys}', '${theirs}');`);
     }
   });
 

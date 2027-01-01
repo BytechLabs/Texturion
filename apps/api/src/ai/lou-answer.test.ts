@@ -970,12 +970,12 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     expect(requests[0]?.messages[0]?.content).toBe(louSystemPrompt(WHO, NOW, true));
     expect(answer.outcome).toBe("answered");
     expect(answer.proposals).toEqual([
-      { op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { assigned_user_id: MEMBER }, query: null, press: "crew_change", reaches: [] },
-      { op: "PATCH /v1/tasks/:id", ids: { id: TASK_2 }, body: { assigned_user_id: MEMBER }, query: null, press: "crew_change", reaches: [] },
+      { op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { assigned_user_id: MEMBER }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false },
+      { op: "PATCH /v1/tasks/:id", ids: { id: TASK_2 }, body: { assigned_user_id: MEMBER }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false },
     ]);
     // The model was told how many, and no id.
     const told = requests[2]?.messages.at(-1)?.content ?? "";
-    expect(JSON.parse(told)).toMatchObject({ proposed: [{ change: 1, requests: 2 }], waiting: 2 });
+    expect(JSON.parse(told)).toMatchObject({ proposed: [{ change: "C1", requests: 2 }], waiting: 2 });
     expect(told).not.toContain(TASK_1);
     // Nothing was written anywhere: one read, and the purse.
     expect(asked).toHaveLength(1);

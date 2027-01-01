@@ -7,9 +7,14 @@ import { LOU_OPERATIONS } from "./lou-operations";
 import {
   LOU_FIELD_TABLES,
   LOU_FIELDS_NOT_YET,
+  LOU_FOLLOWS_AN_ANSWER,
   LOU_PATH_TABLES,
   LOU_PROPOSAL_REFUSALS,
   LOU_PROPOSALS_AT_ONCE,
+  louChangeSize,
+  louFollowOnce,
+  louIsCustomerOf,
+  louJoinProposals,
   louPathRows,
   louResolveChange,
 } from "./lou-proposals";
@@ -67,7 +72,9 @@ describe("a record is named by the row it was looked up as", () => {
     const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { assigned_user_id: "L2.1" } }, reads);
     expect(made).toEqual({
       ok: true,
-      proposals: [{ op: "PATCH /v1/tasks/:id", ids: { id: TASK_2 }, body: { assigned_user_id: USER_1 }, query: null, press: "crew_change", reaches: [] }],
+      proposals: [
+        { op: "PATCH /v1/tasks/:id", ids: { id: TASK_2 }, body: { assigned_user_id: USER_1 }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false },
+      ],
     });
     expect(reads).toEqual([`company_members ${MEMBER_1} user_id`]);
   });
@@ -111,9 +118,11 @@ describe("a record is named by the row it was looked up as", () => {
         { body: { title: "Check the pump", assigned_user_id: USER_ME } },
       ],
     });
-    // What the second task does not have is not sent, so the new one has none either.
-    const second = made.ok ? made.proposals[1]?.body : null;
-    expect(Object.keys(second as object).toSorted()).toEqual(["assigned_user_id", "title"]);
+    // What the second task does not have is not sent, so the new one has none either, and the request says which.
+    const second = made.ok ? made.proposals[1] : undefined;
+    expect(Object.keys(second?.body as object).toSorted()).toEqual(["assigned_user_id", "title"]);
+    expect(second?.leftOut).toEqual(["contact_id", "description"]);
+    expect(made.ok ? made.proposals[0]?.leftOut : null).toEqual([]);
     expect(reads).toEqual([`tasks ${TASK_1} contact_id`, `tasks ${TASK_2} contact_id`]);
   });
 
@@ -411,8 +420,142 @@ describe("every id a request can hold is one the server fills in", () => {
     });
   });
 
+  it("a list whose rows all hold nothing is refused, for an empty list takes everybody off", async () => {
+    // The second task points at no customer and at nobody, so the list would come out empty.
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assignee_ids: ["L1.2.assigned_user_id"] } })).resolves.toEqual({
+      ok: false,
+      why: "list_came_to_nothing",
+    });
+    await expect(
+      resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1"], assignee_ids: ["L1.2.assigned_user_id", "L1.1.assigned_user_id"] } }),
+    ).resolves.toEqual({ ok: false, why: "list_came_to_nothing" });
+  });
+
+  it("a list of copied words that all came to nothing is refused too, before the route reads it", async () => {
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { words: ["L1.2.description"] } })).resolves.toEqual({
+      ok: false,
+      why: "list_came_to_nothing",
+    });
+  });
+
+  it("what is left out inside a field is said by the field it stands in", async () => {
+    const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { address: { street: "L1.2.description", city: "L1.1.description" } } });
+    expect(made).toMatchObject({ ok: true, proposals: [{ body: { address: { city: "Bring two" } }, leftOut: ["address"] }] });
+  });
+
+  it("a list that keeps some of its rows says which field lost one", async () => {
+    const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assignee_ids: ["L2.1", "L1.2.assigned_user_id"] } });
+    expect(made).toMatchObject({ ok: true, proposals: [{ body: { assignee_ids: [USER_1] }, leftOut: ["assignee_ids"] }] });
+  });
+
+  it("an empty list a model wrote itself is sent, as null is", async () => {
+    const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assignee_ids: [] } });
+    expect(made).toMatchObject({ ok: true, proposals: [{ body: { assignee_ids: [] }, leftOut: [] }] });
+  });
+
+  it("says when the lookup a set runs over had more rows than were handed over", async () => {
+    const cut = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    cut.record("query", { table: "tasks", columns: ["title"] }, { rows: [{ title: "Change the filters" }], more: true, ids: [TASK_1] });
+    const made = await louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { priority: "high" } }, cut, WHO, following());
+    expect(made).toMatchObject({ ok: true, proposals: [{ more: true }] });
+    // One row named by itself is that row and no set.
+    const one = await louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { priority: "high" } }, cut, WHO, following());
+    expect(one).toMatchObject({ ok: true, proposals: [{ more: false }] });
+  });
+
   it("to empty a field a model writes null itself, and that is sent", async () => {
     const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: null } });
     expect(made).toMatchObject({ ok: true, proposals: [{ body: { assigned_user_id: null } }] });
+  });
+});
+
+describe("how much one answer reads", () => {
+  it("how many requests a change stands for is told with nothing read", () => {
+    expect(louChangeSize({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "L2.1" } }, ledger())).toBe(2);
+    expect(louChangeSize({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { title: "L1.2.title" } }, ledger())).toBe(1);
+    expect(louChangeSize({ op: "POST /v1/tasks", body: { title: "L1.*.title", contact_id: "L3.*" } }, ledger())).toBe("rows_of_two_lookups");
+    expect(louChangeSize({ op: "POST /v1/tasks", body: { title: "L9.*.title" } }, ledger())).toBe("not_a_row");
+  });
+
+  it("a link is read once in an answer, however many changes name it", async () => {
+    const reads: string[] = [];
+    const once = louFollowOnce(following(reads));
+    await expect(once("company_members", MEMBER_1, "user_id")).resolves.toBe(USER_1);
+    await expect(once("company_members", MEMBER_1, "user_id")).resolves.toBe(USER_1);
+    expect(reads).toEqual([`company_members ${MEMBER_1} user_id`]);
+  });
+
+  it("past the most an answer may read, the change is refused and nothing more is read", async () => {
+    const reads: string[] = [];
+    const once = louFollowOnce(following(reads), 1);
+    const change = { op: "POST /v1/tasks", body: { title: "L1.*.title", contact_id: "L1.*.contact_id" } };
+    await expect(louResolveChange(change, ledger(), WHO, once)).resolves.toEqual({ ok: false, why: "too_much_reading" });
+    expect(reads).toEqual([`tasks ${TASK_1} contact_id`]);
+    // What was read before is still answered.
+    await expect(once("tasks", TASK_1, "contact_id")).resolves.toBe(CONTACT_1);
+    expect(LOU_FOLLOWS_AN_ANSWER).toBe(100);
+  });
+
+  it("a task's customer is its own or its conversation's, and no other link is read that way", () => {
+    expect(louIsCustomerOf("tasks", "contact_id")).toBe(true);
+    expect(louIsCustomerOf("calls", "contact_id")).toBe(true);
+    expect(louIsCustomerOf("tasks", "conversation_id")).toBe(false);
+    expect(louIsCustomerOf("contact_addresses", "contact_id")).toBe(false);
+    expect(louIsCustomerOf("conversations", "contact_id")).toBe(false);
+    expect(louIsCustomerOf("nothing", "contact_id")).toBe(false);
+  });
+});
+
+describe("two changes to one record as one request", () => {
+  const change = async (body: Record<string, unknown>, op = "PATCH /v1/tasks/:id") => {
+    const made = await resolve({ op, ids: { id: "L1.1" }, body });
+    if (!made.ok || made.proposals[0] === undefined) throw new Error("the sample change was refused");
+    return made.proposals[0];
+  };
+
+  it("what the later sets wins, what only the earlier set stays, and the route's schema reads it again", async () => {
+    const joined = louJoinProposals(await change({ title: "Change the filters", priority: "high" }), await change({ priority: "low" }), "owner");
+    expect(joined).toEqual({
+      op: "PATCH /v1/tasks/:id",
+      ids: { id: TASK_1 },
+      body: { title: "Change the filters", priority: "low" },
+      query: null,
+      press: "crew_change",
+      reaches: [],
+      leftOut: [],
+      more: false,
+    });
+  });
+
+  it("tells the press from the one request", async () => {
+    const joined = louJoinProposals(await change({ priority: "high" }), await change({ due_at: "2026-03-12T14:00:00Z" }), "owner");
+    expect(joined).toMatchObject({ reaches: ["visit_time"] });
+    // Whichever came first.
+    const other = louJoinProposals(await change({ due_at: "2026-03-12T14:00:00Z" }), await change({ priority: "high" }), "owner");
+    expect(other).toMatchObject({ body: { priority: "high", due_at: "2026-03-12T14:00:00Z" }, reaches: ["visit_time"] });
+  });
+
+  it("a field the later change wrote is no longer left out, and one it did not write still is", async () => {
+    const earlier = { ...(await change({ priority: "high" })), leftOut: ["contact_id", "description"] };
+    const later = { ...(await change({ description: "Bring two" })), leftOut: ["title"], more: true };
+    expect(louJoinProposals(earlier, later, "owner")).toMatchObject({ leftOut: ["contact_id", "title"], more: true });
+    expect(louJoinProposals({ ...earlier, more: true }, { ...later, more: false }, "owner")).toMatchObject({ more: true });
+    expect(louJoinProposals(earlier, { ...later, more: false }, "owner")).toMatchObject({ more: false });
+  });
+
+  it("only a PATCH of the same route joins, and only for a role that may do it", async () => {
+    const confirmed = await change({ confirmed: true }, "PUT /v1/tasks/:id/confirmation");
+    expect(louJoinProposals(confirmed, confirmed, "owner")).toBeNull();
+    const task = await change({ priority: "high" });
+    expect(louJoinProposals({ ...task, op: "PATCH /v1/contacts/:id" }, task, "owner")).toBeNull();
+    expect(louJoinProposals(task, task, "bookkeeper")).toBeNull();
+    expect(louJoinProposals({ ...task, body: null }, task, "owner")).toBeNull();
+  });
+
+  it("is nothing where the route would not take both together", () => {
+    // A checklist line is reworded or ticked, one at a time.
+    const line = { op: "PATCH /v1/tasks/:id/checklist/:lineId", ids: { id: TASK_1, lineId: TASK_2 }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false } as const;
+    expect(louJoinProposals({ ...line, body: { text: "Bring two" } }, { ...line, body: { done: true } }, "owner")).toBeNull();
+    expect(louJoinProposals({ ...line, body: { done: false } }, { ...line, body: { done: true } }, "owner")).toMatchObject({ body: { done: true } });
   });
 });
