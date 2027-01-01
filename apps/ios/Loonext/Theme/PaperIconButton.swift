@@ -22,7 +22,7 @@ struct PaperIconButton: View {
 
     static func icon(systemImage: String, foreground: Color) -> some View {
         Image(systemName: systemImage)
-            .font(.scaled(IconSize.standard, weight: .medium))
+            .font(.scaled(IconSize.standard, weight: .medium, upTo: 26))
             .foregroundStyle(foreground)
             .frame(width: 44, height: 44)
             .background(Circle().fill(BrandColor.paper))

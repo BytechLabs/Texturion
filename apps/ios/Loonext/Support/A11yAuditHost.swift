@@ -99,7 +99,7 @@ struct A11yAuditHost: View {
         case .contacts:
             contactsListFixture()
         case .inCall:
-            inCallFixture(onHold: true)
+            inCallFixture(.withOneOnHold)
         case .dialer:
             dialerFixture()
         case .settings:

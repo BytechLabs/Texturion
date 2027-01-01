@@ -55,15 +55,6 @@ struct InCallView: View {
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     private var compactHeight: Bool { vSizeClass == .compact }
-    /// A second call and large words need the room more than the circle does.
-    private var smallAvatar: Bool {
-        compactHeight || !otherCalls.isEmpty || textSize.isAccessibilitySize
-    }
-    private var avatarSize: CGFloat { smallAvatar ? 76 : 112 }
-    private var avatarRingInner: CGFloat { smallAvatar ? 94 : 130 }
-    private var avatarRingOuter: CGFloat { smallAvatar ? 110 : 150 }
-    private var avatarBlockHeight: CGFloat { smallAvatar ? 112 : 152 }
-
     private var snapshot: SoftphoneSnapshot { pictured ?? manager.state }
 
     private var featured: CallSnapshot? {
@@ -82,16 +73,26 @@ struct InCallView: View {
     }
 
     var body: some View {
-        // #180: what is between the two bars fills the screen, and scrolls the
-        // instant it can't fit. Ending the call never scrolls away.
+        // #180: what the call is about takes what the buttons leave, and scrolls
+        // only when it can't get smaller. Only a phone on its side is too low to
+        // keep all the buttons in place. There End still stays.
         VStack(spacing: 0) {
             topBar
-            GeometryReader { proxy in
+            if compactHeight {
                 ScrollView {
-                    callColumn
-                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                    details(avatar: .small)
+                    controls
                 }
-                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                // The circle gives way first. The buttons never do.
+                ViewThatFits(in: .vertical) {
+                    details(avatar: textSize.isAccessibilitySize ? nil : .large)
+                    details(avatar: textSize.isAccessibilitySize ? nil : .small)
+                    details(avatar: nil)
+                    ScrollView { details(avatar: nil) }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                controls
             }
             endCallBar
                 .padding(.top, 12)
@@ -189,26 +190,18 @@ struct InCallView: View {
         .padding(.top, 8)
     }
 
-    /// Who is on the line, the calls on hold and the controls.
-    private var callColumn: some View {
+    private enum AvatarSize: CGFloat { case small = 76, large = 112 }
+
+    /// Who is on the line, and the calls on hold.
+    private func details(avatar: AvatarSize?) -> some View {
         VStack(spacing: 0) {
-            if !compactHeight { Spacer().frame(height: 8) }
+            Spacer().frame(height: 8)
 
             if let featured {
-                ZStack {
-                    Circle()
-                        .stroke(BrandColor.lime.opacity(0.55), lineWidth: 2)
-                        .frame(width: avatarRingInner, height: avatarRingInner)
-                    Circle()
-                        .stroke(
-                            BrandColor.ink.opacity(0.2),
-                            style: StrokeStyle(lineWidth: 2, dash: [2, 5])
-                        )
-                        .frame(width: avatarRingOuter, height: avatarRingOuter)
-                    InitialsAvatar(name: featured.peerName, size: avatarSize)
+                if let avatar {
+                    callerCircle(featured.peerName, size: avatar.rawValue)
+                    Spacer().frame(height: avatar == .small ? 10 : 20)
                 }
-                .frame(height: avatarBlockHeight)
-                Spacer().frame(height: smallAvatar ? 10 : 20)
                 let numberIsName = !featured.peerNumber.isEmpty
                     && (featured.peerName == featured.peerNumber || featured.peerName == formatPhone(featured.peerNumber))
                 Group {
@@ -221,11 +214,16 @@ struct InCallView: View {
                     .font(.display(26))
                     .foregroundStyle(BrandColor.ink)
                     .multilineTextAlignment(.center)
+                    // Large already. Any larger, a name takes the buttons' room.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .padding(.horizontal, 22)
                 if !featured.peerNumber.isEmpty, !numberIsName {
                     CopyablePhoneNumber(number: featured.peerNumber, minimumHeight: 44)
                         .font(.golos(12.5))
                         .foregroundStyle(BrandColor.muted600)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                        // The room to press lies partly under the name.
+                        .padding(.top, -8)
                 } else {
                     Spacer().frame(height: 8)
                 }
@@ -251,8 +249,6 @@ struct InCallView: View {
                 .padding(.horizontal, 22)
             }
 
-            Spacer(minLength: 16)
-
             if let consultation = manager.consultation {
                 ConsultActions(
                     consultation: consultation,
@@ -260,11 +256,34 @@ struct InCallView: View {
                     manager: manager
                 )
                 .padding(.horizontal, 22)
+                .padding(.top, 16)
             }
-            if let featured {
-                controls(for: featured)
-            }
-            Spacer().frame(height: 10)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func callerCircle(_ name: String, size: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .stroke(BrandColor.lime.opacity(0.55), lineWidth: 2)
+                .frame(width: size + 18, height: size + 18)
+            Circle()
+                .stroke(
+                    BrandColor.ink.opacity(0.2),
+                    style: StrokeStyle(lineWidth: 2, dash: [2, 5])
+                )
+                .frame(width: size + 36, height: size + 36)
+            InitialsAvatar(name: name, size: size)
+        }
+        .frame(height: size + 38)
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        if let featured {
+            controls(for: featured)
+                .padding(.top, 16)
+                .padding(.bottom, 10)
         }
     }
 
@@ -279,7 +298,7 @@ struct InCallView: View {
                     .font(.golos(15, weight: .semibold))
                 Spacer()
                 Image(systemName: "phone.down")
-                    .font(.scaled(19, weight: .medium))
+                    .font(.scaled(19, weight: .medium, upTo: 28))
                     .frame(width: 44, height: 44)
                     .background(BrandColor.destructive.opacity(0.12), in: Circle())
             }
@@ -387,7 +406,7 @@ private struct ControlToggle: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: systemImage)
-                    .font(.scaled(20, weight: .regular))
+                    .font(.scaled(20, upTo: 30))
                     .foregroundStyle(on ? BrandColor.paper : BrandColor.ink)
                     .frame(width: 60, height: 60)
                     .background(
@@ -403,8 +422,7 @@ private struct ControlToggle: View {
                         .minimumScaleFactor(0.6)
                 }
             }
-            // Larger than this, the symbols leave their circles and the words
-            // under them run into each other.
+            // Larger than this, the words run into each other.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .buttonStyle(.plain)
@@ -420,9 +438,14 @@ private struct ControlToggle: View {
 struct CallPhaseLine: View {
     let call: CallSnapshot
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         VStack(spacing: 4) {
-            CallPhaseBadge(phase: call.phase)
+            // With large words the running clock says it alone.
+            if call.phase != .active || call.activeSince == nil || !textSize.isAccessibilitySize {
+                CallPhaseBadge(phase: call.phase)
+            }
             if call.phase == .active, let anchor = call.activeSince {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(formatTimer(
@@ -431,6 +454,7 @@ struct CallPhaseLine: View {
                     .font(.golos(48, weight: .regular))
                     .foregroundStyle(BrandColor.ink)
                     .monospacedDigit()
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
         }
@@ -466,16 +490,13 @@ private struct OtherCallRow: View {
                     manager.toggleHold(call.id)
                 } label: {
                     Text(t("contactsTasks.swap"))
-                        .font(.golos(11.5, weight: .semibold))
-                        .foregroundStyle(BrandColor.muted900)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 8)
-                        .background(BrandColor.inset, in: Capsule())
+                        .frame(maxWidth: largeText ? .infinity : nil)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("contactsTasks.swap"))
+                .buttonStyle(.secondary)
+                .controlSize(.small)
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .frame(maxWidth: largeText ? .infinity : nil, alignment: .leading)
         .padding(.horizontal, 15)
         .padding(.vertical, 12)
@@ -797,8 +818,11 @@ private struct AudioRoutePicker: UIViewRepresentable {
 #if DEBUG
 // MARK: - Fixtures
 
-/// A call that has been going on for a while, and a second one on hold.
-func callsFixture(onHold: Bool) -> SoftphoneSnapshot {
+/// What a pictured call is doing.
+enum PicturedCall { case alone, withOneOnHold, muted, onHold }
+
+/// A call that has been going on for a while.
+func callsFixture(_ pictured: PicturedCall) -> SoftphoneSnapshot {
     func call(_ id: String, _ name: String, _ number: String, _ phase: CallPhase) -> CallSnapshot {
         CallSnapshot(
             id: id,
@@ -806,19 +830,24 @@ func callsFixture(onHold: Bool) -> SoftphoneSnapshot {
             peerName: name,
             peerNumber: number,
             phase: phase,
+            muted: pictured == .muted,
             sessionId: id,
             activeSince: phase == .active ? Date().addingTimeInterval(-272) : nil
         )
     }
-    var calls = [call("a", "Dana Whitcomb", "+14155550134", .active)]
-    if onHold { calls.append(call("b", "Marta Reyes", "+14155550187", .held)) }
-    return SoftphoneSnapshot(status: .ready, calls: calls, activeId: "a")
+    let first = call("a", "Dana Whitcomb", "+14155550134", pictured == .onHold ? .held : .active)
+    let second = call("b", "Marta Reyes", "+14155550187", .held)
+    return SoftphoneSnapshot(
+        status: .ready,
+        calls: pictured == .withOneOnHold ? [first, second] : [first],
+        activeId: pictured == .onHold ? nil : "a"
+    )
 }
 
 /// The screen people see during a call, for the preview, the pictures and the
 /// #238 accessibility audit.
 @MainActor
-func inCallFixture(onHold: Bool) -> some View {
+func inCallFixture(_ pictured: PicturedCall) -> some View {
     let graph = AppGraph()
     return InCallView(
         manager: CallsManager.get(graph: graph),
@@ -826,13 +855,13 @@ func inCallFixture(onHold: Bool) -> some View {
         companyId: "co-preview",
         openConversation: { _ in },
         onClose: {},
-        pictured: callsFixture(onHold: onHold)
+        pictured: callsFixture(pictured)
     )
 }
 
-#Preview("In a call") { inCallFixture(onHold: true) }
+#Preview("In a call") { inCallFixture(.withOneOnHold) }
 
-#Preview("In a call, on its side") { inCallFixture(onHold: true).frame(width: 740, height: 360) }
+#Preview("In a call, on its side") { inCallFixture(.withOneOnHold).frame(width: 740, height: 360) }
 
-#Preview("In a call, square") { inCallFixture(onHold: true).frame(width: 400, height: 400) }
+#Preview("In a call, square") { inCallFixture(.withOneOnHold).frame(width: 400, height: 400) }
 #endif

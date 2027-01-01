@@ -174,7 +174,11 @@ struct CallChip: View {
                     .foregroundStyle(BrandColor.ink)
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    CallPhaseBadge(phase: call.phase)
+                    if call.muted, call.phase == .active {
+                        mutedBadge
+                    } else {
+                        CallPhaseBadge(phase: call.phase)
+                    }
                     if call.phase == .active, let anchor = call.activeSince {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             let timer = formatTimer(
@@ -199,6 +203,21 @@ struct CallChip: View {
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    /// Looks like the lit Mute button behind it.
+    private var mutedBadge: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "mic.slash")
+                .font(.scaled(IconSize.small, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(AppStrings.translate(appLocale, "contactsTasks.muted"))
+                .font(.golos(11, weight: .semibold))
+        }
+        .foregroundStyle(BrandColor.paper)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(BrandColor.ink, in: Capsule())
     }
 
     @ViewBuilder

@@ -2957,6 +2957,7 @@ class IssueEvidenceScreenshotTest {
                 activeSinceMs = System.currentTimeMillis() - 28_000,
             )
             CallStrip(call, heldCount = 1, onExpand = {}, onEnd = {})
+            CallStrip(call.copy(muted = true), heldCount = 1, onExpand = {}, onEnd = {})
             CallStrip(call.copy(phase = CallPhase.HELD), heldCount = 1, onExpand = {}, onEnd = {})
             CallStrip(call.copy(phase = CallPhase.CONNECTING), heldCount = 0, onExpand = {}, onEnd = {})
             CallStrip(call.copy(phase = CallPhase.ENDED), heldCount = 0, onExpand = {}, onEnd = {})

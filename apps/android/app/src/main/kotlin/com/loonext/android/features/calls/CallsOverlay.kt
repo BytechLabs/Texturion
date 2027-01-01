@@ -255,7 +255,7 @@ internal fun CallStrip(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CallPhaseBadge(call.phase)
+                        if (call.muted && call.phase == CallPhase.ACTIVE) CallMutedBadge() else CallPhaseBadge(call.phase)
                         CallStripTimer(call, heldCount)
                     }
                 }

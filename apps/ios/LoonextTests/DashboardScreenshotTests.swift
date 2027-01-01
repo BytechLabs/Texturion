@@ -94,16 +94,20 @@ final class DashboardScreenshotTests: XCTestCase {
     }
 
     func testACallThatIsGoingOn() async throws {
-        try await keepPictures("in a call", height: 844) { _ in inCallFixture(onHold: false) }
-        try await keepPictures("in a call with one on hold", height: 844) { _ in inCallFixture(onHold: true) }
-        try await keepPictures("in a call in French", width: 360, height: 800, locale: MessageLocale.frCA) { _ in
-            inCallFixture(onHold: true)
+        for (name, call) in [
+            ("in a call", PicturedCall.alone), ("in a call with one on hold", .withOneOnHold),
+            ("in a call muted", .muted), ("in a call on hold", .onHold),
+        ] {
+            try await keepPictures(name, height: 844) { _ in inCallFixture(call) }
+            // The bar above the tabs, when the screen is hidden.
+            try await keepPictures("bar \(name)", height: 120) { _ in
+                CallChip(manager: CallsManager.get(graph: AppGraph()), pictured: callsFixture(call)) {}
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(BrandColor.canvas)
+            }
         }
-        // The bar above the tabs, when the screen is hidden.
-        try await keepPictures("call bar", height: 120) { _ in
-            CallChip(manager: CallsManager.get(graph: AppGraph()), pictured: callsFixture(onHold: true)) {}
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(BrandColor.canvas)
+        try await keepPictures("in a call in French", width: 360, height: 800, locale: MessageLocale.frCA) { _ in
+            inCallFixture(.withOneOnHold)
         }
     }
 
