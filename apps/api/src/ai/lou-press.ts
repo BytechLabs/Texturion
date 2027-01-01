@@ -534,7 +534,8 @@ async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouP
   }
   if (saw === undefined || louCard(one.proposal, saw, pressing.showing) === null) return "changed";
   if (saw.mark === one.saw) return null;
-  const named = idsIn([one.proposal.ids, one.proposal.body, one.proposal.query, one.before, saw.before]);
+  // What it names itself, and every record its card's words were read from: a set that renames a customer moves the name of their conversation.
+  const named = idsIn([one.proposal.ids, one.proposal.body, one.proposal.query, one.before, saw.before], new Set(saw.from));
   if (![...named].some((id) => ran.touched.has(id))) return "changed";
   // A change that sets no field of a record of its own holds nothing to compare.
   const was = one.before ?? {};

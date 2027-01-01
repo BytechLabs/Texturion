@@ -326,6 +326,39 @@ describe("what a record is called", () => {
     expect(hers?.names.get(id(6))?.name).toBe("+12125550102");
   });
 
+  it("hands back the id of every record a card's words were read from, the ones a name is taken from too", async () => {
+    // A conversation is called by its customer and its line. Neither is named by a note written in it.
+    const note = proposal("POST /v1/conversations/:id/notes", { id: id(2).toUpperCase() }, { body: "Call back after five" });
+    const reader = reading({ conversations: [{ lou_id: id(2).toUpperCase(), name: "Avery Stone", line: "Main line", at: null, lou_from: [id(1).toUpperCase(), id(5), null, 7] }] });
+    const [seen] = await louSee([note], { reader, showing, currency: null });
+    expect([...(seen?.from ?? [])].toSorted()).toEqual([id(1), id(2), id(5)]);
+    expect(reader.asked.find((query) => query.text.includes('from "conversations"'))?.text).toContain("jsonb_build_array(r.contact_id, r.phone_number_id) as lou_from");
+    // A record read by nothing but itself is the only one its card is read from, and is asked for no others.
+    const renamed = proposal("PATCH /v1/tasks/:id", { id: id(3) }, { title: "Fix the sink" });
+    const tasks = reading({ tasks: [{ lou_id: id(3), name: "Fix the tap", number: 7, was_title: "Fix the tap" }] });
+    const [alone] = await louSee([renamed], { reader: tasks, showing, currency: null });
+    expect([...(alone?.from ?? [])]).toEqual([id(3)]);
+    expect(tasks.asked.every((query) => !query.text.includes("lou_from"))).toBe(true);
+    // A record that was not found is still one the card would have been read from.
+    const [gone] = await see([renamed], {});
+    expect([...(gone?.from ?? [])]).toEqual([id(3)]);
+  });
+
+  it("says which other records a name is read from, for every kind whose read looks into another table", () => {
+    // Whoever adds a name that is read through another record has to say which record that is.
+    const into = (query: LouQuery) => [...query.text.matchAll(/ from "?([a-z_]+)"? as /gu)].map((found) => found[1]);
+    for (const [table, calling] of Object.entries(LOU_CALLED)) {
+      // Somebody's role is kept beside their profile, under the same id.
+      const others = into(calling.read).filter((other) => other !== "company_members");
+      expect([table, calling.from !== undefined]).toEqual([table, others.length > 0]);
+    }
+    expect(
+      Object.entries(LOU_CALLED)
+        .filter(([, calling]) => calling.from !== undefined)
+        .map(([table]) => table),
+    ).toEqual(["attachments", "calls", "conversations", "messages", "payment_requests", "quotes", "scheduled_messages", "task_comments"]);
+  });
+
   it("asks whose a part is in the same read as its name", async () => {
     const reader = reading({});
     await louSee([proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: id(1), commentId: id(3) })], { reader, showing, currency: null });

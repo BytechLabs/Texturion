@@ -31,6 +31,7 @@ const TAG = id(50);
 const REPLY = id(51);
 const TALK = id(60);
 const TALK_TOO = id(61);
+const AVERY = id(70);
 
 interface Task {
   number: number;
@@ -52,6 +53,7 @@ function world() {
   ];
   const tags: LouRow[] = [{ lou_id: TAG, lou_part: null, name: "Spring" }];
   const reply = { name: "Thanks" };
+  const avery = { name: "Avery Stone" };
   const asked: LouQuery[] = [];
   const reader: LouReader = {
     read(query) {
@@ -74,8 +76,10 @@ function world() {
         profiles: () => people.map((one) => ({ ...one })),
         tags: () => tags.map((one) => ({ ...one })),
         templates: () => [{ lou_id: REPLY, lou_part: null, name: reply.name, was_name: reply.name }],
+        contacts: () => [{ lou_id: AVERY, lou_part: null, name: avery.name, number: "+12125550144", was_name: avery.name }],
         conversations: () => [
-          { lou_id: TALK, lou_part: null, name: "Avery Stone" },
+          // Called by its customer, whose id no request about the conversation names.
+          { lou_id: TALK, lou_part: null, name: avery.name, lou_from: [AVERY] },
           { lou_id: TALK_TOO, lou_part: null, name: "Jordan Blake" },
         ],
       };
@@ -103,9 +107,10 @@ function world() {
       if (Array.isArray(body.assignee_ids)) task.crew = body.assignee_ids as string[];
     }
     if (request.method === "PATCH" && request.path === `/v1/templates/${REPLY}` && typeof body.name === "string") reply.name = body.name;
+    if (request.method === "PATCH" && request.path === `/v1/contacts/${AVERY}` && typeof body.name === "string") avery.name = body.name;
     return Promise.resolve(answer ?? { status: 200, code: null });
   };
-  return { tasks, people, reader, asked, sent, send, answers };
+  return { tasks, people, avery, reader, asked, sent, send, answers };
 }
 
 type Kept = Record<string, unknown> & { id: string; status: string };
@@ -979,6 +984,33 @@ describe("one press for a set", () => {
     const stopped = await louPressSet(SET, [kept(1), kept(2)], { ...q.as, send });
     expect(stopped.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
     expect(task(q, 1).crew).toEqual([PAT]);
+  });
+
+  it("runs a change whose card took its words from a record that an earlier change of the set changed, though it names that record nowhere", async () => {
+    // A conversation is called by its customer. The set renames the customer and then writes a note in their conversation.
+    const offered = (op: string, ids: Record<string, string>, body: unknown): LouProposal => {
+      const operation = louProposable("member").find((one) => one.op === op);
+      const check = operation === undefined ? { ok: false as const } : louCheckRequest(operation, body, null);
+      if (!check.ok) throw new Error(`${op} is no longer Lou's to propose`);
+      return { op, ids, body: check.body, query: check.query, press: check.press, reaches: check.reaches, leftOut: [], more: false };
+    };
+    const note = () => offered("POST /v1/conversations/:id/notes", { id: TALK }, { body: "Call back after five" });
+    const both = () => [offered("PATCH /v1/contacts/:id", { id: AVERY }, { name: "Avery Stone-Lee" }), note()];
+    expect(both().map((one) => [one.press, one.reaches])).toEqual([
+      ["crew_change", []],
+      ["crew_change", []],
+    ]);
+    const p = await pressing(both());
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], p.as);
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done"]);
+    expect(p.sent.map((request) => request.path)).toEqual([`/v1/contacts/${AVERY}`, `/v1/conversations/${TALK}/notes`]);
+    // Where somebody else named the customer anew instead, the set touched nothing the note's card was read from, and it stops.
+    const q = await pressing([change(1, { title: "Fix the sink" }), note()]);
+    const send = meanwhile(q, 1, () => {
+      q.avery.name = "Avery Stone-Lee";
+    });
+    const stopped = await louPressSet(SET, [kept(1), kept(2)], { ...q.as, send });
+    expect(stopped.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
   });
 
   it("does not take a change of another record by the set for leave to run over a colleague's", async () => {

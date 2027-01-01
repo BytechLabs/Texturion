@@ -3065,6 +3065,47 @@ describe("what a card is told, on the real database", () => {
       expect(task(VALVE_TOO)).toMatchObject({ title: "Replace both valves", priority: "urgent" });
     });
 
+    it("runs a note in a conversation after the same set named its customer anew", async () => {
+      clear();
+      restore();
+      // A conversation is called by its customer, so the note's card is no longer as it was once the first change ran. Only the set changed it.
+      const customer = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+      const was = h.sql(`copy (select coalesce(name, '') from public.contacts where id = '${customer}') to stdout;`).trim();
+      try {
+        const cards = await waiting("owner", [proposal("PATCH /v1/contacts/:id", { id: customer }, { name: "Sample Customer Renamed" }), proposal("POST /v1/conversations/:id/notes", { id: OPEN_TALK }, { body: "Call back after five" })]);
+        const ids = cards.map((card) => card.id);
+        const pressed = await through(`sets/${cards[0]?.set ?? ""}/press`, OWNER_ID, { proposals: ids });
+        expect(pressed.json).toEqual({ outcome: "done", results: [{ id: ids[0], outcome: "done", code: null, undo: true }, { id: ids[1], outcome: "done", code: null, undo: false }], waiting: [] });
+        expect(h.sql(`copy (select count(*) from public.messages where conversation_id = '${OPEN_TALK}' and direction = 'note' and body = 'Call back after five') to stdout;`).trim()).toBe("1");
+
+        // The same note where a colleague, and not the set, named the customer anew: it stops, and no second note is written.
+        clear();
+        const again = await waiting("owner", [rename(VALVE_TOO, "Replace both valves"), proposal("POST /v1/conversations/:id/notes", { id: OPEN_TALK }, { body: "Call back after six" })]);
+        const app = ownApp();
+        if (app === null) throw new Error("the app's own routes are not set");
+        let served = 0;
+        setOwnApp(async (request, bindings, ctx) => {
+          const response = await app(request, bindings, ctx);
+          served += 1;
+          if (served === 1) h.sql(`update public.contacts set name = 'Sample Customer Theirs' where id = '${customer}';`);
+          return response;
+        });
+        let stopped: Awaited<ReturnType<typeof through>>;
+        try {
+          stopped = await through(`sets/${again[0]?.set ?? ""}/press`, OWNER_ID, { proposals: again.map((card) => card.id) });
+        } finally {
+          setOwnApp(app);
+        }
+        expect((stopped.json as { results: { outcome: string }[] }).results.map((each) => each.outcome)).toEqual(["done", "changed"]);
+        expect(h.sql(`copy (select count(*) from public.messages where conversation_id = '${OPEN_TALK}' and body = 'Call back after six') to stdout;`).trim()).toBe("0");
+      } finally {
+        h.sql(`
+          update public.contacts set name = nullif('${was}', '') where id = '${customer}';
+          delete from public.messages where conversation_id = '${OPEN_TALK}' and direction = 'note' and body like 'Call back after %';
+        `);
+      }
+    });
+
     it("runs nothing of a set whose press names other proposals than the ones that wait, and says which wait", async () => {
       clear();
       restore();
