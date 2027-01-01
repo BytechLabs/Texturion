@@ -15,6 +15,7 @@
 --   QB-12 a note and a tag on a task each send one task.changed
 --   QB-13 a reminder names nobody, and a conversation back from Spam says so
 --   QB-14 a new and a changed quote are each told once
+--   QB-15 a workspace deleted together with its customers is told to nobody, and goes
 --
 -- One transaction, rolled back. Fixtures use a '3b' id prefix.
 
@@ -492,6 +493,43 @@ begin
     raise exception 'QB-14 FAILED: a new and a changed quote sent % quote.updated (want 2)', pg_temp.sends('quote.updated');
   end if;
   raise notice 'QB-14 PASSED: a colleague hears of a price somebody is preparing';
+end $$;
+
+do $$
+declare
+  v_co constant uuid := '3b000000-0000-4000-8000-0000000000c2';
+  v_contact constant uuid := '3b000000-0000-4000-8000-0000000000a9';
+  v_tag uuid;
+begin
+  set constraints all immediate;
+  insert into public.companies
+    (id, name, owner_user_id, country, requested_area_code, aup_accepted_at, subscription_status)
+  values (v_co, 'Leaving Co', '3b000000-0000-4000-8000-00000000000a', 'US', '415', now(), 'active');
+  insert into public.contacts (id, company_id, phone_e164) values (v_contact, v_co, '+14155550639');
+  insert into public.tags (company_id, name, color) values (v_co, 'Leaving', 'gray')
+  returning id into v_tag;
+  insert into public.contact_tags (company_id, contact_id, tag_id) values (v_co, v_contact, v_tag);
+
+  -- From here as in a real delete: what the rows tell waits until the end.
+  set constraints all deferred;
+  perform set_config('loonext.contact_told', '', true);
+  delete from realtime.messages;
+  delete from public.contact_tags where company_id = v_co;
+  delete from public.contact_phones where company_id = v_co;
+  delete from public.tags where company_id = v_co;
+  delete from public.contacts where company_id = v_co;
+  delete from public.record_activity where company_id = v_co;
+  delete from public.companies where id = v_co;
+  set constraints all immediate;
+
+  if exists (select 1 from public.companies where id = v_co)
+     or exists (select 1 from public.realtime_topic_seq where company_id = v_co) then
+    raise exception 'QB-15 FAILED: something of the deleted workspace is left';
+  end if;
+  if exists (select 1 from realtime.messages where topic like 'company:' || v_co || '%') then
+    raise exception 'QB-15 FAILED: a deleted workspace was told something';
+  end if;
+  raise notice 'QB-15 PASSED: a workspace goes with its customers, and nobody is told';
 end $$;
 
 rollback;

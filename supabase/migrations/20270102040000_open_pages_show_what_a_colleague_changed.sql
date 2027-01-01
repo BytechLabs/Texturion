@@ -2,6 +2,33 @@
 -- again. Every device in the workspace now hears which customer changed and reads it again.
 -- Everybody may see every customer, so this goes to the company's topic, with only the id.
 
+-- A workspace that is deleted has nobody left to tell. Without this its last rows, told at commit,
+-- would number an event for a company that is gone and stop the whole delete.
+create or replace function public.realtime_send_sequenced(
+  p_payload jsonb, p_event text, p_topic text, p_company uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_seq bigint;
+begin
+  insert into public.realtime_topic_seq as s (topic, company_id, seq)
+  select p_topic, c.id, 1 from public.companies c where c.id = p_company
+  on conflict (topic) do update set seq = s.seq + 1
+  returning s.seq into v_seq;
+  if v_seq is null then
+    return;
+  end if;
+
+  perform realtime.send(
+    coalesce(p_payload, '{}'::jsonb) || jsonb_build_object('seq', v_seq),
+    p_event, p_topic, true);
+end;
+$$;
+
 -- Runs at commit: a sent event holds its topic's sequence until then, and a text and a merge
 -- take the number's topic first. An import tells about its first customer and then says once
 -- that there are more (contact_id null).
