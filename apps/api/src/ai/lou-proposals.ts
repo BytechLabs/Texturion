@@ -192,6 +192,13 @@ class RefusedError extends Error {
   }
 }
 
+/** Where a request as it was written holds a field that the route's schema did not keep, by its path. */
+export function louDropped(written: unknown, read: unknown, at: string): string[] {
+  if (Array.isArray(written)) return Array.isArray(read) ? written.flatMap((one, index) => louDropped(one, read[index], `${at}.${index}`)) : [];
+  if (!isRecord(written) || !isRecord(read)) return [];
+  return Object.entries(written).flatMap(([field, value]) => (Object.hasOwn(read, field) ? louDropped(value, read[field], `${at}.${field}`) : [`${at}.${field}`]));
+}
+
 /**
  * A follow for one answer: each link is read once, and no more than an answer may read.
  * Past that the change is refused, so a few written lines cannot ask for thousands of reads.
@@ -423,6 +430,10 @@ export async function louResolveChange(
       if (!checked.ok) {
         return checked.why === "not_valid" ? { ok: false, why: "not_valid", problems: checked.problems } : { ok: false, why: "not_lous" };
       }
+      // A route that is not strict reads a request and drops what it does not know. What Lou wrote and the route
+      // would not keep is never left out in silence: the request is refused, and Lou writes it as the route takes it.
+      const dropped = [...louDropped(body, checked.body, "body"), ...louDropped(query, checked.query, "query")];
+      if (dropped.length > 0) return { ok: false, why: "not_valid", problems: dropped.slice(0, 5).map((field) => `${field}: this operation does not take it as written here`) };
       const twice = louNamedTwice(operation.op, checked.body);
       if (twice !== null) return { ok: false, why: "not_valid", problems: [`${twice.join(" and ")} are two names for one thing. Give one of them`] };
       proposals.push({
@@ -441,6 +452,24 @@ export async function louResolveChange(
     if (error instanceof RefusedError) return { ok: false, why: error.why };
     throw error;
   }
+}
+
+/**
+ * The table a body field's record is of, for an operation: `profiles` where it takes a
+ * person. Undefined where the field takes no record.
+ */
+export function louFieldTable(field: string, op: string): string | undefined {
+  const table = tableFor(field, (op.split(" ")[1] ?? "").split("/")[2] ?? "");
+  return table === PERSON ? "profiles" : table;
+}
+
+/** The table each id of an operation's path is of, in the path's order. Null where Lou cannot name one yet. */
+export function louPathTables(op: string): readonly { readonly name: string; readonly table: string | null }[] {
+  const segments = (op.split(" ")[1] ?? "").split("/").slice(2);
+  const tables = Object.hasOwn(LOU_PATH_TABLES, segments[0] ?? "") ? (LOU_PATH_TABLES[segments[0] ?? ""] ?? {}) : {};
+  return segments
+    .filter((part) => part.startsWith(":"))
+    .map((part) => ({ name: part.slice(1), table: Object.hasOwn(tables, part.slice(1)) ? (tables[part.slice(1)] ?? null) : null }));
 }
 
 /** How Lou reads `row_of` in what an operation takes. Said once, where Lou is told how to propose, and not on every field. */
@@ -517,6 +546,7 @@ export const LOU_ONE_THING: Readonly<Record<string, readonly (readonly string[])
     ["assignee_ids", "assigned_user_id"],
     ["due_at", "due_on"],
   ],
+  "POST /v1/tasks/bulk": [["assignee_ids", "target_user_id"]],
   "PATCH /v1/scheduled-messages/:id": [["send_at", "send_now"]],
 };
 

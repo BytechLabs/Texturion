@@ -11,10 +11,11 @@
 import type { MemberRole } from "@loonext/shared";
 import { roleHasCapability } from "@loonext/shared";
 
+import { louCardFields, louCardShape, louProposable } from "./lou-card";
 import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouOperation, LouPress } from "./lou-operations";
-import { LOU_NEVER, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
+import { LOU_NEVER, louOperation, louRequestShape } from "./lou-operations";
 import { louPathRows, louRowsShape } from "./lou-proposals";
 
 /** The most operations Lou may ask about in one call. */
@@ -36,7 +37,7 @@ function areaOf(op: string): string {
  * instructions: the operations of one of them are asked for when they are needed.
  */
 export function louActionAreas(role: MemberRole): string[] {
-  return [...new Set(louOperationsFor(role).map((operation) => areaOf(operation.op)))].toSorted();
+  return [...new Set(louProposable(role).map((operation) => areaOf(operation.op)))].toSorted();
 }
 
 /**
@@ -45,7 +46,7 @@ export function louActionAreas(role: MemberRole): string[] {
  * once a line.
  */
 export function louActionList(role: MemberRole, about: string | null = null): string {
-  const offered = louOperationsFor(role).filter((operation) => about === null || areaOf(operation.op) === about);
+  const offered = louProposable(role).filter((operation) => about === null || areaOf(operation.op) === about);
   const groups = (Object.keys(PRESS_WORDS) as LouPress[]).map((press) => {
     const lines = offered
       .filter((operation) => operation.press === press)
@@ -68,8 +69,9 @@ function described(operation: LouOperation) {
     does: operation.says,
     press: pressWords(operation),
     path_ids: louPathRows(operation.op),
-    body: louRowsShape(shape.body, operation.op),
-    query: louRowsShape(shape.query, operation.op),
+    // Only what a card can show to the person: a field it cannot show is not Lou's to write yet.
+    body: louRowsShape(louCardShape(shape.body, operation), operation.op),
+    query: louRowsShape(louCardShape(shape.query, operation), operation.op),
   };
 }
 
@@ -78,6 +80,9 @@ function whyNot(name: string, role: MemberRole): string {
   const operation = louOperation(name);
   if (operation !== undefined && !roleHasCapability(role, operation.capability)) {
     return "This person's role may not do this.";
+  }
+  if (operation !== undefined && !louCardFields(operation).offered) {
+    return "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.";
   }
   return "There is no such operation. Use a name from the list exactly as written.";
 }
@@ -114,7 +119,7 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
       }
       return Promise.resolve({ about, operations: louActionList(role, about) });
     }
-    const offered = new Map(louOperationsFor(role).map((operation) => [operation.op, operation]));
+    const offered = new Map(louProposable(role).map((operation) => [operation.op, operation]));
     const actions = [];
     const refused = [];
     for (const name of [...new Set(names)].slice(0, LOU_ACTIONS_AT_ONCE)) {

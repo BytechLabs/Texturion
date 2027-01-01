@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
 import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool } from "./lou-actions";
+import { louProposable } from "./lou-card";
 import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
 import { LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
 
@@ -18,9 +19,18 @@ async function ask(names: unknown, role: (typeof MEMBER_ROLES)[number] = "owner"
 describe("the list in Lou's instructions", () => {
   it("names every operation an owner may be offered, once", () => {
     const list = louActionList("owner");
-    for (const operation of LOU_OPERATIONS) {
+    for (const operation of louProposable("owner")) {
       expect(list.split(`${operation.op}: `), operation.op).toHaveLength(2);
     }
+  });
+
+  it("names nothing a card cannot show to the person in full", () => {
+    const list = louActionList("owner");
+    const unlisted = LOU_OPERATIONS.filter((operation) => !list.includes(`${operation.op}: `)).map((operation) => operation.op);
+    expect(unlisted).toContain("PUT /v1/planner/bookings");
+    expect(unlisted).toContain("POST /v1/trash/restore");
+    expect(unlisted).toHaveLength(LOU_OPERATIONS.length - louProposable("owner").length);
+    expect(louOperationsFor("owner")).toHaveLength(LOU_OPERATIONS.length);
   });
 
   it("names nothing Lou never touches", () => {
@@ -33,7 +43,7 @@ describe("the list in Lou's instructions", () => {
       const list = louActionList(role);
       const named = LOU_OPERATIONS.filter((operation) => list.includes(`${operation.op}: `));
       expect(named.map((operation) => operation.op), role).toEqual(
-        louOperationsFor(role).map((operation) => operation.op),
+        louProposable(role).map((operation) => operation.op),
       );
       expect(list.includes("reaches a customer"), role).toBe(roleHasCapability(role, "conversations.send"));
     }
@@ -63,7 +73,7 @@ describe("asking what there is in one area", () => {
     expect(louActionAreas("bookkeeper")).toEqual([]);
     // Every operation is in exactly one area, so nothing can be proposed that no list shows.
     expect(louActionAreas("owner").map((area) => louActionList("owner", area).split("\n").filter((line) => /^[A-Z]+ \/v1\//u.test(line)).length).reduce((sum, count) => sum + count, 0)).toBe(
-      louOperationsFor("owner").length,
+      louProposable("owner").length,
     );
   });
 });
@@ -90,30 +100,36 @@ describe("asking what an operation takes", () => {
   });
 
   it("says when the same operation takes a press for each one", async () => {
-    const { actions } = await ask(["PATCH /v1/tasks/:id", "POST /v1/trash/restore", "POST /v1/planner/time-off"]);
+    const { actions } = await ask(["PATCH /v1/tasks/:id", "PATCH /v1/messages/:id", "POST /v1/tasks/:id/tags"]);
     for (const varies of [actions[0], actions[1]]) {
       expect(varies?.press).toMatch(/^stays inside the crew: one press covers a set, and it can be undone\. Where what it holds can end in a text to a customer.*the person presses for each one$/u);
     }
     expect(actions[2]?.press).toBe("stays inside the crew: one press covers a set, and it can be undone");
     // One that always reaches a customer says so once.
-    const { actions: always } = await ask(["POST /v1/dispatch/publish"]);
+    const { actions: always } = await ask(["DELETE /v1/tasks/:id"]);
     expect(always[0]?.press).toBe("reaches a customer or records money: the person presses for each one");
   });
 
   it("tells of no field that is a person's own word or not Lou's to send", async () => {
-    const { actions } = await ask(["POST /v1/conversations", "PATCH /v1/contacts/:id", "POST /v1/dispatch/publish"]);
+    const { actions } = await ask(["POST /v1/conversations", "PATCH /v1/contacts/:id", "POST /v1/messages/send"]);
     expect(actions).toHaveLength(3);
     expect(JSON.stringify(actions)).not.toMatch(/consent_attested|quiet_hours_confirmed|confirm_address|"phone_e164"|"timezone"/u);
     expect(JSON.stringify(actions)).toContain("contact_id");
   });
 
-  it("gives every id a path asks for, and the query where a route insists on one", async () => {
-    const { actions } = await ask([
-      "DELETE /v1/contacts/:id/addresses/:addressId",
-      "DELETE /v1/planner/time-off/:id",
-    ]);
+  it("gives every id a path asks for", async () => {
+    const { actions } = await ask(["DELETE /v1/contacts/:id/addresses/:addressId"]);
     expect(actions[0]).toMatchObject({ path_ids: { id: { row_of: "contacts" }, addressId: { row_of: "contact_addresses" } }, body: null, query: null });
-    expect(actions[1]).toMatchObject({ path_ids: { id: { row_of: "member_time_off" } }, body: null, query: { type: "object" } });
+  });
+
+  it("tells of no field a card cannot show, and gives no shape for an operation it cannot show", async () => {
+    const { actions, refused } = await ask(["PATCH /v1/tasks/:id", "POST /v1/conversations", "DELETE /v1/planner/time-off/:id"]);
+    expect(actions.map((one) => one.name)).toEqual(["PATCH /v1/tasks/:id", "POST /v1/conversations"]);
+    const told = JSON.stringify(actions);
+    expect(told).toContain('"title"');
+    expect(told).toContain('"scope"');
+    expect(told).not.toMatch(/"address"|"repeat"|"media"|"template_edited"/u);
+    expect(refused).toEqual([{ name: "DELETE /v1/planner/time-off/:id", why: "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app." }]);
   });
 
   it("says a text to a customer needs a press for each one", async () => {

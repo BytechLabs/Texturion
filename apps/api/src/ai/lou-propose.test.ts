@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LouLedger } from "./lou-facts";
 import { LouToolRefusalError } from "./lou-loop";
-import { LOU_PROPOSALS_AT_ONCE } from "./lou-proposals";
+import { LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import { LOU_CHANGES_AT_ONCE, louFollowWith, louProposeTool, LouProposing } from "./lou-propose";
 import type { LouQuery, LouReader } from "./lou-reader";
@@ -18,7 +18,7 @@ const TAG = (at: number) => `eeeeeeee-0000-4000-8000-${String(at).padStart(12, "
 const CONVERSATION = (at: number) => `ffffffff-0000-4000-8000-${String(at).padStart(12, "0")}`;
 const CONTACT = (at: number) => `bbbbbbbb-0000-4000-8000-${String(at).padStart(12, "0")}`;
 
-/** L1 the tasks, L2 one crew member, L3 two tags, L4 one conversation, L5 one customer. */
+/** L1 the tasks, L2 one crew member, L3 two tags, L4 one conversation, L5 one customer, L6 one text that waits. */
 function ledgerOf(tasks: number, more = false): LouLedger {
   const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
   made.record("query", { table: "tasks", columns: ["title"] }, {
@@ -30,6 +30,7 @@ function ledgerOf(tasks: number, more = false): LouLedger {
   made.record("query", { table: "tags", columns: ["name"] }, { rows: [{ name: "Spring" }, { name: "Urgent" }], more: false, ids: [TAG(1), TAG(2)] });
   made.record("query", { table: "conversations", columns: ["status"] }, { rows: [{ status: "open" }], more: false, ids: [CONVERSATION(1)] });
   made.record("query", { table: "contacts", columns: ["name"] }, { rows: [{ name: "Sam Example" }], more: false, ids: [CONTACT(1)] });
+  made.record("query", { table: "scheduled_messages", columns: ["body"] }, { rows: [{ body: "See you at ten." }], more: false, ids: [TAG(9)] });
   return made;
 }
 
@@ -80,7 +81,7 @@ describe("the propose tool", () => {
     const told = (await run({
       changes: [
         { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { due_at: "2026-03-12T14:00:00Z" } },
-        { op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1"], assigned_user_id: "me" } },
+        { op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1"], target_user_id: "me" } },
         { op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { title: "Check the pump" } },
       ],
     })) as { proposed: { press: string }[] };
@@ -171,6 +172,22 @@ describe("the propose tool", () => {
     // A change that names no row there is refused as early, before the ones in front of it are read for.
     await expect(run({ changes: [ASSIGN, { op: "PATCH /v1/tasks/:id", ids: { id: "L9.*" }, body: { assigned_user_id: "L2.1" } }] })).rejects.toThrow(/^Change 2: A record is named by a row/u);
     expect(selects).toEqual([]);
+  });
+});
+
+describe("what a card cannot show in full", () => {
+  it("is not kept, and Lou is told which fields by their names", async () => {
+    const { proposing, run } = setUp();
+    const asked = run({ changes: [ASSIGN, { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "One", address: { street: "1 Sample Street" } } }] });
+    await expect(asked).rejects.toThrow(/^Change 2: Loonext cannot show these fields to the person yet, so leave them out or leave the change to the person: address\. None of these changes was kept\.$/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("is not kept where the whole operation cannot be shown, though the route would take it", async () => {
+    const { proposing, run } = setUp();
+    const asked = run({ changes: [{ op: "POST /v1/scheduled-messages/:id/restore", ids: { id: "L6.1" }, body: { canceled_at: "2026-03-10T14:00:00Z" } }] });
+    await expect(asked).rejects.toThrow(/^Change 1: Loonext cannot show this change to the person in full yet, so it is theirs to do in the app\. None of these changes was kept\.$/u);
+    expect(proposing.proposals).toEqual([]);
   });
 });
 
@@ -338,13 +355,14 @@ describe("two changes to one record, and taking a change back", () => {
     expect(after.proposed).toEqual([{ change: "C3", requests: 1, press: ONE_PRESS, left_out: ["contact_id"], joined: 1 }]);
   });
 
-  it("where two changes of one reach both wait, a third joins the later of them", async () => {
-    const { proposing, run } = setUp();
-    const address = (street: string) => ({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { address: { street } } });
-    await run({ changes: [address("1 Sample Street")] });
-    const told = (await run({ changes: [address("2 Sample Street")] })) as { proposed: unknown[] };
-    expect(told.proposed).toMatchObject([{ change: "C2", waits_beside: 1 }]);
-    await run({ changes: [priority("low")] });
+  it("where two changes of one reach both wait, a third joins the later of them", () => {
+    // Two addresses are not one address. A card cannot show one yet, so the tool never keeps this: the rule is run on its own.
+    const proposing = new LouProposing();
+    const join = (earlier: LouProposal, later: LouProposal) => louJoinProposals(earlier, later, "owner");
+    const task = (body: Record<string, unknown>): LouProposal => ({ op: "PATCH /v1/tasks/:id", ids: { id: TASK(1) }, body, query: null, press: "crew_change", reaches: [], leftOut: [], more: false });
+    proposing.take([[task({ address: { street: "1 Sample Street" } })]], [], join);
+    expect(proposing.take([[task({ address: { street: "2 Sample Street" } })]], [], join)).toMatchObject({ joined: [0], beside: [1] });
+    expect(proposing.take([[task({ priority: "low" })]], [], join)).toMatchObject({ joined: [1], beside: [0] });
     expect(bodies(proposing)).toEqual([{ address: { street: "1 Sample Street" } }, { address: { street: "2 Sample Street" }, priority: "low" }]);
   });
 
@@ -370,15 +388,14 @@ describe("two changes to one record, and taking a change back", () => {
     expect(proposing.proposals).toHaveLength(4);
   });
 
-  it("two requests that name no record of their own both wait, for each may be about another", async () => {
-    const { proposing, run } = setUp();
-    const rules = (minutes: number[]) => ({
-      op: "PUT /v1/appointment-reminders",
-      body: { rules: minutes.map((offset_minutes) => ({ offset_minutes, body: "See you soon.", enabled: true })) },
-    });
-    await run({ changes: [rules([60])] });
-    const told = (await run({ changes: [rules([60, 1440])] })) as { proposed: Record<string, unknown>[] };
-    expect(told.proposed[0]).not.toHaveProperty("replaced");
+  it("two requests that name no record of their own both wait, for each may be about another", () => {
+    const proposing = new LouProposing();
+    const hours = (day: string): LouProposal => ({ op: "PUT /v1/planner/hours", ids: {}, body: { day, hours: null }, query: null, press: "careful", reaches: [], leftOut: [], more: false });
+    proposing.take([[hours("2026-03-12")]]);
+    expect(proposing.take([[hours("2026-03-13")]])).toMatchObject({ joined: [0], replaced: [0], beside: [0] });
+    expect(proposing.proposals).toHaveLength(2);
+    // The very same one again is still one.
+    proposing.take([[hours("2026-03-13")]]);
     expect(proposing.proposals).toHaveLength(2);
   });
 
