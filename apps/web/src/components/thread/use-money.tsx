@@ -232,7 +232,7 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
           "size-4 shrink-0",
           !tone && "text-app-muted",
           !tone && line.tone === "good" && "text-success",
-          !tone && line.tone === "alert" && "text-app-amber",
+          !tone && line.tone === "alert" && "text-warning",
         )}
         strokeWidth={1.75}
         aria-hidden
