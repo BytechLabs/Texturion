@@ -56,6 +56,10 @@ begin
     -- puts a switch back on, so it holds nothing on the table
     -- (20261231235970_what_we_switch_off_is_a_row.sql; connected_app_switches.test.sql SW-1).
     and c.relname <> 'app_switches'
+    -- Who is told about a press on Allow (D275): written by the press and handed over by
+    -- a function, so the Worker never says who is told, and cannot read the addresses
+    -- (20270102170000_who_is_told_is_written_with_the_press.sql; connected_app_grants.test.sql CG-14).
+    and c.relname <> 'app_connection_notices'
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')

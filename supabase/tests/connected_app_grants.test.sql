@@ -2036,4 +2036,301 @@ begin
   raise notice 'CG-13 PASSED: Cancel is one person''s in one workspace, and only the three steps are the server''s to ask';
 end $$;
 
+-- ===========================================================================
+-- CG-14. Who is told about a press is written by the press, and a task sends
+--        what is written until it has gone.
+-- ===========================================================================
+
+-- What is written down for one connection, as "address pressed" in the order of the addresses.
+create function pg_temp.told(p_connection uuid) returns text
+language sql as $$
+  select pg_temp.owner_says(format(
+    $q$select coalesce(string_agg(n.email || ' ' || n.pressed, ', ' order by lower(n.email)), 'nobody')
+         from public.app_connection_notices n where n.connection_id = %L$q$, p_connection))
+$$;
+
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_crew  constant uuid := 'c0ab0000-0000-4000-8000-000000000002';
+  v_other constant uuid := 'c0ab0000-0000-4000-8000-000000000004';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_admin uuid := gen_random_uuid();
+  v_late  uuid := gen_random_uuid();
+  v_theirs  uuid;
+  v_bot     uuid;
+  v_lates   uuid;
+  v_request uuid;
+  v_rows    integer;
+  v_ids     uuid[];
+begin
+  -- Two more people run the first workspace: one from the start, one since today.
+  reset role;
+  update auth.users set email_confirmed_at = now() where id in (v_owner, v_crew, v_other);
+  insert into auth.users (id, email, email_confirmed_at) values
+    (v_admin, 'grants-admin@example.com', now()), (v_late, 'grants-late@example.com', now());
+  insert into public.company_members (company_id, user_id, role) values (v_c1, v_admin, 'admin'), (v_c1, v_late, 'admin');
+  update public.companies set created_at = now() - interval '30 days' where id = v_c1;
+  update public.workspace_leaders set since = now() - interval '29 days' where company_id = v_c1 and user_id in (v_owner, v_admin);
+  insert into public.profiles (user_id, locale) values (v_admin, 'fr-CA')
+  on conflict (user_id) do update set locale = excluded.locale;
+  -- Somebody without a profile is written to all the same.
+  delete from public.profiles where user_id = v_owner;
+  delete from public.app_connection_notices;
+  set local role service_role;
+  perform pg_temp.forgets_presses();
+  perform pg_temp.sets_limit(v_c1, 'new_connections', public.app_limit_highest('new_connections'));
+
+  -- A crew member's own app.
+  v_theirs := pg_temp.connects('sample_fourteen', array['contacts:read'], true, v_crew, v_c1, 'fourteen');
+  perform pg_temp.must('CG-14 the person who pressed is told, and the owner, and whoever ran the workspace a week ago',
+    pg_temp.told(v_theirs) = 'grants-admin@example.com false, grants-crew@example.com true, grants-owner@example.com false');
+  perform pg_temp.must('CG-14 each row is this workspace''s, this connection''s, and says who pressed',
+    pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_connection_notices n
+          where n.connection_id = %L and n.company_id = %L and n.pressed_by = %L and n.tries = 0
+            and (n.user_id = %L) = n.pressed$q$, v_theirs, v_c1, v_crew, v_crew)) = 3);
+
+  -- Somebody who is several of these is told once, as the person who pressed.
+  v_bot := pg_temp.connects('sample_fourteen_bot', array['contacts:read'], false, v_owner, v_c1, 'fourteen-bot');
+  perform pg_temp.must('CG-14 an owner who pressed is told once, as the person who pressed',
+    pg_temp.told(v_bot) = 'grants-admin@example.com false, grants-owner@example.com true');
+  v_lates := pg_temp.connects('sample_fourteen_b', array['contacts:read'], true, v_late, v_c1, 'fourteen-late');
+  perform pg_temp.must('CG-14 somebody who runs it only since today is not told of what others do, and is of their own press',
+    pg_temp.told(v_lates) = 'grants-admin@example.com false, grants-late@example.com true, grants-owner@example.com false');
+
+  -- An address that changed this week: everybody is told at the one from before, and the person who pressed at both.
+  perform pg_temp.owner_does(format(
+    $q$insert into public.former_sign_in_emails (user_id, email, replaced_at)
+       values (%1$L, 'grants-owner-old@example.com', now() - interval '9 days'),
+              (%1$L, 'grants-owner-before@example.com', now() - interval '3 days'),
+              (%1$L, 'grants-owner-between@example.com', now() - interval '1 hour'),
+              (%2$L, 'grants-admin-before@example.com', now() - interval '8 days'),
+              (%3$L, 'Grants-Crew-Before@Example.com', now() - interval '5 days'),
+              (%3$L, 'grants-crew-between@example.com', now() - interval '1 hour'),
+              (%4$L, 'grants-late-before@example.com', now() - interval '8 days')$q$, v_owner, v_admin, v_crew, v_late));
+  perform pg_temp.must('CG-14 the owner is told at the address they had a week ago, and the person who pressed at that one as it was written and the one they have',
+    pg_temp.told(pg_temp.connects('sample_fourteen_c', array['contacts:read'], true, v_crew, v_c1, 'fourteen-c'))
+      = 'grants-admin@example.com false, Grants-Crew-Before@Example.com true, grants-crew@example.com true, '
+        || 'grants-owner-before@example.com false');
+  perform pg_temp.must('CG-14 an owner who pressed is told at both, as the person who pressed',
+    pg_temp.told(pg_temp.connects('sample_fourteen_d', array['contacts:read'], true, v_owner, v_c1, 'fourteen-d'))
+      = 'grants-admin@example.com false, grants-owner-before@example.com true, grants-owner@example.com true');
+  perform pg_temp.must('CG-14 an address given up more than a week ago is told nothing',
+    pg_temp.told(pg_temp.connects('sample_fourteen_f', array['contacts:read'], true, v_late, v_c1, 'fourteen-f'))
+      = 'grants-admin@example.com false, grants-late@example.com true, grants-owner-before@example.com false');
+  perform pg_temp.owner_does(format(
+    'delete from public.former_sign_in_emails where user_id in (%L, %L, %L, %L)', v_owner, v_admin, v_crew, v_late));
+  perform pg_temp.owner_does(format(
+    $q$insert into public.former_sign_in_emails (user_id, email) values (%L, 'Grants-Owner@Example.com')$q$, v_owner));
+  perform pg_temp.must('CG-14 an address is one address however it is written',
+    pg_temp.owner_says(format(
+      $q$select string_agg(lower(n.email) || ' ' || n.pressed, ', ' order by lower(n.email))
+           from public.app_connection_notices n where n.connection_id = %L$q$,
+      pg_temp.connects('sample_fourteen_h', array['contacts:read'], true, v_owner, v_c1, 'fourteen-h')))
+      = 'grants-admin@example.com false, grants-owner@example.com true');
+  perform pg_temp.owner_does(format('delete from public.former_sign_in_emails where user_id = %L', v_owner));
+
+  -- The owner is told whether or not they ran the workspace a week ago.
+  perform pg_temp.owner_does(format(
+    'update public.workspace_leaders set since = now() where company_id = %L and user_id = %L', v_c1, v_owner));
+  perform pg_temp.must('CG-14 an owner who is the owner only since today is told',
+    pg_temp.told(pg_temp.connects('sample_fourteen_j', array['contacts:read'], true, v_crew, v_c1, 'fourteen-j'))
+      = 'grants-admin@example.com false, grants-crew@example.com true, grants-owner@example.com false');
+  perform pg_temp.owner_does(format(
+    $q$update public.workspace_leaders set since = now() - interval '29 days' where company_id = %L and user_id = %L$q$, v_c1, v_owner));
+
+  -- Every press, and only a press that was made.
+  v_rows := pg_temp.owner_counts('select count(*) from public.app_connection_notices');
+  v_request := pg_temp.opens('sample_fourteen', array['contacts:read'], true, v_crew, 'fourteen-again');
+  perform pg_temp.owner_does(format('update public.companies set crew_apps_enabled = false where id = %L', v_c1));
+  perform pg_temp.proves(v_crew);
+  perform pg_temp.must('CG-14 a press that was stopped tells nobody',
+    pg_temp.stopped_by(v_request, v_crew, v_c1) = 'ask_an_admin'
+    and pg_temp.owner_counts('select count(*) from public.app_connection_notices') = v_rows);
+  perform pg_temp.owner_does(format('update public.companies set crew_apps_enabled = true where id = %L', v_c1));
+  perform pg_temp.press(v_request, v_crew, v_c1, true, null, pg_temp.hash_of('fourteen-again code'));
+  perform pg_temp.must('CG-14 allowing an app again tells everybody again',
+    pg_temp.told(v_theirs) = 'grants-admin@example.com false, grants-admin@example.com false, grants-crew@example.com true, '
+      || 'grants-crew@example.com true, grants-owner@example.com false, grants-owner@example.com false');
+  perform pg_temp.must('CG-14 Cancel tells nobody',
+    (select count(*) from public.app_allow_refuse(
+       pg_temp.opens('sample_fourteen', array['contacts:read'], true, v_crew, 'fourteen-no'), v_crew, v_c1)) = 1
+    and pg_temp.owner_counts('select count(*) from public.app_connection_notices') = v_rows + 3);
+
+  -- The server that answered the press takes what nobody tried yet for that connection.
+  perform pg_temp.must('CG-14 what a press wrote waits two minutes for the task, so the server that answered goes first',
+    pg_temp.owner_counts(
+      $q$select count(*) from public.app_connection_notices
+          where next_try_at > now() + interval '1 minute' and next_try_at <= now() + interval '2 minutes'$q$)
+      = pg_temp.owner_counts('select count(*) from public.app_connection_notices')
+    and (select count(*) from public.app_notices_claim(50)) = 0);
+  perform pg_temp.must('CG-14 the server takes the emails of one connection, each with what it says',
+    (select string_agg(concat_ws(' ', c.email, c.locale, c.workspace, c.registered_app, c.for_person, c.pressed, c.member), ', ' order by c.email)
+       from public.app_notices_claim(50, v_bot) c)
+      = 'grants-admin@example.com fr-CA Sample Heating sample_fourteen_bot f f grants-owner@example.com, '
+        || 'grants-owner@example.com Sample Heating sample_fourteen_bot f t grants-owner@example.com');
+  perform pg_temp.must('CG-14 and not a second time, nor another connection''s',
+    (select count(*) from public.app_notices_claim(50, v_bot)) = 0
+    and pg_temp.owner_counts(format(
+      'select count(*) from public.app_connection_notices where tries > 0 and connection_id <> %L', v_bot)) = 0);
+  perform pg_temp.must('CG-14 what was taken waits ten minutes for its next try',
+    pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_connection_notices
+          where connection_id = %L and tries = 1
+            and next_try_at > now() + interval '9 minutes' and next_try_at <= now() + interval '10 minutes'$q$, v_bot)) = 2);
+
+  -- These went. What nobody took cannot be said to have gone.
+  select array_agg(id) into v_ids from (
+    select pg_temp.owner_says(format('select id from public.app_connection_notices where connection_id = %L and email like %L', v_bot, 'grants-owner%'))::uuid as id
+    union all
+    select pg_temp.owner_says(format('select id from public.app_connection_notices where connection_id = %L and email like %L limit 1', v_theirs, 'grants-owner%'))::uuid) ids;
+  perform pg_temp.must('CG-14 an email that went is taken off, and one that nobody took stays',
+    public.app_notices_told(v_ids) = 1
+    and pg_temp.told(v_bot) = 'grants-admin@example.com false'
+    and public.app_notices_told(v_ids) = 0
+    and public.app_notices_told(null) = 0
+    and public.app_notices_told('{}') = 0);
+
+  -- The task takes what is due, oldest first, a batch at a time.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connection_notices set next_try_at = now() - interval '1 second' where connection_id = %L$q$, v_bot));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connection_notices set next_try_at = now() - interval '1 hour'
+        where id = (select id from public.app_connection_notices where connection_id = %L and email like 'grants-crew%%' limit 1)$q$, v_theirs));
+  perform pg_temp.must('CG-14 the task takes what is due, the longest waiting first',
+    (select string_agg(c.email, ', ') from public.app_notices_claim(1) c) = 'grants-crew@example.com');
+  perform pg_temp.must('CG-14 and the rest in its next batch: a second try waits twenty minutes',
+    (select string_agg(c.email, ', ' order by c.email) from public.app_notices_claim(50) c) = 'grants-admin@example.com'
+    and pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_connection_notices
+          where connection_id = %L and tries = 2
+            and next_try_at > now() + interval '19 minutes' and next_try_at <= now() + interval '20 minutes'$q$, v_bot)) = 1);
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connection_notices set tries = 9, next_try_at = now() where connection_id = %L$q$, v_bot));
+  perform pg_temp.must('CG-14 no try waits longer than four hours',
+    (select count(*) from public.app_notices_claim(50)) = 1
+    and pg_temp.owner_counts(format(
+      $q$select count(*) from public.app_connection_notices
+          where connection_id = %L and tries = 10 and next_try_at > now() + interval '3 hours 59 minutes'
+            and next_try_at <= now() + interval '4 hours'$q$, v_bot)) = 1);
+  perform pg_temp.must_refuse('CG-14 a batch of none', 'select * from public.app_notices_claim(0)');
+  perform pg_temp.must_refuse('CG-14 a batch of more than 200', 'select * from public.app_notices_claim(201)');
+  perform pg_temp.must_refuse('CG-14 a batch of no size', 'select * from public.app_notices_claim(null)');
+
+  -- After three days it is old news.
+  v_rows := pg_temp.owner_counts('select count(*) from public.app_connection_notices');
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connection_notices set created_at = now() - interval '3 days 1 minute' where connection_id = %L$q$, v_bot));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connection_notices set created_at = now() - interval '2 days 23 hours' where connection_id = %L$q$, v_theirs));
+  perform pg_temp.must('CG-14 an email that could not be sent for three days is given up, and one a little younger is not',
+    (select count(*) from public.app_notices_claim(1, gen_random_uuid())) = 0
+    and pg_temp.owner_counts('select count(*) from public.app_connection_notices') = v_rows - 1
+    and pg_temp.told(v_bot) = 'nobody');
+
+  -- An account that is deleted takes its address away from here too.
+  perform pg_temp.owner_does(format(
+    $q$update auth.users set email = 'deleted-' || id || '@account.invalid' where id = %L$q$, v_late));
+  perform pg_temp.must('CG-14 what was still to be sent to somebody whose account is deleted is not sent, and the rest is',
+    pg_temp.told(v_lates) = 'grants-admin@example.com false, grants-owner@example.com false'
+    and pg_temp.owner_counts(format('select count(*) from public.app_connection_notices where user_id = %L', v_late)) = 0
+    and pg_temp.owner_counts(format('select count(*) from public.app_connection_notices where pressed_by = %L', v_late)) = 4);
+  perform pg_temp.must('CG-14 and the others are not told the name of an account that is gone',
+    (select count(*) = 2 and count(c.member) = 0 and bool_and(c.for_person) from public.app_notices_claim(50, v_lates) c));
+  perform pg_temp.owner_does(format($q$update auth.users set email = 'grants-admin-new@example.com' where id = %L$q$, v_admin));
+  perform pg_temp.must('CG-14 an address that only changed keeps what was written to the one before',
+    pg_temp.owner_counts(format('select count(*) from public.app_connection_notices where user_id = %L', v_admin)) > 0);
+  perform pg_temp.owner_does(format(
+    $q$update auth.users set email = 'gone-' || id || '@account.invalid' where id in (%L, %L)$q$, v_admin, v_owner));
+  perform pg_temp.must('CG-14 an address that is none is not written down, whoever it is',
+    pg_temp.told(pg_temp.connects('sample_fourteen_e', array['contacts:read'], true, v_crew, v_c1, 'fourteen-e'))
+      = 'grants-crew@example.com true');
+  perform pg_temp.owner_does(format($q$update auth.users set email = null where id = %L$q$, v_crew));
+  perform pg_temp.must('CG-14 nor is no address, and somebody without one loses what was written',
+    pg_temp.owner_counts(format('select count(*) from public.app_connection_notices where user_id = %L', v_crew)) = 0
+    and pg_temp.told(pg_temp.connects('sample_fourteen_g', array['contacts:read'], true, v_crew, v_c1, 'fourteen-g')) = 'nobody');
+  perform pg_temp.owner_does(format($q$update auth.users set email = '' where id = %L$q$, v_crew));
+  perform pg_temp.must('CG-14 nor is an empty one',
+    pg_temp.told(pg_temp.connects('sample_fourteen_i', array['contacts:read'], true, v_crew, v_c1, 'fourteen-i')) = 'nobody');
+  begin
+    perform pg_temp.owner_does(format(
+      $q$insert into public.app_connection_notices (company_id, connection_id, user_id, email, pressed, pressed_by)
+         values (%L, %L, %L, '', true, %L)$q$, v_c1, v_theirs, v_crew, v_crew));
+    raise exception 'CG-14 a row with an empty address FAILED: it was written';
+  exception when check_violation then null;
+  end;
+
+  -- What is given up goes a bite at a time, and no number of tries breaks the wait.
+  perform pg_temp.owner_does('delete from public.app_connection_notices');
+  perform pg_temp.owner_does(format(
+    $q$insert into public.app_connection_notices (company_id, connection_id, user_id, email, pressed, pressed_by, created_at)
+       select %L, %L, %L, 'grants-old-' || n || '@example.com', false, %L, now() - interval '4 days'
+         from generate_series(1, 501) n$q$, v_c1, v_theirs, v_other, v_other));
+  perform pg_temp.must('CG-14 five hundred old ones go in one run',
+    (select count(*) from public.app_notices_claim(1, gen_random_uuid())) = 0
+    and pg_temp.owner_counts('select count(*) from public.app_connection_notices') = 1);
+  perform pg_temp.owner_does(
+    $q$update public.app_connection_notices set created_at = now(), tries = 2000000000, next_try_at = now()$q$);
+  perform pg_temp.must('CG-14 a great many tries later the wait is still four hours',
+    (select count(*) from public.app_notices_claim(50)) = 1
+    and pg_temp.owner_counts(
+      $q$select count(*) from public.app_connection_notices
+          where tries = 2000000001 and next_try_at > now() + interval '3 hours 59 minutes'
+            and next_try_at <= now() + interval '4 hours'$q$) = 1);
+
+  -- "This wasn't me" waits for a press that is being made, under the key a press is counted by.
+  perform pg_temp.must('CG-14 ending what was let in waits for a press in flight before it looks',
+    pg_temp.owner_counts($q$
+      select count(*) from (select pg_get_functiondef('public.end_ways_in_since(uuid, timestamptz)'::regprocedure) as text) f
+       where position($w$'app_counts:' || p_company_id::text || ':proof_changes:company'$w$ in f.text) between 1
+             and position('update public.app_connections a set disconnected_at' in f.text)$q$) = 1);
+
+  raise notice 'CG-14 PASSED: the press writes down who is told, and a task sends it until it has gone';
+end $$;
+
+-- What the table and its steps are open to.
+reset role;
+do $$
+declare
+  v_step text;
+begin
+  perform pg_temp.must('CG-14 the rows are for the steps alone to read or write',
+    (select relrowsecurity from pg_class where oid = 'public.app_connection_notices'::regclass)
+    and not exists (
+      select 1 from information_schema.role_table_grants g
+       where g.table_schema = 'public' and g.table_name = 'app_connection_notices'
+         and g.grantee in ('service_role', 'authenticated', 'anon', 'PUBLIC')));
+  foreach v_step in array array[
+    'public.app_notices_claim(integer, uuid)',
+    'public.app_notices_told(uuid[])'
+  ] loop
+    perform pg_temp.must('CG-14 only the server asks ' || v_step,
+      has_function_privilege('service_role', v_step, 'execute')
+      and not has_function_privilege('authenticated', v_step, 'execute')
+      and not has_function_privilege('anon', v_step, 'execute')
+      and not has_function_privilege('public', v_step, 'execute'));
+  end loop;
+  foreach v_step in array array[
+    'public.app_tell_of_press(uuid, uuid, uuid)',
+    'public.forget_app_notices_of()'
+  ] loop
+    perform pg_temp.must('CG-14 nobody asks from outside ' || v_step,
+      not has_function_privilege('service_role', v_step, 'execute')
+      and not has_function_privilege('authenticated', v_step, 'execute')
+      and not has_function_privilege('anon', v_step, 'execute')
+      and not has_function_privilege('public', v_step, 'execute'));
+  end loop;
+  perform pg_temp.must('CG-14 each looks nowhere but where it says, as its owner',
+    (select count(*) = 4 and bool_and(p.prosecdef and coalesce('search_path=""' = any (p.proconfig), false))
+       from pg_proc p
+      where p.pronamespace = 'public'::regnamespace
+        and p.proname in ('app_notices_claim', 'app_notices_told', 'app_tell_of_press', 'forget_app_notices_of')));
+  perform pg_temp.must('CG-14 a row stays in its workspace, and a restore leaves these alone',
+    exists (select 1 from pg_trigger t
+             where t.tgrelid = 'public.app_connection_notices'::regclass and t.tgname = 'company_never_changes')
+    and (select how = 'stays' from restore.tables where name = 'app_connection_notices'));
+  raise notice 'CG-14 PASSED: what is written down is for the steps alone';
+end $$;
+
 rollback;

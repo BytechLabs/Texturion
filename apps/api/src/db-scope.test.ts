@@ -144,6 +144,9 @@ const TENANT_TABLES = new Set([
   // D275: how much of a daily or hourly limit was used. Counted by a function;
   // the server holds no grant on the table.
   "app_counts",
+  // D275: who is still to be told about a press on Allow. Written by the press
+  // and handed over by a function; the server holds no grant on the table.
+  "app_connection_notices",
 ]);
 
 /**
