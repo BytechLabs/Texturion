@@ -3,45 +3,38 @@
  *
  * Two things are pinned per machine:
  *
- *   capture   the trigger(s) in supabase/migrations/20261111420000_every_state_
- *             transition_is_recorded.sql that send one PostHog `state_transition`
- *             event when the state changes. Checked by parsing the migration for
- *             that trigger name on that table.
+ *   capture   the trigger(s) that send one PostHog `state_transition` event when
+ *             the state changes. Checked by parsing the migrations for that
+ *             trigger name on that table.
  *   activity  where a person sees the move: a record_activity kind (#714), an
  *             audit_log action (#231) with the file that writes it, or `none`
  *             with the reason a row would be noise.
  *
- * It also checks the generated edge list inside the migration against the
+ * It also checks the generated edge lists inside the migrations against the
  * definitions, so `expected` cannot drift from them.
  *
- * A machine with no row, a trigger that is not in the migration, a kind that
+ * A machine with no row, a trigger that is not in the migrations, a kind that
  * record_activity does not accept, or a file that no longer names its action
  * fails. The suite reports how many machines it checked and fails on zero.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { readDbVocabulary } from "./db-vocabulary";
+import { migrationText } from "./migration-text";
 import { ALL_MACHINES } from "./index";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..", "..");
-const MIGRATIONS = join(ROOT, "supabase", "migrations");
-const CAPTURE_MIGRATION = "supabase/migrations/20261111420000_every_state_transition_is_recorded.sql";
-const SCHEDULE_UNDO_MIGRATION = join(MIGRATIONS, "20261118004800_restore_canceled_scheduled_message.sql");
-const MONEY_OWED_MIGRATION = join(MIGRATIONS, "20261229135000_what_a_customer_owes.sql");
-const PHONE_YES_MIGRATION = join(MIGRATIONS, "20270101010000_a_yes_on_the_phone_is_a_yes.sql");
-const HELD_TEXTS_MIGRATION = join(MIGRATIONS, "20270101083500_nobody_is_texted_without_a_yes.sql");
-const QUOTE_WITHDRAWAL_MIGRATION = join(MIGRATIONS, "20261119195601_withdraw_quotes.sql");
-const ACTIVITY_MIGRATION = join(MIGRATIONS, "20261111230000_one_activity_for_every_record.sql");
-
 type Activity =
   | { recordActivity: string }
-  | { auditLog: string; file: string }
+  /** Written by this file, or by a trigger when no file is named. */
+  | { auditLog: string; file?: string }
   | { none: string };
 
 interface Row {
-  /** `trigger` on `table`; both are looked up in the capture migration. */
+  /** `trigger` on `table`; both are looked up in the migrations. */
   capture: readonly { table: string; trigger: string }[];
   activity: Activity;
 }
@@ -50,7 +43,7 @@ const entered = (id: string, table: string) => ({ table, trigger: `state_entered
 const changed = (id: string, table: string) => ({ table, trigger: `state_transition_${id}` });
 const both = (id: string, table: string) => [changed(id, table), entered(id, table)];
 
-const BY_MIGRATION = (action: string): Activity => ({ auditLog: action, file: CAPTURE_MIGRATION });
+const BY_TRIGGER = (action: string): Activity => ({ auditLog: action });
 
 const NOISE = "high-volume internal pipeline: a row per pass would bury the timeline, PostHog is the record";
 
@@ -63,7 +56,7 @@ const ROSTER: Record<string, Row> = {
   scheduled_message: { capture: both("scheduled_message", "scheduled_messages"), activity: { recordActivity: "scheduled_sent" } },
   calendar_connection: {
     capture: both("calendar_connection", "calendar_connections"),
-    activity: BY_MIGRATION("calendar.connection_status_changed"),
+    activity: BY_TRIGGER("calendar.connection_status_changed"),
   },
   calendar_outbox: {
     capture: both("calendar_outbox", "calendar_outbox"),
@@ -87,7 +80,7 @@ const ROSTER: Record<string, Row> = {
   },
   subscription: {
     capture: both("subscription", "companies"),
-    activity: BY_MIGRATION("billing.subscription_status_changed"),
+    activity: BY_TRIGGER("billing.subscription_status_changed"),
   },
   conversation: { capture: both("conversation", "conversations"), activity: { recordActivity: "edited" } },
   conversation_visibility: { capture: both("conversation_visibility", "conversations"), activity: { recordActivity: "deleted" } },
@@ -95,33 +88,33 @@ const ROSTER: Record<string, Row> = {
     capture: both("message", "messages"),
     activity: { none: "delivery status of every text; the text itself is already text_in or text_out on the record and a delivery row per text is noise" },
   },
-  registration: { capture: both("registration", "messaging_registrations"), activity: BY_MIGRATION("registration.status_changed") },
+  registration: { capture: both("registration", "messaging_registrations"), activity: BY_TRIGGER("registration.status_changed") },
   number_health: {
     capture: both("number_health", "number_health"),
     activity: { none: `${NOISE}; reassessed on a schedule for every number` },
   },
   payment_request: {
     capture: both("payment_request", "payment_requests"),
-    activity: BY_MIGRATION("payments.request_status_changed"),
+    activity: BY_TRIGGER("payments.request_status_changed"),
   },
-  phone_number: { capture: both("phone_number", "phone_numbers"), activity: BY_MIGRATION("number.status_changed") },
+  phone_number: { capture: both("phone_number", "phone_numbers"), activity: BY_TRIGGER("number.status_changed") },
   port: {
     capture: [...both("port", "port_requests"), ...both("port", "phone_numbers")],
-    activity: BY_MIGRATION("port.status_changed"),
+    activity: BY_TRIGGER("port.status_changed"),
   },
   port_messaging: {
     capture: both("port_messaging", "port_requests"),
     activity: { none: "a sub-step the port itself surfaces; its port.status_changed row is the owner-facing record and the messaging step is one PostHog query" },
   },
-  quote: { capture: both("quote", "quotes"), activity: BY_MIGRATION("quote.status_changed") },
-  text_enablement: { capture: both("text_enablement", "text_enablement_orders"), activity: BY_MIGRATION("text_enablement.status_changed") },
-  data_export: { capture: both("data_export", "data_exports"), activity: BY_MIGRATION("data_export.status_changed") },
+  quote: { capture: both("quote", "quotes"), activity: BY_TRIGGER("quote.status_changed") },
+  text_enablement: { capture: both("text_enablement", "text_enablement_orders"), activity: BY_TRIGGER("text_enablement.status_changed") },
+  data_export: { capture: both("data_export", "data_exports"), activity: BY_TRIGGER("data_export.status_changed") },
   consent: { capture: [entered("consent", "contact_consent_events")], activity: { recordActivity: "opted_out" } },
   geocode: {
     capture: [...both("geocode", "contacts"), ...both("geocode", "tasks")],
     activity: { none: `${NOISE}; a lookup per address edit` },
   },
-  billing_dispute: { capture: both("billing_dispute", "billing_disputes"), activity: BY_MIGRATION("billing.dispute_status_changed") },
+  billing_dispute: { capture: both("billing_dispute", "billing_disputes"), activity: BY_TRIGGER("billing.dispute_status_changed") },
   task: {
     capture: [...both("task", "tasks"), changed("task_via_message", "messages")],
     activity: { recordActivity: "completed" },
@@ -136,20 +129,13 @@ const ROSTER: Record<string, Row> = {
   },
 };
 
-const migration = readFileSync(join(ROOT, CAPTURE_MIGRATION), "utf8");
-
-/** `trigger@table` for every `create trigger` in the capture migration. */
+/** `trigger@table` for every `create trigger` in the migrations. */
 const triggers = new Set<string>();
-for (const m of migration.matchAll(/create trigger\s+(\w+)\s+after\s+(?:update of [\w, ]+|insert)\s+on\s+public\.(\w+)/g)) {
+for (const m of migrationText().matchAll(/create trigger\s+(\w+)\s+after\s+(?:update of [\w, ]+|insert)\s+on\s+public\.(\w+)/gi)) {
   triggers.add(`${m[1]}@${m[2]}`);
 }
 
-const activityKinds = (() => {
-  const text = readFileSync(ACTIVITY_MIGRATION, "utf8");
-  const block = /kind\s+text not null check \(kind in \(([\s\S]*?)\)\)/.exec(text);
-  if (!block) throw new Error("could not read the record_activity kinds");
-  return new Set([...block[1].matchAll(/'(\w+)'/g)].map((m) => m[1]));
-})();
+const activityKinds = new Set(readDbVocabulary().checks.get("record_activity.kind")?.values);
 
 describe("every machine's transitions are recorded (#722 phase 4)", () => {
   it("has a row for every machine and no row for a machine that is gone", () => {
@@ -157,13 +143,13 @@ describe("every machine's transitions are recorded (#722 phase 4)", () => {
     expect(Object.keys(ROSTER).toSorted()).toEqual(ids);
   });
 
-  it("names a capture trigger that the migration creates, on every table a machine reads", () => {
+  it("names a capture trigger that the migrations create, on every table a machine reads", () => {
     let checked = 0;
     for (const machine of ALL_MACHINES) {
       const row = ROSTER[machine.id];
       expect(row.capture.length, `${machine.id} names no capture trigger`).toBeGreaterThan(0);
       for (const { table, trigger } of row.capture) {
-        expect(triggers.has(`${trigger}@${table}`), `${machine.id}: ${trigger} on ${table} is not in the migration`).toBe(true);
+        expect(triggers.has(`${trigger}@${table}`), `${machine.id}: ${trigger} on ${table} is not in the migrations`).toBe(true);
       }
       const tables = new Set(row.capture.map((c) => c.table));
       for (const { table } of machine.db.columns) {
@@ -185,12 +171,12 @@ describe("every machine's transitions are recorded (#722 phase 4)", () => {
     }
     for (const { id, activity } of records) {
       if (!("auditLog" in activity)) continue;
-      const path = join(ROOT, activity.file);
-      expect(existsSync(path), `${id}: ${activity.file} does not exist`).toBe(true);
-      const text = readFileSync(path, "utf8");
+      const path = activity.file ? join(ROOT, activity.file) : null;
+      expect(path === null || existsSync(path), `${id}: ${activity.file} does not exist`).toBe(true);
+      const text = path ? readFileSync(path, "utf8") : migrationText();
       expect(
         text.includes(`"${activity.auditLog}"`) || text.includes(`'${activity.auditLog}'`),
-        `${id}: ${activity.file} does not write ${activity.auditLog}`,
+        `${id}: ${activity.file ?? "no trigger"} does not write ${activity.auditLog}`,
       ).toBe(true);
     }
     for (const { id, activity } of records) {
@@ -203,14 +189,13 @@ describe("every machine's transitions are recorded (#722 phase 4)", () => {
   });
 
   it("keeps the generated edge list equal to the definitions", () => {
-    const additions = [SCHEDULE_UNDO_MIGRATION, QUOTE_WITHDRAWAL_MIGRATION, MONEY_OWED_MIGRATION, PHONE_YES_MIGRATION, HELD_TEXTS_MIGRATION].map((file) => readFileSync(file, "utf8"));
-    const inMigration = new Set([migration, ...additions].flatMap((sql) => {
-      const body = /from \(values([\s\S]*?)\) e\(machine, from_state, to_state\)/.exec(sql);
-      expect(body, "the edge list is missing from the migration").not.toBeNull();
-      return [...body![1].matchAll(/\('(\w+)', (null::text|'[\w-]+'), '([\w-]+)'\)/g)].map(
+    const sql = migrationText();
+    const ends = [...sql.matchAll(/\) e\(machine, from_state, to_state\)/g)].map((m) => m.index);
+    expect(ends.length, "the edge lists are missing from the migrations").toBeGreaterThan(0);
+    const inMigration = new Set(ends.flatMap((end) =>
+      [...sql.slice(sql.lastIndexOf("from (values", end), end).matchAll(/\('(\w+)', (null::text|'[\w-]+'), '([\w-]+)'\)/g)].map(
         (m) => `${m[1]}|${m[2] === "null::text" ? "" : m[2].slice(1, -1)}|${m[3]}`,
-      );
-    }));
+      )));
     const fromDefinitions = new Set<string>();
     for (const machine of ALL_MACHINES) {
       for (const to of machine.initial) fromDefinitions.add(`${machine.id}||${to}`);
@@ -225,6 +210,5 @@ describe("every machine's transitions are recorded (#722 phase 4)", () => {
   it("registers its suite with the SQL runner", () => {
     expect(existsSync(join(ROOT, "supabase", "tests", "state_transition_capture.test.sql"))).toBe(true);
     expect(readFileSync(join(ROOT, "scripts", "db-test-all.mjs"), "utf8")).toContain('"state_transition_capture"');
-    expect(readdirSync(MIGRATIONS)).toContain(CAPTURE_MIGRATION.split('/').pop()!);
   });
 });

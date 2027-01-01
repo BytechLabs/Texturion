@@ -14,12 +14,14 @@ import { GREETING_CAPTURE_AUDIT_ACTION } from "../calls/greeting-capture";
 
 const MIGRATIONS = join(import.meta.dirname, "..", "..", "..", "..", "supabase", "migrations");
 
+const CREATES = /create trigger rig_gate_greeting_capture/i;
+
 /** The migration that creates the capture trigger, found by what it does rather than its name. */
 function gateMigration(): string {
   const hits = readdirSync(MIGRATIONS)
     .filter((name) => name.endsWith(".sql"))
     .map((name) => readFileSync(join(MIGRATIONS, name), "utf8"))
-    .filter((source) => source.includes("create trigger rig_gate_greeting_capture"));
+    .filter((source) => source.search(CREATES) >= 0);
   expect(hits, "exactly one migration creates the capture gate").toHaveLength(1);
   return hits[0];
 }
@@ -27,8 +29,8 @@ function gateMigration(): string {
 describe("the rig's greeting-capture gate", () => {
   it("fires on the action the capture route writes", () => {
     const source = gateMigration();
-    const trigger = source.slice(source.indexOf("create trigger rig_gate_greeting_capture"));
-    const when = /when\s*\(\s*new\.action\s*=\s*'([^']+)'\s*\)/.exec(trigger);
+    const trigger = source.slice(source.search(CREATES));
+    const when = /when\s*\(+\s*new\.action\s*=\s*'([^']+)'(?:::text)?\s*\)/i.exec(trigger);
     expect(when, "the trigger is still gated on one audit action").not.toBeNull();
     expect(when![1]).toBe(GREETING_CAPTURE_AUDIT_ACTION);
   });

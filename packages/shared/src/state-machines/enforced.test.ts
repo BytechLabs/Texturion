@@ -1,11 +1,8 @@
 /**
  * #722 phase 2: a machine the database enforces with a transition trigger
  * allows exactly the moves its shared definition allows. The trigger is read
- * from the migration that defines it, so changing one without the other fails.
+ * from the newest migration that defines it, so changing one without the other fails.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { billingDisputeMachine } from "./billing-dispute";
@@ -21,6 +18,7 @@ import { dataExportMachine } from "./data-export";
 import { geocodeMachine } from "./geocode";
 import { inviteMachine } from "./invite";
 import { messageMachine } from "./message";
+import { newestFunction } from "./migration-text";
 import { numberHealthMachine } from "./number-health";
 import { paymentRequestMachine } from "./payment-request";
 import { phoneNumberMachine } from "./phone-number";
@@ -36,15 +34,10 @@ import { webhookDeliveryMachine } from "./webhook-delivery";
 import { workspaceMachine } from "./workspace";
 import { ALL_MACHINES } from "./index";
 
-const MIGRATIONS = join(import.meta.dirname, "..", "..", "..", "..", "supabase", "migrations");
-
 /** The `old.<column> = 'x' and new.<column> in (...)` pairs in a guard function. */
-function triggerEdges(file: string, fn: string): Map<string, string[]> {
-  const sql = readFileSync(join(MIGRATIONS, file), "utf8");
-  const start = sql.indexOf(`function public.${fn}()`);
-  const body = sql.slice(start, sql.indexOf("$$;", start));
+function triggerEdges(fn: string): Map<string, string[]> {
   const edges = new Map<string, string[]>();
-  for (const match of body.matchAll(/old\.\w+ = '([\w-]+)' and new\.\w+ in \(([^)]*)\)/g)) {
+  for (const match of newestFunction(fn).matchAll(/old\.\w+ = '([\w-]+)' and new\.\w+ in \(([^)]*)\)/g)) {
     edges.set(
       match[1],
       [...match[2].matchAll(/'([\w-]+)'/g)].map((m) => m[1]).toSorted(),
@@ -53,33 +46,9 @@ function triggerEdges(file: string, fn: string): Map<string, string[]> {
   return edges;
 }
 
-/** #722 phase 2, the last of the status machines. */
-const REMAINING_GUARDS = new Set([
-  "number_health_transition_guard",
-  "contacts_geocode_transition_guard",
-  "tasks_geocode_transition_guard",
-  "call_member_legs_transition_guard",
-  "billing_disputes_status_forward_only",
-  "port_requests_status_forward_only",
-  "port_requests_messaging_forward_only",
-  "phone_numbers_porting_status_forward_only",
-  "companies_subscription_status_forward_only",
-]);
-
-const CALENDAR_GUARDS = new Set([
-  "calendar_connections_transition_guard",
-  "task_calendar_links_transition_guard",
-  "calendar_outbox_transition_guard",
-  "calendar_reminder_replans_transition_guard",
-  "webhook_subscriptions_transition_guard",
-]);
-
 describe("#722 enforced machines", () => {
   it("scheduled_message: the trigger allows exactly the defined moves", () => {
-    const edges = triggerEdges(
-      "20261118004800_restore_canceled_scheduled_message.sql",
-      "scheduled_messages_transition_guard",
-    );
+    const edges = triggerEdges("scheduled_messages_transition_guard");
     expect(edges.size, "the trigger was not found or has no edges").toBeGreaterThan(0);
     for (const state of scheduledMessageMachine.states) {
       // A state staying itself is not a status change, so the trigger never sees it.
@@ -91,10 +60,7 @@ describe("#722 enforced machines", () => {
   });
 
   it("message: the trigger allows exactly the defined moves", () => {
-    const edges = triggerEdges(
-      "20261111310000_messages_never_go_backwards.sql",
-      "messages_status_forward_only",
-    );
+    const edges = triggerEdges("messages_status_forward_only");
     expect(edges.size, "the trigger was not found or has no edges").toBeGreaterThan(0);
     for (const state of messageMachine.states) {
       const defined = messageMachine.transitions[state].filter((to) => to !== state).toSorted();
@@ -126,23 +92,7 @@ describe("#722 enforced machines", () => {
     ["port_messaging", portMessagingMachine, "port_requests_messaging_forward_only"],
     ["subscription", subscriptionMachine, "companies_subscription_status_forward_only"],
   ] as const)("%s: the trigger allows exactly the defined moves", (_name, machine, fn) => {
-    let migration = "20261111320000_payments_quotes_exports_and_webhooks_keep_their_lifecycles.sql";
-    if (fn === "payment_requests_transition_guard") {
-      migration = "20261229135000_what_a_customer_owes.sql";
-    } else if (fn === "quotes_transition_guard") {
-      migration = "20270101010000_a_yes_on_the_phone_is_a_yes.sql";
-    } else if (fn === "calls_transition_guard") {
-      migration = "20261111410000_a_call_never_goes_backwards.sql";
-    } else if (REMAINING_GUARDS.has(fn)) {
-      migration = "20261111400000_the_remaining_machines_keep_their_lifecycles.sql";
-    } else if (fn === "phone_numbers_transition_guard") {
-      migration = "20261111330000_a_number_keeps_its_lifecycle.sql";
-    } else if (fn.endsWith("_status_forward_only")) {
-      migration = "20261111340000_registrations_and_text_enablement_keep_their_lifecycles.sql";
-    } else if (CALENDAR_GUARDS.has(fn)) {
-      migration = "20261111350000_the_calendar_keeps_its_lifecycles.sql";
-    }
-    const edges = triggerEdges(migration, fn);
+    const edges = triggerEdges(fn);
     expect(edges.size, "the trigger was not found or has no edges").toBeGreaterThan(0);
     for (const state of machine.states as readonly string[]) {
       const defined = (machine.transitions as Record<string, readonly string[]>)[state]
@@ -158,24 +108,17 @@ describe("#722 enforced machines", () => {
     ["workspace", workspaceMachine, "workspace_state"],
     ["conversation_visibility", conversationVisibilityMachine, "conversation_visibility"],
   ] as const)("%s: its one SQL definition returns exactly the machine's states", (_name, machine, fn) => {
-    const sql = readFileSync(join(MIGRATIONS, "20261111360000_derived_states_have_one_definition.sql"), "utf8");
-    const start = sql.indexOf(`function public.${fn}(`);
-    expect(start, `${fn} not found`).toBeGreaterThan(-1);
-    const body = sql.slice(start, sql.indexOf("$$;", sql.indexOf("$$", start) + 2));
+    const body = newestFunction(fn);
+    expect(body, `${fn} not found`).not.toBe("");
     const returned = [...body.matchAll(/(?:then|else) '([\w-]+)'/g)].map((m) => m[1]).toSorted();
     expect(returned).toEqual([...(machine.states as readonly string[])].toSorted());
   });
 });
 
-const DERIVED_GUARDS = "20261111440000_invites_workspaces_and_consent_keep_their_lifecycles.sql";
-
 /** The `(v_from = 'x' and v_to in (...))` pairs in a derived machine's guard. */
 function derivedGuardEdges(fn: string): Map<string, string[]> {
-  const sql = readFileSync(join(MIGRATIONS, DERIVED_GUARDS), "utf8");
-  const start = sql.indexOf(`function public.${fn}()`);
-  const body = sql.slice(start, sql.indexOf("$$;", start));
   const edges = new Map<string, string[]>();
-  for (const match of body.matchAll(/v_from = '([\w-]+)' and v_to in \(([^)]*)\)/g)) {
+  for (const match of newestFunction(fn).matchAll(/v_from = '([\w-]+)' and v_to in \(([^)]*)\)/g)) {
     edges.set(match[1], [...match[2].matchAll(/'([\w-]+)'/g)].map((m) => m[1]).toSorted());
   }
   return edges;
@@ -238,15 +181,11 @@ describe("#722 every machine is held by the database", () => {
     expect(ids.length, "no machines were found").toBeGreaterThan(0);
     expect(Object.keys(DATABASE_GUARDS).toSorted()).toEqual(ids);
 
-    const migrations = readdirSync(MIGRATIONS)
-      .filter((name) => name.endsWith(".sql"))
-      .map((name) => readFileSync(join(MIGRATIONS, name), "utf8"))
-      .join("\n");
     const problems: string[] = [];
     for (const machine of ALL_MACHINES) {
       const held = DATABASE_GUARDS[machine.id];
       if ("guard" in held) {
-        if (!migrations.includes(`function public.${held.guard}()`)) {
+        if (!newestFunction(held.guard)) {
           problems.push(`${machine.id}: no migration defines ${held.guard}()`);
         }
         continue;
