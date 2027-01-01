@@ -1436,8 +1436,11 @@ describe("PATCH /v1/members/:id (O/A; owner immutable)", () => {
     const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/company_members", (call) =>
       call.url.searchParams.get("id") === `eq.${TARGET_MEMBER_ID}`
-        ? [{ id: TARGET_MEMBER_ID, role, user_id: "88888888-8888-4888-8888-888888888888" }] : undefined);
+        ? [{ id: TARGET_MEMBER_ID, role, user_id: "88888888-8888-4888-8888-888888888888" }] : [{ user_id: taker }]);
     sb.on("PATCH", "/rest/v1/company_members", ({ body }) => [{ id: TARGET_MEMBER_ID, ...(body as object) }]);
+    sb.on("GET", "/rest/v1/member_telephony_credentials", () => []);
+    sb.on("GET", "/rest/v1/profiles", () => []);
+    sb.on("GET", "/rest/v1/notification_prefs", () => [{ user_id: taker, push_enabled: false }]);
     sb.on("POST", "/rest/v1/rpc/change_role_and_hand_over", ({ body }) => {
       if (outcome === "done") role = (body as { p_role: string }).p_role;
       return { outcome, conversations: 2, tasks: 1, bookings: 1 };

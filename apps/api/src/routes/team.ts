@@ -323,14 +323,18 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
     moved = work;
   }
 
-  const member = db.from("company_members");
   const updated = unwrap<Record<string, unknown>[]>(
-    await (moved ? member.select(MEMBER_COLUMNS) : member.update({ role: body.role }).select(MEMBER_COLUMNS))
-      .eq("company_id", companyId)
-      .eq("id", id)
-      // Still the role read above: a handover finishing in between makes this
-      // member the owner, and the owner's role is not changed here.
-      .eq("role", moved ? body.role : target.role),
+    moved
+      ? await db.from("company_members").select(MEMBER_COLUMNS)
+          .eq("company_id", companyId)
+          .eq("id", id)
+      : await db.from("company_members").update({ role: body.role })
+          .eq("company_id", companyId)
+          .eq("id", id)
+          // Still the role read above: a handover finishing in between makes this
+          // member the owner, and the owner's role is not changed here.
+          .eq("role", target.role)
+          .select(MEMBER_COLUMNS),
     "member role update",
   );
   if (updated.length === 0) return justChanged();
