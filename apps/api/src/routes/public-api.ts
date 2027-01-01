@@ -65,6 +65,7 @@ import { z } from "zod";
 
 import { requireScope } from "../auth/api-key";
 import { requireCapability } from "../auth/company";
+import { notWhileStopped } from "../auth/not-me";
 import {
   noSuchConversation,
   requireConversationAccess,
@@ -1002,6 +1003,7 @@ publicApiRoutes.post(
   `${PUBLIC_API_BASE}/webhooks`,
   requireScope("webhooks:manage"),
   requireCapability("settings.manage"),
+  notWhileStopped,
   async (c) => {
     const body = await parseJsonBody(c, subscribeSchema);
 

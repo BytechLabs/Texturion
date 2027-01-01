@@ -145,6 +145,7 @@ Web and Android request map tiles from the OpenStreetMap Foundation. The map use
 | `company_members` | membership, role | Same |
 | `invites` | **email** of somebody not yet a user, or the **name** the inviter gave a link, whose email is added when somebody joins with it | Life of the workspace |
 | `user_sessions` | **IP-derived city/region/country**, user agent, app version | Pruned 90 days after the session ends (#236) |
+| `former_sign_in_emails` | the **email** somebody signed in with before they changed it (D331) | A week, swept daily by `job:prune-not-me-links`. Deleted at once with the account |
 | `push_subscriptions`, `device_push_tokens` | endpoint, **user agent**, token, **device language** (#228) | Removed with the session; dead rows pruned on send |
 | `calendar_feed_tokens` | a **hash** of the subscription credential — never the token — plus who it belongs to and when it was last polled (#245) | Lives until the member rotates or revokes it, which is the point: a calendar subscription that expired on a schedule would silently stop updating somebody's week. Rotation revokes the old row rather than editing it, so the audit of what was live when survives. Goes with the workspace in the teardown |
 | `calendar_connections` | which member connected which provider account/calendar, provider cursor/liveness, the refresh credential as AES-GCM **ciphertext + IV + key version** — never plaintext — bounded content-free timestamps/count/window for true conflicts in the preceding 7 days, and content-free one-time owner-disclosure lease/retry metadata (#245/D137) | One live connection per member/workspace. In-place reauthorization retains the row; final revocation wipes encrypted credential fields immediately; for Google a copy waits in `calendar_grant_revocations` until the access is given back. A cleanup-failure tombstone remains long enough to deliver its owner disclosure; all tombstone/sync/rate evidence goes with workspace teardown |
@@ -256,7 +257,7 @@ read.
 ## 6. No personal data
 
 `alert_email_days`, `app_release_policy`, `app_switches`, `company_modules`, `conversation_reads`,
-`conversation_tags`, `delete_counts`, `sign_in_proofs`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
+`conversation_tags`, `delete_counts`, `sign_in_proofs`, `not_me_links`, `workspace_leaders`, `account_deletions`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
 `high_priority_push_budget`, `high_priority_push_days`,
 `inbound_notification_days`, `live_updates_taken`, `message_mentions`,
 `outbound_call_authorizations`, `outbound_dial_leases`, `ownership_confirmations`,
@@ -276,7 +277,9 @@ minutes either way — so there is nothing to retain and nothing an export would
 usefully contain. `sign_in_proofs` (D308) holds one for each sign-in, with when the right
 code was given; a row goes a day after its code ran out, at that person's next
 code. `delete_counts` holds how many things one person deleted in the last hour and the
-last day, as numbers.
+last day, as numbers. `not_me_links` (D331) holds the hash of a link in an email about a big
+change for 30 days, `workspace_leaders` since when somebody runs a workspace, and `account_deletions` who
+asked for their account to be deleted, until it is.
 
 `template_uses` (#475) is here for the same conditional reason, and the
 condition is the shape of the table: it holds a template id, a boolean, and a
@@ -310,7 +313,7 @@ workspace's egress allowance before issuing a short-lived link.
 | Contact fields include the source and time of consent. Compliance evidence is retained separately. | `contact_consent_events` |
 | Task relationship and external calendar synchronization state | `task_tags`, `record_references`, `task_links`, `task_calendar_links`, `calendar_outbox`, `calendar_reminder_replans`, `calendar_attention_notices`, `calendar_visit_events`, `calendar_visit_syncs` |
 | Carrier provisioning records can contain identity proofs. | `number_port_outs`, `text_enablement_orders`, `messaging_registrations`, `port_requests` |
-| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `calendar_grant_revocations`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `second_factor_notices`, `public_links`, `webhook_endpoints`, `company_apps`, `app_connections`, `app_connection_numbers`, `app_limit_rows`, `app_allow_requests`, `app_tokens`, `app_counts`, `webhook_subscriptions`, `api_keys` |
+| Sessions, credentials, tokens, recovery and security controls | `user_sessions`, `push_subscriptions`, `device_push_tokens`, `calendar_feed_tokens`, `calendar_connections`, `calendar_grant_revocations`, `oauth_states`, `member_telephony_credentials`, `mfa_recovery_codes`, `mfa_recovery_attempts`, `second_factor_notices`, `former_sign_in_emails`, `public_links`, `webhook_endpoints`, `company_apps`, `app_connections`, `app_connection_numbers`, `app_limit_rows`, `app_allow_requests`, `app_tokens`, `app_counts`, `webhook_subscriptions`, `api_keys` |
 | Private feedback sent to Loonext | `cancellation_reasons` |
 | Prospect records, member email routing and delivery diagnostics | `contact_messages`, `widget_verifications`, `marketing_contacts`, `marketing_claim_days`, `email_events`, `email_suppressions`, `email_ledger`, `email_sends`, `waiting_emails` |
 | Short-lived access, carrier and outgoing delivery logs | `public_link_access`, `webhook_events`, `webhook_deliveries`, `webhook_disable_emails`, `state_transition_outbox` |

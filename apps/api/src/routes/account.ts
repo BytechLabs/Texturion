@@ -25,16 +25,19 @@ import { Hono } from "hono";
 import { recordAudit } from "../audit/log";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
-import { releaseTelnyxCredentials } from "../auth/revoke-sessions";
+import { releaseTelnyxCredentials, revokeSessions } from "../auth/revoke-sessions";
 import { requireRecentProof } from "../auth/confirm-action";
 import { getEnv } from "../env";
-import { errorResponse } from "../http/errors";
+import type { Env } from "../env";
+import { finishAnyway } from "../http/after-response";
+import { ApiError, errorResponse } from "../http/errors";
 import {
   accountDeletedEmail,
+  accountDeletionPlannedEmail,
   lookupUserEmail,
   sendDeletionEmail,
 } from "../workspace/deletion-emails";
-import { captureException, workerEnv } from "../observability/capture";
+import { captureException, reportHandledFailure, workerEnv } from "../observability/capture";
 
 export const accountRoutes = new Hono<AppEnv>();
 
@@ -70,7 +73,7 @@ accountRoutes.get("/account/deletion-preview", async (c) => {
   });
 });
 
-accountRoutes.delete("/account", async (c) => {
+accountRoutes.delete("/account", finishAnyway(async (c) => {
   // #496: the one company-exempt route that is both irreversible and NOT an
   // exit from an MFA state, so it asks for proof itself.
   const refused = await requireRecentProof(c);
@@ -101,6 +104,60 @@ accountRoutes.delete("/account", async (c) => {
     );
   }
 
+  const waits = await staysUntil(db, userId);
+  return c.json(await (waits ? deleteLater(env, db, userId, waits) : deleteNow(env, db, userId)));
+}));
+
+/** When an account may go, or null when that is now (D331). */
+async function staysUntil(db: Db, userId: string): Promise<string | null> {
+  const { data, error } = await db.rpc("api_account_stays_until", { p_user_id: userId });
+  if (error) throw new Error(`account deletion date lookup failed: ${error.message}`);
+  return (data as { until: string }[])[0]?.until ?? null;
+}
+
+/** They are signed out now. The hourly job deletes the account, unless they sign in before. */
+async function deleteLater(env: Env, db: Db, userId: string, dueAt: string) {
+  // First, so that no sign-in from before counts as coming back.
+  const ended = await revokeSessions(db, env, {
+    userId, sessionIds: null, except: null, actor: userId, reason: "sign_out_all",
+  });
+  const { data, error } = await db.rpc("api_delete_account_later", { p_user_id: userId, p_due_at: dueAt });
+  if (error) throw new Error(`account deletion not planned: ${error.message}`);
+  const planned = accountDeletionPlannedEmail({ dueAt, signInUrl: `${env.APP_ORIGIN}/login` });
+  let isEmailed = false;
+  for (const email of data as string[]) {
+    const { sent } = await sendDeletionEmail(env, email, planned, `account deletion ${userId}`);
+    isEmailed ||= sent;
+  }
+  const memberships = await listMemberships(db, userId);
+  return {
+    deleted: true,
+    deletes_at: dueAt,
+    workspaces_left: memberships.length,
+    personal_rows_removed: 0,
+    voice_credentials_revoked: ended.voice,
+    receipt_emailed: isEmailed,
+  };
+}
+
+/** The hourly job for the accounts that had to stay a while. */
+export async function deleteDueAccounts(env: Env): Promise<void> {
+  const db = getDb(env);
+  const { data, error } = await db.rpc("api_account_deletions_due");
+  if (error) throw new Error(`due account deletions lookup failed: ${error.message}`);
+  for (const userId of data as string[]) {
+    try {
+      await deleteNow(env, db, userId);
+      const { error: left } = await db.from("account_deletions").delete().eq("user_id", userId);
+      if (left) throw new Error(left.message);
+    } catch (error_) {
+      // The next hour asks again.
+      void reportHandledFailure(env, "planned-account-deletion", error_);
+    }
+  }
+}
+
+async function deleteNow(env: Env, db: Db, userId: string) {
   // Every workspace they belong to gets the #276 offboarding: open work
   // released to the crew, softphone revoked, the removal on the audit log.
   // Releasing rather than reassigning is the honest default — the person is
@@ -141,8 +198,7 @@ accountRoutes.delete("/account", async (c) => {
   };
   if (result.outcome === "owner") {
     // Raced: they became an owner between the preview and here.
-    return errorResponse(
-      c,
+    throw new ApiError(
       "conflict",
       "You own a workspace. Hand it to someone else, or close it, and then you can delete your account.",
     );
@@ -177,14 +233,14 @@ accountRoutes.delete("/account", async (c) => {
 
   await severAuthIdentity(db, userId);
 
-  return c.json({
+  return {
     deleted: true,
     workspaces_left: memberships.length,
     personal_rows_removed: (result.personal_rows ?? 0),
     voice_credentials_revoked: voiceRevoked,
     receipt_emailed: receipt.sent,
-  });
-});
+  };
+}
 
 async function listMemberships(
   db: Db,

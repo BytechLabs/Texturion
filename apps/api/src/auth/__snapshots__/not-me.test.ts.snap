@@ -1,0 +1,92 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tells everybody who ran it a week ago: 'many_deleted' 1`] = `
+{
+  "en": [
+    "A lot was deleted in Harbour Plumbing",
+    "You deleted a lot in Harbour Plumbing in a short time. What is still in the Trash can be put back for 30 days. If something is missing there, reply to this email.",
+  ],
+  "fr": [
+    "Beaucoup d’éléments ont été supprimés dans Harbour Plumbing",
+    "Dana Reyes a supprimé beaucoup d’éléments dans Harbour Plumbing en peu de temps. Ce qui est encore dans la corbeille peut être récupéré pendant 30 jours. S’il y manque quelque chose, répondez à ce courriel.",
+  ],
+}
+`;
+
+exports[`tells everybody who ran it a week ago: 'number_released' 1`] = `
+{
+  "en": [
+    "(416) 555-0142 was released",
+    "You released (416) 555-0142, a number of Harbour Plumbing. It gets no texts or calls any more. If that's a mistake, reply to this email today. The phone company may still have it.",
+  ],
+  "fr": [
+    "Le (416) 555-0142 a été libéré",
+    "Dana Reyes a libéré le (416) 555-0142, un numéro de Harbour Plumbing. Il ne reçoit plus de textos ni d’appels. Si c’est une erreur, répondez à ce courriel dès aujourd’hui. La compagnie de téléphone l’a peut-être encore.",
+  ],
+}
+`;
+
+exports[`tells everybody who ran it a week ago: 'number_released' 2`] = `
+{
+  "en": [
+    "Texting was taken off (416) 555-0143",
+    "You took texting off (416) 555-0143, a landline of Harbour Plumbing. Its calls work as before.",
+  ],
+  "fr": [
+    "Les textos ont été retirés du (416) 555-0143",
+    "Dana Reyes a retiré les textos du (416) 555-0143, une ligne fixe de Harbour Plumbing. Ses appels fonctionnent comme avant.",
+  ],
+}
+`;
+
+exports[`tells everybody who ran it a week ago: 'ownership_claimed' 1`] = `
+{
+  "en": [
+    "Somebody is asking to take over Harbour Plumbing",
+    "You asked to take over Harbour Plumbing as its backup owner. Nothing changes for 7 days, and until then the owner can say no.",
+  ],
+  "fr": [
+    "Quelqu’un demande à reprendre Harbour Plumbing",
+    "Dana Reyes a demandé à reprendre Harbour Plumbing à titre de propriétaire de relève. Rien ne change avant 7 jours, et le propriétaire peut refuser d’ici là.",
+  ],
+}
+`;
+
+exports[`tells everybody who ran it a week ago: 'ownership_offered' 1`] = `
+{
+  "en": [
+    "Harbour Plumbing was offered to a new owner",
+    "You offered Harbour Plumbing to somebody else on the team. If they accept, they are the owner, and decide about billing, numbers and the team.",
+  ],
+  "fr": [
+    "Harbour Plumbing a été proposé à un nouveau propriétaire",
+    "Dana Reyes a proposé Harbour Plumbing à une autre personne de l’équipe. Si elle accepte, elle en devient propriétaire et décide de la facturation, des numéros et de l’équipe.",
+  ],
+}
+`;
+
+exports[`tells everybody who ran it a week ago: 'ownership_taken' 1`] = `
+{
+  "en": [
+    "Harbour Plumbing has a new owner",
+    "You are the owner of Harbour Plumbing now. The owner decides about billing, numbers and the team. The one before stays as an admin.",
+  ],
+  "fr": [
+    "Harbour Plumbing a un nouveau propriétaire",
+    "Dana Reyes est maintenant propriétaire de Harbour Plumbing. La facturation, les numéros et l’équipe dépendent du nouveau propriétaire. L’ancien reste administrateur.",
+  ],
+}
+`;
+
+exports[`tells everybody who ran it a week ago: 'workspace_closed' 1`] = `
+{
+  "en": [
+    "Harbour Plumbing was closed",
+    "You closed Harbour Plumbing. Everything in it is erased on January 27, 2027. Until then the owner can sign in and reopen it.",
+  ],
+  "fr": [
+    "Harbour Plumbing a été fermé",
+    "Dana Reyes a fermé Harbour Plumbing. Tout son contenu sera effacé le 27 janvier 2027. D’ici là, le propriétaire peut se connecter et le rouvrir.",
+  ],
+}
+`;
