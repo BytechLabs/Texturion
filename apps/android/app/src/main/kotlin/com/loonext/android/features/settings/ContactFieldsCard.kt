@@ -15,10 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.loonext.android.AppGraph
 import com.loonext.android.core.contacts.ContactFields
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -33,9 +33,9 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 /** The longest name the API accepts. */
 private const val FIELD_LABEL_MAX = 80
@@ -119,12 +119,14 @@ fun ContactFieldsCard(scope: SettingsScope) {
     when (val open = panel) {
         null -> Unit
         FieldPanel.New -> FieldSheet(
+            scope.graph,
             field = null,
             others = saved,
             onSave = { save(saved + it) },
             onDismiss = { panel = null },
         )
         is FieldPanel.Edit -> FieldSheet(
+            scope.graph,
             field = open.field,
             others = saved - open.field,
             onSave = { edited -> save(saved.map { if (it.key == edited.key) edited else it }) },
@@ -132,6 +134,7 @@ fun ContactFieldsCard(scope: SettingsScope) {
             onDismiss = { panel = null },
         )
         is FieldPanel.Remove -> RemoveFieldDialog(
+            scope.graph,
             open.field,
             onRemove = { save(saved - open.field) },
             onDismiss = { panel = null },
@@ -142,6 +145,7 @@ fun ContactFieldsCard(scope: SettingsScope) {
 /** One field: what it is called, and its choices. The kind is asked only for a new one. */
 @Composable
 private fun FieldSheet(
+    graph: AppGraph,
     field: ContactFieldDef?,
     others: List<ContactFieldDef>,
     onSave: suspend (ContactFieldDef) -> Unit,
@@ -149,7 +153,7 @@ private fun FieldSheet(
     onRemove: (() -> Unit)? = null,
 ) {
     val locale = LocalAppLocale.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     var label by remember { mutableStateOf(field?.label.orEmpty()) }
     var kind by remember { mutableStateOf(field?.kind ?: ContactFields.KINDS.first()) }
     var choices by remember { mutableStateOf(field?.options.orEmpty().joinToString("\n")) }
@@ -179,13 +183,13 @@ private fun FieldSheet(
         )
         isSaving = true
         error = null
-        coroutines.launch {
+        saves.launch {
             try {
                 onSave(edited)
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 isSaving = false
             }
@@ -247,9 +251,9 @@ private fun FieldSheet(
 }
 
 @Composable
-private fun RemoveFieldDialog(field: ContactFieldDef, onRemove: suspend () -> Unit, onDismiss: () -> Unit) {
+private fun RemoveFieldDialog(graph: AppGraph, field: ContactFieldDef, onRemove: suspend () -> Unit, onDismiss: () -> Unit) {
     val locale = LocalAppLocale.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     var isPending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     ConfirmDialog(
@@ -263,13 +267,13 @@ private fun RemoveFieldDialog(field: ContactFieldDef, onRemove: suspend () -> Un
         onConfirm = {
             isPending = true
             error = null
-            coroutines.launch {
+            saves.launch {
                 try {
                     onRemove()
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {
-                    error = cause.userMessage(locale)
+                    saves.say(cause.userMessage(locale)) { error = it }
                 } finally {
                     isPending = false
                 }

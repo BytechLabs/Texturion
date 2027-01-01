@@ -161,6 +161,15 @@ describe("GET /v1/calls", () => {
     ]);
   });
 
+  it("offers no call back to somebody who may only look, whatever the row's age (D335)", async () => {
+    const sb = callsStub([callRow({ state: "ended_missed" }), callRow({ state: null })], { role: "read_only" });
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/calls", { companyId: COMPANY_ID });
+    const body = await res.json<{ data: { allowed_actions?: string[] }[] }>();
+    expect(body.data.map((call) => call.allowed_actions)).toEqual([[], []]);
+  });
+
   it("passes the #106 deny list into the SQL for a restricted member", async () => {
     const sb = callsStub([], {
       accessRules: [

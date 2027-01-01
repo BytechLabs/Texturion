@@ -15,6 +15,24 @@ final class RealtimeClientTests: XCTestCase {
         var count: Int { seqs.count }
     }
 
+    func testAChangeIsAboutOneCustomerOrAboutSeveral() {
+        func changed(_ id: JSONValue) -> RealtimeEvent {
+            RealtimeEvent(event: "contact.changed", payload: .object(["contact_id": id]))
+        }
+        XCTAssertTrue(changed(.string("k1")).changesContact("k1"))
+        XCTAssertFalse(changed(.string("k1")).changesContact("k2"))
+        XCTAssertTrue(changed(.null).changesContact("k2"))
+        XCTAssertFalse(changed(.null).changesContact(nil))
+        XCTAssertFalse(event(1).changesContact("k1"))
+    }
+
+    func testAReadIsOnlyForItsOwnPerson() {
+        let mine = RealtimeEvent(event: "read.conversation", payload: .object(["user_id": .string("u1")]))
+        XCTAssertTrue(mine.isReadBy("u1"))
+        XCTAssertFalse(mine.isReadBy("u2"))
+        XCTAssertFalse(event(1).isReadBy("u1"))
+    }
+
     private func event(_ seq: Int) -> RealtimeEvent {
         RealtimeEvent(
             event: "message.created",

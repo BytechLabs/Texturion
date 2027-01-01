@@ -95,6 +95,13 @@ const SELF_SCOPED_WRITES = new Set([
   "DELETE /conversations/:id/mute",
   "PUT /conversations/:id/follow",
   "DELETE /conversations/:id/follow",
+  // D335: your own read marker and your own "remind me later" on a thread. Both handlers
+  // key the row to c.get("userId"), nobody else's inbox changes, and the number's own
+  // access is checked first.
+  "POST /conversations/:id/read",
+  "DELETE /conversations/:id/read",
+  "POST /conversations/:id/snooze",
+  "DELETE /conversations/:id/snooze",
   // #689 D: your own follow on a task. A row keyed to the caller's id that only
   // the task notifier reads; it changes nobody else's notifications.
   "POST /tasks/:id/subscription",

@@ -175,8 +175,9 @@ function AutosaveField({
   const autosave = useDebouncedAutosave({
     value: value ?? "",
     normalize: (draft) => draft.trim(),
-    save: (next) => {
+    save: (next, was) => {
       const patch: ContactPatch = { [field]: next === "" ? null : next };
+      if (field === "notes") patch.notes_was = was;
       return update.mutateAsync(patch);
     },
   });

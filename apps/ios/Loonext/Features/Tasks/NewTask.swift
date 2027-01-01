@@ -211,7 +211,7 @@ struct NewTaskSheet: View {
             setPeople: { draft.pick(people: $0) },
             setCustomer: source.isFromSource ? nil : setCustomer,
             setAddress: { draft.address = $0 },
-            setNotes: { draft.notes = $0 },
+            setNotes: { notes, _ in draft.notes = notes },
             setPriority: { draft.pick(priority: $0) },
             setRepeat: { draft.pick(repeats: $0, from: $1 ?? task.due) },
             addTag: { draft.add(tag: $0) },

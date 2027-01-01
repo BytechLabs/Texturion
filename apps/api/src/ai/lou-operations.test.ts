@@ -306,12 +306,18 @@ describe("what a person must see first follows from what the route may do", () =
     for (const operation of LOU_OPERATIONS) {
       expect(allowed.has(operation.capability), operation.op).toBe(true);
     }
-    // Only a person's own time off is open to somebody who can read and nothing more.
+    // Only what is a person's own is open to somebody who can read and nothing more:
+    // putting a conversation aside for themselves, and their time off (D335).
     expect(
       LOU_OPERATIONS.filter((operation) => operation.capability === "conversations.read").map(
         (operation) => operation.op,
       ),
-    ).toEqual(["POST /v1/planner/time-off", "DELETE /v1/planner/time-off/:id"]);
+    ).toEqual([
+      "POST /v1/conversations/:id/snooze",
+      "DELETE /v1/conversations/:id/snooze",
+      "POST /v1/planner/time-off",
+      "DELETE /v1/planner/time-off/:id",
+    ]);
   });
 
   it("offers each role only what that role may do", () => {

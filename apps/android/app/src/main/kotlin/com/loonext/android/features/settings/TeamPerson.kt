@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -22,8 +21,8 @@ import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
-import kotlinx.coroutines.launch
 
 /** The one window that is open over the team. */
 private sealed interface PersonWindow {
@@ -42,7 +41,7 @@ internal fun MemberRow(scope: SettingsScope, member: Member, teammates: List<Mem
     val name = member.display_name.ifBlank { t("settingsMore.teammate") }
     var window by remember { mutableStateOf<PersonWindow?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
@@ -60,7 +59,7 @@ internal fun MemberRow(scope: SettingsScope, member: Member, teammates: List<Mem
 
     fun changeRole(role: String, acknowledged: Boolean = false) {
         busy = true
-        coroutines.launch {
+        saves.launch {
             try {
                 scope.repo.setMemberRole(scope.companyId, member.id, role, confirmLosingAccess = acknowledged)
                 haptics.confirm()

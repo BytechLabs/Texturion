@@ -507,7 +507,7 @@ function PriorConversations({
   currentConversationId: string;
 }) {
   const t = useT();
-  const conversations = useConversations({ q: phoneE164 });
+  const conversations = useConversations({ q: phoneE164, snoozed: "all" });
   const rows = flattenPages(conversations.data).filter(
     (row) => row.id !== currentConversationId,
   );

@@ -136,6 +136,14 @@ struct TaskQueueRow<Row: QueuedTask>: View {
     }
 }
 
+/// The tick for one task, or none where that isn't offered.
+func finishing(
+    _ task: ForYouTask, _ complete: (@MainActor (ForYouTask) -> Void)?
+) -> (@MainActor () -> Void)? {
+    guard let complete else { return nil }
+    return { complete(task) }
+}
+
 /// Ticks a row off, and what a screen reader calls that.
 struct RowTick {
     let says: String

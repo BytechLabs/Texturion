@@ -75,7 +75,7 @@ class ContactAutosaveWireTest {
                                 placeholder = "Add notes",
                                 singleLine = false,
                                 saves = saves,
-                                save = { mutations.updateField("company", "contact", "notes", it) },
+                                save = { text, was -> mutations.updateField("company", "contact", "notes", text, was) },
                             )
                         }
                     }
@@ -93,8 +93,7 @@ class ContactAutosaveWireTest {
                 assertEquals("/v1/contacts/contact", request.url.encodedPath)
                 assertEquals("company", request.headers["X-Company-Id"])
                 val body = Json.parseToJsonElement(request.body?.utf8().orEmpty()).jsonObject
-                assertEquals(setOf("notes"), body.keys)
-                assertEquals("final notes", body.getValue("notes").jsonPrimitive.content)
+                assertEquals(mapOf("notes" to "final notes", "notes_was" to "old"), body.mapValues { it.value.jsonPrimitive.content })
                 shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
                 compose.waitForIdle()
                 assertEquals(1, server.requestCount)

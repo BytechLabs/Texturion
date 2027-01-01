@@ -25,7 +25,7 @@ vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ companyId: "c-1", role: "owner", userId: "u1" }),
 }));
 vi.mock("./new-task", () => ({ NewTaskButton: () => <button type="button">New task</button> }));
-vi.mock("./export-tasks", () => ({ ExportTasksMenuItem: () => null }));
+vi.mock("./export-tasks", () => ({ ExportTasksMenuItem: () => null, useCanExportTasks: () => false }));
 vi.mock("./task-filter-bar", () => ({ TaskFilterBar: () => null }));
 vi.mock("./task-actions", () => ({ useTaskRowActions: () => ({ actions: [], dialogs: null }) }));
 vi.mock("./use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask: vi.fn() }) }));

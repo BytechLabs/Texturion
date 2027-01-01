@@ -84,7 +84,8 @@ internal fun ContactEditScreen(
     }
     BackHandler(onBack = onDone)
 
-    suspend fun save(field: String, value: String?) = onSaved(mutations.updateField(companyId, contact.id, field, value))
+    suspend fun save(field: String, value: String?, was: String? = null) =
+        onSaved(mutations.updateField(companyId, contact.id, field, value, was))
 
     // The server decides which number and address is the main one, so each change reads them back.
     suspend fun change(write: suspend () -> Unit) {
@@ -112,7 +113,7 @@ internal fun ContactEditScreen(
         singleLine = singleLine,
         keyboard = keyboard,
         saves = saves,
-        save = { save(field, it) },
+        save = { next, was -> save(field, next, was) },
     )
 
     Column(modifier.fillMaxSize()) {

@@ -171,8 +171,8 @@ class TalkBackFlowsSemanticsTest {
     @Test fun `text edited in place says which field it is, full or empty`() {
         show {
             Column {
-                FieldText("14 Birch Lane", onSave = {}, label = "Address", maxLength = 200)
-                FieldText("", onSave = {}, label = "Notes", maxLength = 200, placeholder = "Add notes")
+                FieldText("14 Birch Lane", onSave = { _, _ -> }, label = "Address", maxLength = 200)
+                FieldText("", onSave = { _, _ -> }, label = "Notes", maxLength = 200, placeholder = "Add notes")
             }
         }
         for (name in listOf("Address", "Notes")) {

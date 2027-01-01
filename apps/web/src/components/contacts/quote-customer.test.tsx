@@ -89,15 +89,15 @@ it("opens the conversation with the reason when the text could not go", async ()
   expect(toastError).toHaveBeenCalledWith("The quote text failed.");
 });
 
-it("offers only a task to somebody who can't text, and for a customer who opted out", () => {
+it("offers nothing to somebody who can only look, and only a task for a customer who opted out", () => {
   active.role = "read_only";
   show();
-  expect(screen.getByRole("button", { name: "New task" })).toBeDefined();
-  expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
   cleanup();
   active.role = "member";
   active.optedOut = true;
   show();
+  expect(screen.getByRole("button", { name: "New task" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "New" })).toBeNull();
 });
 

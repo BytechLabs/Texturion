@@ -24,6 +24,7 @@ import { useEffect, useRef } from "react";
 
 import { CallRow } from "@/components/calls/call-row";
 import { Dialer } from "@/components/calls/dialer";
+import { useCanOpenSettings } from "@/components/settings/settings-link-guard";
 import {
   isOngoingCall,
   OngoingCalls,
@@ -37,6 +38,7 @@ import type { MessageKey } from '@/i18n/provider';
 import { useCalls, useRingMe } from '@/lib/api/calls';
 import type { CallOutcomeFilter } from '@/lib/api/calls';
 import { callEndReason, callRoutingReason, callsToReturn, foldCalls } from "@/lib/format/call";
+import { useCanReachCustomers } from "@/lib/hooks/use-may";
 import { useSoftphone } from "@/lib/softphone/provider";
 import { replaceSearch, updateSearch } from "@/lib/url/search-state";
 import { cn } from "@/lib/utils";
@@ -69,6 +71,8 @@ export function CallsView() {
       : callEndReason(reason, t))
     : null;
   const { selected } = usePhoneLine();
+  const canReach = useCanReachCustomers();
+  const canOpenSettings = useCanOpenSettings();
   const calls = useCalls(outcome, reason, undefined, selected?.id);
   // #210: the Ongoing card derives from the UNFILTERED query — the same cache
   // entry as the All filter — so a live call stays pinned above the log even
@@ -172,7 +176,7 @@ export function CallsView() {
               undefined
         }
         action={
-          outcome === undefined ? (
+          outcome === undefined && canOpenSettings("calling") ? (
             <Button asChild variant="outline">
               <Link href="/settings/missed-calls">
                 {t("shell.setUpCalls")}
@@ -208,7 +212,7 @@ export function CallsView() {
         <PageHeader
           title={t("shell.navCalls")}
           status={<SoftphoneStatus />}
-          primary={
+          primary={canReach && (
             <Dialer
               trigger={
                 <Button size="sm">
@@ -217,7 +221,7 @@ export function CallsView() {
                 </Button>
               }
             />
-          }
+          )}
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl<CallOutcomeFilter | "all">

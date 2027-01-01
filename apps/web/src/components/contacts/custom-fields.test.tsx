@@ -128,9 +128,7 @@ describe(ContactCustomFields, () => {
     expect(patched).not.toHaveBeenCalled();
   });
 
-  it("CW-4: sends the WHOLE set, not just the field that changed", async () => {
-    // THE SILENT ONE. The API stores what it is given. A partial PATCH saves
-    // the edited field correctly and blanks the rest on the next load.
+  it("CW-4: sends only the answer that changed, so a colleague's other answer stays", async () => {
     renderFields({ boiler_model: "Worcester 8000" });
     const input = await screen.findByLabelText("Warranty expiry");
     fireEvent.change(input, { target: { value: "2027-03-01" } });
@@ -138,10 +136,7 @@ describe(ContactCustomFields, () => {
 
     await waitFor(() => expect(patched).toHaveBeenCalledOnce());
     expect(patched.mock.calls[0][0]).toEqual({
-      custom_fields: {
-        boiler_model: "Worcester 8000",
-        warranty: "2027-03-01",
-      },
+      custom_fields: { warranty: "2027-03-01" },
     });
   });
 

@@ -163,8 +163,8 @@ export function Planner() {
       {!week && !query.isError && <ListSkeleton rows={6} />}
       {week && (
         <div data-planner className="space-y-4">
-          <ToBookLine week={week} canBook={canBook} onBookAll={() => setFilling(true)}
-            onPick={(task) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id))} />
+          {canBook && <ToBookLine week={week} onBookAll={() => setFilling(true)}
+            onPick={(task) => setForm({ taskId: task.id, from: date < today ? today : date })} />}
           <div className="hidden lg:block">
             <WeekGrid week={week} {...actions} onDropTask={dropTask} onMove={move} />
           </div>

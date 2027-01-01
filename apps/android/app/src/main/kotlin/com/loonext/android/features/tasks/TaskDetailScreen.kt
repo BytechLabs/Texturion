@@ -167,6 +167,7 @@ internal fun TaskDetailScreen(
                     val conversation = id("conversation_id")
                     if (conversation == null || shown?.conversation_id == null || conversation == shown.conversation_id) editor.refresh()
                 }
+                "contact.changed" -> if (event.changesContact(shown?.contact_id)) editor.refresh()
                 "message.status" -> if (shown == null || id("message_id") == shown.message_id) editor.refresh()
             }
         }
@@ -180,7 +181,7 @@ internal fun TaskDetailScreen(
         mutations.members(companyId).data
     }.valueOrNull()
     var writes by remember(taskId) { mutableIntStateOf(0) }
-    val freshness = writes + task?.updated_at.hashCode()
+    val freshness = writes + editor.reads + task?.updated_at.hashCode()
     val notes = remember(taskId) { TaskNotes(mutations, companyId, taskId) }
     LaunchedEffect(notes, freshness) { notes.load() }
     val references = rememberReferenceSource(graph, companyId) { target ->
@@ -397,6 +398,7 @@ private fun TaskDetailContent(
             TaskDetailMenu(
                 task = task,
                 noAccess = noAccess,
+                canWrite = canWrite,
                 canDelete = canDeleteRecords(role),
                 editor = editor,
                 onLink = { linking = it },
@@ -414,7 +416,7 @@ private fun TaskDetailContent(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             // Giving up on a change puts back what is saved.
             key(editor.undone) {
-                TaskTitle(task, noAccess, me.user_id, editor, onToggleDone = ::toggleDone)
+                TaskTitle(task, noAccess, canWrite, me.user_id, editor, onToggleDone = ::toggleDone)
                 if (noAccess) {
                     Text(
                         t("contactsTasks.taskNoAccess"),
@@ -426,7 +428,8 @@ private fun TaskDetailContent(
                 TaskDetailFields(
                     task = task,
                     noAccess = noAccess,
-                    blockers = { if (!noAccess) TaskBlockers(links, onOpenTask, onRemove = ::unlink) },
+                    canWrite = canWrite,
+                    blockers = { if (!noAccess) TaskBlockers(links, onOpenTask, onRemove = ::unlink.takeIf { canWrite }) },
                     editor = editor,
                     choices = TaskChoices(
                         people = members?.filter { it.deactivated_at == null },
@@ -447,12 +450,12 @@ private fun TaskDetailContent(
                 TaskLinksSection(
                     links = links,
                     onOpenTask = onOpenTask,
-                    onRemove = ::unlink,
+                    onRemove = ::unlink.takeIf { canWrite },
                     modifier = Modifier.padding(start = TASK_SIDE, end = TASK_SIDE, top = 20.dp),
                 )
             }
             if (hasChecklist) {
-                TaskChecklist(task.checklist, readOnly = noAccess, editor = editor, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                TaskChecklist(task.checklist, readOnly = noAccess || !canWrite, editor = editor, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
             }
             if (!noAccess) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -524,7 +527,7 @@ private fun TaskDetailContent(
                 }
             }
         }
-        if (!noAccess) {
+        if (!noAccess && canWrite) {
             TaskNoteComposer(
                 graph = graph,
                 companyId = companyId,
@@ -574,6 +577,7 @@ private fun DetailTopBar(
 private fun TaskDetailMenu(
     task: TaskDetail,
     noAccess: Boolean,
+    canWrite: Boolean,
     canDelete: Boolean,
     editor: TaskEditor,
     onLink: (relation: String) -> Unit,
@@ -581,7 +585,8 @@ private fun TaskDetailMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     val hasDate = task.scheduled_at != null || task.due_at != null || task.due_on != null
-    val canConfirm = !noAccess && (task.confirmed_at != null || (!task.done && hasDate))
+    val canChange = !noAccess && canWrite
+    val canConfirm = canChange && (task.confirmed_at != null || (!task.done && hasDate))
     val actions = taskActions(
         TaskActionsInput(
             done = task.done,
@@ -593,8 +598,8 @@ private fun TaskDetailMenu(
             canMoveDue = false,
             confirmed = if (canConfirm) task.confirmed_at != null else null,
             following = if (noAccess) null else task.subscribed,
-            canLink = !noAccess,
-            canRemoveCustomer = !noAccess && task.contact != null && !task.isFromSource(),
+            canLink = canChange,
+            canRemoveCustomer = canChange && task.contact != null && !task.isFromSource(),
         ),
         // Its circle is beside this menu.
     ).filter { it.id != TaskActionId.DONE }
@@ -625,19 +630,21 @@ private fun TaskDetailMenu(
 private fun TaskTitle(
     task: TaskDetail,
     noAccess: Boolean,
+    canWrite: Boolean,
     meUserId: String,
     editor: TaskEditor,
     onToggleDone: () -> Unit,
 ) {
     val alerts = if (noAccess) null else alertSign(task, meUserId)
+    val showsCircle = !noAccess && (canWrite || task.done)
     val style = MaterialTheme.typography.titleLarge.copy(
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
     )
     RecordHeader(
         // Its circle and words line up with the icons and values under it.
-        modifier = Modifier.padding(start = if (noAccess) TASK_SIDE else TASK_ROW_START + 12.dp, end = TASK_SIDE, top = 6.dp),
-        leading = if (noAccess) {
+        modifier = Modifier.padding(start = if (showsCircle) TASK_ROW_START + 12.dp else TASK_SIDE, end = TASK_SIDE, top = 6.dp),
+        leading = if (!showsCircle) {
             null
         } else {
             {
@@ -646,16 +653,16 @@ private fun TaskTitle(
                         done = task.done,
                         onToggle = { onToggleDone() },
                         touch = TASK_TOUCH,
-                        enabled = task.doneToggleAllowed(),
+                        enabled = canWrite && task.doneToggleAllowed(),
                         modifier = Modifier.requiredSize(TASK_TOUCH),
                     )
                 }
             }
         },
         title = {
-            FieldText(
+            if (!canWrite) Text(task.title, style = style, modifier = Modifier.padding(vertical = fieldLinePadding(style))) else FieldText(
                 value = task.title,
-                onSave = editor::rename,
+                onSave = { title, _ -> editor.rename(title) },
                 label = t("contactsTasks.taskTitlePlaceholder"),
                 maxLength = TASK_TITLE_MAX,
                 style = style,
@@ -700,6 +707,7 @@ private fun TaskDetail.isFromSource() = message_id != null || source_call != nul
 private fun TaskDetailFields(
     task: TaskDetail,
     noAccess: Boolean,
+    canWrite: Boolean,
     blockers: @Composable () -> Unit,
     editor: TaskEditor,
     choices: TaskChoices,
@@ -765,7 +773,7 @@ private fun TaskDetailFields(
         edits = TaskFieldEdits(
             onDue = editor::setDue,
             onAssignees = editor::setAssignees,
-            onCustomer = if (noAccess || task.contact != null || task.isFromSource()) null else ({ it?.let(editor::setCustomer) }),
+            onCustomer = if (noAccess || !canWrite || task.contact != null || task.isFromSource()) null else ({ it?.let(editor::setCustomer) }),
             onAddress = editor::setAddress,
             onNotes = editor::setNotes,
             onPriority = editor::setPriority,
@@ -776,6 +784,7 @@ private fun TaskDetailFields(
         choices = choices,
         now = now,
         saved = true,
+        readOnly = !canWrite,
         finished = if (task.done) ({ DoneLine(task, finisher, now) }) else null,
         onAddChecklist = onAddChecklist,
         onBook = onBook?.takeUnless { noAccess || task.done || (bookedAt != null && visits.isEmpty()) }?.let { { it(null, visits.lastOrNull()) } },
@@ -788,10 +797,10 @@ private fun TaskDetailFields(
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
         onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
-        onMyWay = today?.takeIf { it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer) { editor.sayOnMyWay(offer, it) } } },
+        onMyWay = today?.takeIf { canWrite && it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer) { editor.sayOnMyWay(offer, it) } } },
         told = today?.let { said -> { OnMyWayLine(said, now, choices) } },
         // They have just heard that somebody is coming.
-        reminder = if (whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
+        reminder = if (!canWrite || whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
         references = references.takeUnless { noAccess },
         textingCustomer = task.contact?.name.orEmpty().takeIf { task.conversation_id != null },
         onAgain = editor::doAgain.takeIf { onBook != null && !noAccess },

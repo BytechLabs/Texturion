@@ -11,7 +11,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.ui.common.SecondaryButton
 
-private val AWAY_REPLY_TOKENS = listOf("first_name", "business_name")
+internal val AWAY_REPLY_TOKENS = listOf("first_name", "business_name")
 
 /** Whether customers are texted back while the business is closed, and with what. */
 @Composable

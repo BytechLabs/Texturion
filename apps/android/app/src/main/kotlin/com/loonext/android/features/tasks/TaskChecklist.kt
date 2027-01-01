@@ -165,7 +165,7 @@ private fun ChecklistRow(
         } else {
             FieldText(
                 value = line.text,
-                onSave = onText,
+                onSave = { text, _ -> onText(text) },
                 label = line.text,
                 maxLength = LINE_MAX_LENGTH,
                 modifier = Modifier.weight(1f),

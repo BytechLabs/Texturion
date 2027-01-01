@@ -156,7 +156,7 @@ struct ContactsTab: View {
                 optedOut: contact.opted_out,
                 carrierEnforced: isCarrierEnforcedOptOut(contact.opt_out_source),
                 blocked: nil,
-                canBlock: false,
+                canWrite: MemberRole.has(listRole, Capability.conversationsNote),
                 canDelete: RecordDeletion.canDelete(role: listRole),
                 canExport: false
             )
@@ -261,13 +261,28 @@ struct ContactsTab: View {
         .mainAction(
             systemImage: "person.badge.plus",
             label: t("contactsTasks.newContact"),
-            isVisible: !isSelecting
+            isVisible: !isSelecting && MemberRole.has(listRole, Capability.conversationsNote)
         ) {
             createOpen = true
         }
         // A pushed contact detail popped — refetch so edits/opt-outs/deletes
         // made inside it show on return (the shell bumps this on pop).
         .onChange(of: router.contactsRevision) { _, _ in refreshKey += 1 }
+        .task(id: companyId) {
+            var refresh: Task<Void, Never>?
+            for await event in await graph.realtime.events() where event.event == "contact.changed" {
+                refresh?.cancel()
+                refresh = Task {
+                    // Somebody typing in one customer saves every second or so.
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { refreshKey += 1 }
+                }
+            }
+        }
+        .task(id: companyId) {
+            for await _ in await graph.realtime.reconnected() { refreshKey += 1 }
+        }
+        .resyncOnForeground { refreshKey += 1 }
         .task(id: query) {
             // Debounce typing; an empty query applies immediately.
             if !query.isEmpty {
@@ -434,7 +449,7 @@ struct ContactsTab: View {
     private var headerBar: some View {
         ContactsHeaderBar(
             isPicking: isSelecting,
-            onSelect: menuAction(!rows.isEmpty) { selection = [] },
+            onSelect: menuAction(canPick && !rows.isEmpty) { selection = [] },
             // With nobody on the list, the page has this button itself.
             onImport: menuAction(canImport && !hasNobody) { importPresented = true },
             onExport: menuAction(canExport && !hasNobody) { exportCsv() },
@@ -729,6 +744,10 @@ struct ContactsTab: View {
     /// Only what is on screen: a contact that a new search or filter hid is not changed.
     private var picked: [Contact] { rows.filter { selection?.contains($0.id) == true } }
     private var isSelecting: Bool { selection != nil }
+    /// Whether there is anything they may do with the ones they pick.
+    private var canPick: Bool {
+        MemberRole.has(listRole, Capability.conversationsNote) || RecordDeletion.canDelete(role: listRole) || canExport
+    }
 
     private func listRow(_ contact: Contact) -> some View {
         let isPicked = selection?.contains(contact.id) == true
@@ -747,10 +766,13 @@ struct ContactsTab: View {
             }
             .onLongPressGesture { togglePicked(contact) }
             .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction(named: Text(t("contactsTasks.selectContact"))) { togglePicked(contact) }
+            .accessibilityActions {
+                if canPick { Button(t("contactsTasks.selectContact")) { togglePicked(contact) } }
+            }
     }
 
     private func togglePicked(_ contact: Contact) {
+        guard canPick else { return }
         Haptics.tap()
         var ids = selection ?? []
         if ids.remove(contact.id) == nil { ids.insert(contact.id) }

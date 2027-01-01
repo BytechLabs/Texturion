@@ -27,7 +27,8 @@ export function useDebouncedAutosave<T>({
 }: {
   /** The server's current value. */
   value: T;
-  save: (value: T) => Promise<unknown>;
+  /** `was` is what `value` was written over. Not known while an earlier save is under way. */
+  save: (value: T, was: T | undefined) => Promise<unknown>;
   /** The form a draft is compared and saved in, for example trimmed. */
   normalize?: (draft: T) => T;
   delayMs?: number;
@@ -55,13 +56,14 @@ export function useDebouncedAutosave<T>({
     clearTimer(timer);
     const next = normalizeRef.current(draftRef.current);
     if (Object.is(next, lastSent.current)) return;
+    const was = Object.is(lastSent.current, lastSaved.current) ? lastSaved.current : undefined;
     lastSent.current = next;
     requestId.current += 1;
     const id = requestId.current;
     clearTimer(savedTimer);
     setState("saving");
     setSaveError(null);
-    void saveRef.current(next)
+    void saveRef.current(next, was)
       .then(() => {
         if (id !== requestId.current) return;
         lastSaved.current = next;

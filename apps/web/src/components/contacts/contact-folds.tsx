@@ -44,7 +44,7 @@ export function ContactFolds({ contact }: { contact: ContactDetail }) {
   const callRows = useMemo(() => flattenPages(calls.data), [calls.data]);
   const foldedCalls = useMemo(() => foldCalls(callRows), [callRows]);
   const toReturn = useMemo(() => callsToReturn(callRows), [callRows]);
-  const conversations = useConversations({ q: contact.phone_e164 });
+  const conversations = useConversations({ q: contact.phone_e164, snoozed: "all" });
   const conversationRows = useMemo(() => flattenPages(conversations.data), [conversations.data]);
 
   const failed = [gallery, calls, conversations].filter((list) => list.isError);

@@ -162,7 +162,7 @@ private let settingsMoreNumbersEn: [String: String] = [
     "settingsMore.numberHoldPastDue": "The last payment didn't go through.",
     "settingsMore.numberHoldCanceled": "The subscription is canceled.",
     "settingsMore.numberHoldStillGets":
-        "This number still gets texts and calls, but you can't send or answer from it.",
+        "This number still gets texts, but you can't send from it, and callers hear that it isn't taking calls.",
     "settingsMore.numberHoldAskOwner": "Ask an owner or admin to bring it back.",
     "settingsMore.numberHoldSeeHow": "See how to bring it back",
     "settingsMore.teammate": "Teammate",
@@ -229,8 +229,8 @@ private let settingsMoreNumbersFr: [String: String] = [
     "settingsMore.numberHoldPastDue": "Le dernier paiement n'a pas été accepté.",
     "settingsMore.numberHoldCanceled": "L'abonnement est annulé.",
     "settingsMore.numberHoldStillGets":
-        "Ce numéro reçoit encore les textos et les appels, mais vous ne pouvez "
-        + "pas envoyer ni répondre.",
+        "Ce numéro reçoit encore les textos, mais vous ne pouvez pas envoyer, et les "
+        + "appelants entendent qu'il ne prend pas d'appels.",
     "settingsMore.numberHoldAskOwner":
         "Demandez à un propriétaire ou à un administrateur de le récupérer.",
     "settingsMore.numberHoldSeeHow": "Voir comment le récupérer",
@@ -448,12 +448,7 @@ private let settingsMorePortFr: [String: String] = [
 
 private let settingsMoreIdentityEn: [String: String] = [
     "settingsMore.afterHoursCalls": "After-hours calls",
-    "settingsMore.afterHoursHint":
-        "Outside this number's hours. If nobody is on call, “Ring only whoever's "
-        + "on call” rings everyone.",
     "settingsMore.afterHoursOnCallOnly": "Ring only whoever's on call",
-    "settingsMore.afterHoursReplyHint":
-        "The text sent when somebody messages this number outside your hours.",
     "settingsMore.afterHoursReplyTitle": "After-hours reply",
     "settingsMore.afterHoursRingEveryone": "Ring everyone",
     "settingsMore.afterHoursVoicemail": "Send to voicemail",
@@ -461,18 +456,9 @@ private let settingsMoreIdentityEn: [String: String] = [
         "Used in the greeting, on missed-call texts, and wherever this number "
         + "introduces itself.",
     "settingsMore.lineNameTitle": "Name for this number",
-    "settingsMore.missedCallBackHint": "Sent from this number when a call goes unanswered.",
     "settingsMore.missedCallBackTitle": "Text back a missed caller",
-    "settingsMore.missedCallTextHint":
-        "What a caller gets when nobody picks up and they hang up.",
     "settingsMore.missedCallTextTitle": "Missed-call text",
-    "settingsMore.numberIdentityIntro":
-        "Anything you leave alone follows your workspace. Change one here and "
-        + "it only affects this number.",
     "settingsMore.numberIdentityTitle": "How this number answers",
-    "settingsMore.recordingFallbackHint":
-        "A recording that will not play falls back to the words below, so a "
-        + "caller never hears silence.",
     "settingsMore.ringAll": "All at once",
     "settingsMore.ringCeilingLine":
         "{targets} people can answer this number, but each call rings only {limit} of "
@@ -481,42 +467,24 @@ private let settingsMoreIdentityEn: [String: String] = [
     "settingsMore.ringHowLong": "How long they ring",
     "settingsMore.ringInTurn": "One at a time",
     "settingsMore.ringSeconds": "{seconds} seconds",
-    "settingsMore.voicemailGreetingHint": "What a caller hears when nobody picks up.",
     "settingsMore.voicemailGreetingTitle": "Voicemail greeting",
-    "settingsMore.voicemailVoice": "Voicemail voice",
     "settingsMore.writtenGreeting": "The written greeting, read aloud",
+    "settingsMore.ownGreeting": "This number's own words, read aloud",
 ]
 
 private let settingsMoreIdentityFr: [String: String] = [
     "settingsMore.afterHoursCalls": "Appels hors des heures",
-    "settingsMore.afterHoursHint":
-        "En dehors des heures de cette ligne. Si personne n'est de garde, « Faire "
-        + "sonner seulement la personne de garde » fait sonner tout le monde.",
     "settingsMore.afterHoursOnCallOnly": "Faire sonner seulement la personne de garde",
-    "settingsMore.afterHoursReplyHint":
-        "Le texto envoyé quand quelqu'un écrit à cette ligne en dehors de vos "
-        + "heures.",
     "settingsMore.afterHoursReplyTitle": "Réponse hors des heures",
     "settingsMore.afterHoursRingEveryone": "Faire sonner tout le monde",
     "settingsMore.afterHoursVoicemail": "Envoyer à la messagerie vocale",
     "settingsMore.lineNameHint":
         "Utilisé dans le message d'accueil, dans les textos d'appel manqué et "
-        + "partout où cette ligne se présente.",
-    "settingsMore.lineNameTitle": "Nom de cette ligne",
-    "settingsMore.missedCallBackHint":
-        "Envoyé depuis cette ligne quand un appel reste sans réponse.",
-    "settingsMore.missedCallBackTitle": "Renvoyer un texto à un appelant manqué",
-    "settingsMore.missedCallTextHint":
-        "Ce qu'un appelant reçoit quand personne ne répond et qu'il "
-        + "raccroche.",
+        + "partout où ce numéro se présente.",
+    "settingsMore.lineNameTitle": "Nom de ce numéro",
+    "settingsMore.missedCallBackTitle": "Texto après un appel manqué",
     "settingsMore.missedCallTextTitle": "Texto d'appel manqué",
-    "settingsMore.numberIdentityIntro":
-        "Tout ce que vous ne touchez pas suit votre espace de travail. Un "
-        + "changement ici ne vise que ce numéro.",
-    "settingsMore.numberIdentityTitle": "Comment cette ligne répond",
-    "settingsMore.recordingFallbackHint":
-        "Un enregistrement qui ne joue pas est remplacé par les mots "
-        + "ci-dessous : un appelant n'entend jamais le silence.",
+    "settingsMore.numberIdentityTitle": "Comment ce numéro répond",
     "settingsMore.ringAll": "Tous en même temps",
     "settingsMore.ringCeilingLine":
         "{targets} personnes peuvent répondre à ce numéro, mais chaque appel n'en fait "
@@ -525,10 +493,9 @@ private let settingsMoreIdentityFr: [String: String] = [
     "settingsMore.ringHowLong": "Combien de temps ils sonnent",
     "settingsMore.ringInTurn": "Un à la fois",
     "settingsMore.ringSeconds": "{seconds} secondes",
-    "settingsMore.voicemailGreetingHint": "Ce qu'un appelant entend quand personne ne répond.",
-    "settingsMore.voicemailGreetingTitle": "Message de la boîte vocale",
-    "settingsMore.voicemailVoice": "Voix de la boîte vocale",
+    "settingsMore.voicemailGreetingTitle": "Accueil de la messagerie vocale",
     "settingsMore.writtenGreeting": "Le message écrit, lu à voix haute",
+    "settingsMore.ownGreeting": "Les mots de ce numéro, lus à voix haute",
 ]
 
 // --------------------------------------------------------------------------
@@ -558,7 +525,7 @@ private let settingsMoreHoursFr: [String: String] = [
     "settingsMore.numberHoursIntro":
         "La réponse hors des heures sur ce numéro suit cet horaire. "
         + "Laissez-le tel quel et il suit votre espace de travail.",
-    "settingsMore.numberHoursTitle": "Heures d'ouverture de cette ligne",
+    "settingsMore.numberHoursTitle": "Heures d'ouverture de ce numéro",
     "settingsMore.openHours": "Heures d'ouverture",
     "settingsMore.timezone": "Fuseau horaire",
 ]

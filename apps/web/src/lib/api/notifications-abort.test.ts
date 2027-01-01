@@ -19,7 +19,7 @@ const { BASE, fetchSpy } = vi.hoisted(() => ({
   fetchSpy: vi.fn(),
 }));
 
-vi.mock(import("@/lib/company/provider"), () => ({ useCompanyId: () => "co-1" }));
+vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "co-1", useActiveCompany: () => ({ role: "member" }) }));
 vi.mock(import("./client"), async () => {
   const { createApiClient } = await import("./core");
   return {

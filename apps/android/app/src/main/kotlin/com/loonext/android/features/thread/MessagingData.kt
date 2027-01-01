@@ -5,6 +5,7 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.model.AcknowledgeResult
 import com.loonext.android.core.model.BlockedSender
 import com.loonext.android.core.model.MemberThreadState
+import com.loonext.android.features.contacts.contactFieldBody
 import com.loonext.android.features.inbox.SAVED_VIEW_COUNT_MAX_VIEWS
 import com.loonext.android.features.inbox.SavedView
 import com.loonext.android.features.inbox.SavedViewCounts
@@ -1060,13 +1061,8 @@ class MessagingRepository(private val api: ApiClient) {
         contactId: String,
         field: String,
         value: String?,
-    ): Contact = api.patch(
-        "/v1/contacts/${pathSegment(contactId)}",
-        buildJsonObject {
-            if (value == null) put(field, JsonNull) else put(field, value)
-        },
-        companyId = companyId,
-    )
+        was: String? = null,
+    ): Contact = api.patch("/v1/contacts/${pathSegment(contactId)}", contactFieldBody(field, value, was), companyId = companyId)
 
     /** The conversation checklist (T5.2): all live tasks, created_at ASC. */
     suspend fun conversationTasks(companyId: String, conversationId: String): Page<Task> =

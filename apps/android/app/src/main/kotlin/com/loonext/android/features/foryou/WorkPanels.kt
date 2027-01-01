@@ -56,13 +56,13 @@ internal fun OtherTasksPanel(
     tasks: List<ForYouTask>,
     total: Int,
     onOpenTask: (String) -> Unit,
-    onDone: (ForYouTask) -> Unit,
+    onDone: ((ForYouTask) -> Unit)?,
     onSeeAll: () -> Unit,
 ) {
     PanelSection(t("inbox.forYouSectionTasks"), figure = total.toString()) {
         tasks.forEachIndexed { index, task ->
             if (index > 0) RowDivider()
-            TaskQueueRow(task, onClick = { onOpenTask(task.task_id) }, onDone = { onDone(task) })
+            TaskQueueRow(task, onClick = { onOpenTask(task.task_id) }, onDone = onDone?.let { { it(task) } })
         }
         if (total > tasks.size) SeeAllRow(t("quotes.showAll", "count" to total.toString()), onSeeAll)
     }

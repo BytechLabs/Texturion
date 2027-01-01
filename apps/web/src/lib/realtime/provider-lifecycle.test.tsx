@@ -1590,3 +1590,71 @@ describe("the first socket", () => {
     expect(fake.opened).toEqual([COMPANY_TOPIC, numberTopic("n1")]);
   });
 });
+
+describe("a colleague's change on what is open", () => {
+  const CONTACT = "66666666-6666-6666-6666-666666666666";
+
+  async function open() {
+    const { emit, report, queryClient } = setup();
+    await flush();
+    report(COMPANY_TOPIC, "SUBSCRIBED");
+    const show = (queryKey: readonly unknown[], data: unknown) => watch(queryClient, queryKey, data);
+    return { show, tell: (event: string, payload: unknown) => emit(COMPANY_TOPIC, event, payload) };
+  }
+
+  it("reads a customer again wherever they show, and nobody else", async () => {
+    const { show, tell } = await open();
+    const page = await show(keys.contacts.detail(COMPANY, CONTACT), { id: CONTACT, name: "Dana" });
+    const other = await show(keys.contacts.detail(COMPANY, "other"), { id: "other", name: "Sam" });
+    const list = await show(keys.contacts.list(COMPANY, ""), listOf());
+    const thread = await show(keys.conversations.detail(COMPANY, CONVERSATION), {
+      ...listRow(),
+      messages: { data: [], next_cursor: null },
+    });
+
+    tell("contact.changed", { contact_id: CONTACT });
+    await vi.waitFor(() => expect(page.fetcher).toHaveBeenCalledOnce());
+    expect(list.fetcher).toHaveBeenCalledOnce();
+    expect(thread.fetcher).toHaveBeenCalledOnce();
+    expect(other.fetcher).not.toHaveBeenCalled();
+
+    tell("contact.changed", { contact_id: null });
+    await vi.waitFor(() => expect(other.fetcher).toHaveBeenCalledOnce());
+  });
+
+  it("reads the open task again when it changes", async () => {
+    const { show, tell } = await open();
+    const task = await show(keys.tasks.detail(COMPANY, "t1"), { id: "t1", message_id: null, done_at: null });
+    tell("task.changed", { conversation_id: null });
+    await vi.waitFor(() => expect(task.fetcher).toHaveBeenCalledOnce());
+  });
+
+  it("reads the lists again when a conversation may belong in other ones", async () => {
+    const { show, tell } = await open();
+    const list = await show(keys.conversations.list(COMPANY, {}), listOf());
+    tell("conversation.updated", { conversation_id: "c9" });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500);
+    });
+    expect(list.fetcher).not.toHaveBeenCalled();
+    tell("conversation.updated", { conversation_id: "c9", relist: true });
+    await vi.waitFor(() => expect(list.fetcher).toHaveBeenCalledOnce());
+  });
+
+  it("reads a task again once its text is done, not on every delivery report", async () => {
+    const { show, tell } = await open();
+    const task = await show(keys.tasks.detail(COMPANY, "t1"), { id: "t1", message_id: MESSAGE_ID, done_at: null });
+    const list = await show(keys.tasks.list(COMPANY, {}), listOf({ id: "t1", message_id: MESSAGE_ID, done_at: null }));
+    tell("message.status", { message_id: MESSAGE_ID, status: "delivered", done_at: null });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500);
+    });
+    expect(task.fetcher).not.toHaveBeenCalled();
+    tell("message.status", { message_id: MESSAGE_ID, status: "delivered", done_at: "2026-12-28T04:00:00Z" });
+    await vi.waitFor(() => expect(task.fetcher).toHaveBeenCalledOnce());
+    expect(list.fetcher).toHaveBeenCalledOnce();
+    tell("message.status", { message_id: "other", status: "delivered", done_at: "2026-12-28T04:00:00Z" });
+    await flush();
+    expect(task.fetcher).toHaveBeenCalledOnce();
+  });
+});

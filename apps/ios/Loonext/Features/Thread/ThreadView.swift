@@ -641,7 +641,7 @@ private struct ThreadBody: View {
         names: [String: String], contactName: String
     ) -> some View {
         var call: (@MainActor () -> Void)?
-        if detail.viewer_level == "text" && controller.threadOptedOut != true {
+        if detail.viewer_level == "text", canWriteConversations, controller.threadOptedOut != true {
             call = { startCall(detail: detail, contactName: contactName) }
         }
         return VStack(spacing: 0) {
@@ -1276,7 +1276,8 @@ private struct ThreadBody: View {
                 event: event,
                 time: time,
                 memberNames: look.names,
-                contactName: look.contactName
+                contactName: look.contactName,
+                canWrite: canWriteConversations
             )
         case .timeHeading(let label, _):
             TimeHeadingLine(label: label)

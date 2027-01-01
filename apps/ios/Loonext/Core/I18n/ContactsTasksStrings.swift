@@ -331,7 +331,6 @@ enum ContactsTasksStrings {
             // beside the same `columnDone`: one is a verb somebody presses,
             // the other is a status a task is in. They read alike in both
             // languages today and are still two different sentences.
-            "contactsTasks.working": "Working…",
             "contactsTasks.saveFailed": "Couldn't save. Check your connection.",
             "contactsTasks.optional": "Optional",
             "contactsTasks.labelField": "Label",
@@ -391,9 +390,6 @@ enum ContactsTasksStrings {
             // word, so it is never translated.
             "contactsTasks.optedOutByCarrier":
                 "Only they can opt back in, by texting START.",
-            "contactsTasks.optedOutByHand":
-                "Someone here recorded this, so you can undo it.",
-            "contactsTasks.markOptedInAgain": "Mark opted in again",
             "contactsTasks.optOut": "Opt out",
             "contactsTasks.optOutTitle": "Opt out this contact?",
             "contactsTasks.optOutBody":
@@ -613,14 +609,13 @@ enum ContactsTasksStrings {
 
             // Undoing a merge, and tags on a customer (#695)
             "contactsTasks.mergedUndone": "Merge undone.",
-            "contactsTasks.mergedFromLine": "Merged from {name} ({date})",
+            "contactsTasks.mergedFromLine": "Merged with {name}",
             "contactsTasks.unmergeAction": "Unmerge",
             "contactsTasks.unmergeTitle": "Unmerge {name}?",
             "contactsTasks.unmergeBody":
-                "{name} comes back as its own customer, with its own number. Their "
-                + "conversations stay under this contact, because there is no telling "
-                + "which conversation came from which record. If either number was opted "
-                + "out, it stays opted out.",
+                "{name} becomes a separate customer again, with their own number, "
+                + "conversations, calls and tasks. If either number was opted out, it "
+                + "stays opted out.",
             "contactsTasks.unmergeConfirm": "Unmerge",
             "contactsTasks.tagsHeading": "Tags",
             "contactsTasks.tagAdd": "Tag",
@@ -1144,7 +1139,6 @@ enum ContactsTasksStrings {
             "contactsTasks.adding": "Ajout…",
             "contactsTasks.add": "Ajouter",
             "contactsTasks.new": "Créer",
-            "contactsTasks.working": "Traitement…",
             "contactsTasks.saveFailed":
                 "Enregistrement impossible. Vérifiez votre connexion.",
             "contactsTasks.optional": "Facultatif",
@@ -1203,9 +1197,6 @@ enum ContactsTasksStrings {
             "contactsTasks.calling": "Appel…",
             "contactsTasks.optedOutByCarrier":
                 "Seule la personne peut se réabonner, en textant START.",
-            "contactsTasks.optedOutByHand":
-                "Quelqu'un d'ici l'a noté, donc vous pouvez l'annuler.",
-            "contactsTasks.markOptedInAgain": "Marquer comme réabonné",
             "contactsTasks.optOut": "Désabonner",
             "contactsTasks.optOutTitle": "Désabonner ce client ?",
             "contactsTasks.optOutBody":
@@ -1424,13 +1415,12 @@ enum ContactsTasksStrings {
 
             // Annuler une fusion, et les étiquettes d'un client (#695)
             "contactsTasks.mergedUndone": "Fusion annulée.",
-            "contactsTasks.mergedFromLine": "Fusionné depuis {name} ({date})",
+            "contactsTasks.mergedFromLine": "Fusionné avec {name}",
             "contactsTasks.unmergeAction": "Défusionner",
             "contactsTasks.unmergeTitle": "Défusionner {name} ?",
             "contactsTasks.unmergeBody":
-                "{name} redevient un client distinct, avec son propre numéro. Ses "
-                + "conversations restent sous cette fiche, car on ne peut pas savoir "
-                + "quel fil venait de quelle fiche. Si l'un des numéros était "
+                "{name} redevient un client distinct, avec son numéro, ses "
+                + "conversations, ses appels et ses tâches. Si l'un des numéros était "
                 + "désabonné, il le reste.",
             "contactsTasks.unmergeConfirm": "Défusionner",
             "contactsTasks.tagsHeading": "Étiquettes",

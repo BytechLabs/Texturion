@@ -21,9 +21,9 @@ func taskRenameBody(_ title: String) -> JSONValue {
     .object(["title": .string(title)])
 }
 
-/// `{"description": "…"}`
-func taskDescribeBody(_ description: String) -> JSONValue {
-    .object(["description": .string(description)])
+/// `{"description": "…", "description_was": "…"}`. The server keeps what a colleague added meanwhile.
+func taskDescribeBody(_ description: String, was: String) -> JSONValue {
+    .object(["description": .string(description), "description_was": .string(was)])
 }
 
 /// `{"assignee_ids": [...]}` is `taskAssigneesBody` (TaskAssignees.swift).

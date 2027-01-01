@@ -32,10 +32,10 @@ final class DebouncedTextSaveWireTests: XCTestCase {
         )
         let didSave = XCTestExpectation(description: "saved notes")
         didSave.assertForOverFulfill = true
-        let save: @MainActor (String) async -> Bool = { draft in
+        let save: DebouncedTextSave.Save = { draft, was in
             do {
                 _ = try await mutations.updateField(
-                    companyId: "company", contactId: "contact", field: "notes", value: draft
+                    companyId: "company", contactId: "contact", field: "notes", value: draft, was: was
                 )
                 didSave.fulfill()
                 return true
@@ -63,6 +63,6 @@ final class DebouncedTextSaveWireTests: XCTestCase {
         XCTAssertEqual(request.url?.path, "/v1/contacts/contact")
         XCTAssertEqual(request.value(forHTTPHeaderField: "X-Company-Id"), "company")
         let body = try XCTUnwrap(request.httpBody)
-        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: body), ["notes": "final notes"])
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: body), ["notes": "final notes", "notes_was": "old"])
     }
 }

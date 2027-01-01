@@ -269,7 +269,11 @@ export function NumberRow({
             number={number.number_e164}
             {...dialog("access")}
           />
-          <NumberIdentityDialog numberId={number.id} {...dialog("identity")} />
+          <NumberIdentityDialog
+            numberId={number.id}
+            number={number.number_e164}
+            {...dialog("identity")}
+          />
           <NumberHoursDialog numberId={number.id} {...dialog("hours")} />
         </>
       )}

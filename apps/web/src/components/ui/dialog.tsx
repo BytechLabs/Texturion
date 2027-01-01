@@ -94,7 +94,7 @@ function DialogContent({
         <div
           data-slot="dialog-body"
           className={cn(
-            "grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-6",
+            "grid min-h-0 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-6",
             showCloseButton && CLEAR_OF_CLOSE,
             bodyClassName
           )}
@@ -153,7 +153,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-tight font-semibold", className)}
+      className={cn("text-lg leading-tight font-semibold text-balance", className)}
       {...props}
     />
   )

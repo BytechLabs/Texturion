@@ -13,6 +13,7 @@ import { sendEach } from "@/lib/api/send-each";
 import { useAddTaskLink, useRemoveTaskLink, useTaskLinks } from "@/lib/api/task-links";
 import type { TaskLink, TaskRelation } from "@/lib/api/types";
 import type { RecordAction } from "@/lib/record-actions/types";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 import { FieldLink, FieldRow } from "./field-row";
@@ -112,13 +113,14 @@ function useLinkRows(taskId: string) {
   const t = useT();
   const rows = useTaskLinks(taskId).data?.data ?? [];
   const remove = useRemoveTaskLink(taskId);
+  const canWrite = useCanWrite();
   const actionsFor = (row: TaskLink): RecordAction[] => [{
     id: "remove",
     label: t("tasks.linkRemove"),
     icon: Unlink,
     group: "danger",
     destructive: true,
-    allowed: true,
+    allowed: canWrite,
     onSelect: () => sendEach(
       remove,
       { relation: row.relation, otherTaskId: row.task_id },

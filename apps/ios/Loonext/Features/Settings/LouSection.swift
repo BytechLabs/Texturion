@@ -292,7 +292,7 @@ private struct BusinessDescription: View {
         }
     }
 
-    private func persist(_ words: String) async -> Bool {
+    private func persist(_ words: String, over _: String) async -> Bool {
         isSaved = false
         do {
             try await onSave(words)

@@ -2,13 +2,13 @@ package com.loonext.android.features.tasks
 
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.end
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.ChecklistLine
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -23,7 +23,6 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.rules.ExternalResource
-import org.robolectric.shadows.ShadowLooper
 
 internal const val CREW = """{"data":[
   {"id":"mem_1","user_id":"usr_1","role":"owner","created_at":"2026-01-01T00:00:00Z","display_name":"Jordan Lee"},
@@ -95,13 +94,7 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
     }
 
     override fun after() {
-        // A save still running finishes on the main thread, which this is.
-        val job = graph.appScope.coroutineContext.job
-        job.cancel()
-        while (!job.isCompleted) {
-            ShadowLooper.idleMainLooper()
-            Thread.sleep(5)
-        }
+        graph.end()
         server.close()
     }
 
