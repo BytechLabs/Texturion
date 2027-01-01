@@ -70,19 +70,20 @@ function alone(part: Part): Waiting {
 type How = "alone" | "joined" | "replaced" | "beside";
 
 /**
- * Keep one more part among the requests that set the same state. It becomes one with the
- * latest it can be one with. Where either sets the whole state, as a delete does, the
- * later alone stands. Otherwise it waits beside them, for a press of its own.
+ * Keep one more part among the requests that set the same state. It is tried with the
+ * latest of them only, never with one written before that: they are pressed in the order
+ * written, so a change that joined an earlier request would be overtaken by the one in
+ * between, and the word said last would lose. With the latest it becomes one request.
+ * Where either sets the whole state, as a delete does, the later alone stands. Otherwise
+ * it waits beside them, at the end, for a press of its own.
  */
 function put(among: readonly Waiting[], part: Part, join: LouJoin): { readonly now: readonly Waiting[]; readonly how: How } {
-  for (let at = among.length - 1; at >= 0; at -= 1) {
-    const before = among[at];
-    if (before === undefined) continue;
-    const joined = join(before.proposal, part.proposal);
-    if (joined.how === "later") return { now: [alone(part)], how: "replaced" };
-    if (joined.how === "one") return { now: among.with(at, { parts: [...before.parts, part], proposal: joined.proposal }), how: "joined" };
-  }
-  return { now: [...among, alone(part)], how: among.length === 0 ? "alone" : "beside" };
+  const before = among.at(-1);
+  if (before === undefined) return { now: [alone(part)], how: "alone" };
+  const joined = join(before.proposal, part.proposal);
+  if (joined.how === "later") return { now: [alone(part)], how: "replaced" };
+  if (joined.how === "one") return { now: among.with(among.length - 1, { parts: [...before.parts, part], proposal: joined.proposal }), how: "joined" };
+  return { now: [...among, alone(part)], how: "beside" };
 }
 
 /** What parts that set one state come to, kept in the order they were written. */

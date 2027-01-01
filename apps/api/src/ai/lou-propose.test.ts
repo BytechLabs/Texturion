@@ -272,14 +272,34 @@ describe("two changes to one record, and taking a change back", () => {
     expect(told.note).toContain("waits_beside counts records that keep an earlier change waiting beside this one");
     // The title is for this visit alone, as it was asked.
     expect(bodies(proposing)).toEqual([{ title: "Winter check" }, { priority: "high", scope: "future" }]);
-    // A third change joins the one that reaches as it does, whichever was written last.
-    await run({ changes: [priority("low")] });
-    expect(bodies(proposing)).toEqual([{ title: "Winter check", priority: "low" }, { priority: "high", scope: "future" }]);
-    await run({ changes: [{ ...later, body: { title: "Every visit", scope: "future" } }] });
-    expect(bodies(proposing)).toEqual([{ title: "Winter check", priority: "low" }, { priority: "high", scope: "future", title: "Every visit" }]);
-    // Taking one back leaves the other as it was written.
-    await run({ withdraw: ["C1", "C3"] });
-    expect(bodies(proposing)).toEqual([{ priority: "high", scope: "future", title: "Every visit" }]);
+    // Taking the later one back leaves the title as it was written.
+    await run({ withdraw: ["C2"] });
+    expect(bodies(proposing)).toEqual([{ title: "Winter check" }]);
+  });
+
+  it("a change never joins a request past one written in between, so the word said last is pressed last", async () => {
+    const { proposing, run } = setUp();
+    const task = (body: Record<string, unknown>) => ({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body });
+    // A change for every later visit writes this visit too. Joined with the first, "low" would be pressed after "high".
+    await run({ changes: [priority("high")] });
+    await run({ changes: [task({ priority: "low", scope: "future" })] });
+    const told = (await run({ changes: [priority("normal")] })) as { proposed: unknown[]; waiting: number };
+    expect(told).toMatchObject({ proposed: [{ change: "C3", requests: 1, waits_beside: 1 }], waiting: 3 });
+    expect(told.proposed[0]).not.toHaveProperty("joined");
+    expect(bodies(proposing)).toEqual([{ priority: "high" }, { priority: "low", scope: "future" }, { priority: "normal" }]);
+    // With the latest it is still one request.
+    await run({ changes: [task({ title: "Winter check" })] });
+    expect(bodies(proposing)).toEqual([{ priority: "high" }, { priority: "low", scope: "future" }, { priority: "normal", title: "Winter check" }]);
+  });
+
+  it("a title for this visit between two for every later one leaves three requests in the order said", async () => {
+    const { proposing, run } = setUp();
+    const title = (to: string, scope?: string) => ({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: scope === undefined ? { title: to } : { title: to, scope } });
+    await run({ changes: [title("Every visit", "future"), title("This visit"), title("Every visit after all", "future")] });
+    expect(bodies(proposing)).toEqual([{ title: "Every visit", scope: "future" }, { title: "This visit" }, { title: "Every visit after all", scope: "future" }]);
+    // Taken back, the one in between no longer stands between the two, which stay as they were written.
+    await run({ withdraw: ["C2"] });
+    expect(bodies(proposing)).toEqual([{ title: "Every visit", scope: "future" }, { title: "Every visit after all", scope: "future" }]);
   });
 
   it("a correction under the thing's other name is the only one that waits", async () => {
