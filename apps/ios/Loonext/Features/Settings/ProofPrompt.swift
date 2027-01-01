@@ -83,7 +83,8 @@ private struct ProofPrompt: View {
     @State private var isBusy = false
     @State private var isRejected = false
     @State private var isResent = false
-    @State private var isRecovering = false
+    /// Set while they use a recovery code: the key of what the link back says.
+    @State private var backWords: String?
 
     private var repo: SettingsRepository {
         SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
@@ -116,29 +117,31 @@ private struct ProofPrompt: View {
     }
 
     @ViewBuilder private var question: some View {
-        if isRecovering {
+        if let backWords {
             RecoveryCodeSheet(
                 repo: repo,
+                back: backWords,
                 // Two-factor is off now, so the request that goes out again asks for the emailed code.
                 onRecovered: {
                     ProofDesk.shared.recoveries += 1
                     isGiven = true
                     isShown = false
                 },
-                onBack: { isRecovering = false },
+                onBack: { self.backWords = nil },
                 onDismiss: { isShown = false }
             )
         } else {
             HandoverProofSheet(
+                graph: graph,
                 kind: demand.kind,
                 pending: isBusy,
                 rejected: isRejected,
                 resent: isResent,
                 deletes: demand.action == "delete_records",
                 email: graph.sessionStore.current()?.email,
-                onNoAuthenticator: {
+                onNoFactor: { back in
                     isRejected = false
-                    isRecovering = true
+                    backWords = back
                 },
                 onConfirm: { code in Task { await confirm(code) } },
                 onResend: { Task { await resend() } },
@@ -164,15 +167,17 @@ private struct ProofPrompt: View {
         isBusy = false
     }
 
-    private func confirm(_ code: String) async {
+    private func confirm(_ code: String?) async {
         isRejected = false
         isBusy = true
         defer { isBusy = false }
         do {
-            if HandoverConfirmation.codeGoesToOurApi(demand.kind) {
-                try await repo.confirmAction(demand.companyId, action: demand.action, code: code)
-            } else {
-                try await handoverReproveFactor(graph: graph, repo: repo, code: code)
+            if let code {
+                if HandoverConfirmation.codeGoesToOurApi(demand.kind) {
+                    try await repo.confirmAction(demand.companyId, action: demand.action, code: code)
+                } else {
+                    try await handoverReproveFactor(graph: graph, repo: repo, code: code)
+                }
             }
             isGiven = true
             isShown = false
@@ -186,6 +191,8 @@ private struct ProofPrompt: View {
 /// For somebody asked for an authenticator they no longer have. Turns two-factor off.
 struct RecoveryCodeSheet: View {
     let repo: SettingsRepository
+    /// The key of what the link back to the question says.
+    let back: String
     let onRecovered: @MainActor () -> Void
     let onBack: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
@@ -218,7 +225,7 @@ struct RecoveryCodeSheet: View {
                     .accessibilityLabel(t("shell.mfaRecoveryCodeLabel"))
                     .focused($isTyping)
                 InlineError(error)
-                LinkButton(t("shell.mfaHaveItAfterAll"), action: onBack)
+                LinkButton(t(back), action: onBack)
                     .disabled(isBusy)
             }
             .padding(.top, 10)

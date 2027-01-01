@@ -318,14 +318,7 @@ export function OwnershipCard({ members }: { members: Member[] }) {
           sibling of the dialog above so it stacks over it — the consequences the
           person just read stay where they were, and cancelling here puts them back
           in front of them rather than throwing the whole decision away. */}
-      <HandoverConfirmDialog
-        kind={gate.kind}
-        pending={act.isPending || gate.requesting}
-        rejected={gate.rejected}
-        onConfirm={gate.handleConfirm}
-        onResend={gate.handleResend}
-        onCancel={gate.handleDismiss}
-      />
+      <HandoverConfirmDialog gate={gate} pending={act.isPending} />
     </SettingsCard>
   );
 }

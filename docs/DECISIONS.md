@@ -12164,13 +12164,18 @@ A finished task said when it had been due. A customer calls about the hallway, o
 - **The daily check notices a missing copy**, not only a missing setting.
 - Stored files have no older versions. A deleted file is gone.
 
-## D306 - a passkey is offered once sign-in can ask for it (amends D125)
+## D306 - a passkey is the easier second step, on all three apps (amends D125)
 
-The website's settings offered a passkey as the second step, and the sign-in page only ever asks for a code from an authenticator app. Somebody with a passkey alone would have been left with their recovery codes.
+A code from an authenticator app is a dozen presses on the phone that also holds the app. A passkey is one touch, and nobody can be tricked into reading it out to somebody.
 
-- **No app offers one until the sign-in page, the confirmation before a risky action and our own sign-in all accept it**, on the website and both phones, in one release.
-- The phones already hide it, because the website doesn't name the apps yet. The website now does the same.
-- D125 stands: when passkeys come, they are a second step and never the password.
+- **It is a second step after the password, never the password** (D125 stands).
+- **It is asked for in both places a code is**: when signing in, and before something that can't be undone. Somebody who has a passkey is asked for that first, and one other way is offered at a time: the code, then a recovery code. Two buttons that both say "code" get mixed up, and a recovery code turns two-factor off. Only the code has a second link, straight back to the passkey, for somebody who left it by mistake.
+- **A passkey that proved nothing says so**, whether it was refused or its window was closed. A question that can't find out what somebody has says that too, and never falls back to asking for a code.
+- **The face, the fingerprint or the screen lock is always asked for.** A passkey used without one is refused.
+- **Adding or removing one asks "confirm it's you" first**, like an authenticator app (D326). A new passkey can't vouch for the next change by itself.
+- **The apps offer one of each kind per person**, a passkey and an authenticator app. A passkey moves between somebody's own devices by itself.
+- **None is offered before every app somebody may have can ask for it.** One release teaches the website and both phones to ask. A later one names the phones, and that turns the offer on everywhere at once. That release also raises `app_release_policy.minimum_version` for both phones, because an older app offers a passkey and can't ask for it.
+- **Our apps are named in one list**, `packages/shared/src/our-apps.ts`, which the website shows Google and Apple and which the server's sign-in goes by. While one of the phones isn't in it, nobody is offered a passkey. Naming the iPhone app also lets a link to a conversation, a task or a call open in the app.
 
 ## D309 - an iPhone build for testers can go out between releases (amends D50)
 

@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  codeBeforePasswordTitle: "A code before a new password",
+  codeBeforePasswordBody: "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
   askedBeforeTextingTitle: "You decide if a customer hears about it",
   askedBeforeTextingBody: "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
   doneSaysWhenTitle: "See when work was finished",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   plannerOpensAheadBody: "Open it on a Friday evening or a Sunday and you see Monday, not a week that is over. Every visit says whose it is and the street. Book all keeps weekends free until you say you work them.",
   quotesFollowUpTitle: "Quotes follow up for you",
   quotesFollowUpBody: "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
-  automaticTextsStartOffTitle: "Automatic texts are off until you turn them on",
-  automaticTextsStartOffBody: "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  codeBeforePasswordTitle: "Un code avant un nouveau mot de passe",
+  codeBeforePasswordBody: "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
   askedBeforeTextingTitle: "Vous décidez si le client est averti",
   askedBeforeTextingBody: "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
   doneSaysWhenTitle: "Voyez quand le travail a été terminé",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   plannerOpensAheadBody: "Ouvrez-le un vendredi soir ou un dimanche : vous voyez lundi. Chaque visite dit pour qui elle est et la rue. « Tout planifier » garde la fin de semaine libre tant que vous n’y inscrivez pas d’heures.",
   quotesFollowUpTitle: "Les devis font leur propre suivi",
   quotesFollowUpBody: "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
-  automaticTextsStartOffTitle: "Les textos automatiques sont désactivés au départ",
-  automaticTextsStartOffBody: "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
 };

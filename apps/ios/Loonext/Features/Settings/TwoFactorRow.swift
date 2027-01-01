@@ -318,10 +318,11 @@ struct TwoFactorRow: View {
                     accessToken: token,
                     factorId: factorId,
                     rpId: Passkeys.relyingPartyId,
+                    step: .create,
                     locale: reader
                 )
                 guard let options = Passkeys.creationOptions(
-                    fromJson: challenge.creationOptionsJson
+                    fromJson: challenge.optionsJson
                 ) else {
                     throw ApiError(
                         code: ApiErrorCode.network,
@@ -364,7 +365,8 @@ struct TwoFactorRow: View {
                     factorId: factorId,
                     challengeId: challenge.challengeId,
                     rpId: Passkeys.relyingPartyId,
-                    registrationResponseJson: responseJson
+                    step: .create,
+                    responseJson: responseJson
                 )
                 // A workspace that requires two-factor lets this phone in with the new session.
                 scope.graph.sessionStore.save(session.session)

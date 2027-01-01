@@ -141,11 +141,17 @@ struct SettingsAuthClient: Sendable {
 
     // MARK: - Passkeys (#473)
 
-    /// A WebAuthn creation ceremony, waiting for an authenticator.
+    /// Making a passkey, or using one that was made before.
+    enum PasskeyStep: String, Sendable {
+        case create
+        case use = "request"
+    }
+
+    /// What the server asks this phone to do with a passkey.
     struct WebauthnChallenge: Sendable {
         let challengeId: String
-        /// The server's `PublicKeyCredentialCreationOptionsJSON`, verbatim.
-        let creationOptionsJson: String
+        /// The server's standard passkey options JSON, verbatim.
+        let optionsJson: String
     }
 
     /// Start enrolling a passkey. Same endpoint as TOTP, different factor type.
@@ -175,7 +181,7 @@ struct SettingsAuthClient: Sendable {
         return id
     }
 
-    /// Ask for a creation ceremony.
+    /// Ask what this phone should do with a passkey: make one or use one.
     ///
     /// `rpOrigins` carries the https origin rather than a hand-written app
     /// origin: the platform derives the caller's origin itself once the domain
@@ -185,6 +191,7 @@ struct SettingsAuthClient: Sendable {
         accessToken: String,
         factorId: String,
         rpId: String,
+        step: PasskeyStep,
         locale: String? = nil
     ) async throws -> WebauthnChallenge {
         let data = try await request(
@@ -200,11 +207,10 @@ struct SettingsAuthClient: Sendable {
         )
         let object = (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue
         let webauthn = object?["webauthn"]?.objectValue
-        // Enrolling a fresh factor can only be a creation ceremony. If the server
-        // asks for an assertion instead, something is being replayed — stop
-        // rather than sign whatever was sent.
+        // Setting one up asks for a new passkey, signing in for the one they have.
+        // Anything else is stopped rather than signed.
         guard let id = object?["id"]?.stringValue,
-              webauthn?["type"]?.stringValue == "create",
+              webauthn?["type"]?.stringValue == step.rawValue,
               let publicKey = webauthn?["credential_options"]?.objectValue?["publicKey"],
               let optionsData = try? JSONEncoder().encode(publicKey),
               let optionsJson = String(data: optionsData, encoding: .utf8)
@@ -215,7 +221,7 @@ struct SettingsAuthClient: Sendable {
                 httpStatus: 0
             )
         }
-        return WebauthnChallenge(challengeId: id, creationOptionsJson: optionsJson)
+        return WebauthnChallenge(challengeId: id, optionsJson: optionsJson)
     }
 
     /// Hand the authenticator's answer back. On success GoTrue returns a FRESH
@@ -225,11 +231,12 @@ struct SettingsAuthClient: Sendable {
         factorId: String,
         challengeId: String,
         rpId: String,
-        registrationResponseJson: String
+        step: PasskeyStep,
+        responseJson: String
     ) async throws -> AuthSession {
         // Re-parsed rather than re-built: re-encoding the platform's answer by
         // hand is how a clientDataJSON stops matching its own signature.
-        guard let responseData = registrationResponseJson.data(using: .utf8),
+        guard let responseData = responseJson.data(using: .utf8),
               let credential = try? JSONDecoder().decode(JSONValue.self, from: responseData)
         else {
             throw ApiError(
@@ -246,7 +253,7 @@ struct SettingsAuthClient: Sendable {
                 "webauthn": .object([
                     "rpId": .string(rpId),
                     "rpOrigins": .array([.string("https://\(rpId)")]),
-                    "type": .string("create"),
+                    "type": .string(step.rawValue),
                     "credential_response": credential,
                 ]),
             ],

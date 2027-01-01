@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "codeBeforePassword",
+      "date": "2027-01-01",
+      "href": "/settings/account",
+      "en": {
+        "title": "A code before a new password",
+        "body": "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open."
+      },
+      "fr": {
+        "title": "Un code avant un nouveau mot de passe",
+        "body": "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert."
+      }
+    },
+    {
       "id": "askedBeforeTexting",
       "date": "2026-12-28",
       "href": "/tasks",
@@ -171,11 +184,11 @@
       "href": "/trash",
       "en": {
         "title": "A code before what matters most",
-        "body": "Deleting for good, exporting, payment details, a new password, two-factor and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
+        "body": "Deleting for good, exporting, payment details, two-factor changes and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
       },
       "fr": {
         "title": "Un code avant ce qui compte le plus",
-        "body": "Supprimer pour de bon, exporter, ouvrir les informations de paiement, changer le mot de passe ou la double authentification ou nommer un administrateur demande un code, valable dix minutes."
+        "body": "Supprimer pour de bon, exporter, ouvrir les informations de paiement, modifier la double authentification ou nommer un administrateur demande un code, valable dix minutes."
       }
     },
     {

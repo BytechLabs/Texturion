@@ -125,6 +125,8 @@ class ProofPromptTest {
         window.waitUntil("the refusal") { window.shows("That code didn't work", partly = true) }
         assertEquals(1, sent(PURGE))
         assertFalse("the wrong digits are gone", window.canPress("Delete"))
+        window.type("1")
+        assertFalse("the next code isn't wrong yet", window.shows("That code didn't work", partly = true))
         enter("123456")
         waitFor("Deleted forever")
     }

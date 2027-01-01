@@ -152,7 +152,7 @@ export async function requireActionConfirmation(
       return errorResponse(
         c,
         "mfa_reprove_required",
-        `Confirm with your authenticator app before ${before}.`,
+        `Confirm it's you before ${before}.`,
       );
     }
   }

@@ -73,6 +73,7 @@ internal fun CloseWorkspaceRow(scope: SettingsScope, workspaceName: String, onCl
     val pending = proof
     if (pending != null) {
         HandoverConfirmDialog(
+            graph = scope.graph,
             kind = pending.kind,
             pending = isClosing,
             rejected = codeRejected,

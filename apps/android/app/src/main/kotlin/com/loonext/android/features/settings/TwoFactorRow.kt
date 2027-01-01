@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.loonext.android.core.auth.PasskeyStep
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -184,9 +185,9 @@ private fun TwoFactorBody(
                 )
                 val factorId = factor["id"]!!.toString().trim('"')
                 val challenge = scope.graph.supabaseAuth.challengeWebauthn(
-                    token, factorId, WEBAUTHN_RP_ID,
+                    token, factorId, WEBAUTHN_RP_ID, PasskeyStep.CREATE,
                 )
-                when (val created = createPasskey(context, challenge.creationOptionsJson)) {
+                when (val created = createPasskey(context, challenge.optionsJson)) {
                     is PasskeyResult.Dismissed -> {
                         // They changed their mind, which is not an error.
                         scope.graph.supabaseAuth.unenrollFactor(token, factorId)
@@ -200,13 +201,14 @@ private fun TwoFactorBody(
                         if (created.domainNotAssociated) passkeysAvailable = false
                     }
 
-                    is PasskeyResult.Created -> {
+                    is PasskeyResult.Answered -> {
                         val next = scope.graph.supabaseAuth.verifyWebauthn(
                             token,
                             factorId,
                             challenge.challengeId,
                             WEBAUTHN_RP_ID,
-                            created.registrationResponseJson,
+                            PasskeyStep.CREATE,
+                            created.responseJson,
                         )
                         scope.graph.sessionStore.save(next.toSession())
                         val issued = scope.repo.issueRecoveryCodes(scope.companyId)
