@@ -42,6 +42,40 @@ func speechShape(_ direction: String) -> UnevenRoundedRectangle {
     )
 }
 
+func messagePhoneLink(_ number: String) -> String { "loonext-message-phone://dial/\(number)" }
+
+/// Words that can be pressed, inside `opensPressed`.
+func pressable(_ words: String, opens link: String) -> AttributedString {
+    var pressed = AttributedString(words)
+    pressed.link = URL(string: link)
+    pressed.underlineStyle = .single
+    return pressed
+}
+
+extension View {
+    /// What a press on `pressable` words does: a customer's page, what can be done with a number, or the rest of a list.
+    func opensPressed(
+        phone onSelect: (@MainActor (String) -> Void)?, others onAll: (@MainActor () -> Void)? = nil
+    ) -> some View {
+        environment(\.openURL, OpenURLAction { url in
+            let id = String(url.path.dropFirst())
+            if url.scheme == "loonext-contact", !id.isEmpty {
+                MainActor.assumeIsolated { AppRouter.shared.openContactId = id }
+                return .handled
+            }
+            if url.scheme == "loonext-others", let onAll {
+                MainActor.assumeIsolated { onAll() }
+                return .handled
+            }
+            guard url.scheme == "loonext-message-phone", url.host == "dial",
+                  let onSelect, let number = Nanp.normalize(id)
+            else { return .discarded }
+            MainActor.assumeIsolated { onSelect(number) }
+            return .handled
+        })
+    }
+}
+
 /// The task a text became, or the one a note is on.
 func taskLink(of message: Message) -> MessageTaskLink? {
     message.promoted_task ?? message.promoted_tasks?.first ?? message.task
@@ -61,6 +95,10 @@ struct MessageBubble: View {
     var namesSender = false
     /// The newest one says whether it arrived.
     var showsArrival = false
+    /// The last of the texts that also went to these people.
+    var showsOthers = false
+    /// Somebody who can't write to the customer isn't told who gets a reply.
+    var canReply = false
     /// The task it became, once the tasks are read.
     var task: WorkTask?
     /// The customer's own zone, when it is known.
@@ -107,7 +145,7 @@ struct MessageBubble: View {
                             fileSources: NoteFileSource.available
                         ),
                         details: messageDetails(
-                            message, authorName: authorName, theirZone: theirZone, locale: appLocale
+                            message, authorName: authorName, theirZone: theirZone, showsOthers: showsOthers, locale: appLocale
                         ),
                         onSelect: perform
                     )
@@ -130,12 +168,14 @@ struct MessageBubble: View {
         .sheet(isPresented: $selectingText) { textToSelect }
     }
 
-    /// At most one: why it didn't go, that it arrived, or the task it became.
+    /// At most one: who else got it, why it didn't go, that it arrived, or the task it became.
     @ViewBuilder
     private var lineUnder: some View {
         let unsent = failed || (outbound && message.status == MessageStatus.queued)
         let made = done || task?.task.done == true ? nil : taskLink(of: message)
-        if unsent || (showsArrival && made == nil) {
+        if showsOthers, let others = message.also_to, !others.isEmpty {
+            OthersLine(others: others, replyGoesTo: canReply ? authorName : nil, onSelectPhone: onSelectPhone)
+        } else if unsent || (showsArrival && made == nil) {
             DeliveryLine(message: message, actions: actions)
         } else if let made {
             TaskWords(link: made, isOurs: outbound, onOpen: actions.onOpenTask)
@@ -223,14 +263,7 @@ struct MessageBubble: View {
             .foregroundStyle(ink)
             .tint(ink)
             .strikethrough(done)
-            .environment(\.openURL, OpenURLAction { url in
-                guard url.scheme == "loonext-message-phone", url.host == "dial",
-                      let onSelectPhone,
-                      let number = Nanp.normalize(String(url.path.dropFirst()))
-                else { return .discarded }
-                MainActor.assumeIsolated { onSelectPhone(number) }
-                return .handled
-            })
+            .opensPressed(phone: onSelectPhone)
             .voiceOverLabel(hasPhoneLinks ? nil : "\(from) \(message.body)")
     }
 
@@ -316,10 +349,7 @@ struct MessageBubble: View {
         for phone in MessagePhones.find(in: body) {
             rendered += AttributedString(text.substring(with: NSRange(location: offset, length: phone.start - offset)))
             let range = NSRange(location: phone.start, length: phone.end - phone.start)
-            var number = AttributedString(text.substring(with: range))
-            number.link = URL(string: "loonext-message-phone://dial/\(phone.e164)")
-            number.underlineStyle = .single
-            rendered += number
+            rendered += pressable(text.substring(with: range), opens: messagePhoneLink(phone.e164))
             offset = phone.end
         }
         rendered += AttributedString(text.substring(from: offset))
@@ -409,7 +439,9 @@ private struct SelectableMessageText: UIViewRepresentable {
 }
 
 /// Who, when and whether it arrived: what a text leaves out, said in its menu (D245).
-func messageDetails(_ message: Message, authorName: String, theirZone: TimeZone?, locale: String?) -> String {
+func messageDetails(
+    _ message: Message, authorName: String, theirZone: TimeZone?, showsOthers: Bool, locale: String?
+) -> String {
     let at = parseWireTimestamp(message.created_at)
     var parts = [authorName, TimestampFormat.label(message.created_at, style: .clock, locale: locale)]
     if let at, let theirZone, theirZone.secondsFromGMT(for: at) != TimeZone.current.secondsFromGMT(for: at) {
@@ -421,6 +453,10 @@ func messageDetails(_ message: Message, authorName: String, theirZone: TimeZone?
     }
     if message.edited_at != nil {
         parts.append(AppStrings.translate(locale, "contactsTasks.commentEdited"))
+    }
+    if !showsOthers, let others = message.also_to, !others.isEmpty {
+        let said = alsoSentTo(others, locale: locale)
+        parts.append(said.prefix(1).lowercased() + said.dropFirst())
     }
     return parts.joined(separator: ", ")
 }

@@ -299,6 +299,7 @@ const SUITES = [
   "support_portal",
   "support_portal_wrong_hands",
   "quote_options",
+  "a_text_to_several_says_so",
 ];
 
 const args = process.argv.slice(2);

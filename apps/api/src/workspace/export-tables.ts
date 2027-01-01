@@ -53,7 +53,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     fileName: "Messages",
     columns:
       "id,conversation_id,direction,body,status,sent_by_user_id,done_at,created_at,source," +
-      "reaction_emoji,reaction_to_message_id,reaction_removed",
+      "also_to,reaction_emoji,reaction_to_message_id,reaction_removed",
     liveOnly: true,
     parent: "conversations",
   },

@@ -295,6 +295,26 @@ final class ConversationPicturesTests: XCTestCase {
         )
     }
 
+    /// The older text names them in its menu, and the newest one under it.
+    func testTextsThatWentToOthersToo() async throws {
+        let dana = #"{"phone_e164":"+14155550122","contact_id":"k2","name":"Dana Sample"}"#
+        func conversation(_ others: [String]) -> [String: String] {
+            let people = #","also_to":[\#(others.joined(separator: ","))]"#
+            return customer(
+                texts: [
+                    said("o2", at(0, 8, 34), "inbound", "Thank you all", people),
+                    said("o1", at(0, 8, 31), "inbound", "Does Thursday at 9 work for everybody?", people),
+                ] + texts,
+                owesMoney: false
+            )
+        }
+        func number(_ last: Int) -> String {
+            #"{"phone_e164":"+141555501\#(last)","contact_id":null,"name":null}"#
+        }
+        try await keepConversation("conversation also sent to two", conversation([dana, number(77)]))
+        try await keepConversation("conversation also sent to seven", conversation([dana] + (80...85).map(number)))
+    }
+
     func testSomebodyWhoOptedOutWithAPinnedNote() async throws {
         let pinned = texts[1].replacingOccurrences(
             of: #","sent_by_user_id""#, with: #","pinned_at":"\#(at(0, 8, 0))","sent_by_user_id""#

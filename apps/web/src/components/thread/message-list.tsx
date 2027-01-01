@@ -30,6 +30,7 @@ import { useConversationTasks } from "@/lib/api/tasks";
 import type { Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { sentAutomaticallyLabel } from "@/lib/format/message-automation";
+import { lastToSameOthers } from "@/lib/messaging/also-to";
 import { contactDisplayName } from "@/lib/format/phone";
 import { THREAD_MESSAGE_PARAM } from "@/lib/inbox/thread-href";
 import { reducedMotionScrollBehavior } from "@/lib/motion";
@@ -521,6 +522,7 @@ export function MessageList({
   const lastMessage: Message | undefined = messages[messages.length - 1];
   // Only the last text says whether it arrived, and only when it is ours.
   const lastText = messages.findLast((message) => message.direction !== "note");
+  const saysOthers = useMemo(() => lastToSameOthers(messages), [messages]);
   const lastTextId = lastText?.direction === "outbound" ? lastText.id : undefined;
   const lastMessageId = lastMessage?.id;
   const prevLastMessageId = useRef<string | undefined>(lastMessageId);
@@ -699,6 +701,7 @@ export function MessageList({
                             message={message}
                             reaction={reactions.get(message.id)}
                             showsArrival={message.id === lastTextId}
+                            showsOthers={saysOthers.has(message.id)}
                             conversationId={conversationId}
                             contactName={contactName}
                             contactTimeZone={contactTimeZone}

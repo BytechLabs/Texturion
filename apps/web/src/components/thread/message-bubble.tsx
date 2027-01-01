@@ -1,11 +1,14 @@
 "use client";
 
-import { memo, useId } from "react";
+import { Users } from "lucide-react";
+import Link from "next/link";
+import { Fragment, memo, useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
   failureReasonOf,
   mmsMediaKind,
+  normalizeNanpInput,
   sendFailureAction,
   sendFailureMessageKey,
 } from "@loonext/shared";
@@ -19,9 +22,10 @@ import type { Elsewhere } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
 import { useRetryMessage } from "@/lib/api/messages";
-import type { AttachmentSummary, ChecklistTask, Message, MessageTaskLink } from "@/lib/api/types";
+import type { AlsoTo, AttachmentSummary, ChecklistTask, Message, MessageTaskLink } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
 import { useCanReachCustomers } from "@/lib/hooks/use-may";
+import { othersInWords } from "@/lib/messaging/also-to";
 import { requestSendAgain } from "@/lib/messaging/composer-drafts";
 import { cn } from "@/lib/utils";
 
@@ -128,6 +132,41 @@ function TaskLine({ task }: { task: MessageTaskLink }) {
   );
 }
 
+const PERSON = "tap-target rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Who else the customer sent it to. Without it a text to two people reads like one to us. */
+function OthersLine({ others, replyGoesTo, onSelectPhone }: {
+  others: readonly AlsoTo[];
+  /** Null for somebody who can't reply. */
+  replyGoesTo: string | null;
+  onSelectPhone?: (number: string) => void;
+}) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const [before, after = ""] = t("thread.alsoSentTo", { names: "\n" }).split("\n");
+  const pieces = othersInWords(others, t, all);
+  // "Acme Inc." brings its own.
+  const stop = pieces.at(-1)?.name.endsWith(".") ? "" : ".";
+
+  function piece(name: string, person?: AlsoTo): ReactNode {
+    if (!person) return <button type="button" onClick={() => setAll(true)} className={PERSON}>{name}</button>;
+    if (person.contact_id) return <Link href={`/contacts/${person.contact_id}`} className={PERSON}>{name}</Link>;
+    if (!onSelectPhone || !normalizeNanpInput(person.phone_e164)) return <span className="whitespace-nowrap">{name}</span>;
+    return <button type="button" aria-haspopup="dialog" onClick={() => onSelectPhone(person.phone_e164)} className={PERSON}>{name}</button>;
+  }
+
+  return (
+    <p className="flex gap-1.5 px-1 text-[13px] text-app-muted">
+      <Users className="mt-[3px] size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span>
+        {before}
+        {pieces.map(({ before: joined, name, person }) => <Fragment key={person?.phone_e164 ?? "rest"}>{joined}{piece(name, person)}</Fragment>)}
+        {after}{stop}{replyGoesTo !== null && ` ${t("thread.onlyCustomerGetsReply", { name: replyGoesTo })}`}
+      </span>
+    </p>
+  );
+}
+
 /**
  * What came with a message: photos as thumbnails, then clips that play in
  * place, then every other file as a chip (#189).
@@ -189,13 +228,17 @@ function MessageMedia({
 }
 
 /** Who, when and whether it arrived: what a text leaves out, said in its menu. */
-function messageDetails(message: Message, author: string, t: Translate, elsewhere?: Elsewhere): string {
+function messageDetails(message: Message, author: string, t: Translate, showsOthers: boolean, elsewhere?: Elsewhere): string {
   const parts = [author, formatTimestamp(message.created_at, { style: "clock", t })];
   if (elsewhere && otherClock(message.created_at, elsewhere, t)) {
     parts.push(t("thread.sentTheirTime", { time: formatTimestamp(message.created_at, { style: "timeOnly", timeZone: elsewhere.timeZone, t }) }));
   }
   if (message.direction === "outbound" && message.status === "delivered") parts.push(t("thread.srDelivered"));
   if (message.edited_at) parts.push(t("tasks.commentEdited"));
+  if (!showsOthers && message.also_to?.length) {
+    const said = t("thread.alsoSentTo", { names: othersInWords(message.also_to, t).map(({ before, name }) => before + name).join("") });
+    parts.push(said.charAt(0).toLowerCase() + said.slice(1));
+  }
   return parts.join(", ");
 }
 
@@ -233,6 +276,7 @@ function MessageBubbleView({
   message,
   reaction,
   showsArrival = false,
+  showsOthers = false,
   conversationId,
   contactName,
   contactTimeZone = null,
@@ -246,6 +290,8 @@ function MessageBubbleView({
   reaction?: string;
   /** The last thing said, and ours: whether it arrived is news. */
   showsArrival?: boolean;
+  /** The last of the texts that also went to these people. */
+  showsOthers?: boolean;
   conversationId: string;
   contactName: string;
   /** #720: the customer's own zone, when we know it. */
@@ -274,7 +320,9 @@ function MessageBubbleView({
   const unsent = outbound && (message.status === "failed" || message.status === "queued") ? message.status : null;
 
   let line: ReactNode = null;
-  if (unsent || (showsArrival && madeTask === null)) {
+  if (showsOthers && message.also_to?.length) {
+    line = <OthersLine others={message.also_to} replyGoesTo={allowFailureActions ? contactName : null} onSelectPhone={onSelectPhone} />;
+  } else if (unsent || (showsArrival && madeTask === null)) {
     line = (
       <DeliveryState
         message={message}
@@ -293,7 +341,7 @@ function MessageBubbleView({
     <MessageMenuScope
       message={message}
       conversationId={conversationId}
-      details={messageDetails(message, author, t, contactTimeZone ? { timeZone: contactTimeZone, whose: contactName } : undefined)}
+      details={messageDetails(message, author, t, showsOthers, contactTimeZone ? { timeZone: contactTimeZone, whose: contactName } : undefined)}
     >
     <div
       className={cn(

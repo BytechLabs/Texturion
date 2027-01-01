@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  textsToSeveralTitle: "See who else got a text",
+  textsToSeveralBody: "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
   changesShowRightAwayTitle: "See a colleague’s changes right away",
   changesShowRightAwayBody: "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
   bothKeepTheirWordsTitle: "Write notes at the same time",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   doThisAgainBody: "Finished a yearly service? Open the task, press Do this again and pick every 3 months, every 6 months or every year. It comes back by itself with the customer and the address, and opens the last one with its photos.",
   weekCarriesOnTitle: "Next week from last week",
   weekCarriesOnBody: "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
-  chaseFromForYouTitle: "Chase a quote from For you",
-  chaseFromForYouBody: "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  textsToSeveralTitle: "Voyez qui d’autre a reçu un texto",
+  textsToSeveralBody: "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
   changesShowRightAwayTitle: "Voyez tout de suite les changements d’un collègue",
   changesShowRightAwayBody: "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
   bothKeepTheirWordsTitle: "Écrivez des notes en même temps",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   doThisAgainBody: "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
   weekCarriesOnTitle: "La semaine prochaine, comme celle d’avant",
   weekCarriesOnBody: "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
-  chaseFromForYouTitle: "Relancez une soumission depuis Pour vous",
-  chaseFromForYouBody: "Touchez une soumission sans réponse pour noter un oui. Une soumission, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
 };
