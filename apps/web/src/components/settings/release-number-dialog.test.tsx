@@ -171,7 +171,7 @@ function attemptRelease() {
 
 /** Type six digits into the confirmation dialog and press Confirm. */
 async function answer(digits: string) {
-  fireEvent.change(screen.getByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
+  fireEvent.change(await screen.findByLabelText(sayEnglish(HANDOVER_CONFIRM_FIELD)), {
     target: { value: digits },
   });
   // Awaited: the `reprove` path talks to Supabase before it retries, and the

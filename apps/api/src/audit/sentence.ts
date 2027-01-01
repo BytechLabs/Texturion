@@ -544,14 +544,14 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     ),
     fr: byStatus(
       {
-        sent: ({ name }) => `le devis pour ${name} a été envoyé`,
-        viewed: ({ name }) => `${name} a ouvert le devis`,
-        accepted: ({ name }) => `${name} a dit oui au devis`,
-        declined: ({ name }) => `${name} a dit non au devis`,
-        withdrawn: ({ name }) => `le devis pour ${name} a été retiré`,
-        expired: ({ name }) => `le devis pour ${name} a expiré`,
+        sent: ({ name }) => `la soumission pour ${name} a été envoyée`,
+        viewed: ({ name }) => `${name} a ouvert la soumission`,
+        accepted: ({ name }) => `${name} a dit oui à la soumission`,
+        declined: ({ name }) => `${name} a dit non à la soumission`,
+        withdrawn: ({ name }) => `la soumission pour ${name} a été retirée`,
+        expired: ({ name }) => `la soumission pour ${name} a expiré`,
       },
-      ({ name }) => `le devis pour ${name} a été modifié`,
+      ({ name }) => `la soumission pour ${name} a été modifiée`,
     ),
   },
   "attachment.quarantined": {

@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { arcSentence, noArcReason, unansweredLine } from "./response-time-card";
+import { arcSentence, comparison, unansweredLine } from "./response-time-card";
 import { makeTranslate } from "@/i18n/translate";
 import type { ResponseTimeReport } from "@/lib/api/reports";
 
@@ -104,31 +104,26 @@ describe(arcSentence, () => {
   });
 });
 
-describe(noArcReason, () => {
-  it("explains a young workspace instead of comparing it to itself", () => {
-    expect(
-      noArcReason(report({ baseline_unavailable: "too_new" }), t),
-    ).toContain("fortnight");
-  });
+describe(comparison, () => {
+  const baseline = { since: "", until: "", leads: 5, answered: 5, median_seconds: 270 };
 
-  it("explains an empty first fortnight rather than claiming progress from zero", () => {
-    expect(
-      noArcReason(report({ baseline_unavailable: "no_answered_leads" }), t),
-    ).toContain("nothing to compare");
+  it("says nothing while there is nothing to compare to", () => {
+    for (const reason of ["too_new", "no_answered_leads", "collecting"] as const) {
+      expect(comparison(report({ baseline_unavailable: reason }), t)).toBeNull();
+    }
+    expect(comparison(report({ baseline, median_seconds: null }), t)).toBeNull();
   });
 
   it("says flat is flat", () => {
-    expect(noArcReason(report({}), t)).toBe(
-      "About the same as when you started",
-    );
+    expect(comparison(report({ baseline }), t)).toBe("About the same as when you started");
   });
 });
 
 describe(unansweredLine, () => {
   it("names one lead in the singular, because it often is one", () => {
-    // "1 leads nobody answered" is the kind of thing that makes a careful reader
+    // "1 new customers nobody answered" is the kind of thing that makes a careful reader
     // stop trusting the rest of the panel.
-    expect(unansweredLine(1, t)).toBe("1 lead nobody answered");
-    expect(unansweredLine(2, t)).toBe("2 leads nobody answered");
+    expect(unansweredLine(1, t)).toBe("1 new customer nobody answered");
+    expect(unansweredLine(2, t)).toBe("2 new customers nobody answered");
   });
 });

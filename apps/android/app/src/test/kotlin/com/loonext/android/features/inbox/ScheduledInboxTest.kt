@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
 import com.loonext.android.core.auth.Session
@@ -130,7 +132,8 @@ class ScheduledInboxTest {
                 }
                 assertEquals(List(readsBeforeOpen + 1) { "line-a" }, requestedLines.toList())
 
-                compose.onNodeWithText("Annuler").performClick()
+                compose.onNodeWithText(body).performTouchInput { longClick() }
+                compose.onNodeWithText("Ne pas envoyer").performClick()
                 compose.waitUntil(timeoutMillis = 5000) {
                     compose.onAllNodesWithText(
                         "Rien n'est en attente d'envoi. Tout ce que vous programmez apparaît ici.",

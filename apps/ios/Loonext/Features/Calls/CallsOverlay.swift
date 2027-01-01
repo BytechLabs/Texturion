@@ -97,7 +97,7 @@ private struct SoftphoneNotice: View {
             Spacer(minLength: 4)
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
-                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .font(.scaled(IconSize.small, weight: .semibold, inside: 28))
                     .foregroundStyle(BrandColor.muted500)
                     .frame(width: 28, height: 28)
             }
@@ -227,7 +227,7 @@ struct CallChip: View {
                 manager.dismiss(call.id)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.scaled(IconSize.small, weight: .semibold))
+                    .font(.scaled(IconSize.small, weight: .semibold, inside: 44))
                     .foregroundStyle(BrandColor.muted600)
                     .frame(width: 44, height: 44)
                     .background(BrandColor.inset, in: Circle())
@@ -239,7 +239,7 @@ struct CallChip: View {
                 manager.hangup(call.id)
             } label: {
                 Image(systemName: "phone.down")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
+                    .font(.scaled(IconSize.standard, weight: .semibold, inside: 44))
                     .foregroundStyle(BrandColor.destructive)
                     .frame(width: 44, height: 44)
                     .background(BrandColor.destructiveContainer, in: Circle())

@@ -35,14 +35,21 @@ class ResponseTimeFormatTest {
     @Test
     fun `says the largest unit that still tells the truth`() {
         for ((seconds, expected) in cases) {
-            assertEquals("$seconds", expected, ResponseTimeFormat.format(seconds))
+            assertEquals("$seconds", expected, ResponseTimeFormat.format(seconds, "en"))
         }
     }
 
     @Test
+    fun `says it in French`() {
+        assertEquals("5 s", ResponseTimeFormat.format(5.0, "fr-CA"))
+        assertEquals("1 h 30 min", ResponseTimeFormat.format(5400.0, "fr-CA"))
+        assertEquals("2 jours", ResponseTimeFormat.format(172800.0, "fr-CA"))
+    }
+
+    @Test
     fun `refuses to invent a zero when there is no median`() {
-        assertEquals("—", ResponseTimeFormat.format(null))
-        assertEquals("—", ResponseTimeFormat.format(Double.NaN))
+        assertEquals("—", ResponseTimeFormat.format(null, "en"))
+        assertEquals("—", ResponseTimeFormat.format(Double.NaN, "en"))
     }
 
     @Test

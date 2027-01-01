@@ -145,7 +145,7 @@ struct AttachmentsGalleryView: View {
         HStack(spacing: 8) {
             Button(action: onBack) {
                 Image(systemName: "chevron.backward")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
+                    .font(.scaled(IconSize.standard, weight: .semibold, inside: 36))
                     .foregroundStyle(BrandColor.ink)
                     .frame(width: 36, height: 36)
             }

@@ -284,7 +284,7 @@ struct AccountSheet: View {
             HStack(spacing: 12) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: icon)
-                        .font(.scaled(IconSize.standard))
+                        .font(.scaled(IconSize.standard, inside: 36))
                         .foregroundStyle(destructive ? BrandColor.destructive : BrandColor.muted900)
                         .frame(width: 36, height: 36)
                         .background(

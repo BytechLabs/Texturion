@@ -114,9 +114,9 @@ class HelpSectionTest {
     @Test
     fun `an answer opens under its question`() {
         showHelp()
-        val answer = compose.onNodeWithText("Approval usually takes 3 to 7 business days", substring = true)
+        val answer = compose.onNodeWithText("This usually takes 3 to 7 business days", substring = true)
         answer.assertDoesNotExist()
-        compose.onNodeWithText("Why won't my text to a US number send?").performClick()
+        compose.onNodeWithText("Why won't my text to the US send?").performClick()
         answer.assertExists()
     }
 

@@ -52,8 +52,8 @@ final class QuoteChaser {
         return steps
     }
 
-    /// `name` is the customer's, since the list holds more than one.
-    func take(_ step: Step, on quote: Quote, name: String?, locale: String?) {
+    /// `name` is the customer's, since the list holds more than one. `option` says which of several prices.
+    func take(_ step: Step, on quote: Quote, name: String?, option: Int? = nil, locale: String?) {
         guard busyId == nil else { return }
         if step != .saidYes { textingId = quote.id }
         carryOut(quote, locale: locale) {
@@ -64,14 +64,12 @@ final class QuoteChaser {
             case .remind:
                 try await self.quotes.remind(companyId: self.companyId, quoteId: quote.id)
             case .saidYes:
-                try await self.decide(quote, "accept")
+                try await self.quotes.decide(
+                    companyId: self.companyId, quoteId: quote.id, action: "accept", option: option
+                )
                 self.offerUndo(quote, name: name, locale: locale)
             }
         }
-    }
-
-    private func decide(_ quote: Quote, _ action: String) async throws {
-        try await quotes.decide(companyId: companyId, quoteId: quote.id, action: action)
     }
 
     /// It asks nothing first, so a slip is only undone.
@@ -81,7 +79,11 @@ final class QuoteChaser {
             id: AppRouter.newNoticeId(),
             text: said ?? AppStrings.translate(locale, "quotes.markAccepted"),
             locale: locale,
-            undo: { self.carryOut(quote, locale: locale) { try await self.decide(quote, "undo-acceptance") } }
+            undo: {
+                self.carryOut(quote, locale: locale) {
+                    try await self.quotes.decide(companyId: self.companyId, quoteId: quote.id, action: "undo-acceptance")
+                }
+            }
         )
     }
 

@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 const ROW =
   "flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
-/** Red for what failed or was missed, amber for what somebody should look at. */
-type Tone = "failed" | "check";
+/** Red for what failed or was missed, amber for what somebody should look at, ink for what nobody has heard yet. */
+type Tone = "failed" | "check" | "new";
 
-const TONE_TEXT = { failed: "text-app-clay", check: "text-warning" } as const satisfies Record<Tone, string>;
+const TONE_TEXT = { failed: "text-app-clay", check: "text-warning", new: "text-app-ink" } as const satisfies Record<Tone, string>;
 
 const SIGN = {
   failed: "bg-app-clay/10 text-app-clay dark:bg-app-clay/15",
@@ -28,6 +28,7 @@ export function Row({
   lead,
   title,
   chip,
+  badge,
   detail,
   tone,
   figure,
@@ -38,8 +39,10 @@ export function Row({
   title: string;
   /** Loud for a new customer, quiet for a fact. */
   chip?: { says: string; quiet?: boolean };
+  /** A sign the lists of calls and customers show too. */
+  badge?: React.ReactNode;
   detail?: React.ReactNode;
-  /** The detail is something wrong. */
+  /** The detail is something wrong, or new. */
   tone?: Tone;
   figure?: React.ReactNode;
   className?: string;
@@ -60,6 +63,7 @@ export function Row({
               {chip.says}
             </span>
           )}
+          {badge}
           {figure && <span className="ml-auto shrink-0 text-[11.5px] text-app-muted-2">{figure}</span>}
         </span>
         {detail && (

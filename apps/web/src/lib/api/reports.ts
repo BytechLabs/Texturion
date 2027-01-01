@@ -6,11 +6,9 @@
  * computed twice is a median that can disagree with itself.
  */
 import type {
-  MissedCallerTotals,
   PipelineInsightKey,
   PipelineReport,
   PipelineStage,
-  ResponseBaselineProgress,
 } from "@loonext/shared";
 import { useQuery } from "@tanstack/react-query";
 
@@ -36,7 +34,6 @@ export interface ResponseTimeReport {
   leads: number;
   answered: number;
   unanswered: number;
-  missed_callers?: MissedCallerTotals | null;
   median_seconds: number | null;
   p90_seconds: number | null;
   business_hours: ResponseTimeSide;
@@ -49,6 +46,8 @@ export interface ResponseTimeReport {
    */
   by_number: {
     number_e164: string;
+    /** What the crew calls it, when somebody named it. */
+    label?: string | null;
     phone_number_id: string;
     leads: number;
     answered: number;
@@ -65,7 +64,6 @@ export interface ResponseTimeReport {
     median_seconds: number | null;
   } | null;
   baseline_unavailable: string | null;
-  baseline_progress?: ResponseBaselineProgress | null;
   improved_by_seconds: number | null;
   split_truncated: boolean;
   split_row_limit: number;

@@ -273,6 +273,7 @@ fun OwnershipPrompt(scope: SettingsScope, onChanged: () -> Unit) {
 
     proof?.let { pending ->
         HandoverConfirmDialog(
+            graph = scope.graph,
             kind = pending.kind,
             pending = busy,
             rejected = codeRejected,

@@ -65,7 +65,7 @@ struct SelectionBar<MenuItems: View>: View {
 
     private func icon(_ name: String) -> some View {
         Image(systemName: name)
-            .font(.scaled(IconSize.standard, weight: .semibold))
+            .font(.scaled(IconSize.standard, weight: .semibold, inside: 44))
             .foregroundStyle(BrandColor.ink)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())

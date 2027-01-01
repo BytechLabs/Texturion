@@ -47,7 +47,7 @@ class PipelineHeadlineTest {
             MessageLocale.FR_CA,
         )
         assertTrue(french, french.contains("75"))
-        assertTrue(french, french.contains("devis"))
+        assertTrue(french, french.contains("soumission"))
         // The English is right there in the same payload, so a client that
         // preferred it would look identical to one that had no French at all.
         assertTrue(french, !french.contains("You win"))

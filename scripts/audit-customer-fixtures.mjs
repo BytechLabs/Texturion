@@ -20,7 +20,7 @@ const CUSTOMERS = [
     business: "Chauffage du Canal",
     area: "418",
     description: "Inspection de la fournaise",
-    accept: "Accepter ce devis",
+    accept: "Accepter cette soumission",
     paid: "Ce paiement a été effectué",
     photos: "Photos de Chauffage du Canal",
   },

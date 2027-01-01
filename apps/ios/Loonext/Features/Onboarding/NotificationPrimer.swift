@@ -80,7 +80,7 @@ struct NotificationPrimerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Image(systemName: "bell.badge")
-                .font(.scaled(IconSize.large))
+                .font(.scaled(IconSize.large, inside: 44))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 44, height: 44)
                 .background(Color.accentColor.opacity(0.12), in: Circle())

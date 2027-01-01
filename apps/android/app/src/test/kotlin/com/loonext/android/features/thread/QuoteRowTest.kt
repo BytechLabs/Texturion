@@ -3,6 +3,8 @@ package com.loonext.android.features.thread
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -11,14 +13,18 @@ import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.quotes.Quote
 import com.loonext.android.features.quotes.QuoteContact
+import com.loonext.android.features.quotes.QuoteOption
 import com.loonext.android.features.quotes.QuoteStatus
 import com.loonext.android.features.quotes.QuoteTask
+import com.loonext.android.features.quotes.price
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -150,6 +156,52 @@ class QuoteRowTest {
         compose.onNodeWithText("Said no to $480").performClick()
         compose.onNodeWithText("Quote again").performClick()
         assertEquals(listOf("revise"), pressed)
+    }
+
+    private val heaters = listOf(QuoteOption("Repair the one you have", 48_000), QuoteOption("New heater", 395_000))
+
+    @Test
+    fun `several prices are said from the lowest to the highest until one is picked`() {
+        val open = quote(QuoteStatus.SENT).copy(options = heaters)
+        compose.setContent {
+            LoonextTheme {
+                MoneyLines(
+                    listOf(
+                        lineOf(open),
+                        lineOf(open.copy(id = "q2", status = QuoteStatus.DECLINED)),
+                        lineOf(open.copy(id = "q3", status = QuoteStatus.ACCEPTED, chosen_option = 0)),
+                    ),
+                )
+            }
+        }
+        for (title in listOf("Quote for $480 to $3,950", "Said no to every price", "Said yes to $480")) {
+            compose.onNodeWithText(title).assertExists()
+        }
+        assertEquals("480\u00A0$ à 3\u00A0950\u00A0$", open.price("fr-CA"))
+    }
+
+    @Test
+    fun `the menu starts with the prices, and opens for them alone`() {
+        show(quote(QuoteStatus.SENT, listOf("accept")).copy(options = heaters), canAct = false)
+        more()
+        compose.onNode(hasText("Repair the one you have") and hasText("$480")).assertExists().assertHasNoClickAction()
+        compose.onNode(hasText("New heater") and hasText("$3,950")).assertExists()
+        compose.onNodeWithText("They said yes").assertDoesNotExist()
+    }
+
+    @Test
+    fun `once one is picked the others are not in the menu`() {
+        show(quote(QuoteStatus.ACCEPTED, listOf("revise")).copy(options = heaters, chosen_option = 0))
+        more()
+        compose.onNodeWithText("Quote again").assertExists()
+        compose.onNodeWithText("New heater").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an answer from before there were several prices still reads`() {
+        val old = Json.decodeFromString<Quote>("""{"id":"q1","amount_cents":48000,"currency":"usd"}""")
+        assertNull(old.options)
+        assertEquals("$480", old.price("en"))
     }
 
     @Test

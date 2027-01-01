@@ -2390,7 +2390,7 @@ describe("what a card is told, on the real database", () => {
       "fr",
     );
     expect(waiting?.names.get(WAITING)?.name).toBe("Texto à Sample Customer One");
-    expect(quote?.names.get(QUOTE)?.name).toMatch(/^Devis de 120,00\s\$ pour Sample Customer One$/u);
+    expect(quote?.names.get(QUOTE)?.name).toMatch(/^Soumission de 120,00\s\$ pour Sample Customer One$/u);
     // A record that has no words of its own is said so in French too.
     const [note, comment] = await see(
       [proposal("DELETE /v1/messages/:id", { id: PHOTO_NOTE }), proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: VALVE, commentId: PHOTO_COMMENT })],

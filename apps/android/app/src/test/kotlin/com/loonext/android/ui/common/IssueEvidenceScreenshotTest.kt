@@ -33,6 +33,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import com.loonext.android.features.inbox.ScheduledSheet
+import com.loonext.android.core.model.ScheduledContact
+import com.loonext.android.core.model.ScheduledConversation
+import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.model.Template
 import com.loonext.android.features.compose.ComposerDrafts
@@ -2965,6 +2969,30 @@ class IssueEvidenceScreenshotTest {
     }
 
     // --- harness --------------------------------------------------------------------------
+
+    @Test
+    fun `scheduled texts are plain rows that open their conversation`() {
+        fun row(id: String, name: String?, days: Long, body: String) = ScheduledMessage(
+            id = id, conversation_id = id, body = body, status = "pending",
+            send_at = ZonedDateTime.now().plusDays(days).withHour(9).withMinute(0).toInstant().toString(),
+            clock_timezone = ZonedDateTime.now().zone.id,
+            conversations = ScheduledConversation(ScheduledContact(name, "+14155550124")),
+            allowed_actions = listOf("edit", "cancel"),
+        )
+        val rows = listOf(
+            row("s1", "Maria Alvarez", 0, "Hi Maria, we're on our way with the new faucet.")
+                .copy(status = "held", held_reason_key = "domain.scheduledHoldOptedOut"),
+            row("s2", "Jake Turner", 1, "Morning Jake, Sam will be there between 9 and 11 today."),
+            row("s3", "Priya Natarajan", 1, "Hi Priya, your quote is ready. Have a look when you get a minute.")
+                .copy(clock_timezone = "Asia/Tokyo"),
+            row("s4", null, 2, "Thanks for calling. What address is the leak at?"),
+            row("s5", "Oak Street Dental", 3, "We're servicing the boiler on Thursday morning. Please leave the back door open."),
+        )
+        shoot("scheduled-list", dark = false) {
+            ScheduledSheet(rows, LoadState.Ready(Unit), {}, {}, {}, {})
+        }
+        compose.onNodeWithText("Cancel").assertDoesNotExist()
+    }
 
     private fun shoot(
         name: String,

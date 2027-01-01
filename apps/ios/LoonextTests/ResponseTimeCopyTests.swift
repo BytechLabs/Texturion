@@ -65,29 +65,19 @@ final class ResponseTimeCopyTests: XCTestCase {
         XCTAssertNil(responseArcSentence(report(improved: 30, baseline: 270)))
     }
 
-    func testExplainsAYoungWorkspaceInsteadOfComparingItToItself() {
-        XCTAssertEqual(
-            responseNoArcReason(report(unavailable: "too_new")),
-            "Your starting point lands once you have been here a fortnight"
-        )
-    }
-
-    func testExplainsAnEmptyFirstFortnightRatherThanClaimingProgressFromZero() {
-        XCTAssertEqual(
-            responseNoArcReason(report(unavailable: "no_answered_leads")),
-            "No answered leads in your first two weeks, so there is nothing to compare"
-        )
+    func testSaysNothingWhileThereIsNothingToCompareTo() {
+        for reason in ["too_new", "no_answered_leads", "collecting"] {
+            XCTAssertNil(responseComparison(report(unavailable: reason)))
+        }
+        XCTAssertNil(responseComparison(report(median: nil, baseline: 270)))
     }
 
     func testSaysFlatIsFlat() {
-        XCTAssertEqual(
-            responseNoArcReason(report()),
-            "About the same as when you started"
-        )
+        XCTAssertEqual(responseComparison(report(baseline: 270)), "About the same as when you started")
     }
 
     func testNamesOneUnansweredLeadInTheSingularBecauseItOftenIsOne() {
-        XCTAssertEqual(responseUnansweredLine(1), "1 lead nobody answered")
-        XCTAssertEqual(responseUnansweredLine(2), "2 leads nobody answered")
+        XCTAssertEqual(responseUnansweredLine(1), "1 new customer nobody answered")
+        XCTAssertEqual(responseUnansweredLine(2), "2 new customers nobody answered")
     }
 }

@@ -249,7 +249,7 @@ export const webhooksFr: Translated<typeof webhooksEn> = {
   "event.callDeleted": "Un appel ou un message vocal est supprimé",
   "event.paymentPaid": "Un paiement est reçu",
   "event.paymentRefunded": "Un paiement est remboursé",
-  "event.quoteAccepted": "Un devis est accepté",
+  "event.quoteAccepted": "Une soumission est acceptée",
 
   "urlError.notAUrl": "Ça ne ressemble pas à une adresse web.",
   "urlError.notHttps":

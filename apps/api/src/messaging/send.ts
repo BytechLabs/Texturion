@@ -163,7 +163,7 @@ async function checkSendAvailability(
   if (await isKilled(env, "kill:outbound-send", companyId)) {
     throw new ApiError(
       "service_unavailable",
-      "Texting is paused while we deal with an issue. Nothing you sent was lost.",
+      "Texting is paused while we fix a problem. Nothing you sent was lost.",
       { key: "apiRefusals.outboundSendPaused" },
     );
   }

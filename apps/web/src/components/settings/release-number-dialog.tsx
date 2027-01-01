@@ -139,14 +139,7 @@ export function ReleaseNumberDialog({
     {/* #537 audit: the proof the server asks for before the number is gone for
         good. A sibling rather than a child, so it stacks over this dialog and
         outlives it — a Radix root expects triggers and portals as children. */}
-    <HandoverConfirmDialog
-      kind={gate.kind}
-      pending={release.isPending || gate.requesting}
-      rejected={gate.rejected}
-      onConfirm={gate.handleConfirm}
-      onResend={gate.handleResend}
-      onCancel={gate.handleDismiss}
-    />
+    <HandoverConfirmDialog gate={gate} pending={release.isPending} />
     </>
   );
 }

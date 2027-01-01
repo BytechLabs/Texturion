@@ -398,6 +398,34 @@ it.each(["sent", "expired"] as const)("notes a yes heard on the phone for a quot
   await waitFor(() => expect(panel.getByRole("alert").textContent).toBe("This quote can no longer be accepted."));
 });
 
+it("D282: asks which price they said yes to when there were several", async () => {
+  const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
+  const waiting = quote({ options, status: "sent", effective_status: "sent", task: null, allowed_actions: ["accept", "decline"] });
+  const { panel } = await show({ quotes: [waiting] });
+  fireEvent.keyDown(await panel.findByRole("button", { name: /^Quote for \$1,800 to \$2,400/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "They said yes" }));
+  const yes = await screen.findByRole("button", { name: "They said yes" });
+  expect(yes).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("radio", { name: /Two coats/ }));
+  fireEvent.click(yes);
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  expect(apiFetch).toHaveBeenCalledWith("/v1/quotes/q1/accept", expect.objectContaining({ body: { option: 1 } }));
+});
+
+it("D282: is the price they picked once they said yes", async () => {
+  const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
+  const { panel } = await show({ quotes: [quote({ options, chosen_option: 0 })] });
+  await expect(panel.findByText("Said yes to $1,800")).resolves.toBeInstanceOf(Element);
+});
+
+it("D282: a no is to all of the prices", async () => {
+  const options = [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }];
+  const { panel } = await show({ quotes: [quote({
+    options, status: "declined", effective_status: "declined", decided_at: from(-1), task: null, allowed_actions: ["revise"],
+  })] });
+  await expect(panel.findByText("Said no to every price")).resolves.toBeInstanceOf(Element);
+});
+
 it("makes every late amount stand out when they owe more than one, with no button to press for the wrong one", async () => {
   const { bar, panel } = await show({
     payments: [

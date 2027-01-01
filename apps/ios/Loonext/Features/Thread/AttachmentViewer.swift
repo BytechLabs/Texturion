@@ -158,7 +158,7 @@ struct AttachmentViewer: View {
     private func iconButton(_ icon: String, key: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.scaled(IconSize.standard, weight: .medium))
+                .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                 .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)

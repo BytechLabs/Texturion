@@ -380,7 +380,7 @@ voicemailGreetingsRoutes.post(
       return errorResponse(
         c,
         "service_unavailable",
-        "Calling is paused while we deal with an issue. You can still record a greeting in the app.",
+        "Calling is paused while we fix a problem. You can still record a greeting in the app.",
       );
     }
 

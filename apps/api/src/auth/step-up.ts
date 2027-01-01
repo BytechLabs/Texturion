@@ -81,8 +81,7 @@ export async function secondFactorTiming(c: Context<AppEnv>): Promise<SecondFact
 export async function requireStepUpForEnrolled(
   c: Context<AppEnv>,
   /**
-   * What the person is about to do, in the second half of "Enter the code from
-   * your authenticator app before ___".
+   * What the person is about to do, in the second half of "Confirm it's you before ___".
    *
    * #537 added the second caller, and a shared message would have told an owner
    * handing over their business that they were deleting their account.
@@ -107,6 +106,6 @@ export async function requireStepUpForEnrolled(
   return errorResponse(
     c,
     "mfa_challenge_required",
-    `Enter the code from your authenticator app before ${before}.`,
+    `Confirm it's you before ${before}.`,
   );
 }

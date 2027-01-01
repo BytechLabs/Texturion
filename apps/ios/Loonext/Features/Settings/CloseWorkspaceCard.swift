@@ -28,6 +28,7 @@ struct CloseWorkspaceRow: View {
         .sheet(isPresented: $isAsking, onDismiss: reset) {
             if let proof {
                 HandoverProofSheet(
+                    graph: scope.graph,
                     kind: proof.kind,
                     pending: isClosing,
                     rejected: codeRejected,

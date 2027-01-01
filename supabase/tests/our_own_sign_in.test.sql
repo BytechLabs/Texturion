@@ -56,7 +56,7 @@ begin
   select string_agg(proname, ', ' order by proname) into v_helpers
   from pg_proc where pronamespace = 'sign_in'::regnamespace
     and not has_function_privilege('auth_server', oid, 'execute');
-  if v_helpers is distinct from 'add_identity, add_person, confirm, drop_factor, has_second_factor, is_banned, keep_code, keep_used_link, one_at_a_time, open_session, person, remember_place, signed_in' then
+  if v_helpers is distinct from 'add_identity, add_person, confirm, drop_factor, factor_proved, has_second_factor, is_banned, keep_code, keep_used_link, may_finish, one_at_a_time, open_session, passkeys_of, person, remember_place, signed_in, use_challenge' then
     raise exception 'SI-3 FAILED: auth_server is kept from %', v_helpers;
   end if;
   select string_agg(p.proname || ' by ' || r.rolname, ', ') into v_others
@@ -533,6 +533,98 @@ begin
     raise exception 'SI-18 FAILED: the next hour did not have ten guesses';
   end if;
   raise notice 'SI-18 PASSED: a rest from guessing ends';
+end $$;
+
+-- SI-19. A passkey is one person's, answers each question once, and one whose counter
+--        goes back is a copy. Adding one is no way around the factor somebody has.
+do $$
+declare
+  v_ivy uuid := sign_in.add_person('ivy@sign-in.test', '{}', true, false);
+  v_jo uuid := sign_in.add_person('jo@sign-in.test', '{}', true, false);
+  s uuid := (sign_in.open_session(v_ivy, 'password', '', '') ->> 'session_id')::uuid;
+  j uuid := (sign_in.open_session(v_jo, 'password', '', '') ->> 'session_id')::uuid;
+  half uuid;
+  k uuid := gen_random_uuid();
+  k2 uuid := gen_random_uuid();
+  k3 uuid := gen_random_uuid();
+  c uuid;
+  v_said text[];
+begin
+  if sign_in.add_factor(v_ivy, s, k, 'Phone', null, 4, 'webauthn') ->> 'outcome' is distinct from 'needs_proof' then
+    raise exception 'SI-19 FAILED: a passkey took no proof';
+  end if;
+  perform public.api_prove_sign_in(v_ivy, s, public.api_issue_proof_code(v_ivy, s));
+  perform public.api_prove_sign_in(v_jo, j, public.api_issue_proof_code(v_jo, j));
+  perform sign_in.add_factor(v_ivy, s, k, 'Phone', null, 4, 'webauthn');
+  c := (sign_in.challenge(v_ivy, s, k, 'nonce') ->> 'id')::uuid;
+  update auth.mfa_factors set created_at = now() - interval '10 minutes 1 second' where id = k;
+  if sign_in.keep_passkey(v_ivy, s, k, c, 'key', 'pub', 5, 'internal', '') ->> 'outcome' is distinct from 'none' then
+    raise exception 'SI-19 FAILED: a passkey was finished too late';
+  end if;
+  update auth.mfa_factors set created_at = now() - interval '9 minutes' where id = k;
+  v_said := array[
+    -- Six digits are no passkey, and one that was never finished proves nothing.
+    sign_in.prove_factor(v_ivy, s, k, c, 1, '') ->> 'outcome',
+    sign_in.prove_passkey(v_ivy, s, k, c, 'key', 1, '') ->> 'outcome',
+    -- Somebody else's session reaches neither the question nor the factor.
+    sign_in.passkey_asked(v_jo, j, k, c) ->> 'outcome',
+    sign_in.keep_passkey(v_jo, j, k, c, 'key', 'pub', 5, 'internal', '') ->> 'outcome',
+    sign_in.keep_passkey(v_ivy, s, k, c, 'key', 'pub', 5, 'internal', '') ->> 'outcome',
+    sign_in.keep_passkey(v_ivy, s, k, c, 'other', 'pub', 5, 'internal', '') ->> 'outcome'
+  ];
+  if v_said is distinct from array['none', 'none', 'none', 'none', 'ok', 'none'] then
+    raise exception 'SI-19 FAILED: making one said %', v_said;
+  end if;
+
+  -- The same passkey for a second person.
+  perform sign_in.add_factor(v_jo, j, k2, 'Phone', null, 4, 'webauthn');
+  c := (sign_in.challenge(v_jo, j, k2, 'nonce') ->> 'id')::uuid;
+  if sign_in.keep_passkey(v_jo, j, k2, c, 'key', 'pub', 5, '', '') ->> 'outcome' is distinct from 'taken' then
+    raise exception 'SI-19 FAILED: one passkey opened two accounts';
+  end if;
+
+  -- With the password alone: a factor from before can't be finished, the real one can be used.
+  half := (sign_in.open_session(v_ivy, 'password', '', '') ->> 'session_id')::uuid;
+  if sign_in.add_factor(v_ivy, half, k3, 'Other', null, 4, 'webauthn') ->> 'outcome' is distinct from 'needs_second_factor' then
+    raise exception 'SI-19 FAILED: a password alone added a passkey';
+  end if;
+  perform public.api_prove_sign_in(v_ivy, s, public.api_issue_proof_code(v_ivy, s));
+  perform sign_in.add_factor(v_ivy, s, k3, 'Other', null, 4, 'webauthn');
+  c := (sign_in.challenge(v_ivy, half, k3, 'nonce') ->> 'id')::uuid;
+  if sign_in.keep_passkey(v_ivy, half, k3, c, 'new', 'pub', 0, '', '') ->> 'outcome' is distinct from 'none' then
+    raise exception 'SI-19 FAILED: a password alone finished a passkey';
+  end if;
+  v_said := array[]::text[];
+  foreach c in array array[
+    (sign_in.challenge(v_ivy, half, k, 'n1') ->> 'id')::uuid, (sign_in.challenge(v_ivy, half, k, 'n2') ->> 'id')::uuid
+  ] loop
+    -- The counter was 5. Going to 5 again is a copy, and spends the question all the same.
+    v_said := v_said || (sign_in.prove_passkey(v_ivy, half, k, c, 'key', 5, '') ->> 'outcome')
+      || (sign_in.prove_passkey(v_ivy, half, k, c, 'key', 6, '') ->> 'outcome');
+  end loop;
+  c := (sign_in.challenge(v_ivy, half, k, 'n3') ->> 'id')::uuid;
+  update sign_in.challenges set created_at = now() - interval '5 minutes 1 second' where id = c;
+  v_said := v_said || (sign_in.passkey_asked(v_ivy, half, k, c) ->> 'outcome')
+    || (sign_in.prove_passkey(v_ivy, half, k, c, 'key', 6, '') ->> 'outcome');
+  c := (sign_in.challenge(v_ivy, half, k, 'n4') ->> 'id')::uuid;
+  v_said := v_said || (sign_in.prove_passkey(v_ivy, half, k, c, 'key', 6, '') ->> 'outcome');
+  if v_said is distinct from array['used', 'expired', 'used', 'expired', 'expired', 'expired', 'ok'] then
+    raise exception 'SI-19 FAILED: answering said %', v_said;
+  end if;
+  if exists (select 1 from sign_in.challenges where factor_id = k3) then
+    raise exception 'SI-19 FAILED: the unfinished passkey is still there';
+  end if;
+
+  -- Taken off: every session is back to one factor.
+  perform public.api_prove_sign_in(v_ivy, half, public.api_issue_proof_code(v_ivy, half));
+  perform sign_in.remove_factor(v_ivy, half, k);
+  if exists (select 1 from auth.sessions where user_id = v_ivy and aal = 'aal2')
+     or exists (select 1 from sign_in.sessions o join auth.sessions a on a.id = o.session_id
+                where a.user_id = v_ivy and o.proofs ? 'mfa/webauthn')
+     or exists (select 1 from sign_in.passkeys where credential_id = 'key') then
+    raise exception 'SI-19 FAILED: something of it stayed';
+  end if;
+  raise notice 'SI-19 PASSED: a passkey is one person''s and answers once';
 end $$;
 
 rollback;

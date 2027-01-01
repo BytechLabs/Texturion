@@ -202,6 +202,8 @@ data class ResponseTimeNumber(
     val phone_number_id: String,
     /** The number a person would recognise, e.g. "+14165551234". */
     val number_e164: String,
+    /** What the crew calls it, when somebody named it. */
+    val label: String? = null,
     val leads: Int = 0,
     val answered: Int = 0,
     val median_seconds: Double? = null,
@@ -213,12 +215,6 @@ data class ResponseTimeBaseline(
     val answered: Int = 0,
     val median_seconds: Double? = null,
 )
-
-@Serializable
-data class ResponseBaselineProgress(val answered: Int, val required: Int)
-
-@Serializable
-data class MissedCallerTotals(val total: Int, val reached: Int, val unreached: Int)
 
 @Serializable
 data class ResponseTimeWindow(val days: Int = 30)
@@ -295,8 +291,6 @@ data class ResponseTimeReport(
     val per_member_enabled: Boolean = false,
     val baseline: ResponseTimeBaseline? = null,
     val baseline_unavailable: String? = null,
-    val baseline_progress: ResponseBaselineProgress? = null,
-    val missed_callers: MissedCallerTotals? = null,
     val improved_by_seconds: Double? = null,
     val split_truncated: Boolean = false,
     val split_row_limit: Int = 0,

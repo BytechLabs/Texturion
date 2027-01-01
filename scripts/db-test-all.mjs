@@ -299,6 +299,7 @@ const SUITES = [
   "one_company_restore",
   "support_portal",
   "support_portal_wrong_hands",
+  "quote_options",
 ];
 
 const args = process.argv.slice(2);

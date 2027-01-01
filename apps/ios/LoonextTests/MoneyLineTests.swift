@@ -115,6 +115,46 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertTrue(canUndoAcceptance(try quote("accepted", ["undo_acceptance"], ranOut)))
     }
 
+    func testAQuoteWithSeveralPricesSaysHowFarItGoesAndANoIsToAllOfThem() throws {
+        let prices = #","options":[{"name":"Repair","amount_cents":48000},{"name":"New","amount_cents":395000}]"#
+        XCTAssertEqual(line(try quote("sent", [], prices)).title, "Quote for $480 to $3,950")
+        XCTAssertEqual(line(try quote("draft", ["send"], prices)).main?.label, "Send quote")
+        XCTAssertEqual(line(try quote("declined", ["revise"], prices)).title, "Said no to every price")
+        XCTAssertEqual(line(try quote("accepted", [], prices + #","chosen_option":0"#)).title, "Said yes to $480")
+    }
+
+    func testEachPriceIsOnTheLineToReadOutWhileTheyCanStillPick() throws {
+        let prices = #","options":[{"name":"Repair","amount_cents":48000},{"name":"New","amount_cents":395000}]"#
+        let shown = line(try quote("sent", [], prices), canAct: false)
+        XCTAssertEqual(shown.prices, ["Repair, $480", "New, $3,950"])
+        XCTAssertTrue(shown.more.isEmpty)
+        XCTAssertEqual(shown.withoutButton.prices, shown.prices)
+        XCTAssertTrue(line(try quote("accepted", [], prices + #","chosen_option":1"#)).prices.isEmpty)
+        XCTAssertTrue(line(try quote("sent", [])).prices.isEmpty)
+    }
+
+    func testTheWayOutOfAFormIsWithTheMoneyWhileOneIsOpen() throws {
+        let state = ThreadMoneyState()
+        state.canSee = true
+        func money() -> ThreadMoney {
+            ThreadMoney(state, canAct: true, locale: "en", onBook: { _ in }, onSent: {})
+        }
+        XCTAssertNil(money().closeForm)
+        state.form.isNew = true
+        state.form.work = "Deck"
+        XCTAssertEqual(state.form.openedFor, "new")
+        money().closeForm?()
+        XCTAssertFalse(state.form.isOpen)
+        XCTAssertNil(state.form.openedFor)
+        XCTAssertEqual(state.form.work, "Deck", "a new quote keeps what was typed")
+
+        state.form.edit(try quote("draft", ["edit"]))
+        XCTAssertEqual(state.form.openedFor, "q1")
+        money().closeForm?()
+        XCTAssertNil(money().closeForm)
+        XCTAssertEqual(state.form.work, "")
+    }
+
     func testNothingIsOfferedToSomebodyWhoOnlyWatches() throws {
         let shown = line(try quote("draft", ["send"], lost), canAct: false)
         XCTAssertNil(shown.main)
@@ -186,5 +226,17 @@ final class MoneyLineTests: XCTestCase {
         XCTAssertEqual(crew.steps(for: try quote("viewed", ["revise", "accept"])), [.saidYes])
         let watcher = QuoteChaser(quotes: quotes, companyId: "co1", canText: false) {}
         XCTAssertEqual(watcher.steps(for: try quote("sent", [], lost)), [])
+    }
+
+    func testAYesFromForYouSaysWhichPriceItIsFor() async throws {
+        let server = AnsweringServer(["POST /v1/quotes/q1/accept": #"{"accepted":true}"#])
+        let quotes = QuotesApi(api: AppGraph(sessionStore: signedInStore(), transport: server).api)
+        let answered = expectation(description: "answered")
+        let chaser = QuoteChaser(quotes: quotes, companyId: "co1", canText: true) { answered.fulfill() }
+        chaser.take(.saidYes, on: try quote("sent", ["accept"]), name: "Maria", option: 1, locale: "en")
+        await fulfillment(of: [answered], timeout: 5)
+        let sent = await server.sent
+        XCTAssertEqual(sent.map(\.body), [.object(["option": .number(1)])])
+        XCTAssertEqual(AppRouter.shared.notice?.text, "Maria said yes")
     }
 }

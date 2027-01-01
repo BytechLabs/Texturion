@@ -85,6 +85,9 @@ vi.mock("@/lib/api/reports", () => ({
   }),
   useLeadSourceReport: () => ({ isLoading: false, data: null }),
 }));
+vi.mock("@/components/blocked/block-number", () => ({
+  useBlockedNumber: (e164: string | null) => ({ blocked: e164 === "+14155560188" ? { id: "b1" } : undefined }),
+}));
 vi.mock("@/lib/api/for-you", () => ({
   useForYou: (lineId?: string) => {
     world.asked.push(lineId);
@@ -460,6 +463,31 @@ describe("the lines under the list", () => {
     expect(link(/Dana Before/)).toBe("/inbox/conv-1");
   });
 
+  it("read like Calls, one row for a caller who kept ringing", () => {
+    state.calls = [
+      call(),
+      call({ id: "earlier" }),
+      call({ id: "voicemail", contact_id: "p2", outcome: "voicemail", voicemail_heard: false, contact_name: "Sam Ortiz" }),
+      call({ id: "out", contact_id: "p3", outcome: "answered", opted_out: true, contact_name: "Ana Reyes" }),
+    ];
+    show();
+    fireEvent.click(line(/^Recent calls/));
+    expect(screen.getAllByRole("link", { name: /Dana Roofer/ })).toHaveLength(1);
+    expect(link(/Dana Roofer.*Missed 2 times/)).toBe("/inbox/conv-1");
+    expect(link(/Sam Ortiz.*New voicemail/)).toBe("/inbox/conv-1");
+    expect(link(/Ana Reyes.*Opted out/)).toBe("/inbox/conv-1");
+  });
+
+  it("name a blocked caller as blocked, and their voicemail isn't news", () => {
+    state.calls = [
+      call({ caller_e164: "+14155560188", outcome: "voicemail", voicemail_heard: false, contact_name: "Rude Caller" }),
+    ];
+    show();
+    fireEvent.click(line(/^Recent calls/));
+    expect(link(/Rude Caller.*Blocked.*Voicemail/)).toBe("/inbox/conv-1");
+    expect(screen.queryByText("New voicemail")).toBeNull();
+  });
+
   it("are only there for something that holds anything", () => {
     show();
     expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
@@ -563,9 +591,10 @@ describe("visits a calendar changed", () => {
   it("are a line that opens to the choices", () => {
     show();
     expect(screen.queryByText("Fit the new pump")).toBeNull();
-    fireEvent.click(line(/^Schedule decisions/));
+    expect(line(/^Changed in your calendar/).textContent).toContain("Reminders stopped");
+    fireEvent.click(line(/^Changed in your calendar/));
     expect(screen.getByText("Fit the new pump")).toBeInstanceOf(Element);
-    expect(line(/The task was moved/)).toBeInstanceOf(Element);
+    expect(line(/^It moved$/)).toBeInstanceOf(Element);
   });
 
   it("are open when their notification brought somebody here", () => {

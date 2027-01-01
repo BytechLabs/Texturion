@@ -44,11 +44,15 @@ export function quoteEventLine(
   locale: Locale,
 ): string {
   const line = headline(type, event.actor_user_id !== null, by, t);
-  const { amount_cents: cents, currency: raw, description } = event.payload;
+  const { amount_cents: cents, highest_cents: highest, currency: raw, description } = event.payload;
   // Older rows and a reopened quote carry no figure, so the line stands alone.
   if (typeof cents !== "number" || !Number.isSafeInteger(cents) || typeof description !== "string") return line;
   const currency = (BILLING_CURRENCIES as readonly unknown[]).includes(raw)
     ? (raw as BillingCurrency)
     : DEFAULT_BILLING_CURRENCY;
-  return t("thread.sysQuoteDetail", { line, amount: formatMoney(cents, currency, currency, locale), description });
+  const money = (amount: number) => formatMoney(amount, currency, currency, locale);
+  const amount = typeof highest === "number" && Number.isSafeInteger(highest) && highest > cents
+    ? t("quotes.priceRange", { low: money(cents), high: money(highest) })
+    : money(cents);
+  return t("thread.sysQuoteDetail", { line, amount, description });
 }

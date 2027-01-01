@@ -27,6 +27,7 @@ struct ForYouTab: View {
     @State private var invites: [Invite] = []
     @State private var decisions: ScheduleDecisions?
     @State private var recentCalls: [Call] = []
+    @State private var blockedPhones: Set<String> = []
     /// D259: who still owes money, and what can be done about it.
     @State private var moneyOwed: MoneyOwed?
     @State private var paymentChanger: PaymentChanger?
@@ -265,6 +266,7 @@ struct ForYouTab: View {
             moneyOwed: moneyOwed,
             quotes: quotes,
             recentCalls: recentCalls,
+            blockedPhones: blockedPhones,
             responseTime: responseTime,
             satisfaction: satisfaction,
             pipeline: pipeline,
@@ -387,6 +389,22 @@ struct ForYouTab: View {
         }
     }
 
+    /// A cancelled job was marked done with its answer, so only the way back is here.
+    private func reopen(_ taskId: String) {
+        tick(before: state, said: nil) {
+            try await graph.outbox.setTaskDone(companyId: companyId, taskId: taskId, messageId: nil, done: false)
+        } undo: {}
+    }
+
+    private func offerUndo(_ said: String, undo: @escaping @MainActor () -> Void) {
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(appLocale, said),
+            locale: appLocale,
+            undo: undo
+        )
+    }
+
     /// Saves a row that was ticked off, or put back. `said` is nil when putting it back.
     private func tick(
         before: LoadState<ForYou>,
@@ -398,14 +416,7 @@ struct ForYouTab: View {
         Task {
             do {
                 try await change()
-                if let said {
-                    AppRouter.shared.notice = Toast.undoable(
-                        id: AppRouter.newNoticeId(),
-                        text: AppStrings.translate(appLocale, said),
-                        locale: appLocale,
-                        undo: undo
-                    )
-                }
+                if let said { offerUndo(said, undo: undo) }
             } catch {
                 state = before
                 AppRouter.shared.say(error.userMessage)
@@ -423,7 +434,10 @@ struct ForYouTab: View {
     /// because somebody has to answer it.
     private func reloadDecisions() async {
         if decisions?.companyId != companyId {
-            decisions = ScheduleDecisions(api: graph.forYouApi, companyId: companyId) { refreshKey += 1 }
+            decisions = ScheduleDecisions(api: graph.forYouApi, companyId: companyId) { decision, action in
+                refreshKey += 1
+                if action == "cancelled" { offerUndo("calendarFeed.jobCancelled") { reopen(decision.task.id) } }
+            }
         }
         await decisions?.load()
     }
@@ -563,6 +577,9 @@ struct ForYouTab: View {
     private func reloadRecentCalls() async {
         if let page = try? await CallsService(api: graph.api).calls(companyId: companyId, limit: recentCallsLoaded) {
             recentCalls = page.data
+        }
+        if let blocked = try? await MessagingRepository(api: graph.api).blockedSenders(companyId: companyId) {
+            blockedPhones = Set(blocked.map(\.phone_e164))
         }
     }
 }

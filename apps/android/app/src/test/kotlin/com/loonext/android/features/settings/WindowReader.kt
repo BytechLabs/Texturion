@@ -1,5 +1,7 @@
 package com.loonext.android.features.settings
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -12,6 +14,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.text.AnnotatedString
+import java.io.File
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 
@@ -57,6 +60,17 @@ internal class WindowReader(private val compose: AndroidComposeTestRule<*, out C
             check(System.currentTimeMillis() < deadline) { "Still waiting: $what" }
             settle()
             Thread.sleep(10)
+        }
+    }
+
+    /** Keeps what the dialog looks like with the build's pictures, for a pull request. */
+    fun keepPicture(name: String) {
+        val view = checkNotNull(ShadowDialog.getLatestDialog()?.window?.decorView)
+        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
+        compose.runOnUiThread {
+            val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(picture))
+            file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 
