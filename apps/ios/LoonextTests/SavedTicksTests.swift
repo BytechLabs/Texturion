@@ -46,6 +46,27 @@ final class SavedTicksTests: XCTestCase {
         )
     }
 
+    func testTheTaskSaysWhenItWasTickedAndByWhom() throws {
+        let mine = SavedTick(taskId: "t1", messageId: "m1", done: true, at: done.at, by: "u1")
+        XCTAssertEqual(
+            try shown(
+                #"{"id":"t1","done":false,"status":"open","done_at":null,"done_by_user_id":null}"#,
+                mine
+            ),
+            try value(
+                #"{"id":"t1","done":true,"status":"done","done_at":"2026-12-25T10:00:00Z","done_by_user_id":"u1"}"#
+            )
+        )
+        let opened = SavedTick(taskId: "t1", messageId: "m1", done: false, at: done.at, by: "u1")
+        XCTAssertEqual(
+            try shown(
+                #"{"id":"t1","done":true,"status":"done","done_at":"2026-12-24T10:00:00Z","done_by_user_id":"u2"}"#,
+                opened
+            ),
+            try value(#"{"id":"t1","done":false,"status":"open","done_at":null,"done_by_user_id":null}"#)
+        )
+    }
+
     func testMyDayLeavesItOutAndCountsOneLess() throws {
         XCTAssertEqual(
             try shown(

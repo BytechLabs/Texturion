@@ -13,15 +13,19 @@ import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.ChecklistLine
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.JobPhotoShare
+import com.loonext.android.core.model.OnMyWayChoice
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskContact
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.TaskLabel
+import com.loonext.android.core.model.TaskOnMyWay
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
+import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -42,9 +46,10 @@ internal class TaskEditor(
     private val companyId: String,
     private val taskId: String,
     var locale: String,
+    /** The business's: what is typed as a time is on its clock. */
+    var zone: ZoneId,
 ) {
     private val task = graph.storeCache.flowOf<TaskDetail>(CacheKeys.task(companyId, taskId))
-    private val zone = ZoneId.systemDefault()
 
     /** One change at a time, so an older answer never replaces a newer one. */
     private val turn = Mutex()
@@ -86,6 +91,8 @@ internal class TaskEditor(
     fun close() {
         open = false
         scopeAsk?.complete(TaskScope.This)
+        if (deleted) correction?.let(::sayDeleted)
+        correction = null
     }
 
     fun report(message: String?) {
@@ -94,7 +101,9 @@ internal class TaskEditor(
 
     fun correctionHandled() {
         correction = null
-        if (deleted) onDeleted()
+        if (!deleted) return
+        sayDeleted(told = null)
+        onDeleted()
     }
 
     fun rename(title: String) = save { mutations.rename(companyId, taskId, title, it) }
@@ -138,6 +147,19 @@ internal class TaskEditor(
         apply(before, mutations.setRepeat(companyId, taskId, repeat?.toRepeat(from?.day), firstDay = firstDue?.dueOn))
     }
 
+    fun doAgain(months: Int) = change { before, _ ->
+        apply(before, mutations.doAgain(companyId, taskId, months))
+        refresh()
+        graph.taskNotices.tryEmit(
+            TaskNotice(AppStrings.translate(locale, "contactsTasks.againSet")) {
+                change { again, _ ->
+                    apply(again, mutations.setRepeat(companyId, taskId, null))
+                    refresh()
+                }
+            },
+        )
+    }
+
     fun setCustomer(customer: Contact) = change(
         shown = {
             it.copy(contact_id = customer.id, contact = TaskContact(customer.id, customer.name), conversation_id = null, customer_conversation_id = null)
@@ -167,7 +189,34 @@ internal class TaskEditor(
         )
     }
 
-    fun toggleDone() = change(shown = { it.copy(done = !it.done) }) { before, _ ->
+    /** The words of the last try and its key, because the answer may be lost after the text went out. */
+    private var told: Pair<String, String>? = null
+
+    /**
+     * D296: tells the customer somebody is driving there. It goes now or not at all: a text
+     * about twenty minutes isn't kept on the phone until there is signal again.
+     */
+    fun sayOnMyWay(offer: TaskOnMyWay, choice: OnMyWayChoice) = change(
+        shown = { it.copy(on_my_way = offer.copy(failed = false, choices = emptyList())) },
+    ) { _, _ ->
+        // The same words again never send a second text.
+        val key = told?.takeIf { it.first == choice.text }?.second ?: UUID.randomUUID().toString()
+        told = choice.text to key
+        MessagingRepository(graph.api).send(companyId, offer.conversation_id, choice.text, media = null, idempotencyKey = key)
+        told = null
+        refresh()
+    }
+
+    fun toggleDone(meUserId: String) = change(
+        shown = {
+            val isDone = !it.done
+            it.copy(
+                done = isDone,
+                done_at = Instant.now().toString().takeIf { isDone },
+                done_by_user_id = meUserId.takeIf { isDone },
+            )
+        },
+    ) { before, _ ->
         // A task made from a text is done when its message is.
         graph.outbox.setTaskDone(companyId, taskId, before.message_id, !before.done)
         refresh()
@@ -279,10 +328,10 @@ internal class TaskEditor(
             try {
                 val queued = turn.withLock { mutations.delete(companyId, taskId, scope) }
                 deleted = true
-                if (queued != null) {
-                    tell(queued)
+                if (open && queued != null) {
+                    correction = queued
                 } else {
-                    notice(AppStrings.translate(locale, "contactsTasks.taskDeleted"))
+                    sayDeleted(queued)
                     if (open) onDeleted()
                 }
             } catch (cancelled: CancellationException) {
@@ -294,6 +343,11 @@ internal class TaskEditor(
                 deleting = false
             }
         }
+    }
+
+    private fun sayDeleted(told: BookingCorrection?) {
+        val message = withCorrection(AppStrings.translate(locale, "contactsTasks.taskDeleted"), told, locale)
+        graph.sayDeleted(companyId, listOf(taskId), message, locale)
     }
 
     private fun save(shown: ((TaskDetail) -> TaskDetail)? = null, send: suspend (TaskScope?) -> Task) =

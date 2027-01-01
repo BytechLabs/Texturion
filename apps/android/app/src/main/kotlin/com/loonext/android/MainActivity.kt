@@ -82,7 +82,9 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.net.asRecordId
+import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.update.UpdateNotice
 import com.loonext.android.core.update.Updates
@@ -899,7 +901,7 @@ private fun ReadyShell(
         currentCoroutineContext().ensureActive()
         workspace?.let { hydratedMe = it }
         counts = counts.updating(
-            forYou = forYou?.needsYou(ZonedDateTime.now())?.size,
+            forYou = forYou?.needsYou(ZonedDateTime.now(workspaceZone(hydratedMe.company?.timezone)))?.size,
             unread = badges?.unread_conversations,
             openTasks = openTasks,
         )
@@ -966,7 +968,10 @@ private fun ReadyShell(
             oriented = runCatching { graph.meRepo.firsts(companyId).oriented }.getOrNull()
         }
     }
-    CompositionLocalProvider(LocalOpenTrash provides { openTrash() }) {
+    CompositionLocalProvider(
+        LocalOpenTrash provides { openTrash() },
+        LocalWorkspaceZone provides workspaceZone(hydratedMe.company?.timezone),
+    ) {
     ReadyShellFrame(
         when {
             offline && waitingToSend -> t("shell.offlineKept")
@@ -1451,7 +1456,7 @@ private fun RegistrationSetupBanner(step: String?, role: String?, onOpen: () -> 
 private fun TwoFactorDeadlineBanner(company: CompanyView?, onOpen: () -> Unit) {
     val setup = company?.mfa_setup ?: return
     if (setup.enrolled) return
-    val zone = runCatching { java.time.ZoneId.of(company.timezone) }.getOrDefault(java.time.ZoneId.systemDefault())
+    val zone = workspaceZone(company.timezone)
     val deadline = TimestampFormat.exact(setup.grace_until, LocalAppLocale.current, zone)
     if (deadline.isEmpty()) return
 

@@ -55,7 +55,7 @@ export function DeliveryState({
   allowFailureActions?: boolean;
 }) {
   const t = useT();
-  const retry = useRetryMessage(conversationId);
+  const retry = useRetryMessage();
 
   if (message.status === "failed") {
     // #241: the reason, not the vendor code it was derived from.
@@ -93,7 +93,7 @@ export function DeliveryState({
           </Button>
         )}
         {retryable && (
-          <Button type="button" variant="outline" size="sm" className="ml-1.5 text-app-ink" onClick={() => retry.mutate(message.id)} disabled={retry.isPending}>
+          <Button type="button" variant="outline" size="sm" className="ml-1.5 text-app-ink" onClick={() => retry.mutate({ conversationId, messageId: message.id })} disabled={retry.isPending}>
             {retry.isPending ? t("thread.retrying") : t(hasLink ? "thread.sendAgain" : "thread.retry")}
           </Button>
         )}

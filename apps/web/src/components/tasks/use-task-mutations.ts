@@ -7,11 +7,12 @@ import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 
+import { doneMutationPatch } from "@/lib/api/cache";
 import { apiFetch } from "@/lib/api/client";
 import { keys } from "@/lib/api/keys";
 import { scheduledKeys } from "@/lib/api/scheduled-messages";
 import { useCompanyId } from "@/lib/company/provider";
-import type { Message, Page, Task, TaskDetail } from "@/lib/api/types";
+import type { Me, Message, Page, Task, TaskDetail } from "@/lib/api/types";
 import { showBookingCorrection } from "./task-correction-toast";
 import { taskThreadId } from "./task-format";
 
@@ -58,12 +59,14 @@ export function useTaskDone() {
         queryClient.cancelQueries({ queryKey: detailKey }),
       ]);
 
+      const doneNow = doneMutationPatch(input.done, queryClient.getQueryData<Me>(keys.me)?.user_id ?? null);
       const snapshots: [readonly unknown[], unknown][] = [];
       const patchRow = (task: Task): Task =>
         task.id === input.taskId
           ? {
               ...task,
               done: input.done,
+              ...doneNow,
               status: input.done ? "done" : "open",
               // #722: the move flips which of complete and reopen is offered.
               ...(task.allowed_actions && {

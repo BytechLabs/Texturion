@@ -108,9 +108,12 @@ object OnMyWay {
         return OnTheWay(
             by = text.sent_by_user_id.orEmpty(),
             thereAt = Instant.ofEpochMilli((there.toEpochMilli() + step / 2).floorDiv(step) * step),
-            driving = past <= LATE_ARRIVAL,
+            driving = isDriving(there, now),
         )
     }
+
+    /** Whether somebody who said they'd be there at [thereAt] is still on the road. */
+    fun isDriving(thereAt: Instant, now: Instant): Boolean = Duration.between(thereAt, now) <= LATE_ARRIVAL
 
     /** They said "about", so nobody is late yet, and the visit is still ahead. */
     private val LATE_ARRIVAL = Duration.ofMinutes(15)

@@ -1,13 +1,17 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.TrashItem
 import com.loonext.android.core.model.TrashKind
 import com.loonext.android.core.model.TrashLinkedTask
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.calls.formatCallDuration
+import com.loonext.android.features.tasks.formatWhen
+import com.loonext.android.features.tasks.taskWhen
 import com.loonext.android.ui.common.formatPhone
 import java.time.Duration
 import java.time.Instant
+import java.time.ZonedDateTime
 
 /** Looks a catalogue key up: `say("trash.restore")`, `say("trash.daysLeftMany", mapOf("count" to "5"))`. */
 internal typealias Say = (String, Map<String, String>) -> String
@@ -43,6 +47,7 @@ internal fun trashKindLabel(item: TrashItem, say: Say): String = when (item.kind
     TrashKind.VOICEMAIL -> say("trash.kindVoicemail", emptyMap())
     TrashKind.CONTACT -> say("trash.kindContact", emptyMap())
     TrashKind.FILE -> say(if (trashIsPhoto(item)) "trash.kindPhoto" else "trash.kindFile", emptyMap())
+    TrashKind.TASK -> say("trash.kindTask", emptyMap())
     else -> item.kind
 }
 
@@ -57,6 +62,7 @@ private fun trashCustomerLabel(item: TrashItem): String? {
         TrashKind.CALL -> item.call?.contact_name
         TrashKind.CONTACT -> item.contact?.contact_name
         TrashKind.FILE -> item.file?.contact_name
+        TrashKind.TASK -> item.task?.contact_name
         else -> item.voicemail?.contact_name
     }
     return name?.trim()?.takeIf { it.isNotEmpty() }
@@ -66,9 +72,13 @@ private fun trashCustomerLabel(item: TrashItem): String? {
 private fun trashFileName(item: TrashItem): String? =
     item.file?.file_name?.trim()?.takeIf { it.isNotEmpty() }
 
-/** Whose it is. A file on a task without a customer goes by its own name. */
+private fun trashTaskTitle(item: TrashItem): String? =
+    item.task?.title?.trim()?.takeIf { it.isNotEmpty() }
+
+/** Whose it is. A task, and a file on a task without a customer, goes by its own name. */
 internal fun trashWhoLabel(item: TrashItem, say: Say): String =
-    trashCustomerLabel(item)
+    trashTaskTitle(item)
+        ?: trashCustomerLabel(item)
         ?: trashFileName(item)
         ?: if (item.kind == TrashKind.FILE) trashKindLabel(item, say) else say("trash.unknownContact", emptyMap())
 
@@ -76,6 +86,7 @@ internal fun trashWhoLabel(item: TrashItem, say: Say): String =
 internal fun trashPurgeLabel(item: TrashItem, say: Say): String {
     if (trashIsPhoto(item)) return say("trash.purgePhoto", emptyMap())
     trashFileName(item)?.let { return say("trash.purgeFile", mapOf("name" to it)) }
+    trashTaskTitle(item)?.let { return say("trash.purgeTask", mapOf("title" to it)) }
     val key = when (item.kind) {
         TrashKind.CONVERSATION -> "trash.purgeConversation"
         TrashKind.MESSAGE -> when (item.message?.direction) {
@@ -108,6 +119,7 @@ internal fun trashContactPhone(item: TrashItem): String? = when (item.kind) {
     TrashKind.CALL -> item.call?.contact_phone
     TrashKind.CONTACT -> item.contact?.contact_phone
     TrashKind.FILE -> item.file?.contact_phone
+    TrashKind.TASK -> item.task?.contact_phone
     else -> item.voicemail?.contact_phone
 }
 
@@ -157,7 +169,26 @@ internal fun trashDetailLabel(item: TrashItem, say: Say): String = when (item.ki
         trashIsPhoto(item) && trashFileName(item) != null -> trashKindLabel(item, say)
         else -> ""
     }
+    TrashKind.TASK -> trashCustomerLabel(item).orEmpty()
     else -> ""
+}
+
+/** "Booked Sat 10 AM": what tells two deleted tasks of one name apart. Null when nobody gave it a time. */
+internal fun trashTimeLine(item: TrashItem, now: ZonedDateTime, locale: String?): String? {
+    val time = item.task?.let { taskWhen(it.scheduled_at, it.due_on, it.due_at, now) } ?: return null
+    val isPast = time.day < now.toLocalDate()
+    val key = when {
+        time.booked -> if (isPast) "thread.leadWasBooked" else "contactsTasks.bookedWhen"
+        else -> if (isPast) "thread.leadWasDue" else "contactsTasks.dueWhen"
+    }
+    return AppStrings.translate(locale, key, mapOf("when" to formatWhen(time, now, locale)))
+}
+
+/** "Includes the 3 after it": the ones of its repeat that come back with it. Null when it is alone. */
+internal fun trashLaterLine(item: TrashItem, say: Say): String? = when (val later = item.task?.later ?: 0) {
+    0 -> null
+    1 -> say("trash.includesLaterOne", emptyMap())
+    else -> say("trash.includesLaterMany", mapOf("count" to "$later"))
 }
 
 /** "Deleted 3:42 PM by Dana Lee". Without the by-clause when the server doesn't know who. */

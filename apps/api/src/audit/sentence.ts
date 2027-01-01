@@ -1126,12 +1126,12 @@ export function auditSentence(row: AuditSentenceRow, reader: AuditReader): strin
   const name = subjectName(row, before, after);
   const noun = pick(NOUNS[row.target_type] ?? CUSTOMER_NOUN, locale);
   const system = row.actor_user_id === null ? COMPANY_NAME : null;
+  const title = name === null ? noun : quoted(name, locale);
+  const recordName = row.target_type === "task" ? title : record(row.target_type, name ?? noun, locale);
   const subject: Subject = {
     who: text(row.actor_name) ?? system ?? (locale === "en" ? "Someone" : "Quelqu'un"),
-    name: row.action.startsWith("record.")
-      ? record(row.target_type, name ?? noun, locale)
-      : name ?? noun,
-    title: name === null ? noun : quoted(name, locale),
+    name: row.action.startsWith("record.") ? recordName : name ?? noun,
+    title,
     before,
     after,
     reader,

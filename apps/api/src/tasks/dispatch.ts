@@ -21,6 +21,9 @@ export interface DispatchTask {
   assignee_ids?: string[];
   conversation_id?: string | null;
   address: string | null;
+  street?: string | null;
+  /** The customer's name, when they have one. */
+  customer?: string | null;
   lat: number | null;
   lng: number | null;
   updated_at: string;
@@ -32,6 +35,10 @@ export interface DispatchTask {
   scheduled_count: number;
   /** When its last booking ends, on any day. */
   last_visit_ends?: string | null;
+  /** The first one that has yet to begin. */
+  next_visit_starts?: string | null;
+  /** On how many days somebody was booked for it, in the week before the days asked for. */
+  days_before?: number;
   /** Null when there is no customer to text. */
   customer_text?: { customer: string | null; on: boolean } | null;
 }

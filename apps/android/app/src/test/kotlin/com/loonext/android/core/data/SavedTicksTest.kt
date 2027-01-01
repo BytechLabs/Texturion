@@ -9,7 +9,7 @@ import org.junit.Test
 
 /** D226: a tick made with no signal stays on every screen that reads the task. */
 class SavedTicksTest {
-    private val done = SavedTick("t1", "m1", true, "2026-12-25T10:00:00Z")
+    private val done = SavedTick("t1", "m1", true, "2026-12-25T10:00:00Z", by = "u1")
 
     private fun same(expected: String, actual: String) =
         assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(actual))
@@ -36,6 +36,14 @@ class SavedTicksTest {
             """{"id":"t1","done":true,"status":"done","message":{"id":"m1","done_at":"2026-12-25T10:00:00Z"}}""",
             showSavedTicks("""{"id":"t1","done":false,"status":"open","message":{"id":"m1","done_at":null}}""", emptyMap(), listOf(done)),
         )
+    }
+
+    @Test
+    fun `a ticked task says when, and by whom`() {
+        val open = """{"id":"t1","done":false,"done_at":null,"done_by_user_id":null}"""
+        val ticked = """{"id":"t1","done":true,"done_at":"2026-12-25T10:00:00Z","done_by_user_id":"u1"}"""
+        same(ticked, showSavedTicks(open, emptyMap(), listOf(done)))
+        same(open, showSavedTicks(ticked, emptyMap(), listOf(done.copy(done = false))))
     }
 
     @Test

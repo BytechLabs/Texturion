@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.BulkTasksResult
 import com.loonext.android.core.model.Member
@@ -17,13 +18,12 @@ import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.features.inbox.bulkResultMessage
 import com.loonext.android.ui.common.ActionGroup
-import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.SelectionBar
 import com.loonext.android.ui.common.SelectionMainAction
 
-private enum class BulkChoice { People, Priority, Tags, Delete }
+private enum class BulkChoice { People, Priority, Tags }
 
 private object BulkTaskMenu {
     const val SELECT_ALL = "select-all"
@@ -97,7 +97,7 @@ internal fun BoxScope.TaskBulkBar(
                     BulkTaskMenu.PRIORITY -> choosing = BulkChoice.Priority
                     BulkTaskMenu.TAGS -> choosing = BulkChoice.Tags
                     BulkTaskMenu.NOT_DONE -> send(BulkTaskChange("mark_undone"))
-                    BulkTaskMenu.DELETE -> choosing = BulkChoice.Delete
+                    BulkTaskMenu.DELETE -> send(BulkTaskChange("delete"))
                 }
             },
         )
@@ -129,15 +129,6 @@ internal fun BoxScope.TaskBulkBar(
             onDismiss = { choosing = null },
         )
 
-        BulkChoice.Delete -> ConfirmDialog(
-            title = t("contactsTasks.bulkDeleteTitle"),
-            body = t("contactsTasks.bulkDeleteBody"),
-            confirmLabel = t("common.delete"),
-            destructive = true,
-            onConfirm = { send(BulkTaskChange("delete")) },
-            onDismiss = { choosing = null },
-        )
-
         null -> Unit
     }
 }
@@ -157,7 +148,12 @@ internal fun bulkTaskMessage(change: BulkTaskChange, result: BulkTasksResult, lo
         "add_label" -> "contactsTasks.bulkLabelAddedOne" to "contactsTasks.bulkLabelAddedMany"
         else -> "contactsTasks.bulkLabelRemovedOne" to "contactsTasks.bulkLabelRemovedMany"
     }
-    return bulkResultMessage(
+    val told = when (result.customers_told) {
+        0 -> null
+        1 -> AppStrings.translate(locale, "contactsTasks.bulkDeletedTellsOne")
+        else -> AppStrings.translate(locale, "contactsTasks.bulkDeletedTellsMany", mapOf("count" to result.customers_told.toString()))
+    }
+    val said = bulkResultMessage(
         one = one,
         many = many,
         applied = result.applied.size,
@@ -166,4 +162,5 @@ internal fun bulkTaskMessage(change: BulkTaskChange, result: BulkTasksResult, lo
         capped = result.capped,
         locale = locale,
     )
+    return listOfNotNull(said, told).joinToString(". ")
 }

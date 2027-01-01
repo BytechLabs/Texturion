@@ -70,7 +70,7 @@ extension ThreadMoney {
             quoteLine(
                 quote,
                 canAct: canAct,
-                canUndo: canUndoAcceptance(quote, now: Date()),
+                canUndo: canUndoAcceptance(quote),
                 isSending: state.quotes?.sendingId == quote.id,
                 canCharge: canCharge,
                 asksForPayment: isAccountRead,
@@ -113,15 +113,38 @@ private extension ThreadMoneyState {
         case .sendAgain(let messageId):
             Task { if await quotes?.sendAgain(quote.id, messageId: messageId, locale: locale) == true { onSent() } }
         case .remind: Task { if await quotes?.remind(quote.id, locale: locale) == true { onSent() } }
+        case .stopReminders: Task { await stopReminders(quote, locale: locale) }
         case .askForPayment:
             prefill = PaymentPrefill(amountCents: quote.amount_cents, description: quote.description)
             isAsking = true
         case .revise: form.revise(quote)
         case .edit: form.edit(quote)
+        case .saidYes: Task { await recordYes(quote, locale: locale) }
         case .withdraw: quoteToWithdraw = quote
         case .decline: quoteToDecline = quote
         case .undo: quoteToUndo = quote
         case .delete: quoteToDelete = quote
         }
+    }
+
+    func stopReminders(_ quote: Quote, locale: String?) async {
+        guard await quotes?.setReminders(quote, on: false, locale: locale) == true else { return }
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(locale, "quotes.remindersStopped"),
+            locale: locale,
+            undo: { Task { _ = await self.quotes?.setReminders(quote, on: true, locale: locale) } }
+        )
+    }
+
+    /// Heard on the phone. The line then offers to book the work, so a slip is only undone.
+    func recordYes(_ quote: Quote, locale: String?) async {
+        guard await quotes?.decide(quote, action: "accept", locale: locale) == true else { return }
+        AppRouter.shared.notice = Toast.undoable(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(locale, "quotes.markAccepted"),
+            locale: locale,
+            undo: { Task { await self.quotes?.decide(quote, action: "undo-acceptance", locale: locale) } }
+        )
     }
 }

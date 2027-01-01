@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.time.workspaceZone
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -26,7 +27,7 @@ class TaskWhenTest {
     private fun dayOf(task: Task) = taskWhen(task, now)?.let { it.day.toString() to it.booked }
 
     private fun said(task: Task, underHeading: Boolean = false, locale: String = MessageLocale.EN) =
-        formatWhen(taskWhen(task, now)!!, now, locale, underHeading)
+        formatWhen(taskWhen(task, now)!!, now, locale, underHeading, phone = now.zone)
 
     @Test
     fun `a booking still to come wins, then the due date, then a visit that has passed`() {
@@ -39,11 +40,20 @@ class TaskWhenTest {
     @Test
     fun `a late task says so, and under Overdue its date is enough`() {
         fun words(task: Task, underHeading: Boolean = false) =
-            taskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now), underHeading)?.visible
+            taskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now), underHeading, phone = now.zone)?.visible
         assertEquals("Due Fri 3 PM", words(task("a", dueAt = at(25, 15))))
         assertEquals("Was due today 8 AM", words(task("a", dueAt = at(23, 8))))
         assertEquals("Today 8 AM", words(task("a", dueAt = at(23, 8)), underHeading = true))
         assertEquals("tomorrow 9 AM", words(task("a", scheduledAt = at(24, 9))))
+    }
+
+    @Test
+    fun `at a customer a visit says that it is booked`() {
+        fun words(task: Task) = namedTaskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now))?.visible?.substringBefore(" 9")
+        assertEquals("Booked tomorrow", words(task("a", scheduledAt = at(24, 9))))
+        assertEquals("Was booked Dec 22,", words(task("a", scheduledAt = at(22, 9))))
+        assertEquals("Due Fri", words(task("a", dueOn = "2026-12-25")))
+        assertEquals("Was due Dec 15", words(task("a", dueOn = "2026-12-15")))
     }
 
     @Test
@@ -92,6 +102,15 @@ class TaskWhenTest {
         assertEquals("Jan 20", said(task("a", dueOn = "2027-01-20")))
         assertEquals("Sep 1, 2027", said(task("a", dueOn = "2027-09-01")))
         assertEquals("Nov 20", said(task("a", dueOn = "2026-11-20")))
+    }
+
+    @Test
+    fun `a phone on another clock is told whose time it is`() {
+        val visit = taskWhen(task("a", scheduledAt = at(24, 9)), now)!!
+        val vancouver = ZoneId.of("America/Vancouver")
+        assertEquals("tomorrow 9 AM EST", formatWhen(visit, now, MessageLocale.EN, phone = vancouver))
+        assertEquals("demain 9 h HNE", formatWhen(visit, now, MessageLocale.FR_CA, phone = vancouver))
+        assertEquals("tomorrow 9 AM", formatWhen(visit, now, MessageLocale.EN, phone = ZoneId.of("America/New_York")))
     }
 
     @Test

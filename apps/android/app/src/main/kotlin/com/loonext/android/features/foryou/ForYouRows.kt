@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.QueuedTask
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.tasks.DoneCircle
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
@@ -51,7 +53,6 @@ import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.spokenAs
-import java.time.ZonedDateTime
 
 private val LEAD_SIZE = 38.dp
 
@@ -142,7 +143,7 @@ internal fun RowSign(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.
 /** When a task happens, who for and where. [onDone] ticks it off, and is null where that isn't offered. */
 @Composable
 internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> Unit)? = null) {
-    val timing = queuedTaskTiming(task, ZonedDateTime.now(), LocalAppLocale.current)
+    val timing = queuedTaskTiming(task, workspaceNow(), LocalAppLocale.current)
     val place = queuedTaskPlace(task)
     TickRow(task.title, onClick, onDone) {
         if (timing != null) {
@@ -243,6 +244,7 @@ internal fun MenuRow(
                 // Which row the menu is for: it covers the one next to it.
                 .background(if (open) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                 .clickable(enabled = !busy, role = Role.Button) { if (actions.isEmpty()) onOpen() else open = true }
+                .alpha(if (busy) 0.55f else 1f)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -12,7 +12,8 @@ import { useT } from "@/i18n/provider";
 import { getFormatter } from "@/lib/format/time";
 
 import { DayGrid } from "./day-grid";
-import { dayFromKey, dayKey, mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
+import { dayFromKey, dayInZone, dayKey, mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
+import { useTaskClock, useZoneElsewhere } from "./task-clock";
 import { dueOnDay, quickDueDays, sameDue } from "./task-due";
 import type { TaskDue } from "./task-due";
 
@@ -39,7 +40,9 @@ export function DueField({
 }) {
   const t = useT();
   const timeId = useId();
-  const today = dayKey(new Date());
+  const clock = useTaskClock();
+  const zone = useZoneElsewhere();
+  const today = dayInZone(clock.now, clock.timeZone);
   const [open, setOpen] = useState(defaultOpen);
   const [draft, setDraft] = useState(value);
   const [month, setMonth] = useState(monthFrom(today, 0));
@@ -68,8 +71,8 @@ export function DueField({
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" collisionPadding={8} className="max-h-(--radix-popover-content-available-height) w-80 space-y-2 overflow-y-auto p-3" onClick={(event) => event.stopPropagation()}>
         <div className="grid grid-cols-3 gap-1.5">
-          {quickDueDays(new Date()).map(({ label, day }) => (
-            <Button key={label} type="button" variant="outline" size="sm" onClick={() => close(dueOnDay(day, draft?.time ?? null, new Date()))}>
+          {quickDueDays(clock).map(({ label, day }) => (
+            <Button key={label} type="button" variant="outline" size="sm" onClick={() => close(dueOnDay(day, draft?.time ?? null, clock))}>
               {t(label)}
             </Button>
           ))}
@@ -99,7 +102,7 @@ export function DueField({
           <Input
             id={timeId}
             type="time"
-            className="w-32"
+            className="w-36"
             defaultValue={draft?.time ?? ""}
             onChange={(event) => {
               // While an hour is being retyped the field reads as empty.
@@ -114,6 +117,7 @@ export function DueField({
           />
           <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => close(draft)}>{t("tasks.dueDone")}</Button>
         </div>
+        {zone && <p className="text-sm text-app-muted">{zone}</p>}
         {value && (
           <Button type="button" variant="ghost" size="sm" className="-ml-1 px-2 text-app-muted" onClick={() => close(null)}>
             {t("tasks.removeDate")}

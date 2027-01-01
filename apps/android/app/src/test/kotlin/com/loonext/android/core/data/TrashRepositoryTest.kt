@@ -95,7 +95,7 @@ class TrashRepositoryTest {
         assertEquals("cur-1", r.url.queryParameter("cursor"))
         assertEquals("50", r.url.queryParameter("limit"))
         // Without this the server leaves deleted files out, for the apps that cannot show them.
-        assertEquals("files", r.url.queryParameter("include"))
+        assertEquals("files,tasks", r.url.queryParameter("include"))
         assertEquals("co1", r.headers["X-Company-Id"])
 
         assertEquals(listOf("conversation", "message", "call", "voicemail", "file"), page.data.map { it.kind })

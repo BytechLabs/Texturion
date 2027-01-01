@@ -83,7 +83,7 @@ begin
 
   -- CL-6  Erasing a task for good takes its list.
   update public.tasks set deleted_at = now() - interval '60 days' where id = task;
-  perform public.purge_expired_task('task', task);
+  perform public.purge_task('task', task);
   perform pg_temp.want('CL-6', (select checklist::text || (purged_at is not null) from public.tasks where id = task), '[]true');
 end $$;
 

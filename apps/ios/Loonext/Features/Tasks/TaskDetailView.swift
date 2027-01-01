@@ -9,14 +9,8 @@ struct TaskDetailView: View {
     private let taskId: String
     private let onOpenConversation: (@MainActor (_ conversationId: String, _ messageId: String?) -> Void)?
 
-    private struct PlannerOpening: Identifiable {
-        /// The day a booked task is on. Nil opens ready to book this one.
-        let day: String?
-        var id: String { day ?? "" }
-    }
-
     @State private var model: TaskDetailModel
-    @State private var planner: PlannerOpening?
+    @State private var openBooking: OpenBooking?
     @State private var linkingOpen = false
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
@@ -26,6 +20,7 @@ struct TaskDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     init(
         graph: AppGraph,
@@ -45,13 +40,11 @@ struct TaskDetailView: View {
     var body: some View {
         screen
             .modifier(TaskDetailQuestions(model: model, onClose: { dismiss() }))
-            .fullScreenCover(item: $planner, onDismiss: { model.refresh() }) { opening in
-                Planner(
-                    graph: graph, companyId: companyId, me: me,
-                    day: opening.day, initialTask: opening.day == nil ? taskId : nil
-                ) { other in
-                    if other != taskId { AppRouter.shared.openTaskId = other }
-                }
+            .sheet(item: $openBooking) { open in
+                BookTaskSheet(
+                    graph: graph, companyId: companyId, me: me, taskId: taskId, visit: open.visit,
+                    after: open.after, onSaved: booked
+                )
             }
             .referencePickerSheet(
                 isPresented: $linkingOpen,
@@ -195,7 +188,7 @@ struct TaskDetailView: View {
             )
             .id(model.resets)
             .font(.golos(20, weight: .semibold))
-            .foregroundStyle(task.done ? BrandColor.muted600 : BrandColor.ink)
+            .foregroundStyle(BrandColor.ink)
             HStack(spacing: 8) {
                 TaskNumberTag(number: task.number)
                 if !task.isHidden { alerts(task) }
@@ -226,7 +219,7 @@ struct TaskDetailView: View {
                 .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
         } else {
-            Button { model.toggleDone() } label: { TaskDoneRing(isDone: task.done) }
+            Button { model.toggleDone(by: me.user_id) } label: { TaskDoneRing(isDone: task.done) }
                 .buttonStyle(.plain)
                 .disabled(!task.doneToggleAllowed)
                 .accessibilityLabel(text(task.done ? "contactsTasks.markNotDone" : "contactsTasks.markDone"))
@@ -235,10 +228,12 @@ struct TaskDetailView: View {
 
     // MARK: - Fields
 
+    private var clock: TaskClock { TaskClock(in: workspaceZone) }
+
     private func fields(_ task: TaskDetail) -> some View {
         TaskFields(
             values: TaskFieldValues(
-                task, now: Date(), locale: appLocale, nameOf: { model.name(of: $0) }
+                task, clock: clock, locale: appLocale, meUserId: me.user_id, nameOf: { model.name(of: $0) }
             ),
             actions: fieldActions(task),
             choices: TaskFieldChoices(
@@ -254,6 +249,20 @@ struct TaskDetailView: View {
         .id(model.resets)
     }
 
+    private func booked(_ news: String, undo: @escaping @MainActor () async throws -> Void) {
+        model.refresh()
+        AppRouter.shared.notice = Toast.undoable(id: AppRouter.newNoticeId(), text: news, locale: appLocale) {
+            Task {
+                do {
+                    try await undo()
+                    model.refresh()
+                } catch {
+                    AppRouter.shared.say(error.userMessage)
+                }
+            }
+        }
+    }
+
     private func fieldActions(_ task: TaskDetail) -> TaskFieldActions {
         var actions = TaskFieldActions(
             setDue: { model.setDue($0) },
@@ -261,7 +270,7 @@ struct TaskDetailView: View {
             setAddress: { model.setAddress($0) },
             setNotes: { model.setNotes($0) },
             setPriority: { model.setPriority($0) },
-            setRepeat: { model.setRepeat($0, firstDue: $1) },
+            setRepeat: { model.setRepeat($0, firstDue: $1, clock: clock) },
             addTag: { model.addTag(id: $0.id, name: nil) },
             createTag: { model.addTag(id: nil, name: $0) },
             removeTag: { model.removeTag($0) }
@@ -271,16 +280,14 @@ struct TaskDetailView: View {
             actions.openCustomer = { AppRouter.shared.openContactId = contactId }
         }
         guard !task.isHidden else { return actions }
+        actions.sayOnMyWay = { model.sayOnMyWay($0) }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
-        let booking = task.booking
-        if booking != nil || !task.done {
-            // Planner's days are the workspace's, which can differ from this phone's.
-            let workspace = workspaceCalendar(timeZoneId: me.company?.timezone, base: Calendar(identifier: .gregorian))
-            let day = booking?.at.map { taskDateKey($0, calendar: workspace) }
-            actions.openPlanner = { planner = PlannerOpening(day: day) }
-            if let booking, !task.done, booking.day < taskDateKey(Date()) {
-                actions.bookAgain = { planner = PlannerOpening(day: nil) }
+        if canWriteNotes { actions.again = { model.doAgain(months: $0) } }
+        if !task.done, canWriteNotes {
+            actions.book = { visit in
+                let last = task.visitsAhead(clock, nameOf: { _ in nil }).last
+                openBooking = OpenBooking(visit: visit, after: visit == nil ? last : nil)
             }
         }
         if let conversationId = task.conversation_id ?? task.customer_conversation_id, let onOpenConversation {
@@ -392,7 +399,7 @@ struct TaskDetailView: View {
 
     private func actions(_ task: TaskDetail) -> [RecordAction] {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        let canConfirm = task.confirmed_at != nil || (!task.done && (task.due != nil || task.booking != nil))
+        let canConfirm = task.confirmed_at != nil || (!task.done && (task.due(clock) != nil || task.booking(clock) != nil))
         return taskActions(
             TaskActionsInput(
                 done: task.done,
@@ -443,6 +450,13 @@ struct TaskDetailView: View {
     }
 }
 
+/// The visit whose form is open. Nil in it books another, like the last one when there is one.
+private struct OpenBooking: Identifiable {
+    let id = UUID()
+    let visit: VisitAhead?
+    let after: VisitAhead?
+}
+
 /// What a change can ask before it goes through, and the text a customer gets about it.
 private struct TaskDetailQuestions: ViewModifier {
     @Bindable var model: TaskDetailModel
@@ -472,25 +486,7 @@ private struct TaskDetailQuestions: ViewModifier {
                 // Closed without a choice.
                 if !isAsking { model.answerScope(nil) }
             }
-            .confirmationDialog(
-                text("contactsTasks.deleteScopeTitle"), isPresented: $model.asksDeleteScope, titleVisibility: .visible
-            ) {
-                Button(text("contactsTasks.deleteScopeThis"), role: .destructive) {
-                    model.askThenDelete(scope: TaskScope.this)
-                }
-                Button(text("contactsTasks.deleteScopeFuture"), role: .destructive) {
-                    model.askThenDelete(scope: TaskScope.future)
-                }
-                Button(text("common.cancel"), role: .cancel) {}
-            }
-            .confirmDialog(
-                text("contactsTasks.deleteTaskTitle"),
-                item: $model.confirmingDelete,
-                message: { AppStrings.translate(appLocale, "contactsTasks.deleteTaskBody", ["summary": $0.summary]) },
-                confirmLabel: text("contactsTasks.deleteTask")
-            ) { deletion in
-                model.delete(scope: deletion.scope)
-            }
+            .deleteScopeDialog(isPresented: $model.asksDeleteScope) { model.delete(scope: $0) }
     }
 
     private func text(_ key: String) -> String {
@@ -498,6 +494,8 @@ private struct TaskDetailQuestions: ViewModifier {
     }
 
     private func closeIfDeleted() {
-        if model.isDeleted { onClose() }
+        guard model.isDeleted else { return }
+        model.sayDeleted()
+        onClose()
     }
 }

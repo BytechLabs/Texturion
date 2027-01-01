@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -192,6 +193,15 @@ fun nthOfMonth(date: LocalDate): Int {
     return if (isLast) -1 else minOf(nth, 4)
 }
 
+/** How long until finished work is done again, in months. */
+internal val AGAIN_AFTER = listOf(3, 6, 12)
+
+/** Each one is agreed on before it is booked, so the next one comes without a visit. */
+internal fun againJson(months: Int): JsonObject {
+    val rule = TaskRepeat(kind = RepeatKind.AFTER_DONE, unit = RepeatUnit.MONTH, every = months)
+    return JsonObject(repeatJson(rule) + ("books_itself" to JsonPrimitive(false)))
+}
+
 /** The wire rule for POST /v1/tasks and PATCH /v1/tasks/:id. */
 fun repeatJson(repeat: TaskRepeat): JsonObject = buildJsonObject {
     put("kind", repeat.kind)
@@ -252,8 +262,9 @@ fun repeatSummary(repeat: TaskRepeat, locale: String? = null): String {
     fun say(key: String, vararg vars: Pair<String, String>) =
         AppStrings.translate(locale, key, vars.toMap())
 
-    val n = repeat.every.coerceAtLeast(1)
-    val unit = repeat.unit
+    val isYearly = repeat.kind == RepeatKind.AFTER_DONE && repeat.unit == RepeatUnit.MONTH && repeat.every > 0 && repeat.every % 12 == 0
+    val n = if (isYearly) repeat.every / 12 else repeat.every.coerceAtLeast(1)
+    val unit = if (isYearly) RepeatUnit.YEAR else repeat.unit
     val base = if (repeat.kind == RepeatKind.AFTER_DONE) {
         say(
             "contactsTasks.repeatAfterDone",

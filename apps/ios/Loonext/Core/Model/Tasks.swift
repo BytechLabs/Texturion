@@ -27,8 +27,11 @@ struct TaskItem: Codable, Sendable {
     let created_by_user_id: String
     let created_at: String
     let updated_at: String
-    let done: Bool
-    let status: String
+    var done: Bool
+    /// When it was finished, and by whom.
+    var done_at: String? = nil
+    var done_by_user_id: String? = nil
+    var status: String
     let contact: TaskContact?
     /// Present on checklist rows (GET /v1/conversations/:id/tasks).
     let attachment_count: Int?
@@ -83,6 +86,17 @@ struct TaskItem: Codable, Sendable {
 
     /// A task with no message owns its done state (D64).
     var isCallTask: Bool { message_id == nil }
+
+    /// It as it is once ticked, or opened again, before the server has answered.
+    func ticked(_ isDone: Bool) -> TaskItem {
+        var task = self
+        task.done = isDone
+        task.done_at = isDone ? isoTimestamp(Date()) : nil
+        task.status = isDone ? "done" : "open"
+        // They were for the old state.
+        task.allowed_actions = nil
+        return task
+    }
 }
 
 /// One line of a task's checklist. The id is made on the phone, so sending a line twice adds it once.
@@ -274,6 +288,49 @@ struct TaskReminderState: Codable, Sendable {
     let next_send_at: String?
 }
 
+/// One visit to the customer, however many are going.
+struct TaskVisit: Codable, Sendable {
+    /// One of its bookings.
+    let id: String
+    let starts_at: String
+    /// Empty when nobody is going yet.
+    let assignee_ids: [String]
+}
+
+struct NextTask: Codable, Sendable {
+    let id: String
+    var due_on: String?
+    var due_at: String?
+    var scheduled_at: String?
+}
+
+struct LastTask: Codable, Sendable {
+    let id: String
+    let done_at: String
+}
+
+/// One answer to "how far off are you", and the text it sends the customer.
+struct OnMyWayChoice: Codable, Sendable {
+    let minutes: Int
+    let text: String
+}
+
+/// The visit of today, as the customer knows it (D296).
+struct TaskOnMyWay: Codable, Sendable {
+    /// Whoever told them they are driving there, and when they said they'd arrive.
+    struct Coming: Codable, Sendable {
+        let by: String
+        let there_at: String
+    }
+
+    let coming: Coming?
+    /// Somebody told them so just now, and it never arrived.
+    var failed: Bool
+    /// What this member can tell them now.
+    var choices: [OnMyWayChoice]
+    let conversation_id: String
+}
+
 struct TaskDetail: Codable, Sendable {
     let id: String
     let company_id: String
@@ -287,11 +344,22 @@ struct TaskDetail: Codable, Sendable {
     var due_on: String? = nil
     var due_time_set: Bool? = nil
     var scheduled_at: String? = nil
+    /// The visits still ahead, soonest first. Withheld at 'none'.
+    var visits: [TaskVisit]? = nil
+    /// Finished, and it comes back: the next one nobody has done.
+    var next_task: NextTask? = nil
+    /// Open, and done before: the last time it was.
+    var last_task: LastTask? = nil
+    /// On the day of the visit. Nil when there is nothing to say, and withheld at 'none'.
+    var on_my_way: TaskOnMyWay? = nil
     var calendar_hold: Bool?
     let created_by_user_id: String
     let created_at: String
     var updated_at: String
     var done: Bool
+    /// When it was finished, and by whom.
+    var done_at: String? = nil
+    var done_by_user_id: String? = nil
     let status: String
     var assignee: TaskProfile?
     let created_by: TaskProfile?

@@ -51,28 +51,28 @@ struct WaitingCustomer {
 
 extension ForYouTask {
     /// Late, today, or to sort out. A visit only a teammate is going to is theirs.
-    func isForToday(_ now: Date) -> Bool {
+    func isForToday(_ clock: TaskClock) -> Bool {
         if calendar_hold == true { return true }
         guard teammate_visit == nil,
-              let when = taskWhen(scheduledAt: scheduled_at, dueOn: due_on, dueAt: due_at, now: now)
+              let when = taskWhen(scheduledAt: scheduled_at, dueOn: due_on, dueAt: due_at, clock: clock)
         else { return false }
-        return when.day <= taskDateKey(now)
+        return when.day <= clock.today
     }
 
     /// Booked for today, so somebody is expected.
-    func isVisitToday(_ now: Date) -> Bool {
+    func isVisitToday(_ clock: TaskClock) -> Bool {
         guard calendar_hold != true, teammate_visit == nil,
-              let when = taskWhen(scheduledAt: scheduled_at, dueOn: due_on, dueAt: due_at, now: now)
+              let when = taskWhen(scheduledAt: scheduled_at, dueOn: due_on, dueAt: due_at, clock: clock)
         else { return false }
-        return when.booked && when.day == taskDateKey(now)
+        return when.booked && when.day == clock.today
     }
 }
 
 extension ForYou {
     /// D262: everything that needs this member today, in the order to deal with it.
-    func needsYou(now: Date) -> [NeedRow] {
+    func needsYou(_ clock: TaskClock) -> [NeedRow] {
         var rows: [NeedRow] = text_alerts.map { .textAlert($0) }
-        rows += my_tasks.filter { $0.isForToday(now) }.map { $0.isVisitToday(now) ? .visit($0) : .work($0) }
+        rows += my_tasks.filter { $0.isForToday(clock) }.map { $0.isVisitToday(clock) ? .visit($0) : .work($0) }
         rows += follow_ups.map { .reminder($0) }
         for row in waiting_on_you {
             rows.append(.waiting(WaitingCustomer(

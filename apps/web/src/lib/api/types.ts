@@ -784,6 +784,8 @@ export interface ConversationSnippet {
   /** The kind they all share, 'file' for a mixed set, null when there are none.
    * The inbox labels from THIS instead of guessing (migration 20260724080000). */
   attachment_kind: MmsMediaKind | null;
+  /** It never reached them. Only /v1/for-you says so. */
+  failed?: boolean;
 }
 
 /** GET /v1/conversations row (api_list_conversations RPC). */
@@ -1265,6 +1267,10 @@ export interface Task {
   confirmed_by?: "customer" | "crew" | null;
   /** Derived: true when the source message is done (joined done_at set). */
   done: boolean;
+  /** When it was finished. Absent on an older cached row. */
+  done_at?: string | null;
+  /** Who finished it, in the task list and on its own page. */
+  done_by_user_id?: string | null;
   /** Derived label: "done" iff `done`, else "open". */
   status: TaskStatus;
   /**
@@ -1444,16 +1450,6 @@ export interface TaskLink {
   done: boolean;
 }
 
-/** #690: one task of GET /v1/conversations/:id/linked-tasks and /v1/contacts/:id/linked-tasks. */
-export interface LinkedTask {
-  id: string;
-  number: number;
-  title: string;
-  done: boolean;
-  due_at: string | null;
-  how: ("anchored" | "mentioned" | "points_at")[];
-}
-
 /** #690: GET /v1/references/resolve. Anything unknown or hidden is absent. */
 export interface ResolvedReferences {
   tasks: { number: number; id: string; title: string; done: boolean }[];
@@ -1554,7 +1550,41 @@ export interface PhotoShare {
 }
 
 /** GET /v1/tasks/:id — the full detail (row + resolved profiles + source). */
+/** One visit to the customer, however many are going. */
+export interface TaskVisit {
+  /** One of its bookings. Undefined for a visit known only by its time. */
+  id?: string;
+  starts_at: string;
+  /** Empty when nobody is going yet. */
+  assignee_ids: string[];
+}
+
+/** One answer to "how far off are you", and the text it sends the customer. */
+export interface OnMyWayChoice {
+  minutes: number;
+  text: string;
+}
+
+/** The visit of today, as the customer knows it. */
+export interface TaskOnMyWay {
+  /** Whoever told them they are driving there, and when they said they'd arrive. */
+  coming: { by: string; there_at: string } | null;
+  /** Somebody told them so just now, and it never arrived. */
+  failed: boolean;
+  /** What this member can tell them now. */
+  choices: OnMyWayChoice[];
+  conversation_id: string;
+}
+
 export interface TaskDetail extends Task {
+  /** The visits still ahead, soonest first. Withheld at 'none'. Optional for older servers. */
+  visits?: TaskVisit[];
+  /** Finished, and it comes back: the next one nobody has done. Optional for older servers. */
+  next_task?: Pick<Task, "id" | "due_at" | "due_on" | "scheduled_at"> | null;
+  /** Open, and done before: the last time it was. */
+  last_task?: { id: string; done_at: string } | null;
+  /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */
+  on_my_way?: TaskOnMyWay | null;
   reminders?: {
     state:
       | "none_configured"
