@@ -170,9 +170,12 @@ vi.mock("@/lib/api/record-activity", () => ({
     };
   },
 }));
-// #690: the linked-tasks list is its own query; this harness mounts no client.
-vi.mock("@/lib/api/task-links", () => ({
-  useLinkedTasks: () => ({ data: { data: state.tasks } }),
+const tasksOf = ({ status }: { status?: string }) =>
+  list(state.tasks.filter((task) => (task as { status: string }).status === status));
+vi.mock("@/lib/api/tasks", () => ({
+  TASK_PAGE_LIMIT: 100,
+  useAllTasks: (filters: { status?: string }) => tasksOf(filters),
+  useTasks: (filters: { status?: string }) => tasksOf(filters),
 }));
 vi.mock("@/lib/api/calls", () => ({
   useCalls: () => list(state.calls),
@@ -451,7 +454,8 @@ describe("/contacts/[id] opted out", () => {
 });
 
 describe("/contacts/[id] tasks", () => {
-  const task = (n: number, over = {}) => ({ id: `t-${n}`, number: n, title: `Task ${n}`, done: false, due_at: null, how: [], ...over });
+  const task = (n: number, over = {}) => ({ id: `t-${n}`, title: `Task ${n}`, done: false, status: "open", due_at: null, due_on: null, ...over });
+  const titles = () => screen.getAllByRole("button", { name: /^Task \d/ }).map((row) => row.textContent);
 
   it("has no Tasks part when there are none", () => {
     page();
@@ -462,16 +466,26 @@ describe("/contacts/[id] tasks", () => {
     state.tasks = [
       ...Array.from({ length: 6 }, (_, n) => task(n + 1)),
       task(7, { due_at: "2099-01-05T15:00:00Z" }),
-      task(8, { done: true }),
+      task(8, { done: true, status: "done", done_at: "2020-01-05T18:00:00Z" }),
     ];
     page();
-    const titles = () => screen.getAllByRole("button", { name: /^Task \d/ }).map((row) => row.textContent);
     expect(titles()).toHaveLength(5);
     expect(titles()[0]).toMatch(/^Task 7Due Jan 5, 2099/);
     fireEvent.click(screen.getByRole("button", { name: "Show all (7)" }));
     expect(titles()).toHaveLength(7);
     fireEvent.click(screen.getByRole("button", { name: "Show 1 done" }));
-    expect(titles()).toContain("Task 8");
+    expect(titles()).toContain("Task 8Done Jan 5, 2020");
+  });
+
+  it("says a day it's due on, a visit that's booked, and which one is late", () => {
+    state.tasks = [
+      task(1, { scheduled_at: "2099-01-07T15:00:00Z" }),
+      task(2, { due_on: "2099-01-06" }),
+      task(3, { due_on: "2020-01-06" }),
+    ];
+    page();
+    expect(titles()).toEqual(["Task 3Was due Jan 6, 2020", "Task 2Due Jan 6, 2099", expect.stringMatching(/^Task 1Booked Jan 7, 2099, /)]);
+    expect(screen.getByText("Was due Jan 6, 2020").className).toContain("text-warning");
   });
 });
 

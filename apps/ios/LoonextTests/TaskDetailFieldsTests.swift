@@ -10,7 +10,7 @@ final class TaskDetailFieldsTests: XCTestCase {
     }
 
     /// Wednesday 23 December 2026, 10 in the morning on this phone.
-    private var now: Date { at(23, 10) }
+    private var clock: TaskClock { TaskClock(now: at(23, 10), in: .current) }
 
     private func decode<T: Decodable>(_ json: String) throws -> T {
         try JSONDecoder().decode(T.self, from: Data(json.utf8))
@@ -26,7 +26,7 @@ final class TaskDetailFieldsTests: XCTestCase {
     }
 
     private func rows(_ task: TaskDetail) -> TaskFieldValues {
-        TaskFieldValues(task, now: now, locale: MessageLocale.en, nameOf: { $0 == "u2" ? "Ben" : nil })
+        TaskFieldValues(task, clock: clock, locale: MessageLocale.en, meUserId: "u1", nameOf: { $0 == "u2" ? "Ben" : nil })
     }
 
     // MARK: When
@@ -40,6 +40,137 @@ final class TaskDetailFieldsTests: XCTestCase {
             "\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\",\"due_on\":\"2026-12-30\""
         ))
         XCTAssertEqual(both.due, TaskDue(day: "2026-12-30"))
+    }
+
+    func testAnOpenTasksVisitIsOverOnceItsDayHasPassed() throws {
+        let yesterday = "\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""
+        XCTAssertTrue(rows(try task(yesterday)).isVisitOver)
+        XCTAssertFalse(rows(try task(yesterday, done: true)).isVisitOver)
+        XCTAssertFalse(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(23, 8)))\"")).isVisitOver)
+        XCTAssertFalse(rows(try task()).isVisitOver)
+    }
+
+    /// Three visits, on 24, 26 and 28 December.
+    private func visits(_ crews: [[String]]) -> String {
+        let all = zip([24, 26, 28], crews).map { day, crew in
+            #"{"id":"b\#(day)","starts_at":"\#(encodeDueAt(at(day, 9)))","assignee_ids":\#(crew)}"#
+        }
+        return #""scheduled_at":"\#(encodeDueAt(at(24, 9)))","assignee_ids":["u1","u2"],"visits":[\#(all.joined(separator: ","))]"#
+    }
+
+    func testEveryVisitStillAheadHasALineOfItsOwn() throws {
+        let json = visits([["u1", "u2"], ["u2", "u1"], ["u1", "u2"]])
+        let shown = rows(try task(json))
+        XCTAssertEqual(shown.visits.map(\.id), ["b24", "b26", "b28"])
+        XCTAssertEqual(shown.visits.map(\.when.day), ["2026-12-24", "2026-12-26", "2026-12-28"])
+        XCTAssertFalse(shown.visits.crewsDiffer(from: shown.people))
+        XCTAssertEqual(rows(try task(json, done: true)).visits, [])
+        XCTAssertEqual(rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\"")).visits.map(\.id), [nil])
+    }
+
+    func testTheFirstVisitNobodyIsGoingToIsNeverFoldedAway() {
+        func visits(_ crews: [Int]) -> [VisitAhead] {
+            crews.enumerated().map { index, people in
+                VisitAhead(
+                    id: "b\(index)", when: TaskWhen(day: "2026-12-2\(index)", at: nil, booked: true),
+                    crew: (0 ..< people).map { AssigneeFace(id: "u\($0)", name: nil) }
+                )
+            }
+        }
+        let long = visits([1, 1, 1, 1, 0, 0, 1])
+        XCTAssertEqual(long.shownFirst(namesCrews: true).map(\.id), ["b0", "b1", "b2", "b4"])
+        XCTAssertEqual(long.shownFirst(namesCrews: false).map(\.id), ["b0", "b1", "b2"])
+        XCTAssertEqual(visits([0, 1, 1, 1, 0]).shownFirst(namesCrews: true).map(\.id), ["b0", "b1", "b2"])
+        XCTAssertEqual(visits([1, 1, 1, 1]).shownFirst(namesCrews: true).count, 4)
+        XCTAssertTrue(long.nameEverybody(of: [AssigneeFace(id: "u0", name: nil)]))
+        XCTAssertFalse(visits([1, 1, 1, 1, 2]).nameEverybody(of: [AssigneeFace(id: "u1", name: nil)]))
+    }
+
+    func testVisitsSayWhoGoesWhenItIsNotEverybodyEveryTime() throws {
+        let shown = rows(try task(visits([["u1", "u2"], ["u2"], []])))
+        XCTAssertTrue(shown.visits.crewsDiffer(from: shown.people))
+        XCTAssertTrue(shown.visits.nameEverybody(of: shown.people))
+        let words = shown.visits.map { $0.crewText(meUserId: "u1", locale: MessageLocale.en) }
+        XCTAssertEqual(words, [listed(["you", "Ben"], locale: MessageLocale.en), "Ben", "nobody yet"])
+        XCTAssertFalse(Array(shown.visits.dropFirst(2)).nameEverybody(of: shown.people))
+        let nobody = rows(try task("\"scheduled_at\":\"\(encodeDueAt(at(24, 9)))\""))
+        XCTAssertTrue(nobody.visits.crewsDiffer(from: nobody.people))
+    }
+
+    func testAFinishedTaskSaysWhenItWasDoneAndByWhomInsteadOfWhenItWasDue() throws {
+        func done(by person: String) -> String {
+            #""due_on":"2026-12-30","done_at":"\#(encodeDueAt(at(22, 13)))","done_by_user_id":"\#(person)""#
+        }
+        let shown = rows(try task(done(by: "u2"), done: true))
+        XCTAssertEqual(shown.finished, TaskWhen(day: "2026-12-22", at: at(22, 13), booked: false))
+        XCTAssertEqual(shown.finishedBy, AssigneeFace(id: "u2", name: "Ben"))
+        XCTAssertNil(shown.due)
+        XCTAssertNil(rows(try task(done(by: "u9"), done: true)).finishedBy?.name)
+
+        let open = rows(try task("\"due_on\":\"2026-12-30\""))
+        XCTAssertNil(open.finished)
+        XCTAssertEqual(open.due, TaskDue(day: "2026-12-30"))
+    }
+
+    func testAFinishedTaskSaysWhenTheNextOneIs() throws {
+        let next = #""next_task":{"id":"t2","due_on":"2027-12-23","due_at":null,"scheduled_at":null}"#
+        XCTAssertEqual(
+            rows(try task(next, done: true)).nextOne,
+            OtherTask(id: "t2", when: TaskWhen(day: "2027-12-23", at: nil, booked: false))
+        )
+        XCTAssertNil(rows(try task(next)).nextOne)
+
+        let booked = #""next_task":{"id":"t2","due_on":"2027-12-23","scheduled_at":"\#(encodeDueAt(at(28, 9)))"}"#
+        XCTAssertEqual(
+            rows(try task(booked, done: true)).nextOne?.when, TaskWhen(day: "2026-12-28", at: at(28, 9), booked: true)
+        )
+    }
+
+    func testOneThatCameBackSaysWhenItWasDoneLast() throws {
+        let last = #""last_task":{"id":"t0","done_at":"\#(encodeDueAt(at(2, 15)))"}"#
+        XCTAssertEqual(
+            rows(try task(last)).lastOne,
+            OtherTask(id: "t0", when: TaskWhen(day: "2026-12-02", at: nil, booked: false))
+        )
+        XCTAssertNil(rows(try task(last, done: true)).lastOne)
+        XCTAssertNil(rows(try task()).lastOne)
+    }
+
+    /// Its visit is on a number they can't see, so there is nothing to press.
+    /// Booked at noon on that day in December, with what the server says about the way there.
+    private func way(_ said: String, day: Int = 23) -> String {
+        #""scheduled_at":"\#(encodeDueAt(at(day, 12)))","on_my_way":{"conversation_id":"th1",\#(said)}"#
+    }
+
+    func testOnTheDayTheCustomerCanBeToldThatSomebodyIsOnTheWay() throws {
+        let choices = #""failed":false,"choices":[{"minutes":20,"text":"En route - environ 20 minutes."}]"#
+        XCTAssertEqual(rows(try task(way(choices))).onMyWay.map(\.text), ["En route - environ 20 minutes."])
+        XCTAssertNil(rows(try task(way(choices))).told)
+        // What was read yesterday, without signal since.
+        XCTAssertTrue(rows(try task(way(choices, day: 24))).onMyWay.isEmpty)
+    }
+
+    func testTheTaskSaysWhoIsOnTheWayUntilTheyAreThere() throws {
+        func told(_ name: String, minutesAgo: Double) throws -> String? {
+            let there = encodeDueAt(clock.now.addingTimeInterval(-minutesAgo * 60))
+            let said = #""coming":{"by":"\#(name)","there_at":"\#(there)"},"failed":false,"choices":[]"#
+            return rows(try task(way(said))).told?.words
+        }
+        XCTAssertTrue(try XCTUnwrap(told("u2", minutesAgo: -20)).hasPrefix("Ben arrives about 10:20"))
+        XCTAssertTrue(try XCTUnwrap(told("u1", minutesAgo: 10)).hasPrefix("You arrive about 9:50"))
+        XCTAssertNil(try told("u2", minutesAgo: 16))
+    }
+
+    func testATextAboutTheWayThereThatNeverArrivedSaysSo() throws {
+        let told = rows(try task(way(#""failed":true,"choices":[]"#))).told
+        XCTAssertEqual(told?.words, "Text not delivered")
+        XCTAssertEqual(told?.hasFailed, true)
+    }
+
+    func testAHiddenTaskKeepsItsVisitToItself() throws {
+        let hidden = rows(try task("\"viewer_level\":\"none\",\"scheduled_at\":\"\(encodeDueAt(at(22, 9)))\""))
+        XCTAssertNil(hidden.booked)
+        XCTAssertFalse(hidden.isVisitOver)
     }
 
     func testOnlyAnOpenTaskIsLate() throws {
@@ -178,18 +309,5 @@ final class TaskDetailFieldsTests: XCTestCase {
          "updated_at":"2026-12-02T00:00:00Z"}
         """#)
         XCTAssertNil(before.applying(row).reminders)
-    }
-
-    // MARK: Deleting
-
-    func testDeletingSaysWhatGoesWithTheTaskAndNothingForAPlainOne() {
-        let en = MessageLocale.en
-        XCTAssertNil(taskDeleteSummary(notes: 0, files: 0, locale: en))
-        XCTAssertEqual(taskDeleteSummary(notes: 1, files: 0, locale: en), "a note")
-        XCTAssertEqual(taskDeleteSummary(notes: 0, files: 2, locale: en), "2 files")
-        XCTAssertEqual(taskDeleteSummary(notes: 3, files: 1, locale: en), "3 notes and a file")
-        XCTAssertEqual(
-            taskDeleteSummary(notes: 1, files: 2, locale: MessageLocale.frCA), "une note et 2 fichiers"
-        )
     }
 }

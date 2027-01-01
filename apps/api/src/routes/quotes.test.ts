@@ -80,7 +80,7 @@ describe("GET /v1/quotes", () => {
       });
       const body = await res.json<{ data: { allowed_actions: string[] }[] }>();
       expect(body.data[0].allowed_actions, role).toEqual(draftActions);
-      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["remind", "revise", "withdraw", "decline"] : []);
+      expect(body.data[1].allowed_actions, `${role}, sent`).toEqual(role === "member" ? ["remind", "revise", "withdraw", "accept", "decline"] : []);
       vi.unstubAllGlobals();
     }
   });
@@ -98,7 +98,21 @@ describe("GET /v1/quotes", () => {
     const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
     const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
     expect(data.filter((quote) => quote.allowed_actions.includes("remind")).map((quote) => quote.id)).toEqual(["waiting"]);
-    expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise"]);
+    expect(data.find((quote) => quote.id === "lapsed")?.allowed_actions).toEqual(["revise", "accept"]);
+  });
+
+  it("past the last day, only a yes that somebody here wrote down can be taken back", async () => {
+    const answered = { status: "accepted", expires_at: inDays(-1) };
+    const sb = stubWithRole("owner");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "heard", ...answered, decided_by_user_id: "somebody here" }),
+      row({ id: "from-the-link", ...answered, decided_by_user_id: null }),
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; allowed_actions: string[] }[] }>();
+    expect(data.map((quote) => [quote.id, quote.allowed_actions])).toEqual([["heard", ["undo_acceptance"]], ["from-the-link", []]]);
   });
 
   it("says when the text with the quote never arrived, and whether sending it again can help", async () => {
@@ -123,6 +137,35 @@ describe("GET /v1/quotes", () => {
       ["opened", null],
     ]);
     expect(data[0]).not.toHaveProperty("message");
+  });
+
+  it("goes by the last text: a reminder that arrived carries the link, and one that didn't says so", async () => {
+    const failed = { status: "failed", error_reason: "content_blocked", error_code: "40002", created_at: inDays(-1) };
+    const arrived = { ...failed, status: "delivered" };
+    const reminded = { message_id: "m-1", reminder_message_id: "r-1", message: arrived, reminder: failed };
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [
+      row({ id: "reminder-lost", ...reminded }),
+      row({ id: "opened-before", ...reminded, status: "viewed", viewed_at: inDays(-2) }),
+      row({ id: "opened-since", ...reminded, status: "viewed", viewed_at: inDays(-0.5) }),
+      row({ id: "both-lost", ...reminded, message: failed }),
+      row({ id: "reminder-arrived", ...reminded, message: failed, reminder: arrived }),
+      row({ id: "answered", ...reminded, status: "accepted" }),
+    ]);
+    sb.on("GET", "/rest/v1/tasks", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/quotes", { companyId: COMPANY_ID });
+    const { data } = await res.json<{ data: { id: string; failed_text: unknown }[] }>();
+    const lost = { message_id: "r-1", send_again: true, reminder: true };
+    expect(data.map((quote) => [quote.id, quote.failed_text])).toEqual([
+      ["reminder-lost", lost],
+      ["opened-before", lost],
+      ["opened-since", null],
+      ["both-lost", { message_id: "r-1", send_again: true }],
+      ["reminder-arrived", null],
+      ["answered", null],
+    ]);
+    for (const hidden of ["reminder", "reminder_message_id"]) expect(data[0]).not.toHaveProperty(hidden);
   });
 
   it("lets a draft be changed when its text never arrived, and not while it is on its way", async () => {
@@ -373,18 +416,56 @@ describe("quote draft mutations", () => {
 });
 
 describe("quote decisions", () => {
-  it.each(["owner", "admin", "member", "read_only"])("only lets owners and admins undo acceptance (%s)", async (role) => {
+  it.each([
+    ["owner", null, true],
+    ["admin", null, true],
+    ["member", null, false],
+    ["member", "somebody here", true],
+    ["read_only", "somebody here", false],
+  ])("lets a %s take back a yes recorded by %s: %s", async (role, recordedBy, allowed) => {
     const sb = stubWithRole(role);
-    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "accepted" })]);
+    sb.on("GET", "/rest/v1/quotes", () => [row({ status: "accepted", decided_by_user_id: recordedBy })]);
     sb.on("POST", "/rest/v1/rpc/api_undo_quote_acceptance", () => true);
     stubFetch(jwksRoute(auth), sb.route);
 
     const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/undo-acceptance`, {
       method: "POST", companyId: COMPANY_ID,
     });
-    const allowed = role === "owner" || role === "admin";
     expect(response.status).toBe(allowed ? 200 : 403);
     expect(sb.find("POST", "/rest/v1/rpc/api_undo_quote_acceptance")).toHaveLength(allowed ? 1 : 0);
+  });
+
+  it("records a yes heard on the phone, and makes the task to book", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1", description: "Replace the heater" })]);
+    sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => true);
+    sb.on("POST", "/rest/v1/rpc/create_task", () => ({ outcome: "created", task: { id: "t-1" } }));
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/accept`, {
+      method: "POST", companyId: COMPANY_ID,
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(sb.find("POST", "/rest/v1/rpc/api_record_quote_decision")[0]?.body).toMatchObject({
+      p_quote_id: QUOTE_ID, p_actor: auth.subject, p_decision: "accepted", p_link_id: null, p_name: null,
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/create_task")[0]?.body).toMatchObject({
+      p_message_id: "m-1", p_title: "Replace the heater", p_actor_user_id: auth.subject,
+    });
+  });
+
+  it("makes no task when the quote was answered in the meantime", async () => {
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/quotes", () => [row({ message_id: "m-1" })]);
+    sb.on("POST", "/rest/v1/rpc/api_record_quote_decision", () => false);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const response = await apiRequest(app, env, await auth.token(), `/v1/quotes/${QUOTE_ID}/accept`, {
+      method: "POST", companyId: COMPANY_ID,
+    });
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ error: { message_key: "apiRefusals.quoteAcceptUnavailable" } });
+    expect(sb.find("POST", "/rest/v1/rpc/create_task")).toHaveLength(0);
   });
 
   it("records a crew decline with its trimmed reason", async () => {

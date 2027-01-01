@@ -21,7 +21,7 @@ struct TaskListContext {
 /// One heading and its tasks. The first twenty show until someone asks for the rest.
 struct TaskGroupSection: View {
     let group: GroupedTasks
-    let now: Date
+    let clock: TaskClock
     /// Directions only make sense for one person's day.
     let isOnePerson: Bool
     let showsAll: Bool
@@ -38,7 +38,7 @@ struct TaskGroupSection: View {
             if isOnePerson, group.group.namesDay { directions }
         }
         ForEach(shown) { row in
-            TaskListRow(row: row, now: now, underHeading: group.group.namesDay || group.group == .overdue, context: context)
+            TaskListRow(row: row, clock: clock, underHeading: group.group.namesDay || group.group == .overdue, context: context)
         }
         if shown.count < group.rows.count {
             TaskListButton(title: text("contactsTasks.showCount", ["count": String(group.rows.count - shown.count)])) {
@@ -70,7 +70,7 @@ struct DoneTasksSection: View {
     let done: Page<TaskItem>?
     let failure: String?
     let loadingMore: Bool
-    let now: Date
+    let clock: TaskClock
     let context: TaskListContext
     let onRetry: @MainActor () -> Void
     let onLoadMore: @MainActor () -> Void
@@ -88,7 +88,7 @@ struct DoneTasksSection: View {
                     .padding(.vertical, 8)
             }
             ForEach(done.data, id: \.id) { task in
-                TaskListRow(row: DatedTask(task, now: now), now: now, underHeading: false, context: context)
+                TaskListRow(row: DatedTask(task, clock: clock), clock: clock, underHeading: true, context: context)
             }
             if done.next_cursor != nil {
                 TaskListButton(title: text(loadingMore ? "contactsTasks.loading" : "contactsTasks.loadMore")) {
@@ -144,7 +144,7 @@ struct TaskListButton: View {
 
 private struct TaskListRow: View {
     let row: DatedTask
-    let now: Date
+    let clock: TaskClock
     let underHeading: Bool
     let context: TaskListContext
 
@@ -258,7 +258,7 @@ private struct TaskListRow: View {
         .contentShape(Rectangle())
     }
 
-    private var when: String? { row.whenWords(now: now, underHeading: underHeading, locale: appLocale) }
+    private var when: String? { row.whenWords(clock: clock, underHeading: underHeading, locale: appLocale) }
 
     /// "Maria Alvarez, 14 Birch Lane"
     private var place: String {
@@ -268,14 +268,24 @@ private struct TaskListRow: View {
 
     // MARK: - People
 
+    /// Beside the day it was finished stands who did, and no longer who it was given to.
     private var faces: [AssigneeFace] {
-        task.assigneeFaces { id in context.people.first { $0.user_id == id }?.display_name }
+        func name(_ id: String) -> String? { context.people.first { $0.user_id == id }?.display_name }
+        guard task.done else { return task.assigneeFaces(roster: name) }
+        return task.done_by_user_id.map { taskAssigneeFaces(ids: [$0], profiles: task.assignees, roster: name) } ?? []
+    }
+
+    private var finisher: String? {
+        guard task.done, let face = faces.first else { return nil }
+        return text("contactsTasks.doneBy", ["name": face.name ?? text("contactsTasks.teammate")])
     }
 
     /// Nobody leaves the space empty: assigning is in the row's menu.
     @ViewBuilder
     private var assignButton: some View {
-        if !faces.isEmpty {
+        if task.done {
+            people
+        } else if !faces.isEmpty {
             Button { context.onAssign(row) } label: { people }
                 .buttonStyle(.plain)
                 .accessibilityValue(task.title)
@@ -283,7 +293,7 @@ private struct TaskListRow: View {
     }
 
     private var people: some View {
-        AssigneeStack(faces: faces, ground: BrandColor.canvas)
+        AssigneeStack(faces: faces, ground: BrandColor.canvas, label: finisher)
             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             .padding(.leading, isLargeText ? 44 : 0)
             .contentShape(Rectangle())

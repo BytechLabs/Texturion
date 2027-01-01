@@ -142,9 +142,9 @@ enum ShellStrings {
             "shell.mfaEnrolTitle": "This workspace needs two-factor",
             "shell.mfaSetupDeadline": "Set up two-factor authentication by {when} to keep access to this workspace.",
             "shell.mfaSetupAction": "Set up two-factor",
+            "shell.mfaEnrolWhy": "The owner turned it on, and the grace period has ended.",
             "shell.mfaEnrolBody":
-                "The owner turned it on, and the grace period has ended. Open your "
-                + "authenticator app, add the key below, then type the six digits it shows.",
+                "Open your authenticator app, add the key below, then type the six digits it shows.",
             "shell.mfaRecoveryTitle": "Use a recovery code",
             "shell.mfaRecoveryBody":
                 "One of the ten codes you saved when you set two-factor up. Using one "
@@ -385,6 +385,7 @@ enum ShellStrings {
             "trash.kindContact": "Contact",
             "trash.kindFile": "File",
             "trash.kindPhoto": "Photo",
+            "trash.kindTask": "Task",
             "trash.contactDeleted": "Contact moved to Trash",
             "trash.unknownContact": "Unknown contact",
             "trash.messageCountOne": "{count} message",
@@ -416,6 +417,8 @@ enum ShellStrings {
             "trash.includesJob": "Includes task #{number}",
             "trash.linkedTask": "Linked to the task “{title}”",
             "trash.includesTask": "Includes the task “{title}”",
+            "trash.includesLaterOne": "Includes the one after it",
+            "trash.includesLaterMany": "Includes the {count} after it",
             "trash.deleteMessage": "Delete message",
             "trash.deleteMessageOnly": "Delete text only",
             "trash.deleteMessageAndJob": "Delete text and task",
@@ -435,6 +438,7 @@ enum ShellStrings {
             "trash.purgeContact": "The contact {who} can't be brought back.",
             "trash.purgePhoto": "This photo can't be brought back.",
             "trash.purgeFile": "The file “{name}” can't be brought back.",
+            "trash.purgeTask": "The task “{title}” can't be brought back.",
             "trash.purgeUnnamed": "This can't be brought back.",
             "trash.deleteForeverConfirm": "Delete forever",
             "trash.restored": "Restored",
@@ -606,12 +610,12 @@ enum ShellStrings {
             "shell.mfaChallengeBody":
                 "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
             "shell.mfaSetupDeadline": "Configurez l’authentification à deux facteurs avant le {when} pour garder accès à cet espace.",
-            "shell.mfaSetupAction": "Configurer l’authentification",
+            "shell.mfaSetupAction": "Configurer la double authentification",
             "shell.mfaEnrolTitle":
                 "Cet espace de travail exige l'authentification à deux facteurs",
+            "shell.mfaEnrolWhy": "Le propriétaire l'a activée et la période de grâce est terminée.",
             "shell.mfaEnrolBody":
-                "Le propriétaire l'a activée et la période de grâce est terminée. "
-                + "Ouvrez votre application d'authentification, ajoutez la clé "
+                "Ouvrez votre application d'authentification, ajoutez la clé "
                 + "ci-dessous, puis tapez les six chiffres affichés.",
             "shell.mfaRecoveryTitle": "Utiliser un code de récupération",
             "shell.mfaRecoveryBody":
@@ -814,6 +818,7 @@ enum ShellStrings {
             "trash.kindContact": "Contact",
             "trash.kindFile": "Fichier",
             "trash.kindPhoto": "Photo",
+            "trash.kindTask": "Tâche",
             "trash.contactDeleted": "Client déplacé dans la corbeille",
             "trash.unknownContact": "Contact inconnu",
             "trash.messageCountOne": "{count} message",
@@ -845,6 +850,8 @@ enum ShellStrings {
             "trash.includesJob": "Inclut la tâche nº {number}",
             "trash.linkedTask": "Lié à la tâche « {title} »",
             "trash.includesTask": "Inclut la tâche « {title} »",
+            "trash.includesLaterOne": "Inclut la suivante",
+            "trash.includesLaterMany": "Inclut les {count} suivantes",
             "trash.deleteMessage": "Supprimer le message",
             "trash.deleteMessageOnly": "Supprimer le texto seulement",
             "trash.deleteMessageAndJob": "Supprimer le texto et la tâche",
@@ -864,6 +871,7 @@ enum ShellStrings {
             "trash.purgeContact": "Le client {who} ne pourra pas être récupéré.",
             "trash.purgePhoto": "Cette photo ne pourra pas être récupérée.",
             "trash.purgeFile": "Le fichier « {name} » ne pourra pas être récupéré.",
+            "trash.purgeTask": "La tâche « {title} » ne pourra pas être récupérée.",
             "trash.purgeUnnamed": "Cet élément ne pourra pas être récupéré.",
             "trash.deleteForeverConfirm": "Supprimer définitivement",
             "trash.restored": "Restauré",

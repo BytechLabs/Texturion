@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "../http/errors";
+import { planQuoteReminders } from "../messaging/quote-reminder-plan";
 import type { MessageRow } from "../messaging/types";
+import { reportHandledFailure, workerEnv } from "../observability/capture";
 import { insertConversationEvents } from "../routes/core/events";
 import { generateToken, hashToken } from "./tokens";
 
@@ -82,6 +84,9 @@ export async function recordRetriedQuoteSend(db: SupabaseClient, message: Messag
     .maybeSingle();
   if (error) throw new Error(`quote retry status update failed: ${error.message}`);
   if (!data) return;
+  await planQuoteReminders(db, message.company_id, data.id).catch((error_: unknown) => {
+    void reportHandledFailure(workerEnv(), "quote-reminder-plan", error_, { ids: { quoteId: data.id } });
+  });
   await insertConversationEvents(db, [{
     company_id: message.company_id,
     conversation_id: message.conversation_id,

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import { useCompanyId } from "@/lib/company/provider";
 
@@ -41,6 +42,28 @@ export function useMfa() {
 }
 
 /**
+ * Before a second step is added: resolves once this sign-in proved who is asking.
+ * The answer is a refusal until then, and the app asks for what it names (lib/api/proof.ts).
+ */
+export function useProveBeforeChange() {
+  const companyId = useCompanyId();
+  return useCallback(
+    async () => apiFetch("/v1/mfa/proof", { method: "POST", companyId, body: {} }),
+    [companyId],
+  );
+}
+
+/** Turns two-factor off, however many ways of doing it there are. Takes the same proof. */
+export function useTurnOffTwoFactor() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => apiFetch("/v1/mfa", { method: "DELETE", companyId }),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: keys.mfa }),
+  });
+}
+
+/**
  * Issue a fresh set of recovery codes.
  *
  * The plaintext comes back exactly once and is never retrievable again — a
@@ -49,11 +72,13 @@ export function useMfa() {
  * responsible for showing them before the dialog closes.
  */
 export function useIssueRecoveryCodes() {
+  const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
       apiFetch<{ codes: string[] }>("/v1/mfa/recovery-codes", {
         method: "POST",
+        companyId,
         body: {},
       }),
     onSuccess: () => {

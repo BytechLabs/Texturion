@@ -28,6 +28,7 @@ import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { runGraceJob } from "./billing/grace";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
 import { runBatchFlush } from "./notifications/batch-flush";
@@ -437,6 +438,9 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     // D142 ring beacons: every client drops a refused beacon silently, so an
     // unmounted route would lose all the evidence and say nothing
     ["POST", "/v1/ring-beacons"],
+    // connected apps (D275): where an app gets its tokens, outside the /v1 chain
+    ["GET", "/.well-known/oauth-authorization-server"],
+    ["POST", "/oauth/token"],
     // webhooks (unversioned, outside the /v1 chain)
     ["POST", "/webhooks/telnyx"],
     ["POST", "/webhooks/stripe"],
@@ -541,6 +545,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       sweepWebhookEvents,
       retryInterruptedSends,
       failStuckOutboundSends,
+      runQuoteReminderJob,
       sweepStuckProvisioning,
       runCalendarSyncJob,
       processCustomerErasures,

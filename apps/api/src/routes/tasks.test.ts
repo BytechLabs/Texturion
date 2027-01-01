@@ -74,7 +74,7 @@ const memberApp = buildApp();
  * check, for instance — are a different endpoint entirely and still fall
  * through to their own stubs.
  */
-function membersRoute(role: "member" | "admin" | "owner" = "member"): FetchRoute {
+function membersRoute(role: "member" | "admin" | "owner" | "read_only" = "member"): FetchRoute {
   return authorizeRoute(env, {
     id: "11111111-0000-4000-8000-000000000011",
     role,
@@ -774,19 +774,23 @@ describe("GET /v1/tasks — list filters + derived status", () => {
       taskRow({
         id: "77777777-0000-4000-8000-000000000078",
         done_state: "2026-07-02T14:00:00.000Z",
+        done_by: "77777777-0000-4000-8000-0000000000f3",
       }),
     ]);
     stubFetch(jwksRoute(auth), membersRoute(), list.route);
 
     const response = await request("GET", "/v1/tasks?status=done");
     const body = await response.json<{
-      data: { id: string; done: boolean; status: string; messages?: unknown }[];
+      data: { id: string; done: boolean; done_at: string | null; status: string; messages?: unknown }[];
     }>();
     // Row 1: done_at null → open. Row 2: done_at set → done. The join artifact
     // is stripped from the response (completion is derived, not stored).
-    expect(body.data[0]).toMatchObject({ done: false, status: "open", calendar_hold: true });
-    expect(body.data[1]).toMatchObject({ done: true, status: "done", calendar_hold: false });
-    expect(body.data[0]).not.toHaveProperty("done_state");
+    expect(body.data[0]).toMatchObject({ done: false, done_at: null, status: "open", calendar_hold: true });
+    expect(body.data[1]).toMatchObject({
+      done: true, done_at: "2026-07-02T14:00:00.000Z", status: "done", calendar_hold: false,
+      done_by_user_id: "77777777-0000-4000-8000-0000000000f3",
+    });
+    for (const artifact of ["done_state", "done_by"]) expect(body.data[1]).not.toHaveProperty(artifact);
   });
 
   it("#718: a message source carries its direction, so a note reads as a note", async () => {
@@ -854,6 +858,24 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     await request("GET", "/v1/tasks?status=done");
     expect(list.calls[0].url.searchParams.get("task_done_at")).toBe(
       "not.is.null",
+    );
+  });
+
+  it("lists what was finished last first, on the next page too", async () => {
+    const finished = ["2026-07-03T09:00:00Z", "2026-07-02T09:00:00Z", "2026-07-01T09:00:00Z"].map((done_state, at) =>
+      taskRow({ id: `77777777-0000-4000-8000-0000000000d${at}`, created_at: "2026-01-05T09:00:00Z", done_state }));
+    const page1 = listStub(finished);
+    stubFetch(jwksRoute(auth), membersRoute(), page1.route);
+    const answer = await request("GET", "/v1/tasks?status=done&limit=2");
+    const { next_cursor } = await answer.json<{ next_cursor: string }>();
+    expect(page1.calls[0].url.searchParams.get("order")).toBe("task_done_at.desc,id.desc");
+
+    vi.unstubAllGlobals();
+    const page2 = listStub([]);
+    stubFetch(jwksRoute(auth), membersRoute(), page2.route);
+    await request("GET", `/v1/tasks?status=done&limit=2&cursor=${encodeURIComponent(next_cursor)}`);
+    expect(page2.calls[0].url.searchParams.get("or")).toBe(
+      "(task_done_at.lt.2026-07-02T09:00:00Z,and(task_done_at.eq.2026-07-02T09:00:00Z,id.lt.77777777-0000-4000-8000-0000000000d1))",
     );
   });
 
@@ -1188,8 +1210,7 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     }>();
     const [row] = body.data;
     // Derived + projected fields.
-    expect(row.done).toBe(false);
-    expect(row.status).toBe("open");
+    expect(row).toMatchObject({ done: false, done_at: null, status: "open" });
     expect(row.lat).toBe(43.6426); // the task's own geocode reaches the client
     expect(row.contact).toEqual({
       id: CONTACT_ID,
@@ -1199,7 +1220,6 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     });
     // View-only columns never leak into the task contract.
     for (const leak of [
-      "done_at",
       "contact_id",
       "contact_name",
       "contact_lat",
@@ -1307,6 +1327,10 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
     ]);
     const list = stubRoute(restMatch(env, "GET", "tasks"), () => [
       taskRow({ id: TASK_ID, messages: { id: MESSAGE_ID, done_at: null } }),
+      taskRow({
+        id: "77777777-0000-4000-8000-0000000000e2",
+        done_state: "2026-07-02T14:00:00.000Z",
+      }),
     ]);
     const union = unionStubs();
     const link = (title: string, over: object = {}) => ({
@@ -1352,6 +1376,7 @@ describe("GET /v1/conversations/:id/tasks — checklist", () => {
       // The first open one it waits for.
       blocked_by: "Order the lumber",
     });
+    expect(body.data[1]).toMatchObject({ done: true, done_at: "2026-07-02T14:00:00.000Z", status: "done" });
     // Checklist read is company-scoped + live-only, ordered created_at asc.
     const q = list.calls[0].url.searchParams;
     // A visit today leads the conversation, so each one says when it is.
@@ -1776,6 +1801,83 @@ describe("GET /v1/tasks/:id — detail + activity", () => {
     );
     const body = await (await request("GET", `/v1/tasks/${TASK_ID}`)).json<Record<string, unknown>>();
     expect(body.photo_share).toEqual({ expires_at: "2026-08-01T00:00:00.000Z", text });
+  });
+
+  describe("a task that repeats", () => {
+    const SERIES_ID = "55555555-0000-4000-8000-000000000055";
+    const other = (id: string, done_state: string | null, due_on: string) => ({ id, due_on, due_at: null, scheduled_at: null, done_state });
+
+    async function detail(task: Record<string, unknown>, others: unknown[], kind = "after_done") {
+      const reads: URL[] = [];
+      const read = stubRoute(restMatch(env, "GET", "tasks"), ({ url }) => {
+        reads.push(url);
+        return url.searchParams.has("series_id") ? others : [taskRow({ series_id: SERIES_ID, occurrence_no: 4, ...task })];
+      });
+      stubFetch(
+        jwksRoute(auth),
+        membersRoute(),
+        numberAccessRoute(),
+        subscriptionRoute(),
+        read.route,
+        stubRoute(restMatch(env, "GET", "task_series"), () => [{ id: SERIES_ID, kind, unit: "month", every: 6, ends_kind: "never" }]).route,
+        ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments", "task_tags"].map(
+          (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+        ),
+      );
+      const body = await (await request("GET", `/v1/tasks/${TASK_ID}`)).json<Record<string, unknown>>();
+      return { next: body.next_task, last: body.last_task, asked: reads.find((url) => url.searchParams.has("series_id"))?.searchParams };
+    }
+
+    it("says which one comes next once it is done", async () => {
+      const { next, last, asked } = await detail({ done_state: "2026-07-02T12:00:00.000Z" },
+        [other("later", null, "2026-09-02"), other("next", null, "2026-08-02"), other("early", "2026-07-20T12:00:00.000Z", "2026-07-02")]);
+      expect(next).toEqual({ id: "next", due_on: "2026-08-02", due_at: null, scheduled_at: null });
+      expect(last).toBeNull();
+      expect(asked?.get("occurrence_no")).toBe("gt.4");
+      expect(asked?.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    });
+
+    it("says when it was done last, for work that waits for the one before it", async () => {
+      const before = [other("skipped", null, "2026-06-01"), other("done", "2026-01-15T18:00:00.000Z", "2026-01-15")];
+      const { next, last, asked } = await detail({}, before);
+      expect(last).toEqual({ id: "done", done_at: "2026-01-15T18:00:00.000Z" });
+      expect(next).toBeNull();
+      expect(asked?.get("occurrence_no")).toBe("lt.4");
+      expect((await detail({}, before, "schedule")).last).toBeNull();
+    });
+  });
+
+  describe("\"On my way\" on the day of the visit (D296)", () => {
+    async function detail(task: Record<string, unknown> = {}, role: "member" | "read_only" = "member") {
+      const visit = {
+        id: "visit", assignee_id: auth.subject, starts_at: new Date().toISOString(),
+        ends_at: new Date(Date.now() + 3_600_000).toISOString(), member: { deactivated_at: null },
+      };
+      stubFetch(
+        jwksRoute(auth),
+        membersRoute(role),
+        numberAccessRoute(),
+        subscriptionRoute(),
+        stubRoute(restMatch(env, "GET", "tasks"), () => [taskRow({ booked: [visit], ...task })]).route,
+        stubRoute(restMatch(env, "GET", "companies"), () => [{ locale: "en", timezone: "America/Toronto" }]).route,
+        stubRoute(restMatch(env, "GET", "conversations"), () => [{ contact_phone_e164: "+14165550182", contacts: { locale: null } }]).route,
+        ...["profiles", "attachments", "message_attachments", "messages", "conversation_events", "task_comments", "opt_outs"].map(
+          (table) => stubRoute(restMatch(env, "GET", table), () => []).route,
+        ),
+      );
+      return (await (await request("GET", `/v1/tasks/${TASK_ID}`)).json<{ on_my_way: { choices: unknown[]; conversation_id: string } | null }>()).on_my_way;
+    }
+
+    it("offers whoever goes there the words to send, in the task's own conversation", async () => {
+      const offered = await detail();
+      expect(offered?.choices).toHaveLength(4);
+      expect(offered?.conversation_id).toBe(CONVERSATION_ID);
+    });
+
+    it("offers nothing on finished work, or to somebody who can only read", async () => {
+      await expect(detail({ done_state: "2026-07-02T12:00:00.000Z" })).resolves.toBeNull();
+      await expect(detail({}, "read_only")).resolves.toBeNull();
+    });
   });
 
   it("#2: a note promoted to a task surfaces the source note's OWN files in the union", async () => {
@@ -2241,14 +2343,17 @@ describe("DELETE /v1/tasks/:id — soft-delete + role gate", () => {
     const del = stubRoute(rpcMatch(env, "delete_task"), () => ({
       outcome: options.outcome ?? "deleted",
     }));
+    const audit = stubRoute(restMatch(env, "POST", "audit_log"), () => []);
     return {
       lookup,
       del,
+      audit,
       all: [
         jwksRoute(auth),
         membersRoute(options.role ?? "admin"),
         lookup.route,
         del.route,
+        audit.route,
         ...reminderRoutes(),
       ],
     };
@@ -2264,13 +2369,16 @@ describe("DELETE /v1/tasks/:id — soft-delete + role gate", () => {
       memberApp,
     );
     expect(response.status).toBe(204);
-    // The atomic RPC ran once with the task + actor; the route writes nothing
-    // else (the RPC owns the task + attachment soft-deletes + the event).
+    // The atomic RPC ran once with the task + actor. Beside it the route only
+    // writes the history (the RPC owns the task, its files and the event).
     expect(stubs.del.calls).toHaveLength(1);
     expect(stubs.del.calls[0].body).toMatchObject({
       p_company_id: COMPANY_ID,
       p_task_id: TASK_ID,
       p_actor_user_id: auth.subject,
+    });
+    expect(stubs.audit.calls[0].body).toMatchObject({
+      action: "record.deleted", target_type: "task", target_id: TASK_ID,
     });
   });
 
@@ -2335,6 +2443,14 @@ describe("POST /v1/tasks/bulk (#478)", () => {
     capped: false,
   };
 
+  /** The texts that wait to tell these conversations' customers. */
+  const toldRoute = (conversationIds: string[]): FetchRoute => (url) => {
+    if (!url.pathname.endsWith("/rest/v1/scheduled_messages")) return undefined;
+    expect(url.searchParams.get("origin")).toBe("eq.correction");
+    expect(url.searchParams.get("status")).toBe("eq.pending");
+    return Response.json(conversationIds.map((conversation_id) => ({ conversation_id })));
+  };
+
   it("bulk delete needs records.delete; the other actions do not (#691)", async () => {
     const rpc = rpcStub({ ...ok, action: "delete" });
     stubFetch(jwksRoute(auth), membersRoute("member"), numberAccessRoute(), rpc.route);
@@ -2354,13 +2470,22 @@ describe("POST /v1/tasks/bulk (#478)", () => {
 
   it("an admin can bulk delete (#691)", async () => {
     const rpc = rpcStub({ ...ok, action: "delete" });
-    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route);
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route, toldRoute([]));
     const response = await request("POST", "/v1/tasks/bulk", {
       action: "delete",
       ids: ["11111111-1111-4111-8111-111111111111"],
     });
     expect(response.status).toBe(200);
     expect(rpc.calls).toHaveLength(1);
+  });
+
+  it("a bulk delete says how many customers are told", async () => {
+    const ids = [1, 2, 3].map((n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`);
+    const rpc = rpcStub({ ...ok, action: "delete", applied: ids.map((id) => ({ id, previous: {} })) });
+    // Two visits at one customer, and one at another.
+    stubFetch(jwksRoute(auth), membersRoute("admin"), numberAccessRoute(), rpc.route, toldRoute(["c1", "c1", "c2"]));
+    const response = await request("POST", "/v1/tasks/bulk", { action: "delete", ids });
+    await expect(response.json()).resolves.toMatchObject({ customers_told: 2 });
   });
 
   it("hands explicit ids straight to the RPC", async () => {

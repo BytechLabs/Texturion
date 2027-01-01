@@ -28,6 +28,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
+import { EMAIL_URL, sentEmail } from "../test/email-support";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
 import { mfaRoutes } from "./mfa";
@@ -47,7 +48,7 @@ beforeAll(async () => {
  *   `user_has_verified_mfa` (what the step-up gate reads) and the GoTrue factor
  *   list (what the handler reads), because in reality they cannot disagree.
  */
-function world(options: { enrolled: boolean }): SupabaseStub {
+function world(options: { enrolled: boolean; missing?: "authenticator" | "email"; kinds?: string[] }): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
     "POST",
@@ -55,6 +56,7 @@ function world(options: { enrolled: boolean }): SupabaseStub {
     membershipResponder(MEMBER_ID, "owner"),
   );
   sb.on("POST", "/rest/v1/rpc/user_has_verified_mfa", () => options.enrolled);
+  sb.on("POST", "/rest/v1/rpc/api_missing_proof", () => options.missing ?? null);
   sb.on("POST", "/rest/v1/rpc/api_mfa_set_recovery_codes", () => null);
   sb.on("POST", "/rest/v1/audit_log", () => []);
   // GoTrue's admin factor list — same stub, different path family. Registered
@@ -69,19 +71,23 @@ function world(options: { enrolled: boolean }): SupabaseStub {
     // instead of answering — a stub shaped wrongly reads exactly like a bug.
     () =>
       options.enrolled
-        ? [{ id: "f-1", status: "verified", factor_type: "totp" }]
+        ? (options.kinds ?? ["totp"]).map((kind, n) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, status: "verified", factor_type: kind }))
         : [],
   );
   return sb;
 }
 
-async function mint(sb: SupabaseStub, aal: "aal1" | "aal2") {
-  stubFetch(jwksRoute(auth), sb.route);
+const emails: Awaited<ReturnType<typeof sentEmail>>[] = [];
+
+async function mint(sb: SupabaseStub, aal: "aal1" | "aal2", path = "/v1/mfa/recovery-codes", method = "POST") {
+  stubFetch(jwksRoute(auth), sb.route, async (url, request) => {
+    if (url.href !== EMAIL_URL) return undefined;
+    emails.push(await sentEmail(request));
+    return Response.json({ MessageId: "email_1" });
+  });
   // No companyId: the route is company-exempt, which is exactly the path the
   // bypass took.
-  return apiRequest(app, env, await auth.token({ aal }), "/v1/mfa/recovery-codes", {
-    method: "POST",
-  });
+  return apiRequest(app, env, await auth.token({ aal }), path, { method });
 }
 
 describe("#545 a password-only session cannot mint recovery codes", () => {
@@ -142,5 +148,73 @@ describe("#545 a password-only session cannot mint recovery codes", () => {
     expect(
       sb.find("POST", "/rest/v1/rpc/api_mfa_set_recovery_codes"),
     ).toHaveLength(0);
+  });
+});
+
+describe("a second step changes only once somebody proved who they are", () => {
+  it("mints no codes without it, and says what is missing", async () => {
+    for (const [missing, code] of [
+      ["authenticator", "mfa_reprove_required"],
+      ["email", "confirmation_code_required"],
+    ] as const) {
+      const sb = world({ enrolled: true, missing });
+      const res = await mint(sb, "aal2");
+      expect(res.status).toBe(403);
+      await expect(res.json()).resolves.toMatchObject({ error: { code, prove: "change_second_step" } });
+      expect(sb.find("POST", "/rest/v1/rpc/api_mfa_set_recovery_codes")).toHaveLength(0);
+      expect(sb.find("POST", "/rest/v1/rpc/api_missing_proof")[0]?.body).toMatchObject({ p_after_adding: true });
+    }
+  });
+
+  it("tells the apps whether they can go ahead", async () => {
+    const proof = "/v1/mfa/proof";
+    expect((await mint(world({ enrolled: false }), "aal1", proof)).status).toBe(204);
+
+    const sb = world({ enrolled: false, missing: "email" });
+    const res = await mint(sb, "aal1", proof);
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: "confirmation_code_required", prove: "change_second_step" },
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_missing_proof")[0]?.body).toMatchObject({ p_after_adding: false });
+  });
+
+  it("asks somebody who has not given their second step for that first", async () => {
+    const res = await mint(world({ enrolled: true }), "aal1", "/v1/mfa/proof");
+    await expect(res.json()).resolves.toMatchObject({ error: { code: "mfa_challenge_required" } });
+  });
+
+  it("turns two-factor off all at once, and only then", async () => {
+    const factor = /^\/auth\/v1\/admin\/users\/[^/]+\/factors\/(.+)$/;
+    for (const [missing, aal, code] of [
+      [undefined, "aal1", "mfa_challenge_required"],
+      ["authenticator", "aal2", "mfa_reprove_required"],
+      ["email", "aal2", "confirmation_code_required"],
+    ] as const) {
+      const sb = world({ enrolled: true, missing });
+      const res = await mint(sb, aal, "/v1/mfa", "DELETE");
+      await expect(res.json()).resolves.toMatchObject({ error: { code } });
+      expect(sb.find("DELETE", factor)).toHaveLength(0);
+    }
+
+    const sb = world({ enrolled: true, kinds: ["totp", "webauthn"] });
+    let left = 2;
+    sb.on("DELETE", factor, () => {
+      left -= 1;
+      // The second one was taken away by another request in the meantime.
+      return left > 0 ? {} : Response.json({ error_code: "mfa_factor_not_found", msg: "Factor not found" }, { status: 404 });
+    });
+    sb.on("GET", /^\/auth\/v1\/admin\/users\/[^/]+$/, () => ({
+      id: MEMBER_ID, email: "owner@example.com", user_metadata: { locale: "fr-CA" },
+    }));
+    emails.length = 0;
+    expect((await mint(sb, "aal2", "/v1/mfa", "DELETE")).status).toBe(204);
+    expect(sb.find("DELETE", factor).map(({ path }) => factor.exec(path)?.[1])).toEqual([
+      "00000000-0000-4000-8000-000000000000",
+      "00000000-0000-4000-8000-000000000001",
+    ]);
+    expect(emails).toMatchObject([
+      { to: ["owner@example.com"], subject: "Une deuxième étape a été retirée de votre connexion" },
+    ]);
   });
 });

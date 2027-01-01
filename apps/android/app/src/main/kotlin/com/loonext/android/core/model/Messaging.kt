@@ -155,6 +155,8 @@ data class ConversationSnippet(
     /** The kind they all share, "file" for a mixed set, null when there are
      *  none. The inbox labels from THIS instead of guessing a noun. */
     val attachment_kind: String? = null,
+    /** It never reached them. Only /v1/for-you says so. */
+    val failed: Boolean = false,
 )
 
 /** The answer to PUT or DELETE on a thread's mute or follow (#694). */
@@ -717,6 +719,8 @@ data class BulkTasksResult(
     val applied: List<BulkAppliedRow> = emptyList(),
     val failed: List<BulkFailedRow> = emptyList(),
     val capped: Boolean = false,
+    /** How many customers get a text because their visit was deleted. */
+    val customers_told: Int = 0,
 )
 
 @Serializable

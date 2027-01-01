@@ -35,6 +35,7 @@ import { servesRigRoutes } from "./environments/policy";
 import { callerNetwork } from "./public-links/guard";
 import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
 import { runBatchFlush } from "./notifications/batch-flush";
@@ -131,6 +132,7 @@ import { searchRoutes } from "./routes/search";
 import { sessionsRoutes } from "./routes/sessions";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
+import { appOAuthRoutes } from "./connected-apps/oauth-token";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
 import { prunePublicLinkAccess } from "./crons/retention-prunes";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
@@ -411,6 +413,9 @@ app.route("/v1", apiKeysRoutes);
 // it carries its own version in the path and its own credential — a shared
 // prefix is how a key ends up reaching a route nobody scoped.
 app.route("/", publicApiRoutes);
+// D275: where a connected app gets its tokens. Paths of its own, apart from
+// our own sign-in's under /auth/v1, and not there until the token check has keys.
+app.route("/", appOAuthRoutes);
 app.route("/v1", scheduledMessageRoutes);
 app.route("/v1", appointmentReminderRoutes); // #237 reminder rules
 app.route("/v1", onCallRoutes); // #244 rota + acknowledge
@@ -721,6 +726,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // gets failed out by the next job in the SAME tick rather than waiting.
     job("job:retry-interrupted-sends", retryInterruptedSends),
     job("job:fail-stuck-sends", failStuckOutboundSends),
+    job("job:quote-reminders", runQuoteReminderJob),
     job("job:sweep-stuck-provisioning", sweepStuckProvisioning),
     // #245: provider notifications only accelerate this durable drain. The
     // five-minute poll remains the proof when a watch expires or goes silent.

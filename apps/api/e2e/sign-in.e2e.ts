@@ -102,7 +102,8 @@ function codeFrom(secret: string, away = 0): string {
  */
 async function lastCodeFrom(secret: string): Promise<string> {
   const left = 30_000 - (Date.now() % 30_000);
-  if (left < 3000) await new Promise((resolve) => { setTimeout(resolve, left); });
+  // A timer may ring a little early, and would then still be in the half minute before.
+  if (left < 3000) await new Promise((resolve) => { setTimeout(resolve, left + 100); });
   return codeFrom(secret, -1);
 }
 
@@ -438,9 +439,33 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect(decodeJwt(data.session?.access_token ?? "").aal).toBe("aal2");
     });
 
-    it("tells its owner when it is taken away", async () => {
-      const { app, address, factorId } = await withAuthenticator();
-      expect((await app.auth.mfa.unenroll({ factorId })).error).toBeNull();
+    it("is added and taken away only with proof of who is asking", async () => {
+      const { address, user } = await newPerson();
+      const { app: phone, data } = await signIn(address);
+      const token = data.session?.access_token ?? "";
+      const { session_id: session } = decodeJwt(token);
+      const enroll = async () => phone.auth.mfa.enroll({ factorType: "totp", friendlyName: "Phone" });
+
+      const refused = await post("/factors", { factor_type: "totp" }, token);
+      expect(refused.status).toBe(403);
+      await expect(refused.json()).resolves.toMatchObject({
+        error_code: "confirmation_code_required",
+        msg: expect.stringContaining("make sure it’s you"),
+      });
+      // What POST /v1/company/ownership/confirm does with the code from the email.
+      const prove = () => h.sql(`select public.api_prove_sign_in('${user.id}', '${String(session)}',
+        public.api_issue_proof_code('${user.id}', '${String(session)}'))`);
+      prove();
+      const added = await enroll();
+      if (added.data?.type !== "totp") throw new Error("no authenticator was set up");
+      const { id: factorId, totp } = added.data;
+      expect((await phone.auth.mfa.challengeAndVerify({ factorId, code: await lastCodeFrom(totp.secret) })).error).toBeNull();
+
+      expect((await phone.auth.mfa.unenroll({ factorId })).error).toMatchObject({ code: "confirmation_code_required" });
+      prove();
+      expect((await phone.auth.mfa.unenroll({ factorId })).error).toBeNull();
+      expect((await phone.auth.mfa.listFactors()).data?.all).toEqual([]);
+      expect((await enroll()).error).toMatchObject({ code: "confirmation_code_required" });
       await vi.waitFor(() => expect(emailsTo(address).at(-1)?.subject).toBe("A second step was removed from your sign-in"));
     });
 
@@ -517,11 +542,7 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       expect((await stranger.app.auth.mfa.unenroll({ factorId: owner.factorId })).error).toMatchObject({ code: "mfa_factor_not_found" });
     });
 
-    it("can be taken off, by its owner or by the server for a recovery code", async () => {
-      const { app, factorId } = await withAuthenticator();
-      expect((await app.auth.mfa.unenroll({ factorId })).error).toBeNull();
-      expect((await app.auth.mfa.listFactors()).data?.all).toEqual([]);
-
+    it("can be taken off by the server", async () => {
       const other = await withAuthenticator();
       const { admin } = getDb(getEnv(h.env)).auth;
       const listed = await admin.mfa.listFactors({ userId: other.user.id });

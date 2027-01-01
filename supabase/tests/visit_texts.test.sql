@@ -45,6 +45,11 @@ declare
   hall_visit uuid := gen_random_uuid();
   stairs_visit uuid := gen_random_uuid();
   porch_visit uuid := gen_random_uuid();
+  fence uuid := gen_random_uuid();
+  shed uuid := gen_random_uuid();
+  back uuid := gen_random_uuid();
+  -- When somebody got there this morning.
+  arrived timestamptz := date_trunc('hour', now()) - interval '2 hours';
   -- 9:00 AM in Toronto on a Monday, two to three weeks from now.
   monday timestamptz := (date_trunc('week', now() at time zone 'America/Toronto') + interval '21 days 9 hours')
     at time zone 'America/Toronto';
@@ -65,7 +70,9 @@ begin
   insert into public.tasks(id, company_id, conversation_id, created_by_user_id, title) values
     (hall, company, ana_thread, owner_id, 'Paint the hall'),
     (stairs, company, marc_thread, owner_id, 'Paint the stairs'),
-    (porch, company, ana_thread, owner_id, 'Paint the porch');
+    (porch, company, ana_thread, owner_id, 'Paint the porch'),
+    (fence, company, ana_thread, owner_id, 'Paint the fence'),
+    (shed, company, ana_thread, owner_id, 'Paint the shed');
 
   -- Nobody hears about a booking unless the form asked for it.
   saved := pg_temp.save(company, owner_id, hall, hall_visit, monday);
@@ -120,6 +127,45 @@ begin
   perform pg_temp.save(company, owner_id, porch, porch_visit, monday, p_text => true, p_send_at => monday);
   perform pg_temp.expect('a text too late', pg_temp.waiting(porch), null);
 
+  -- Coming back is a visit of its own, however soon. It isn't news about the one they were told of.
+  insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at, booked_at)
+  values (gen_random_uuid(), company, fence, owner_id, arrived, arrived + interval '6 hours', now() - interval '5 days');
+  perform public.refresh_task_visits(company, array[fence], owner_id);
+  insert into public.scheduled_messages(company_id, conversation_id, task_id, origin, reminder_offset_minutes,
+    body, send_at, clock_timezone, clock_source, expires_at, created_by)
+  values (company, ana_thread, fence, 'reminder', 1440, 'See you soon', now(), 'America/Toronto', 'company',
+    now() + interval '1 day', owner_id);
+  update public.scheduled_messages set status = 'sent' where task_id = fence;
+  perform pg_temp.save(company, owner_id, fence, back, arrived + interval '1 day');
+  perform pg_temp.expect('coming back, with the text left out', pg_temp.waiting(fence), null);
+  perform pg_temp.expect('the next visit', (select (visit_at - arrived)::text from public.tasks where id = fence), '1 day');
+  perform pg_temp.save(company, owner_id, fence, back, arrived, p_remove => true);
+  saved := pg_temp.save(company, owner_id, fence, back, arrived + interval '2 days', p_text => true);
+  perform pg_temp.expect('coming back', pg_temp.waiting(fence), 'You''re booked with Harbour Painting for '
+    || public.appointment_words(arrived + interval '2 days', null, 'America/Toronto', false) || '. Reply here if you need a different time.');
+  perform pg_temp.save(company, owner_id, fence, back, arrived + interval '3 days');
+  perform pg_temp.expect('coming back on another day', pg_temp.waiting(fence), 'You''re booked with Harbour Painting for '
+    || public.appointment_words(arrived + interval '3 days', null, 'America/Toronto', false) || '. Reply here if you need a different time.');
+  perform pg_temp.save(company, owner_id, fence, back, arrived, p_remove => true);
+  perform pg_temp.expect('not coming back after all', pg_temp.waiting(fence), null);
+
+  -- One more day at the end of a job that is still going is none.
+  insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at, booked_at)
+  select gen_random_uuid(), company, shed, owner_id, at, at + interval '6 hours', now() - interval '5 days'
+    from unnest(array[arrived, arrived + interval '1 day']) at;
+  perform public.refresh_task_visits(company, array[shed], owner_id);
+  saved := pg_temp.save(company, owner_id, shed, gen_random_uuid(), arrived + interval '2 days', p_text => true);
+  perform pg_temp.expect('one more day', pg_temp.waiting(shed), null);
+  perform pg_temp.expect('the same visit', (select (visit_at - arrived)::text from public.tasks where id = shed), '00:00:00');
+  if (select (t ->> 'next_visit_starts')::timestamptz from jsonb_array_elements(
+      public.api_dispatch_read(company, owner_id, current_date, 14, null) -> 'tasks') t where t ->> 'id' = shed::text)
+    is distinct from arrived + interval '1 day' then raise exception 'The booking form cannot tell what they hear about'; end if;
+  -- The three days of it are what the Planner offers again a week later, and not the week after that.
+  if (select string_agg(t ->> 'days_before', ' ' order by day) from generate_series(0, 14, 7) as days(day),
+      jsonb_array_elements(public.api_dispatch_read(company, owner_id, (arrived - interval '1 day')::date + day, 14, null) -> 'tasks') t
+      where t ->> 'id' = shed::text)
+    is distinct from '0 3 0' then raise exception 'The Planner cannot tell which jobs go on'; end if;
+
   if (select t -> 'customer_text' ->> 'customer' from jsonb_array_elements(
       public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
     is distinct from 'Ana' then raise exception 'The booking form has no customer to text'; end if;
@@ -127,6 +173,12 @@ begin
   if (select t -> 'customer_text' from jsonb_array_elements(
       public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
     is distinct from 'null' then raise exception 'A customer who opted out can be texted'; end if;
+
+  -- The Planner still says whose visit it is, and where.
+  update public.tasks set addr_street = ' 1214 Cypress Ave ', addr_city = 'San Rafael' where id = hall;
+  if (select concat_ws(', ', t ->> 'customer', t ->> 'street') from jsonb_array_elements(
+      public.api_dispatch_read(company, owner_id, monday::date, 14, null) -> 'tasks') t where t ->> 'id' = hall::text)
+    is distinct from 'Ana, 1214 Cypress Ave' then raise exception 'A visit does not say whose it is and where'; end if;
 end $$;
 
 rollback;

@@ -10,6 +10,8 @@ struct BookingDays: View {
     /// Empty counts everybody.
     let people: [String]
     let dates: [String]
+    /// The task being booked, whose own days are marked whoever is going.
+    var taskId: String?
     let isOpen: @MainActor (String) -> Bool
     let onPick: @MainActor (String) -> Void
 
@@ -94,6 +96,7 @@ struct BookingDays: View {
         let open = isOpen(date)
         let counted = week.people.filter { people.isEmpty || people.contains($0.id) }
         let isOff = !chosen && counted.areAllOff(on: date)
+        let isBooked = week.hasWork(people, on: date, taskId: taskId)
         return Button { onPick(date) } label: {
             Text(PlannerClock.dayNumber(date))
                 .font(.golos(15, weight: .medium))
@@ -105,6 +108,9 @@ struct BookingDays: View {
                 .background {
                     if isOff { AwayStripes() } else if chosen { BrandColor.ink } else { BrandColor.paper }
                 }
+                .overlay(alignment: .bottom) {
+                    if isBooked { BookedDot(onDark: chosen).padding(.bottom, 5) }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay { if date == opened.today, !chosen { TodayRing() } }
                 .contentShape(Rectangle())
@@ -112,12 +118,25 @@ struct BookingDays: View {
         .buttonStyle(.plain)
         .disabled(!open)
         .opacity(open ? 1 : 0.35)
-        .accessibilityLabel(spoken(date, isOff: isOff))
+        .accessibilityLabel(spoken(date, isOff: isOff, isBooked: isBooked))
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 
-    private func spoken(_ date: String, isOff: Bool) -> String {
-        let day = TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
+    private func spoken(_ date: String, isOff: Bool, isBooked: Bool) -> String {
+        var day = TimestampFormat.weekdayAndDay(PlannerClock.day(date), locale: appLocale, timeZone: .gmt)
+        if isBooked { day = AppStrings.translate(appLocale, "contactsTasks.planDayBooked", ["day": day]) }
         return isOff ? "\(day), \(AppStrings.translate(appLocale, "contactsTasks.planOff"))" : day
+    }
+}
+
+/// Somebody has something that day.
+struct BookedDot: View {
+    /// On the day that is chosen.
+    let onDark: Bool
+
+    var body: some View {
+        Circle()
+            .fill(onDark ? BrandColor.paper : BrandColor.accentMark)
+            .frame(width: 5, height: 5)
     }
 }

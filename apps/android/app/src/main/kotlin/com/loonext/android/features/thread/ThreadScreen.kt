@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.key
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.loonext.android.core.time.zoneOf
 import com.loonext.android.features.compose.BannerAction
 import com.loonext.android.features.compose.BannerFix
 import com.loonext.android.features.compose.ComposerBanner
@@ -1520,7 +1521,7 @@ private fun ThreadLoaded(
             message = message,
             authorName = authorOf(message),
             theirZone = detail.destination_clock?.takeIf { it.source != "company" }?.timezone
-                ?.let { runCatching { ZoneId.of(it) }.getOrNull() },
+                ?.let(::zoneOf),
             viewer = RecordViewer(canWrite = canWrite, canDelete = canDelete),
             meUserId = me.user_id,
             onToggleDone = { controller.toggleDone(message) },

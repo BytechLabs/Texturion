@@ -50,6 +50,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.addressProvenanceLabel
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.compose.AiOutcome
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.InlineError
@@ -80,7 +81,7 @@ fun NewTaskSheet(
     val state = remember { NewTaskState(start) }
     val mutations = remember { TaskMutations(graph.api) }
     val links = remember { NewTaskLinks(graph.api, companyId) }
-    val now = ZonedDateTime.now()
+    val now = workspaceNow()
 
     val people = rememberCacheFirst(graph.storeCache, CacheKeys.inboxMembers(companyId)) {
         mutations.members(companyId).data

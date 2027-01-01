@@ -7,10 +7,32 @@ extension TaskDetail {
     /// Made from a text or a call, which decides whose task it is.
     var isFromSource: Bool { message_id != nil || source != nil || source_call != nil }
 
-    var due: TaskDue? { TaskDue(dueOn: due_on, dueAt: due_at) }
+    func due(_ clock: TaskClock) -> TaskDue? { TaskDue(dueOn: due_on, dueAt: due_at, clock: clock) }
 
-    var booking: TaskWhen? {
-        parseWireTimestamp(scheduled_at).map { TaskWhen(day: taskDateKey($0), at: $0, booked: true) }
+    func booking(_ clock: TaskClock) -> TaskWhen? { visitWhen(scheduled_at, clock: clock) }
+
+    /// The one to do next, once this one is finished.
+    func nextOne(_ clock: TaskClock) -> OtherTask? {
+        guard done, let next = next_task else { return nil }
+        let due = TaskDue(dueOn: next.due_on, dueAt: next.due_at, clock: clock)
+        return (visitWhen(next.scheduled_at, clock: clock) ?? due?.when).map { OtherTask(id: next.id, when: $0) }
+    }
+
+    /// The last time it was done, on the one that came after.
+    func lastOne(_ clock: TaskClock) -> OtherTask? {
+        guard !done, let last = last_task, let at = parseWireTimestamp(last.done_at) else { return nil }
+        return OtherTask(id: last.id, when: TaskWhen(day: clock.day(of: at), at: nil, booked: false))
+    }
+
+    /// The visits still to come, soonest first. A task that is done has none, and one that is over stays as it was.
+    func visitsAhead(_ clock: TaskClock, nameOf: (String) -> String?) -> [VisitAhead] {
+        guard !done, !isHidden, let next = booking(clock), next.day >= clock.today else { return [] }
+        let known = (visits ?? []).compactMap { visit -> VisitAhead? in
+            guard let when = visitWhen(visit.starts_at, clock: clock) else { return nil }
+            let crew = taskAssigneeFaces(ids: visit.assignee_ids, profiles: assignees, roster: nameOf)
+            return VisitAhead(id: visit.id, when: when, crew: crew)
+        }
+        return known.isEmpty ? [VisitAhead(id: nil, when: next, crew: assigneeFaces(roster: nameOf))] : known
     }
 }
 
@@ -20,18 +42,29 @@ extension TaskFeedItem {
 }
 
 extension TaskFieldValues {
-    init(_ task: TaskDetail, now: Date, locale: String?, nameOf: (String) -> String?) {
-        let due = task.due
-        let isOverdue = !task.done && due?.isPast(now: now) == true
+    init(_ task: TaskDetail, clock: TaskClock, locale: String?, meUserId: String, nameOf: (String) -> String?) {
+        let booked = task.isHidden ? nil : task.booking(clock)
+        let due = task.due(clock)
+        let isOverdue = !task.done && due?.isPast(clock) == true
+        let visits = task.visitsAhead(clock, nameOf: nameOf)
+        // What was read on another day says nothing about this one.
+        let today = visits.contains { $0.when.day == clock.today } ? task.on_my_way : nil
+        let told = today.flatMap { ToldCustomer($0, clock: clock, locale: locale, meUserId: meUserId, nameOf: nameOf) }
+        // They have just heard that somebody is coming.
+        let hasNews = told?.hasFailed == false
         self.init(
-            booked: task.booking,
-            due: due,
+            booked: booked,
+            visits: visits,
+            isVisitOver: !task.done && booked.map { $0.day < clock.today } == true,
+            due: task.done ? nil : due,
             isOverdue: isOverdue,
             isHeld: task.calendar_hold == true,
             isConfirmed: task.confirmed_at != nil,
             people: task.assigneeFaces(roster: nameOf),
             customer: taskCustomer(task, locale: locale),
-            reminder: due == nil || isOverdue ? nil : taskReminder(task, locale: locale),
+            onMyWay: today?.choices ?? [],
+            told: told,
+            reminder: due == nil || isOverdue || hasNews ? nil : taskReminder(task, locale: locale),
             address: addressLine(task.addressFields),
             addressSource: task.addressFields.street.isBlank
                 ? nil : addressProvenanceLabel(task.addr_provenance, locale: locale),
@@ -39,7 +72,12 @@ extension TaskFieldValues {
             priority: task.priorityValue,
             repeatRule: taskNeedsScope(task.repeatRule) ? task.repeatRule : nil,
             isRepeatSaved: true,
-            labels: task.labelList
+            labels: task.labelList,
+            isDone: task.done,
+            finished: task.done ? doneWhen(task.done_at, clock: clock) : nil,
+            finishedBy: task.done_by_user_id.map { AssigneeFace(id: $0, name: nameOf($0)) },
+            nextOne: task.nextOne(clock),
+            lastOne: task.lastOne(clock)
         )
     }
 }
@@ -76,16 +114,4 @@ private func taskReminder(_ task: TaskDetail, locale: String?) -> TaskReminder? 
     default: break
     }
     return TaskReminder(isOn: true, news: news)
-}
-
-/// "3 notes and a file": what goes with a task when it is deleted. Nil when nothing does.
-func taskDeleteSummary(notes: Int, files: Int, locale: String?) -> String? {
-    func count(_ number: Int, one: String, many: String) -> String? {
-        guard number > 0 else { return nil }
-        return AppStrings.translate(locale, number == 1 ? one : many, ["count": String(number)])
-    }
-    let written = count(notes, one: "contactsTasks.deleteSummaryNote", many: "contactsTasks.deleteSummaryNotes")
-    let kept = count(files, one: "contactsTasks.deleteSummaryFile", many: "contactsTasks.deleteSummaryFiles")
-    guard let written, let kept else { return written ?? kept }
-    return AppStrings.translate(locale, "contactsTasks.deleteSummaryAnd", ["first": written, "second": kept])
 }

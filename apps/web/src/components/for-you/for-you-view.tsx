@@ -34,6 +34,7 @@ import { OtherTasksSection, UnassignedTasksSection } from "@/components/for-you/
 import { WhileYouWait } from "@/components/for-you/while-you-wait";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { usePhoneLine } from "@/components/shell/phone-line";
+import { useTaskClock } from "@/components/tasks/task-clock";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { PageFrame } from "@/components/ui/page-frame";
@@ -171,11 +172,11 @@ function CalendarDecisions() {
 
 function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonly LayoutEntry[]; oneLine: boolean }) {
   const t = useT();
-  const now = new Date(useNow());
+  const clock = useTaskClock(new Date(useNow()));
   const attention = useCalendarAttention();
 
   const { totals, triage } = data;
-  const later = data.my_tasks.filter((task) => !isForToday(task, now));
+  const later = data.my_tasks.filter((task) => !isForToday(task, clock));
   const missed = new Map(
     [...data.waiting_on_you, ...(triage?.conversations ?? [])].flatMap(({ conversation_id: id, missed_call: call }) =>
       call ? [[id, call.at]] : [],
@@ -206,7 +207,7 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
       size: "needs",
       node: (
         <NeedsYouList
-          needs={needsYou(data, now)}
+          needs={needsYou(data, clock)}
           notSent={waitingNotSent(data)}
           emptyTitle={t(oneLine ? "inbox.forYouLineEmpty" : "inbox.forYouAllCaughtUp")}
         />

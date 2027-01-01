@@ -24,9 +24,13 @@ import androidx.compose.ui.test.performScrollToNode
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.TaskContact
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.model.TaskProfile
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 internal val noTaskRowActions = TaskRowActions(
     showPeople = true,
@@ -53,7 +58,7 @@ class TaskListTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val now = ZonedDateTime.now()
+    private var now = ZonedDateTime.now()
     private val happened = mutableListOf<String>()
     private var showDone by mutableStateOf(false)
 
@@ -62,6 +67,7 @@ class TaskListTest {
     ) = Task(
         id = id, company_id = "c1", title = "Task $id", due_on = daysAway?.let { now.toLocalDate().plusDays(it).toString() },
         addr_street = street, contact = customer?.let { TaskContact(id = "p1", name = it) }, done = done,
+        done_at = "2020-01-15T18:10:00Z".takeIf { done }, done_by_user_id = "u7".takeIf { done },
         assignee_ids = people, assignees = people.map { TaskProfile(it, "Sam Okafor") },
         created_by_user_id = "u1", created_at = "2026-01-01T00:00:00Z", updated_at = "2026-01-01T00:00:00Z",
     )
@@ -98,7 +104,7 @@ class TaskListTest {
                         onRetry = {},
                         actions = TaskRowActions(
                             showPeople = showPeople,
-                            memberName = { null },
+                            memberName = { id -> "Dana Brightside".takeIf { id == "u7" } },
                             onOpen = { happened += "open ${it.id}" },
                             onToggleDone = { task, isDone -> happened += "done ${task.id} $isDone" },
                             onToggleSelected = { happened += "pick ${it.id}" },
@@ -120,6 +126,21 @@ class TaskListTest {
         show(task("b", daysAway = 0, street = "14 Birch Lane", customer = "Maria Alvarez"), task("a", daysAway = -3), task("c"))
         assertEquals(listOf("Overdue", "Today", "No date"), headings())
         compose.onNodeWithText("Maria Alvarez, 14 Birch Lane", substring = true).assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a phone on another clock is told whose time it is`() = onAPhoneIn("America/Vancouver") {
+        now = ZonedDateTime.now(ZoneId.of("America/Toronto"))
+        val nine = now.plusDays(1).withHour(9).withMinute(0)
+        val visit = task("a", street = "14 Birch Lane", customer = "Maria Alvarez").copy(title = "Fit the faucet", scheduled_at = nine.toInstant().toString())
+        val due = task("b", customer = "Jake Thompson").copy(title = "Order a tank", due_at = nine.withHour(14).withMinute(30).toInstant().toString())
+        show(visit, due)
+        assertEquals(listOf("Tomorrow"), headings())
+        val sign = TimestampFormat.zoneSign(nine, "en")
+        compose.onNodeWithContentDescription("9:00 AM $sign", substring = true).assertExists()
+        compose.onNodeWithContentDescription("2:30 PM $sign", substring = true).assertExists()
+        compose.keepPicture("tasks-elsewhere")
     }
 
     @Test
@@ -178,10 +199,14 @@ class TaskListTest {
 
     @Test
     fun `finished tasks come on request`() {
-        show(task("a"), done = listOf(task("z", done = true)))
+        show(task("a"), done = listOf(task("z", daysAway = 3, done = true, people = listOf("usr_2"))))
         compose.onAllNodesWithText("Task z").assertCountEquals(0)
         compose.onNodeWithText("Show done").performClick()
-        compose.onNodeWithText("Task z").assertExists()
+        // The day it was done, and not the one it was due.
+        compose.onNode(hasText("Task z") and hasContentDescription("Done ", substring = true) and hasContentDescription("2020", substring = true)).assertExists()
+        // Who finished it, and not who it was given to.
+        compose.onAllNodes(hasContentDescription("Done by Dana Brightside", substring = true)).assertCountEquals(1)
+        compose.onAllNodes(hasContentDescription("Sam Okafor", substring = true)).assertCountEquals(0)
         compose.onNodeWithText("Hide done").performClick()
         compose.onAllNodesWithText("Task z").assertCountEquals(0)
     }

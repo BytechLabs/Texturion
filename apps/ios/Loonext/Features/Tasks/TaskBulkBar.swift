@@ -54,7 +54,7 @@ enum TaskBulkChange: Equatable, Sendable {
     }
 
     func message(for result: BulkTasksResult, locale: String?) -> String {
-        let message = bulkResultMessage(
+        var message = bulkResultMessage(
             one: doneKeys.one,
             many: doneKeys.many,
             applied: result.applied.count,
@@ -63,6 +63,13 @@ enum TaskBulkChange: Equatable, Sendable {
             capped: result.capped,
             locale: locale
         )
+        if result.customersTold == 1 {
+            message += ". " + AppStrings.translate(locale, "contactsTasks.bulkDeletedTellsOne")
+        } else if result.customersTold > 1 {
+            message += ". " + AppStrings.translate(
+                locale, "contactsTasks.bulkDeletedTellsMany", ["count": String(result.customersTold)]
+            )
+        }
         guard result.failed.contains(where: { $0.reason == "too_many_assignees" }) else { return message }
         return message + AppStrings.translate(
             locale, "contactsTasks.bulkTooManyAssignees", ["max": String(taskAssigneeMax)]

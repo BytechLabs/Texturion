@@ -11612,6 +11612,15 @@ Both pages explained themselves at length, and what mattered most came last or h
 - **One customer's texts on one day are one notification**, with how many. Pressing it marks them all read.
 - **Lou's skills have one short line each.** People who can't change them see the skills that are on, without switches.
 
+## D265 - the Planner opens on the next day with work in it (amends D246)
+
+- **It opens on today while anybody is still to work or a visit is still to end.** Once nothing is left, it opens on the next day somebody works or something is booked. A boss who plans on a Sunday, or on Friday evening, used to land on a week that was over and had to turn the page first.
+- The day it opened on stays while it is open. A day or a task that was asked for wins, and "Today" is one press away.
+- **Until hours are set, a Saturday and a Sunday count as free**, for this and for "Book all". It used to book visits on a weekend for a workspace that had never said when it is open. Somebody whose own hours say they work that day still does.
+- **The server says which day it is**, in `opens_on` beside `today`, so the rule can change without an app update.
+- **A visit says whose it is and which street**, on the day and in its form. It showed a time and a title, so the crew had to open the task to know where to go. A day of the week on a computer has room for the name alone. The server sends both parts in `place`.
+- **The task's name at the top of the form opens the task**, and "Open task" left the menu. While something in the form isn't saved, the name leads nowhere, so nothing is lost.
+
 ## D223 - a quote is followed through to booked and paid (amends D75)
 
 A sent quote could only be withdrawn. Nobody could remind the customer or send a new price, a "no" told nobody, and a "yes" led nowhere. The list of open quotes showed six amounts without names, and "Chase" only hid the row.
@@ -11807,6 +11816,13 @@ Texts, calls, notes, statuses, money, quotes, tasks and history were all in one 
 - **A task's page follows the same rule.** The crew's notes stand on their own, oldest first and before the text it came from and the photos, because a gate code is what somebody at the gate opens it for. From six, the older ones fold. What happened is one closed line at the end, newest first, and it says how each thing stands, not every turn it took. "Done" is the circle beside the name, not a second time in the menu. What is out of the ordinary stands first, right under its name: "Urgent", with the sign it has over a conversation, and "Blocked by" with the task it waits on, until that is done. An urgent task says so in the customer's list too, unless it waits for another: then it names that one, since nobody can start it yet. A visit the customer said yes to says "Confirmed", and somebody who follows a task that isn't theirs, or muted one that is, sees that under its name. Its customer is taken off from the menu, with Undo, never from a cross beside the button that opens their conversation. A file opens when it is pressed, and pressing and holding saves or deletes it.
 - A customer who opted out has no "Report this": there is nothing wrong to report.
 
+## D270 - a yes heard on the phone is written down from the quote (amends D223)
+
+- **"They said yes" stands beside "They said no"** in the menu of a quote that is still open. Most customers say yes in a call or on the doorstep and never press the link, and until now a crew could only record the no.
+- **It does what the customer's own yes does.** The quote is accepted, the link can't be used again, and the work becomes a task with "Book the work" beside it. The log says who heard it, and nobody's name is signed for the customer.
+- **It asks nothing first, and Undo takes it back**, together with the task it made. A task somebody has already given a day, a person, a note or a file stays. If nobody had opened the quote, it says so again.
+- **Whoever can text the customer can take back a yes the crew wrote down.** One the customer gave from the link stays with owners and admins.
+
 ## D262 - For you is one short list, and everything else is a line (amends D23, D183, D209, D243, D259)
 
 For you had nine headings, each with its own count and its own list, and a sentence at the top counting them all again. The one customer who had been waiting since morning was wherever the page had put them.
@@ -11818,7 +11834,7 @@ For you had nine headings, each with its own count and its own list, and a sente
 - **The number beside For you is the length of that list**, and in the apps the tab has a mark while there is something in it. Tasks with no day, or for later, no longer count.
 - **Showing one phone number and arranging the page are behind one button.** A page showing one number says so, with a cross to show them all.
 - **Arranging stays** (#736), as one list of every part of the page: drag one to its place, or press its handle to move it up or down, and choose whether it is a line, stays open or is hidden. A computer can also keep one open and wide, under the list of needs. One kept open stands where it was put. Nobody has to arrange anything, and the list of needs can't be taken off or moved. "Waiting on you" and "Chase these" are no longer panels. A saved page that names them still opens, and phones that aren't updated yet keep theirs.
-- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes with no answer". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
+- **Nothing is on the page twice.** A task for today isn't in "My other tasks", a missed call somebody still has to answer isn't in "Recent calls", and "Quotes won" names only customers somebody marked as quoted by hand, since a quote sent from here is in "Quotes to follow up". How many have no answer is said there and nowhere else. A call to a customer that nobody picked up has its own sign and says "Called, no answer", and a voicemail has one too.
 - **One sign means one thing, here and in a conversation.** A bell is a reminder of your own. A reminder sent to a customer has the sign of a sent text.
 - A line with nothing behind it isn't there. With nothing at all, the page says so once.
 - The rules for what is in the list and in what order are in `packages/shared/src/needs-you.ts`, with one set of examples all three apps run.
@@ -11850,6 +11866,48 @@ For you had nine headings, each with its own count and its own list, and a sente
 - An app that didn't come from Google Play still gets the link to the store.
 - **It is one line above the tab, where the other notices stand.** It covers nothing, never shows inside a conversation, and waits while the business itself needs something. After the yes the same line says when the new version installs.
 - The iPhone has no such way. The App Store updates apps overnight, and its card keeps the link.
+
+## D271 - a task's time is on the business's clock (amends D15)
+
+A visit was booked on the business's clock in Planner, but every list, page and date field read it on the clock of whatever phone was looking. Somebody away in another time zone, or whose phone was set to one, saw a different hour than the rest of the crew, and a due time they set landed at the wrong hour for everybody else.
+
+- **When a visit is, when a task is due, and which day it is listed under are read and set on the business's clock**, on the website and both phones, wherever the reader is.
+- **A phone or computer whose own clock says something else is told whose time it is**: "Fri 9 AM EST", or "HNE" in French. Planner names the time zone once, under its title, and so does every form where a time is picked. Everybody else sees only the time.
+- Times of what already happened, such as a text or a call, stay on the reader's clock. A text waiting to go out to a customer elsewhere still says both clocks.
+
+## D272 - people on the same visits share a row in the Planner (amends D246)
+
+A visit was drawn once for everybody going to it. With twelve people in three crews, a day was five screens of the same three cards on a phone, and a week on a computer was 45 cards for three tasks.
+
+- **People whose days on screen are exactly the same are one row**: their names, then each visit once. On a phone that is the day shown, in the week on a computer it is all seven days. It takes the place of the first of them.
+- **Exactly means exactly.** One more visit, another time, other days off or a warning about only one of them, and that person has a row of their own. Nothing is hidden behind a crew.
+- **Somebody free or away keeps their own row.** Those are the people a boss looks for.
+- **What is behind the names is for all of them**: a task is booked for the whole crew, and their visits move together. A day off is one person's, so it asks whose, and from then on that person has a row of their own, with the visits somebody else can take.
+- On a computer, a task dropped on a crew's day is booked for all of them, and a visit dragged from their row takes them all along. With visits on several days, the window asks which day to move.
+- **The calendar in a form says which days are taken**: a dot under a day the people chosen have something on. When visits move, a day with no room for any of them can't be pressed, so they always go to the day that is marked. A visit that has to go further than the rest has its day written above it.
+- There are no crews to set up. Who works together is in the bookings already, and changes from day to day.
+- The cases are in `packages/shared/vectors/planner-rows.json`, which every client tests.
+
+## D273 - a visit is booked, moved and taken off where the task is (amends D246)
+
+A task's page said "Book a time" and "Booked Wed 1 PM", and both left for the Planner. Whoever wanted one visit an hour later had to find it again between everybody else's, and then find the way back.
+
+- **"Book a time", "Book again" and the time a task is booked for open the visit's form over the task.** It is the Planner's own form, with the days that are full and the warnings. On a computer the time in the task list opens it too.
+- **The task stays behind it.** Saving or removing a visit comes back to the task, with Undo. The form has no link to the task there, since it is right behind.
+- **Every visit still ahead has its own line on the task's page, and opens its own form.** A job of three days used to say only when it starts. With more than four, the first three show and the rest are behind "Show 3 more". The server sends them as `visits`.
+- **A visit says who goes only when it isn't everybody on the task every time**: "Tue 9 AM, Dana and Sam", "Thu 9 AM, Dana". When those lines name everybody, the row with the people goes away, since each visit's form changes them.
+- **"Remove all 3 visits" counts visits, and leaves what is over.** It used to count each person, and took the days already worked off too.
+- **A visit whose day has passed is history.** It isn't pressed. "Book again" makes the next one, and the old one stays where it was.
+- **A new visit isn't put on a weekend by itself.** The form starts on the next day somebody works, by the rule of D265. A Saturday that is in view in the Planner, or pressed, is still taken as asked for. The server says which days those are, in `rest`.
+- **The visit being changed is the one that was pressed**, even when somebody moves it while the form is open. A visit is never booked a second time because the page behind learned of another time.
+- Somebody who can only read sees the same line, and it can't be pressed.
+- The Planner is for the whole week, and is opened from the task list.
+
+## D291 - a quote or a payment is chased from For you (amends D259, D262, D270)
+
+- **A row offers what its line in the conversation does next.** A quote or a payment request that never arrived says "Not delivered" and has "Send again" in its menu, where only the conversation had it. It isn't offered when sending again can't help, such as to a landline.
+- **"They said yes" is on every quote with no answer**, because somebody going down that list with the phone in hand hears the answer there. It asks nothing first, and Undo takes it back, as in the conversation.
+- "They said no" stays in the conversation. It asks for a reason.
 
 ## D266 - email moves from Resend to Amazon
 
@@ -11923,6 +11981,66 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - Live calls stay unrecorded (D112, D117, D126), and a kind of proposal people keep dismissing is removed (D81).
 - Nothing reaches a customer until the locks and the answers have passed on sample data.
 
+## D290 - a quote reminds the customer by itself (amends D223)
+
+Quotes are won by whoever follows up, and following up meant opening For you every day and pressing the same button for each one. A crew on a roof doesn't.
+
+- **One box in the form where a quote is written: "Remind them after 3 and 7 days".** It starts as this person's last quote did, or else the workspace's last one. It is off until somebody ticks it, and there is nothing in Settings about it.
+- **A reminder goes at 10:00 on the customer's own clock**, never in their quiet hours, and never in the last day before the price expires. It is the text a crew member would have sent by pressing "Send a reminder", with a link of its own.
+- **It stops when the customer does anything**: writes, calls, says yes or no. It also stops when the quote is withdrawn, replaced or expired, and when they opt out.
+- **Nobody hears from the business twice in a day because of it.** When somebody has texted the customer in the last 20 hours, that reminder is left out. One that is more than a day late is left out too.
+- **A quote that will remind them is nobody's next step.** "Send a reminder" moves into its menu, where "Stop reminders" is too, it no longer leads the conversation as unanswered, and it leaves the list in For you. It comes back there when the last reminder has gone, or when one couldn't be sent. That list is called "Quotes to follow up" now, since it no longer holds every quote without an answer.
+- **Where a quote or a payment stands has a line of its own**: "Opened, no answer, reminder Wed", and the work under it. In one sentence it read as if the work was on Wednesday. The conversation says the same words under "Quote for $1,850", so nobody chases a customer who is about to hear from us.
+- The conversation says that the text went by itself: "Sent automatically: Quote reminder".
+- It counts as a text like any other, and the same rules decide whether it may go.
+
+## D276 - a reminder that never arrived says so (amends D259, D290)
+
+Since D259 a quote or a payment request whose text never arrived says "not delivered". A reminder that never arrived said "Reminded", so the business waited for somebody who had heard nothing.
+
+- **The last text counts.** A reminder that arrived carries the link too, so the quote or the request is no longer "not delivered". One that didn't arrive says "reminder not delivered", in the conversation and in For you, with "Send again" as the next step. When neither arrived, it says "not delivered" as before.
+- **A customer waiting at the top of For you says "Text not delivered"** when the last text to them never arrived, in place of the start of that text.
+- **It says nothing once they opened the quote after it.**
+- **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes to follow up". Sending it again counts as the reminder, so the next one waits its day.
+
+## D278 - a yes after the price ran out is still a yes (amends D223, D270)
+
+- **"They said yes" stays in the menu of an expired quote.** Customers ring a week late and want the work, and whoever picks up decides whether the price stands. Until now they had to write and text the same quote again first.
+- **The customer's own link still stops on the day.** The date is what the business promised, so only the business can go past it. "They said no" isn't offered, because there is nothing left to close.
+- **Undo works as for any yes the crew wrote down**, also after the day. The quote is then expired again. A yes the customer gave from the link can't be reopened once the price ran out.
+- "Quote again" stays first in that menu, for when the price has changed.
+
+## D292 - a visit nobody is going to stands out, and another day is one press (amends D273)
+
+- **A visit with nobody on it says "nobody yet" on the task, in amber.** The Planner said so, the task only when others went to its other visits. A task with nobody on it at all just said when it was booked. Pressing the line opens the visit, which is where somebody is chosen, so "Assign someone" isn't offered beside it. The first of them never folds away behind "Show 3 more". A business of one is never told this.
+- **"Add a day" stands where "Book a time" stood**, while a visit is still ahead. A job that needs one more day is the most ordinary change there is, and it was behind the three dots of a visit's form.
+- **The form starts from the last visit**: the same people, the same hours, the next day they work. When that is right, "Book" is the only press. It doesn't ask about repeating, since this is one more day of the same job, and changing a visit from the page doesn't either: the page has a button for that.
+- **The days the task has already carry a dot in its form, whoever is going.** A visit nobody goes to looked like a free day.
+- **Coming back is a visit of its own, however soon.** A day booked or moved once the one before it has begun starts a new visit: the customer gets the text when it is ticked, and the reminders. Days less than four apart used to count as one visit, so a painter who booked Thursday on Tuesday told nobody, although the form said so.
+- **A text is offered only when one goes out.** Another day after a visit the customer still expects is more of the same visit, and they hear when that starts. So the form doesn't ask.
+- The three dots of a visit opened from the task say "Add a person". Adding a day there as well would be the same thing twice. In the Planner, where there is no such button, they still say "Add a day or person".
+
+## D293 - an hour is right on a phone with old clock rules
+
+- **British Columbia, Alberta, Manitoba, Yukon and part of the Northwest Territories no longer change their clocks.** An Android phone that gets no system updates still turns them back each autumn. It showed a 9 AM visit in Vancouver at 8, also when the clock on the phone itself was right.
+- **The app carries those zones and what they stayed on, and uses that only where the phone's own rules are older.** Every zone in the Android app comes from one place. A test reads the sources and refuses a second one.
+- **The next law is noticed by a test.** It compares the list with the rules in Node, so it fails once a government stops, or starts again.
+- iPhones and browsers get new rules by themselves, and the server runs on Cloudflare, which has them. Quiet hours are decided there.
+- Times from before March 2026 can read an hour late on such a phone. Nobody plans by those.
+
+## D294 - "Book all" carries on last week's work (amends D246, D265)
+
+A crew that spent the week on one job is mostly on it next week too. Planning the next week meant typing that job in again, day by day and person by person. There was no way to copy a week, and a "Copy last week" button was turned down: it would copy the finished jobs too, and it is one more thing on a page that already has "Book all".
+
+- **A job that ran on two days or more in the week before goes on.** "Book all" offers it on the same weekdays, at the same hours, with the same people, under "Jan 4 – 8, same as the week before". One job is one row to tick, however many days it takes.
+- **Everything else is booked around it**, as before, since these are the hours a crew already keeps. The question who shares the tasks nobody is on stands right above those, because it changes nothing for the jobs that go on.
+- **What only fits past the week on screen says so.** It has a heading of its own, "Jan 11, the week after", and the notice says "11 visits booked, 1 of them the week after." A crew that is busy all week pushes other work back, and a late task must not slip out of sight.
+- **It waits before it is over.** On a Friday next week's page lists the job among the tasks to book, although today's visit is still ahead. Until now it was missing there until its last visit had passed.
+- **The list says "Booked until Fri, Jan 1"**, or "Last visit Fri, Jan 1" once that is over, instead of when it is due, unless it is late. That is how somebody sees that a job was finished and only needs its tick.
+- **Whoever is off or busy that day is left out**, and a day with nobody left isn't offered. Nothing is ever booked twice for one person.
+- A job that was there for one day is a visit, not a job that goes on, so it gets one visit as before. A task that repeats books itself and is left out.
+- An app from before this doesn't ask for it, and books as it did.
+
 ## D274 - everything runs on Amazon and Cloudflare, and Supabase goes (amends D266)
 
 One vendor held the database, sign-in, files and live updates, with one ceiling of 500 live connections for all businesses together. They now go to four places we choose one by one.
@@ -11936,6 +12054,46 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **Both Amazon projects have a spend limit** (D266), email and the database apart, so that a flood of email can't pause the database.
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
+
+## D295 - finished work is done again months later (amends D231, D242)
+
+A furnace is serviced once a year and gutters are cleaned twice, and for a small business that is the easiest work there is to sell. It has to happen at the moment the work is finished, since nobody goes back to a finished task to fill in "Repeat". That form had 21 choices, and a finished task offered it beside "Add due date" and "Assign someone".
+
+- **A finished task offers one thing: "Do this again"**, every 3 months, every 6 months or every year. It takes the place of the due date, the people and the repeat, which say nothing about work that is over.
+- **The next one is a task of its own**, with the same customer, address, details and people, due on that day. It comes back each time after it is done, until somebody stops it.
+- **It has a day and no visit.** Nobody can promise nine o'clock a year ahead, so it is agreed with the customer first. A repeat with visits (D242) still books itself.
+- **Both ends show the other.** The finished one says "Next one Dec 27, 2027" and the one that came back says "Last done Dec 27, 2026". Pressing it opens the other task, with its notes and photos. That line takes the place of the rule on a finished task.
+- **Work for months ahead waits out of sight.** A task that repeats joins the Planner in the weeks its day falls in, and For you two weeks before. It used to wait among the tasks to book from the day it was made, where "Book all" would have booked next year's service this week.
+- **There is no list of customers from a year ago.** It was the first idea. We can't tell which finished work comes back, so such a list would be mostly wrong, and it would be empty for every business in its first year. The crew knows it on the day, and says it in two presses.
+- Undo in the notice takes the next one away again.
+
+## D296 - "On my way" is on the task too (amends D245)
+
+The crew works from the task on the day: the address, Directions, the checklist and the photos are there. The button that tells the customer somebody is driving there was only in the conversation, three presses away.
+
+- **On the day of the visit it stands beside the customer's name on the task**, with the same four answers. Pressing one sends the text at once, in the customer's language. It goes to whoever is on that visit, or to everybody while nobody is chosen, until the work has been going for half an hour.
+- **The line under the name says when somebody arrives**: "Sam arrives about 9:20 AM". Everybody who opens the task sees it, so the office doesn't call to ask. It used to say "is on the way, about 9:20 AM" in the conversation, which reads as when they left, so it changes there too.
+- **That line takes the place of "Remind this customer"** while somebody is on the road, because the customer has just heard. So nothing under it moves far when an answer is pressed.
+- **When that text never arrived, the line says so in red**, to everybody, and the button is back for whoever goes.
+- **The text is still the only record.** Nothing is written on the task, and the conversation and the task read the same texts, so sent from one it is known in the other.
+- **From the task it goes now or not at all.** A text typed in a conversation waits on the phone for signal. "About 20 minutes" would be wrong by then.
+- **The server says what can be sent and to whom**, and asks the same questions the send itself will ask. Nothing is offered that would be refused, and the apps hold no rule about it.
+- A task that is only due today doesn't have it: nobody said they were coming.
+- **On the website the task's number is in its menu**, as the heading, and no longer a line of its own under the title. The phones have it in the bar at the top.
+
+## D300 - a deleted task comes back (amends D150)
+
+A text, a call, a customer and a file each waited in the Trash for 30 days. A task didn't. It was gone at once, its files were erased after 15 minutes, and the only protection was a question in front of it. The one thing a crew works from all day was the one thing nobody could get back.
+
+- **A task goes to the Trash like everything else, at once, with "Undo" and "View Trash"**, from the task, from its row, and when several are picked. The question in front of it is gone. Only a task that repeats asks something, because "delete" means two things there: this one, or this and the ones after it.
+- **It comes back whole**: its notes, photos, checklist, people, visits, reminders and shared photo links. The later ones of its repeat that went with it come back too, and the Trash says how many.
+- **The customer hears both.** Whoever was told about a visit gets "Your appointment was canceled." after ten minutes, and nothing when it is undone before that. Brought back later, they get a text that it is on again, and the notice says so.
+- **It never was gone, so nothing says that it was.** The conversation and the task's history lose the line about the deletion.
+- **The Trash shows when it was booked or due.** Several tasks share a name and a customer, and the time tells them apart.
+- **What took its place stays.** Where a repeat had made the next one meanwhile, that one goes again unless somebody has worked with it. Where the same text was made into a task again, both stay, each with its own tick.
+- **A task whose conversation is in the Trash comes back with that**, and isn't listed twice. One whose text or call was erased for good can't come back.
+- Only an owner or an admin deletes and restores, as before. Tasks deleted in the 30 days before this are in the Trash too, without the files that were already erased.
+- An app from before this doesn't ask for tasks, so its Trash looks as it did.
 
 ## D297 - a reminder names the right day, and a yes lets the next one go (amends D158)
 
@@ -11977,6 +12135,25 @@ Claude and ChatGPT, Zapier, a company's own bot, today's API keys and webhooks a
 - **The sender is a setting in the repository**, `EMAIL_FROM`, because Amazon's key may send from that one address.
 - **The test system sends no email.** Its guard checks each one and answers for Amazon. A second key of the live sender there could have used up the limit that sign-in codes need.
 - Resend keeps the last emails it sent until its account is closed. Until then the vendor list says so.
+
+## D302 - a finished task says when it was done, and by whom (amends D174, D182)
+
+A finished task said when it had been due. A customer calls about the hallway, or the bill has to go out, and what somebody needs then is the day it was finished and who was there. The server knew both and nobody could see them.
+
+- **The task's own page says it in its first line**: "Done Dec 24, 1:10 PM by Sam Rivera". It takes the place of the due date, which says nothing about work that is over, and a visit reads "Was booked". When the one person it was given to finished it, the row with their name goes, because this line has it. Working alone, the name is left out.
+- **A row says the day only.** Under "Done" that is "Today" or "Dec 24". At the customer and in the conversation, where open and finished stand together, it is "Done Dec 24".
+- **In the task list the face is of whoever finished it**, and no longer of who it was given to. Beside "Dec 24" it read as who did it, and somebody would have asked the wrong person.
+- **What was finished last is on top**, however old the task is. The list used to start with what was made last, so a task from spring that was finished this morning was pages down.
+- **The title is no longer struck through on the task's own page.** The tick and the line under it say it already, and the name has to be read there.
+- A tick made without a signal says when it was made, on every screen, and keeps that time once it is sent.
+- **The website's customer page shows their tasks by the same rules as the phones**, with visits and days without a time. It read an older list that knew neither. Tasks that are only mentioned in a note are no longer listed a second time there and in the conversation: the note names them, and pressing the name opens them. The phones never listed them.
+
+## D303 - a customer reads which visit is off (amends D300)
+
+"Your appointment was canceled." says nothing to somebody who has a visit on Tuesday and another on Friday. They call to ask, or nobody is home on the wrong day.
+
+- **The text names the visit they were told about**: "Your appointment on Tuesday, January 5 at 9:00 AM was canceled." It is the time in the last text they got, in their language.
+- **Deleting several tasks at once says how many customers get such a text**, in the notice that has "Undo". With one task the notice always said it. With ten nobody knew that texts were going out.
 
 ## D305 - backups: any minute of 35 days, then one a week for 90 days (amends D274)
 
@@ -12164,3 +12341,13 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **A call the crew makes leaves a customer in the Trash where they are**, on every number they have. Taking them out is for somebody who may restore records.
 - **What Loonext keeps for itself is not a change**, such as the time of the last text or the place on the map.
 - Two tests ask every place that writes customers, one in the server and one in the database. A new one says who did it, or stands on a short list with the reason why it can't.
+
+## D326 - "Confirm it's you" before a second sign-in step changes (extends D308)
+
+- **It asks before a second step is added, before it is turned off, and before new recovery codes are made.** Whoever controls the second step controls the account, so changing it takes the same proof as deleting for good.
+- **The first authenticator takes the code from the email, or a sign-in with such a code a moment ago.** Somebody who has an authenticator gives its code, and the email is not a way around it.
+- **One proof is for one new authenticator and the recovery codes that come with it.** The sign-in that started setting one up finishes it within the hour, or it starts again.
+- **Turning two-factor off is one request to our server,** which takes every authenticator away or none of them if the proof is missing.
+- **Sign-in refuses the change on its own.** The apps ask our server first, because their request path knows how to ask for the code, and then talk to sign-in to add one. The rule itself is one function in the database that both use.
+- **In a workspace that requires two-factor, the phones say why and wait for a press** before the email goes out. The website already did.
+- An app from before this shows the server's sentence, which says to update.

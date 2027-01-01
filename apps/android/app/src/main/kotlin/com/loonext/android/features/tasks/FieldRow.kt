@@ -60,14 +60,12 @@ import com.loonext.android.features.thread.LeadTone
 import com.loonext.android.features.thread.colors
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.isLargeText
 
 internal val LINE_BREAK = Regex("\\s*\n\\s*")
 
 /** Puts an icon button's icon, not its wider touch area, at the edge. */
 private val ROW_END = 6.dp
-
-/** Text scaled past this leaves no room for a worded button beside the value. */
-private const val LARGE_TEXT_SCALE = 1.3f
 
 /** Keeps the first line of a value level with its icon at any text size. */
 @Composable
@@ -79,7 +77,8 @@ internal fun fieldLinePadding(style: TextStyle): Dp {
 /** One fact about a task: an icon, the value you press to change it, and what else you can do with it. */
 @Composable
 internal fun FieldRow(
-    icon: ImageVector,
+    /** Null keeps its space, for a line that belongs to the row above. */
+    icon: ImageVector?,
     modifier: Modifier = Modifier,
     /** In the colour of everything late, as in the conversation. */
     late: Boolean = false,
@@ -89,7 +88,7 @@ internal fun FieldRow(
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val largeText = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+    val largeText = isLargeText()
     val colors = if (late) LeadTone.LATE.colors() else null
     Row(
         modifier.fillMaxWidth()
@@ -97,12 +96,14 @@ internal fun FieldRow(
             .padding(start = TASK_ROW_START, end = ROW_END),
     ) {
         Box(Modifier.size(TASK_TOUCH), contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = colors?.ink ?: iconInk,
-                modifier = Modifier.size(IconSize.Large),
-            )
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = colors?.ink ?: iconInk,
+                    modifier = Modifier.size(IconSize.Large),
+                )
+            }
         }
         Column(Modifier.weight(1f)) {
             content()
@@ -119,7 +120,8 @@ internal fun FieldRow(
 @Composable
 internal fun FieldButton(
     text: String,
-    onClick: () -> Unit,
+    /** Null for what can only be read. */
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Offers something the task doesn't have yet. */
     empty: Boolean = false,
@@ -137,7 +139,7 @@ internal fun FieldButton(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .then(if (name == null) Modifier else Modifier.semantics { contentDescription = name })
             .heightIn(min = TASK_TOUCH)
             .padding(vertical = fieldLinePadding(style)),

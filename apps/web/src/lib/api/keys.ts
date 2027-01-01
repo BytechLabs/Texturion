@@ -183,9 +183,6 @@ export const keys = {
     /** #690: a task's blocked-by, blocks, parent and sub-task links. */
     links: (companyId: string, taskId: string) =>
       [companyId, "tasks", "links", taskId] as const,
-    /** #690: the tasks a conversation or a contact links to. */
-    linked: (companyId: string, kind: "conversation" | "contact", id: string) =>
-      [companyId, "tasks", "linked", kind, id] as const,
     /** #690: what the `#T-142` chips in a piece of text say right now. */
     references: (companyId: string, wanted: string) =>
       [companyId, "tasks", "references", wanted] as const,
@@ -219,6 +216,7 @@ export const keys = {
    * new one loads — a stale median next to a fresh label is a number the crew
    * would reasonably believe.
    */
+  pipelines: (companyId: string) => [companyId, "reports", "pipeline"] as const,
   /** #354: the pipeline report, keyed like its neighbour. */
   pipeline: (companyId: string, days: number) =>
     [companyId, "reports", "pipeline", days] as const,
@@ -269,6 +267,7 @@ export const keys = {
     forConversation: (companyId: string, conversationId: string) =>
       [companyId, "quotes", "conversation", conversationId] as const,
     outstanding: (companyId: string) => [companyId, "quotes", "outstanding"] as const,
+    lastChoice: (companyId: string) => [companyId, "quotes", "last-choice"] as const,
   },
 
   payments: {

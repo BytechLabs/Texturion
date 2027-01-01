@@ -28,7 +28,7 @@ export const quoteMachine = defineMachine<QuoteState>({
     draft: ["sent"],
     sent: ["viewed", "accepted", "declined", "withdrawn", "expired"],
     viewed: ["accepted", "declined", "withdrawn", "expired"],
-    accepted: ["viewed"],
+    accepted: ["sent", "viewed"],
     declined: [],
     withdrawn: [],
     expired: [],
@@ -48,17 +48,23 @@ export const quoteMachine = defineMachine<QuoteState>({
       { action: "remind", capability: "conversations.send" },
       { action: "revise", capability: "conversations.send" },
       { action: "withdraw", capability: "conversations.send" },
+      { action: "accept", capability: "conversations.send" },
       { action: "decline", capability: "conversations.send" },
     ],
     viewed: [
       { action: "remind", capability: "conversations.send" },
       { action: "revise", capability: "conversations.send" },
       { action: "withdraw", capability: "conversations.send" },
+      { action: "accept", capability: "conversations.send" },
       { action: "decline", capability: "conversations.send" },
     ],
     accepted: [{ action: "undo_acceptance", capability: "settings.manage" }],
     declined: [{ action: "revise", capability: "conversations.send" }],
     withdrawn: [{ action: "revise", capability: "conversations.send" }],
-    expired: [{ action: "revise", capability: "conversations.send" }],
+    // Customers say yes after the day too. The row still says sent or viewed, so this is no edge of its own.
+    expired: [
+      { action: "revise", capability: "conversations.send" },
+      { action: "accept", capability: "conversations.send" },
+    ],
   }),
 });

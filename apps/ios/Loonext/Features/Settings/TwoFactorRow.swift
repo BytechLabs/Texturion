@@ -276,6 +276,7 @@ struct TwoFactorRow: View {
         let reader = appLocale
         Task {
             do {
+                try await scope.repo.proveBeforeTwoFactorChange(scope.companyId)
                 let token = try await scope.repo.freshAccessToken()
                 let enrolment = try await authClient.enrollTotp(
                     accessToken: token,
@@ -305,6 +306,7 @@ struct TwoFactorRow: View {
         Task {
             var enrolledFactorId: String?
             do {
+                try await scope.repo.proveBeforeTwoFactorChange(scope.companyId)
                 let token = try await scope.repo.freshAccessToken()
                 let factorId = try await authClient.enrollWebauthn(
                     accessToken: token,
@@ -366,7 +368,7 @@ struct TwoFactorRow: View {
                 )
                 // A workspace that requires two-factor lets this phone in with the new session.
                 scope.graph.sessionStore.save(session.session)
-                let issued = try await scope.repo.issueRecoveryCodes()
+                let issued = try await scope.repo.issueRecoveryCodes(scope.companyId)
                 step = .codes(issued.all)
             } catch {
                 actionError = error.userMessage
@@ -398,7 +400,7 @@ struct TwoFactorRow: View {
                     code: code.filter(\.isNumber)
                 )
                 scope.graph.sessionStore.save(next.session)
-                let issued = try await scope.repo.issueRecoveryCodes()
+                let issued = try await scope.repo.issueRecoveryCodes(scope.companyId)
                 code = ""
                 step = .codes(issued.all)
             } catch {
@@ -413,7 +415,7 @@ struct TwoFactorRow: View {
         actionError = nil
         Task {
             do {
-                let issued = try await scope.repo.issueRecoveryCodes()
+                let issued = try await scope.repo.issueRecoveryCodes(scope.companyId)
                 step = .codes(issued.all)
             } catch {
                 actionError = error.userMessage
@@ -427,14 +429,7 @@ struct TwoFactorRow: View {
         actionError = nil
         Task {
             do {
-                let token = try await scope.repo.freshAccessToken()
-                if case .ready(let mfa) = state {
-                    for factor in mfa.allFactors {
-                        try await authClient.unenrollFactor(
-                            accessToken: token, factorId: factor.id
-                        )
-                    }
-                }
+                try await scope.repo.turnOffTwoFactor(scope.companyId)
                 step = nil
                 refreshKey += 1
                 scope.showMessage(t("settingsMore.twoFactorOff"))

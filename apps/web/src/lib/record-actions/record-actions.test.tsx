@@ -335,7 +335,7 @@ describe("#712 task", () => {
     t,
     task: { done: false, due_on: null, due_at: null },
     deleting: false,
-    now: new Date("2026-11-10T12:00:00Z"),
+    clock: { now: new Date("2026-11-10T12:00:00Z") },
     run: noopRun() as Parameters<typeof buildTaskActions>[0]["run"],
   };
   const row = {
@@ -381,7 +381,7 @@ it("a task is given to somebody, or taken off them, from its menu", () => {
     canDelete: false,
     canCopyLink: false,
     deleting: false,
-    now: new Date("2026-11-10T12:00:00Z"),
+    clock: { now: new Date("2026-11-10T12:00:00Z") },
     people: [{ id: "u1", name: "Dana", isOn: false }, { id: "u2", name: "Sam", isOn: true }],
     run: { toggleAssignee } as unknown as Parameters<typeof buildTaskActions>[0]["run"],
   }).find((action) => action.id === "assign");
@@ -402,7 +402,7 @@ describe("#712 task: due date without dragging (WCAG 2.5.7)", () => {
       canDelete: false,
       deleting: false,
       canCopyLink: false,
-      now,
+      clock: { now },
       run: { open: vi.fn(), copyLink: vi.fn(), toggleDone: vi.fn(), requestDelete: vi.fn(), setDue },
     });
     const due = list.find((action) => action.id === "due");

@@ -73,6 +73,56 @@ begin
   execute p_sql;
 end $$;
 
+-- Runs a sweep with the database made to choose the rows one of two ways: once
+-- for the statement, or once more for every row it looks at. Left to itself it
+-- picks by how full it thinks the tables are, which a test cannot hold still,
+-- and it keeps the way it picked for a statement it has run before, so what it
+-- kept is thrown away first and again afterwards.
+create function pg_temp.sweeps(p_sweep text, p_way text) returns integer
+language plpgsql as $$
+declare
+  v_once constant boolean := p_way = 'once';
+  v_took integer;
+begin
+  perform set_config('plan_cache_mode', 'force_custom_plan', true);
+  perform set_config('enable_nestloop', case when v_once then 'off' else 'on' end, true);
+  perform set_config(g, case when v_once then 'on' else 'off' end, true)
+     from unnest(array['enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
+  discard plans;
+  execute format('select %s()', p_sweep::regproc) into v_took;
+  perform set_config(g, 'on', true)
+     from unnest(array['enable_nestloop', 'enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
+  perform set_config('plan_cache_mode', 'auto', true);
+  discard plans;
+  return v_took;
+end $$;
+
+-- The helper shown to do what it says, on a delete that chooses its rows
+-- inside itself, as the sweeps once did. Chosen once it keeps to its ten;
+-- chosen for every row it takes more. If a later database stops running it the
+-- second way, this fails here and says that the sweeps' own tests hold nothing.
+create temp table careless_rows (id integer primary key) on commit drop;
+insert into careless_rows select generate_series(1, 200);
+create function pg_temp.careless_sweep() returns integer
+language plpgsql as $$
+declare
+  v_count integer;
+begin
+  delete from careless_rows gone
+   where gone.id in (select r.id from careless_rows r limit 10 for update skip locked);
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+do $$
+declare
+  v_once integer := pg_temp.sweeps('pg_temp.careless_sweep', 'once');
+  v_every integer := pg_temp.sweeps('pg_temp.careless_sweep', 'for every row');
+begin
+  if v_once is distinct from 10 or v_every is null or v_every <= 10 then
+    raise exception 'the helper no longer makes the database choose both ways: once took %, for every row took %', v_once, v_every;
+  end if;
+end $$;
+
 -- Does the table itself refuse this, with no grant in the way?
 create function pg_temp.owner_is_refused(p_sql text) returns boolean
 language plpgsql security definer as $$
@@ -588,6 +638,7 @@ declare
   v_day_end timestamptz;
   v_locks bigint;
   v_quiet uuid;
+  v_way text;
 begin
   select c.id into v_bot from public.app_connections c join public.company_apps a on a.id = c.company_app_id
    where a.company_id = v_c1 and a.name = 'Dispatch';
@@ -709,6 +760,38 @@ begin
   perform pg_temp.must('CN-5 the sweep takes the day that ended two days ago, and only that',
     public.app_counts_sweep() = 1
     and pg_temp.owner_counts(format($q$select count(*) from public.app_counts where limit_id = 'app_texts' and counted_for = %L$q$, v_key)) = 1);
+
+  -- A count goes by all four of its names. One that is due takes with it none
+  -- that started at the same moment and is not: another workspace's, another
+  -- limit's, the whole workspace's.
+  perform pg_temp.owner_does(format($q$
+    insert into public.app_counts (company_id, limit_id, counted_for, period_start, period_end, used)
+    select w.company_id, w.limit_id, w.counted_for, s.at, s.at + w.lasts, 1
+      from (select date_trunc('minute', clock_timestamp()) - interval '2 days 30 minutes' as at) s,
+           (values (%1$L::uuid, 'app_texts', %3$L, interval '15 minutes'),
+                   (%2$L::uuid, 'app_texts', %3$L, interval '1 hour'),
+                   (%1$L::uuid, 'app_record_changes', %3$L, interval '1 hour'),
+                   (%1$L::uuid, 'app_texts', 'company', interval '1 hour')) w (company_id, limit_id, counted_for, lasts)$q$,
+    v_c1, 'c0ae0000-0000-4000-8000-0000000000c2', v_key));
+  perform pg_temp.must('CN-5 the sweep takes the one count that is due', public.app_counts_sweep() = 1);
+  perform pg_temp.must('CN-5 and none that only started with it', pg_temp.owner_counts(
+    $q$select count(*) from public.app_counts where period_end - period_start = interval '1 hour' and used = 1
+        and period_start = date_trunc('minute', period_start) and period_start < clock_timestamp() - interval '2 days'$q$) = 3);
+  perform pg_temp.owner_does($q$delete from public.app_counts where period_end - period_start = interval '1 hour' and used = 1
+        and period_start < clock_timestamp() - interval '2 days'$q$);
+
+  -- A run takes 5,000 and leaves the rest, whichever way the database runs the
+  -- choice of rows: once for the statement, or once more for every row it looks at.
+  foreach v_way in array array['once', 'for every row'] loop
+    perform pg_temp.owner_does(format($q$
+      insert into public.app_counts (company_id, limit_id, counted_for, period_start, period_end, used)
+      select %L, 'app_texts', %L, date_trunc('hour', clock_timestamp()) - n * interval '1 hour' - interval '3 days',
+             date_trunc('hour', clock_timestamp()) - (n - 1) * interval '1 hour' - interval '3 days', 1
+        from generate_series(1, 5001) n$q$, v_c1, v_key));
+    perform pg_temp.must(format('CN-5 one run takes one bite (chosen %s)', v_way), pg_temp.sweeps('public.app_counts_sweep', v_way) = 5000);
+    perform pg_temp.must(format('CN-5 which leaves one for the next (chosen %s)', v_way), pg_temp.sweeps('public.app_counts_sweep', v_way) = 1);
+    perform pg_temp.must(format('CN-5 and a run with nothing to do says so (chosen %s)', v_way), pg_temp.sweeps('public.app_counts_sweep', v_way) = 0);
+  end loop;
   raise notice 'CN-5 PASSED: a day is the workspace''s own, never cut short and never started early';
 end $$;
 

@@ -17,6 +17,7 @@ import { nextCursorParam } from "./pagination";
 import type { TaskListFilters } from "./task-filters";
 import { taskListKeyFilters, taskSearchParams } from './task-params';
 import type { TaskListRequest } from './task-params';
+import { refreshAfterRecordChange } from "./trash";
 import type { RepeatRequest, TaskScope } from "@/components/tasks/task-planning";
 import type {
   AddressProvenance,
@@ -148,6 +149,8 @@ export interface BulkTasksResult {
   applied: { id: string; previous: Record<string, unknown> }[];
   failed: { id: string; reason: string }[];
   capped: boolean;
+  /** How many customers get a text because their visit was deleted. */
+  customers_told?: number;
 }
 
 /**
@@ -169,7 +172,11 @@ export function useBulkTasks() {
         companyId,
         body,
       }),
-    onSuccess: () => {
+    onSuccess: (_result, { action }) => {
+      if (action === "delete") {
+        refreshAfterRecordChange(queryClient, companyId);
+        return;
+      }
       void queryClient.invalidateQueries({
         queryKey: keys.tasks.lists(companyId),
         refetchType: "active",
@@ -836,6 +843,7 @@ export function useDeleteTask(conversationId: string) {
     },
     onSettled: () => {
       invalidateTasks(queryClient, companyId);
+      void queryClient.invalidateQueries({ queryKey: [companyId, "trash"] });
       // #81: clear the source message's Task chip (has_task / promoted_task) in
       // the actor's own thread immediately — otherwise an archived task's chip
       // lingers and re-opens a now-removed task. Mirrors the create path.
@@ -863,7 +871,7 @@ export function useDeleteTask(conversationId: string) {
 function checklistPatchDone(
   data: { data: ChecklistTask[] } | undefined,
   match: { messageId: string | null; taskId: string },
-  done: boolean,
+  done: Pick<Message, "done_at" | "done_by_user_id">,
 ): { data: ChecklistTask[] } | undefined {
   if (!data) return data;
   let changed = false;
@@ -874,7 +882,8 @@ function checklistPatchDone(
         : task.message_id === match.messageId;
     if (!same) return task;
     changed = true;
-    return { ...task, done, status: done ? "done" : "open" };
+    const isDone = done.done_at !== null;
+    return { ...task, ...done, done: isDone, status: isDone ? "done" : "open" };
   });
   if (!changed) return data;
   return { data: next };
@@ -932,7 +941,7 @@ export function useToggleTaskDone(conversationId: string) {
 
       queryClient.setQueryData<{ data: ChecklistTask[] }>(
         checklistKey,
-        (data) => checklistPatchDone(data, input, input.done),
+        (data) => checklistPatchDone(data, input, messagePatch),
       );
       if (input.messageId !== null) {
         if (previousThread) {
@@ -981,7 +990,7 @@ export function useToggleTaskDone(conversationId: string) {
           checklistPatchDone(
             data,
             { messageId: message.id, taskId: input.taskId },
-            message.done_at !== null,
+            { done_at: message.done_at, done_by_user_id: message.done_by_user_id },
           ),
       );
       // Surface the message_done / message_undone line in the open timeline.

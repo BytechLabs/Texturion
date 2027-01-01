@@ -441,9 +441,20 @@ struct SettingsRepository: Sendable {
         try await api.get("/v1/mfa")
     }
 
+    /// Before a second step is added: returns once this sign-in proved who is asking.
+    /// The answer is a refusal until then, and the app asks for what it names (`ProofDesk`).
+    func proveBeforeTwoFactorChange(_ companyId: String?) async throws {
+        _ = try await api.raw("POST", "/v1/mfa/proof", body: Data("{}".utf8), companyId: companyId)
+    }
+
+    /// Turns two-factor off, however many ways of doing it there are. Takes the same proof.
+    func turnOffTwoFactor(_ companyId: String) async throws {
+        try await api.delete("/v1/mfa", companyId: companyId)
+    }
+
     /// Issue a fresh set. The plaintext comes back once and never again.
-    func issueRecoveryCodes() async throws -> RecoveryCodes {
-        try await api.post("/v1/mfa/recovery-codes", body: JSONValue.object([:]))
+    func issueRecoveryCodes(_ companyId: String?) async throws -> RecoveryCodes {
+        try await api.post("/v1/mfa/recovery-codes", body: JSONValue.object([:]), companyId: companyId)
     }
 
     /// Burn a code. This REMOVES the factor rather than elevating the session —

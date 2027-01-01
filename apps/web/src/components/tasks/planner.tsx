@@ -27,9 +27,10 @@ import type { BookingStart } from "./booking-form";
 import { dayKey, mondayOf, todayInZone } from "./day-keys";
 import { FillWeekForm } from "./fill-week-form";
 import { MoveDayForm } from "./move-day-form";
-import { bookedMessage, changeFor, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
+import { bookedMessage, changeFor, removalOf, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
 import { DayList, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
+import { useZoneElsewhere } from "./task-clock";
 import { NO_CONVERSATION } from "./task-format";
 import { TimeOffForm } from "./time-off-form";
 import { useTaskDrawer } from "./use-task-drawer";
@@ -46,25 +47,31 @@ export function Planner() {
   const { openTask } = useTaskDrawer();
   const canBook = roleHasCapability(role, "conversations.note");
   const canSetHours = roleHasCapability(role, "settings.manage");
-  const today = dayKey(todayInZone(new Date(), company.data?.timezone ?? browserTimezone() ?? "UTC"));
+  const timeZone = company.data?.timezone;
+  const zone = useZoneElsewhere();
+  const now = new Date();
+  const today = dayKey(todayInZone(now, timeZone ?? browserTimezone() ?? "UTC"));
   const asked = search.get("day");
-  const date = asked && DATE.test(asked) ? asked : today;
+  const askedDay = asked && DATE.test(asked) ? asked : null;
+  /** The day it opened on, which stays while it is open. Null until the first answer says. */
+  const [start, setStart] = useState<string | null>(null);
+  const date = askedDay ?? start ?? today;
   const monday = mondayOf(date);
-  const askedTask = search.get("book") ?? undefined;
 
-  const query = usePlannerWeek(monday, askedTask);
-  const { save, saving } = useSaveBookings(monday, askedTask);
-  const timeOff = useTimeOff(monday, askedTask);
-  const saveHours = useSaveHours(monday, askedTask);
+  const query = usePlannerWeek(monday);
+  if (start === null && query.data) setStart(askedDay ? today : query.data.opens_on ?? today);
+  const { save, saving } = useSaveBookings(monday);
+  const timeOff = useTimeOff(monday);
+  const saveHours = useSaveHours(monday);
   const createTask = useCreateTask(NO_CONVERSATION);
-  const [form, setForm] = useState<BookingStart | null>(() => (askedTask ? { taskId: askedTask } : null));
+  const [form, setForm] = useState<BookingStart | null>(null);
   const [filling, setFilling] = useState(false);
-  const [moving, setMoving] = useState<{ date: string; personId?: string } | null>(null);
+  const [moving, setMoving] = useState<{ dates: string[]; people?: string[] } | null>(null);
   const [offFor, setOffFor] = useState<PlannerPerson | null>(null);
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
 
-  const goTo = (day: string) => replaceSearch(day === today ? "" : `?day=${day}`);
+  const goTo = (day: string) => replaceSearch(day === (start ?? today) ? "" : `?day=${day}`);
 
   async function book(choice: BookingChoice, days: PlannerWeek) {
     let { taskId } = choice;
@@ -76,29 +83,31 @@ export function Planner() {
         return;
       }
     }
-    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(t, days, choice));
+    save(changeFor(days, { ...choice, taskId }, form?.booking && visitOf(days, form.booking)), bookedMessage(t, days, choice, form?.booking));
     setForm(null);
     goTo(choice.dates[0]);
   }
 
-  function dropTask(taskId: string, personId: string | null, day: string) {
+  function dropTask(taskId: string, assigneeIds: string[], day: string) {
     if (!week) return;
     const task = week.tasks.find((candidate) => candidate.id === taskId);
-    const assigneeIds = personId ? [personId] : [];
     const times = usualTimes(week, task, assigneeIds[0], [day]);
-    save(changeFor(week, { taskId, assigneeIds, dates: [day], ...times }), bookedMessage(t, week, { assigneeIds, dates: [day] }));
+    const choice = { taskId, assigneeIds, dates: [day], ...times };
+    save(changeFor(week, choice), bookedMessage(t, week, choice));
   }
 
-  function move(bookingId: string, personId: string | null, day: string) {
-    const booking = week?.bookings.find((candidate) => candidate.id === bookingId);
-    if (!week || !booking || (booking.assignee_id === personId && booking.date === day)) return;
-    const assigneeIds = personId ? [personId] : [];
+  function move(bookingIds: string[], assigneeIds: string[], day: string) {
+    const bookings = week?.bookings.filter(({ id }) => bookingIds.includes(id)) ?? [];
+    const booking = bookings.at(0);
+    if (!week || !booking) return;
+    const goesTo = booking.assignee_id === null ? assigneeIds.length === 0 : assigneeIds.includes(booking.assignee_id);
+    if (goesTo && booking.date === day) return;
     const choice = { taskId: booking.task_id, assigneeIds, dates: [day], start: booking.start, end: booking.end };
-    save(changeFor(week, choice, [booking]), bookedMessage(t, week, choice));
+    save(changeFor(week, choice, bookings), bookedMessage(t, week, choice, booking));
   }
 
   function remove(bookings: PlannerBooking[], later: boolean) {
-    save({ save: [], remove: bookings.map((booking) => booking.id), ...(later && { later }) }, t("tasks.planRemoved"));
+    save(removalOf(bookings, later), t("tasks.planRemoved"));
     setForm(null);
   }
 
@@ -133,9 +142,9 @@ export function Planner() {
   const canSetOff = (person: PlannerPerson) => canSetHours || person.id === me.data?.user_id;
   const actions = {
     canBook,
-    onBook: (assigneeId: string | null, day?: string) => setForm(day ? { assigneeId, date: day } : { assigneeId, from: date < today ? today : date }),
+    onBook: (assigneeIds: string[], day?: string) => setForm(day ? { assigneeIds, date: day } : { assigneeIds, from: date < today ? today : date }),
     onOpen: (booking: PlannerBooking) => (canBook ? setForm({ booking }) : openTask(booking.task_id)),
-    onMoveDay: (day: string, personId?: string) => setMoving({ date: day, personId }),
+    onMoveDay: (dates: string[], people?: string[]) => setMoving({ dates, people }),
     canSetOff,
     onTimeOff: setOffFor,
   };
@@ -143,6 +152,7 @@ export function Planner() {
   return (
     <PageFrame className="space-y-5">
       <PageHeader title={t("tasks.planner")}
+        description={zone}
         views={<WeekNav date={date} today={today} isWholeWeek onDate={goTo} className="hidden lg:flex" />}
         primary={canBook && <Button size="sm" disabled={!week} onClick={() => setForm({ from: date < today ? today : date })}>
           <Plus strokeWidth={1.75} aria-hidden />{t("tasks.planBookTask")}

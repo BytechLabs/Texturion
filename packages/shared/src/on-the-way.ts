@@ -58,6 +58,11 @@ export function onTheWay(texts: readonly SaidText[], now: string): OnTheWay | nu
   return {
     by: last.by,
     there_at: new Date(Math.round(last.there / step) * step).toISOString().replace(".000Z", "Z"),
-    driving: past <= LATE_ARRIVAL_MINUTES * MINUTE,
+    driving: isDriving(last.there, Date.parse(now)),
   };
+}
+
+/** Whether somebody who said they'd be there at `there` is still on the road. */
+export function isDriving(there: number, now: number): boolean {
+  return now - there <= LATE_ARRIVAL_MINUTES * MINUTE;
 }

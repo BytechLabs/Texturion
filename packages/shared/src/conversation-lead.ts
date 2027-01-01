@@ -96,8 +96,8 @@ export function conversationLead(facts: LeadFacts): Lead | null {
   const candidates: [LeadKind, { id: string } | undefined][] = [
     ["disputed", facts.payments.find((payment) => payment.state === "disputed")],
     ["today", work],
-    // They were never asked, whatever else the quote or the payment says.
-    ["undelivered", facts.quotes.find((quote) => quote.undelivered) ?? facts.payments.find((payment) => payment.undelivered)],
+    // They were never asked, whatever else the payment or the quote says. The list under it starts with the same one.
+    ["undelivered", facts.payments.find((payment) => payment.undelivered) ?? facts.quotes.find((quote) => quote.undelivered)],
     ["to_book", facts.quotes.find((quote) => quote.to_book)],
     ["owed", facts.payments.find((payment) => payment.late)],
     ["overdue", facts.tasks.find((task) => task.overdue)],

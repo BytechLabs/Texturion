@@ -426,8 +426,22 @@ class SettingsRepository(
 
     suspend fun mfa(): MfaState = api.get("/v1/mfa")
 
+    /**
+     * Before a second step is added: returns once this sign-in proved who is asking.
+     * The answer is a refusal until then, and the app asks for what it names (`ProofDesk`).
+     */
+    suspend fun proveBeforeTwoFactorChange(companyId: String?) {
+        api.raw("POST", "/v1/mfa/proof", body = "{}", companyId = companyId)
+    }
+
+    /** Turns two-factor off, however many ways of doing it there are. Takes the same proof. */
+    suspend fun turnOffTwoFactor(companyId: String) {
+        api.delete("/v1/mfa", companyId = companyId)
+    }
+
     /** Issue a fresh set. The plaintext comes back once and never again. */
-    suspend fun issueRecoveryCodes(): RecoveryCodes = api.post("/v1/mfa/recovery-codes")
+    suspend fun issueRecoveryCodes(companyId: String?): RecoveryCodes =
+        api.post("/v1/mfa/recovery-codes", companyId = companyId)
 
     /**
      * Burn a code. This REMOVES the factor rather than elevating the session —

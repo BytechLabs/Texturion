@@ -205,6 +205,9 @@ describe("a submenu built on open", () => {
   it("takes the menu's own place on a phone, and goes back", () => {
     vi.spyOn(window, "matchMedia").mockImplementation((query) =>
       Object.assign(new EventTarget(), { matches: query.includes("max-width"), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn() }));
+    // Every look at the clock is a second later.
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => { now += 1000; return now; });
     const onLater = vi.fn();
     render(<RecordOverflowMenu label="More" before={<p>Find</p>} actions={lazy(() => [{ id: "later", label: "Later today", onSelect: onLater }])} />);
     fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });

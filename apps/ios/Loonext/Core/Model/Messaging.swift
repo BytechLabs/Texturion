@@ -130,6 +130,8 @@ struct ConversationSnippet: Codable, Sendable {
     /// The kind they all share, "file" for a mixed set, nil when there are
     /// none. The inbox labels from THIS instead of guessing a noun.
     var attachment_kind: String?
+    /// It never reached them. Only /v1/for-you says so.
+    var failed: Bool?
 }
 
 /// GET /v1/conversations row (api_list_conversations RPC).
@@ -714,23 +716,28 @@ struct BulkConversationsResult: Decodable, Sendable {
     let applied: [BulkAppliedRow]
     let failed: [BulkFailedRow]
     let capped: Bool
+    /// How many customers get a text because their visit was deleted. Only tasks have it.
+    let customersTold: Int
 
     init(
         action: String = "",
         matched: Int = 0,
         applied: [BulkAppliedRow] = [],
         failed: [BulkFailedRow] = [],
-        capped: Bool = false
+        capped: Bool = false,
+        customersTold: Int = 0
     ) {
         self.action = action
         self.matched = matched
         self.applied = applied
         self.failed = failed
         self.capped = capped
+        self.customersTold = customersTold
     }
 
     private enum CodingKeys: String, CodingKey {
         case action, matched, applied, failed, capped
+        case customersTold = "customers_told"
     }
 
     init(from decoder: Decoder) throws {
@@ -741,5 +748,6 @@ struct BulkConversationsResult: Decodable, Sendable {
             try container.decodeIfPresent([BulkAppliedRow].self, forKey: .applied) ?? []
         failed = try container.decodeIfPresent([BulkFailedRow].self, forKey: .failed) ?? []
         capped = try container.decodeIfPresent(Bool.self, forKey: .capped) ?? false
+        customersTold = try container.decodeIfPresent(Int.self, forKey: .customersTold) ?? 0
     }
 }

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/provider";
 import { apiFetch } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/error";
-import { getSupabaseBrowser } from "@/lib/supabase/browser";
+import { NoAuthenticatorError, proveFactor } from "@/lib/supabase/prove-factor";
 
 const AUTHENTICATOR_CODE_LENGTH = 6;
 
@@ -58,27 +58,15 @@ export function MfaChallenge({
     setBusy(true);
     setError(null);
     try {
-      const supabase = getSupabaseBrowser();
-      const { data, error: listError } = await supabase.auth.mfa.listFactors();
-      if (listError) throw listError;
-      const factor = data?.totp?.[0];
-      if (!factor) {
-        // Nothing to challenge against. Rather than spin, say so and let them
-        // out — this is the state a factor removed on another device leaves.
-        setError(t("onboarding.mfaNoFactor"));
-        return;
-      }
-      const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code,
-      });
-      if (verifyError) throw verifyError;
+      await proveFactor(code);
       onVerified();
-    } catch {
-      // Deliberately one message for every failure mode. Telling a wrong code
+    } catch (error_) {
+      // Deliberately one message for every other failure mode. Telling a wrong code
       // apart from an expired one helps an attacker more than the owner of the
       // phone, who tries the next code either way.
-      setError(t("onboarding.mfaCodeMismatch"));
+      setError(
+        t(error_ instanceof NoAuthenticatorError ? "onboarding.mfaNoFactor" : "onboarding.mfaCodeMismatch"),
+      );
     } finally {
       setBusy(false);
     }

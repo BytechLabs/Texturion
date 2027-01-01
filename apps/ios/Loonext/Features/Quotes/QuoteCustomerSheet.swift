@@ -14,6 +14,9 @@ struct QuoteCustomerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var work = ""
+    /// Nil until somebody presses it.
+    @State private var remindChoice: Bool?
+    @State private var lastReminded = false
     @State private var busy = false
     @State private var problem: String?
 
@@ -27,6 +30,8 @@ struct QuoteCustomerSheet: View {
     }
 
     private var trimmedWork: String { work.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var autoRemind: Bool { remindChoice ?? lastReminded }
 
     private var sendLabel: String {
         if busy { return t("quotes.sending") }
@@ -42,6 +47,7 @@ struct QuoteCustomerSheet: View {
                     TextField(t("quotes.amountLabel"), text: $amount)
                         .keyboardType(.decimalPad)
                     TextField(t("quotes.descriptionLabel"), text: $work, axis: .vertical)
+                    RemindChoice(isOn: Binding(get: { autoRemind }, set: { remindChoice = $0 }))
                 } footer: {
                     Text(t("quotes.expiresInDays", ["days": String(Quotes.expiryDays)]))
                 }
@@ -65,6 +71,7 @@ struct QuoteCustomerSheet: View {
                 }
             }
         }
+        .task { lastReminded = (try? await quotes.lastReminded(companyId: companyId)) ?? false }
         .onChange(of: [amount, work]) { problem = nil }
         .interactiveDismissDisabled(busy || !amount.isEmpty || !trimmedWork.isEmpty)
     }
@@ -84,7 +91,8 @@ struct QuoteCustomerSheet: View {
         do {
             let quote = try await quotes.create(
                 companyId: companyId, contactId: contactId,
-                amountCents: cents, description: trimmedWork, expiresAt: Quotes.defaultExpiry()
+                amountCents: cents, description: trimmedWork, expiresAt: Quotes.defaultExpiry(),
+                autoRemind: autoRemind
             )
             if sendNow { await send(quote.id) }
             onSaved(quote.conversation_id)

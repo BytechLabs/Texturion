@@ -34,6 +34,7 @@ class TaskRecordMenuTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var assigned: String? = null
+    private var deleted: String? = null
 
     private fun show(dueOn: String? = null, scheduledAt: String? = null) {
         server.task = TaskTestServer.task("Fix the sink")
@@ -47,11 +48,12 @@ class TaskRecordMenuTest {
                     expanded = true,
                     onDismiss = {},
                     canDelete = true,
-                    mutations = TaskMutations(server.graph.api),
+                    graph = server.graph,
                     companyId = "co_1",
                     onToggleDone = { _, _ -> },
                     onAssign = { assigned = it.id },
                     onOpen = {},
+                    onDelete = { deleted = it.id },
                     onChanged = {},
                     onMessage = {},
                 )
@@ -86,6 +88,14 @@ class TaskRecordMenuTest {
         show(scheduledAt = OffsetDateTime.now().plusDays(1).toString())
         compose.onNodeWithText("Delete task").assertIsDisplayed()
         compose.onAllNodesWithText("Due date").assertCountEquals(0)
+    }
+
+    @Test
+    fun `deleting asks nothing here, the list does it`() {
+        show()
+        compose.onNodeWithText("Delete task").performClick()
+        assertEquals("t1", deleted)
+        assertEquals(emptyList<String>(), server.sent)
     }
 
     @Test

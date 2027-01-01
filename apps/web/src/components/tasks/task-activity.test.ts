@@ -51,6 +51,12 @@ describe(taskEventSentence, () => {
     expect(sentence).toMatch(/^Jordan set the due date to /);
   });
 
+  it("says a due time on the business's clock", () => {
+    const event = { type: "task_due_set", payload: { task_id: "t1", due_at: "2025-07-03T15:00:00Z" } };
+    expect(taskEventSentence(event, "Jordan", name, undefined, "Asia/Tokyo")?.replaceAll("\u202F", " "))
+      .toBe("Jordan set the due date to Jul 4, 2025, 12:00 AM GMT+9");
+  });
+
   it("renders 'cleared the due date' when due_at is null", () => {
     expect(
       taskEventSentence(
