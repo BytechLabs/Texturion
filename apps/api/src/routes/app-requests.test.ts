@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_BOT, SAMPLE_PERSON_APP } from "../../../../packages/shared/src/registered-apps-sample";
+import { APP_CONNECTIONS_PATH } from "../auth/account-notices";
 import { appTokenKeyring, readAppTokenOfKind } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { EMAIL_URL, sentEmail } from "../test/email-support";
@@ -651,7 +652,8 @@ describe("POST /v1/app-requests/:id/allow", () => {
       expect(theirs.text).toContain("You just let Sample Assistant see what you see in Brightside Plumbing.");
       expect(owners.subject).toBe("Sample Assistant is now connected to an account in Brightside Plumbing");
       expect(owners.text).toContain("pressed@crew.test just let Sample Assistant see what they see in Brightside Plumbing.");
-      for (const email of sent) expect(email.text).toContain(`${env.APP_ORIGIN}/settings/connections`);
+      // The address and nothing after it: a page that is not built is linked to by nothing.
+      for (const email of sent) expect(email.text.split(/\s+/)).toContain(`${env.APP_ORIGIN}${APP_CONNECTIONS_PATH}`);
       expect(JSON.stringify(sent)).not.toContain(code);
     });
 

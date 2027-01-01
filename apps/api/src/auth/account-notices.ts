@@ -269,8 +269,13 @@ export function announceAppAccess(c: Context<AppEnv>, access: AppAccess): void {
   );
 }
 
-/** The page where a connection is ended. */
-const CONNECTIONS_PATH = "/settings/connections";
+/**
+ * Where an email about a connected app leads. The page where a connection is
+ * ended is not built yet, and an email links only to a page that exists, so
+ * until then this is Settings, where that page will be listed. No app goes on
+ * our list before this is the page itself: account-notices.test.ts holds that.
+ */
+export const APP_CONNECTIONS_PATH = "/settings";
 
 /** Who an email about a connected app is written to. */
 type AppConnectedTold =
@@ -280,7 +285,7 @@ type AppConnectedTold =
 
 function appConnectedNotice(locale: Locale, workspace: string, app: string, told: AppConnectedTold): Notice {
   const french = locale === "fr-CA";
-  const path = CONNECTIONS_PATH;
+  const path = APP_CONNECTIONS_PATH;
   if (told.as === "the_person_whose_app_it_is") {
     return french
       ? {
