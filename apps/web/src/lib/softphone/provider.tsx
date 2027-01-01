@@ -25,7 +25,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { ReactNode } from 'react';
 import { toast } from "sonner";
 
-import { roleHasCapability } from "@loonext/shared";
+import { callsStillComeIn, roleHasCapability } from "@loonext/shared";
 
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
@@ -332,10 +332,10 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const { companyId, role, membership } = useActiveCompany();
   const companyRef = useRef(companyId);
   companyRef.current = companyId;
-  // The token route refuses members who cannot send and inactive subscriptions.
+  // The token route refuses members who cannot send and ended subscriptions.
   const entitled =
     roleHasCapability(role, "conversations.send") &&
-    membership.subscription_status === "active" &&
+    callsStillComeIn(membership.subscription_status) &&
     !isTrying();
   const entitledRef = useRef(entitled);
   entitledRef.current = entitled;

@@ -1497,8 +1497,8 @@ async function handleInvoicePaymentFailed(
           companyId: company.id,
           title: (locale) => locale === "fr-CA" ? "Votre paiement a échoué" : "Your payment failed",
           body: (locale) => locale === "fr-CA"
-            ? "L’envoi de textos est en pause. Vérifiez votre mode de paiement."
-            : "Sending texts is paused. Check your payment method.",
+            ? "Vous ne pouvez ni texter ni appeler. Les textos et les appels entrent encore. Vérifiez votre mode de paiement."
+            : "You can’t text or call out. Texts and calls still come in. Check your payment method.",
           path: "/settings/billing",
           collapseKey: key,
         });
@@ -1516,21 +1516,21 @@ async function handleInvoicePaymentFailed(
         const deliveries = await Promise.all([...recipients].map(([locale, to]) => {
           const french = locale === "fr-CA";
           const subject = french
-            ? "Votre paiement Loonext a échoué : l’envoi de textos est en pause"
-            : "Your Loonext payment failed: outbound texting is paused";
+            ? "Votre paiement Loonext a échoué : vous ne pouvez ni texter ni appeler"
+            : "Your Loonext payment failed: you can’t text or call out";
           const text = french
             ? [
                 "Bonjour,",
-                `Le paiement de l’abonnement Loonext de ${company.name} a échoué. L’envoi de textos est en pause. La réception de textos et votre tableau de bord restent accessibles.`,
-                `Mettez à jour votre mode de paiement pour reprendre l’envoi de textos : ${portal}`,
+                `Le paiement de l’abonnement Loonext de ${company.name} a échoué. Vous ne pouvez ni texter ni appeler pour l’instant. Les textos et les appels de vos clients entrent encore.`,
+                `Mettez à jour votre mode de paiement pour recommencer à texter et à appeler : ${portal}`,
                 invoiceUrl ? `Vous pouvez aussi régler la facture directement : ${invoiceUrl}` : "",
                 "Stripe tentera de prélever le paiement de nouveau au cours des deux prochaines semaines.",
                 "Loonext",
               ].filter(Boolean).join("\n\n")
             : [
                 "Hi,",
-                `A payment for ${company.name}'s Loonext subscription failed, so outbound texting is paused. Receiving texts and your dashboard keep working.`,
-                `Update your payment method to resume texting: ${portal}`,
+                `A payment for ${company.name}'s Loonext subscription failed, so you can’t text or call out for now. Your customers’ texts and calls still come in.`,
+                `Update your payment method to text and call out again: ${portal}`,
                 invoiceUrl ? `You can also pay the open invoice directly: ${invoiceUrl}` : "",
                 "Stripe retries the charge automatically over the next two weeks.",
                 "Loonext",
