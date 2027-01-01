@@ -975,6 +975,10 @@
   "quietReleases": [
     {
       "date": "2027-01-01",
+      "reason": "A sample business on the website for people who have no workspace yet; nothing in the app changed."
+    },
+    {
+      "date": "2027-01-01",
       "reason": "A new public home page and a fix for For you; nothing new to do in the app."
     },
     {
