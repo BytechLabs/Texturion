@@ -1091,6 +1091,7 @@
     "refresh_task_visits": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_ids","hasDefault":false},{"name":"p_actor_id","hasDefault":false}]],
     "release_second_factor_notice": [[{"name":"p_factor_id","hasDefault":false}]],
     "release_workspace_mfa_notice": [[{"name":"p_member_id","hasDefault":false},{"name":"p_required_at","hasDefault":false},{"name":"p_kind","hasDefault":false}]],
+    "reminder_stays_as_changed": [[{"name":"s","hasDefault":false},{"name":"t","hasDefault":false}]],
     "reopen_workspace": [[{"name":"p_company_id","hasDefault":false},{"name":"p_plan_running","hasDefault":true},{"name":"p_plan_ended_at","hasDefault":true}]],
     "report_first_human_response": [[{"name":"p_company_id","hasDefault":false},{"name":"p_conversation_id","hasDefault":false},{"name":"p_opened_at","hasDefault":false},{"name":"p_until","hasDefault":true}]],
     "report_lead_opening": [[{"name":"p_company_id","hasDefault":false},{"name":"p_conversation_id","hasDefault":false}]],

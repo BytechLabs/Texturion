@@ -806,7 +806,8 @@ declare
   v_text uuid;
   v_result jsonb;
 begin
-  update public.tasks set reminders_off = false, due_at = now() + interval '3 days' where id = v_task
+  -- Another visit than the one above, whose reminder went out: that one is not planned again (AR-13).
+  update public.tasks set reminders_off = false, due_at = now() + interval '3 days 1 hour' where id = v_task
   returning conversation_id into v_conversation;
   insert into public.scheduled_messages (company_id, conversation_id, task_id, body, send_at,
     clock_timezone, clock_source, expires_at, created_by)
@@ -948,8 +949,9 @@ end $$;
 -- ===========================================================================
 -- AR-13. A waiting reminder somebody reworded or moved keeps their words and
 -- their time through every later change of the task, while the task still has
--- that visit, that conversation and that reminder. A new time is another
--- visit: its reminders are the planned ones again.
+-- that visit, that conversation and that reminder rule. A new time is another
+-- visit: its reminders are the planned ones again. The visit is the one the
+-- reminder was planned for, and one that went out is not planned again.
 -- ===========================================================================
 do $$
 declare
@@ -970,6 +972,10 @@ begin
   values (v_task, v_company, '5e000000-0000-4000-8000-0000000000e1', 'Gutter cleaning', v_visit, v_owner);
   -- A task that did not come from a text starts with reminders off.
   update public.tasks set reminders_off = false where id = v_task;
+  -- The workspace reminds a day before and two hours before.
+  delete from public.appointment_reminder_rules where company_id = v_company;
+  insert into public.appointment_reminder_rules (company_id, offset_minutes, body, created_by)
+  values (v_company, 1440, 'Reminder: we are booked.', v_owner), (v_company, 120, 'On our way.', v_owner);
 
   create function pg_temp.sync_gutter(p_reminders jsonb default pg_temp.two_reminders()) returns jsonb language sql as $f$
     select public.api_sync_task_reminders('5e000000-0000-4000-8000-0000000000c1',
@@ -990,8 +996,11 @@ begin
   if v_day is null or v_hours is null then
     raise exception 'AR-13: the fixture needs two waiting reminders';
   end if;
-  if exists (select 1 from public.scheduled_messages where task_id = v_task and (edited_by is not null or advertised_due_at is not null)) then
+  if exists (select 1 from public.scheduled_messages where task_id = v_task and edited_by is not null) then
     raise exception 'AR-13: a reminder as it was planned says somebody changed it';
+  end if;
+  if exists (select 1 from public.scheduled_messages where task_id = v_task and (advertised_due_at is distinct from v_visit or advertised_due_on is not null)) then
+    raise exception 'AR-13: a planned reminder does not say which visit it was planned for';
   end if;
 
   -- Reworded and moved by hand. It says who, and which visit it was about.
@@ -1020,22 +1029,70 @@ begin
     raise exception 'AR-13: the reminder nobody changed is not the planned one';
   end if;
 
+  -- Moved later than its planned hour. Once that hour has passed the plan leaves the reminder
+  -- out, whoever asks. Theirs stays all the same, and so does nothing nobody changed.
+  perform pg_temp.sync_gutter(jsonb_build_array(pg_temp.two_reminders() -> 1));
+  perform pg_temp.sync_gutter('[]'::jsonb);
+  select * into v_row from public.scheduled_messages where id = v_day;
+  if v_row.id is null or v_row.status is distinct from 'pending' or v_row.body is distinct from v_theirs or v_row.send_at is distinct from v_their_time then
+    raise exception 'AR-13: a reminder somebody moved past its planned hour was taken away by a change to the task: % (%)', v_row.body, v_row.status;
+  end if;
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and status in ('pending', 'held');
+  if v_n is distinct from 1 then
+    raise exception 'AR-13: % reminders wait where the plan held none and somebody had changed one, expected 1', v_n;
+  end if;
+  perform pg_temp.sync_gutter();
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and status in ('pending', 'held');
+  if v_n is distinct from 2 or (select body from public.scheduled_messages where id = v_day) is distinct from v_theirs then
+    raise exception 'AR-13: planned in full again, % reminders wait or the changed one is not theirs', v_n;
+  end if;
+
+  -- One planned before reminders said their visit: changed, it is about the visit the task has then.
+  update public.scheduled_messages set advertised_due_at = null, edited_by = null where id = v_day;
+  perform pg_temp.reword(v_day, v_theirs, v_their_time);
+  if (select advertised_due_at from public.scheduled_messages where id = v_day) is distinct from v_visit then
+    raise exception 'AR-13: an older reminder somebody changed is about no visit';
+  end if;
+
   -- A held one somebody reworded keeps their words too. One nobody changed is brought up to date (AR-11).
   select id into v_hours from public.scheduled_messages where task_id = v_task and status = 'pending' and reminder_offset_minutes = 120;
-  update public.scheduled_messages set status = 'held', held_reason = 'Held for a test.', held_at = now() where id = v_hours;
+  update public.scheduled_messages set status = 'held', held_reason = 'Held for a test.', held_at = now(), advertised_due_at = null where id = v_hours;
   perform pg_temp.reword(v_hours, 'We are two hours out. The dog is fine with us.');
+  if (select advertised_due_at from public.scheduled_messages where id = v_hours) is distinct from v_visit then
+    raise exception 'AR-13: an older held reminder somebody changed is about no visit';
+  end if;
   perform pg_temp.sync_gutter();
   select * into v_row from public.scheduled_messages where id = v_hours;
   if v_row.status is distinct from 'held' or v_row.body is distinct from 'We are two hours out. The dog is fine with us.'
      or v_row.edited_by is distinct from v_owner then
     raise exception 'AR-13: planning wrote over a held reminder somebody changed: % (%)', v_row.body, v_row.status;
   end if;
+  -- A held one is nearly always past its planned hour. Theirs is not cancelled for that.
+  perform pg_temp.sync_gutter(jsonb_build_array(pg_temp.two_reminders() -> 0));
+  select * into v_row from public.scheduled_messages where id = v_hours;
+  if v_row.status is distinct from 'held' or v_row.body is distinct from 'We are two hours out. The dog is fine with us.' then
+    raise exception 'AR-13: a held reminder somebody changed was cancelled once its planned hour had passed: % (%)', v_row.body, v_row.status;
+  end if;
+  -- One nobody changed is cancelled there, as before.
+  update public.scheduled_messages set edited_by = null where id = v_hours;
+  perform pg_temp.sync_gutter(jsonb_build_array(pg_temp.two_reminders() -> 0));
+  if (select status from public.scheduled_messages where id = v_hours) is distinct from 'canceled' then
+    raise exception 'AR-13: a held reminder nobody changed waits although it is no longer planned';
+  end if;
+  perform pg_temp.sync_gutter();
 
-  -- The reminder is no longer planned at all: theirs goes with it. Planned again, it is the planned words.
+  -- The workspace no longer reminds a day before: theirs goes with the rule. Reminding again, it is the planned words.
+  -- That another workspace reminds a day before is nothing to this one.
+  insert into public.companies (id, name, owner_user_id, country, requested_area_code, aup_accepted_at, subscription_status, plan)
+  values ('5e000000-0000-4000-8000-0000000000c3', 'Remind Roofing', v_owner, 'US', '415', now(), 'active', 'starter');
+  insert into public.appointment_reminder_rules (company_id, offset_minutes, body, created_by)
+  values ('5e000000-0000-4000-8000-0000000000c3', 1440, 'Reminder: we are booked.', v_owner);
+  update public.appointment_reminder_rules set enabled = false where company_id = v_company and offset_minutes = 1440;
   perform pg_temp.sync_gutter(jsonb_build_array(pg_temp.two_reminders() -> 1));
   if exists (select 1 from public.scheduled_messages where id = v_day) then
-    raise exception 'AR-13: a reminder that is no longer planned stayed because somebody had changed it';
+    raise exception 'AR-13: a reminder the workspace no longer sends stayed because somebody had changed it';
   end if;
+  update public.appointment_reminder_rules set enabled = true where company_id = v_company and offset_minutes = 1440;
   perform pg_temp.sync_gutter();
   select * into v_row from public.scheduled_messages where task_id = v_task and status = 'pending' and reminder_offset_minutes = 1440;
   if v_row.body is distinct from v_planned or v_row.edited_by is not null then
@@ -1098,19 +1155,58 @@ begin
     raise exception 'AR-13: reminders turned back on are not the two planned ones';
   end if;
 
-  -- The visit is done, or the task is in the Trash: nothing waits, changed or not.
+  -- Sent before its planned hour, by hand or because somebody moved it earlier. The plan still
+  -- holds it, and it is not planned a second time for the visit it went out for.
+  select id into v_day from public.scheduled_messages where task_id = v_task and status = 'pending' and reminder_offset_minutes = 1440;
+  update public.scheduled_messages set status = 'sent', updated_at = now() where id = v_day;
+  update public.tasks set title = 'Gutter cleaning, front of the house' where id = v_task;
+  perform pg_temp.sync_gutter();
+  perform pg_temp.sync_gutter();
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and reminder_offset_minutes = 1440 and status in ('pending', 'held');
+  if v_n is distinct from 0 then
+    raise exception 'AR-13: a reminder that already went out for this visit waits a second time after a new title';
+  end if;
+  if (select count(*) from public.scheduled_messages where task_id = v_task and reminder_offset_minutes = 120 and status = 'pending') is distinct from 1::bigint then
+    raise exception 'AR-13: the other reminder of the visit no longer waits';
+  end if;
+  -- Another visit is told about again.
+  update public.tasks set visit_at = visit_at + interval '1 day' where id = v_task;
+  perform pg_temp.sync_gutter();
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and reminder_offset_minutes = 1440 and status = 'pending';
+  if v_n is distinct from 1 then
+    raise exception 'AR-13: after the visit moved, % day-before reminders wait for the new visit, expected 1', v_n;
+  end if;
+
+  -- The visit is done: nothing waits, changed or not, whatever the plan holds.
+  select id into v_day from public.scheduled_messages where task_id = v_task and status = 'pending' and reminder_offset_minutes = 1440;
+  perform pg_temp.reword(v_day, v_theirs);
+  update public.tasks set done_at = now() where id = v_task;
+  perform pg_temp.sync_gutter();
+  -- The customer was told about the first time, so a text about the new one may wait. It is no reminder.
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and origin = 'reminder' and status in ('pending', 'held');
+  if v_n is distinct from 0 then
+    raise exception 'AR-13: % reminders wait for a visit that is done', v_n;
+  end if;
+  update public.tasks set done_at = null where id = v_task;
+  perform pg_temp.sync_gutter();
+
+  -- The task is in the Trash: nothing waits, changed or not.
   select id into v_day from public.scheduled_messages where task_id = v_task and status = 'pending' and reminder_offset_minutes = 1440;
   perform pg_temp.reword(v_day, v_theirs);
   update public.tasks set deleted_at = now() where id = v_task;
   perform pg_temp.sync_gutter();
-  select count(*) into v_n from public.scheduled_messages where task_id = v_task and status in ('pending', 'held');
+  select count(*) into v_n from public.scheduled_messages where task_id = v_task and origin = 'reminder' and status in ('pending', 'held');
   if v_n is distinct from 0 then
     raise exception 'AR-13: % reminders wait for a task in the Trash', v_n;
   end if;
 
   -- A text that is no reminder says who changed it, and is about no visit.
-  insert into public.scheduled_messages (id, company_id, conversation_id, body, send_at, clock_timezone, clock_source, expires_at, created_by)
-  values ('5e000000-0000-4000-8000-00000000ab05', v_company, '5e000000-0000-4000-8000-0000000000e1', 'See you soon.',
+  -- Written about a task that has a visit, and still no reminder.
+  insert into public.tasks (id, company_id, conversation_id, title, visit_at, created_by_user_id)
+  values ('5e000000-0000-4000-8000-00000000ab07', v_company, '5e000000-0000-4000-8000-0000000000e1', 'Fence repair', now() + interval '6 days', v_owner);
+  insert into public.scheduled_messages (id, company_id, conversation_id, task_id, body, send_at, clock_timezone, clock_source, expires_at, created_by)
+  values ('5e000000-0000-4000-8000-00000000ab05', v_company, '5e000000-0000-4000-8000-0000000000e1',
+    '5e000000-0000-4000-8000-00000000ab07', 'See you soon.',
     now() + interval '1 day', 'America/New_York', 'area_code', now() + interval '2 days', v_owner);
   perform pg_temp.reword('5e000000-0000-4000-8000-00000000ab05', 'See you very soon.');
   select * into v_row from public.scheduled_messages where id = '5e000000-0000-4000-8000-00000000ab05';
@@ -1152,6 +1248,24 @@ begin
   if v_row.body is distinct from 'Reminder: we are booked for Thursday at 9am.' or v_row.edited_by is not null then
     raise exception 'AR-13: after the day moved, the reminder still holds what was written for the old day: %', v_row.body;
   end if;
+  if v_row.advertised_due_on is distinct from (select due_on from public.tasks where id = v_task) then
+    raise exception 'AR-13: a reminder planned for a day does not say which day';
+  end if;
+
+  -- The day moves, and the plan for it waits its turn. Words saved in that minute are about the
+  -- old day: the plan takes them away and puts in the planned ones for the new day.
+  v_day := v_row.id;
+  update public.tasks set due_on = due_on + 2 where id = v_task;
+  perform pg_temp.reword(v_day, 'See you that day. Please move your car.');
+  if (select advertised_due_on from public.scheduled_messages where id = v_day) is not distinct from (select due_on from public.tasks where id = v_task) then
+    raise exception 'AR-13: words saved before the plan ran are said to be about the new day';
+  end if;
+  perform public.api_sync_task_reminders(v_company, v_task, v_owner, v_plan, 'America/New_York', 'area_code', now() + interval '4 days');
+  select * into v_row from public.scheduled_messages where task_id = v_task and status = 'pending';
+  if v_row.body is distinct from 'Reminder: we are booked for Thursday at 9am.' or v_row.edited_by is not null
+     or v_row.advertised_due_on is distinct from (select due_on from public.tasks where id = v_task) then
+    raise exception 'AR-13: words written about the old day are kept for the new one: % for %', v_row.body, v_row.advertised_due_on;
+  end if;
 
   -- The same for one that is held: it stays held, and for another day it is brought up to date and is nobody's.
   v_day := v_row.id;
@@ -1167,6 +1281,9 @@ begin
   select * into v_row from public.scheduled_messages where task_id = v_task and status in ('pending', 'held');
   if v_row.body is distinct from 'Reminder: we are booked for Thursday at 9am.' or v_row.edited_by is not null then
     raise exception 'AR-13: after the day moved, the held reminder still holds what was written for the old day: % by %', v_row.body, v_row.edited_by;
+  end if;
+  if v_row.status is distinct from 'held' or v_row.advertised_due_on is distinct from (select due_on from public.tasks where id = v_task) then
+    raise exception 'AR-13: a held reminder brought up to date does not say the day it is now about: % (%)', v_row.advertised_due_on, v_row.status;
   end if;
 end $$;
 
