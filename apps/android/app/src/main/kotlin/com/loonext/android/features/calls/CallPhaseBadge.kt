@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.outlined.CallMade
 import androidx.compose.material.icons.automirrored.outlined.CallReceived
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CallEnd
+import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -123,6 +124,25 @@ internal fun CallPhaseBadge(phase: CallPhase, modifier: Modifier = Modifier, ann
             modifier = if (announce) Modifier.announcesChanges() else Modifier,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Shown in the strip while the microphone is off. Looks like the lit Mute button behind it. */
+@Composable
+internal fun CallMutedBadge(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.background(colors.onSurface, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.MicOff, contentDescription = null, tint = colors.surface, modifier = Modifier.size(IconSize.Small))
+        Text(
+            t("contactsTasks.muted"),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.surface,
+            maxLines = 1,
         )
     }
 }

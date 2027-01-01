@@ -408,10 +408,7 @@ fun InCallScreen(
                 val noteResolving = conversationId == null && !noteLinkGaveUp
                 ControlCircle(
                     icon = Icons.AutoMirrored.Outlined.Message,
-                    label = noteControlLabel(
-                        linked = conversationId != null,
-                        resolving = noteResolving,
-                    ),
+                    label = t(noteControlKey(linked = conversationId != null, resolving = noteResolving)),
                     contentDescription = t("contactsTasks.addNoteAction"),
                     active = conversationId != null,
                     enabled = conversationId != null,
