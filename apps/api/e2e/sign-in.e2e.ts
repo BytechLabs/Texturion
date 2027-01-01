@@ -67,6 +67,12 @@ function linkSentTo(address: string): URL {
   return new URL(link);
 }
 
+/** What POST /v1/company/ownership/confirm does with the code from the email. */
+function proveByEmail(user: string, token: string): void {
+  const one = `'${user}', '${String(decodeJwt(token).session_id)}'`;
+  h.sql(`select public.api_prove_sign_in(${one}, public.api_issue_proof_code(${one}))`);
+}
+
 /** Signs up and confirms. */
 async function newPerson(address = newAddress()) {
   const app = device();
@@ -340,14 +346,18 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       await expect(ask("198.51.100.7")).resolves.toBe(200);
     });
 
-    it("needs a code by email in a session older than a day", async () => {
-      const { app, address, session } = await newPerson();
-      h.sql(`update auth.sessions set created_at = created_at - interval '2 days' where id = '${String(decodeJwt(session.access_token).session_id)}'`);
+    it("takes a code by email from whoever signed in with the old one", async () => {
+      const { address, user } = await newPerson();
+      const { app } = await signIn(address);
       expect((await app.auth.updateUser({ password: OTHER_PASSWORD })).error).toMatchObject({ code: "reauthentication_needed" });
       expect((await app.auth.reauthenticate()).error).toBeNull();
       const wrong = await app.auth.updateUser({ password: OTHER_PASSWORD, nonce: "00000000" });
       expect(wrong.error).toMatchObject({ code: "reauthentication_not_valid" });
       expect((await app.auth.updateUser({ password: OTHER_PASSWORD, nonce: codeSentTo(address) })).error).toBeNull();
+
+      const { app: phone, data } = await signIn(address, OTHER_PASSWORD);
+      proveByEmail(user.id, data.session?.access_token ?? "");
+      expect((await phone.auth.updateUser({ password: PASSWORD })).error).toBeNull();
     });
   });
 
@@ -443,7 +453,6 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const { address, user } = await newPerson();
       const { app: phone, data } = await signIn(address);
       const token = data.session?.access_token ?? "";
-      const { session_id: session } = decodeJwt(token);
       const enroll = async () => phone.auth.mfa.enroll({ factorType: "totp", friendlyName: "Phone" });
 
       const refused = await post("/factors", { factor_type: "totp" }, token);
@@ -452,17 +461,14 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
         error_code: "confirmation_code_required",
         msg: expect.stringContaining("make sure it’s you"),
       });
-      // What POST /v1/company/ownership/confirm does with the code from the email.
-      const prove = () => h.sql(`select public.api_prove_sign_in('${user.id}', '${String(session)}',
-        public.api_issue_proof_code('${user.id}', '${String(session)}'))`);
-      prove();
+      proveByEmail(user.id, token);
       const added = await enroll();
       if (added.data?.type !== "totp") throw new Error("no authenticator was set up");
       const { id: factorId, totp } = added.data;
       expect((await phone.auth.mfa.challengeAndVerify({ factorId, code: await lastCodeFrom(totp.secret) })).error).toBeNull();
 
       expect((await phone.auth.mfa.unenroll({ factorId })).error).toMatchObject({ code: "confirmation_code_required" });
-      prove();
+      proveByEmail(user.id, token);
       expect((await phone.auth.mfa.unenroll({ factorId })).error).toBeNull();
       expect((await phone.auth.mfa.listFactors()).data?.all).toEqual([]);
       expect((await enroll()).error).toMatchObject({ code: "confirmation_code_required" });
@@ -526,6 +532,8 @@ describe.runIf(process.env.LOONEXT_E2E_SIGN_IN_DATABASE_URL)("signing in on our 
       const home = await prove(session.access_token, "198.51.100.7", codeFrom(secret, 1));
       expect(home.status).toBe(200);
       const { access_token: proved } = await home.json<{ access_token: string }>();
+      // An authenticator this new needs the emailed code beside it.
+      proveByEmail(decodeJwt(proved).sub ?? "", proved);
       // Once the password is a new one, the owner is let in from anywhere again.
       expect((await send("PUT", "/user", { password: OTHER_PASSWORD }, proved)).status).toBe(200);
       h.sql("delete from sign_in.used_steps");

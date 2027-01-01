@@ -148,7 +148,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
-                scope.repo.proveBeforeTwoFactorChange(scope.companyId)
+                scope.repo.proveBeforeChange(scope.companyId)
                 val token = scope.graph.api.freshSession()?.accessToken
                     ?: error(AppStrings.translate(locale, "settingsMore.signedOut"))
                 val enrolled = scope.graph.supabaseAuth.enrollTotp(
@@ -175,7 +175,7 @@ private fun TwoFactorBody(
         actionError = null
         coroutines.launch {
             try {
-                scope.repo.proveBeforeTwoFactorChange(scope.companyId)
+                scope.repo.proveBeforeChange(scope.companyId)
                 val token = scope.graph.api.freshSession()?.accessToken
                     ?: error(AppStrings.translate(locale, "settingsMore.signedOut"))
                 val factor = scope.graph.supabaseAuth.enrollWebauthn(

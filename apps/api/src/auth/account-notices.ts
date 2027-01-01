@@ -194,14 +194,14 @@ const PROOF_WORDS: Record<ProvedAction, Record<Locale, { subject: string; purpos
   },
   change_second_step: {
     en: {
-      subject: "to change two-factor",
-      purpose: "to change two-factor authentication for your account in",
-      not: "you are not changing two-factor authentication",
+      subject: "to change how you sign in",
+      purpose: "to change your password or two-factor authentication in",
+      not: "you are not changing your password or two-factor authentication",
     },
     "fr-CA": {
-      subject: "pour modifier la double authentification",
-      purpose: "pour modifier la double authentification de votre compte dans",
-      not: "vous n’êtes pas en train de modifier la double authentification",
+      subject: "pour modifier votre connexion",
+      purpose: "pour modifier votre mot de passe ou la double authentification dans",
+      not: "vous n’êtes pas en train de modifier votre mot de passe ou la double authentification",
     },
   },
   name_backup: {

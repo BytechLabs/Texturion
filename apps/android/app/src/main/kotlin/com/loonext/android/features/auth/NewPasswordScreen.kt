@@ -59,7 +59,8 @@ fun NewPasswordScreen(graph: AppGraph, onDone: () -> Unit, onSignOut: () -> Unit
                 when ((cause as? ApiException)?.code) {
                     // They remembered it after all: what they typed is their password.
                     "same_password" -> onDone()
-                    "insufficient_aal" -> needsFactor = true
+                    "insufficient_aal", "mfa_reprove_required" -> needsFactor = true
+                    "reauthentication_needed" -> error = AuthError.Ours("auth.newPasswordTooLate")
                     else -> error = authError(cause.userMessage(locale), "auth.newPasswordFailed")
                 }
             } finally {

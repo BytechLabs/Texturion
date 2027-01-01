@@ -498,11 +498,7 @@ export const settingsEn = {
 
   /* Setting or changing the password (D18 §1.6, §1.8). */
   passwordNewLabel: "New password",
-  passwordCodeLabel: "Confirmation code",
   passwordTooShort: "Use at least 8 characters.",
-  passwordNonceRequired: "Enter the code from your email.",
-  passwordReauthSent:
-    "For your security, enter the code we just emailed you.",
   passwordSet: "Password set.",
   passwordUpdated: "Password updated.",
 
@@ -1014,12 +1010,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   emailAlreadyYours: "C'est déjà votre adresse courriel.",
 
   passwordNewLabel: "Nouveau mot de passe",
-  passwordCodeLabel: "Code de confirmation",
   passwordTooShort: "Utilisez au moins 8 caractères.",
-  passwordNonceRequired:
-    "Entrez le code reçu par courriel.",
-  passwordReauthSent:
-    "Par sécurité, entrez le code que nous venons de vous envoyer.",
   passwordSet: "Mot de passe défini.",
   passwordUpdated: "Mot de passe mis à jour.",
 

@@ -1,5 +1,6 @@
 package com.loonext.android.core.ownership
 
+import com.loonext.android.core.i18n.AppStrings
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -303,8 +304,8 @@ class HandoverConfirmationTest {
     fun `a refused code says what to do next`() {
         // Used, ten minutes old or mistyped: the answer is the same, so the question itself
         // stays one line. The email says how long its code lasts.
-        assertTrue(HandoverConfirmation.REJECTED.contains("Ask for a new one"))
-        assertTrue(HandoverConfirmation.where(HandoverConfirmation.Kind.EMAIL).contains("emailed"))
+        assertTrue(HandoverConfirmation.REJECTED.contains("with a new one"))
+        assertTrue(HandoverConfirmation.where(HandoverConfirmation.Kind.EMAIL).contains("we sent"))
     }
 
     @Test
@@ -339,7 +340,8 @@ class HandoverConfirmationTest {
         // catalogue now, so this follows it there.
         val shared = handoverCopy()
         for (label in listOf(
-            HandoverConfirmation.TITLE,
+            AppStrings.translate(null, HandoverConfirmation.titleKey(HandoverConfirmation.Kind.EMAIL)),
+            AppStrings.translate(null, HandoverConfirmation.titleKey(HandoverConfirmation.Kind.REPROVE)),
             HandoverConfirmation.FIELD,
             HandoverConfirmation.SUBMIT,
             HandoverConfirmation.RESEND,

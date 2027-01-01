@@ -61,6 +61,8 @@ export function HandoverConfirmDialog({
   rejected,
   resent = false,
   deletes = false,
+  email = null,
+  onNoAuthenticator,
   onConfirm,
   onResend,
   onCancel,
@@ -74,6 +76,10 @@ export function HandoverConfirmDialog({
   resent?: boolean;
   /** What the right code does is delete, so the button says that. */
   deletes?: boolean;
+  /** Where the code was emailed, when that is known here. */
+  email?: string | null;
+  /** The way on for somebody without their authenticator. */
+  onNoAuthenticator?: () => void;
   onConfirm: (code: string) => void;
   onResend: () => void;
   onCancel: () => void;
@@ -114,9 +120,11 @@ export function HandoverConfirmDialog({
     <Dialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-sm" asksForProof>
         <DialogHeader>
-          <DialogTitle>{say(HANDOVER_CONFIRM_TITLE)}</DialogTitle>
+          <DialogTitle>{kind && say(HANDOVER_CONFIRM_TITLE[kind])}</DialogTitle>
           <DialogDescription>
-            {kind ? say(HANDOVER_CONFIRM_WHERE[kind]) : ""}
+            {kind === "email" && email
+              ? t("domain.handoverWhereEmailTo", { email })
+              : kind && say(HANDOVER_CONFIRM_WHERE[kind])}
           </DialogDescription>
         </DialogHeader>
 
@@ -144,10 +152,16 @@ export function HandoverConfirmDialog({
               {say(HANDOVER_CONFIRM_REJECTED)}
             </p>
           )}
-          {kind === "email" && (
-            <Button variant="outline" size="sm" onClick={onResend} disabled={pending || resent}>
+          {kind === "email" ? (
+            <InsteadLink onClick={onResend} disabled={pending || resent}>
               {say(resent ? HANDOVER_CONFIRM_RESENT : HANDOVER_CONFIRM_RESEND)}
-            </Button>
+            </InsteadLink>
+          ) : (
+            onNoAuthenticator && (
+              <InsteadLink onClick={onNoAuthenticator} disabled={pending}>
+                {t("onboarding.mfaNoAuthenticator")}
+              </InsteadLink>
+            )
           )}
         </div>
 
@@ -164,5 +178,21 @@ export function HandoverConfirmDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Under the field: for somebody who can't type the code yet. */
+export function InsteadLink({
+  children, onClick, disabled,
+}: { children: React.ReactNode; onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      className="block py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:no-underline"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {children}
+    </button>
   );
 }

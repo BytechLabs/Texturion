@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -114,6 +115,8 @@ fun LinkButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        // The usual pill would cut the corners off words that run over two lines.
+        shape = RectangleShape,
         contentPadding = PaddingValues(vertical = 8.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.secondary,

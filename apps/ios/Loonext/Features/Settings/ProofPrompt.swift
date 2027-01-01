@@ -83,6 +83,7 @@ private struct ProofPrompt: View {
     @State private var isBusy = false
     @State private var isRejected = false
     @State private var isResent = false
+    @State private var isRecovering = false
 
     private var repo: SettingsRepository {
         SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
@@ -97,16 +98,7 @@ private struct ProofPrompt: View {
                 ProofPromptWindow.shared.close()
                 ProofDesk.shared.answer(isGiven)
             }) {
-                HandoverProofSheet(
-                    kind: demand.kind,
-                    pending: isBusy,
-                    rejected: isRejected,
-                    resent: isResent,
-                    deletes: demand.action == "delete_records",
-                    onConfirm: { code in Task { await confirm(code) } },
-                    onResend: { Task { await resend() } },
-                    onDismiss: { isShown = false }
-                )
+                question
                 .environment(\.appLocale, appLocale)
                 .environment(\.locale, UiLocale.platformLocale(appLocale))
                 .appFont()
@@ -121,6 +113,38 @@ private struct ProofPrompt: View {
                 try? await Task.sleep(for: .seconds(HandoverConfirmation.resentSeconds))
                 if !Task.isCancelled { isResent = false }
             }
+    }
+
+    @ViewBuilder private var question: some View {
+        if isRecovering {
+            RecoveryCodeSheet(
+                repo: repo,
+                // Two-factor is off now, so the request that goes out again asks for the emailed code.
+                onRecovered: {
+                    ProofDesk.shared.recoveries += 1
+                    isGiven = true
+                    isShown = false
+                },
+                onBack: { isRecovering = false },
+                onDismiss: { isShown = false }
+            )
+        } else {
+            HandoverProofSheet(
+                kind: demand.kind,
+                pending: isBusy,
+                rejected: isRejected,
+                resent: isResent,
+                deletes: demand.action == "delete_records",
+                email: graph.sessionStore.current()?.email,
+                onNoAuthenticator: {
+                    isRejected = false
+                    isRecovering = true
+                },
+                onConfirm: { code in Task { await confirm(code) } },
+                onResend: { Task { await resend() } },
+                onDismiss: { isShown = false }
+            )
+        }
     }
 
     /// False when it failed. The sheet stays, with "Send a new code" on it.
@@ -155,6 +179,72 @@ private struct ProofPrompt: View {
         } catch {
             isRejected = true
             isResent = false
+        }
+    }
+}
+
+/// For somebody asked for an authenticator they no longer have. Turns two-factor off.
+struct RecoveryCodeSheet: View {
+    let repo: SettingsRepository
+    let onRecovered: @MainActor () -> Void
+    let onBack: @MainActor () -> Void
+    let onDismiss: @MainActor () -> Void
+
+    @State private var code = ""
+    @State private var isBusy = false
+    @State private var error: String?
+    @FocusState private var isTyping: Bool
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        ConfirmSheet(
+            title: t("shell.mfaRecoveryTitle"),
+            message: t("shell.mfaRecoveryBody"),
+            confirmLabel: t("shell.mfaUseThisCode"),
+            pending: isBusy,
+            confirmEnabled: !code.isBlank,
+            onConfirm: { recover() },
+            onDismiss: onDismiss
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                TextField(t("shell.mfaRecoveryCodeLabel"), text: $code)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.golos(15))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { recover() }
+                    .disabled(isBusy)
+                    .accessibilityLabel(t("shell.mfaRecoveryCodeLabel"))
+                    .focused($isTyping)
+                InlineError(error)
+                LinkButton(t("shell.mfaHaveItAfterAll"), action: onBack)
+                    .disabled(isBusy)
+            }
+            .padding(.top, 10)
+        }
+        .onAppear { isTyping = true }
+        .onChange(of: code) { error = nil }
+    }
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    private func recover() {
+        guard !isBusy, !code.isBlank else { return }
+        isBusy = true
+        error = nil
+        Task {
+            do {
+                _ = try await repo.recoverWithCode(code.trimmingCharacters(in: .whitespaces))
+                onRecovered()
+            } catch {
+                let refusal = (error as? ApiError)?.code
+                let isOurs = refusal == ApiErrorCode.network || refusal == ApiErrorCode.rateLimited
+                self.error = isOurs ? error.userMessage(appLocale) : t("shell.mfaCodeInvalid")
+            }
+            isBusy = false
         }
     }
 }

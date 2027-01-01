@@ -122,7 +122,7 @@ fun MfaGate(
         error = null
         scope.launch {
             try {
-                repo.proveBeforeTwoFactorChange(graph.prefs.currentCompanyId())
+                repo.proveBeforeChange(graph.prefs.currentCompanyId())
                 val token = graph.api.freshSession()?.accessToken ?: error("signed out")
                 val enrolled = graph.supabaseAuth.enrollTotp(token, "Loonext")
                 val totp = enrolled["totp"]?.jsonObject

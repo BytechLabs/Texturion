@@ -328,10 +328,11 @@ private struct AccountEmailSheet: View {
         error = nil
         Task {
             do {
-                let token = try await scope.repo.freshAccessToken()
-                try await SettingsAuthClient().updateEmail(
-                    accessToken: token, newEmail: address, locale: appLocale
-                )
+                try await scope.repo.changeSignIn(scope.companyId) { token in
+                    try await SettingsAuthClient().updateEmail(
+                        accessToken: token, newEmail: address, locale: appLocale
+                    )
+                }
                 onSent()
             } catch {
                 self.error = error.userMessage(appLocale)
@@ -385,8 +386,6 @@ struct AccountPasswordSheet: View {
     let onDismiss: @MainActor () -> Void
 
     @State private var password = ""
-    @State private var code = ""
-    @State private var codeNeeded = false
     @State private var saving = false
     @State private var error: String?
     @FocusState private var focus: AuthFieldKind?
@@ -396,7 +395,7 @@ struct AccountPasswordSheet: View {
     private var hasPassword: Bool { scope.me.has_password }
 
     private var canSubmit: Bool {
-        password.count >= minPasswordLength && !(codeNeeded && code.isBlank)
+        password.count >= minPasswordLength
     }
 
     private var actionName: String {
@@ -423,38 +422,13 @@ struct AccountPasswordSheet: View {
     }
 
     private var fields: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            AuthField(
-                t("settingsMore.newPassword"),
-                text: $password,
-                kind: .newPassword,
-                focus: $focus,
-                onGo: { submit() }
-            )
-            if codeNeeded {
-                ReadOnlyLine(t("settings.passwordReauthSent"))
-                    .onAppear {
-                        focus = .code
-                        AccessibilityNotification.Announcement(t("settings.passwordReauthSent")).post()
-                    }
-                AuthField(
-                    t("settingsMore.codeFromEmail"),
-                    text: $code,
-                    kind: .code,
-                    focus: $focus,
-                    onGo: { submit() }
-                )
-                Button(t("shell.authCodeResend")) {
-                    saving = true
-                    Task {
-                        await emailCode()
-                        saving = false
-                    }
-                }
-                .buttonStyle(.secondary)
-                .controlSize(.small)
-            }
-        }
+        AuthField(
+            t("settingsMore.newPassword"),
+            text: $password,
+            kind: .newPassword,
+            focus: $focus,
+            onGo: { submit() }
+        )
     }
 
     private func t(_ key: String) -> String {
@@ -465,44 +439,18 @@ struct AccountPasswordSheet: View {
         guard canSubmit, !saving else { return }
         saving = true
         error = nil
-        let auth = SettingsAuthClient()
-        let typedCode = code.trimmingCharacters(in: .whitespaces)
         Task {
             do {
-                let token = try await scope.repo.freshAccessToken()
-                try await auth.updatePassword(
-                    accessToken: token,
-                    password: password,
-                    nonce: typedCode.isEmpty ? nil : typedCode
-                )
+                try await scope.repo.changeSignIn(scope.companyId) { token in
+                    try await SettingsAuthClient().updatePassword(accessToken: token, password: password)
+                }
                 onDismiss()
                 scope.showMessage(t(hasPassword ? "settingsMore.passwordUpdated" : "settings.passwordSet"))
                 await scope.reloadMe()
-            } catch let cause as ApiError where cause.code == reauthenticationNeededCode && !codeNeeded {
-                // The sign-in is too old to change a password, so a code goes out by email
-                // and the same change is sent again with it.
-                await emailCode()
             } catch {
-                if (error as? ApiError)?.code == "same_password" {
-                    // The server spent the code on this attempt, so the next one asks for another.
-                    code = ""
-                    codeNeeded = false
-                }
                 self.error = error.userMessage(appLocale)
             }
             saving = false
-        }
-    }
-
-    private func emailCode() async {
-        do {
-            let token = try await scope.repo.freshAccessToken()
-            try await SettingsAuthClient().requestReauthenticationNonce(accessToken: token)
-            code = ""
-            codeNeeded = true
-            error = nil
-        } catch {
-            self.error = error.userMessage(appLocale)
         }
     }
 }

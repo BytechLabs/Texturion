@@ -223,8 +223,8 @@ final class HandoverConfirmationTests: XCTestCase {
     func testARefusedCodeSaysWhatToDoNext() {
         // Used, ten minutes old or mistyped: the answer is the same, so the question itself
         // stays one line. The email says how long its code lasts.
-        XCTAssertTrue(HandoverConfirmation.rejected.contains("Ask for a new one"))
-        XCTAssertTrue(HandoverConfirmation.whereToLook(.email).contains("emailed"))
+        XCTAssertTrue(HandoverConfirmation.rejected.contains("with a new one"))
+        XCTAssertTrue(HandoverConfirmation.whereToLook(.email).contains("we sent"))
     }
 
     func testNoClientPromisesToResendAnAuthenticatorCode() {
@@ -257,7 +257,8 @@ final class HandoverConfirmationTests: XCTestCase {
         // `sharedSource()` read wire values and stay put.
         let shared = try handoverCopy()
         for label in [
-            HandoverConfirmation.title,
+            AppStrings.translate(nil, HandoverConfirmation.titleKey(.email)),
+            AppStrings.translate(nil, HandoverConfirmation.titleKey(.reprove)),
             HandoverConfirmation.field,
             HandoverConfirmation.submit,
             HandoverConfirmation.resend,

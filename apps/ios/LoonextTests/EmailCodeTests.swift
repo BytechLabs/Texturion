@@ -141,6 +141,14 @@ final class EmailCodeTests: XCTestCase {
         await refuse("PUT /auth/v1/user", 401, "insufficient_aal")
         let stopped = await saveNewPassword("a-long-password")
         XCTAssertEqual(stopped, .needsFactor)
+        await refuse("PUT /auth/v1/user", 403, "mfa_reprove_required")
+        let tooLongAgo = await saveNewPassword("a-long-password")
+        XCTAssertEqual(tooLongAgo, .needsFactor)
+        await refuse("PUT /auth/v1/user", 400, "reauthentication_needed")
+        let tooLate = await saveNewPassword("a-long-password")
+        XCTAssertEqual(
+            tooLate, .refused("That took over an hour. You can still change your password in Settings.")
+        )
 
         await refuse("PUT /auth/v1/user", 422, "weak_password")
         let refused = await saveNewPassword("password")
@@ -156,27 +164,16 @@ final class EmailCodeTests: XCTestCase {
         )
         for (code, sentence) in [
             ("weak_password", "Choose another password: this one has leaked online."),
-            ("reauthentication_not_valid", "That code isn't right or has expired. Check it, or send a new one."),
+            ("same_password", "That's already your password. Pick a new one."),
         ] {
             await refuse("PUT /auth/v1/user", 422, code)
             do {
-                try await client.updatePassword(accessToken: "a", password: "password123", nonce: "12345678")
+                try await client.updatePassword(accessToken: "a", password: "password123")
                 XCTFail("\(code) was not refused")
             } catch {
                 XCTAssertEqual(error.userMessage("en"), sentence)
             }
         }
-    }
-
-    func testChangingThePasswordAsksForACodeByEmail() async throws {
-        let client = SettingsAuthClient(
-            supabaseURL: URL(string: "https://auth.invalid")!, publishableKey: "test-key", transport: server
-        )
-        await server.answer("GET /auth/v1/reauthenticate", with: "{}")
-        try await client.requestReauthenticationNonce(accessToken: "a")
-        let sent = await server.sent
-        XCTAssertEqual(sent.map(\.route), ["GET /auth/v1/reauthenticate"])
-        XCTAssertNil(sent.last?.body)
     }
 
     private func saveNewPassword(_ password: String) async -> PasswordSaveResult {

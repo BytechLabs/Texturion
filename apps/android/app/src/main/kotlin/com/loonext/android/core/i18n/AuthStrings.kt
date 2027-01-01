@@ -83,6 +83,8 @@ object AuthStrings : AppStrings.Section {
         "auth.signUpFailed" to "Sign-up failed.",
         "auth.codeNotSent" to "Couldn't send the code. Try again shortly.",
         "auth.newPasswordFailed" to "Couldn't save your password. Try again shortly.",
+        "auth.newPasswordTooLate" to
+            "That took over an hour. You can still change your password in Settings.",
         "auth.errInvalidCredentials" to "That email or password isn't right. Try again.",
         "auth.errEmailTaken" to "You already have an account with this email. Sign in instead.",
         "auth.errWeakPassword" to "Choose another password: this one has leaked online.",
@@ -118,8 +120,7 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaEnrolBody" to
             "Open your authenticator app, add the key below, then type the six digits it shows.",
         "auth.mfaRecoveryBody" to
-            "One of the ten codes you saved when you set two-factor up. Using one " +
-            "turns two-factor OFF so you can get in and set it up again.",
+            "This turns two-factor off. Use one of the ten codes you saved when you set it up.",
         "auth.mfaChallengeBody" to
             "Open your authenticator app and type the six digits it shows.",
         "auth.mfaOpenAuthenticator" to "Open my authenticator",
@@ -129,7 +130,7 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaCodeLabel" to "Six-digit code",
         "auth.mfaUseThisCode" to "Use this code",
         "auth.mfaContinue" to "Continue",
-        "auth.mfaHaveAuthenticator" to "I have my authenticator after all",
+        "auth.mfaHaveAuthenticator" to "I have my authenticator",
         "auth.mfaNoAuthenticatorSwitch" to "I don't have my authenticator",
         "auth.mfaSetupFailed" to "Couldn't start setup.",
         // One sentence for every verify failure, on purpose: telling a wrong
@@ -194,6 +195,8 @@ object AuthStrings : AppStrings.Section {
         "auth.codeNotSent" to "Impossible d'envoyer le code. Réessayez dans un instant.",
         "auth.newPasswordFailed" to
             "Impossible d'enregistrer votre mot de passe. Réessayez dans un instant.",
+        "auth.newPasswordTooLate" to
+            "Cela a pris plus d'une heure. Vous pouvez encore changer votre mot de passe dans les réglages.",
         "auth.errInvalidCredentials" to "Ce courriel ou ce mot de passe n'est pas le bon. Réessayez.",
         "auth.errEmailTaken" to "Vous avez déjà un compte avec ce courriel. Connectez-vous plutôt.",
         "auth.errWeakPassword" to "Choisissez un autre mot de passe : celui-ci a fuité en ligne.",
@@ -235,9 +238,7 @@ object AuthStrings : AppStrings.Section {
             "Ouvrez votre application d'authentification, ajoutez la clé " +
             "ci-dessous, puis tapez les six chiffres affichés.",
         "auth.mfaRecoveryBody" to
-            "Un des dix codes que vous avez enregistrés à l'activation de la double " +
-            "authentification. En utiliser un DÉSACTIVE la double authentification, " +
-            "pour que vous puissiez entrer et la réactiver.",
+            "Ceci désactive la double authentification. Utilisez un des dix codes enregistrés à son activation.",
         "auth.mfaChallengeBody" to
             "Ouvrez votre application d'authentification et tapez les six chiffres affichés.",
         "auth.mfaOpenAuthenticator" to "Ouvrir mon application d'authentification",
@@ -247,7 +248,7 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaCodeLabel" to "Code à six chiffres",
         "auth.mfaUseThisCode" to "Utiliser ce code",
         "auth.mfaContinue" to "Continuer",
-        "auth.mfaHaveAuthenticator" to "J'ai finalement mon application d'authentification",
+        "auth.mfaHaveAuthenticator" to "J'ai mon application d'authentification",
         "auth.mfaNoAuthenticatorSwitch" to "Je n'ai pas mon application d'authentification",
         "auth.mfaSetupFailed" to
             "Impossible de démarrer la configuration.",

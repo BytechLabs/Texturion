@@ -72,3 +72,9 @@ export function authErrorMessage(
   if (error instanceof Error && error.message) return error.message;
   return t("onboarding.authFailed");
 }
+
+const WANTS_PROOF = new Set(["reauthentication_needed", "confirmation_code_required", "mfa_reprove_required"]);
+
+/** True when the server wants to know who is asking before it changes how somebody signs in. */
+export const wantsProof = (error: { code?: string } | null): boolean =>
+  WANTS_PROOF.has(error?.code ?? "");

@@ -12383,3 +12383,15 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **A number its owner releases goes back to the phone company at once.** Holding it for somebody who may never want it back costs rent every month, and the owner of Loonext decided against that.
 - **What protects it is the question before it goes:** the number typed out, a warning that the same one can't be had again, and a code of its own.
 - The 30 days after a canceled subscription stay as they are.
+
+## D328 - "Confirm it's you" before a new password or email address (extends D326)
+
+- **A new password takes the same proof as a second step.** It opens everything the account can do, on every device, so a phone left unlocked isn't enough to choose one.
+- **Whoever has an authenticator gives its code for a new password and for a new address.** An emailed code doesn't stand in for it.
+- **Whoever has none gives a code from the email for a new password.** The code or link they signed in with counts for an hour, so somebody who forgot their password isn't asked for a second one while choosing the new one. Where an authenticator from this week needs the email beside it, that link is the email. A new address asks nothing more: it already has to be confirmed from both inboxes.
+- **The change is tried first.** The app asks only when the server does, in the one prompt every other step uses, and the same change goes out again. The password form has no code field of its own any more.
+- **A new password ends what other devices proved before it.**
+- **The prompt's heading says where the code is**, "Check your email" or "Open your authenticator app". One can follow the other, and under one shared heading the second looked like the first had failed.
+- **The prompt has a way on for somebody without their authenticator**, on all three apps: a recovery code, which turns two-factor off and says so first. The code from the email follows.
+- **It names the address the code went to.** "The address on your account" sent people to the wrong inbox.
+- An app from before this can still ask for the code its own form wants.
