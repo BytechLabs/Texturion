@@ -97,7 +97,7 @@ export function DeliveryState({
         )}
         {retryable && (
           <Button type="button" variant="outline" size="sm" className="ml-1.5 text-app-ink" onClick={() => retry.mutate({ conversationId, messageId: message.id })} disabled={retry.isPending}>
-            {retry.isPending ? t("thread.retrying") : t(hasLink ? "thread.sendAgain" : "thread.retry")}
+            {retry.isPending ? t("thread.deliverySending") : t("thread.sendAgain")}
           </Button>
         )}
       </span>

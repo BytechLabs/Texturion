@@ -15,9 +15,15 @@ import com.loonext.android.core.model.ForYouTriageTask
 import com.loonext.android.core.model.SpamReviewItem
 import com.loonext.android.core.model.spamReviewReason
 import com.loonext.android.features.calls.callOutcomeLabel
+import com.loonext.android.features.calls.FoldedCall
+import com.loonext.android.features.calls.callsToReturn
+import com.loonext.android.features.calls.foldCalls
 import com.loonext.android.features.calls.isActionableMiss
+import com.loonext.android.features.calls.isNewVoicemail
 import com.loonext.android.features.calls.missedInk
+import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.LineAction
+import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.plainText
@@ -68,31 +74,44 @@ private const val RECENT_CALLS_SHOWN = 5
 internal const val RECENT_CALLS_LOADED = 15
 
 /** What the calls panel shows: a call the list of needs already names isn't said again here. */
-internal fun ForYouContent.callsToShow(): List<Call> {
+internal fun ForYouContent.callsToShow(): List<FoldedCall> {
     val named = (
         forYou.waiting_on_you.map { it.conversation_id to it.missed_call } +
             forYou.triage?.conversations.orEmpty().map { it.conversation_id to it.missed_call }
         ).toMap()
-    return recentCalls
+    val rest = recentCalls
         .filterNot { call -> named[call.conversation_id]?.let { isActionableMiss(call) || it.at == call.started_at } == true }
-        .take(RECENT_CALLS_SHOWN)
+    return foldCalls(rest).take(RECENT_CALLS_SHOWN)
 }
 
 /** The last few calls, and the way in to the rest. */
 @Composable
-internal fun RecentCallsPanel(calls: List<Call>, onOpenConversation: (String) -> Unit, onOpenCalls: (() -> Unit)?) {
+internal fun RecentCallsPanel(calls: List<FoldedCall>, blockedPhones: Set<String>, onOpenConversation: (String) -> Unit, onOpenCalls: (() -> Unit)?) {
     val locale = LocalAppLocale.current
+    val toReturn = callsToReturn(calls.map { it.call })
     PanelSection(t("inbox.forYouRecentCalls")) {
-        calls.forEachIndexed { index, call ->
+        calls.forEachIndexed { index, (call, times) ->
             if (index > 0) RowDivider()
-            val outcome = callOutcomeLabel(call, locale)
-            val waits = isActionableMiss(call)
+            val blocked = call.caller_e164 in blockedPhones
+            val waits = isActionableMiss(call) && call.id in toReturn && !blocked
+            val fresh = isNewVoicemail(call) && !blocked
+            val outcome = if (fresh) t("shell.callHistoryNewVoicemail") else callOutcomeLabel(call, locale, withReason = !blocked, times = times)
             PersonRow(
                 name = call.contact_name?.ifBlank { null } ?: call.caller_name?.ifBlank { null },
                 phone = call.caller_e164,
                 detail = plainText(outcome),
-                detailColor = if (waits) missedInk() else MaterialTheme.colorScheme.onSurfaceVariant,
+                detailColor = when {
+                    waits -> missedInk()
+                    fresh -> MaterialTheme.colorScheme.onSurface
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 at = call.started_at,
+                isNew = fresh,
+                chip = when {
+                    blocked -> ({ BlockedBadge() })
+                    call.opted_out -> ({ OptedOutBadge() })
+                    else -> null
+                },
                 // The face, unless nobody got to talk: then it has to show at a glance.
                 sign = when {
                     waits -> ({ RowSign(Icons.Outlined.PhoneMissed, missedInk()) })

@@ -157,12 +157,15 @@ enum ShellStrings {
             "shell.mfaChecking": "Checking…",
             "shell.mfaUseThisCode": "Use this code",
             "shell.mfaContinue": "Continue",
+            "shell.mfaPasskeyTitle": "Confirm it's you",
+            "shell.mfaPasskeyBody": "Your device will ask for your face, fingerprint or screen lock.",
+            "shell.mfaUsePasskey": "Use my passkey",
+            "shell.mfaPasskeyFailed": "We couldn't confirm it's you. Try again.",
+            "shell.mfaUseCode": "Use a code instead",
             "shell.mfaHaveItAfterAll": "I have my authenticator",
             "shell.mfaNoAuthenticator": "I don't have my authenticator",
             "shell.mfaSetupFailed": "Couldn't start setup.",
             "shell.mfaCodeInvalid": "That code is not valid.",
-            "shell.mfaNoFactorFound":
-                "We couldn't find an authenticator on this account. Sign out and back in.",
             "shell.mfaCodeMismatch":
                 "That code didn't match. Check your app and try the next one.",
 
@@ -487,7 +490,7 @@ enum ShellStrings {
             "shell.callEndedRejectedOverLimit": "Calling limit reached",
             "shell.callEndedLinePaused": "Number paused",
             "shell.callEndedStuckCallCleanedUp": "The call stopped responding and was ended",
-            "shell.callEndedIntentExpired": "The transfer timed out",
+            "shell.callEndedIntentExpired": "The transfer took too long",
             "shell.callEndedVoicemailFailed": "The voicemail could not record",
             "shell.callEndedCarrierRefused": "The carrier refused the call",
             "shell.callEndedPlacerHungUp": "Hung up on our side",
@@ -630,13 +633,16 @@ enum ShellStrings {
             "shell.mfaChecking": "Vérification…",
             "shell.mfaUseThisCode": "Utiliser ce code",
             "shell.mfaContinue": "Continuer",
+            "shell.mfaPasskeyTitle": "Confirmez votre identité",
+            "shell.mfaPasskeyBody":
+                "Votre appareil vous demandera votre visage, votre empreinte ou le verrouillage de l'écran.",
+            "shell.mfaUsePasskey": "Utiliser ma clé d'accès",
+            "shell.mfaPasskeyFailed": "Nous n'avons pas pu confirmer votre identité. Réessayez.",
+            "shell.mfaUseCode": "Utiliser un code",
             "shell.mfaHaveItAfterAll": "J'ai mon application d'authentification",
             "shell.mfaNoAuthenticator": "Je n'ai pas mon application d'authentification",
             "shell.mfaSetupFailed": "Impossible de démarrer la configuration.",
             "shell.mfaCodeInvalid": "Ce code n'est pas valide.",
-            "shell.mfaNoFactorFound":
-                "Nous n'avons trouvé aucune application d'authentification sur ce "
-                + "compte. Déconnectez-vous et reconnectez-vous.",
             "shell.mfaCodeMismatch":
                 "Ce code ne correspond pas. Vérifiez votre application et essayez le suivant.",
 
@@ -919,7 +925,7 @@ enum ShellStrings {
             "shell.callEndedRejectedOverLimit": "Limite d'appels atteinte",
             "shell.callEndedLinePaused": "Numéro en pause",
             "shell.callEndedStuckCallCleanedUp": "L'appel ne répondait plus et a été terminé",
-            "shell.callEndedIntentExpired": "Le transfert a expiré",
+            "shell.callEndedIntentExpired": "Le transfert a pris trop de temps",
             "shell.callEndedVoicemailFailed": "Le message vocal n'a pas pu être enregistré",
             "shell.callEndedCarrierRefused": "L'opérateur a refusé l'appel",
             "shell.callEndedPlacerHungUp": "Raccroché de notre côté",

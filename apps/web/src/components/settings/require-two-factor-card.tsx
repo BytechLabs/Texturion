@@ -142,14 +142,7 @@ export function RequireTwoFactorCard({
 
       {/* #537 audit: the proof the server asks for before this comes off. Never
           reached on the way on — that call is not gated. */}
-      <HandoverConfirmDialog
-        kind={gate.kind}
-        pending={setMfa.isPending || gate.requesting}
-        rejected={gate.rejected}
-        onConfirm={gate.handleConfirm}
-        onResend={gate.handleResend}
-        onCancel={gate.handleDismiss}
-      />
+      <HandoverConfirmDialog gate={gate} pending={setMfa.isPending} />
     </>
   );
 }

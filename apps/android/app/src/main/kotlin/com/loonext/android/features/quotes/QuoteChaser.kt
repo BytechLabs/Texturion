@@ -44,19 +44,17 @@ class QuoteChaser(
         change(quote) { send(messageId) }
     }
 
-    /** Asks nothing first, so a slip is only undone. */
-    fun saidYes(quote: Quote, name: String?) = change(
+    /** Asks nothing first, so a slip is only undone. [option] says which of several prices. */
+    fun saidYes(quote: Quote, name: String?, option: Int? = null) = change(
         quote,
         done = { saves.sayUndoable(saidYes(name), { takeBack(quote) }, onUndoable) },
-    ) { decide(quote, "accept") }
+    ) { repo.decide(companyId, quote.id, "accept", option = option) }
 
     private fun saidYes(name: String?): String =
         if (name == null) AppStrings.translate(locale, "quotes.markAccepted")
         else AppStrings.translate(locale, "quotes.nameSaidYes", mapOf("name" to name))
 
-    private fun takeBack(quote: Quote) = change(quote) { decide(quote, "undo-acceptance") }
-
-    private suspend fun decide(quote: Quote, action: String) = repo.decide(companyId, quote.id, action, reason = null)
+    private fun takeBack(quote: Quote) = change(quote) { repo.decide(companyId, quote.id, "undo-acceptance") }
 
     private fun change(quote: Quote, done: () -> Unit = {}, send: suspend () -> Unit) {
         busyId = quote.id

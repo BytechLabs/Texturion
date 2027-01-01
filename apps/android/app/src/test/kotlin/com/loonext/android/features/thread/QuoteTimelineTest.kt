@@ -4,6 +4,7 @@ import com.loonext.android.core.model.ConversationEvent
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -38,6 +39,12 @@ class QuoteTimelineTest {
         assertEquals("Dana noted that they said yes: $agreed", line("quote_accepted", "u1"))
         assertEquals("They said no to the quote: $agreed", line("quote_declined"))
         assertEquals("Dana noted that they said no: $agreed", line("quote_declined", "u1"))
+    }
+
+    @Test
+    fun `says how far several prices went`() {
+        val several = JsonObject(heater + ("highest_cents" to JsonPrimitive(395_000)))
+        assertEquals("They said no to the quote: \$480 to \$3,950, Replace the water heater", line("quote_declined", payload = several))
     }
 
     @Test

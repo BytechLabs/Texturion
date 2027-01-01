@@ -148,23 +148,23 @@ async function labelledByNumber(
 
   const { data, error } = await db
     .from("phone_numbers")
-    .select("id,number_e164")
+    .select("id,number_e164,label")
     .eq("company_id", companyId);
   if (error) throw new Error(`by_number labels failed: ${error.message}`);
 
   const labels = new Map(
     (data ?? [])
-      .filter((row): row is { id: string; number_e164: string } =>
+      .filter((row): row is { id: string; number_e164: string; label: string | null } =>
         typeof row.number_e164 === "string" && row.number_e164.length > 0,
       )
-      .map((row) => [row.id, row.number_e164]),
+      .map((row) => [row.id, { number_e164: row.number_e164, label: row.label?.trim() || null }]),
   );
 
   const hidden = new Set(hiddenNumberIds);
   const labelled = rows.flatMap((row) => {
     if (hidden.has(row.phone_number_id)) return [];
     const number = labels.get(row.phone_number_id);
-    return number ? [{ ...row, number_e164: number }] : [];
+    return number ? [{ ...row, ...number }] : [];
   });
   // Re-checked AFTER dropping the unlabelled: if only one survives, we are back
   // to a row that repeats the headline.
@@ -183,6 +183,8 @@ interface LabelledNumberRow {
   phone_number_id: string;
   /** The number a person would recognise, e.g. "+14165551234". */
   number_e164: string;
+  /** What the crew calls it, when somebody named it. */
+  label: string | null;
   leads: number;
   answered: number;
   median_seconds: number | null;

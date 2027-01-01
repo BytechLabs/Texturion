@@ -226,6 +226,7 @@ class CallsLogicTest {
         assertFalse(isActionableMiss(call(outcome = "answered")))
         assertFalse(isActionableMiss(call(outcome = "missed").copy(returned = true)))
         assertFalse(isActionableMiss(call(outcome = "missed").copy(opted_out = true)))
+        assertFalse(isActionableMiss(call(outcome = "missed").copy(routing = "blocked")))
     }
 
     @Test

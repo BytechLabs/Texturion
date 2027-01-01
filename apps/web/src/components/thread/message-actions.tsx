@@ -195,7 +195,7 @@ export function buildMessageActions(input: MessageActionsInput): RecordAction[] 
   return [
     {
       id: "retry",
-      label: t("thread.retrySend"),
+      label: t("thread.sendAgain"),
       icon: RotateCw,
       group: "primary",
       allowed: input.retryable && input.canWrite,

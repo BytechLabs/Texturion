@@ -62,6 +62,19 @@
       }
     },
     {
+      "id": "codeBeforePassword",
+      "date": "2027-01-01",
+      "href": "/settings/account",
+      "en": {
+        "title": "A code before a new password",
+        "body": "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open."
+      },
+      "fr": {
+        "title": "Un code avant un nouveau mot de passe",
+        "body": "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert."
+      }
+    },
+    {
       "id": "askedBeforeTexting",
       "date": "2026-12-28",
       "href": "/tasks",
@@ -148,8 +161,8 @@
         "body": "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more."
       },
       "fr": {
-        "title": "Relancez un devis depuis Pour vous",
-        "body": "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie."
+        "title": "Relancez une soumission depuis Pour vous",
+        "body": "Touchez une soumission sans réponse pour noter un oui. Une soumission, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie."
       }
     },
     {
@@ -197,11 +210,11 @@
       "href": "/inbox",
       "en": {
         "title": "Quotes follow up for you",
-        "body": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”."
+        "body": "Offer up to three prices, and the customer picks one. Tick “Remind them after 3 and 7 days”: the reminders stop when they answer. If they say yes in a call, press the quote and choose “They said yes”."
       },
       "fr": {
-        "title": "Les devis font leur propre suivi",
-        "body": "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui »."
+        "title": "Les soumissions font leur propre suivi",
+        "body": "Proposez jusqu’à trois prix : le client en choisit un. Les rappels après 3 et 7 jours s’arrêtent quand il répond. S’il dit oui au téléphone, touchez la soumission et choisissez « Le client a dit oui »."
       }
     },
     {
@@ -223,11 +236,11 @@
       "href": "/trash",
       "en": {
         "title": "A code before what matters most",
-        "body": "Deleting for good, exporting, payment details, a new password, two-factor and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
+        "body": "Deleting for good, exporting, payment details, two-factor changes and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes."
       },
       "fr": {
         "title": "Un code avant ce qui compte le plus",
-        "body": "Supprimer pour de bon, exporter, ouvrir les informations de paiement, changer le mot de passe ou la double authentification ou nommer un administrateur demande un code, valable dix minutes."
+        "body": "Supprimer pour de bon, exporter, ouvrir les informations de paiement, modifier la double authentification ou nommer un administrateur demande un code, valable dix minutes."
       }
     },
     {
@@ -292,7 +305,7 @@
       },
       "fr": {
         "title": "Voyez d’abord ce qu’il faut au client",
-        "body": "Une ligne sous son nom le dit : devis sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit."
+        "body": "Une ligne sous son nom le dit : soumission sans réponse, argent dû, visite du jour. Touchez-la pour ses tâches, notes, photos et fichiers. En dessous, il ne reste que ce que vous vous êtes dit."
       }
     },
     {
@@ -331,7 +344,7 @@
       },
       "fr": {
         "title": "La fiche d’un client, d’un coup d’œil",
-        "body": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour un devis, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé."
+        "body": "Ce que vous savez est en haut, puis ses tâches, photos, appels et activités. Appuyez sur Nouveau pour une soumission, même sans lui avoir jamais écrit. Payé comptant ou par chèque? Marquez-le comme payé."
       }
     },
     {

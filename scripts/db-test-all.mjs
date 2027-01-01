@@ -296,6 +296,8 @@ const SUITES = [
   "a_batch_keeps_to_its_size",
   "nobody_is_texted_without_a_yes",
   "this_was_not_me",
+  "one_company_restore",
+  "quote_options",
 ];
 
 const args = process.argv.slice(2);
@@ -346,6 +348,14 @@ if (from) {
     process.exit(2);
   }
   selected = selected.slice(index);
+}
+
+// Amazon lets a database's owner switch triggers off for a moment, and a restore needs it (D334).
+// Supabase's local database keeps that to supabase_admin.
+const ask = (user, text) =>
+  execFileSync("docker", ["exec", CONTAINER, "psql", "-U", user, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", text], { encoding: "utf8" }).trim();
+if (ask("postgres", "select has_parameter_privilege('postgres', 'session_replication_role', 'set')") === "f") {
+  ask("supabase_admin", "grant set on parameter session_replication_role to postgres");
 }
 
 console.log(`Running ${selected.length} SQL suite(s) against ${CONTAINER}\n`);

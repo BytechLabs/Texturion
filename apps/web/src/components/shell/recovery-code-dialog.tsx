@@ -15,15 +15,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/translate";
 import { ApiError } from "@/lib/api/error";
 import { useRecoverWithCode } from "@/lib/api/mfa";
 
 /** For somebody asked for an authenticator they no longer have. Turns two-factor off. */
 export function RecoveryCodeDialog({
+  back,
   onRecovered,
   onBack,
   onCancel,
 }: {
+  /** What the link back to the question says. */
+  back: MessageKey;
   onRecovered: () => void;
   onBack: () => void;
   onCancel: () => void;
@@ -65,7 +69,7 @@ export function RecoveryCodeDialog({
               <p role="alert" className="text-sm text-destructive">{t(refusalKey(recover.error))}</p>
             )}
             <InsteadLink onClick={onBack} disabled={recover.isPending}>
-              {t("onboarding.mfaHaveAuthenticator")}
+              {t(back)}
             </InsteadLink>
           </div>
           <DialogFooter>

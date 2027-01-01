@@ -1052,7 +1052,7 @@ private struct CallRow: View {
             onAction?(CallActionId.callBack)
         } label: {
             Image(systemName: "phone")
-                .font(.scaled(IconSize.standard, weight: .medium))
+                .font(.scaled(IconSize.standard, weight: .medium, inside: 48))
                 .foregroundStyle(BrandColor.ink)
                 .frame(width: 48, height: 48)
                 .contentShape(Rectangle())
@@ -1217,7 +1217,7 @@ private struct ReasonChip: View {
                     onRemove()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.scaled(IconSize.small, weight: .semibold))
+                        .font(.scaled(IconSize.small, weight: .semibold, inside: 44))
                         .foregroundStyle(BrandColor.muted600)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -1281,7 +1281,7 @@ struct VoicemailPlayerRow: View {
                                 .tint(BrandColor.paper)
                         } else {
                             Image(systemName: playing ? "pause.fill" : "play.fill")
-                                .font(.scaled(IconSize.small, weight: .bold))
+                                .font(.scaled(IconSize.small, weight: .bold, inside: 28))
                                 .foregroundStyle(BrandColor.paper)
                         }
                     }

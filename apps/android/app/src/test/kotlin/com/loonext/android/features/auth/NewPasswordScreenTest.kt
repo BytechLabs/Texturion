@@ -80,6 +80,7 @@ class NewPasswordScreenTest {
     @Test
     fun `asks for the authenticator again when it was too long ago`() {
         refuse(403, "mfa_reprove_required")
+        server.answer("GET /v1/mfa", """{"enrolled":true,"factors":[{"id":"f1","type":"totp"}]}""")
         show()
         type("a-long-password")
         compose.onNodeWithText("Save password").performClick()
@@ -90,6 +91,7 @@ class NewPasswordScreenTest {
     @Test
     fun `asks for the authenticator when the change needs it`() {
         refuse(401, "insufficient_aal")
+        server.answer("GET /v1/mfa", """{"enrolled":true,"factors":[{"id":"f1","type":"totp"}]}""")
         show()
         type("a-long-password")
         compose.onNodeWithText("Save password").performClick()

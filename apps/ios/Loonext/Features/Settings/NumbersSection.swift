@@ -599,6 +599,7 @@ private struct ReleaseNumberSheet: View {
         // it stacks rather than fighting it for the screen.
         .sheet(item: $proof) { pendingProof in
             HandoverProofSheet(
+                graph: scope.graph,
                 kind: pendingProof.kind,
                 pending: pending,
                 rejected: codeRejected,

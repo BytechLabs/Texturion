@@ -10,6 +10,8 @@ export const whatsNewEn = {
   numberAnswersAtAGlanceBody: "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
   thisWasNotMeTitle: "“This wasn’t me” stops big changes",
   thisWasNotMeBody: "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
+  codeBeforePasswordTitle: "A code before a new password",
+  codeBeforePasswordBody: "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
   askedBeforeTextingTitle: "You decide if a customer hears about it",
   askedBeforeTextingBody: "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
   doneSaysWhenTitle: "See when work was finished",
@@ -24,8 +26,6 @@ export const whatsNewEn = {
   weekCarriesOnBody: "Work that ran for several days goes on. Open next week in the Planner and press Book all: those tasks come first, with the same days, hours and people. Untick what is finished, and book the rest in one press.",
   chaseFromForYouTitle: "Chase a quote from For you",
   chaseFromForYouBody: "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more.",
-  bookFromTheTaskTitle: "Book a visit without leaving the task",
-  bookFromTheTaskBody: "A task shows every visit still ahead. Press one to change the time or who goes. Does it take longer? Press “Add a day”: the same people and hours are filled in. Undo puts anything back.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
@@ -37,6 +37,8 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   numberAnswersAtAGlanceBody: "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
   thisWasNotMeTitle: "« Ce n’était pas moi » bloque les gros changements",
   thisWasNotMeBody: "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
+  codeBeforePasswordTitle: "Un code avant un nouveau mot de passe",
+  codeBeforePasswordBody: "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
   askedBeforeTextingTitle: "Vous décidez si le client est averti",
   askedBeforeTextingBody: "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
   doneSaysWhenTitle: "Voyez quand le travail a été terminé",
@@ -49,8 +51,6 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   doThisAgainBody: "Un entretien annuel est terminé? Ouvrez la tâche, touchez Refaire cette tâche, puis tous les 3 mois, tous les 6 mois ou chaque année. Elle revient avec le client et l’adresse, et ouvre la dernière avec ses photos.",
   weekCarriesOnTitle: "La semaine prochaine, comme celle d’avant",
   weekCarriesOnBody: "Un travail de plusieurs jours continue. Ouvrez la semaine prochaine dans le Planificateur et touchez Tout planifier : mêmes jours, mêmes heures, mêmes personnes. Décochez ce qui est terminé et planifiez le reste.",
-  chaseFromForYouTitle: "Relancez un devis depuis Pour vous",
-  chaseFromForYouBody: "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
-  bookFromTheTaskTitle: "Planifiez une visite sans quitter la tâche",
-  bookFromTheTaskBody: "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout.",
+  chaseFromForYouTitle: "Relancez une soumission depuis Pour vous",
+  chaseFromForYouBody: "Touchez une soumission sans réponse pour noter un oui. Une soumission, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
 };

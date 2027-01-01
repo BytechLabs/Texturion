@@ -298,7 +298,7 @@ struct InCallView: View {
                     .font(.golos(15, weight: .semibold))
                 Spacer()
                 Image(systemName: "phone.down")
-                    .font(.scaled(19, weight: .medium, upTo: 28))
+                    .font(.scaled(19, weight: .medium, inside: 44))
                     .frame(width: 44, height: 44)
                     .background(BrandColor.destructive.opacity(0.12), in: Circle())
             }
@@ -406,7 +406,7 @@ private struct ControlToggle: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: systemImage)
-                    .font(.scaled(20, upTo: 30))
+                    .font(.scaled(20, weight: .regular, inside: 60))
                     .foregroundStyle(on ? BrandColor.paper : BrandColor.ink)
                     .frame(width: 60, height: 60)
                     .background(

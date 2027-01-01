@@ -45,6 +45,7 @@ struct RequireTwoFactorCard: View {
         .sheet(isPresented: $isChoosingDeadline) { deadlineSheet }
         .sheet(item: $proof) { pending in
             HandoverProofSheet(
+                graph: scope.graph,
                 kind: pending.kind,
                 pending: isBusy,
                 rejected: codeRejected,

@@ -612,7 +612,7 @@ private struct NewConversationLoaded: View {
                     .foregroundStyle(canSend ? BrandColor.paper : BrandColor.muted500)
                 Spacer()
                 Image(systemName: "arrow.up")
-                    .font(.scaled(IconSize.standard, weight: .semibold))
+                    .font(.scaled(IconSize.standard, weight: .semibold, inside: 42))
                     .foregroundStyle(canSend ? BrandColor.onLime : BrandColor.muted500)
                     .frame(width: 42, height: 42)
                     .background(

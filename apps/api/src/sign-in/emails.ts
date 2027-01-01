@@ -144,14 +144,14 @@ export function secondStepRemovedEmail(locale: Locale, email: string, origin: st
     ? {
         subject: "Une deuxième étape a été retirée de votre connexion",
         title: "Une deuxième étape a été retirée",
-        body: "Une application d’authentification vient d’être retirée de votre compte Loonext. Si c’était vous, vous n’avez rien à faire. Sinon, choisissez un nouveau mot de passe maintenant. Cela déconnecte tous vos autres appareils.",
-        note: `Ce courriel a été envoyé à ${email}.`,
+        body: "Une clé d’accès ou une application d’authentification vient d’être retirée de votre compte Loonext. Si c’était vous, vous n’avez rien à faire. Sinon, choisissez un nouveau mot de passe maintenant. Cela déconnecte tous vos autres appareils.",
+        note: `Ce courriel a été envoyé à ${email}. Si vous n’arrivez pas à vous connecter, répondez-y.`,
       }
     : {
         subject: "A second step was removed from your sign-in",
         title: "A second step was removed",
-        body: "An authenticator app was just removed from your Loonext account. If this was you, there is nothing to do. If it was not, choose a new password now. That signs your other devices out.",
-        note: `This email was sent to ${email}.`,
+        body: "A passkey or an authenticator app was just removed from your Loonext account. If this was you, there is nothing to do. If it was not, choose a new password now. That signs your other devices out.",
+        note: `This email was sent to ${email}. If you can’t sign in, reply to it.`,
       };
   return build(locale, copy, resetButton(locale, origin));
 }

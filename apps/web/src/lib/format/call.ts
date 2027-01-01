@@ -99,6 +99,7 @@ export function callEndReason(
 }
 
 interface ReturnableCall {
+  routing?: CallRouting | null;
   direction?: string;
   outcome: string | null;
   returned?: boolean;
@@ -120,13 +121,14 @@ export function isSpamWithoutWords(call: ReturnableCall): boolean {
   );
 }
 
-/** D262: they rang, nobody picked up, and nobody has talked to them since. Not somebody we may not contact. */
+/** D262: they rang, nobody picked up, and nobody has talked to them since. Not somebody we blocked or may not contact. */
 export function isStillMissed(call: ReturnableCall): boolean {
   return (
     call.outcome === "missed" &&
     call.direction !== "outbound" &&
     !call.returned &&
     !call.opted_out &&
+    call.routing !== "blocked" &&
     !isSpamWithoutWords(call)
   );
 }

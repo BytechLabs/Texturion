@@ -10,6 +10,9 @@ create role authenticator nologin noinherit;
 grant anon, authenticated, service_role to authenticator;
 grant anon, authenticated, service_role to postgres with admin option;
 
+-- Amazon lets the owner of a database do this too, and a restore needs it (D334).
+grant set on parameter session_replication_role to postgres;
+
 alter database postgres owner to postgres;
 alter schema public owner to postgres;
 create schema extensions authorization postgres;

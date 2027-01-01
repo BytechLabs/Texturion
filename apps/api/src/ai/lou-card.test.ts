@@ -174,7 +174,10 @@ describe("what a card can show", () => {
       "POST /v1/messages/send template_edited",
       // Reminders a quote sends by itself are texts the server writes: see the list of those.
       "PATCH /v1/quotes/:id auto_remind",
+      // Several prices on one quote: a card shows one amount.
+      "PATCH /v1/quotes/:id options",
       "POST /v1/quotes auto_remind",
+      "POST /v1/quotes options",
       "POST /v1/scheduled-messages media",
       "POST /v1/tasks address",
       "POST /v1/tasks independent_source",

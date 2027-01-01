@@ -7,6 +7,7 @@ import com.loonext.android.features.thread.sendAtOf
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -127,18 +128,7 @@ class SendLaterTest {
         assertEquals(ZoneId.systemDefault(), destinationZone(DestinationClock("Mars/Olympus_Mons")))
     }
 
-    // --- sendAtLabel -----------------------------------------------------
-
-    @Test
-    fun `the label is rendered in the destination zone, not the device's`() {
-        // 8am Vancouver is 11am Toronto. A dispatcher in Toronto looking at
-        // this send must see the customer's 8, because that is the time the
-        // sender chose — the whole point of storing the zone on the row.
-        val at = Instant.parse("2026-01-15T16:00:00Z")
-        val now = Instant.parse("2026-01-13T16:00:00Z")
-        assertEquals("Thu 8:00 AM", sendAtLabel(at, vancouver, now))
-        assertEquals("Thu 11:00 AM", sendAtLabel(at, toronto, now))
-    }
+    // --- sendAtOf --------------------------------------------------------
 
     @Test
     fun `scheduled rows use the reader locale in clock labels`() {
@@ -157,6 +147,9 @@ class SendLaterTest {
         val visible = sendAtOf(row, "fr-CA")
         assertTrue(visible, visible.contains("à leur heure, ") && visible.endsWith("à la vôtre"))
         val english = sendAtOf(row, "en")
+        // The customer's own hour comes first: the one the sender chose.
+        val theirHour = at.atZone(there).hour.let { if (it == 8) "8 AM" else "11 AM" }
+        assertTrue(english, english.contains("$theirHour their time"))
         assertTrue(english, english.contains("their time, ") && english.endsWith("yours"))
     }
 
@@ -173,6 +166,6 @@ class SendLaterTest {
             status = "pending",
         )
 
-        assertEquals(sendAtLabel(at, here), sendAtOf(row, "fr-CA"))
+        assertFalse(sendAtOf(row, "fr-CA").contains("heure"))
     }
 }

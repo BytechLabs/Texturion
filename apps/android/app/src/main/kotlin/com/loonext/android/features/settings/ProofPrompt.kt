@@ -66,7 +66,8 @@ private fun Prompt(graph: AppGraph, demand: ProofDemand) {
     var busy by remember(demand) { mutableStateOf(false) }
     var rejected by remember(demand) { mutableStateOf(false) }
     var resent by remember(demand) { mutableStateOf(false) }
-    var recovering by remember(demand) { mutableStateOf(false) }
+    /** Set while they use a recovery code: the key of what the link back says. */
+    var backWords by remember(demand) { mutableStateOf<String?>(null) }
     val session by graph.sessionStore.session.collectAsStateWithLifecycle(null)
 
     /** False when it failed. The prompt stays, with "Send a new code" on it. */
@@ -101,28 +102,32 @@ private fun Prompt(graph: AppGraph, demand: ProofDemand) {
         sendCode()
     }
 
-    if (recovering) {
+    backWords?.let { back ->
         RecoveryCodeDialog(
             repo,
+            back,
             // Two-factor is off now, so the request that goes out again asks for the emailed code.
             onRecovered = {
                 graph.storeCache.flowOf<MfaState>(CacheKeys.mfa(demand.userId)).value = MfaState()
                 graph.api.proofs.answer(demand, given = true)
             },
-            onBack = { recovering = false },
+            onBack = { backWords = null },
             onDismiss = { graph.api.proofs.answer(demand, given = false) },
         )
         return
     }
 
     HandoverConfirmDialog(
+        graph = graph,
         kind = demand.kind,
         pending = busy,
         rejected = rejected,
         onConfirm = { code ->
             whileBusy {
                 try {
-                    if (HandoverConfirmation.goesToOurApi(demand.kind)) {
+                    if (code == null) {
+                        // Proved with a passkey already.
+                    } else if (HandoverConfirmation.goesToOurApi(demand.kind)) {
                         repo.confirmAction(demand.companyId, demand.action, code.trim())
                     } else {
                         proveFactor(graph, repo, code)
@@ -141,9 +146,9 @@ private fun Prompt(graph: AppGraph, demand: ProofDemand) {
         resent = resent,
         deletes = demand.action == DELETE_RECORDS,
         email = session?.email?.ifBlank { null },
-        onNoAuthenticator = {
+        onNoFactor = { back ->
             rejected = false
-            recovering = true
+            backWords = back
         },
     )
 }
@@ -152,6 +157,8 @@ private fun Prompt(graph: AppGraph, demand: ProofDemand) {
 @Composable
 private fun RecoveryCodeDialog(
     repo: SettingsRepository,
+    /** The key of what the link back to the question says. */
+    back: String,
     onRecovered: () -> Unit,
     onBack: () -> Unit,
     onDismiss: () -> Unit,
@@ -205,7 +212,7 @@ private fun RecoveryCodeDialog(
                 label = { Text(t("auth.mfaRecoveryLabel")) },
             )
             InlineError(error, Modifier.announcesChanges())
-            LinkButton(onClick = onBack, enabled = !busy) { Text(t("auth.mfaHaveAuthenticator")) }
+            LinkButton(onClick = onBack, enabled = !busy) { Text(t(back)) }
         },
     )
 }

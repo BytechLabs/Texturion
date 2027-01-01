@@ -5,9 +5,8 @@
  * The check runs twice, on purpose. First where the app sends the browser,
  * `/oauth/authorize`, which does not know who is there: our sign-in is kept by
  * the website, not in a cookie this server could read. Then again when the
- * signed-in person's page asks for the request to be stored, because what
- * reaches that page came through a browser's address bar and is believed no
- * more than the first time.
+ * signed-in person's page hands back the ticket that route made, because up to
+ * ten minutes have passed and an app can leave our list in that time.
  *
  * There are three answers and the difference between the last two is the
  * point. An app we do not know, or a return address that is not one of that
@@ -141,17 +140,4 @@ export function backToTheApp(
   if (state !== null) url.searchParams.set("state", state);
   url.searchParams.set("iss", appIssuer(env));
   return url.toString();
-}
-
-/** The values of a checked request, as the Allow page gets them and hands them back to be checked again. */
-export function allowRequestAsChecked(checked: Extract<AllowRequestChecked, { outcome: "ask" }>): Record<string, string> {
-  return {
-    response_type: "code",
-    client_id: checked.app.client_id,
-    redirect_uri: checked.redirectUri,
-    scope: checked.scopes.join(" "),
-    state: checked.state,
-    code_challenge: checked.codeChallenge,
-    code_challenge_method: "S256",
-  };
 }

@@ -186,8 +186,9 @@ final class ProofDeskTests: XCTestCase {
             for (name, isRejected, isResent) in [
                 ("asks", false, false), ("wrong", true, false), ("sent", false, true),
             ] {
-                try await keepPictures("code-before-deleting-\(name)-\(locale)", height: 420, locale: locale) { _ in
+                try await keepPictures("code-before-deleting-\(name)-\(locale)", height: 420, locale: locale) { server in
                     HandoverProofSheet(
+                        graph: AppGraph(sessionStore: signedInStore(), transport: server),
                         kind: .email,
                         pending: false,
                         rejected: isRejected,
@@ -216,13 +217,55 @@ final class ProofDeskTests: XCTestCase {
         }
     }
 
-    func testKeepsPicturesOfTheQuestions() async throws {
+    /// Somebody with a passkey is asked for that first.
+    func testKeepsPicturesOfThePasskeyQuestion() async throws {
+        let passkey = #"{"id":"key-1","type":"webauthn"}"#
+        let answers = ["GET /v1/mfa": #"{"enrolled":true,"factors":[\#(passkey)]}"#]
+        let withApp = ["GET /v1/mfa": #"{"enrolled":true,"factors":[\#(passkey),{"id":"app-1","type":"totp"}]}"#]
         for locale in ["en", "fr-CA"] {
-            for kind in [HandoverConfirmation.Kind.email, .authenticator] {
-                try await keepPictures("confirm-its-you-\(kind)-\(locale)", height: 330, locale: locale) { _ in
+            for (name, has) in [("wall", withApp), ("wall-alone", answers)] {
+                try await keepPictures(
+                    "passkey-\(name)-\(locale)", height: 844, locale: locale, answers: has, until: "GET /v1/mfa"
+                ) { server in
+                    MfaGateView(
+                        graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                        enrolmentRequired: false,
+                        onSatisfied: {},
+                        onSignOut: {}
+                    )
+                }
+            }
+            for (name, isRejected) in [("asks", false), ("not-used", true)] {
+                try await keepPictures(
+                    "passkey-confirm-\(name)-\(locale)", height: 330, locale: locale,
+                    answers: answers, until: "GET /v1/mfa"
+                ) { server in
                     HandoverProofSheet(
-                        kind: kind, pending: false, rejected: false, email: "jordan@example.com",
-                        onNoAuthenticator: {}, onConfirm: { _ in }, onResend: {}, onDismiss: {}
+                        graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                        kind: .reprove, pending: false, rejected: isRejected,
+                        onNoFactor: { _ in }, onConfirm: { _ in }, onResend: {}, onDismiss: {}
+                    )
+                }
+            }
+        }
+    }
+
+    func testKeepsPicturesOfTheQuestions() async throws {
+        let withApp = ["GET /v1/mfa": #"{"enrolled":true,"factors":[{"id":"app-1","type":"totp"}]}"#]
+        for locale in ["en", "fr-CA"] {
+            for (name, kind, isRejected) in [
+                ("email", HandoverConfirmation.Kind.email, false),
+                ("authenticator", .authenticator, false),
+                ("authenticator-wrong", .authenticator, true),
+            ] {
+                try await keepPictures(
+                    "confirm-its-you-\(name)-\(locale)", height: 330, locale: locale,
+                    answers: withApp, until: kind == .email ? nil : "GET /v1/mfa"
+                ) { server in
+                    HandoverProofSheet(
+                        graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                        kind: kind, pending: false, rejected: isRejected, email: "jordan@example.com",
+                        onNoFactor: { _ in }, onConfirm: { _ in }, onResend: {}, onDismiss: {}
                     )
                 }
             }
@@ -231,7 +274,7 @@ final class ProofDeskTests: XCTestCase {
                     repo: SettingsRepository(
                         api: AppGraph(sessionStore: signedInStore(), transport: server).api, sessionStore: signedInStore()
                     ),
-                    onRecovered: {}, onBack: {}, onDismiss: {}
+                    back: "shell.mfaHaveItAfterAll", onRecovered: {}, onBack: {}, onDismiss: {}
                 )
             }
         }

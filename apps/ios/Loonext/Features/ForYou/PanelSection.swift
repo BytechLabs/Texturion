@@ -4,6 +4,10 @@ private struct PanelLineOpenedKey: EnvironmentKey {
     static let defaultValue: (@MainActor () -> Void)? = nil
 }
 
+private struct PanelRowOpenedKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (String) -> Void)? = nil
+}
+
 private struct OpenPanelLinesKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -13,6 +17,12 @@ extension EnvironmentValues {
     var openPanelLines: Bool {
         get { self[OpenPanelLinesKey.self] }
         set { self[OpenPanelLinesKey.self] = newValue }
+    }
+
+    /// Inside `PanelLines`: what to do once a row in a panel has opened, by the row's id.
+    var panelRowOpened: (@MainActor (String) -> Void)? {
+        get { self[PanelRowOpenedKey.self] }
+        set { self[PanelRowOpenedKey.self] = newValue }
     }
 }
 
@@ -38,6 +48,7 @@ struct PanelLines<Panel: View>: View {
                 VStack(alignment: .leading, spacing: 0) { panel(id) }
                     .id(id)
                     .environment(\.panelLineOpened) { bringIntoView(id) }
+                    .environment(\.panelRowOpened, bringIntoView)
             }
         }
     }
@@ -152,12 +163,12 @@ struct PanelSection<Action: View, Content: View>: View {
                     Text(label)
                         .font(.golos(13.5, weight: .medium))
                         .foregroundStyle(BrandColor.ink)
+                    if textSize.isAccessibilitySize { lineFigure }
                     if let wrong = failure ?? alert, !isOpen {
                         Text(wrong)
                             .font(.golos(12, weight: .semibold))
                             .foregroundStyle(failure == nil ? BrandColor.overdueAmber : BrandColor.destructive)
                     }
-                    if textSize.isAccessibilitySize { lineFigure }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

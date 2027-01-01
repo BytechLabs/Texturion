@@ -78,7 +78,7 @@ export const SCHEDULED_HOLD_REASONS = {
 
   /** The outbound kill switch, or a provider incident. */
   service_unavailable:
-    "Texting is paused while we deal with an issue. This is still queued and nothing was lost.",
+    "Texting is paused while we fix a problem. This text waits, nothing is lost.",
 
   /**
    * #245/D137: a provider round trip has not proved the mirrored appointment
@@ -88,7 +88,7 @@ export const SCHEDULED_HOLD_REASONS = {
    */
   ...OUTBOUND_HOLD_COPY.en,
   calendar_unverified:
-    "Calendar sync is disconnected or has not checked in recently, so this reminder is waiting. It will send after sync is verified again.",
+    "Your calendar is disconnected or hasn't answered for a while, so this reminder is waiting. It goes out once the calendar is back.",
 
   /**
    * The customer answered after this was scheduled.

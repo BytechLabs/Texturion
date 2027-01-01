@@ -1,5 +1,6 @@
 import { runner } from "../db/connections";
 import { deadline } from "../http/deadline";
+import type { KeptPasskey } from "./passkeys";
 import type { SignIn } from "./secrets";
 
 const TIMEOUT_MS = 10_000;
@@ -35,7 +36,7 @@ type WithPerson = Outcome<"ok", { person: Person }>;
 
 /**
  * Every question sign-in may ask, with what it answers. They are the functions
- * auth_server can run (supabase/migrations/20261231233000), and it can do nothing else.
+ * auth_server can run (supabase/migrations/20261231233000 and 20270101211700), and it can do nothing else.
  */
 interface Questions {
   count_try: number;
@@ -70,8 +71,15 @@ interface Questions {
   factor:
     | Outcome<"ok", { type: string; secret: string | null; challenged: boolean; known_place: boolean }>
     | Outcome<"none">;
-  challenge: Outcome<"ok", { id: string }> | Outcome<"none">;
+  challenge:
+    | Outcome<"ok", { id: string; type: string; status: string; passkeys: KeptPasskey[] }>
+    | Outcome<"none">;
   prove_factor: Outcome<"ok", Session & { first_time: boolean }> | Outcome<"none" | "expired" | "used">;
+  passkey_asked:
+    | Outcome<"ok", { nonce: string; status: string; passkeys: KeptPasskey[] }>
+    | Outcome<"none" | "expired">;
+  keep_passkey: Outcome<"ok", Session & { first_time: boolean }> | Outcome<"none" | "expired" | "taken">;
+  prove_passkey: Outcome<"ok", Session & { first_time: boolean }> | Outcome<"none" | "expired" | "used">;
   remove_factor: Outcome<"ok" | "none" | "needs_second_factor"> | NeedsProof;
   leave_for: unknown;
   came_back: Outcome<"ok", { trip: string; provider: string; redirect_to: string }> | Outcome<"none">;

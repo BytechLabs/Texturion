@@ -247,6 +247,7 @@ export const miscEn = {
   unknownContact: "Unknown",
   /** The freshest a relative timestamp gets. */
   timeNow: "now",
+  timeMinutesAgo: "{count}m",
   /** #720: a date one day either side of today, alone and with its time. */
   timeYesterday: "Yesterday",
   timeTomorrow: "Tomorrow",
@@ -289,7 +290,7 @@ export const miscEn = {
   callEndedRejectedOverLimit: "Calling limit reached",
   callEndedLinePaused: "Number paused",
   callEndedStuckCallCleanedUp: "The call stopped responding and was ended",
-  callEndedIntentExpired: "The transfer timed out",
+  callEndedIntentExpired: "The transfer took too long",
   callEndedVoicemailFailed: "The voicemail could not record",
   callEndedCarrierRefused: "The carrier refused the call",
   callEndedPlacerHungUp: "Hung up on our side",
@@ -505,6 +506,7 @@ export const miscFr: Translated<typeof miscEn> = {
   // --- Les formateurs partagés ----------------------------------------------
   unknownContact: "Inconnu",
   timeNow: "maintenant",
+  timeMinutesAgo: "{count}\u00A0min",
   timeYesterday: "Hier",
   timeTomorrow: "Demain",
   timeYesterdayAt: "Hier {time}",
@@ -540,7 +542,7 @@ export const miscFr: Translated<typeof miscEn> = {
   callEndedRejectedOverLimit: "Limite d'appels atteinte",
   callEndedLinePaused: "Numéro en pause",
   callEndedStuckCallCleanedUp: "L'appel ne répondait plus et a été terminé",
-  callEndedIntentExpired: "Le transfert a expiré",
+  callEndedIntentExpired: "Le transfert a pris trop de temps",
   callEndedVoicemailFailed: "Le message vocal n'a pas pu être enregistré",
   callEndedCarrierRefused: "L'opérateur a refusé l'appel",
   callEndedPlacerHungUp: "Raccroché de notre côté",

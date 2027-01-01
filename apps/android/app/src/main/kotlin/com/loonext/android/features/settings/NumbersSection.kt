@@ -669,6 +669,7 @@ private fun ReleaseNumberDialog(
     // #537 audit: the proof the server asks for before the number is gone for good.
     proof?.let { pendingProof ->
         HandoverConfirmDialog(
+            graph = scope.graph,
             kind = pendingProof.kind,
             pending = pending,
             rejected = codeRejected,

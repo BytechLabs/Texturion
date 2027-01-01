@@ -709,7 +709,7 @@ func scheduledActions(cancelling: Bool = false, allowedActions: [String]? = nil)
             id: ScheduledActionId.open, labelKey: "recordMenu.openConversation", group: .primary
         ),
         RecordAction(
-            id: ScheduledActionId.cancel, labelKey: "recordMenu.cancelScheduled",
+            id: ScheduledActionId.cancel, labelKey: "thread.scheduledDontSend",
             group: .danger, allowed: allowedActions.allows("cancel"), destructive: true,
             enabled: !cancelling
         ),

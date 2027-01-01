@@ -7,6 +7,7 @@ struct ForYouContent {
     var moneyOwed: MoneyOwed?
     var quotes: [Quote] = []
     var recentCalls: [Call] = []
+    var blockedPhones: Set<String> = []
     var responseTime: ResponseTimeReport?
     var satisfaction: SatisfactionReport?
     var pipeline: PipelineReportResponse?
@@ -267,6 +268,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         case "recent_calls":
             RecentCallsPanel(
                 calls: content.callsToShow,
+                blockedPhones: content.blockedPhones,
                 onOpenConversation: actions.openConversation,
                 onOpenCalls: actions.openCalls
             )

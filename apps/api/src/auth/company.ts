@@ -306,7 +306,7 @@ export function mfaStepUpRequired(
   if (posture?.enrolled) {
     return {
       code: "mfa_challenge_required",
-      message: "Enter the code from your authenticator app to continue.",
+      message: "Confirm it's you to continue.",
     };
   }
   if (posture?.enforcing) {

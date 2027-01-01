@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 
-import { billingCurrencyOf, formatMoney, roleHasCapability } from "@loonext/shared";
+import { roleHasCapability } from "@loonext/shared";
 
 import { firstMenuRows, MenuRow, MenuRowSign, undeliveredFirst } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
+import { quotePrice } from "@/components/thread/quote-prices";
 import type { LineAction } from "@/components/thread/use-money";
 import { useRecordYes } from "@/components/thread/use-record-yes";
-import { useLocale, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useRetryMessage } from "@/lib/api/messages";
 import { useOutstandingQuotes, useRemindAboutQuote } from "@/lib/api/quotes";
@@ -24,7 +25,7 @@ import { contactDisplayName } from "@/lib/format/phone";
  * everything has been answered.
  */
 export function OutstandingQuotesSection() {
-  const { locale, t } = useLocale();
+  const t = useT();
   const { role } = useActiveCompany();
   const canSend = roleHasCapability(role, "conversations.send");
   const quotes = useOutstandingQuotes();
@@ -43,7 +44,6 @@ export function OutstandingQuotesSection() {
   return (
     <Section label={t("quotes.outstandingTitle")} figure={waiting.length} failure={lost > 0 ? t("inbox.forYouLost", { count: lost }) : null}>
       {rows.map((quote) => {
-        const currency = billingCurrencyOf(quote.currency);
         const name = quote.contact ? contactDisplayName(quote.contact, t) : null;
         const failed = quote.failed_text;
         const canRemind = !failed && (quote.allowed_actions?.includes("remind") ?? false);
@@ -57,7 +57,7 @@ export function OutstandingQuotesSection() {
         }
         if (canRemind) actions.push({ id: "remind", label: t("quotes.remind"), onSelect: () => remind.mutate(quote.id) });
         if (quote.allowed_actions?.includes("accept")) {
-          actions.push({ id: "accept", label: t("quotes.markAccepted"), onSelect: () => void yes.record(quote, name ? t("quotes.nameSaidYes", { name }) : undefined) });
+          actions.push({ id: "accept", label: t("quotes.markAccepted"), onSelect: () => yes.record(quote, name ? t("quotes.nameSaidYes", { name }) : undefined) });
         }
         return (
           <MenuRow
@@ -65,7 +65,7 @@ export function OutstandingQuotesSection() {
             conversationId={quote.conversation_id}
             title={name ?? quote.description}
             detail={name ? quote.description : null}
-            amount={formatMoney(quote.amount_cents, currency, currency, locale)}
+            amount={quotePrice(quote, t)}
             note={sending ? t("quotes.sending") : <QuoteNote quote={quote} canRemind={canRemind} />}
             busy={sending || yes.busyId === quote.id}
             error={problem ? (problem instanceof ApiError ? problem.message : t("common.somethingWentWrong")) : null}
@@ -74,6 +74,7 @@ export function OutstandingQuotesSection() {
         );
       })}
       {waiting.length > rows.length && <ShowAll count={waiting.length} onShow={() => setShowAll(true)} />}
+      {yes.dialog}
     </Section>
   );
 }

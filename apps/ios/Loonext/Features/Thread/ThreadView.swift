@@ -585,6 +585,7 @@ private struct ThreadBody: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(ShowsMoneyForm(openedFor: panel == .work ? moneyState.form.openedFor : nil))
         .background(BrandColor.paper)
     }
 

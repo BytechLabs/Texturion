@@ -471,16 +471,14 @@ object DomainStrings : AppStrings.Section {
         "domain.scheduledHoldRegistrationPending" to
             "This is waiting on carrier approval for US texting. It will send once " +
             "that clears.",
-        "domain.scheduledHoldServiceUnavailable" to
-            "Texting is paused while we deal with an issue. This is still queued " +
-            "and nothing was lost.",
+        "domain.scheduledHoldServiceUnavailable" to "Texting is paused while we fix a problem. This text waits, nothing is lost.",
         "domain.scheduledHoldUsageCap" to "The workspace spending cap has been reached.",
         "domain.scheduledHoldRateLimit" to "The workspace has reached its hourly texting limit.",
         "domain.scheduledHoldQuietHours" to "This text is waiting until the customer's quiet hours end.",
         "domain.scheduledHoldOptOutUnresolved" to "Review the customer's opt-out request before this text can send.",
         "domain.scheduledHoldCalendarUnverified" to
-            "Calendar sync is disconnected or has not checked in recently, so this " +
-            "reminder is waiting. It will send after sync is verified again.",
+            "Your calendar is disconnected or hasn't answered for a while, so this " +
+            "reminder is waiting. It goes out once the calendar is back.",
         "domain.scheduledHoldCustomerReplied" to
             "They wrote back first, so this text hasn't gone out.",
         "domain.scheduledHoldOptedOut" to
@@ -1071,16 +1069,15 @@ object DomainStrings : AppStrings.Section {
             "Ceci attend l'approbation des fournisseurs pour les textos américains. " +
             "Le message partira dès que ce sera approuvé.",
         "domain.scheduledHoldServiceUnavailable" to
-            "Les textos sont en pause pendant que nous réglons un problème. Ceci est " +
-            "toujours en file et rien n'a été perdu.",
+            "Les textos sont en pause pendant que nous réglons un problème. Ce texto attend, rien " +
+            "n'est perdu.",
         "domain.scheduledHoldUsageCap" to "Le plafond de dépenses de l’espace a été atteint.",
         "domain.scheduledHoldRateLimit" to "L’espace a atteint sa limite horaire de textos.",
         "domain.scheduledHoldQuietHours" to "Ce texto attend la fin des heures de tranquillité du client.",
         "domain.scheduledHoldOptOutUnresolved" to "Examinez la demande de désabonnement du client avant l’envoi de ce texto.",
         "domain.scheduledHoldCalendarUnverified" to
-            "La synchronisation du calendrier est déconnectée ou n'a pas été " +
-            "vérifiée récemment, alors ce rappel est en attente. Il partira après " +
-            "une nouvelle vérification.",
+            "Votre calendrier est déconnecté ou ne répond plus depuis un moment, " +
+            "alors ce rappel attend. Il partira dès que le calendrier sera de retour.",
         "domain.scheduledHoldCustomerReplied" to
             "Le client a écrit entre-temps, alors ce texto n'est pas parti.",
         // STOP is the carrier's keyword and never translated: the customer types
@@ -1146,7 +1143,7 @@ object DomainStrings : AppStrings.Section {
 
         // ── Which measures a member may put away (#540) ──────────────────────
         "domain.panelResponseTime" to "Temps de réponse",
-        "domain.panelPipeline" to "Devis acceptés",
+        "domain.panelPipeline" to "Soumissions acceptées",
         "domain.panelSatisfaction" to "Satisfaction",
         "domain.panelLeadSources" to "D'où viennent vos clients",
         "domain.panelRecentCalls" to "Appels récents",

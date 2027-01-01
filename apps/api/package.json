@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@loonext/shared": "workspace:*",
+    "@simplewebauthn/server": "14.2.1",
     "@supabase/supabase-js": "2.120.1",
     "aws4fetch": "1.0.20",
     "bcryptjs": "3.0.3",

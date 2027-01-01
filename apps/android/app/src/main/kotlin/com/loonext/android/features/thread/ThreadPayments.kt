@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.loonext.android.AppGraph
@@ -172,10 +173,12 @@ fun threadPayments(
     }
 
     val open = formOpen && canAct && account != null
+    var sending by remember(conversationId) { mutableStateOf(false) }
     return MoneyPart(
         rows = rows,
         lines = paymentRowsToShow(rows).map { paymentLine(it, changer.takeIf { canAct }, onWrite) },
-        formOpen = open,
+        // Nobody can tell whether one that is on its way went out.
+        onClose = if (open) ({ if (!sending) onFormOpen(false) }) else null,
         failed = requestsState is LoadState.Failed,
         retry = { requestsRefresh++ },
     ) {
@@ -183,6 +186,8 @@ fun threadPayments(
             AskForPayment(
                 account = account,
                 saves = saves,
+                sending = sending,
+                onSending = { sending = it },
                 onClose = { onFormOpen(false) },
                 businessName = businessName,
                 messageLocale = messageLocale,

@@ -116,11 +116,13 @@ language sql as $$
   select translate(rtrim(encode(sha256(convert_to(pg_temp.verifier_of(p_word), 'UTF8')), 'base64'), '='), '+/', '-_')
 $$;
 
-create function pg_temp.opens(p_app text, p_person uuid, p_word text) returns uuid
+create function pg_temp.opens(p_app text, p_person uuid, p_word text,
+                              p_company uuid default 'c0af0000-0000-4000-8000-0000000000c1') returns uuid
 language sql as $$
   select public.app_allow_open(
     p_app, 'https://' || p_app || '.example/client.json', 'https://' || p_app || '.example/callback',
-    array['contacts:read'], pg_temp.challenge_of(p_word), 'public_api', 'sample-state', false, p_person)
+    array['contacts:read'], pg_temp.challenge_of(p_word), 'public_api', 'sample-state', false, p_person,
+    p_company, pg_temp.hash_of('ticket ' || gen_random_uuid()::text), clock_timestamp())
 $$;
 
 create function pg_temp.redeems(p_app text, p_word text) returns text
@@ -138,7 +140,7 @@ declare
   v_connection uuid;
 begin
   select connection_id into v_connection
-    from public.app_allow(pg_temp.opens(p_app, p_person, p_word), p_person, p_company, true, null,
+    from public.app_allow(pg_temp.opens(p_app, p_person, p_word, p_company), p_person, p_company, true, null,
                           pg_temp.hash_of(p_word || ' code'));
   if pg_temp.redeems(p_app, p_word) is distinct from 'issued' then
     raise exception 'connects(%): the code gave nothing', p_word;

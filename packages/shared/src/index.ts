@@ -631,6 +631,7 @@ export {
   APPLE_APP_LINK_COMPONENTS,
 } from "./app-links";
 export type { AppLinkSegment } from "./app-links";
+export { ANDROID_CERTIFICATES, APPLE_APP_IDS, offersPasskeys } from "./our-apps";
 
 // #293 — when "later" is. One ladder of presets, resolved in the device's own
 // clock (#292), so a snooze set on a phone means the same instant as the same
@@ -904,7 +905,12 @@ export type {
   SchedulePreset,
 } from "./scheduled-send";
 export {
+  QUOTE_OPTIONS_MAX,
+  QUOTE_OPTION_NAME_MAX,
   QUOTE_STATUSES,
+  chosenQuoteWork,
+  highestQuotePrice,
+  lowestQuotePrice,
   canRemindAboutQuote,
   QUOTE_EXPIRY_DAYS,
   QUOTE_REMINDER_DAYS,
@@ -919,6 +925,7 @@ export {
   isQuoteDecidedForWinRate,
   isQuoteOutstanding,
   isQuoteStatus,
+  type QuoteOption,
   type QuoteState,
   type QuoteStatus,
   type QuoteStatusKey,

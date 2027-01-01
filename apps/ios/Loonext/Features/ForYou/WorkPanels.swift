@@ -60,7 +60,7 @@ let recentCallsLoaded = 15
 
 extension ForYouContent {
     /// What the calls panel shows: a call the list of needs already names isn't said again here.
-    var callsToShow: [Call] {
+    var callsToShow: [FoldedCall] {
         var named: [String: String] = [:]
         for row in forYou.waiting_on_you { named[row.conversation_id] = row.missed_call?.at }
         for row in forYou.triage?.conversations ?? [] { named[row.conversation_id] = row.missed_call?.at }
@@ -68,38 +68,49 @@ extension ForYouContent {
             guard let id = call.conversation_id, let at = named[id] else { return true }
             return !isActionableMiss(call) && at != call.started_at
         }
-        return Array(rest.prefix(recentCallsShown))
+        return Array(foldCalls(rest).prefix(recentCallsShown))
     }
 }
 
 /// The last few calls, and the way in to the rest.
 struct RecentCallsPanel: View {
-    let calls: [Call]
+    let calls: [FoldedCall]
+    let blockedPhones: Set<String>
     let onOpenConversation: @MainActor (String) -> Void
     let onOpenCalls: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
+        let toReturn = callsToReturn(calls.map(\.call))
         PanelSection(AppStrings.translate(appLocale, "inbox.forYouRecentCalls")) {
-            ForEach(Array(calls.enumerated()), id: \.element.id) { index, call in
+            ForEach(Array(calls.enumerated()), id: \.element.id) { index, folded in
                 if index > 0 { RowDivider() }
-                row(call)
+                row(folded, isOwed: isActionableMiss(folded.call) && toReturn.contains(folded.id))
             }
             SeeAllRow(label: AppStrings.translate(appLocale, "inbox.forYouViewAllCalls"), onPress: onOpenCalls)
         }
     }
 
-    private func row(_ call: Call) -> some View {
-        let outcome = callOutcomeLabel(call, locale: appLocale)
+    private func row(_ folded: FoldedCall, isOwed: Bool) -> some View {
+        let call = folded.call
+        let isBlocked = call.caller_e164.map(blockedPhones.contains) ?? false
+        let waits = isOwed && !isBlocked
+        let isNew = isNewVoicemail(call) && !isBlocked
+        let outcome = isNew
+            ? AppStrings.translate(appLocale, "shell.callHistoryNewVoicemail")
+            : callOutcomeLabel(call, locale: appLocale, withReason: !isBlocked, times: folded.times)
         let names = [call.contact_name, call.caller_name].compactMap { $0 }
-        let waits = isActionableMiss(call)
+        let detailColor = isNew ? BrandColor.ink : BrandColor.muted600
         return PersonRow(
             name: names.first(where: { !$0.isBlank }),
             phone: call.caller_e164,
             detail: plainText(outcome),
-            detailColor: waits ? BrandColor.destructive : BrandColor.muted600,
+            detailColor: waits ? BrandColor.destructive : detailColor,
             at: call.started_at,
+            isNew: isNew,
+            isBlocked: isBlocked,
+            isOptedOut: call.opted_out == true,
             sign: sign(call, waits: waits),
             onOpen: { open(call) }
         )

@@ -371,6 +371,34 @@ class HandoverFunnelRunTest {
         assertEquals(1, oursSaw.count { it.first == "/v1/company/ownership/confirm-code" })
     }
 
+    /** A passkey was just proved, so the token is the fresh one and there is no code. */
+    private suspend fun afterPasskey(scope: SettingsScope) = attemptHandover(
+        scope,
+        proofFor(scope, HandoverConfirmation.Kind.REPROVE),
+        code = null,
+        alreadyOpen = true,
+    )
+
+    @Test
+    fun `an emailed code asked for after a passkey is sent too`() = runTest {
+        wantsEmailToo = true
+        val scope = scope()
+        graph.sessionStore.save(graph.sessionStore.current()!!.copy(accessToken = "token-2"))
+        assertEquals(
+            HandoverOutcome.NeedsCode(HandoverConfirmation.Kind.EMAIL, refused = false),
+            afterPasskey(scope),
+        )
+        assertEquals(1, oursSaw.count { it.first == "/v1/company/ownership/confirm-code" })
+    }
+
+    @Test
+    fun `a passkey the server still isn't happy with says so`() = runTest {
+        assertEquals(
+            HandoverOutcome.NeedsCode(HandoverConfirmation.Kind.REPROVE, refused = true),
+            afterPasskey(scope()),
+        )
+    }
+
     @Test
     fun `an emailed code IS ours to check, and goes to our server`() = runTest {
         // The other arm, so the tests above cannot pass by sending nothing anywhere. A

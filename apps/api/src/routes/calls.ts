@@ -1086,7 +1086,7 @@ callsRoutes.post("/calls/browser", requireCapability("conversations.send"), asyn
     return errorResponse(
       c,
       "service_unavailable",
-      "Calling is paused while we deal with an issue. Texting still works.",
+      "Calling is paused while we fix a problem. Texting still works.",
     );
   }
 
