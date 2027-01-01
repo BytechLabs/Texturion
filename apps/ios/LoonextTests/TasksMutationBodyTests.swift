@@ -28,7 +28,8 @@ final class TasksMutationBodyTests: XCTestCase {
         XCTAssertEqual(try encoded(taskCommentBody("On my way")), "{\"body\":\"On my way\"}")
         XCTAssertEqual(try encoded(taskRenameBody("Send the quote")), "{\"title\":\"Send the quote\"}")
         XCTAssertEqual(
-            try encoded(taskDescribeBody("", was: "Old")), "{\"description\":\"\",\"description_was\":\"Old\"}"
+            try decoded(taskDescribeBody("", was: "Old")),
+            .object(["description": .string(""), "description_was": .string("Old")])
         )
     }
 
