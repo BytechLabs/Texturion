@@ -8,6 +8,7 @@
  */
 import type { MemberRole } from "@loonext/shared";
 
+import { louCardRefusal } from "./lou-card";
 import type { LouLedger } from "./lou-facts";
 import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
@@ -309,6 +310,9 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
           const more = resolved.problems === undefined ? "" : ` ${resolved.problems.slice(0, 6).join(". ").slice(0, 600)}`;
           throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_PROPOSAL_REFUSALS[resolved.why]}${more} None of these changes was kept.`);
         }
+        // What a card cannot say in full is not proposed: the person would press without seeing all of it.
+        const unshown = resolved.proposals.map((request) => louCardRefusal(request)).find((why) => why !== null);
+        if (unshown !== undefined) throw new LouToolRefusalError(`Change ${at + 1}: ${unshown} None of these changes was kept.`);
         made.push([...resolved.proposals]);
       }
       const taken = proposing.take(made, withdraw, (earlier, later) => louJoinProposals(earlier, later, role));
