@@ -1,0 +1,180 @@
+.root :global(.frf-group) button {
+  display: none;
+}
+.root :global(.frf-link) {
+  color: var(--fr-on-inverse-70);
+}
+.root :global(.frf-link):hover {
+  color: var(--fr-on-inverse);
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+.root :global(.frf-link):focus-visible,
+.root :global(.frf-mark):focus-visible {
+  outline: 2px solid var(--fr-on-inverse);
+  outline-offset: 3px;
+}
+@media (max-width: 47.99rem) and (scripting: enabled) {
+  .root :global(.frf-group) {
+    border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  }
+  .root :global(.frf-group) button {
+    display: flex;
+  }
+  .root :global(.frf-group) h2 > span,
+  .root :global(.frf-group) [data-open="false"] {
+    display: none;
+  }
+}
+
+.content {
+  padding: clamp(3.4rem, 5.4vw, 10rem) var(--site-gutter) clamp(1.8rem, 2.8vw, 5.6rem);
+  overflow: clip;
+  container-type: inline-size;
+}
+.line {
+  max-width: 11em;
+  font-size: clamp(1.56rem, 2.01vw, 3.65rem);
+  line-height: 1.12;
+  font-weight: 540;
+  letter-spacing: -0.038em;
+}
+.up {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.98em;
+  margin-top: 1.18em;
+  min-height: 2.75rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  font-size: clamp(1.07rem, 1.32vw, 2.35rem);
+  border-bottom: 1px solid;
+}
+.root .up:hover {
+  text-decoration: none;
+}
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.58rem 1.7rem;
+  color: var(--fr-on-inverse-70);
+  font-size: clamp(0.96rem, 1.1vw, 1.75rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.signature {
+  display: block;
+  white-space: nowrap;
+  font:
+    600 27.95cqw/0.92 var(--font-line),
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.055em;
+  margin: 0.17em 0 0.19em;
+}
+.signature > span {
+  margin-left: -0.08em;
+}
+.ring {
+  display: inline-block;
+  width: 0.59em;
+  position: relative;
+  color: transparent;
+}
+.ring:first-child {
+  margin-left: 0.05em;
+}
+/* A ring under each coil keeps the wordmark intact on a cold jump
+   to the footer or a failed image request. */
+.ring::before {
+  content: "";
+  position: absolute;
+  left: 0.059em;
+  bottom: 0.112em;
+  width: 0.465em;
+  height: 0.465em;
+  border-radius: 50%;
+  border: 0.042em solid var(--fr-on-inverse);
+}
+.ring + .ring::before {
+  border-color: var(--fr-brand);
+}
+.ring img {
+  position: absolute;
+  left: 0.009em;
+  bottom: 0.062em;
+  width: 0.565em;
+}
+.ring + .ring {
+  margin-right: -0.034em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .up svg {
+    transition: transform 0.29s ease;
+  }
+  .up:hover svg {
+    transform: translateY(-0.22em);
+  }
+  .ring {
+    transition: rotate 0.72s cubic-bezier(0.2, 0.7, 0.28, 1);
+    transform-origin: 50% 65%;
+  }
+  .signature:is(:focus-visible, :hover) .ring {
+    rotate: -38deg;
+  }
+  .signature:is(:focus-visible, :hover) .ring + .ring {
+    rotate: 38deg;
+  }
+  @supports (animation-timeline: view()) {
+    .ring img {
+      animation: roll linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 98%;
+    }
+    .ring + .ring img {
+      animation-direction: reverse;
+    }
+  }
+}
+:global(main:has([data-exchange][data-still])) ~ .root .ring img {
+  animation: none;
+}
+@keyframes roll {
+  from {
+    transform: rotate(93deg);
+  }
+}
+@media (forced-colors: active), print {
+  .ring::before,
+  .ring img {
+    display: none;
+  }
+  .ring {
+    color: inherit;
+  }
+}
+@media (min-width: 48rem) {
+  .root :global(.frf-group) h2 {
+    font-size: clamp(1.04rem, 1.29vw, 2.25rem);
+    font-weight: 585;
+    letter-spacing: -0.021em;
+  }
+  .root :global(.frf-group) a {
+    font-size: clamp(0.97rem, 1.16vw, 2rem);
+    letter-spacing: -0.014em;
+  }
+}
+@media (max-width: 47.99rem) {
+  .root :global(.frf-group) button {
+    font-size: 1.245rem;
+    color: var(--fr-on-inverse);
+    letter-spacing: -0.018em;
+  }
+  .signature {
+    margin: 0.46em 0 0.4em;
+  }
+  .credits {
+    flex-direction: column;
+  }
+}

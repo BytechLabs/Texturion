@@ -1044,32 +1044,21 @@
 .mkt-scope,
 .marketing {
   /* ---- Paper & Olive (#362), LIGHT. ---- */
-  --fr-ground: #f3f3f3; /* the product's ground, on every page */
-  --fr-card: #fdfdfd; /* paper — cards on the ground */
-  --fr-ink: #1a1a1a; /* ink — headlines and body, 15.61:1 on the ground */
-  --fr-ink-70: #4b4b4b; /* secondary text, 7.80:1 */
-  --fr-ink-55: #5d5d5d; /* captions, timestamps, table labels, 5.89:1 */
-  --fr-olive: #1a1a1a; /* #494: ink — the accent is a shape, not a hue. As
-                           text AND takes a paper label as a fill (10.35:1),
-                           which is why nothing downstream had to move. */
-  --fr-olive-deep: #1a1a1a; /* primary CTA hover — ink, paper label 17.05:1 */
-  --fr-on-olive: #fdfdfd; /* the label ON an ink fill — 17.05:1 */
-
-  /* #494 — THE BRAND FILL, and the only hue on a marketing page.
-     "Majority of the colors throughout the website and apps should be
-     neutrals, blacks, white, grey etc. Only use lime as the brand/accent
-     color."
-     Its own token rather than reusing --fr-olive, because the two do
-     different jobs and D100 is the rule that keeps them apart: --fr-olive is a
-     LABEL (links, hovers, focus rings) and has to clear AA as text on paper,
-     which no lime can. This is a FILL and can only ever carry a dark label.
-     That split is what lets the accent be genuinely lime instead of a
-     compromise dark enough to double as text. */
-  --fr-brand: #84cc16; /* lime-500 at 83° — the hue the old #c9de54 (69°) was
-                          too yellow to be */
-  --fr-brand-hover: #6fae12; /* one step down, ink label 6.9:1 */
-  --fr-on-brand: #1a1a1a; /* ink on lime — 8.5:1. Paper would be 2.0:1, which
-                             is the whole reason this pair is declared */
+  --site-gutter: clamp(min(1.3125rem, 6.56vw), 3.15vw, 5.125rem);
+  --fr-ground: #f3f2ec;
+  --fr-card: #fdfdfd;
+  --fr-ink: #161712;
+  --fr-ink-70: #41423c;
+  --fr-ink-55: #5a5d52;
+  --fr-olive: #161712;
+  --fr-olive-deep: #33352b;
+  --fr-on-olive: #f3f2ec;
+  /* Lime always carries dark type, including in dark mode. */
+  --fr-brand: #c4fa2d;
+  --fr-brand-hover: #ade226;
+  --fr-on-brand: #161712;
+  --fr-rule: #d4d5c9;
+  --fr-logo: #66801f;
   --fr-on-olive-70: #e8e8e8; /* secondary on the accent band, 8.59:1 */
   --fr-on-olive-55: #cacaca; /* tertiary on the accent band, 6.45:1 */
   --fr-green: #0b7a50; /* Answered Green — semantic, NOT the identity. Left
@@ -1088,11 +1077,11 @@
      only rendering it asks that question. #d5643d clears 3:1 on every light
      ground (3.21 frost / 3.30 ground / 3.60 card). */
   --fr-flare: #d5643d;
-  --fr-frost: #efefef; /* the inset wash — bands, chips, row striping, wells */
+  --fr-frost: #ebebe1; /* the inset wash — bands, chips, row striping, wells */
 
   /* The two sanctioned dark surfaces (§2: the dateline chip and the footer),
      plus the phone bezels. NOT `--fr-ink`: see the header above. */
-  --fr-inverse: #1a1a1a;
+  --fr-inverse: #161712;
   --fr-on-inverse: #fdfdfd; /* 17.05:1 */
   --fr-on-inverse-70: #cacaca; /* secondary on the band, 10.62:1 */
   --fr-on-inverse-55: #a7a7a7; /* tertiary on the band, 7.23:1 */
@@ -1112,20 +1101,20 @@
      land inside marketing pages). Same olive values as `.app-scope`; declared
      here so the scope is self-contained rather than inheriting whichever theme
      `<html>` happens to carry. */
-  --background: #f3f3f3;
-  --foreground: #1a1a1a;
+  --background: #fafbf6;
+  --foreground: #14211c;
   --card: #fdfdfd;
-  --card-foreground: #1a1a1a;
+  --card-foreground: #14211c;
   --popover: #fdfdfd;
-  --popover-foreground: #1a1a1a;
-  --primary: #1a1a1a; /* #494: ink — lime is the accent, not the CTA fill */
+  --popover-foreground: #14211c;
+  --primary: #14211c; /* #494: ink — lime is the accent, not the CTA fill */
   --primary-foreground: #fdfdfd;
-  --secondary: #efefef;
-  --secondary-foreground: #1a1a1a;
-  --muted: #efefef;
-  --muted-foreground: #5d5d5d;
+  --secondary: #eff2e9;
+  --secondary-foreground: #14211c;
+  --muted: #eff2e9;
+  --muted-foreground: #58635b;
   --foreground-tertiary: #a7a7a7;
-  --border-subtle: #efefef;
+  --border-subtle: #eff2e9;
   --accent: #d8f5ac;
   --accent-foreground: #3f3f3f;
   --destructive: #a95937; /* kept in lockstep with the app scope (#320) */
@@ -1159,9 +1148,11 @@
 .dark .marketing,
 .marketing.dark,
 .marketing .dark {
-  --fr-ground: #151515; /* --app-ground */
+  --fr-rule: #383f39;
+  --fr-logo: #b9cf57;
+  --fr-ground: #171814;
   --fr-card: #212121; /* --app-paper, a hair up from the ground */
-  --fr-ink: #f0f0f0; /* --app-ink, 15.99:1 on the ground */
+  --fr-ink: #f3f2ec;
   --fr-ink-70: #cacaca; /* --app-muted, 11.14:1 ground / 9.87:1 card */
   --fr-ink-55: #909090; /* --app-muted-2, 5.71:1 ground / 5.06:1 card */
   --fr-olive: #f0f0f0; /* --app-olive-accent. Near-paper ink on dark:
@@ -1266,55 +1257,58 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Leave the image edges full bleed while aligning the header, text and footer. */
+@utility fr-width {
+  overflow-wrap: anywhere;
+  width: min(87.7%, 88rem);
+  margin-inline: auto;
+  @media (max-width: 70rem) {
+    width: calc(100% - clamp(min(2.5rem, 12vw), 9vw, 6rem));
+  }
+}
+/* Let short questions and paragraphs carry a word onto a sparse last line.
+   Keep specificity low so a composition can choose its own wrapping. */
+:where(.mkt-scope, .marketing) main :where(p, dd, blockquote, figcaption, summary):where(:not(.whitespace-nowrap)) {
+  text-wrap: pretty;
+}
 @utility fr-h1 {
-  /* H1 (§3): Bricolage 800, clamp(2.5rem, 6.5vw, 5.25rem), lh 1.02,
-     ls -0.02em, optical size at max. */
-  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
-  font-weight: 800;
-  font-size: clamp(2.5rem, 6.5vw, 5.25rem);
-  line-height: 1.02;
-  letter-spacing: -0.02em;
-  font-variation-settings: "opsz" 96;
-  text-wrap: balance;
-}
-
-@utility fr-h2 {
-  /* H2 (§3): Bricolage 800, clamp(1.875rem, 4vw, 3rem), lh 1.08. */
-  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
-  font-weight: 800;
-  font-size: clamp(1.875rem, 4vw, 3rem);
-  line-height: 1.08;
-  text-wrap: balance;
-}
-
-@utility fr-h3 {
-  /* H3 / card titles (§3): Hanken 700, 1.25rem, lh 1.3. */
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  font-weight: 700;
-  font-size: 1.25rem;
-  line-height: 1.3;
+  font-weight: 555;
+  font-size: clamp(2.625rem, 5.5vw, 5.625rem);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
 }
-
+@utility fr-h2 {
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 555;
+  font-size: clamp(2.2rem, 4.2vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+@utility fr-h3 {
+  text-wrap: balance;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
 @utility fr-body {
-  /* Body (§3): Hanken 400, 17px, lh 1.65. */
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   font-weight: 400;
-  font-size: 1.0625rem;
-  line-height: 1.65;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.5;
+  letter-spacing: -0.012em;
 }
-
 @utility fr-eyebrow {
-  /* Eyebrows / datelines (§3): Spline 500, 0.75rem, uppercase, 0.08em. */
-  font-family:
-    var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-weight: 500;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
-
 @utility fr-mono-data {
   /* Mono data (§3): Spline 500 tabular, chip/timestamp/table size. */
   font-family:

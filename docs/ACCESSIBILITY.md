@@ -43,7 +43,7 @@ is nothing verified that is not here.
 |---|---|---|
 | **1.4.3** Contrast (Minimum) | Text token pairs recomputed from the actual hex values in `globals.css`, in **both** themes | `apps/web/src/app/globals.contrast.test.ts` |
 | **1.4.3** Contrast, rendered | Both themes are measured on the shared list of app pages, menus, dialogs, and customer pages | `scripts/theme-audit.mjs` (CI) |
-| **2.2.2** Pause, Stop, Hide | The homepage animation can be paused and resumed. A saved pause keeps it from starting on a later visit. | `apps/web/src/components/marketing/hero/arrival-layer.test.tsx` |
+| **2.2.2** Pause, Stop, Hide | The introductory motion settles on its own. Scrolling and pointer movement control the artwork. Reduced motion keeps the scenes still. | `apps/web/src/components/marketing/hero/motion.test.ts` |
 | **2.3.3** Animation from Interactions | One base rule zeroes motion under `prefers-reduced-motion`; the rule cannot be weakened or deleted | `apps/web/src/app/reduced-motion.test.ts` |
 | **2.5.7** Dragging Movements | Every file that starts a drag records the code implementing its single-pointer alternative — on **all three** clients | `apps/web/src/app/dragging-alternatives.test.ts`, `scripts/check-gesture-alternatives.mjs` |
 | **2.4.7** Focus Visible | Every control reached by pressing `Tab` has an outline or a ring, measured on the rendered page in both themes | `scripts/theme-audit.mjs` (CI), `apps/web/src/app/focus-appearance.test.ts` |
@@ -54,7 +54,7 @@ is nothing verified that is not here.
 | **4.1.2** Name, Role, Value — names | Interactive elements have an accessible name, computed the way an AT computes it | `scripts/theme-audit.mjs` (CI) |
 | **4.1.2** Name, Role, Value — roles | `role="tab"` carries `aria-selected`; `role="tablist"` contains real tabs; `aria-live` states its politeness | `apps/web/src/app/layout-v2-roles.test.ts` |
 | **4.1.3** Status Messages | Incoming messages announce politely; the composer's send state is announced rather than only styled | `apps/web/src/app/layout-v2-roles.test.ts` |
-| **3.1.1** Language of Page | The document's `lang` follows the READER's own setting rather than the build's, so a screen reader speaks French with a French voice instead of an English one | `apps/web/src/i18n/document-language.test.tsx` |
+| **3.1.1** Language of Page | Each marketing page tells screen readers to use English or Canadian French as soon as it loads. In the app, each member can choose their language. | `apps/web/src/components/marketing/public-document.test.tsx` and `apps/web/src/i18n/document-language.test.tsx` |
 | **1.3.5** Identify Input Purpose | Every field in sign-in, sign-up, onboarding, brand registration and profile that collects the person's own details names its `autocomplete` purpose with a registered token, or says `off` on purpose | `apps/web/src/app/wcag22-new-criteria.test.ts` |
 | **3.3.8** Accessible Authentication (Minimum) | Nothing on the sign-in surface blocks paste, copy or drop; every password field says whether it is new or existing and every code field is `one-time-code`, so a password manager or the phone does the remembering | `apps/web/src/app/wcag22-new-criteria.test.ts` |
 | **3.2.6** Consistent Help | Every signed-out screen shows the same help link in the same slot, because it is rendered by the auth layout and not by each page; the signed-in and marketing help routes are pinned where their screens expect them | `apps/web/src/app/wcag22-new-criteria.test.ts` |

@@ -371,9 +371,9 @@ The lime band is the one genuinely good news in the marketing half: white-on-oli
 | `globals.css:851-880`, `932-951` | `--cab-panel #1d2650`, `--signal-aqua #a8b6ff`, `--paper-edge #e3e9f6`, 4× `rgba(39,64,222,…)` — literals no `--fr-*` retarget reaches |
 | `apps/api/src/marketing/comparison-email.ts:203-212` | the only sender bypassing `email/html.ts` (already correct Paper & Olive); one-line fix to `renderEmailHtml` |
 
-**Generated assets:**
-- `apps/web/public/img/**` (30 photos × 2 widths × 2 formats + base64 blur-ups in `manifest.ts`): re-run `apps/web/scripts/build-photos.mjs` with `DUO_SHADOW` `#0B4F49` → **`#3A430F`** and `DUO_HIGHLIGHT` `#E6EBE8` → **`#F3F3EE`**; re-commit ~60 binaries.
-- `apps/web/public/shots/**` (24 stale petrol screenshots) + `components/marketing/shot.tsx`: **delete**. `FramedShot` has zero non-test call sites; marketing uses live-DOM replicas inside `.app-scope`.
+**Generated assets**
+
+- The website retired both the stock photo collection and the old screenshot frames. The [art inventory](marketing/art-inventory.md) lists the current public images and the [capture instructions](marketing/screenshots.md) identify their sources.
 - Already correct, do not touch: `brand/generate.mjs` output, `favicon*.svg`, `og/loonext-og-default.png`, `apps/api/src/email/html.ts:61-74` (except its `#E8E8E0` border, which is off-palette — the value is `#F0F0E8`).
 
 ---

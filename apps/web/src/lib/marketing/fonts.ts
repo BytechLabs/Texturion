@@ -67,6 +67,27 @@ import localFont from "next/font/local";
  * each `src` points at.
  */
 
+// Keep the exact brand type on the first frame without preloading the
+// complete app font on every public page. The small file covers the mark,
+// handset decal and ringing screens in both languages (scripts/subset-app-fonts.mjs).
+export const line = localFont({
+  src: "../../app/fonts/GolosText-Line.woff2",
+  weight: "400 900",
+  variable: "--font-line",
+  display: "swap",
+});
+
+// The interactive examples still use the full app alphabet, including
+// accented letters and tabular figures. Request it when an example is shown.
+export const demo = localFont({
+  src: "../../app/fonts/GolosText.woff2",
+  weight: "400 900",
+  variable: "--font-golos",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: "Arial",
+});
+
 export const display = localFont({
   src: "../../app/fonts/BricolageGrotesque.woff2",
   // The source carries opsz, wdth and wght. The shipped file keeps opsz whole
@@ -75,6 +96,7 @@ export const display = localFont({
   // descriptor keeps the source's range on purpose.
   weight: "200 800",
   variable: "--font-display",
+  preload: false,
   display: "optional",
   declarations: [
     {
@@ -107,6 +129,7 @@ export const mono = localFont({
   // across 400-700; the descriptor keeps the source's 300-700 on purpose.
   weight: "300 700",
   variable: "--font-mono",
+  preload: false,
   display: "optional",
   declarations: [
     {

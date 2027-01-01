@@ -1,322 +1,147 @@
-/**
- * /pricing, v4 "FIRST RESPONSE" (DESIGN-DIRECTION v4 §6 PRICING template +
- * COPY-DECK v2 /pricing, copy verbatim; owner amendment 13). The trust
- * weapon: the most mono-dense page on the site, and
- * a buy button instead of a sales call.
- *
- * Band order: Dateline Header ($58 FIRST MONTH (US) · $29 AFTER) → THE PLAN
- * BUILDER (the centerpiece per the 2026-07-07 owner ruling: pick a plan,
- * toggle the sellable add-ons, live totals from the shared constants,
- * the $29 US registration fee always a separate first-month line, CTA carries
- * the configuration into signup) → crew-size slider with the link to /compare
- * → Honesty Ledger (the costs besides the plan) and the first-week timeline → the
- * segment counter running the real billing code in a Panel Frame → leaving
- * → pricing FAQ (4) → final CTA (Frost; the cobalt band is home-only).
- *
- * SoftwareApplication + BreadcrumbList JSON-LD only, NO FAQPage (dead rich
- * result). No em-dashes anywhere in rendered text (Law 6).
- *
- * #328 CURRENCY RULE, which the figures quoted above now obey: every US figure
- * on this page is USD and every Canada figure is CAD, and neither is typed. The
- * country branch IS the currency branch (pricing-data.ts explains why that is a
- * fact about the page rather than an assumption about the reader), and prose
- * that sits outside a branch uses <PlanPrice>, which reads the same site-wide
- * country signal. The one exception is `metadata`, which cannot follow a reader
- * it is resolved before; the note on STARTER_USD says so out loud.
- */
-
-import { navCopy } from "@/i18n/marketing/nav";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
-import {
-  ConvergedField,
-  CtaButton,
-  Dateline,
-  FrCard,
-  FrSection,
-  PanelFrame,
-} from "@/components/marketing/fr";
-import { CountryOnly, CountryText } from "@/components/marketing/country";
-import { CrewSizeSliderStatic } from "@/components/marketing/interactive/crew-size-slider-static";
-import { LazyCrewSizeSlider } from "@/components/marketing/lazy/lazy-crew-size-slider";
-import { CountryToggle } from "@/components/marketing/pricing/country-toggle";
+import { LazySegmentCounter } from "@/app/(marketing)/pricing/lazy-segment-counter";
+import { faqs, ledger, ledgerCa, planFairUseNote, plansFor } from "@/app/(marketing)/pricing/pricing-data";
+import { SegmentCounterStatic } from "@/app/(marketing)/pricing/segment-counter-static";
+import { CountryOnly } from "@/components/marketing/country";
+import { CtaButton, FrSection, PanelFrame } from "@/components/marketing/fr";
+import { Question } from "@/components/marketing/fr/question";
 import { FirstWeekTimeline } from "@/components/marketing/home/first-week-timeline";
+import { PlanRows } from "@/components/marketing/home/the-deal";
+import { CountryToggle } from "@/components/marketing/pricing/country-toggle";
 import { HonestyLedger } from "@/components/marketing/pricing/honesty-ledger";
 import { PlanBuilder } from "@/components/marketing/pricing/plan-builder";
 import { JsonLd } from "@/components/marketing/ui/json-ld";
-import { Reveal } from "@/components/marketing/ui/reveal";
-import { breadcrumbJsonLd, softwareApplicationJsonLd } from "@/lib/marketing/seo";
-import { APP_LINKS, appLink, LIVE_ROUTES } from "@/lib/marketing/site";
-import { LazySegmentCounter } from "@/app/(marketing)/pricing/lazy-segment-counter";
-import {
-  faqs,
-  ledger,
-  ledgerCa,
-  planFairUseNote,
-  plansFor,
-  pricingDateline,
-  pricingDatelineCa,
-} from "@/app/(marketing)/pricing/pricing-data";
-import { SegmentCounterStatic } from "@/app/(marketing)/pricing/segment-counter-static";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { pricingCopy } from "@/i18n/marketing/pricing";
+import { breadcrumbJsonLd, softwareApplicationJsonLd } from "@/lib/marketing/seo";
+import { LIVE_ROUTES } from "@/lib/marketing/site";
 import { localizedPath } from "@/lib/marketing/translated-pages";
 
-const PATH = LIVE_ROUTES.pricing;
+import styles from "./pricing/builder.module.css";
 
-export function PricingPageBody({
-  locale = "en",
-}: {
-  locale?: MarketingLocale;
-}) {
+const link = "frn-focus font-semibold underline underline-offset-4 hover:decoration-2";
+
+export function PricingPageBody({ locale = "en" }: { locale?: MarketingLocale }) {
   const copy = pricingCopy(locale);
-  const french = locale === "fr-CA";
   return (
     <>
       <JsonLd
         data={[
           softwareApplicationJsonLd(),
           breadcrumbJsonLd([
-            { name: copy.breadcrumbHome, path: french ? "/fr" : "/" },
-            { name: copy.breadcrumbSelf, path: french ? "/fr/tarifs" : PATH },
+            { name: copy.breadcrumbHome, path: localizedPath("/", locale) },
+            { name: copy.breadcrumbSelf, path: localizedPath(LIVE_ROUTES.pricing, locale) },
           ]),
         ]}
       />
-
-      {/* Dateline Header (§5.1): the chip is the page's load-bearing fact. */}
-      <FrSection as="header" className="pb-6 md:pb-10">
-        <div className="mx-auto max-w-3xl text-center">
-          <ConvergedField variant="mark" className="mx-auto h-9 w-auto" />
-          <div className="mt-6">
-            {/* The load-bearing fact follows the site-wide country: a US visitor
-                sees the $58-first-month-then-$29 arithmetic, a Canadian visitor
-                the flat monthly price with no registration fee. Never paired. */}
-            <Dateline>
-              <CountryText
-                us={pricingDateline(locale)}
-                ca={pricingDatelineCa(locale)}
-              />
-            </Dateline>
+      <section id="build" className={styles.stage}>
+        <div className={styles.heading}>
+          <h1>{copy.h1}</h1>
+          <p>{copy.heroSub}</p>
+          <CountryToggle className="noscript:hidden" locale={locale} />
+        </div>
+        <div className={styles.quote}>
+          <h2 className="sr-only">{copy.buildTitle}</h2>
+          <div className="noscript:hidden">
+            <PlanBuilder plans={plansFor("usd", locale)} locale={locale} />
           </div>
-          <h1 className="fr-h1 mt-5 text-[color:var(--fr-ink)]">
-            {copy.h1}
-          </h1>
-          <p className="fr-body mx-auto mt-6 max-w-2xl text-[color:var(--fr-ink-70)]">
-            {copy.heroSub}
+          <noscript>
+            <PlanRows locale={locale} />
+          </noscript>
+          <p className={styles.change}>{copy.builderChangePlans}</p>
+          <p className={styles.footnote}>
+            {planFairUseNote(locale)}{" "}
+            <Link href={`${localizedPath(LIVE_ROUTES.fairUse, locale)}#allowances`} className={link}>
+              {copy.fairUseLink}
+            </Link>
           </p>
+        </div>
+        <div className={styles.enterprise}>
+          <div>
+            <h2 className="fr-h3">{copy.enterpriseTitle}</h2>
+            <p className="mt-2 text-lg text-[color:var(--fr-ink-70)]">{copy.enterpriseBody}</p>
+          </div>
+          <Link
+            href={localizedPath(LIVE_ROUTES.contact, locale)}
+            className="frn-focus inline-flex min-h-11 items-center gap-3 text-lg font-semibold underline-offset-4 hover:underline"
+          >
+            {copy.enterpriseCta}
+            <ArrowRight size={20} aria-hidden />
+          </Link>
+        </div>
+      </section>
+
+      <FrSection
+        ground="frost"
+        containerClassName="grid grid-cols-1 items-start gap-8 lg:grid-cols-[4fr_7fr] lg:gap-[7%]"
+      >
+        <div>
+          <h2 className="fr-h2">{copy.ledgerTitle}</h2>
+          <FirstWeekTimeline className="mt-8" locale={locale} />
+        </div>
+        <div>
+          <CountryOnly country="us">
+            <HonestyLedger entries={ledger(locale)} locale={locale} />
+          </CountryOnly>
+          <CountryOnly country="ca">
+            <HonestyLedger entries={ledgerCa(locale)} locale={locale} />
+          </CountryOnly>
         </div>
       </FrSection>
 
-      {/* The plan section reads the single site-wide country (provided by the
-          marketing layout), so the pricing toggle and the nav selector move the
-          same state. The toggle branches only the country-specific facts: the
-          registration fee line and the "first month" math in the builder
-          receipt, and the activation timeline card below. Base and add-on prices
-          never change (USD, plus tax). The default is US, so the whole section
-          is server-rendered and complete without JavaScript. */}
-      <>
-        {/* THE PLAN BUILDER: the page's centerpiece (owner ruling 2026-07-07).
-            Pick Starter or Pro, toggle the sellable add-ons, and the
-            receipt totals live from the same shared constants checkout bills
-            from. Server-rendered at its true default (Starter, no add-ons,
-            $29/mo, $58 first month US), so the page is complete without JS. */}
-        <FrSection ground="frost" id="build" className="pt-12 md:pt-16">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="fr-h2 text-[color:var(--fr-ink)]">
-              {copy.buildTitle}
-            </h2>
-            {/* The country toggle: US shops see the $29 registration fee and
-                the carrier wait; Canadian businesses texting Canadian
-                customers see neither. */}
-            <CountryToggle className="mt-8" locale={locale} />
-            <div className="mt-8">
-              <PlanBuilder plans={plansFor("usd", locale)} locale={locale} />
-            </div>
-            {/* #85: the plan's allowances are a fair-use line, not a hard wall.
-                This footnote is the plan-card fair-use reference the dynamic
-                limits model leans on. */}
-            <p className="mt-8 max-w-3xl text-[0.8125rem] leading-relaxed text-[color:var(--fr-ink-55)]">
-              {planFairUseNote(locale)}{" "}
-              <Link
-                href={localizedPath(LIVE_ROUTES.fairUse, locale)}
-                className="font-medium text-[color:var(--fr-olive)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)]"
-              >
-                {copy.fairUseLink}
+      <FrSection containerClassName="grid grid-cols-1 gap-8 md:grid-cols-[4fr_7fr] md:gap-[6%]">
+        <div>
+          <h2 className="fr-h2">{copy.faqTitle}</h2>
+          <Link
+            href={localizedPath(LIVE_ROUTES.compareIndex, locale)}
+            className={`${link} mt-4 inline-flex min-h-11 items-center`}
+          >
+            {copy.compareLink}
+          </Link>
+        </div>
+        <div className="min-w-0 border-t border-[color:var(--fr-rule)]">
+          {faqs(locale).map((item) => (
+            <Question key={item.q} title={item.q}>
+              {item.a}
+            </Question>
+          ))}
+          <Question title={copy.segmentTitle}>
+            <p className="mb-5">{copy.segmentBody}</p>
+            <PanelFrame ariaLabel={copy.segmentAria}>
+              <LazySegmentCounter locale={locale} fallback={<SegmentCounterStatic locale={locale} />} />
+            </PanelFrame>
+          </Question>
+          <Question title={copy.leaveTitle}>
+            <p>
+              {copy.leaveCancel} {copy.leavePaid}
+            </p>
+            <p className="mt-3">
+              {copy.leaveNumber} {copy.leavePerson}
+            </p>
+            <p className="mt-4">
+              <Link href={localizedPath(LIVE_ROUTES.terms, locale)} className={link}>
+                {copy.termsLink}
               </Link>
             </p>
-          </div>
-        </FrSection>
-
-        {/* Enterprise: the contact-sales tier for crews past Pro's 15 seats
-            (#83). Deliberately NOT part of the interactive builder above (no
-            self-serve checkout, no Stripe price) — a quiet "talk to us" card
-            that keeps the flat, no-per-user promise at custom scale. */}
-        <FrSection>
-          <FrCard className="mx-auto flex max-w-3xl flex-col gap-6 p-6 md:flex-row md:items-center md:justify-between md:p-8">
-            <div>
-              <h2 className="fr-h3 text-[color:var(--fr-ink)]">
-                {copy.enterpriseTitle}
-              </h2>
-              <p className="fr-body mt-2 max-w-xl text-[color:var(--fr-ink-70)]">
-                {copy.enterpriseBody}
-              </p>
-            </div>
-            <CtaButton
-              href={localizedPath(LIVE_ROUTES.contact, locale)}
-              variant="secondary"
-              className="shrink-0"
-            >
-              {copy.enterpriseCta}
-            </CtaButton>
-          </FrCard>
-        </FrSection>
-
-        {/* Crew-size slider (demoted below the builder per the owner ruling):
-            the cobalt flat line vs the Flare climbing line. */}
-        <FrSection ground="frost">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="fr-h2 text-[color:var(--fr-ink)]">
-              {copy.sliderTitle}
-            </h2>
-          </div>
-          <Reveal className="mx-auto mt-10 max-w-xl">
-            <LazyCrewSizeSlider
-              locale={locale}
-              fallback={<CrewSizeSliderStatic locale={locale} />}
-            />
-          </Reveal>
-          <p className="mt-8 text-center">
-            <Link
-              href={localizedPath(LIVE_ROUTES.compareIndex, locale)}
-              className="text-[0.9375rem] font-semibold text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-            >
-              {copy.compareLink}
-            </Link>
-          </p>
-        </FrSection>
-
-        {/* The Honesty Ledger band: every cost besides the plan, then the first-week timeline
-            (country-aware). */}
-        <FrSection>
-          <div className="mx-auto max-w-3xl">
-            <h2 className="fr-h2 text-[color:var(--fr-ink)]">
-              {copy.ledgerTitle}
-            </h2>
-
-            {/* The cost list follows the site-wide country. A US visitor sees
-                the $29 registration / $58-first-month row; a Canadian visitor
-                sees the no-registration, no-fee row in its place, and never the
-                US fee that doesn't apply to them (owner ruling v1). */}
-            <Reveal className="mt-10">
-              <CountryOnly country="us">
-                <HonestyLedger entries={ledger(locale)} locale={locale} />
-              </CountryOnly>
-              <CountryOnly country="ca">
-                <HonestyLedger entries={ledgerCa(locale)} locale={locale} />
-              </CountryOnly>
-            </Reveal>
-
-            <Reveal>
-              <FirstWeekTimeline className="mt-6" locale={locale} />
-            </Reveal>
-          </div>
-        </FrSection>
-      </>
-
-      {/* Text-length explainer + the counter running the real billing code,
-          staged in a Panel Frame with the app's own tokens (Law 2). */}
-      <FrSection>
-        <div className="mx-auto grid max-w-4xl grid-cols-1 gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
-          <div>
-            <h2 className="fr-h2 text-[color:var(--fr-ink)]">
-              {copy.segmentTitle}
-            </h2>
-            <p className="fr-body mt-5 text-[color:var(--fr-ink-70)]">
-              {copy.segmentBody}
-            </p>
-          </div>
-          <Reveal>
-            <PanelFrame ariaLabel={copy.segmentAria}>
-              <LazySegmentCounter
-              locale={locale}
-              fallback={<SegmentCounterStatic locale={locale} />}
-            />
-            </PanelFrame>
-          </Reveal>
+          </Question>
         </div>
       </FrSection>
-
-      {/* #425: what happens when somebody leaves, told honestly (#413). Every line is
-          something the product does: cancelling in billing settings (#421), a person
-          reachable inside the app (#382). */}
-      <FrSection ground="frost">
-        <FrCard className="mx-auto max-w-3xl p-6 sm:p-10">
-          <h2 className="fr-h3 text-[color:var(--fr-ink)]">{copy.leaveTitle}</h2>
-          <ul className="mt-4 space-y-2 text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-            <li>{copy.leaveCancel}</li>
-            <li>{copy.leavePaid}</li>
-            <li>{copy.leaveNumber}</li>
-            <li>{copy.leavePerson}</li>
-          </ul>
-          <p className="mt-4">
-            <Link
-              href={localizedPath(LIVE_ROUTES.terms, locale)}
-              className="text-[0.9375rem] font-semibold text-[color:var(--fr-olive)] underline-offset-2 hover:underline"
-            >
-              {copy.termsLink}
-            </Link>
-          </p>
-        </FrCard>
-      </FrSection>
-
-      {/* Pricing FAQ (4). Native <details>; separation is space and Frost,
-          not rules (Law 10). Numbers in FAQ prose stay in the body face (the
-          prose exception, §3). */}
-      <FrSection>
-        <div className="mx-auto max-w-3xl">
-          <h2 className="fr-h2 text-center text-[color:var(--fr-ink)]">
-            {copy.faqTitle}
-          </h2>
-          <div className="mt-12 space-y-3">
-            {faqs(locale).map((item) => (
-              <details
-                key={item.q}
-                className="group rounded-xl bg-[color:var(--fr-frost)]"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-5 py-4 text-left text-[1.0625rem] font-medium text-[color:var(--fr-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--fr-olive)] [&::-webkit-details-marker]:hidden">
-                  {item.q}
-                  <span
-                    className="shrink-0 text-[color:var(--fr-ink-55)] transition-transform duration-200 group-open:rotate-45"
-                    aria-hidden
-                  >
-                    +
-                  </span>
-                </summary>
-                <p className="px-5 pb-5 text-[0.9375rem] leading-relaxed text-[color:var(--fr-ink-70)]">
-                  {item.a}
-                </p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </FrSection>
-
-      {/* Final CTA (Frost; the one cobalt band lives on home only). */}
-      <FrSection ground="frost" className="relative overflow-hidden">
-        <ConvergedField
-          variant="backdrop"
-          className="pointer-events-none absolute inset-0 h-full w-full text-[color:var(--fr-olive)] opacity-[0.08]"
-        />
-        <div className="relative mx-auto max-w-3xl text-center">
-          <h2 className="fr-h2 text-[color:var(--fr-ink)]">
-            {copy.ctaTitle}
-          </h2>
-          <div className="mt-8 flex justify-center">
-            <CtaButton href={appLink(APP_LINKS.signup, locale)} size="lg">
-              {navCopy(locale).ctaPrimary}
-            </CtaButton>
-          </div>
-        </div>
+      <FrSection
+        ground="ink"
+        className={styles.close}
+        containerClassName="flex flex-wrap items-center justify-between gap-6"
+      >
+        <h2 className="fr-h2">{copy.ctaTitle}</h2>
+        <CtaButton
+          href="#build"
+          size="lg"
+          className="gap-3 focus-visible:outline-[color:var(--fr-on-inverse)]"
+        >
+          {copy.buildTitle}
+          <ArrowRight size={22} aria-hidden />
+        </CtaButton>
       </FrSection>
     </>
   );

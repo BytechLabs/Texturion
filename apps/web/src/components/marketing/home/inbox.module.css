@@ -1,0 +1,999 @@
+.stage {
+  container: inbox / inline-size;
+  background: var(--fr-inverse);
+  color: var(--fr-on-inverse);
+  overflow: clip;
+  position: relative;
+  isolation: isolate;
+  padding: clamp(2.9rem, 4.1vw, 8rem) var(--site-gutter) clamp(3rem, 4vw, 6.6rem);
+}
+.stage:focus {
+  outline: none;
+}
+.lead,
+.links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2vw;
+}
+.lead h2 {
+  font-size: 10.2vw;
+  letter-spacing: -0.059em;
+  line-height: 0.93;
+  font-weight: 545;
+  margin-left: -0.05em;
+}
+.lead h2:lang(fr) {
+  font-size: 9.3vw;
+}
+.lead p {
+  max-width: 29.5vw;
+  font-size: clamp(1.22rem, 1.68vw, 3rem);
+  letter-spacing: -0.033em;
+  font-weight: 490;
+  line-height: 1.2;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 1em;
+  color: var(--fr-brand);
+  font-size: clamp(1.06rem, 1.35vw, 2.5rem);
+  min-height: 2.75rem;
+  margin-top: 0.4em;
+  line-height: 1.2;
+  font-weight: 535;
+  letter-spacing: -0.022em;
+  border-bottom: 1px solid;
+}
+.toggle svg {
+  width: 1.16em;
+  height: 1.16em;
+}
+.toggle:hover {
+  color: var(--fr-on-inverse);
+}
+.sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19.7vw;
+  position: relative;
+  align-items: center;
+  gap: 5.7vw;
+  margin: 4.4vw 2.9vw 5.55vw;
+  perspective: 180vw;
+}
+.captures,
+.demo {
+  display: contents;
+}
+.sample[data-screens] .demo,
+.sample:not([data-screens]) .captures {
+  display: none;
+}
+.sample[data-screens] {
+  grid-template-columns: minmax(0, 1fr) 19.4vw;
+  gap: 3.9vw;
+  margin-top: 4.15vw;
+}
+.computer,
+.phone {
+  --unit: 1vw;
+  --rim: calc(0.8 * var(--unit));
+  --corner: calc(1.9 * var(--unit));
+  background: #0d0e0e;
+  padding: var(--rim);
+  border-radius: calc(var(--rim) + var(--corner));
+  box-shadow:
+    0 0 0 0.1vw #737777,
+    0 0 0 0.17vw #bababa,
+    0 0 0 0.25vw #494a4a,
+    0.1vw 0.43vw 0 0.16vw #070707,
+    1.1vw 1.9vw 2.1vw #0b08085c;
+}
+.computer {
+  --rim: calc(1.14 * var(--unit));
+  --corner: calc(1.6 * var(--unit));
+}
+.computer img,
+.phone img {
+  border-radius: var(--corner);
+}
+.phone {
+  transform: rotate(4deg);
+}
+.sample .computer:focus-visible,
+.sample .phone:focus-visible {
+  outline: 3px solid var(--fr-brand);
+  outline-offset: 6px;
+}
+.cord {
+  container-type: size;
+  content-visibility: auto;
+  max-width: none;
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 124vw;
+  height: min(70.27vw, 127%);
+}
+.sample[data-screens] .cord {
+  height: min(70vw, 162%);
+}
+.cord img {
+  /* The oversized coil starts offscreen. Keep the empty image in view so
+     the browser can start its lazy download when the inbox scrolls in. */
+  margin-inline: auto;
+  width: 100%;
+  max-height: 100%;
+  object-fit: fill;
+}
+/* The coiled cord fills a different frame on each screen. Constrain the
+   longer axis first and let a missing image collapse on the other one. */
+@container (aspect-ratio < 1710/969) {
+  .cord img {
+    width: auto;
+    height: 100%;
+  }
+}
+.views {
+  display: none;
+}
+/* The ringing screen uses a small alphabet. Customer texts need the full
+   app font regardless of which device stylesheet arrives last. */
+.desk,
+.outside .mobile {
+  font-family: var(--font-golos), system-ui, sans-serif;
+  font-weight: 425;
+  line-height: 1.34;
+}
+.desk {
+  font-size: clamp(0.94rem, 1.131vw, 2.5rem);
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  color: var(--app-ink);
+  letter-spacing: -0.012em;
+  border-radius: 2.48em;
+  overflow: hidden;
+  border: 1.14em solid #101010;
+  box-shadow:
+    0 0 0.04em 0.04em #000,
+    0 0 0.2em 0.125em #a9aaa9,
+    0 0 0.09em 0.22em #494b4d,
+    0 0 0 0.29em #767878,
+    0.15em 0.32em 0 #070707,
+    0.75em 1.4em 1.8em #06080480;
+}
+.list {
+  background: var(--app-ground);
+  padding: 1.75em 0.75em;
+  min-width: 0;
+}
+.list h3,
+.header h3 {
+  font-weight: 610;
+  font-size: 1.12em;
+  letter-spacing: -0.022em;
+}
+.list h3 {
+  font-size: 1.35em;
+  margin: 0 0.48em 1em;
+}
+.contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.37em;
+}
+.contacts button {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.95em 0.75em;
+  text-align: left;
+  border-radius: 0.82em;
+  min-width: 0;
+  color: var(--app-ink);
+  width: 100%;
+}
+.contacts button:hover {
+  background: var(--app-inset);
+}
+.contacts button[aria-pressed="true"] {
+  background: var(--app-paper);
+  box-shadow: 0 0.12em 0.22em rgb(0 0 0/0.03);
+}
+.contacts button > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.contacts button > svg {
+  opacity: 0;
+  flex: none;
+}
+.contacts button[aria-pressed="true"] > svg {
+  opacity: 1;
+}
+.contacts strong {
+  font-weight: 600;
+  font-size: 0.94em;
+  white-space: nowrap;
+}
+.contacts small,
+.header p {
+  font-size: 0.83em;
+  font-weight: 440;
+  color: var(--app-muted);
+}
+.contacts small {
+  margin-top: 0.22em;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  height: 2.8em;
+  aspect-ratio: 1;
+  flex: none;
+  font-size: 0.77em;
+  font-weight: 600;
+  background: var(--app-line);
+  color: var(--app-ink);
+  border-radius: 0.9em;
+}
+.contacts button[aria-pressed="true"] .avatar {
+  background: var(--app-lime);
+  color: var(--app-lime-foreground);
+}
+.thread {
+  min-width: 0;
+  background: var(--app-paper);
+}
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.panel > div {
+  grid-area: 1/1;
+}
+.panel > [aria-hidden="true"] {
+  visibility: hidden;
+}
+.recap h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.74em;
+}
+.header {
+  border-bottom: 1px solid var(--app-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55em;
+  padding: 1em 1.55em;
+}
+.header button {
+  display: flex;
+  align-items: center;
+  gap: 0.48em;
+  padding: 0.6em 0.88em;
+  min-height: 2.75rem;
+  font-weight: 535;
+  font-size: 0.88em;
+  background: var(--app-paper);
+  color: var(--app-ink);
+  border-radius: 2em;
+}
+.header button[aria-expanded="false"] {
+  box-shadow: inset 0 0 0 1px var(--app-muted);
+}
+.header button:hover {
+  background: var(--app-line);
+}
+.header button[aria-expanded="true"] {
+  color: var(--app-paper);
+  background: var(--app-ink);
+}
+.desk button:focus-visible,
+.desk a:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 2px;
+}
+.history,
+.recap {
+  padding: 0.95em 1.34em 1.23em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.86em;
+  min-height: 28.65em;
+}
+.event {
+  font-size: 0.83em;
+  color: var(--app-muted);
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.question {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3em;
+}
+.photo {
+  border-radius: 0.9em;
+  width: 5.3em;
+}
+.question p,
+.sent,
+.bubbles > p {
+  background: var(--app-bubble-in);
+  padding: 0.67em 0.89em;
+  border-radius: 0.94em;
+  max-width: 84%;
+  border-top-left-radius: 0.22em;
+}
+.sent {
+  color: var(--app-olive-foreground);
+  background: var(--app-bubble-out);
+  border-radius: 0.94em 0.25em 0.94em 0.94em;
+  align-self: flex-end;
+}
+.sent strong,
+.note strong {
+  font-size: 0.81em;
+  display: flex;
+  gap: 0.44em;
+  align-items: center;
+  font-weight: 620;
+  margin-bottom: 0.21em;
+}
+.note {
+  background: var(--app-note);
+  color: var(--app-note-ink);
+  border-radius: 0.7em;
+  padding: 0.88em 1em;
+}
+.recap {
+  justify-content: center;
+  align-items: start;
+  padding-inline: 2.55em;
+}
+.recap h4,
+.recap a {
+  font-size: 0.94em;
+  font-weight: 610;
+}
+.recap p {
+  font-weight: 475;
+  letter-spacing: -0.03em;
+  font-size: 1.51em;
+  line-height: 1.23;
+}
+.recap a {
+  margin-top: 0.8em;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  border-bottom: 1px solid;
+  padding-bottom: 0.24em;
+}
+.outside {
+  --case: max(13rem, 19.7vw);
+  width: var(--case);
+  aspect-ratio: 1/2.063;
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotate(4.4deg) rotateY(-12deg);
+}
+.outside .mobile {
+  --phone-screen: #f8f8f7;
+  color: #121312;
+}
+.sms {
+  background: #fff;
+  color: #131415;
+  position: absolute;
+  inset: 0;
+  font-size: 1.06em;
+}
+.from {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.95em;
+  gap: 0.42em;
+  font-weight: 520;
+  padding: 3.5em 0.65em 0.77em;
+  background: var(--phone-screen);
+  border-bottom: 1px solid #ddd;
+}
+.from b {
+  display: grid;
+  place-items: center;
+  border-radius: 2em;
+  width: 2.18em;
+  height: 2.18em;
+  color: white;
+  background: #737478;
+  font-size: 1.6em;
+  font-weight: 540;
+}
+.bubbles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75em;
+  padding: 1.55em 0.86em;
+  line-height: 1.25;
+}
+.bubbles > p {
+  align-self: flex-start;
+  background: #e9e9e9;
+  color: #171815;
+  border-radius: 1.25em 1.25em 1.25em 0.33em;
+}
+.bubbles .question {
+  align-items: flex-end;
+}
+.bubbles .photo {
+  width: 7.9em;
+}
+.bubbles .question p {
+  background: #197937;
+  color: white;
+  border-radius: 1.25em 1.25em 0.33em 1.25em;
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: clamp(1.07rem, 1.4vw, 2.5rem);
+  font-weight: 535;
+  letter-spacing: -0.02em;
+  gap: 1em;
+  border-bottom: 1px solid;
+  padding-bottom: 0.31em;
+}
+.links a:hover {
+  color: var(--fr-brand);
+}
+.links svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.toggle:focus-visible,
+.links a:focus-visible,
+.views button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .history > *,
+  .recap,
+  .bubbles > * {
+    animation: up 0.38s cubic-bezier(0.22, 0.61, 0.23, 1) both;
+  }
+  .history > *:nth-child(2),
+  .bubbles > *:nth-child(1) {
+    animation-delay: 40ms;
+  }
+  .history > *:nth-child(3),
+  .bubbles > *:nth-child(2) {
+    animation-delay: 100ms;
+  }
+  .history > *:nth-child(4) {
+    animation-delay: 160ms;
+  }
+  .history > *:nth-child(5),
+  .bubbles > *:nth-child(3) {
+    animation-delay: 220ms;
+  }
+}
+@keyframes up {
+  from {
+    transform: translateY(0.8em);
+    opacity: 0.01;
+  }
+}
+@media (min-aspect-ratio: 5/3) and (min-width: 74.01rem) {
+  .stage {
+    padding-top: 2.55vw;
+  }
+  .lead h2 {
+    font-size: 9.2vw;
+  }
+  .lead h2:lang(fr) {
+    font-size: 8.65vw;
+  }
+  .lead p {
+    font-size: 1.58vw;
+  }
+  .sample {
+    margin-top: 3.2vw;
+  }
+  .desk {
+    font-size: clamp(0.9rem, 1.088vw, 2.35rem);
+  }
+  .outside {
+    --case: 18.95vw;
+  }
+}
+/* Leave room for the last message on short laptops. The product view
+   keeps the full introduction when the reader switches back to the app. */
+@media (min-width: 62rem) and (max-height: 51rem),
+  (min-width: 62rem) and (min-aspect-ratio: 5/3) {
+  .lead[data-demo] h2 {
+    font-size: 7.1vw;
+  }
+  .lead[data-demo] p {
+    display: none;
+  }
+  .lead[data-demo] .toggle {
+    font-size: max(1.06rem, 1.6vw);
+  }
+  .lead[data-demo] + .sample {
+    margin-top: 1.8vw;
+  }
+}
+@container inbox (max-width: 69.3rem) {
+  .sample {
+    margin-inline: 1vw;
+    gap: 4.6vw;
+    grid-template-columns: 1fr minmax(14.8rem, 24vw);
+  }
+  .outside {
+    --case: max(14.8rem, 24vw);
+    transform: rotate(4deg) rotateY(-10deg);
+  }
+  .desk {
+    grid-template-columns: 30% 1fr;
+  }
+  .contacts button {
+    padding: 0.88em 0.64em;
+  }
+  .contacts button > svg {
+    display: none;
+  }
+  .list h3 {
+    font-size: 1.18em;
+  }
+}
+@container inbox (max-width: 58rem) {
+  .sample[data-screens] {
+    grid-template-columns: minmax(0, 1fr);
+    margin-block: 3.6rem;
+  }
+  .sample[data-screens] .cord {
+    height: 147%;
+    width: 126vw;
+  }
+  .computer {
+    --unit: 1.5vw;
+  }
+  .captures .phone {
+    display: none;
+  }
+  .sample {
+    margin-block: 4.5rem;
+  }
+  .cord {
+    width: 172vw;
+    height: 125%;
+  }
+  .lead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.24rem;
+  }
+  .lead h2 {
+    font-size: 14vw;
+  }
+  .lead h2:lang(fr) {
+    font-size: 12.9vw;
+  }
+  .lead p {
+    max-width: 30em;
+  }
+  .history,
+  .recap {
+    padding: 1.2em;
+  }
+  .desk {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .list {
+    padding: 0.85em 1em;
+  }
+  .list h3 {
+    font-size: 1rem;
+    margin-left: 0;
+    margin-bottom: 0.55em;
+  }
+  .contacts {
+    flex-direction: row;
+    gap: 0.6em;
+  }
+  .contacts button {
+    flex: 1;
+    text-align: center;
+    padding: 0.42em 0.22em;
+    justify-content: center;
+    min-height: 2.75rem;
+  }
+  .contacts strong {
+    white-space: normal;
+    line-height: 1.18;
+    font-size: 0.94em;
+  }
+  .contacts small,
+  .avatar {
+    display: none;
+  }
+  .header {
+    padding: 0.86em 1em;
+  }
+  .links {
+    flex-wrap: wrap;
+    row-gap: 1rem;
+  }
+}
+
+@media (max-width: 45rem) {
+  .stage {
+    padding-top: clamp(1.86rem, 4.48svh, 2.96rem);
+  }
+}
+@container inbox (max-width: 42.15rem) {
+  .lead {
+    gap: 1rem;
+  }
+  .sample {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.09rem;
+    margin: 1.11rem 0 1.8rem;
+    perspective: none;
+    scroll-margin-top: 4.5rem;
+  }
+  .cord,
+  .captures .computer {
+    display: none;
+  }
+  .sample[data-screens] {
+    margin: 2.35rem 0 2.95rem;
+  }
+  .captures .phone {
+    --unit: min(4.5vw, 1.05rem);
+    display: block;
+    width: min(84vw, 21rem);
+    margin: auto;
+    transform: none;
+    box-shadow:
+      0 0 0 1px #676868,
+      0 0 0 2px #acafaf,
+      0 0 0 3px #505250,
+      0.07rem 0.36rem 0 0.15rem #080908,
+      0.7rem 1.6rem 1.9rem rgb(7 5 0 / 0.48);
+  }
+  .sample[data-screens] .cord {
+    display: block;
+    width: max(251vw, 53rem);
+    height: 115%;
+    rotate: -29deg;
+  }
+  /* Keep all three destinations in reach while reading a long exchange. */
+  .lead[data-demo],
+  .lead[data-demo] > div {
+    display: contents;
+  }
+  .lead[data-demo] p,
+  .lead[data-demo] .controls {
+    margin-top: 1rem;
+  }
+  .lead[data-demo] .controls {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--fr-inverse);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 0.35rem;
+    gap: 0.25rem 1rem;
+  }
+  .lead[data-demo] .toggle {
+    margin: 0;
+    gap: 0.45em;
+    font-size: clamp(0.96rem, 4.25vw, 1.15rem);
+    border-bottom: 0;
+  }
+  .views {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+  }
+  .views button {
+    padding-block: 0.72rem;
+    font-size: clamp(0.96rem, 4.25vw, 1.15rem);
+    min-height: 2.75rem;
+    letter-spacing: -0.022em;
+    font-weight: 555;
+    color: var(--fr-on-inverse-70);
+    border-bottom: 2px solid transparent;
+  }
+  .views button[aria-pressed="true"] {
+    color: var(--fr-brand);
+    border-bottom-color: currentColor;
+  }
+  .outside {
+    --case: min(72vw, 17.125rem);
+    margin-inline: auto;
+    transform: rotate(-3deg);
+    grid-area: 1/1;
+  }
+  .sample[data-customer="false"] .outside,
+  .sample[data-customer="true"] .desk {
+    visibility: hidden;
+  }
+  .desk {
+    align-self: start;
+    font-size: 0.94rem;
+    grid-area: 1/1;
+    border-width: 0.65em;
+    border-radius: 1.98em;
+  }
+  .list {
+    padding: 0.75em 0.89em;
+  }
+  .list h3 {
+    font-size: 0.92rem;
+  }
+  .contacts button {
+    background: var(--app-line);
+  }
+  .contacts button[aria-pressed="true"] {
+    background: var(--app-lime);
+    color: var(--app-lime-foreground);
+  }
+  .contacts button strong {
+    font-size: 0.9em;
+  }
+  .header {
+    padding: 0.65em 0.89em;
+  }
+  .header button {
+    font-size: 0.83em;
+  }
+  .history,
+  .recap {
+    padding: 0.88em;
+    gap: 0.69em;
+    min-height: 24.4em;
+  }
+  .recap {
+    justify-content: start;
+    padding-block: 1.2em;
+  }
+  .recap h4 svg {
+    width: 1.5em;
+    height: 1.5em;
+  }
+  .recap p {
+    font-size: 1.3em;
+  }
+  .recap a {
+    min-height: 2.75rem;
+    margin-top: 0;
+  }
+  .history .sent,
+  .history .question p {
+    max-width: 92%;
+  }
+  .history .question {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.51em;
+  }
+  .history .photo {
+    width: 4.6em;
+  }
+  .links a {
+    font-size: 1.07rem;
+  }
+}
+@media (max-width: 45rem) and (max-height: 42rem) {
+  .stage {
+    container: inbox / inline-size;
+    padding-top: 1.95rem;
+  }
+  .lead {
+    gap: 0.9rem;
+  }
+  .lead p {
+    font-size: 1.11rem;
+  }
+  .sample {
+    margin-top: 0.86rem;
+    gap: 0.78rem;
+  }
+  .history,
+  .recap {
+    gap: 0.63em;
+    min-height: 24em;
+  }
+  .list {
+    padding-block: 0.54em;
+  }
+  .list h3 {
+    margin-bottom: 0.46em;
+  }
+  .question p,
+  .sent,
+  .note {
+    padding: 0.56em 0.77em;
+  }
+  .header {
+    padding-block: 0.55em;
+  }
+}
+@media (max-width: 359px) {
+  .history,
+  .recap {
+    padding: 0.73em;
+  }
+  .header {
+    padding: 0.69em;
+  }
+  .header h3 {
+    font-size: 1.03em;
+  }
+  .header button {
+    font-size: 0.79em;
+    padding-inline: 0.62em;
+  }
+  .contacts {
+    gap: 0.33em;
+  }
+  .desk {
+    font-size: 0.89rem;
+    border-width: 0.54em;
+  }
+  .list h3 {
+    font-size: 0.91em;
+  }
+  .history,
+  .recap {
+    min-height: 24.1em;
+    gap: 0.49em;
+  }
+  .contacts button strong {
+    font-size: 0.87em;
+  }
+  .list {
+    padding-inline: 0.56em;
+  }
+  .header {
+    padding-block: 0.38em;
+  }
+}
+@container inbox (width < 17rem) {
+  .contacts,
+  .header,
+  .history .question {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .header button,
+  .contacts button {
+    justify-content: center;
+  }
+  .desk {
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@media (scripting: none) {
+  .lead {
+    scroll-margin-top: 2rem;
+  }
+  .stage:target .sample[data-screens] .captures,
+  .stage:target a[href="#inbox"],
+  .stage:not(:target) a[href="#inbox-app"],
+  button.toggle,
+  .views,
+  .header button {
+    display: none;
+  }
+  .stage:target .sample[data-screens] .demo {
+    display: contents;
+  }
+  .contacts {
+    display: none;
+  }
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    width: min(100%, 46em);
+    justify-self: center;
+  }
+  .list {
+    padding: 0.75em 1.15em;
+  }
+  .list h3 {
+    margin: 0;
+    font-size: 1em;
+  }
+  .history,
+  .recap {
+    min-height: 0;
+  }
+  .sample[data-customer="false"] .outside {
+    visibility: visible;
+  }
+  @container inbox (max-width: 42.15rem) {
+    .desk,
+    .outside {
+      grid-area: auto;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 45.01rem) {
+  @supports (animation-timeline: view()) {
+    .sample {
+      view-timeline: --exchange block;
+    }
+    .desk,
+    .outside,
+    .computer,
+    .phone,
+    .cord {
+      animation: open cubic-bezier(0.2, 0.75, 0.24, 1) both;
+      animation-timeline: --exchange;
+      animation-range: entry 0% entry 90%;
+    }
+    .cord {
+      animation-name: wire;
+      animation-range: entry 0% exit 100%;
+      animation-timing-function: linear;
+    }
+    .outside,
+    .phone {
+      animation-name: unfold;
+      animation-range: entry 4% entry 98%;
+    }
+  }
+}
+:global([data-exchange][data-still])
+  + .stage
+  :is(.history > *, .recap, .bubbles > *, .cord, .desk, .outside, .computer, .phone) {
+  animation: none;
+}
+:global([data-exchange][data-still]) + .stage .cord {
+  display: none;
+}
+@keyframes open {
+  from {
+    transform: translate3d(3vw, 6vw, -140px) rotate(-10deg) rotateY(30deg) rotateX(23deg);
+  }
+}
+@keyframes unfold {
+  from {
+    transform: translate3d(-9vw, 7vw, 0) rotate(-14deg) rotateY(-42deg);
+  }
+}
+@keyframes wire {
+  from {
+    transform: translateX(-7%) rotate(-4deg);
+  }
+  to {
+    transform: translateX(6%) rotate(3deg);
+  }
+}

@@ -40,11 +40,11 @@ describe("ConsentBanner (#124)", () => {
   it("asks with two equal one-tap answers and links the cookie policy", async () => {
     env.NEXT_PUBLIC_GTM_ID = "GTM-MTL658DD";
     const html = await renderBanner(true);
-    expect(html).toContain("Allow cookies");
-    expect(html).toContain("No thanks");
+    expect(html).toContain("Allow cookies for analytics and ads?");
+    expect(html).toContain(">Allow</button>");
+    expect(html).toContain(">Decline</button>");
     expect(html).toContain('href="/legal/cookies"');
-    // The honest framing: nothing is set on "no".
-    expect(html).toContain("Say no and we set none of them");
+    expect(html).toContain('aria-label="Details about cookies"');
   });
 
   it("overlays instead of inserting (fixed positioning, BLUEPRINT CLS law)", async () => {
@@ -57,8 +57,9 @@ describe("ConsentBanner (#124)", () => {
   it("uses French copy and the French policy route in the French shell", async () => {
     env.NEXT_PUBLIC_GTM_ID = "GTM-MTL658DD";
     const html = await renderBanner(true, "fr-CA");
-    expect(html).toContain("Autoriser les témoins");
-    expect(html).toContain("Non merci");
+    expect(html).toContain("Témoins d’analyse et de publicité");
+    expect(html).toContain(">Accepter</button>");
+    expect(html).toContain(">Refuser</button>");
     expect(html).toContain('href="/fr/temoins"');
     expect(html).not.toContain("Cookie policy");
   });

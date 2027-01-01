@@ -46,7 +46,7 @@ export default function NativeCaptchaPage() {
   }, []);
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background">
+    <div className="flex min-h-svh items-center justify-center bg-background">
       {siteKey ? (
         <Turnstile siteKey={siteKey} onToken={handleToken} />
       ) : (
@@ -54,6 +54,6 @@ export default function NativeCaptchaPage() {
           {t("onboarding.captchaNotConfigured")}
         </p>
       )}
-    </main>
+    </div>
   );
 }

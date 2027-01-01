@@ -1,26 +1,75 @@
-import { avatarInitials } from "@loonext/shared";
-import { Phone, PhoneIncoming, PhoneOff, Play } from "lucide-react";
+"use client";
+
+import { avatarInitials } from "@loonext/shared/public-site";
+import { Phone, PhoneIncoming, RotateCcw } from "lucide-react";
+import { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { callsCopy } from "@/i18n/marketing/calls";
+import { fill } from "@/i18n/marketing/fill";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 
-const RINGING = "Karen Mullins";
-const VOICEMAIL = "Ray Delgado";
-const ANSWERED = "Nadia Osei";
+import { PhoneArt } from "../phone-art";
+import styles from "./call.module.css";
+
+const caller = "Ray Delgado";
+const crew = ["Alex", "Sam", "Dale"] as const;
+type Member = (typeof crew)[number];
+type Example = { answered: Member | null; pick: (name: Member | null) => void };
+const Call = createContext<Example | null>(null);
+
+// A single example feeds the three devices and the team's actual call row layout.
+export function CallExample({ children }: { children: ReactNode }) {
+  const [answered, setAnswered] = useState<Member | null>(null);
+  const value = useMemo(() => ({ answered, pick: setAnswered }), [answered]);
+  return <Call.Provider value={value}>{children}</Call.Provider>;
+}
+
+export function TeamPhones({ label, locale }: { label: string; locale: MarketingLocale }) {
+  const copy = callsCopy(locale);
+  const { answered, pick } = useContext(Call)!;
+  return (
+    <div className={styles.stage} role="group" aria-label={label}>
+      <PhoneArt name="call-cord" className={styles.wire} />
+      {crew.map((name) => {
+        const active = name === answered;
+        const quiet = answered !== null && !active;
+        const phone = fill(copy.phone, { name });
+        return (
+          <div key={name} className={styles.line} data-quiet={quiet}>
+            <div className={styles.bar}>
+              <div>
+                <strong>{caller}</strong>
+                <span>{answered ? fill(copy.pickedUp, { name: answered }) : copy.visualIncoming}</span>
+              </div>
+              {quiet ? (
+                <span className={styles.stopped}>{phone}</span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="noscript:hidden"
+                    onClick={() => pick(active ? null : name)}
+                  >
+                    {active ? <RotateCcw aria-hidden /> : <Phone aria-hidden fill="currentColor" />}
+                    {active ? copy.replay : fill(copy.answer, { name })}
+                  </button>
+                  <span className="hidden noscript:inline">{phone}</span>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <span role="status" className="sr-only">
+        {answered ? fill(copy.pickedUpStatus, { name: answered }) : copy.visualIncoming}
+      </span>
+    </div>
+  );
+}
 
 /** One call in the list (calls/call-row.tsx). */
-function CallLine({
-  name,
-  time,
-  outcome,
-  children,
-}: {
-  name: string;
-  time: string;
-  outcome: string;
-  children?: ReactNode;
-}) {
+function CallLine({ name, time, outcome }: { name: string; time: string; outcome: string }) {
   return (
     <li className="flex gap-3 px-4 py-3.5">
       <span
@@ -30,60 +79,28 @@ function CallLine({
         {avatarInitials(name)}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-[14px] font-medium text-app-ink">{name}</span>
-          <span className="shrink-0 text-[12px] tabular-nums text-app-muted">{time}</span>
+        <p className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <span className="text-[14px] font-medium text-app-ink">{name}</span>
+          <span className="text-[12px] tabular-nums text-app-muted">{time}</span>
         </p>
         <p className="mt-0.5 flex items-center gap-2 text-[12.5px] text-app-muted">
           <PhoneIncoming className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
           {outcome}
         </p>
-        {children}
       </div>
     </li>
   );
 }
 
-/** The Calls page while a call rings (calls/call-bar.tsx), with a voicemail written out under it. */
-export function CallVisual({ locale = "en" }: { locale?: MarketingLocale }) {
+export function CallHistory({ locale, children }: { locale: MarketingLocale; children: ReactNode }) {
+  const { answered } = useContext(Call)!;
   const copy = callsCopy(locale);
   return (
-    <div className="bg-app-paper">
-      <div
-        data-phase="ringing"
-        className="call-strip flex items-center gap-2.5 border-b border-app-line px-4 py-3"
-      >
-        <span className="grid size-9 shrink-0 place-items-center rounded-app-card bg-[var(--call-fill)] text-[var(--call-label)]">
-          <PhoneIncoming className="size-5" strokeWidth={1.75} aria-hidden />
-        </span>
-        <p className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold text-app-ink">{RINGING}</span>
-          <span className="block text-[12px] font-medium text-[var(--call-label)]">
-            {copy.visualIncoming}
-          </span>
-        </p>
-        <span
-          role="img"
-          aria-label={copy.visualDecline}
-          className="grid size-10 shrink-0 place-items-center text-destructive"
-        >
-          <PhoneOff className="size-4" strokeWidth={1.75} aria-hidden />
-        </span>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-app-ctrl bg-[var(--app-lime)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--app-lime-foreground)]">
-          <Phone className="size-4" strokeWidth={1.75} aria-hidden />
-          {copy.visualAnswer}
-        </span>
-      </div>
-      <ul className="divide-y divide-app-line">
-        <CallLine name={VOICEMAIL} time={copy.visualVoicemailTime} outcome={copy.visualLeftVoicemail}>
-          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-app-line px-2.5 py-1 text-[12px] font-medium text-app-ink">
-            <Play className="size-3.5" strokeWidth={1.75} aria-hidden />
-            {copy.visualPlay}
-          </span>
-          <p className="mt-2 text-[13px] leading-[1.5] text-app-muted">{copy.visualTranscript}</p>
-        </CallLine>
-        <CallLine name={ANSWERED} time={copy.visualAnsweredTime} outcome={copy.visualAnsweredBy} />
-      </ul>
-    </div>
+    <ul className="divide-y divide-app-line bg-app-paper">
+      {answered && (
+        <CallLine name={caller} time={copy.justNow} outcome={fill(copy.pickedUp, { name: answered })} />
+      )}
+      <li>{children}</li>
+    </ul>
   );
 }

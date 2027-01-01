@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { metadata as authMetadata } from "./layout";
+import AuthLayout, { metadata as authMetadata } from "./layout";
 import InviteTitleLayout, {
   metadata as inviteMetadata,
 } from "./invite/[token]/layout";
 import LoginTitleLayout, { metadata as loginMetadata } from "./login/layout";
+import NativeCaptchaPage from "./native-captcha/page";
 import ResetTitleLayout, {
   metadata as resetMetadata,
 } from "./reset-password/layout";
@@ -26,9 +27,22 @@ vi.mock("@/components/shell/gate-header", () => ({
 vi.mock("../app-providers", () => ({
   AppProviders: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("../root-document", () => ({ metadata: {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("../root-document", () => ({
+  metadata: {},
+  RootDocument: ({ children }: { children: React.ReactNode }) => children,
+}));
 
-describe("(auth) group metadata", () => {
+describe("(auth) group layout", () => {
+  it("provides a single main landmark around each step, including the native captcha", async () => {
+    for (const step of [<form key="signup" />, <NativeCaptchaPage key="native" />]) {
+      const page = await AuthLayout({ children: <div data-testid="auth-step">{step}</div> });
+      const html = renderToStaticMarkup(page);
+      expect(html.match(/<main\b/g)).toHaveLength(1);
+      expect(html.split("<main")[1]?.split("</main>")[0]).toContain('data-testid="auth-step"');
+    }
+  });
+
   it("takes the whole auth surface out of search indexes", () => {
     // Transactional pages: noindex is the industry-standard posture, and the
     // per-route step layouts inherit it (no robots override on them).

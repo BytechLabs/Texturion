@@ -15,6 +15,8 @@
 import type { PlanId, PlanModule } from "@/lib/api/types";
 import type { Locale } from "@loonext/shared";
 
+import { localizedPath } from "./translated-pages";
+
 export const SITE_URL = "https://loonext.com";
 
 /** Absolute canonical for a path (leading slash), e.g. "/legal/terms". */
@@ -117,6 +119,12 @@ export function appLinkBase(origin: string | undefined): string {
 
 const APP_BASE = appLinkBase(process.env.NEXT_PUBLIC_APP_ORIGIN);
 const SIGNUP_URL = `${APP_BASE}/signup`;
+
+/** On the app host, / opens the signed-in workspace. Link back to the public site directly. */
+export function siteFromApp(path: string, locale: Locale): string {
+  const target = localizedPath(path, locale);
+  return APP_BASE ? absoluteUrl(target) : target;
+}
 
 export function appLink(path: string, locale: Locale): string {
   if (locale === "en") return path;

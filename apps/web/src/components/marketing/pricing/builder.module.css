@@ -1,0 +1,576 @@
+.stage {
+  background: var(--fr-ground);
+  color: var(--fr-ink);
+  padding: clamp(1.6rem, 3vw, 6.5rem) var(--site-gutter) clamp(3.6rem, 5.2vw, 8rem);
+  overflow-wrap: anywhere;
+}
+.heading,
+.enterprise {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem 4vw;
+  flex-wrap: wrap;
+}
+.heading h1 {
+  font-size: 10.85vw;
+  line-height: 0.91;
+  font-weight: 565;
+  letter-spacing: -0.065em;
+  margin-left: -0.047em;
+}
+.heading > p {
+  max-width: 24em;
+  flex: 1 1 14em;
+  font-weight: 525;
+  font-size: clamp(1.21rem, 1.72vw, 3rem);
+  line-height: 1.17;
+  letter-spacing: -0.036em;
+  text-wrap: pretty;
+}
+.heading > div {
+  margin-left: auto;
+  font-weight: 525;
+  letter-spacing: -0.019em;
+  font-size: clamp(0.95rem, 1.12vw, 1.95rem);
+}
+.heading [role="radiogroup"] {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.heading [role="radio"] {
+  min-height: 2.75rem;
+  flex: 1 1 auto;
+  font-size: inherit;
+  white-space: normal;
+  padding: 0.57em 0.85em;
+}
+.quote {
+  margin-block: clamp(2.5rem, 4.5vw, 8rem) clamp(3rem, 4.5vw, 9rem);
+}
+.builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1.67fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 2.4rem 6.6vw;
+  font-size: clamp(1rem, 1.29vw, 2.08rem);
+  letter-spacing: -0.025em;
+}
+.inputs {
+  container: quote / inline-size;
+}
+.headcount {
+  display: flex;
+  align-items: center;
+  line-height: 1.17;
+  font-size: 1.25em;
+  gap: 1.15em;
+  font-weight: 565;
+  letter-spacing: -0.035em;
+  margin-bottom: 1.17em;
+}
+.headcount span {
+  font-size: 1.68em;
+  min-width: 1.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+}
+.headcount input {
+  flex: 1;
+  min-width: 6rem;
+  height: 2.75rem;
+  cursor: pointer;
+  appearance: none;
+  background: transparent;
+  accent-color: var(--fr-ink);
+}
+.headcount input::-webkit-slider-runnable-track {
+  height: 0.13em;
+  background: currentColor;
+}
+.headcount input::-moz-range-track {
+  height: 0.13em;
+  background: currentColor;
+}
+.headcount input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--fr-inverse);
+  width: 1.24em;
+  height: 1.24em;
+  margin-top: -0.555em;
+  border-radius: 100%;
+  border: 0.28em solid var(--fr-ink);
+}
+.headcount input::-moz-range-thumb {
+  box-sizing: border-box;
+  background: var(--fr-inverse);
+  width: 1.24em;
+  height: 1.24em;
+  border-radius: 100%;
+  border: 0.28em solid var(--fr-ink);
+}
+.headcount input:active::-webkit-slider-thumb {
+  background: var(--fr-brand);
+}
+.headcount input:active::-moz-range-thumb {
+  background: var(--fr-brand);
+}
+.plans {
+  border-bottom: 1px solid var(--fr-rule);
+}
+.tier {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 24% minmax(0, 1fr) auto auto;
+  grid-template-areas: "key name amount tick" "key details amount tick";
+  align-items: center;
+  gap: 0.58em 1.6em;
+  border-top: 1px solid var(--fr-rule);
+  text-align: left;
+  padding: 1.38em 0;
+  cursor: pointer;
+}
+.tier:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.key {
+  grid-area: key;
+  position: relative;
+  aspect-ratio: 1;
+  align-self: stretch;
+  width: 100%;
+  margin: auto;
+}
+.key img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-height: 100%;
+  margin: auto;
+  object-fit: contain;
+  filter: drop-shadow(0.12em 0.34em 0.26em rgb(36 31 17 / 0.21));
+}
+.name {
+  grid-area: name;
+  font-size: clamp(2.1rem, 6.13cqw, 6.5rem);
+  line-height: 1;
+  font-weight: 550;
+  letter-spacing: -0.05em;
+  align-self: end;
+}
+.details {
+  grid-area: details;
+  display: grid;
+  align-self: start;
+  font-size: 0.96em;
+  line-height: 1.36;
+  font-weight: 460;
+  letter-spacing: -0.018em;
+}
+.amount {
+  grid-area: amount;
+  display: grid;
+  text-align: right;
+  line-height: 1.4;
+}
+.amount strong {
+  font-size: clamp(2.15rem, 7.65cqw, 7rem);
+  line-height: 1.09;
+  font-weight: 535;
+  letter-spacing: -0.058em;
+  white-space: nowrap;
+}
+.tick {
+  grid-area: tick;
+  border: 1.5px solid;
+  border-radius: 100%;
+  width: 1.77em;
+  height: 1.77em;
+  display: grid;
+  place-items: center;
+}
+.tick svg {
+  width: 1.08em;
+  height: 1.08em;
+}
+.tier[aria-checked="true"] .tick {
+  border-color: var(--fr-olive);
+  background: var(--fr-olive);
+  color: var(--fr-on-olive);
+}
+.tier:not([aria-checked="true"]) .key {
+  transform: scale(0.91);
+}
+.tier[aria-checked="false"]:hover .tick {
+  background: var(--fr-brand);
+  color: var(--fr-on-brand);
+}
+.change,
+.footnote {
+  color: var(--fr-ink-70);
+  letter-spacing: -0.01em;
+  line-height: 1.42;
+  font-size: clamp(0.96rem, 1.116vw, 1.76rem);
+  margin-top: 1.2em;
+}
+.footnote {
+  max-width: 54em;
+  margin-top: 0.67em;
+}
+.receipt {
+  container: receipt / inline-size;
+  background: var(--fr-inverse);
+  color: var(--fr-on-inverse);
+  padding: 2em;
+  border-radius: 2.15em;
+  line-height: 1.22;
+  font-size: 1.05em;
+  font-weight: 495;
+}
+.total dt {
+  font-size: 1.34em;
+  font-weight: 550;
+  letter-spacing: -0.036em;
+}
+.total dd {
+  font-size: min(29cqw, 8.04vw, 15rem);
+  white-space: nowrap;
+  letter-spacing: -0.064em;
+  font-weight: 535;
+  line-height: 1.06;
+  margin: 0.08em 0 0.17em -0.036em;
+}
+.receipt dl > div + div {
+  padding-block-start: 0.98em;
+  border-top: 1px solid color-mix(in srgb, currentColor 29%, transparent);
+}
+.receipt dl > div + div + div {
+  padding-block-start: 0.63em;
+  border: none;
+}
+.tax,
+.cancellation {
+  font-size: 0.85em;
+  letter-spacing: -0.007em;
+  line-height: 1.36;
+  margin-top: 1em;
+}
+.tax {
+  color: var(--fr-on-inverse-70);
+}
+.receipt :is(a, button) {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 1.125em;
+  font-weight: 550;
+  background: var(--fr-brand);
+  color: var(--fr-on-brand);
+  line-height: 1.12;
+  margin-top: 1.57em;
+  letter-spacing: -0.022em;
+  padding: 0.92em 1.34em;
+  outline-color: var(--fr-on-inverse);
+}
+.receipt button {
+  justify-content: center;
+  margin-top: 0.66em;
+}
+.receipt :is(a, button):hover {
+  background: var(--fr-on-inverse);
+  color: var(--fr-inverse);
+}
+.receipt a svg {
+  width: 1.27em;
+  height: 1.27em;
+  flex: none;
+}
+.cancellation {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.enterprise {
+  justify-content: space-between;
+  padding-top: 2.4rem;
+  border-top: 1px solid var(--fr-rule);
+}
+.close {
+  background: var(--fr-brand);
+  color: var(--fr-on-brand);
+}
+.close a {
+  padding-inline: min(2rem, 6vw);
+  background: var(--fr-inverse);
+  color: var(--fr-on-inverse);
+  outline-color: var(--fr-inverse);
+}
+.close a:hover {
+  background: var(--fr-on-inverse);
+  color: var(--fr-inverse);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .key,
+  .tick,
+  .receipt a svg {
+    transition:
+      transform 0.43s cubic-bezier(0.25, 0.87, 0.14, 1),
+      background-color 0.26s;
+  }
+  .total dd {
+    animation: add 0.4s cubic-bezier(0.14, 0.76, 0.26, 1);
+  }
+  .tier[aria-checked="false"]:hover .key {
+    transform: scale(0.98) rotate(-6deg);
+  }
+  .tier:active .key img {
+    transform: scale(0.95);
+  }
+  .receipt a:hover svg {
+    transform: translate(0.14em, -0.14em);
+  }
+}
+@keyframes add {
+  from {
+    transform: translateY(0.12em);
+    opacity: 0.32;
+  }
+}
+/* Keep the first payment and sign-up action together on a short laptop. */
+@media (min-width: 60rem) and (min-aspect-ratio: 5/3) {
+  .stage {
+    padding-top: 2vw;
+  }
+  .heading h1 {
+    font-size: 9.35vw;
+  }
+  .quote {
+    margin-top: 3.36vw;
+  }
+  .headcount {
+    margin-bottom: 1em;
+  }
+  .tier {
+    grid-template-columns: 22% minmax(0, 1fr) auto auto;
+    padding-block: 0.97em;
+  }
+  .receipt {
+    padding: 1.76em;
+  }
+  .total dd {
+    font-size: min(29cqw, 7.5vw, 15rem);
+  }
+}
+@media (max-width: 78rem) {
+  .builder {
+    gap: 3.7vw;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+  .receipt {
+    padding: 1.6em;
+  }
+}
+@container quote (width < 41rem) {
+  .tier {
+    column-gap: 0.9em;
+    grid-template-columns: 21% minmax(0, 1fr) auto auto;
+  }
+  .details {
+    font-size: 0.92em;
+  }
+  .headcount {
+    gap: 0.77em;
+    font-size: 1.12em;
+  }
+}
+@container quote (width < 31rem) {
+  .tier {
+    grid-template-columns: 20% minmax(0, 1fr) minmax(0, auto) auto;
+    gap: 0.46em 0.42em;
+    padding-block: 0.92em;
+  }
+  .tick {
+    width: 1.54em;
+    height: 1.54em;
+  }
+  .details {
+    font-size: 0.855em;
+    line-height: 1.3;
+  }
+  .amount {
+    font-size: 0.83em;
+    line-height: 1.18;
+  }
+  .amount strong {
+    font-size: 1.67rem;
+  }
+  .name {
+    font-size: 1.8rem;
+  }
+  .headcount {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.3em 0.72em;
+    margin-bottom: 0.45em;
+    font-size: 1.06em;
+  }
+  .headcount input {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+@container quote (width < 23rem) {
+  .tier {
+    grid-template-areas: "key name amount tick" "key details details details";
+    gap: 0.32em 0.46em;
+    grid-template-columns: 22% minmax(0, 1fr) minmax(0, auto) auto;
+  }
+  .amount strong {
+    font-size: 7.85cqw;
+  }
+  .name {
+    align-self: center;
+    font-size: 8cqw;
+  }
+}
+@container quote (width < 16rem) {
+  .tier {
+    grid-template-areas: "key name tick" "key amount amount" "details details details";
+    grid-template-columns: 27% minmax(0, 1fr) auto;
+  }
+  .name {
+    font-size: min(1.7em, 15cqw);
+  }
+  .headcount {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .headcount input {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+  .headcount span {
+    font-size: 1.45em;
+  }
+  .amount {
+    display: flex;
+    align-items: baseline;
+    text-align: left;
+    gap: 0.5em;
+    flex-wrap: wrap;
+  }
+  .amount strong {
+    font-size: min(1.68em, 15cqw);
+  }
+}
+@media (max-width: 59.99rem) {
+  .builder {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.52rem;
+  }
+  .heading h1 {
+    font-size: 15vw;
+  }
+  .heading > div {
+    margin: 0;
+  }
+  .heading {
+    column-gap: 2.4rem;
+  }
+  .receipt {
+    max-width: none;
+    font-size: 1.145em;
+  }
+  .receipt :is(a, button) {
+    margin-top: 1.22em;
+  }
+  .footnote {
+    margin-top: 1.35rem;
+  }
+}
+@media (max-width: 45rem) {
+  .heading {
+    display: block;
+  }
+  .stage {
+    padding-top: 1.4rem;
+  }
+  .heading h1 {
+    font-size: 18vw;
+  }
+  .heading > p {
+    margin-top: 1.12rem;
+    font-size: 1.1rem;
+  }
+  .heading > div {
+    margin-top: 1.18rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    flex-wrap: wrap;
+  }
+  .heading > div > p {
+    flex: 1 1 5.36em;
+    margin-bottom: 0;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .heading [role="radio"] {
+    font-size: 0.88rem;
+    padding-inline: 0.7em;
+  }
+  .quote {
+    margin-block: 1.55rem 2.4rem;
+  }
+  .receipt {
+    font-size: 1.015em;
+    padding: min(1.43em, 6vw);
+    border-radius: min(2.15em, 10vw);
+  }
+  .total {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.55em;
+    align-items: center;
+    margin-bottom: 1em;
+  }
+  .total dt {
+    flex: 1 1 5em;
+    font-size: 1.18em;
+  }
+  .total dd {
+    font-size: min(16cqw, 2.75rem);
+    margin: 0;
+  }
+  .change {
+    font-size: 0.91rem;
+  }
+}
+@container receipt (width < 14rem) {
+  .total dd {
+    font-size: min(29cqw, 2.75rem);
+  }
+  .receipt dl > div + div {
+    flex-wrap: wrap;
+    gap: 0.35em;
+  }
+  .receipt dd {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .receipt :is(a, button) {
+    border-radius: 0.92em;
+    padding-inline: 0.45em;
+    justify-content: center;
+  }
+  .receipt a svg {
+    display: none;
+  }
+  .cancellation {
+    align-items: baseline;
+  }
+}

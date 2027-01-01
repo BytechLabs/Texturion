@@ -36,6 +36,8 @@ function selfHostedFamilies(): string[] {
     .map((f) =>
       f
         .replace(/\.woff2$/, "")
+        // The public wordmark and call buttons use a glyph subset of Golos Text.
+        .replace(/^GolosText-Line$/, "GolosText")
         // "InterVariable-Italic" and "InterVariable" are both Inter.
         .replace(/-(Italic|Regular|Bold|Moonlight)$/i, "")
         .replace(/Variable$/, ""),

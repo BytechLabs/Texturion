@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./public-site": "./src/public-site.ts",
     "./area-codes": "./src/area-codes.ts",
     "./city-npas": "./src/city-npas.ts"
   },

@@ -22,7 +22,7 @@ import { fill } from "@/i18n/marketing/fill";
 import { pricingCopy } from "@/i18n/marketing/pricing";
 import { useId, useState } from "react";
 
-import { estimateSegments } from "@loonext/shared";
+import { estimateSegments } from "@loonext/shared/public-site";
 
 export function SegmentCounter({
   locale = "en",

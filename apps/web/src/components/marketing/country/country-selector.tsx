@@ -1,27 +1,18 @@
 "use client";
 
-/**
- * The country SELECTOR that lives in the marketing nav (desktop bar + mobile
- * sheet). A compact United States / Canada segmented control, always visible,
- * that sets the single site-wide country. It is a real radiogroup: click a
- * segment, or focus one and press an arrow key to move the selection. The
- * active segment is the cobalt pill (marketing chrome); focus rings come from
- * the shared frn-focus class.
- *
- * Two label modes:
- *   - compact (default): "US" / "CA", for the tight desktop bar.
- *   - full (`fullLabels`): "United States" / "Canada", for the mobile sheet.
- */
+/** One market selection shared by the header, home page and plan builder. */
 
-import { useRef } from 'react';
-import type { KeyboardEvent } from 'react';
+import { clsx } from "clsx";
+import { useRef } from "react";
+import type { KeyboardEvent } from "react";
 
 import { navCopy } from "@/i18n/marketing/nav";
 import type { NavCopyLocale } from "@/i18n/marketing/nav";
-import { cn } from "@/lib/utils";
 
-import { COUNTRY_OPTIONS, useCountry } from './country-context';
-import type { Country } from './country-context';
+import { useCountry } from "./country-context";
+import type { Country } from "./country-context";
+
+const countries = ["us", "ca"] as const;
 
 export function CountrySelector({
   className,
@@ -54,32 +45,32 @@ export function CountrySelector({
     <div
       role="radiogroup"
       aria-label={copy.countryLabel}
-      className={cn(
+      className={clsx(
         "inline-flex items-center rounded-full bg-[color:var(--fr-frost)] p-0.5",
         className,
       )}
     >
-      {COUNTRY_OPTIONS.map((option) => {
-        const selected = option.id === country;
-        const label = option.id === "us" ? copy.countryUS : copy.countryCanada;
-        const short = option.id === "us" ? copy.countryUSShort : option.short;
+      {countries.map((id) => {
+        const selected = id === country;
+        const label = id === "us" ? copy.countryUS : copy.countryCanada;
+        const short = id === "us" ? copy.countryUSShort : "CA";
         return (
           <button
-            key={option.id}
+            key={id}
             ref={(el) => {
-              refs.current[option.id] = el;
+              refs.current[id] = el;
             }}
             type="button"
             role="radio"
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
-            onClick={() => select(option.id)}
+            onClick={() => select(id)}
             onKeyDown={onKeyDown}
-            className={cn(
+            className={clsx(
               "frn-focus font-body-mkt inline-flex items-center justify-center rounded-full font-semibold transition-colors duration-200 ease-out",
               // Target size floor 24px (WCAG 2.5.8 AA) even in the compact bar.
               fullLabels
-                ? "min-h-9 flex-1 px-4 py-2 text-center text-sm"
+                ? "min-h-11 flex-1 whitespace-nowrap px-4 py-2 text-center text-sm"
                 : "min-h-6 px-2.5 py-1 text-xs leading-none",
               selected
                 ? "bg-[color:var(--fr-olive)] text-[color:var(--fr-on-olive)]"

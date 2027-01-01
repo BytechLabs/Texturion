@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { formatMoney, MERGE_FIELD_TOKENS, PLAN_PRICE_CENTS, US_REGISTRATION_FEE_CENTS } from "@loonext/shared";
+import {
+  COMPANY_SETTING_DEFAULTS,
+  formatMoney,
+  MERGE_FIELD_TOKENS,
+  PLAN_PRICE_CENTS,
+  US_REGISTRATION_FEE_CENTS,
+} from "@loonext/shared";
 
 import { CountryProvider } from "@/components/marketing/country";
 import { AssistantPageBody } from "@/components/marketing/assistant-page";
@@ -30,6 +36,7 @@ import { CLEANERS_WORDS } from "@/i18n/marketing/for-cleaners";
 import { CONTRACTORS_WORDS } from "@/i18n/marketing/for-contractors";
 import { HVAC_WORDS } from "@/i18n/marketing/for-hvac";
 import { LANDSCAPERS_WORDS } from "@/i18n/marketing/for-landscapers";
+import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { PLUMBERS_WORDS } from "@/i18n/marketing/for-plumbers";
 import { SALONS_WORDS } from "@/i18n/marketing/for-salons";
 import { keepMarks, publicPageCopy } from "@/i18n/marketing/public-page";
@@ -38,6 +45,10 @@ import { REMINDERS_WORDS } from "@/i18n/marketing/reminders";
 import { SHARED_INBOX_WORDS } from "@/i18n/marketing/shared-inbox";
 import { TASKS_WORDS } from "@/i18n/marketing/tasks";
 import { TEMPLATES_WORDS } from "@/i18n/marketing/templates";
+
+vi.mock("next/font/local", () => ({
+  default: () => ({ variable: "font-golos-mock", className: "font-golos-mock" }),
+}));
 
 const PAGES = [
   ["assistant", ASSISTANT_WORDS, AssistantPageBody],
@@ -95,6 +106,16 @@ function tooLong(words: PageWords, share: number): string[] {
     return count(text) > most ? [`${place} has ${count(text)} words, ${most} at most: ${text}`] : [];
   });
 }
+
+it("distinguishes carrier replies from optional automatic texts in both languages (D316)", () => {
+  expect(COMPANY_SETTING_DEFAULTS.emergency_reply_enabled.value).toBe(false);
+  expect(COMPANY_SETTING_DEFAULTS.rating_ask_enabled.value).toBe(false);
+  const answer = (locale: MarketingLocale) => TEMPLATES_WORDS[locale].questions.find(
+    ({ a }) => typeof a === "string" && a.includes("STOP") && a.includes("HELP"),
+  )?.a;
+  expect(answer("en")).toContain("Only replies to STOP and HELP are on by default");
+  expect(answer("fr-CA")).toContain("Les autres textos automatiques sont désactivés au départ");
+});
 
 describe("feature, trade and country pages are short", () => {
   it.each(PAGES)("%s keeps to what each place may hold", (_name, words) => {

@@ -11,8 +11,8 @@ import localFont from "next/font/local";
  * Scoped like the marketing trio (the two-surfaces rule): the (app) layout
  * mounts `.variable` on the app subtree AND (via PortalScope, #116) on <body>
  * while an (app) route is mounted, so document.body portals (sheets, dialogs,
- * menus) resolve Golos too. Marketing keeps Basteleur/Hanken/Commit; its
- * routes never mount PortalScope, so nothing there resolves --font-golos.
+ * menus) resolve Golos too. The public site sets its own font variables
+ * and uses Golos in examples of the real app.
  *
  * The woff2 is the latin subset produced by scripts/subset-app-fonts.mjs (~41
  * KiB, down from the ~180 KiB full source). `unicodeRange` declares that latin

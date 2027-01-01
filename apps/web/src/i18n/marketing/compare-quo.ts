@@ -76,7 +76,7 @@ export const compareQuoEn = {
   callsLabel: "Phone calls",
   callsOursValue: "Included on every plan",
   callsOursNote:
-    "Incoming calls ring the crew inside the app and whoever is free answers, missed ones leave a voicemail and get a text-back, and you call customers back from the business number. Generous minutes under fair use; still not a call center.",
+    "Incoming calls ring the crew inside the app. You can call customers back from the business number, read voicemail and turn on text replies for missed calls. Fair use limits apply. Loonext is not a call center.",
   callsRivalValue: "Included, US and Canada",
   callsRivalNote:
     "Quo is a full phone system; unlimited US/Canada calling ships on every tier.",
@@ -189,7 +189,7 @@ export const compareQuoFr: Translated<typeof compareQuoEn> = {
   callsLabel: "Appels téléphoniques",
   callsOursValue: "Inclus dans chaque forfait",
   callsOursNote:
-    "Les appels entrants sonnent chez l'équipe dans l'application, une personne libre répond, les appels manqués laissent un message vocal et reçoivent un texto, et vous rappelez avec le numéro d'entreprise. Minutes généreuses selon l'utilisation équitable; ce n'est toujours pas un centre d'appels.",
+    "Les appels sonnent chez toute l’équipe dans l’application. Vous pouvez rappeler avec le numéro d’entreprise, lire les messages vocaux et activer les réponses par texto aux appels manqués. Les limites d’utilisation équitable s’appliquent. Loonext n’est pas un centre d’appels.",
   callsRivalValue: "Inclus, États-Unis et Canada",
   callsRivalNote:
     "Quo est un système téléphonique complet; les appels illimités aux États-Unis et au Canada sont inclus dans chaque forfait.",

@@ -28,12 +28,14 @@ export const REMINDERS_WORDS: Record<MarketingLocale, PageWords> = {
     line: "Loonext sends the reminder from your business number. The customer replies C to confirm, and the whole crew sees it.",
     shows:
       "A reminder text about Thursday at 10 AM, the customer's reply C, and a line saying the appointment is confirmed",
-    parts: [],
-    points: [
+    parts: [
       {
-        title: "You pick when",
-        body: "Up to two reminders for each visit, from two days to an hour before, in your own words.",
+        title: "Choose when to send reminders.",
+        body: "In Automatic texts, turn on appointment reminders and write your message. Send up to two per visit, from two days to an hour before.",
+        shows: "Automatic texts in Loonext. Appointment reminders are off until you turn them on.",
       },
+    ],
+    points: [
       {
         title: "You choose which jobs",
         body: "Reminders are on for a job that came from a customer's text or call. One switch on the task turns them off.",
@@ -63,12 +65,14 @@ export const REMINDERS_WORDS: Record<MarketingLocale, PageWords> = {
     line: "Loonext envoie le rappel depuis votre numéro d'entreprise. Le client répond C pour confirmer, et toute l'équipe le voit.",
     shows:
       "Un rappel par texto pour jeudi à 10 h, la réponse C du client et une ligne qui dit que le rendez-vous est confirmé",
-    parts: [],
-    points: [
+    parts: [
       {
-        title: "Vous choisissez quand",
-        body: "Jusqu'à deux rappels par visite, de deux jours à une heure avant, dans vos mots.",
+        title: "Choisissez quand envoyer vos rappels.",
+        body: "Dans Textos automatiques, activez les rappels de rendez-vous et rédigez votre message. Vous pouvez en envoyer deux par visite, de deux jours à une heure avant.",
+        shows: "Dans les réglages des textos automatiques de Loonext, les rappels de rendez-vous sont désactivés par défaut.",
       },
+    ],
+    points: [
       {
         title: "Vous choisissez pour quels travaux",
         body: "Les rappels sont activés pour un travail qui vient d'un texto ou d'un appel du client. Un bouton sur la tâche les désactive.",

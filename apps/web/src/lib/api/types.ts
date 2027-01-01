@@ -7,7 +7,7 @@ import {
   PLAN_PRICE_CENTS,
   PLAN_SEATS,
   US_REGISTRATION_FEE_CENTS,
-} from "@loonext/shared";
+} from "@loonext/shared/public-site";
 import type {
   BillingCurrency,
   CallEndReason,
@@ -50,7 +50,7 @@ export type SubscriptionStatus =
  * web app used to keep its own copy, which is how it came to disagree with the
  * server about which roles exist the moment a preset was added.
  */
-export { type MemberRole } from "@loonext/shared";
+export type { MemberRole } from "@loonext/shared";
 
 export type PlanId = "starter" | "pro";
 export type Country = "US" | "CA";

@@ -1,6 +1,6 @@
 "use client";
 
-import { attributionParams, isMeaningfulTouch, referrerHost, sanitizeLandingPath } from '@loonext/shared';
+import { attributionParams, isMeaningfulTouch, referrerHost, sanitizeLandingPath } from "@loonext/shared/public-site";
 import type { FirstTouch } from '@loonext/shared';
 
 /**

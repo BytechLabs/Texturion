@@ -1,14 +1,14 @@
-# P5-SPEC v1 — THE ARRIVAL FIELD (implementation-ready)
+# Archived p5 homepage study
 
-**Status: CURRENT DIRECTION (#323) EXCEPT COLOUR.** The home hero's one algorithmic signature, required by `DESIGN-DIRECTION.md` v4 as part of the complete build spec. The Cobalt/petrol trail colours named here are DEAD — the live palette is `apps/web/src/app/globals.css`, and where this document and that file disagree the file is right.
+**Status: HISTORICAL (#323).** For the current handset, call transition and shared inbox, see [the art and interaction notes](../../apps/web/scripts/art/README.md).
 
 ## What it is
 The site's single algorithmic signature, on the home hero only. Each particle IS a customer text: it spawns at an off-canvas "personal phone" moment, wanders under noise (unanswered, Flare), resolves into an arrive-steered path (in motion, Cobalt trail), and docks into the REAL inbox component, which prepends an actual conversation row (handled, app tokens). Chaos becomes a queue; the queue empties into the real product, not an abstraction of it.
 
 ## Files and loading
-- `apps/web/src/components/marketing/hero/arrival-field.tsx` (client component, p5 instance mode) loaded via `next/dynamic(..., { ssr: false })`.
-- `apps/web/src/components/marketing/hero/arrival-static.tsx` (server component): the static converged inline SVG. This is what SSR ships, what no-JS keeps, what reduced-motion keeps, and what the final CTA band and subpage header marks reuse at small scale.
-- p5 is its own lazy chunk, requested only on `/`, only after gating passes. The sketch imports `hero/p5-lean.ts`, never `p5`: p5 2.x publishes its core and each addon as separate entry points, and the lean module registers only shape, color, math and accessibility (the core calls into accessibility unconditionally). That chunk is about 124KB gz; the full browser build was about 318KB gz and about 1.1MB raw (#640). `app/marketing-first-load.test.ts` fails when any module but `p5-lean.ts` value-imports a `p5` entry point (p5 also exports the full build as `p5/global` and `p5/node`), when `p5-lean.ts` composes from a full build, and when the sketch calls a p5 method the lean build does not define. The types cannot catch that last one: `src/p5-modules.d.ts` gives `p5/core` the full build's class type.
+- `arrival-field.tsx` (client component, p5 instance mode) loaded via `next/dynamic(..., { ssr: false })`.
+- `arrival-static.tsx` (server component): the static converged inline SVG. This is what SSR ships, what no-JS keeps, what reduced-motion keeps, and what the final CTA band and subpage header marks reuse at small scale.
+- The prototype loaded a small subset of p5 on demand. The current site has no p5 dependency.
 
 ## Boot gating (in order; any failure means the static SVG stays)
 ```

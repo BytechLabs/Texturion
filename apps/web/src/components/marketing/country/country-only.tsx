@@ -19,7 +19,7 @@
  *   You pay <CountryText us="a one-time $29 registration fee" ca="no registration fee" />.
  *
  * Because both read from the single site-wide context, they stay in lockstep
- * with the nav selector and the first-visit chooser.
+ * with the header and pricing controls.
  */
 
 import type { ReactNode } from 'react';

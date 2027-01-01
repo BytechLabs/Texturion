@@ -62,6 +62,35 @@ const codeBox = () => screen.getByLabelText<HTMLInputElement>("Code from the ema
 const type = (code: string) =>
   act(async () => { fireEvent.change(codeBox(), { target: { value: code } }); });
 
+it("links each input to its own error only when the message exists", async () => {
+  await act(async () => { render(<SignupPage />); });
+  const fields = [
+    screen.getByLabelText(/name/i),
+    screen.getByLabelText(/email/i),
+    screen.getByLabelText(/^password$/i),
+  ];
+  for (const field of fields) {
+    expect(field.hasAttribute("aria-describedby")).toBe(false);
+  }
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  });
+  for (const field of fields) {
+    const message = field.closest('[data-slot="form-item"]')?.querySelector('[data-slot="form-message"]');
+    expect(message?.textContent).toMatch(/\S/);
+    expect(field.getAttribute("aria-describedby")).toBe(message?.id);
+  }
+  expect(auth.signUp).not.toHaveBeenCalled();
+});
+
+it("keeps plan selection for onboarding without pitching it on the account form", () => {
+  window.history.replaceState(null, "", "/signup?plan=pro&market=us");
+  render(<SignupPage />);
+  expect(screen.getByRole("heading").textContent).toBe("Create your account");
+  expect(document.body.textContent).not.toMatch(/\$|registration fee|bring your local number|plan selected/i);
+  expect(window.sessionStorage.getItem("loonext.plan_intent")).toContain("pro");
+});
+
 it("requires a fresh captcha and keeps the plan when sending a new code after a minute", async () => {
   vi.useFakeTimers();
   window.history.replaceState(null, "", "/signup?plan=pro");

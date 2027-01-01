@@ -22,7 +22,8 @@ export function Wordmark({
       href={href}
       className={cn(
         golosText.variable,
-        "inline-flex items-baseline text-lg font-semibold tracking-tight text-foreground [font-family:var(--font-golos),system-ui,sans-serif]",
+        // A single line of text keeps the link name intact. Flex split it into “Lo o next”.
+        "inline-block text-lg font-semibold tracking-tight text-foreground [font-family:var(--font-golos),system-ui,sans-serif]",
         className,
       )}
     >

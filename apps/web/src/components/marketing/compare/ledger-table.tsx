@@ -3,21 +3,7 @@ import { cn } from "@/lib/utils";
 import { compareUiCopy } from "@/i18n/marketing/compare-ui";
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 
-/**
- * HONESTY LEDGER, columnar form (DESIGN-DIRECTION v4 §5.3): the mono table
- * treatment used as the centerpiece of every compare page and the "same crew,
- * priced elsewhere" table. Spline Sans Mono figures, Frost row striping, NO
- * rules (Law 10), per-cell sourced notes in ink-55 so the dating and sourcing
- * are structural, not a footnote a writer might forget.
- *
- * The Loonext column header is cobalt (the marketing voice), but the cells
- * never shout: emphasis is weight, not color, so the facts stay louder than
- * the styling. On a phone each row stacks: the line item, then every column's
- * name beside its value, so nothing scrolls sideways.
- *
- * Server component; it renders only what the page passes it, and every page's
- * data is dated and sourced at the call site.
- */
+/** Repeat the column label beside each value when the table stacks on small screens. */
 
 export interface LedgerCell {
   /** The figure or phrase in the cell, e.g. "$29 flat" or "Not published". */
@@ -106,7 +92,7 @@ export function LedgerTable({
               key={row.label}
               role="row"
               className={cn(
-                "block space-y-3 px-5 py-5 md:table-row",
+                "block space-y-3 px-4 py-5 sm:px-5 md:table-row",
                 // Frost striping carries the separation; no rules (Law 10).
                 row.total
                   ? "bg-[color:var(--fr-frost)]"
@@ -131,7 +117,7 @@ export function LedgerTable({
                   <td
                     key={column?.label ?? cell.value}
                     role="cell"
-                    className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 align-top md:table-cell md:px-5 md:py-4"
+                    className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 align-top min-[23rem]:grid-cols-[6.5rem_minmax(0,1fr)] md:table-cell md:px-5 md:py-4"
                   >
                     <span
                       aria-hidden
@@ -142,7 +128,7 @@ export function LedgerTable({
                     <span className="block">
                       <span
                         className={cn(
-                          "fr-mono-data block leading-snug text-[color:var(--fr-ink)]",
+                          "font-body-mkt block text-[0.9375rem] leading-snug tabular-nums text-[color:var(--fr-ink)] wrap-anywhere",
                           (row.total || column?.highlight) && "font-semibold",
                         )}
                       >
