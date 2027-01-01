@@ -615,6 +615,7 @@
     "api_lou_search_stop": [{"args":[["p_company_id","uuid",false]],"set":false,"saves":true,"returns":"void","table":null}],
     "api_lou_spend_settle": [{"args":[["p_company_id","uuid",false],["p_cents","numeric",false],["p_day","date",false]],"set":false,"saves":true,"returns":"void","table":null}],
     "api_lou_spend_take": [{"args":[["p_company_id","uuid",false],["p_cents","numeric",false],["p_day_limit","numeric",false],["p_month_limit","numeric",false]],"set":true,"saves":true,"returns":"row","table":null}],
+    "api_lou_sweep_proposals": [{"args":[],"set":false,"saves":true,"returns":"value","table":null}],
     "api_lou_undo": [{"args":[["p_id","uuid",false],["p_company_id","uuid",false],["p_user_id","uuid",false]],"set":true,"saves":true,"returns":"row","table":null}],
     "api_lou_undone": [{"args":[["p_id","uuid",false],["p_company_id","uuid",false],["p_result_status","integer",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_make_primary_contact_number": [{"args":[["p_company_id","uuid",false],["p_contact_id","uuid",false],["p_phone_id","uuid",false],["p_actor","uuid",true]],"set":false,"saves":true,"returns":"value","table":null}],

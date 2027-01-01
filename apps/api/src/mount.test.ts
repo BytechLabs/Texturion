@@ -41,6 +41,7 @@ import { runOverageWarningJob } from "./billing/overage-warning";
 import { runUsageAlertsJob } from "./billing/usage-alerts";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { sweepUncreditedConversions } from "./billing/prepay";
+import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
@@ -625,6 +626,8 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       prunePublicLinkAccess,
       // D275: what connected apps counted. Its tokens go hourly, see below.
       sweepAppCounts,
+      // D267: what Lou proposed a month ago.
+      sweepLouProposals,
       // #691: the Trash's 30 days, with the storage objects.
       purgeTrash,
       purgeClosedWorkspaces,

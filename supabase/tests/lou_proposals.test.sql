@@ -15,6 +15,11 @@
 --         change inside the crew has a way back
 --   LQ-10 a proposal is gone a month after it was written, and what it held when
 --         it was written comes back with the press
+--   LQ-11 the sweep removes what is a month old in every workspace, and nothing
+--         younger
+--   LQ-12 erasing or removing a customer removes their workspace's proposals,
+--         and no other workspace's
+--   LQ-13 closing a workspace removes its proposals
 
 \set ON_ERROR_STOP on
 
@@ -65,9 +70,21 @@ declare
     'public.api_lou_pressed(uuid, uuid, integer, jsonb)',
     'public.api_lou_dismiss(uuid, uuid, uuid)',
     'public.api_lou_undo(uuid, uuid, uuid)',
-    'public.api_lou_undone(uuid, uuid, integer)'
+    'public.api_lou_undone(uuid, uuid, integer)',
+    'public.api_lou_sweep_proposals()'
   ];
 begin
+  -- Nobody at all calls what only a trigger runs.
+  foreach f in array array['lou_private.proposals_leave_with_customer()', 'lou_private.proposals_leave_with_workspace()'] loop
+    foreach r in array array['anon', 'authenticated', 'lou_reader', 'service_role'] loop
+      if has_function_privilege(r, f, 'EXECUTE') then
+        raise exception 'LQ-1: % can run %', r, f;
+      end if;
+    end loop;
+    if (select proconfig from pg_proc where oid = f::regprocedure) is distinct from array['search_path=""'] then
+      raise exception 'LQ-1: % is not fenced to its own search path', f;
+    end if;
+  end loop;
   foreach r in array array['anon', 'authenticated', 'lou_reader'] loop
     if has_table_privilege(r, 'lou_private.proposals', 'SELECT, INSERT, UPDATE, DELETE') then
       raise exception 'LQ-1: % can reach lou_private.proposals', r;
@@ -564,6 +581,126 @@ begin
   select * into t from public.api_lou_press(v_id, '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002');
   if t.before is distinct from '{"title":"Fix the sink"}'::jsonb then
     raise exception 'LQ-10: the press did not bring what the record held';
+  end if;
+end $$;
+
+-- LQ-11
+do $$
+declare
+  v_old uuid;
+  v_others uuid;
+  v_young uuid;
+  v_gone integer;
+begin
+  delete from lou_private.proposals;
+  select id into v_old from public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.one('a month old'), 30);
+  select id into v_others from public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000b1', '22000000-0000-4000-8000-000000000001', pg_temp.one('another workspace, a month old'), 30);
+  select id into v_young from public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000001', pg_temp.one('29 days old'), 30);
+  update lou_private.proposals set created_at = now() - interval '30 days 1 minute' where id in (v_old, v_others);
+  update lou_private.proposals set created_at = now() - interval '29 days 23 hours' where id = v_young;
+  v_gone := public.api_lou_sweep_proposals();
+  if v_gone <> 2 then
+    raise exception 'LQ-11: the sweep removed % and not the two that are a month old', v_gone;
+  end if;
+  if exists (select 1 from lou_private.proposals where id in (v_old, v_others)) then
+    raise exception 'LQ-11: a proposal of a month ago is still kept';
+  end if;
+  if not exists (select 1 from lou_private.proposals where id = v_young) then
+    raise exception 'LQ-11: the sweep removed a proposal younger than a month';
+  end if;
+  if public.api_lou_sweep_proposals() <> 0 then
+    raise exception 'LQ-11: a second sweep found something to remove';
+  end if;
+end $$;
+
+-- LQ-12
+do $$
+declare
+  v_customer uuid;
+  v_other uuid;
+  v_step text;
+begin
+  insert into public.contacts (company_id, phone_e164, name)
+  values ('22000000-0000-4000-8000-0000000000a1', '+14155550141', 'Sample Customer') returning id into v_customer;
+  insert into public.contacts (company_id, phone_e164, name)
+  values ('22000000-0000-4000-8000-0000000000a1', '+14155550142', 'Another Customer') returning id into v_other;
+
+  foreach v_step in array array['changed', 'started', 'ended', 'purged', 'removed'] loop
+    delete from lou_private.proposals;
+    perform public.api_lou_propose(
+      '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.one('holds a customer''s words'), 30);
+    perform public.api_lou_propose(
+      '22000000-0000-4000-8000-0000000000b1', '22000000-0000-4000-8000-000000000001', pg_temp.one('another workspace'), 30);
+    if v_step = 'changed' then
+      -- An ordinary change to a customer removes nothing.
+      update public.contacts set name = 'Sample Customer Two' where id = v_customer;
+      if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') <> 1 then
+        raise exception 'LQ-12: renaming a customer removed a proposal';
+      end if;
+      continue;
+    elsif v_step = 'started' then
+      update public.contacts set deleted_at = now(), erasure_started_at = now() where id = v_customer;
+    elsif v_step = 'ended' then
+      update public.contacts set erasure_completed_at = now() where id = v_customer;
+    elsif v_step = 'purged' then
+      update public.contacts set deleted_at = now(), purged_at = now() where id = v_other;
+    else
+      delete from public.contacts where id = v_other;
+    end if;
+    if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
+      raise exception 'LQ-12: a proposal outlived a customer (%)', v_step;
+    end if;
+    if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000b1') <> 1 then
+      raise exception 'LQ-12: a customer leaving (%) removed another workspace''s proposal', v_step;
+    end if;
+  end loop;
+
+  -- And through the app's own erasure, which is what a person asks for.
+  insert into public.contacts (company_id, phone_e164, name)
+  values ('22000000-0000-4000-8000-0000000000a1', '+14155550143', 'Erased Customer') returning id into v_customer;
+  perform public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.one('holds a customer''s words'), 30);
+  perform public.api_contact_erasure(
+    '22000000-0000-4000-8000-0000000000a1', v_customer, '{}'::uuid[], '22000000-0000-4000-8000-000000000001');
+  if (select erasure_started_at from public.contacts where id = v_customer) is null then
+    raise exception 'LQ-12: the erasure did not start, so this checks nothing';
+  end if;
+  if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
+    raise exception 'LQ-12: a proposal outlived the erasure a person asked for';
+  end if;
+end $$;
+
+-- LQ-13
+do $$
+begin
+  delete from lou_private.proposals;
+  perform public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', pg_temp.one('of a workspace that closes'), 30);
+  perform public.api_lou_propose(
+    '22000000-0000-4000-8000-0000000000b1', '22000000-0000-4000-8000-000000000001', pg_temp.one('another workspace'), 30);
+  -- A change that closes nothing removes nothing.
+  update public.companies set name = 'Sample Plumbing Two' where id = '22000000-0000-4000-8000-0000000000a1';
+  if (select count(*) from lou_private.proposals) <> 2 then
+    raise exception 'LQ-13: renaming a workspace removed a proposal';
+  end if;
+  update public.companies set deleted_at = now(), purge_after = now() + interval '30 days'
+   where id = '22000000-0000-4000-8000-0000000000a1';
+  if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
+    raise exception 'LQ-13: a proposal outlived its workspace''s closing';
+  end if;
+  if (select count(*) from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000b1') <> 1 then
+    raise exception 'LQ-13: closing one workspace removed another''s proposal';
+  end if;
+  -- Erased at the end, with whatever was written in between.
+  insert into lou_private.proposals (company_id, user_id, set_id, op, press, expires_at)
+  values ('22000000-0000-4000-8000-0000000000a1', '22000000-0000-4000-8000-000000000002', gen_random_uuid(),
+          'PATCH /v1/tasks/:id', 'crew_change', now() + interval '30 minutes');
+  update public.companies set purged_at = now() where id = '22000000-0000-4000-8000-0000000000a1';
+  if exists (select 1 from lou_private.proposals where company_id = '22000000-0000-4000-8000-0000000000a1') then
+    raise exception 'LQ-13: a proposal outlived its workspace''s erasure';
   end if;
 end $$;
 
