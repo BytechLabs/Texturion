@@ -262,7 +262,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   amountTooLarge: "Le plus gros paiement que nous pouvons prendre par texto est de {amount}.",
   amountNotWhole: "Entrez un montant en dollars et en cents.",
   settingsTitle: "Encaisser les paiements",
-  askAction: "Demander un paiement",
+  askAction: "Demander le paiement",
   recordAction: "Nouveau paiement",
   workDone: "Travaux effectués",
   alreadyPaid: "Déjà payé",

@@ -25,7 +25,7 @@ import type { Env } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
 import { dispatchOutbound, gateOutboundSend, runPreSendGates } from "../messaging/send";
 import { mintPublicLink } from "../public-links/tokens";
-import { requireQuoteHere, workToBill } from "../tasks/work-to-bill";
+import { requireWorkHere, workToBill } from "../tasks/work-to-bill";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 import { accountCurrency, createStripePaymentLink, DAY_MS, loadPaymentView, loadRequest, PAYMENT_RECEIPT_DAYS, PAYMENT_REQUEST_DAYS, REQUEST_COLUMNS, requestJson, setStripeLinkActive, workspaceCurrency } from "./payments";
@@ -110,6 +110,8 @@ export const recordSchema = z.object({
   paid_by: z.enum(PAID_BY_HAND).nullable().default(null),
   /** The quote it is for, so the work isn't asked for twice (D338). */
   quote_id: z.uuid().nullish(),
+  /** The finished task it is for, when no quote says so (D345). */
+  task_id: z.uuid().nullish(),
 });
 
 moneyOwedRoutes.post("/conversations/:id/payments", requireCapability("conversations.send"), async (c) => {
@@ -122,7 +124,7 @@ moneyOwedRoutes.post("/conversations/:id/payments", requireCapability("conversat
   const existing = await loadRequest(db, companyId, body.id);
   if (existing) return c.json(requestJson(existing, c.get("role")));
 
-  await requireQuoteHere(db, companyId, view.id, body.quote_id);
+  await requireWorkHere(db, companyId, view, body);
   const account = await loadConnectAccount(db, companyId);
   const currency = await workspaceCurrency(db, companyId, account);
   const problem = paymentAmountProblem(body.amount_cents);
@@ -143,6 +145,7 @@ moneyOwedRoutes.post("/conversations/:id/payments", requireCapability("conversat
         currency,
         description: body.description,
         quote_id: body.quote_id ?? null,
+        task_id: body.task_id ?? null,
         created_by: c.get("userId"),
         // Only a link runs out, and this has none yet.
         expires_at: new Date(now.getTime() + PAYMENT_REQUEST_DAYS * DAY_MS).toISOString(),

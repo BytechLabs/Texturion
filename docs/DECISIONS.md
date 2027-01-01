@@ -12817,6 +12817,7 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **What is only a person's own is theirs to ask for:** what they have read, mute and follow, a task they follow, their saved views, their For you page and their notifications.
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
+
 ## D338 - finished work that was quoted asks for its money (amends D223, D243 and D259)
 
 A customer said yes to $450. The work was booked, done and ticked off, and then nothing said that nobody had asked for the $450. The green line went, and the quote left the conversation a week later. For a painter at six in the evening that is the easiest money to forget.
@@ -12833,3 +12834,32 @@ A customer said yes to $450. The work was booked, done and ticked off, and then 
 - **Nothing is sent by itself.** The form opens filled in, and somebody presses Send (D317).
 - **Work done before this starts out settled**, so nobody opens the app to a list of old work.
 - It is no invoice, and no status of its own: it is read from the quote, its task and its payments.
+
+## D345 - any finished task can ask for its money, with or without a quote (amends D338)
+
+D338 reminds the crew of money for work that was quoted in Loonext. Most small jobs never are: the price is said at the door, or known once the work is done. Somebody who had just ticked such a task off had to open the customer, find the plus, choose a new payment and type what it was for.
+
+- **A finished task with a customer offers "Ask for payment"**, and "Do this again" waits behind "More" meanwhile. Where no cards are taken it says "New payment", as everywhere else. It opens the form with the task's name in it and the cursor on the amount, because that is the one thing only they know.
+- **Once its money was asked for, the task says where that stands**, in the line a quoted one has: owed, paid or no longer owed. The offer is gone then.
+- **A new payment in a conversation starts with the work finished last**, when that was in the last two weeks, nobody quoted it and nothing was asked for since. Until now it always said "Deposit". Other words than that make it a payment for something else, so the task still offers to ask.
+- **While a form for a payment or a quote is open, the other money steps aside.** A green "$450 to bill" for another job, right under the field for the amount, gets typed into it.
+- **It is an offer, not a reminder.** Nobody agreed a price here, so Loonext doesn't know that anything is owed. For you stays quiet about it, and no row says "to bill".
+- **Nothing is sent by itself.** Somebody presses Send (D317).
+- A task belongs to one customer, and a payment can only name a task of the customer it is for. Deleting the task leaves the payment.
+
+## D301 - the front desk asks what the crew needs to know
+
+Somebody new texts at eight in the evening that their shower leaks. The away reply says when the crew is back, and in the morning somebody still has to ask where it is, what it looks like and who they are. The next business has often answered by then.
+
+- **When somebody new texts and nobody answers, they get the owner's questions, one at a time.** It starts with the address and the name, and there is room for a third: a photo, or one the owner writes. After the last answer they are thanked, and it stops.
+- **It asks only what isn't known.** A photo or a street in what they wrote already, or a name on their contact, is not asked for.
+- **A person always comes first.** A text or a call from the crew stops it at once. In opening hours it waits 10 minutes for that, and otherwise one minute after their last text, because people write in pieces. When they wrote back to a missed-call text it is one minute as well, since nobody picked up.
+- **It never answers anything.** A question back, an emergency word, "who is this" or a stop ends it, and so do gas, fire and smoke, and the crew hears of the text as always. No price, no time and no promise ever comes from it, and there is no AI in it.
+- **One text, not two.** After hours the first question is in the same text as the away reply. When it can't ask, the away reply goes out as it always did.
+- **An answer fills in an empty name or address, never one that is there.** Only a plain answer does. Anything else stays in the conversation for a person to read. The contact's history says that the customer said it.
+- **Nobody is made to look as if they answered.** The inbox says "Automatic:" where it says "You:" for a person, for every text the app sends by itself. When that text answered a customer, the inbox shows what they wrote, because the answer is the same for everybody. The history puts automatic texts down to the automation. The conversation names it at the first question. The ones after an answer say "Sent automatically", so nobody takes them for a colleague's. A contact's history keeps one line a day for their texts and one for ours, because what was said is in the conversation.
+- **New means that nobody on the crew texted or spoke with them in the last 30 days**, that they have no open task and that they weren't asked in that time either. A short code, a toll-free number and a number abroad are never asked.
+- **It can't use up the texts a crew needs.** It takes on 10 new customers in 24 hours on Starter and 25 on Pro, and stops earlier when the hour or the month is running short. The owner gets one email a day about that.
+- **It is off until an owner turns it on.** A question can't have a link or a field in it, and has to fit in one text. The page says not to ask for card or ID numbers, because answers stay in the inbox.
+- A switch of ours, `kill:front-desk`, stops it everywhere.
+- By phone it would need a price and legal wording, so this is about texts only.

@@ -32,6 +32,7 @@ import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.features.thread.isLate
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.RowDivider
@@ -49,8 +50,8 @@ internal fun MoneyOwedPanel(
     owed: MoneyOwed,
     changer: PaymentChanger?,
     onOpenConversation: (String) -> Unit,
-    /** Null for somebody who can't text. */
-    onAsk: ((conversationId: String, quoteId: String) -> Unit)?,
+    /** Null for somebody who can't text, or without card payments. */
+    onAsk: ((conversationId: String, about: PaymentPrefill) -> Unit)?,
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
     val (lost, asked) = owed.data.partition { it.failed_text != null }
@@ -78,7 +79,7 @@ internal fun MoneyOwedPanel(
                 is WorkToBill -> WorkToBillRow(
                     row,
                     changer,
-                    onAsk = onAsk?.let { ask -> { ask(row.conversation_id, row.quote_id) } },
+                    onAsk = onAsk?.let { ask -> { ask(row.conversation_id, PaymentPrefill(row.description, row.amount_cents, quoteId = row.quote_id)) } },
                     onOpen = { onOpenConversation(row.conversation_id) },
                 )
                 is PaymentRequest -> MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })

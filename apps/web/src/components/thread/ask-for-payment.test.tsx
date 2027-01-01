@@ -146,3 +146,16 @@ it("says which quote it asks for", async () => {
     amountCents: 45_000, description: "Water heater", quoteId: "quote-1", idempotencyKey: expect.any(String),
   }));
 });
+
+it.each([
+  ["the work somebody chose, in other words", {}, "Blower motor and labour", "t1"],
+  ["the work finished last", { isGuess: true }, "Replace the blower motor", "t1"],
+  ["something else than the work finished last", { isGuess: true }, "Deposit for the new furnace", undefined],
+])("D345: says which task it is for: %s", async (_, guess, description, taskId) => {
+  render(<AskForPayment agreed={{ taskId: "t1", amountCents: null, description: "Replace the blower motor", ...guess }} />);
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "180" } });
+  fireEvent.change(screen.getByLabelText("What for"), { target: { value: description } });
+  fireEvent.click(screen.getByRole("button", { name: /^Ask for/ }));
+  await waitFor(() => expect(fixture.create).toHaveBeenCalledOnce());
+  expect(fixture.create).toHaveBeenCalledWith(expect.objectContaining({ amountCents: 18_000, description, taskId }));
+});

@@ -107,7 +107,8 @@ struct WorkPanel<MoneyForm: View>: View {
         ) {
             if money.failed { couldNotRead(onRetryMoney) }
             moneyForm
-            MoneyLines(lines: money.lines, lead: lead)
+            // Beside a form, the amount of another job gets typed into it.
+            if money.closeForm == nil { MoneyLines(lines: money.lines, lead: lead) }
         }
         .id(moneySectionId)
     }

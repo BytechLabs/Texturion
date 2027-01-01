@@ -375,6 +375,8 @@ struct TaskDetail: Codable, Sendable {
     var payment: PaymentRequest? = nil
     /// Or that somebody said so.
     var settled: TaskSettled? = nil
+    /// Or that nobody quoted or asked for it: the conversation where its money can be asked for (D345).
+    var ask_in: String? = nil
     /// Open, and done before: the last time it was.
     var last_task: LastTask? = nil
     /// On the day of the visit. Nil when there is nothing to say, and withheld at 'none'.

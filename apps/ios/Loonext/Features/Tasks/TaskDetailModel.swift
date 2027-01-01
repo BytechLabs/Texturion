@@ -40,6 +40,11 @@ final class TaskDetailModel {
     private(set) var links: [TaskLink] = []
     /// Whether the customer can pay by card. Nil until that is known.
     private(set) var canCharge: Bool?
+    /// Without card payments nobody can be asked for it, and the money is only written down.
+    var askKey: String { canCharge == false ? "payments.recordAction" : "quotes.askForPayment" }
+    /// Times its customer was offered (D277).
+    private(set) var offer: VisitOffer?
+    private(set) var isChangingOffer = false
     /// Goes up when the task should be read again.
     private(set) var refreshes = 0
     /// Goes up when an edit is given up, so the fields go back to what is saved.
@@ -135,7 +140,7 @@ final class TaskDetailModel {
     func refresh() { refreshes += 1 }
 
     func loadPayoutAccount() async {
-        guard canCharge == nil, task?.to_bill != nil else { return }
+        guard canCharge == nil, task?.to_bill != nil || task?.ask_in != nil else { return }
         let account = try? await PayoutAccountCache.shared.account(
             companyId: companyId, using: PaymentsApi(api: graph.api)
         )

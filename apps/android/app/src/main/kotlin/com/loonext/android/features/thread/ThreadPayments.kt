@@ -89,7 +89,7 @@ fun threadPayments(
     /** The form, opened from the menu beside the message box or from a quote. */
     formOpen: Boolean,
     onCloseForm: () -> Unit,
-    /** The accepted quote it asks for. See [AskForPayment]. */
+    /** The work it asks for. See [AskForPayment]. */
     agreed: PaymentPrefill? = null,
     /** An amount of that quote was asked for or written down. */
     onAsked: (quoteId: String, cents: Int) -> Unit = { _, _ -> },
@@ -202,7 +202,7 @@ fun threadPayments(
                 onRecord = { ask, paidBy ->
                     try {
                         try {
-                            repo.record(companyId, conversationId, ask.idempotencyKey, ask.amountCents, ask.description, paidBy, ask.quoteId)
+                            repo.record(companyId, conversationId, ask.idempotencyKey, ask.amountCents, ask.description, paidBy, ask.quoteId, ask.taskId)
                         } catch (_: ApiDecodeException) {
                             // It was written down. Only our reading of the answer failed.
                         }
@@ -233,6 +233,7 @@ fun threadPayments(
                             description = ask.description,
                             idempotencyKey = ask.idempotencyKey,
                             quoteId = ask.quoteId,
+                            taskId = ask.taskId,
                         )
                         saves.say(
                             AppStrings.translate(

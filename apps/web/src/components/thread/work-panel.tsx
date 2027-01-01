@@ -18,7 +18,7 @@ import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { NextStep } from "@/components/thread/next-step";
 import { MoneyLines } from "@/components/thread/use-money";
 import type { Money, MoneyAction, NextAction } from "@/components/thread/use-money";
-import { crewLine } from "@/components/thread/use-work";
+import { crewLine, offerLine } from "@/components/thread/use-work";
 import type { Work } from "@/components/thread/use-work";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -95,7 +95,8 @@ export function WorkPanel({
         <Section title={t("thread.workMoney")} add={money.actions} onClose={money.handleClose}>
           {money.failed && <LoadError variant="inline" className="px-4 py-1.5" onRetry={() => money.retry()} />}
           <div className="px-4 pb-3 empty:hidden">{money.panel}</div>
-          <MoneyLines lines={money.lines} pressing={lead} />
+          {/* Beside a form, the amount of another job gets typed into it. */}
+          {!money.handleClose && <MoneyLines lines={money.lines} pressing={lead} />}
         </Section>
       )}
 

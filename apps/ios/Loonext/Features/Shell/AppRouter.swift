@@ -60,7 +60,7 @@ struct InboxDestination: Equatable, Sendable {
     @Published var openConversationId: String?   // command: open this thread (shell pushes a thread route, then clears)
     @Published var pendingHighlightMessageId: String?  // set alongside openConversationId by search hits only
     var pendingFindQuery: String?
-    var pendingAskForQuoteId: String?
+    var pendingAskFor: PaymentPrefill?
     @Published var openTaskId: String?           // command: open this task's detail (shell pushes, then clears)
     @Published var openContactId: String?        // command: open this contact's detail (shell pushes, then clears)
     var openContactPlace: ContactPlace?
@@ -96,9 +96,9 @@ struct InboxDestination: Equatable, Sendable {
     @Published var viewedConversationId: String?  // report: thread currently on screen (nil when none)
     @Published var contactsRevision: Int = 0      // report: a pushed contact detail popped — refetch the list
 
-    /// Opens the conversation with the form for what this quote has left to ask for (D338).
-    func askForPayment(conversationId: String, quoteId: String) {
-        pendingAskForQuoteId = quoteId
+    /// Opens the conversation with the form for this work's money (D338, D345).
+    func askForPayment(conversationId: String, for work: PaymentPrefill) {
+        pendingAskFor = work
         openConversationId = conversationId
     }
 

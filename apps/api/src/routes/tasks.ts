@@ -2687,9 +2687,14 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   }
 
   const visits = visitsOf(booked ?? []);
-  const money = done_state && viewerLevel === "text" && roleHasCapability(c.get("role"), "conversations.send")
+  const theirConversationId = row.conversation_id ?? theirTexts?.id ?? null;
+  const canText = (theirTexts?.level ?? viewerLevel) === "text" && roleHasCapability(c.get("role"), "conversations.send");
+  const money = done_state && canText
     ? await workMoney(db, companyId, c.get("role"), {
-      id, done_at: done_state, message_id: row.independent_source === true ? null : row.message_id,
+      id,
+      done_at: done_state,
+      message_id: row.independent_source === true ? null : row.message_id,
+      conversation_id: theirConversationId,
     })
     : NO_MONEY;
   return c.json({
@@ -2699,8 +2704,8 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     on_my_way: done ? null : await loadOnMyWay(getEnv(c.env), db, {
       companyId,
       userId: c.get("userId"),
-      conversationId: row.conversation_id ?? theirTexts?.id ?? null,
-      canText: (theirTexts?.level ?? viewerLevel) === "text" && roleHasCapability(c.get("role"), "conversations.send"),
+      conversationId: theirConversationId,
+      canText,
       visits,
       now: new Date(),
     }),

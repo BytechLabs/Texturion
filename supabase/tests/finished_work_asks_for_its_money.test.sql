@@ -14,6 +14,8 @@ declare
   offer uuid := gen_random_uuid();
   work uuid;
   asked uuid := gen_random_uuid();
+  other_work uuid;
+  other_asked uuid := gen_random_uuid();
   left_over record;
 begin
   insert into auth.users(id, email) values (owner_id, 'to-bill-owner@example.test');
@@ -75,12 +77,23 @@ begin
   if (select amount_cents from public.api_work_to_bill(company)) is distinct from 45000 then raise exception 'An older payment counts for this work'; end if;
   raise notice 'TB-3 PASSED: a payment that names no quote counts when it came after the yes';
 
+  -- One that names other work is for that work, and one that names this work is for this (D345).
+  insert into public.tasks(company_id, conversation_id, title, created_by_user_id) values (company, conversation, 'Clean the ducts', owner_id)
+  returning id into other_work;
+  insert into public.payment_requests(id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by, task_id)
+  values (other_asked, company, conversation, contact, 18000, 'cad', 'Clean the ducts', now() + interval '14 days', owner_id, other_work);
+  if (select amount_cents from public.api_work_to_bill(company)) is distinct from 45000 then raise exception 'A payment for other work counts for this work'; end if;
+  update public.payment_requests set task_id = work where id = other_asked;
+  if (select amount_cents from public.api_work_to_bill(company)) is distinct from 27000 then raise exception 'A payment for this work does not count'; end if;
+  delete from public.payment_requests where id = other_asked;
+  raise notice 'TB-4 PASSED: a payment that names its task counts for that work only';
+
   -- Somebody says it is settled. Taking the yes back starts over.
   update public.quotes set settled_at = now() where id = offer;
   if exists (select 1 from public.api_work_to_bill(company)) then raise exception 'Settled work asks again'; end if;
   if not public.api_undo_quote_acceptance(company, offer, owner_id) then raise exception 'The yes could not be taken back'; end if;
   if exists (select 1 from public.tasks where id = work and deleted_at is not null) then raise exception 'Finished work went with the yes'; end if;
   if (select settled_at from public.quotes where id = offer) is not null then raise exception 'A new yes would be settled already'; end if;
-  raise notice 'TB-4 PASSED: settled work asks no more';
+  raise notice 'TB-5 PASSED: settled work asks no more';
 end $$;
 rollback;

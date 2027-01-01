@@ -161,7 +161,11 @@ export function usePaymentRequests(conversationId: string, enabled = true) {
   return useQuery({
     queryKey: keys.payments.requests(companyId, conversationId),
     queryFn: () =>
-      apiFetch<{ payment_requests: PaymentRequest[] }>(
+      apiFetch<{
+        payment_requests: PaymentRequest[];
+        /** What a new payment is most likely for (D345). Absent from an older server. */
+        work_done?: { task_id: string; title: string } | null;
+      }>(
         `/v1/conversations/${conversationId}/payment-requests`,
         { companyId },
       ),
@@ -188,6 +192,7 @@ export function useCreatePaymentRequest(conversationId: string) {
       amountCents: number;
       description: string;
       quoteId?: string;
+      taskId?: string;
       idempotencyKey: string;
     }) =>
       apiFetch<PaymentRequest>(
@@ -196,7 +201,7 @@ export function useCreatePaymentRequest(conversationId: string) {
           method: "POST",
           companyId,
           idempotencyKey: args.idempotencyKey,
-          body: { amount_cents: args.amountCents, description: args.description, quote_id: args.quoteId },
+          body: { amount_cents: args.amountCents, description: args.description, quote_id: args.quoteId, task_id: args.taskId },
         },
       ),
     onSuccess: (_, { quoteId, amountCents }) => {
@@ -247,11 +252,11 @@ export function useRecordPayment() {
   const queryClient = useQueryClient();
   const refresh = useRefreshPayments();
   return useMutation({
-    mutationFn: (args: { id: string; conversationId: string; amountCents: number; description: string; quoteId?: string; paidBy: PaidByHand | null }) =>
+    mutationFn: (args: { id: string; conversationId: string; amountCents: number; description: string; quoteId?: string; taskId?: string; paidBy: PaidByHand | null }) =>
       apiFetch<PaymentRequest>(`/v1/conversations/${args.conversationId}/payments`, {
         method: "POST",
         companyId,
-        body: { id: args.id, amount_cents: args.amountCents, description: args.description, quote_id: args.quoteId, paid_by: args.paidBy },
+        body: { id: args.id, amount_cents: args.amountCents, description: args.description, quote_id: args.quoteId, task_id: args.taskId, paid_by: args.paidBy },
       }),
     onSuccess: (_, { conversationId, quoteId, amountCents }) => {
       takeOffQuote(queryClient, keys.quotes.forConversation(companyId, conversationId), quoteId, amountCents);

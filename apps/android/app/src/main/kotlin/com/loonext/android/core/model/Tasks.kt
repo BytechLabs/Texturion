@@ -451,6 +451,8 @@ data class TaskDetail(
     val payment: PaymentRequest? = null,
     /** Or that somebody said so. */
     val settled: TaskSettled? = null,
+    /** Or that nobody quoted or asked for it: the conversation where its money can be asked for (D345). */
+    val ask_in: String? = null,
     /** Open, and done before: the last time it was. */
     val last_task: LastTask? = null,
     /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */

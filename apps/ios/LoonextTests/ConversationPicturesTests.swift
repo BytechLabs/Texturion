@@ -382,21 +382,54 @@ final class ConversationPicturesTests: XCTestCase {
     }
 
     func testFinishedWorkAsksForItsMoney() async throws {
-        let done = quoted.replacingOccurrences(of: "viewed", with: "accepted")
-            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: "[]")
-            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":true},"to_bill_cents":185000"#)
-        let answers = customer(tasks: [], owesMoney: false, quotes: [done])
+        let answers = customer(tasks: [], owesMoney: false, quotes: [finishedQuote(#","to_bill_cents":185000"#)])
         try await keepConversation("conversation to bill", answers)
         try await keepConversation("conversation to bill in large text", answers, size: .accessibility3)
         try await keepBehind("conversation to bill behind the line", answers) { open in self.behindTheLine(open) }
-        try await keepPictures("conversation to bill form", height: 700) { _ in
+
+        let quoted = PaymentPrefill(quoteId: "q1", amountCents: 185_000, description: "Replace the water heater")
+        let notQuoted = PaymentPrefill(taskId: "t9", description: "Replace the blower motor")
+        try await keepForm("conversation to bill form", for: quoted)
+        try await keepForm("conversation to bill form in large text", for: quoted, size: .accessibility5)
+        try await keepForm("conversation payment for work", for: notQuoted)
+        try await keepForm("conversation payment without cards", for: notQuoted, canCharge: false)
+    }
+
+    /// What they said yes to, when the work is done.
+    private func finishedQuote(_ extra: String = "") -> String {
+        quoted.replacingOccurrences(of: "viewed", with: "accepted")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: "[]")
+            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":true}\#(extra)"#)
+    }
+
+    private func keepForm(
+        _ name: String, for work: PaymentPrefill, canCharge: Bool = true, size: DynamicTypeSize = .large
+    ) async throws {
+        try await keepPictures(name, height: 700) { _ in
             AskForPaymentSheet(
-                canCharge: true, businessName: "Lee Plumbing", currency: .usd, messageLocale: "en",
-                agreed: PaymentPrefill(quoteId: "q1", amountCents: 185_000, description: "Replace the water heater"),
+                canCharge: canCharge, businessName: "Lee Plumbing", currency: .usd, messageLocale: "en",
+                agreed: work,
                 onSend: { _, _, _ in nil }, onRecord: { _, _, _, _ in nil }, onDismiss: {}
             )
+            .dynamicTypeSize(size)
             .background(BrandColor.canvas)
         }
+    }
+
+    /// The same conversation once they were asked: the text went out and the line waits for the money.
+    func testFinishedWorkTheyWereAskedToPayFor() async throws {
+        let asked = owed.replacingOccurrences(of: "45000", with: "185000")
+            .replacingOccurrences(of: "Water heater, second half", with: "Replace the water heater")
+            .replacingOccurrences(of: at(6, 9, 0), with: at(0, 8, 40))
+        let words = paymentRequestSms(
+            businessName: "Lee Plumbing", amountCents: 185_000, currency: .usd,
+            description: "Replace the water heater", url: "https://app.loonext.com/pay/Ab3xY9", locale: "en"
+        ).replacingOccurrences(of: "\n", with: "\\n")
+        let text = ours("m10", at(0, 8, 40), words)
+        var answers = customer(texts: [text] + texts, tasks: [], quotes: [finishedQuote()])
+        answers["GET /v1/conversations/c1/payment-requests"] = #"{"payment_requests":[\#(asked)]}"#
+        try await keepConversation("conversation asked for the money", answers)
+        try await keepBehind("conversation asked for the money behind the line", answers) { open in self.behindTheLine(open) }
     }
 
     func testAQuoteThatRemindsThemByItself() async throws {

@@ -22,6 +22,7 @@ import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
+import com.loonext.android.features.payments.PaymentRequestPage
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.moneyCurrency
@@ -139,8 +140,8 @@ internal fun rememberThreadMoney(
     onOpenForm: () -> Unit,
     /** Puts words in the message box. Null where the customer can't be texted. */
     onWrite: ((String) -> Unit)?,
-    /** The quote whose money was asked for elsewhere, and what forgets that once it is answered (D338). */
-    askForQuoteId: String? = null,
+    /** The work whose money was asked for elsewhere, and what forgets that once it is answered (D338, D345). */
+    askFor: PaymentPrefill? = null,
     onAsked: () -> Unit = {},
 ): ThreadMoney {
     val detail = controller.conversation
@@ -148,7 +149,7 @@ internal fun rememberThreadMoney(
     val conversationId = controller.conversationId
     var quoting by remember(conversationId) { mutableStateOf(false) }
     var asking by remember(conversationId) { mutableStateOf(false) }
-    /** What the payment form that is open asks for, when that is a quote's price. */
+    /** What the payment form that is open asks for, when that is known. */
     var agreed by remember(conversationId) { mutableStateOf<PaymentPrefill?>(null) }
     fun ask(about: PaymentPrefill?) {
         quoting = false
@@ -174,7 +175,8 @@ internal fun rememberThreadMoney(
         onSent = controller::refreshAfterReconnect,
         onWrite = onWrite,
         onSendAgain = controller::sendAgain,
-        deliveryTick = controller.deliveryTick + paidTick,
+        // Finished work is what a new payment is most likely for.
+        deliveryTick = controller.deliveryTick + controller.taskChangedTick + paidTick,
         formOpen = asking,
         onCloseForm = {
             asking = false
@@ -200,7 +202,8 @@ internal fun rememberThreadMoney(
         onCloseDraft = { quoting = false },
         currency = moneyCurrency(account, controller.company?.country),
         onBook = onBook,
-        onAskForPayment = if (account != null) ({ ask(PaymentPrefill(it.id, it.to_bill_cents ?: it.amount_cents, it.description)) }) else null,
+        offered = controller.visitOffers.map { it.task_id }.toSet(),
+        onAskForPayment = if (account != null) ({ ask(PaymentPrefill(it.description, it.to_bill_cents ?: it.amount_cents, quoteId = it.id)) }) else null,
         canCharge = canAct && account?.canCharge == true,
         onPaid = {
             paidTick++
@@ -211,12 +214,18 @@ internal fun rememberThreadMoney(
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
     )
-    LaunchedEffect(askForQuoteId) {
-        val id = askForQuoteId?.takeIf { canAct } ?: return@LaunchedEffect
+    LaunchedEffect(askFor) {
+        val about = askFor?.takeIf { canAct } ?: return@LaunchedEffect
+        val id = about.quoteId
+        if (id == null) {
+            ask(about)
+            onAsked()
+            return@LaunchedEffect
+        }
         // Read again: somebody may have asked already, and then the conversation says so.
         val newest = runCatching { QuotesRepository(graph.api).forConversation(controller.companyId, conversationId).data }
         val quote = newest.getOrDefault(quotes.rows).firstOrNull { it.id == id }
-        quote?.to_bill_cents?.let { ask(PaymentPrefill(id, it, quote.description)) }
+        quote?.to_bill_cents?.let { ask(PaymentPrefill(quote.description, it, quoteId = id)) }
         onAsked()
     }
     val onClose = quotes.onClose ?: payments.onClose
@@ -226,14 +235,16 @@ internal fun rememberThreadMoney(
     return ThreadMoney(
         payments = payments.rows,
         quotes = quotes.rows,
-        // The form stands in for the quote it asks for.
-        lines = (payments.lines + quotes.lines.filter { it.id != agreed?.quoteId }).map { if (formOpen) it.withoutButton() else it }.sortedBy { it.rank },
+        lines = (payments.lines + quotes.lines).sortedBy { it.rank },
         newQuote = if (canAct) ({
             asking = false
             agreed = null
             quoting = true
         }) else null,
-        askForPayment = if (canAct && account != null) ({ ask(null) }) else null,
+        askForPayment = if (canAct && account != null) ({
+            val page = graph.storeCache.flowOf<PaymentRequestPage>(CacheKeys.paymentRequests(controller.companyId, conversationId)).value
+            ask(page?.work_done?.let { PaymentPrefill(it.title, taskId = it.task_id, isGuess = true) })
+        }) else null,
         failed = payments.failed || quotes.failed,
         retry = {
             if (payments.failed) payments.retry()
@@ -307,7 +318,7 @@ internal fun rememberThreadWork(
             LeadQuote(
                 id = it.id,
                 status = it.shownStatus(at),
-                toBook = it.task?.booked == false,
+                toBook = it.task?.booked == false && it.task.id !in offers,
                 toBill = it.to_bill_cents != null,
                 canSend = it.allowed_actions?.contains("send") == true,
                 canRemind = it.allowed_actions?.contains("remind") == true && it.nextReminder(at) == null,

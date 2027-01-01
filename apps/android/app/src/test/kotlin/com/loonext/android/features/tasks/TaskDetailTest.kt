@@ -91,7 +91,7 @@ class TaskDetailTest {
                             taskId = "t1",
                             onBack = { opened += "back" },
                             onOpenConversation = { id, message -> opened += "conversation $id $message" },
-                            onAskForPayment = { id, quote -> opened += "ask $id $quote" },
+                            onAskForPayment = { id, about -> opened += "ask $id ${about.quoteId ?: "${about.taskId} ${about.description}"}" },
                             onOpenContact = { opened += "customer $it" },
                             onOpenTask = { opened += "task $it" },
                             modifier = Modifier.weight(1f),
@@ -759,6 +759,28 @@ class TaskDetailTest {
         press("Undo")
         waitForSent(2)
         assertEquals("""PATCH /v1/tasks/t1 {"repeat":null}""", server.sent.last())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `finished work nobody quoted can be asked for too`() {
+        account(ready = true)
+        show(furnace, done, """"ask_in":"c1"""")
+        waitForText("Ask for payment")
+        compose.onNodeWithText("Do this again").assertDoesNotExist()
+        compose.keepPicture("task-ask-for-work")
+        press("Ask for payment")
+        assertEquals(listOf("ask c1 t1 Fix the sink"), opened)
+        press("More")
+        press("Do this again")
+        waitForText("Every year")
+    }
+
+    @Test fun `a payment for finished work is written down where no cards are taken`() {
+        account(ready = false)
+        show(furnace, done, """"ask_in":"c1"""")
+        waitForText("New payment")
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
     }
 
     private val toBill = """"to_bill":{"quote_id":"q1","conversation_id":"c1","amount_cents":45000,"currency":"usd","description":"Fix the sink"}"""

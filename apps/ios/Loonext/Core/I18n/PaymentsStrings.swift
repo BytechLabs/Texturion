@@ -147,7 +147,7 @@ enum PaymentsStrings {
              */
         ],
         frCA: [
-            "payments.askAction": "Demander un paiement",
+            "payments.askAction": "Demander le paiement",
             "payments.recordAction": "Nouveau paiement",
             "payments.workDone": "Travaux effectués",
             "payments.alreadyPaid": "Déjà payé",

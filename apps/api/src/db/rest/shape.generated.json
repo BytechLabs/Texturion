@@ -334,6 +334,8 @@
     {"name":"payment_requests_public_link_id_fkey","table":"payment_requests","columns":["public_link_id"],"target":"public_links","targetColumns":["id"],"one":false},
     {"name":"payment_requests_quote_id_fkey","table":"payment_requests","columns":["quote_id"],"target":"quotes","targetColumns":["id"],"one":false},
     {"name":"payment_requests_reminder_message_id_fkey","table":"payment_requests","columns":["reminder_message_id"],"target":"messages","targetColumns":["id"],"one":false},
+    {"name":"payment_requests_task_id_fkey","table":"payment_requests","columns":["task_id"],"target":"task_map_rows","targetColumns":["id"],"one":false},
+    {"name":"payment_requests_task_id_fkey","table":"payment_requests","columns":["task_id"],"target":"tasks","targetColumns":["id"],"one":false},
     {"name":"pending_notifications_company_id_fkey","table":"pending_notifications","columns":["company_id"],"target":"companies","targetColumns":["id"],"one":false},
     {"name":"pending_notifications_conversation_id_fkey","table":"pending_notifications","columns":["conversation_id"],"target":"conversations","targetColumns":["id"],"one":false},
     {"name":"pending_notifications_conversation_id_fkey","table":"pending_notifications","columns":["conversation_id"],"target":"task_map_rows","targetColumns":["id"],"one":false},

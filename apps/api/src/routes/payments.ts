@@ -64,7 +64,7 @@ import {
   resolvePublicLink,
   revokePublicLink,
 } from "../public-links/tokens";
-import { requireQuoteHere } from "../tasks/work-to-bill";
+import { lastWorkDone, requireWorkHere } from "../tasks/work-to-bill";
 import { returnApp, returnUrl } from "./app-return";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
@@ -397,6 +397,8 @@ export const createSchema = z.object({
   description: z.string().min(1).max(PAYMENT_DESCRIPTION_MAX),
   /** The quote it asks for, so the work isn't asked for twice (D338). */
   quote_id: z.uuid().nullish(),
+  /** The finished task it asks for, when no quote does (D345). */
+  task_id: z.uuid().nullish(),
 });
 
 /**
@@ -423,7 +425,7 @@ paymentRequestRoutes.post(
       phoneNumberId: view.phone_number_id ?? null,
       need: "text",
     });
-    await requireQuoteHere(db, companyId, view.id, body.quote_id);
+    await requireWorkHere(db, companyId, view, body);
     const fromNumber = view.phone_numbers.number_e164;
     if (!fromNumber || view.phone_numbers.status !== "active") {
       throw new ApiError(
@@ -481,6 +483,7 @@ paymentRequestRoutes.post(
           currency,
           description,
           quote_id: body.quote_id ?? null,
+          task_id: body.task_id ?? null,
           stripe_account_id: account.stripe_account_id,
           expires_at: expiresAt.toISOString(),
           created_by: c.get("userId"),
@@ -638,18 +641,25 @@ paymentRequestRoutes.get(
       need: "note",
     });
 
-    const rows = unwrap<unknown>(
-      await db
+    const [requests, done] = await Promise.all([
+      db
         .from("payment_requests")
-        .select(REQUEST_COLUMNS)
+        .select(`${REQUEST_COLUMNS},quote_id,task_id`)
         .eq("company_id", companyId)
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: false })
         .limit(50),
-      "payment request list",
-    ) as PaymentRequestRow[];
+      roleHasCapability(c.get("role"), "conversations.send") ? lastWorkDone(db, companyId, conversationId) : null,
+    ]);
+    const rows = unwrap<unknown>(requests, "payment request list") as (PaymentRequestRow & { quote_id: string | null; task_id: string | null })[];
+    const last = rows.find((row) =>
+      (row.status !== "cancelled" || row.cancelled_by !== null) && !row.quote_id && (!row.task_id || row.task_id === done?.task_id));
     return c.json({
       payment_requests: rows.map((row) => ({ ...requestJson(row, c.get("role")), receipt_text: receiptText(row, view) })),
+      // What was asked for since and names no other work is taken to be for it: asking twice is worse than typing a few words.
+      work_done: done && !(last && Date.parse(last.created_at) > Date.parse(done.done_at))
+        ? { task_id: done.task_id, title: done.title }
+        : null,
     });
   },
 );
@@ -1102,6 +1112,22 @@ export async function lastAskedFor(db: Db, companyId: string, quoteIds: string[]
     "payments for quotes",
   ) as (PaymentRequestRow & { quote_id: string })[];
   return new Map(rows.map(({ quote_id, ...row }) => [quote_id, row]));
+}
+
+/** The same for a task nobody quoted (D345). */
+export async function lastAskedForTask(db: Db, companyId: string, taskId: string): Promise<PaymentRequestRow | null> {
+  const [row] = unwrap<unknown>(
+    await db
+      .from("payment_requests")
+      .select(REQUEST_COLUMNS)
+      .eq("company_id", companyId)
+      .eq("task_id", taskId)
+      .or("status.neq.cancelled,cancelled_by.not.is.null")
+      .order("created_at", { ascending: false })
+      .limit(1),
+    "payment for a task",
+  ) as PaymentRequestRow[];
+  return row ?? null;
 }
 
 async function loadRequestForMessage(

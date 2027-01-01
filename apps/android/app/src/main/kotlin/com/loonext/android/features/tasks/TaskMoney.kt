@@ -12,6 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.loonext.android.AppGraph
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -31,6 +34,7 @@ import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.features.thread.LineTone
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.features.thread.paymentLine
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.LineAction
@@ -45,7 +49,7 @@ internal fun TaskMoney(
     companyId: String,
     task: TaskDetail,
     onChanged: suspend () -> Unit,
-    onAskForPayment: ((conversationId: String, quoteId: String) -> Unit)?,
+    onAskForPayment: ((conversationId: String, about: PaymentPrefill) -> Unit)?,
 ) {
     if (!task.done || (task.to_bill == null && task.payment == null && task.settled == null)) return
     val locale = LocalAppLocale.current
@@ -63,7 +67,9 @@ internal fun TaskMoney(
     val payment = task.payment
     val settled = task.settled
     when {
-        bill != null -> ToBillLine(graph, companyId, bill, changer) { onAskForPayment?.invoke(bill.conversation_id, bill.quote_id) }
+        bill != null -> ToBillLine(graph, companyId, bill, changer) {
+            onAskForPayment?.invoke(bill.conversation_id, PaymentPrefill(bill.description, bill.amount_cents, quoteId = bill.quote_id))
+        }
         payment != null -> AskedLine(payment, changer)
         settled != null -> FieldRow(Icons.Outlined.RemoveCircleOutline) {
             val stillToBill = LineAction(t("quotes.unsettle")) { changer.unsettle(settled.quote_id) }
@@ -75,10 +81,29 @@ internal fun TaskMoney(
     }
 }
 
+/** Nobody quoted or asked for it (D345). The place is kept until it is known what they can do. */
+@Composable
+internal fun AskForWork(graph: AppGraph, companyId: String, onAsk: () -> Unit) {
+    val account = rememberPayoutAccount(graph, companyId)
+    val isKnown = account !is LoadState.Loading
+    if (account is LoadState.Failed) return
+    val canCharge = (account as? LoadState.Ready)?.value?.canCharge != false
+    IconTextButton(
+        Icons.Outlined.Payments,
+        t(if (canCharge) "quotes.askForPayment" else "payments.recordAction"),
+        onClick = { if (isKnown) onAsk() },
+        modifier = if (isKnown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+    )
+}
+
+@Composable
+internal fun rememberPayoutAccount(graph: AppGraph, companyId: String) =
+    rememberCacheFirst(graph.storeCache, CacheKeys.payoutAccount(companyId)) { PaymentsRepository(graph.api).account(companyId) }
+
 /** Nobody has asked for all of it, so that is what is left to do about the task. */
 @Composable
 private fun ToBillLine(graph: AppGraph, companyId: String, work: TaskToBill, changer: PaymentChanger, onAsk: () -> Unit) {
-    val account = rememberCacheFirst(graph.storeCache, CacheKeys.payoutAccount(companyId)) { PaymentsRepository(graph.api).account(companyId) }
+    val account = rememberPayoutAccount(graph, companyId)
     val canCharge = (account as? LoadState.Ready)?.value?.canCharge == true
     FieldRow(
         Icons.Outlined.Payments,

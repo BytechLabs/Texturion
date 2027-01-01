@@ -67,6 +67,9 @@ struct MoneyOwedPanel: View {
                 ShowAllRow(count: all.count) { showsAll = true }
             }
         }
+        .task(id: owed.to_bill.isEmpty) {
+            if !owed.to_bill.isEmpty { await changer?.loadAccount() }
+        }
     }
 
     private func line(_ work: WorkToBill) -> some View {
@@ -88,9 +91,9 @@ struct MoneyOwedPanel: View {
     private func actions(_ work: WorkToBill) -> [LineAction] {
         guard let changer, work.can_ask else { return [] }
         let ask = LineAction(id: "ask", label: AppStrings.translate(appLocale, "quotes.askForPayment")) {
-            AppRouter.shared.askForPayment(conversationId: work.conversation_id, quoteId: work.quote_id)
+            AppRouter.shared.askForPayment(conversationId: work.conversation_id, for: work.prefill)
         }
-        return (changer.canText ? [ask] : []) + changer.waysToBill(work, locale: appLocale)
+        return (changer.canText && changer.canCharge ? [ask] : []) + changer.waysToBill(work, locale: appLocale)
     }
 
     private func line(_ request: PaymentRequest) -> some View {

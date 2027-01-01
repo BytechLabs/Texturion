@@ -53,9 +53,9 @@ struct ConversationsSections: View {
 /// the whole tab shell (pill included). The iOS twin of Android's `routeStack`.
 enum ShellRoute: Hashable {
     /// A thread; `highlightMessageId` is the search-result jump target (scroll
-    /// to + flash that message), and `askForQuoteId` the quote whose money the payment form opens for.
+    /// to + flash that message), and `askFor` the work whose money the payment form opens for.
     case thread(
-        conversationId: String, highlightMessageId: String?, findQuery: String? = nil, askForQuoteId: String? = nil
+        conversationId: String, highlightMessageId: String?, findQuery: String? = nil, askFor: PaymentPrefill? = nil
     )
     case task(taskId: String)
     /// `place` is what on their page the link was about.
@@ -252,11 +252,11 @@ struct ShellView: View {
             let highlight = router.pendingHighlightMessageId
             let findQuery = router.pendingFindQuery
             router.pendingFindQuery = nil
-            let askFor = router.pendingAskForQuoteId
-            router.pendingAskForQuoteId = nil
+            let askFor = router.pendingAskFor
+            router.pendingAskFor = nil
             activeSheet = nil
             path.append(.thread(
-                conversationId: id, highlightMessageId: highlight, findQuery: findQuery, askForQuoteId: askFor
+                conversationId: id, highlightMessageId: highlight, findQuery: findQuery, askFor: askFor
             ))
             Task { @MainActor in
                 router.openConversationId = nil
@@ -731,7 +731,7 @@ struct ShellView: View {
     @ViewBuilder
     private func routeView(_ route: ShellRoute) -> some View {
         switch route {
-        case .thread(let conversationId, let highlightMessageId, let findQuery, let askForQuoteId):
+        case .thread(let conversationId, let highlightMessageId, let findQuery, let askFor):
             ThreadView(
                 graph: graph,
                 companyId: companyId,
@@ -741,7 +741,7 @@ struct ShellView: View {
                 findQuery: findQuery,
                 incomingShare: shareForThread.flatMap { $0.conversationID == conversationId ? $0.attachments : nil },
                 onShareConsumed: { shareForThread = nil },
-                askForQuoteId: askForQuoteId,
+                askFor: askFor,
                 onBack: { popRoute() }
             )
         case .task(let taskId):

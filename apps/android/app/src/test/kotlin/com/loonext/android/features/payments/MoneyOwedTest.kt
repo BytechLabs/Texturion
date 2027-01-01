@@ -36,6 +36,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.foryou.MoneyOwedPanel
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.thread.MoneyLines
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.features.thread.threadPayments
 import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.ui.common.Saves
@@ -159,7 +160,7 @@ class MoneyOwedTest {
                     actions.notice, actions.undoable, {}, null,
                 )
             }
-            MoneyOwedPanel(owed, changer, onOpenConversation = {}, onAsk = { conversation: String, quote: String -> this.asked += "$conversation $quote" }.takeIf { canText })
+            MoneyOwedPanel(owed, changer, onOpenConversation = {}, onAsk = { conversation: String, about: PaymentPrefill -> this.asked += "$conversation ${about.quoteId}" }.takeIf { canText })
         }
     }
 

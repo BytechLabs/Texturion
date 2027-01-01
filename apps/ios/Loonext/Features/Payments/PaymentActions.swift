@@ -39,12 +39,19 @@ final class PaymentChanger {
     private(set) var busyId: String?
     /// The row whose text is on its way out.
     private(set) var textingId: String?
+    /// Whether a customer can be sent a way to pay. Without card payments the money is only written down.
+    private(set) var canCharge = false
 
     init(payments: PaymentsApi, companyId: String, canText: Bool, onChanged: @escaping @MainActor () async -> Void) {
         self.payments = payments
         self.companyId = companyId
         self.canText = canText
         self.onChanged = onChanged
+    }
+
+    func loadAccount() async {
+        let account = try? await PayoutAccountCache.shared.account(companyId: companyId, using: payments)
+        canCharge = account?.resolvedReadiness == .ready
     }
 
     func settle(_ row: PaymentRequest, _ change: Change, locale: String?) {

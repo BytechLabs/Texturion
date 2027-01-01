@@ -277,6 +277,7 @@ export const keys = {
   },
 
   payments: {
+    all: (companyId: string) => [companyId, "payments"] as const,
     owed: (companyId: string) => [companyId, "payments", "owed"] as const,
     requests: (companyId: string, conversationId: string) =>
       [companyId, "payments", "requests", conversationId] as const,
@@ -336,5 +337,5 @@ export function taskMetadataInvalidationKeys(
 
 /** What is still to be asked for, which a finished task and a payment both change (D338). */
 export function moneyLeftKeys(companyId: string): readonly (readonly unknown[])[] {
-  return [keys.quotes.all(companyId), keys.payments.owed(companyId)];
+  return [keys.quotes.all(companyId), keys.payments.all(companyId)];
 }
