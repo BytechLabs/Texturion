@@ -109,7 +109,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let steps = ownerSteps(
             numbers: [],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(steps.first?.key, "signup")
@@ -121,7 +121,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let provisioning = ownerSteps(
             numbers: [number("provisioning")],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         let pending = provisioning.first { $0.key == "number" }
@@ -131,7 +131,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let live = ownerSteps(
             numbers: [number("active")],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(live.first { $0.key == "number" }?.done, true)
@@ -142,7 +142,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let stalled = ownerSteps(
             numbers: [number("provision_failed")],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(
@@ -155,7 +155,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let nothing = ownerSteps(
             numbers: [],
             hasConversation: false,
-            usedSegments: 0,
+            hasReplied: false,
             activeMemberCount: 1
         )
         XCTAssertEqual(nothing.first { $0.key == "inbound" }?.done, false)
@@ -165,7 +165,7 @@ final class GettingStartedLogicTests: XCTestCase {
         let everything = ownerSteps(
             numbers: [number("active")],
             hasConversation: true,
-            usedSegments: 3,
+            hasReplied: true,
             activeMemberCount: 2
         )
         XCTAssertEqual(everything.first { $0.key == "inbound" }?.done, true)
@@ -191,14 +191,14 @@ final class GettingStartedLogicTests: XCTestCase {
         let alone = ownerSteps(
             numbers: [],
             hasConversation: true,
-            usedSegments: 1,
+            hasReplied: true,
             activeMemberCount: 1
         )
         XCTAssertEqual(alone.first { $0.key == "teammate" }?.done, false)
         let crew = ownerSteps(
             numbers: [],
             hasConversation: true,
-            usedSegments: 1,
+            hasReplied: true,
             activeMemberCount: 2
         )
         XCTAssertEqual(crew.first { $0.key == "teammate" }?.done, true)

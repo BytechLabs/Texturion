@@ -127,7 +127,8 @@ suspend fun loadStartedSteps(
                 ownerSteps(
                     numbers = company.numbers,
                     hasConversation = hasConversation,
-                    usedSegments = repo.usage(companyId).used_segments,
+                    // The count starts again each month, and their own first reply stays sent.
+                    hasReplied = repo.usage(companyId).used_segments > 0 || meRepo.firsts(companyId).replied,
                     activeMemberCount = countActiveMembers(repo.members(companyId).data),
                     locale = locale,
                 )
