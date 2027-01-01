@@ -353,10 +353,18 @@ export class Office {
     const source = this.threads.flatMap(({ messages }) => messages).find(({ id }) => id === task.message_id);
     return {
       ...this.taskRow(task), visits: this.visitsOf(task), subscribed: false, next_task: null, last_task: null, on_my_way: null,
-      reminders: { state: "off" }, assignee: this.person(task.assignee_ids[0] ?? null), created_by: this.person(task.created_by_user_id),
+      reminders: this.remindersOf(task), assignee: this.person(task.assignee_ids[0] ?? null), created_by: this.person(task.created_by_user_id),
       source_message: source ?? null, source_call: null, attachments: [], photo_share: null, activity: [], viewer_level: "text",
       customer_conversation_id: this.threads.find(({ contact_id }) => contact_id === task.contact_id)?.id ?? null,
     };
+  }
+
+  /** A text the day before the visit, when that is still to come. */
+  private remindersOf(task: Work): TaskDetail["reminders"] {
+    if (task.reminders_off) return { state: "off" };
+    const next = this.visitsOf(task).map(({ starts_at }) => new Date(Date.parse(starts_at) - DAY * 60_000).toISOString())
+      .find((at) => at > minutesAgo(0));
+    return next ? { state: "queued", next_send_at: next } : { state: "none_queued" };
   }
 
   private customerPage(customer: Customer): Customer {
@@ -855,6 +863,7 @@ export class Office {
     "POST /v1/tasks": (_, __, body) => this.newTask(body),
     "GET /v1/tasks/:id": ([id]) => this.taskPage(rowOf(this.tasks, id)),
     "PATCH /v1/tasks/:id": ([id], _, body) => this.changeTask(rowOf(this.tasks, id), body),
+    "PUT /v1/tasks/:id/reminders": ([id], _, body) => this.taskRow(Object.assign(rowOf(this.tasks, id), { reminders_off: body.off === true })),
     "DELETE /v1/tasks/:id": ([id]) => this.deleteTask(id),
     "POST /v1/tasks/:id/checklist": ([id], _, body) => checklist(rowOf(this.tasks, id), (lines) => [
       ...lines, ...(body.items as { id?: string; text: string }[] | string[]).map((item) =>

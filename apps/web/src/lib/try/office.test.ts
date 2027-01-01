@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dayFromKey } from "@/components/tasks/day-keys";
 import type { PlannerWeek } from "@/components/tasks/planner-data";
 import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
-import type { ConversationDetail, ConversationListItem, ForYou, Page, Task } from "@/lib/api/types";
+import type { ConversationDetail, ConversationListItem, ForYou, Page, Task, TaskDetail } from "@/lib/api/types";
 
 import { FIRST, YOU } from "./ids";
 import { NotHereError, Office } from "./office";
@@ -134,5 +134,14 @@ describe(Office, () => {
     ask("POST /v1/trash/restore", { kind: "call", id: call });
     expect(ids("GET /v1/trash")).toStrictEqual([]);
     expect({ threads: ids("GET /v1/conversations"), tasks: ids("GET /v1/tasks"), calls: ids("GET /v1/calls"), week: week() }).toStrictEqual(before);
+  });
+
+  it("reminds a customer the day before the visit, once somebody turns that on", () => {
+    const ask = visit();
+    const { task_id, date, start } = (ask("GET /v1/planner?day=2027-01-04") as PlannerWeek).bookings.find((one) => one.date > "2027-01-07")!;
+    const reminders = () => (ask(`GET /v1/tasks/${task_id}`) as TaskDetail).reminders;
+    expect(reminders()).toStrictEqual({ state: "off" });
+    ask(`PUT /v1/tasks/${task_id}/reminders`, { off: false });
+    expect(reminders()).toStrictEqual({ state: "queued", next_send_at: new Date(Date.parse(`${date}T${start}:00`) - 86_400_000).toISOString() });
   });
 });
