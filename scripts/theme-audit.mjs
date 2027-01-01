@@ -678,6 +678,15 @@ const FOCUS_WALK = (maxStops) => {
     }
   }
 
+  // A search field that fills the top of its panel has a line under its row, not a box of its own. That line is
+  // measured here as it was painted, so one that stays as faint as at rest is reported as a dim ring.
+  const line = el.closest("[data-focus-line]");
+  if (line) {
+    const { borderBottomColor, borderBottomWidth } = getComputedStyle(line);
+    const c = parse(borderBottomColor);
+    if (c && borderBottomWidth !== "0px") colours.push(c);
+  }
+
   const contrast = colours.reduce(
     (best, c) => Math.max(best, ratio(over(c, behind), behind)),
     0,
