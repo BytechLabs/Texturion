@@ -86,15 +86,32 @@ function stripTriggerEvents(sql) {
   return sql.replaceAll(/\b(?:before|after)\b(?:\s+(?:insert|update|delete|truncate|or))+\s+on\b/gi, " ");
 }
 
+/**
+ * The helpers a migration makes for itself and leaves behind. Supabase runs every file in one
+ * session, so the next one that gives its helper the same name fails there.
+ */
+function helpersLeftBehind(sql) {
+  const names = (pattern) => [...sql.matchAll(pattern)].map(([, name]) => name);
+  const dropped = names(/\bdrop\s+function\s+(?:if\s+exists\s+)?pg_temp\.(\w+)/gi);
+  return names(/\bcreate\s+(?:or\s+replace\s+)?function\s+pg_temp\.(\w+)/gi).filter((name) => !dropped.includes(name));
+}
+
 const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).toSorted();
 const offenders = [];
+const untidy = [];
 
 for (const file of files) {
   const raw = readFileSync(join(DIR, file), "utf8");
+  for (const name of helpersLeftBehind(stripComments(raw))) untidy.push({ file, name });
   if (ACK.test(raw)) continue; // acknowledged, with the reason in the file
   const sql = stripTriggerEvents(stripPrivilegeStatements(stripComments(raw)));
   const hits = RULES.filter(([pattern]) => pattern.test(sql)).map(([, why]) => why);
   if (hits.length > 0) offenders.push({ file, hits });
+}
+
+if (untidy.length > 0) {
+  for (const { file, name } of untidy) console.error(`${DIR}/${file} makes pg_temp.${name} and never drops it. End the file with "drop function pg_temp.${name}(…);".`);
+  process.exit(1);
 }
 
 if (offenders.length === 0) {
