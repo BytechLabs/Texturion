@@ -1,15 +1,18 @@
 /**
- * The three steps behind the Allow page (D275), for the person signed in.
+ * The steps behind the Allow page (D275), for the person signed in.
  *
- *   POST /v1/app-requests               what the app asked, to be stored and shown
+ *   POST /v1/app-requests/look          what the app asked, to be shown
+ *   POST /v1/app-requests               the same, stored once somebody presses
  *   POST /v1/app-requests/:id/allow     the press on Allow
  *   POST /v1/app-requests/:id/refuse    the press on Cancel
  *
- * The page hands over what `/oauth/authorize` passed it through the browser's
- * address bar. None of it is believed: it is checked again, by the same check,
- * and only then stored for this person. From there on the page names the
- * request by its id and the database uses what was stored, never what a page
- * sends back.
+ * The page hands over the ticket `/oauth/authorize` passed it through the
+ * browser's address bar. Only a ticket this server made in the last ten
+ * minutes is taken, what it holds is checked again by the same check, and a
+ * ticket stores one request: the person who stored it gets the same request
+ * again while it waits, and nobody else gets anything. Looking stores nothing,
+ * so opening a link leaves nothing behind. From the stored request on, the page names it by its id and
+ * the database uses what was stored, never what a page sends back.
  *
  * The press on Allow is the one place a connection is made. It asks for proof
  * that this sign-in is the person's own, for every app, and only somebody who
@@ -28,11 +31,14 @@ import { z } from "zod";
 
 import { announceAppConnected } from "../auth/account-notices";
 import { requireProofToConnectApp } from "../auth/confirm-action";
-import { ALLOW_REQUEST_NAMES, backToTheApp, checkAllowRequest } from "../connected-apps/allow-request";
+import { backToTheApp, checkAllowRequest } from "../connected-apps/allow-request";
+import type { AllowRequestChecked } from "../connected-apps/allow-request";
+import { ALLOW_TICKET_LASTS_SECONDS, readAllowTicket } from "../connected-apps/allow-ticket";
 import { APP_EDGE_WINDOW_SECONDS, appEdgeTake } from "../connected-apps/edge-count";
 import { APP_TOKENS_BUSY_RETRY_AFTER_SECONDS, connecting } from "../connected-apps/oauth-token";
 import { APP_OFF_RETRY_AFTER_SECONDS } from "../connected-apps/request";
 import { mintAppToken } from "../connected-apps/token";
+import type { AppTokenKeyring } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
@@ -42,11 +48,11 @@ export const appRequestRoutes = new Hono<AppEnv>();
 
 /** Why a step did not happen, and the status it is told with. The page has a sentence for each. */
 export const APP_REQUEST_REFUSALS = Object.freeze({
-  /** What the page handed over is no request an app of ours could have made. */
+  /** What the page handed over is no ticket of ours, or holds no request an app of ours could make now. */
   link: 422,
   /** This person may not manage settings, and so lets no app in. */
   ask_an_admin: 403,
-  /** The request was answered already, or its ten minutes are over. */
+  /** The link was used already, the request was answered, or its ten minutes are over. */
   ran_out: 410,
   /** Some numbers were to be chosen and none was, or one is not this workspace's. */
   numbers: 422,
@@ -120,53 +126,84 @@ function oneRow(step: string, data: unknown): Record<string, unknown> {
   return row as Record<string, unknown>;
 }
 
-const askedSchema = z.strictObject(
-  Object.fromEntries(ALLOW_REQUEST_NAMES.map((name) => [name, z.string().optional()])),
-);
+const ticketSchema = z.strictObject({ ticket: z.string() });
 
-appRequestRoutes.post("/app-requests", async (c) => {
+interface Ticketed {
+  readonly checked: Extract<AllowRequestChecked, { outcome: "ask" }>;
+  readonly askedAt: Date;
+  readonly ticketHash: string;
+}
+
+/**
+ * The request a ticket holds, for somebody who may let an app in, or why not.
+ * Looking and storing ask the same, in the same order, so the page never
+ * shows a request that a press could not store a moment later.
+ */
+async function ticketed(c: Context<AppEnv>, keyring: AppTokenKeyring): Promise<Ticketed | Response> {
   const env = getEnv(c.env);
-  if (!connecting(env)) return c.notFound();
   // The same ten a minute as for the address the browser came from, held for the
   // person now that there is one. Every press answers one stored request, so
   // this bounds the presses and the emails after them as well.
   const opens = await appEdgeTake(env, "allow_page_opens", c.get("userId"));
   if (!opens.allowed) return refuse(c, "wait");
-  const checked = checkAllowRequest(env, await parseJsonBody(c, askedSchema));
+  const { ticket } = await parseJsonBody(c, ticketSchema);
+  const read = await readAllowTicket(keyring, ticket, new Date());
+  if (!read.ours) return refuse(c, "link");
+  if (read.ranOut) return refuse(c, "ran_out");
+  const checked = checkAllowRequest(env, read.asked);
   // Whatever is wrong, the person is told the same and the browser is sent nowhere:
   // an app's own mistakes were told to the app before the browser got here.
   if (checked.outcome !== "ask") return refuse(c, "link");
-  const { app } = checked;
-  const forPerson = app.kind === "person";
   if (!mayLetAppsIn(c)) return refuse(c, "ask_an_admin");
+  return { checked, askedAt: read.askedAt, ticketHash: read.hash };
+}
+
+appRequestRoutes.post("/app-requests/look", async (c) => {
+  const keyring = connecting(getEnv(c.env));
+  if (!keyring) return c.notFound();
+  const asked = await ticketed(c, keyring);
+  if (asked instanceof Response) return asked;
+  const { app, redirectUri, scopes } = asked.checked;
+  return c.json({
+    request: {
+      app: { id: app.id, name: app.name, kind: app.kind },
+      // Where the browser goes afterwards, so the page can say it before the press.
+      returns_to: new URL(redirectUri).host,
+      scopes: [...scopes],
+      // About when the link stops working, so the page can say so before a press
+      // fails. Counted as the database counts it: from now when a clock of ours
+      // dated the link ahead. The press itself is what says it is over.
+      ends_at: new Date(Math.min(asked.askedAt.getTime(), Date.now()) + ALLOW_TICKET_LASTS_SECONDS * 1000).toISOString(),
+    },
+  });
+});
+
+appRequestRoutes.post("/app-requests", async (c) => {
+  const env = getEnv(c.env);
+  const keyring = connecting(env);
+  if (!keyring) return c.notFound();
+  const asked = await ticketed(c, keyring);
+  if (asked instanceof Response) return asked;
+  const { app } = asked.checked;
 
   const { data, error } = await getDb(env).rpc("app_allow_open", {
     p_registered_app: app.id,
     p_client_id: app.client_id,
-    p_redirect_uri: checked.redirectUri,
-    p_scopes: [...checked.scopes],
-    p_code_challenge: checked.codeChallenge,
+    p_redirect_uri: asked.checked.redirectUri,
+    p_scopes: [...asked.checked.scopes],
+    p_code_challenge: asked.checked.codeChallenge,
     p_audience: app.works_at,
-    p_state: checked.state,
-    p_for_person: forPerson,
+    p_state: asked.checked.state,
+    p_for_person: app.kind === "person",
     p_person_id: c.get("userId"),
+    p_company_id: c.get("companyId"),
+    p_ticket_hash: asked.ticketHash,
+    p_asked_at: asked.askedAt.toISOString(),
   });
   if (error) return refusedBy(c, "app_allow_open", error);
   const id: unknown = data;
   if (typeof id !== "string" || !UUID.test(id)) throw new TypeError("app_allow_open did not answer a request");
-
-  return c.json(
-    {
-      request: {
-        id,
-        app: { id: app.id, name: app.name, kind: app.kind },
-        // Where the browser goes afterwards, so the page can say it before the press.
-        returns_to: new URL(checked.redirectUri).host,
-        scopes: [...checked.scopes],
-      },
-    },
-    201,
-  );
+  return c.json({ request: { id } }, 201);
 });
 
 interface StoredRequest {
@@ -175,14 +212,16 @@ interface StoredRequest {
 }
 
 /**
- * The request as it was stored, for the person it was stored for, while it
- * can still be answered. Null when there is none, and also when its app or
- * its return address has left our list since: such an app is let in by nobody.
+ * The request as it was stored, for the person it was stored for, in the
+ * workspace it was stored in, while it can still be answered. Null when there
+ * is none, and also when its app or its return address has left our list
+ * since: such an app is let in by nobody.
  */
 async function storedRequest(c: Context<AppEnv>, id: string): Promise<StoredRequest | Response | null> {
   const { data, error } = await getDb(getEnv(c.env)).rpc("app_allow_read", {
     p_request_id: id,
     p_person_id: c.get("userId"),
+    p_company_id: c.get("companyId"),
   });
   if (error) return refusedBy(c, "app_allow_read", error);
   if (Array.isArray(data) && data.length === 0) return null;

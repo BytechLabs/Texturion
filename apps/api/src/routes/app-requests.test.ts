@@ -13,7 +13,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_BOT, SAMPLE_PERSON_APP } from "../../../../packages/shared/src/registered-apps-sample";
 import { APP_CONNECTIONS_PATH } from "../auth/account-notices";
-import { appTokenKeyring, readAppTokenOfKind } from "../connected-apps/token";
+import { appAuthorizeRoutes } from "../connected-apps/oauth-authorize";
+import { appKeySignature, appTokenKeyring, readAppTokenOfKind } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { EMAIL_URL, sentEmail } from "../test/email-support";
 import { buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
@@ -25,13 +26,13 @@ vi.mock("../../../../packages/shared/data/registered-apps.json", async () => {
   const sample = await import("../../../../packages/shared/src/registered-apps-sample");
   const person = {
     ...structuredClone(sample.SAMPLE_PERSON_APP),
-    redirect_uris: [...sample.SAMPLE_PERSON_APP.redirect_uris, "https://sample-assistant.com/api/mcp/second_callback"],
+    redirect_uris: [...sample.SAMPLE_PERSON_APP.redirect_uris, "https://second.sample-assistant.com/api/mcp/callback"],
   };
   return { default: [person, structuredClone(sample.SAMPLE_BOT)] };
 });
 
 /** A second return address for the sample app for one person, so "the one it sent" is not "the first one it has". */
-const SECOND_BACK = "https://sample-assistant.com/api/mcp/second_callback";
+const SECOND_BACK = "https://second.sample-assistant.com/api/mcp/callback";
 
 const spelled = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -54,16 +55,29 @@ const [BOT_BACK] = SAMPLE_BOT.redirect_uris;
 const CHALLENGE = "sample-challenge-".padEnd(43, "x");
 const STATE = "sample state, with a comma";
 
+/** What a ticket holds of a request: the app's values as `/oauth/authorize` checked them. */
 const askedByPersonApp = {
-  response_type: "code",
   client_id: SAMPLE_PERSON_APP.client_id,
   redirect_uri: PERSON_BACK,
   scope: "tasks:read",
   state: STATE,
   code_challenge: CHALLENGE,
-  code_challenge_method: "S256",
 };
 const askedByBot = { ...askedByPersonApp, client_id: SAMPLE_BOT.client_id, redirect_uri: BOT_BACK, scope: "contacts:read" };
+
+const seconds = () => Math.floor(Date.now() / 1000);
+/**
+ * A ticket as this server signs one, holding whatever the test says, made `ago`
+ * seconds back. Signed here by hand, so a test can put into one what the
+ * server itself would never write.
+ */
+async function ticketOf(held: object, ago = 0, signedWith = keyring): Promise<string> {
+  const written = { v: 1, at: seconds() - ago, id: "sample-ticket-id-00001", ...held };
+  const body = spelled(new TextEncoder().encode(JSON.stringify(written)));
+  return `${signedWith.active}.${body}.${await appKeySignature(signedWith, "allow-ticket", signedWith.active, body)}`;
+}
+/** The body the page sends: the ticket and nothing else. */
+const handsOver = async (held: object, ago = 0) => ({ ticket: await ticketOf(held, ago) });
 
 const storedForPerson = [{ registered_app: SAMPLE_PERSON_APP.id, for_person: true, redirect_uri: PERSON_BACK }];
 const storedForBot = [{ registered_app: SAMPLE_BOT.id, for_person: false, redirect_uri: BOT_BACK }];
@@ -228,75 +242,198 @@ describe("what a refusal is told with", () => {
 
 describe("while nothing connects", () => {
   it.each([
+    ["/look", askedByPersonApp],
     ["", askedByPersonApp],
     [ALLOW, EVERY_NUMBER],
     [REFUSE, undefined],
   ])("POST /v1/app-requests%s is not there without the keys of the check", async (path, body) => {
     const sb = world("owner", pressed({ app_allow_open: () => REQUEST_ID, app_allow_refuse: () => goesBack() }));
-    const res = await call(sb, path, body, { env: completeEnv() });
+    const handed = body === askedByPersonApp ? await handsOver(body) : body;
+    const res = await call(sb, path, handed, { env: completeEnv() });
     expect(res.status).toBe(404);
     expect(reached(sb)).toEqual([]);
   });
 });
 
-describe("POST /v1/app-requests", () => {
-  it("stores what an app for one person asked, for the person signed in, and answers what the page shows", async () => {
+const LOOK = "/look";
+const STORE = "";
+/** Looking and storing read the ticket the same way. */
+const BOTH = [[LOOK], [STORE]] as const;
+
+describe("POST /v1/app-requests/look", () => {
+  it("answers what the page shows for an app for one person, and stores nothing", async () => {
     const sb = world("admin", { app_allow_open: () => REQUEST_ID });
-    const res = await call(sb, "", askedByPersonApp);
-    expect(res.status).toBe(201);
+    const res = await call(sb, LOOK, await handsOver(askedByPersonApp));
+    expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({
       request: {
-        id: REQUEST_ID,
         app: { id: SAMPLE_PERSON_APP.id, name: SAMPLE_PERSON_APP.name, kind: "person" },
         returns_to: "sample-assistant.com",
         scopes: ["tasks:read"],
+        ends_at: expect.any(String),
       },
     });
-    expect(sentTo(sb, "app_allow_open")).toEqual([
-      {
-        p_registered_app: SAMPLE_PERSON_APP.id,
-        p_client_id: SAMPLE_PERSON_APP.client_id,
-        p_redirect_uri: PERSON_BACK,
-        p_scopes: ["tasks:read"],
-        p_code_challenge: CHALLENGE,
-        p_audience: "mcp",
-        p_state: STATE,
-        p_for_person: true,
-        p_person_id: auth.subject,
-      },
-    ]);
+    expect(reached(sb)).toEqual([]);
   });
 
-  it("stores every permission the app's own record holds when the app named none", async () => {
-    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
-    const { scope: _none, ...asked } = askedByPersonApp;
-    const res = await call(sb, "", asked);
+  it("names the place this request returns to, which need not be the first the app has", async () => {
+    const res = await call(world("owner"), LOOK, await handsOver({ ...askedByPersonApp, redirect_uri: SECOND_BACK }));
+    await expect(res.json()).resolves.toMatchObject({ request: { returns_to: "second.sample-assistant.com" } });
+  });
+
+  it("answers a bot as a bot, with the place it returns to", async () => {
+    const res = await call(world("owner"), LOOK, await handsOver(askedByBot));
+    await expect(res.json()).resolves.toEqual({
+      request: {
+        app: { id: SAMPLE_BOT.id, name: SAMPLE_BOT.name, kind: "company" },
+        returns_to: "connector.sample-automation.com",
+        scopes: ["contacts:read"],
+        ends_at: expect.any(String),
+      },
+    });
+  });
+
+  it("says when the link stops working: ten minutes after it was made, whenever it is looked at", async () => {
+    const madeAt = seconds() - 125;
+    const res = await call(world("owner"), LOOK, await handsOver(askedByPersonApp, 125));
+    const { request } = await res.json<{ request: { ends_at: string } }>();
+    expect([madeAt, madeAt + 1].map((at) => new Date((at + 600) * 1000).toISOString())).toContain(request.ends_at);
+  });
+
+  it("says no later end for a link one of our clocks dated ahead: the database counts from now", async () => {
+    const res = await call(world("owner"), LOOK, await handsOver(askedByPersonApp, -25));
+    const { request } = await res.json<{ request: { ends_at: string } }>();
+    expect(Date.parse(request.ends_at)).toBeLessThanOrEqual(Date.now() + 600_000);
+    expect(Date.parse(request.ends_at)).toBeGreaterThan(Date.now() + 590_000);
+  });
+});
+
+describe("POST /v1/app-requests", () => {
+  it("stores what an app for one person asked, for the person signed in, in their workspace, from this ticket", async () => {
+    const sb = world("admin", { app_allow_open: () => REQUEST_ID });
+    const ticket = await ticketOf(askedByPersonApp, 125);
+    const madeAt = seconds() - 125;
+    const res = await call(sb, STORE, { ticket });
     expect(res.status).toBe(201);
-    expect(sentTo(sb, "app_allow_open")).toEqual([expect.objectContaining({ p_scopes: [...SAMPLE_PERSON_APP.largest_scopes] })]);
+    await expect(res.json()).resolves.toEqual({ request: { id: REQUEST_ID } });
+    const [stored] = sentTo(sb, "app_allow_open") as [Record<string, string>];
+    expect(stored).toEqual({
+      p_registered_app: SAMPLE_PERSON_APP.id,
+      p_client_id: SAMPLE_PERSON_APP.client_id,
+      p_redirect_uri: PERSON_BACK,
+      p_scopes: ["tasks:read"],
+      p_code_challenge: CHALLENGE,
+      p_audience: "mcp",
+      p_state: STATE,
+      p_for_person: true,
+      p_person_id: auth.subject,
+      p_company_id: COMPANY_ID,
+      p_ticket_hash: await sha256(ticket),
+      p_asked_at: expect.any(String),
+    });
+    // When the link was made, not when it was stored: the ten minutes run from there.
+    expect([madeAt, madeAt + 1].map((at) => new Date(at * 1000).toISOString())).toContain(stored.p_asked_at);
+    expect(reached(sb)).toEqual(["app_allow_open"]);
+  });
+
+  it("stores from the ticket the door itself hands the page", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("the door fetches nothing"))));
+    const asked = { ...askedByPersonApp, response_type: "code", code_challenge_method: "S256" };
+    const door = await appAuthorizeRoutes.request(`http://localhost/oauth/authorize?${new URLSearchParams(asked).toString()}`, {}, env);
+    const ticket = new URL(door.headers.get("Location")!).searchParams.get("ticket")!;
+    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
+    expect((await call(sb, LOOK, { ticket })).status).toBe(200);
+    expect((await call(sb, STORE, { ticket })).status).toBe(201);
+    expect(sentTo(sb, "app_allow_open")).toEqual([
+      expect.objectContaining({ p_client_id: SAMPLE_PERSON_APP.client_id, p_state: STATE, p_ticket_hash: await sha256(ticket) }),
+    ]);
   });
 
   it("stores the return address the app sent, which need not be the first it has", async () => {
     const sb = world("owner", { app_allow_open: () => REQUEST_ID });
-    const res = await call(sb, "", { ...askedByPersonApp, redirect_uri: SECOND_BACK });
+    const res = await call(sb, STORE, await handsOver({ ...askedByPersonApp, redirect_uri: SECOND_BACK }));
     expect(res.status).toBe(201);
     expect(sentTo(sb, "app_allow_open")).toEqual([expect.objectContaining({ p_redirect_uri: SECOND_BACK })]);
   });
 
-  it("reads the permissions with the one check, however many an app named that nobody holds", async () => {
-    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
-    const res = await call(sb, "", { ...askedByPersonApp, scope: `tasks:read ${"made:up ".repeat(400)}`.trim() });
-    expect(res.status).toBe(201);
-    expect(sentTo(sb, "app_allow_open")).toEqual([expect.objectContaining({ p_scopes: ["tasks:read"] })]);
-  });
-
   it("stores a bot's request for somebody who runs the workspace, as a bot's", async () => {
     const sb = world("admin", { app_allow_open: () => REQUEST_ID });
-    const res = await call(sb, "", askedByBot);
+    const res = await call(sb, STORE, await handsOver(askedByBot));
     expect(res.status).toBe(201);
-    await expect(res.json()).resolves.toMatchObject({ request: { app: { kind: "company" }, returns_to: "connector.sample-automation.com" } });
     expect(sentTo(sb, "app_allow_open")).toEqual([
       expect.objectContaining({ p_registered_app: SAMPLE_BOT.id, p_for_person: false, p_audience: "public_api", p_redirect_uri: BOT_BACK }),
     ]);
+  });
+
+  it.each([
+    ["LXOFF", "off", "300"],
+    ["55P03", "busy", "5"],
+    ["57014", "busy", "5"],
+  ] as const)("says %s from the database as %s, to come back", async (code, word, wait) => {
+    const sb = world("owner", { app_allow_open: () => fails(code) });
+    const res = await call(sb, STORE, await handsOver(askedByPersonApp));
+    expect(res.headers.get("Retry-After")).toBe(wait);
+    await expect(refused(res)).resolves.toEqual(refusal(word));
+  });
+
+  it.each([
+    // A ticket stores one request, and the database's ten minutes are the ones that hold.
+    ["this request can no longer be answered", "ran_out"],
+    // Taken off the team since the page opened.
+    ["this person may not allow that here", "ask_an_admin"],
+  ] as const)("says the database's \"%s\" as %s", async (sentence, word) => {
+    const sb = world("owner", { app_allow_open: () => fails("23514", sentence) });
+    await expect(refused(await call(sb, STORE, await handsOver(askedByPersonApp)))).resolves.toEqual(refusal(word));
+  });
+
+  it("fails on anything else the database says, and never repeats its sentence", async () => {
+    const sb = world("owner", { app_allow_open: () => fails("23514", `sample sentence about ${STATE}`) });
+    const res = await call(sb, STORE, await handsOver(askedByPersonApp));
+    expect(res.status).toBe(500);
+    await expect(res.text()).resolves.not.toContain("sample sentence");
+    // Not in what is written down either: the sentence can quote what an app sent.
+    expect(failure()).toEqual(["app_allow_open failed (23514)"]);
+  });
+
+  it("writes down no code of the database's that is not one", async () => {
+    const sb = world("owner", { app_allow_open: () => fails("23514 and more") });
+    expect((await call(sb, STORE, await handsOver(askedByPersonApp))).status).toBe(500);
+    expect(failure()).toEqual(["app_allow_open failed (unknown)"]);
+  });
+
+  it.each([[null], ["not an id"], [[REQUEST_ID]], [REQUEST_ID.toUpperCase()]])("fails when the database answers %j for the request", async (answer) => {
+    const sb = world("owner", { app_allow_open: () => answer });
+    expect((await call(sb, STORE, await handsOver(askedByPersonApp))).status).toBe(500);
+    expect(failure()).toEqual(["app_allow_open did not answer a request"]);
+  });
+});
+
+describe.each(BOTH)("what POST /v1/app-requests%s takes", (path) => {
+  const sbFor = (role: string) => world(role, { app_allow_open: () => REQUEST_ID });
+  const took = path === LOOK ? 200 : 201;
+
+  it("takes a ticket up to the end of its ten minutes, and none after", async () => {
+    expect((await call(sbFor("owner"), path, await handsOver(askedByPersonApp, 598))).status).toBe(took);
+    const late = sbFor("owner");
+    await expect(refused(await call(late, path, await handsOver(askedByPersonApp, 600)))).resolves.toEqual(refusal("ran_out"));
+    expect(reached(late)).toEqual([]);
+  });
+
+  it("takes a ticket from a clock a little ahead of this one, and none from further ahead", async () => {
+    expect((await call(sbFor("owner"), path, await handsOver(askedByPersonApp, -28))).status).toBe(took);
+    const ahead = sbFor("owner");
+    await expect(refused(await call(ahead, path, await handsOver(askedByPersonApp, -32)))).resolves.toEqual(refusal("link"));
+    expect(reached(ahead)).toEqual([]);
+  });
+
+  it("takes every permission a ticket names that the app may still hold, and no other", async () => {
+    const sb = sbFor("owner");
+    const res = await call(sb, path, await handsOver({ ...askedByPersonApp, scope: "tasks:read made:up conversations:read" }));
+    expect(res.status).toBe(took);
+    // Looking answers them to the page, storing hands them to the database.
+    const shown = (await res.json<{ request: { scopes?: string[] } }>()).request.scopes;
+    const [stored] = sentTo(sb, "app_allow_open") as { p_scopes: string[] }[];
+    expect(path === LOOK ? shown : stored.p_scopes).toEqual(["conversations:read", "tasks:read"]);
   });
 
   // The plan gives a crew member their own apps once an owner switches that on. Until that switch exists, nobody but an admin.
@@ -307,98 +444,97 @@ describe("POST /v1/app-requests", () => {
     ["member", askedByBot],
     ["read_only", askedByBot],
     ["bookkeeper", askedByBot],
-  ])("stores no request for a %s, whichever kind of app asks", async (role, asked) => {
-    const sb = world(role, { app_allow_open: () => REQUEST_ID });
-    await expect(refused(await call(sb, "", asked))).resolves.toEqual(refusal("ask_an_admin"));
+  ])("tells a %s to ask an admin, whichever kind of app asks", async (role, asked) => {
+    const sb = sbFor(role);
+    await expect(refused(await call(sb, path, await handsOver(asked)))).resolves.toEqual(refusal("ask_an_admin"));
     expect(reached(sb)).toEqual([]);
   });
 
+  // Signed by us, and no longer a request an app of ours could make: the app or its record changed within the ten minutes.
   it.each([
     ["an app that is not on our list", { client_id: "https://elsewhere.example/client.json" }],
     ["an address that is not the app's own", { redirect_uri: BOT_BACK }],
     ["an address that only starts like the app's own", { redirect_uri: `${PERSON_BACK}/more` }],
-    ["a permission the app may not hold", { scope: "contacts:write" }],
-    ["no way to check the code afterwards", { code_challenge: undefined }],
-    ["a weaker way to check the code", { code_challenge_method: "plain" }],
+    ["only permissions the app may not hold", { scope: "contacts:write" }],
+    ["a way to check the code that is not a SHA-256", { code_challenge: "plain" }],
     ["a state that cannot be given back as it came", { state: "two\nlines" }],
-    ["no state, which is how an app knows the answer is to its own question", { state: undefined }],
     ["a state of nothing", { state: "" }],
-    ["another kind of answer", { response_type: "token" }],
-    ["another place to work at", { resource: "https://elsewhere.example/mcp" }],
-  ])("stores nothing for %s, and sends the browser nowhere", async (_what, change) => {
-    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
-    const res = await call(sb, "", { ...askedByPersonApp, ...change });
+  ])("takes no ticket that holds %s, and sends the browser nowhere", async (_what, change) => {
+    const sb = sbFor("owner");
+    const res = await call(sb, path, await handsOver({ ...askedByPersonApp, ...change }));
     const body = await res.text();
     expect({ status: res.status, body: JSON.parse(body) as unknown }).toEqual({ status: 422, body: { refused: "link" } });
     expect(reached(sb)).toEqual([]);
   });
 
+  it("takes nothing that is not a ticket this server signed", async () => {
+    const ticket = await ticketOf(askedByPersonApp);
+    const [number, body, signature] = ticket.split(".");
+    const other = appTokenKeyring({ APP_TOKEN_CHECK_KEYS: JSON.stringify({ "1": sample(2) }), APP_TOKEN_CHECK_ACTIVE_KEY: "1" })!;
+    const handed = [
+      "",
+      "sample",
+      // The values by themselves, as the page once got them.
+      JSON.stringify(askedByPersonApp),
+      `${number}.${body}`,
+      `${number}.${body}.${signature.slice(0, -1)}${signature.endsWith("A") ? "B" : "A"}`,
+      // Signed with a key that is not in our list, under a number that is.
+      await ticketOf(askedByPersonApp, 0, other),
+      `2.${body}.${signature}`,
+    ];
+    for (const one of handed) {
+      const sb = sbFor("owner");
+      await expect(refused(await call(sb, path, { ticket: one })), one).resolves.toEqual(refusal("link"));
+      expect(reached(sb)).toEqual([]);
+    }
+  });
+
   it.each([
-    ["a name the check does not know", { ...askedByPersonApp, redirect: BOT_BACK }],
-    ["a value that is a list", { ...askedByPersonApp, scope: ["tasks:read"] }],
-    ["a list", [askedByPersonApp]],
+    ["a name beside the ticket", async () => ({ ...(await handsOver(askedByPersonApp)), redirect_uri: BOT_BACK })],
+    ["a ticket that is a list", async () => ({ ticket: [await ticketOf(askedByPersonApp)] })],
+    ["the values with no ticket", async () => askedByPersonApp],
+    ["a list", async () => [await handsOver(askedByPersonApp)]],
   ])("does not read %s", async (_what, body) => {
-    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
-    const res = await call(sb, "", body);
+    const sb = sbFor("owner");
+    const res = await call(sb, path, await body());
     expect(res.status).toBe(422);
+    // Not read at all, which is another answer than a ticket read and found wrong.
+    await expect(res.json()).resolves.not.toHaveProperty("refused");
     expect(reached(sb)).toEqual([]);
+  });
+
+  it("says what is wrong with the link first, to whoever hands it over", async () => {
+    const sb = sbFor("member");
+    await expect(refused(await call(sb, path, { ticket: "sample" }))).resolves.toEqual(refusal("link"));
+    await expect(refused(await call(sb, path, await handsOver(askedByPersonApp, 600)))).resolves.toEqual(refusal("ran_out"));
+    await expect(refused(await call(sb, path, await handsOver({ ...askedByPersonApp, redirect_uri: BOT_BACK })))).resolves.toEqual(refusal("link"));
   });
 
   it("counts every open for the person, before it reads what the page handed over", async () => {
     const ten = counter();
-    const sb = world("admin", { app_allow_open: () => REQUEST_ID });
-    await call(sb, "", askedByPersonApp, { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
-    await call(sb, "", { nothing: "of ours" }, { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
+    const sb = sbFor("admin");
+    await call(sb, path, await handsOver(askedByPersonApp), { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
+    await call(sb, path, { nothing: "of ours" }, { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
     expect(ten.limit.mock.calls.map(([one]) => one.key)).toEqual([`allow_page_opens:${auth.subject}`, `allow_page_opens:${auth.subject}`]);
   });
 
-  it("past the count, stores nothing and says to wait a minute", async () => {
-    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
-    const res = await call(sb, "", askedByPersonApp, { env: { ...env, APP_COUNT_10_PER_MINUTE: counter(false) } });
+  it("past the count, reads nothing and says to wait a minute", async () => {
+    const sb = sbFor("owner");
+    const res = await call(sb, path, await handsOver(askedByPersonApp), { env: { ...env, APP_COUNT_10_PER_MINUTE: counter(false) } });
     expect(res.headers.get("Retry-After")).toBe("60");
     await expect(refused(res)).resolves.toEqual(refusal("wait"));
     expect(reached(sb)).toEqual([]);
   });
+});
 
-  it("counts an answer to a request for nobody: each answers one open, which was counted", async () => {
+describe("what is counted for the person", () => {
+  it("is the open, and not the answer to a request: each answers one open, which was counted", async () => {
     const ten = counter(false);
     const counted = { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } };
     expect((await call(world("owner", pressed()), ALLOW, EVERY_NUMBER, counted)).status).toBe(200);
     const cancelled = world("owner", { app_allow_read: () => storedForPerson, app_allow_refuse: () => [{ redirect_uri: PERSON_BACK, state: STATE }] });
     expect((await call(cancelled, REFUSE, undefined, counted)).status).toBe(200);
     expect(ten.limit).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["LXOFF", "off", "300"],
-    ["55P03", "busy", "5"],
-    ["57014", "busy", "5"],
-  ] as const)("says %s from the database as %s, to come back", async (code, word, wait) => {
-    const sb = world("owner", { app_allow_open: () => fails(code) });
-    const res = await call(sb, "", askedByPersonApp);
-    expect(res.headers.get("Retry-After")).toBe(wait);
-    await expect(refused(res)).resolves.toEqual(refusal(word));
-  });
-
-  it("fails on anything else the database says, and never repeats its sentence", async () => {
-    const sb = world("owner", { app_allow_open: () => fails("23514", `sample sentence about ${STATE}`) });
-    const res = await call(sb, "", askedByPersonApp);
-    expect(res.status).toBe(500);
-    await expect(res.text()).resolves.not.toContain("sample sentence");
-    // Not in what is written down either: the sentence can quote what an app sent.
-    expect(failure()).toEqual(["app_allow_open failed (23514)"]);
-  });
-
-  it("writes down no code of the database's that is not one", async () => {
-    const sb = world("owner", { app_allow_open: () => fails("23514 and more") });
-    expect((await call(sb, "", askedByPersonApp)).status).toBe(500);
-    expect(failure()).toEqual(["app_allow_open failed (unknown)"]);
-  });
-
-  it.each([[null], ["not an id"], [[REQUEST_ID]], [REQUEST_ID.toUpperCase()]])("fails when the database answers %j for the request", async (answer) => {
-    const sb = world("owner", { app_allow_open: () => answer });
-    expect((await call(sb, "", askedByPersonApp)).status).toBe(500);
-    expect(failure()).toEqual(["app_allow_open did not answer a request"]);
   });
 });
 
@@ -416,7 +552,7 @@ describe("POST /v1/app-requests/:id/allow", () => {
 
     expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "api_missing_proof", "app_allow"]);
     const whose = { p_request_id: REQUEST_ID, p_person_id: auth.subject };
-    expect(sentTo(sb, "app_allow_read")).toEqual([whose]);
+    expect(sentTo(sb, "app_allow_read")).toEqual([{ ...whose, p_company_id: COMPANY_ID }]);
     expect(sentTo(sb, "app_allow_standing")).toEqual([{ ...whose, p_company_id: COMPANY_ID }]);
     expect(sentTo(sb, "app_allow")).toEqual([
       { ...whose, p_company_id: COMPANY_ID, p_all_numbers: true, p_number_ids: [], p_code_hash: await sha256(code) },
