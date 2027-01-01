@@ -24,37 +24,6 @@ const DIR = "supabase/migrations";
 const ACK = /--\s*destructive-ok\s*:/i;
 
 /**
- * Migrations that were already APPLIED to production before this guard existed.
- *
- * They are acknowledged here rather than inline because a shipped migration is
- * never edited (D7/D14) — `supabase_migrations.schema_migrations` stores the
- * statements it actually ran, so rewriting the file to satisfy a lint would put
- * the recorded history and the repo out of step, over a comment. Every NEW
- * migration uses the inline `-- destructive-ok:` marker instead.
- */
-const GRANDFATHERED = new Map([
-  [
-    "20260704110000_hard_overage_ceiling.sql",
-    "#12 Phase 0.3 — the NOT NULL is the point: a nullable overage_cap_multiplier " +
-      "meant 'no cap', i.e. unbounded metered spend on our dollar. The same " +
-      "migration backfills existing NULLs (line 22) before adding the constraint " +
-      "(line 28), so no row can fail it.",
-  ],
-  [
-    "20260705010000_drop_google_review_link.sql",
-    "The Reviews feature was removed from the product (founder: \"we don't need " +
-      "that\"). The column was its last artifact — nothing read it, and the " +
-      "{review_link} token that resolved from it went in the same wave.",
-  ],
-  [
-    "20260712000200_delete_forwarding.sql",
-    "D43/#135 deletion wave, founder-binding (\"No forwarding whatsoever, delete " +
-      "all that\"). The webhook had stopped reading these columns in the phase-2 " +
-      "rework; the browser is the phone now, so the forward targets were dead data.",
-  ],
-]);
-
-/**
  * Statements that destroy DATA or take a blocking lock — the things a rollback
  * cannot undo.
  *
@@ -121,22 +90,11 @@ const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).toSorted();
 const offenders = [];
 
 for (const file of files) {
-  if (GRANDFATHERED.has(file)) continue; // already applied; reason recorded above
   const raw = readFileSync(join(DIR, file), "utf8");
   if (ACK.test(raw)) continue; // acknowledged, with the reason in the file
   const sql = stripTriggerEvents(stripPrivilegeStatements(stripComments(raw)));
   const hits = RULES.filter(([pattern]) => pattern.test(sql)).map(([, why]) => why);
   if (hits.length > 0) offenders.push({ file, hits });
-}
-
-// A grandfathered entry for a migration that no longer exists is stale, and a
-// stale allowlist quietly stops guarding things.
-const missing = [...GRANDFATHERED.keys()].filter((f) => !files.includes(f));
-if (missing.length > 0) {
-  console.error(
-    `Grandfathered migration(s) no longer present — drop them from the list:\n  ${missing.join("\n  ")}`,
-  );
-  process.exit(1);
 }
 
 if (offenders.length === 0) {

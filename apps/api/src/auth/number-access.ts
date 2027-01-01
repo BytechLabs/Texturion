@@ -49,8 +49,7 @@ const UNRESTRICTED: NumberAccessView = {
 };
 
 // #480: THE PRECEDENCE RULE USED TO BE HERE, as `levelFromRules`. It is now
-// `public.member_number_levels` in
-// supabase/migrations/20260730030000_member_number_level.sql, because the
+// `public.member_number_levels` in the database, because the
 // realtime topic policy has to apply the same rule and an RLS predicate cannot
 // call TypeScript.
 //

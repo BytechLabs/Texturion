@@ -12507,6 +12507,21 @@ Crews in Quebec say "soumission", and our website already did. The apps, the tex
 the notifications and the activity log say it too, never "devis", and agree with it
 ("envoyée", "retirée").
 
+## D341 - old migrations become one file
+
+There were more than 700 migration files. A new database ran every one, and to see what a
+function does today somebody had to find the newest of several files that wrote it.
+
+- **The first 634 are `20261231235000_baseline.sql` now**, the same database in one file. Later
+  ones stay as they are. Building a database from nothing takes 11 seconds instead of 96.
+- **Production never runs it.** `scripts/plain-postgres/migrations.mjs` knows which file the
+  baseline ends with, and a database that ran that one goes on from there. One that stopped
+  earlier is refused.
+- **The old texts are kept** in git and in production's own list, `migrations.applied`, which is
+  never cleared.
+- **A test asks for a function, a trigger or a table by its name**, never for a file
+  (`packages/shared/src/state-machines/migration-text.ts`), so this can be done again.
+
 ## D340 - anybody can try Loonext before they sign up
 
 Signing up asks for a card before anybody has sent a text, so people decided from pictures.

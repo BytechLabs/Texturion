@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { migrations, reasonOf } from "../plain-postgres/migrations.mjs";
+import { migrations, reasonOf, waitingAfter } from "../plain-postgres/migrations.mjs";
 
 function psql(input, ...flags) {
   return execFileSync("psql", ["-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", ...flags, "-f", "-"], {
@@ -58,8 +58,7 @@ if (missing.length > 0) {
   run("Saving the texts of earlier migrations", texts.join("\n"), "-1");
 }
 
-const applied = new Set(psql("select file from migrations.applied;").split("\n"));
-const waiting = all.filter(({ file }) => !applied.has(file));
+const waiting = waitingAfter(new Set(psql("select file from migrations.applied;").split("\n").filter(Boolean)));
 for (const { file, text, inOnePiece } of waiting) {
   const record = `insert into migrations.applied (file, text) values (${quoted(file)}, ${quoted(text)});`;
   run(file, `${text}\n;${record}`, ...(inOnePiece ? ["-1"] : []));

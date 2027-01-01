@@ -648,8 +648,7 @@ actor RealtimeClient {
 
     // MARK: - Topics
     //
-    // The names must match `broadcast_number_scoped`
-    // (supabase/migrations/20260730040000_number_scoped_topics.sql) exactly: the
+    // The names must match the database's `broadcast_number_scoped` exactly: the
     // server sends to `company:{id}` and `company:{id}:number:{n}`, and Phoenix
     // prefixes the channel name with `realtime:`.
 

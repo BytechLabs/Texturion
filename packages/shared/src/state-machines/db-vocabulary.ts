@@ -13,6 +13,7 @@ import { join } from "node:path";
  * earlier one):
  *
  *   check   `check (col in ('a','b'))` or `check (col = any (array['a','b']))`,
+ *           or pg_dump's `CHECK ((col = ANY (ARRAY['a'::text, 'b'::text])))`,
  *           inline on the column or as a named constraint, attributed to the
  *           table named by the nearest preceding `create table` or
  *           `alter table`. A leading `col is null or` is read as nullable.
@@ -36,7 +37,7 @@ export interface DbVocabulary {
   enums: Map<string, string[]>;
 }
 
-const LIST = String.raw`((?:'[^']*'(?:::\w+)?\s*,?\s*)+)`;
+const LIST = String.raw`((?:'[^']*'(?:::[\w.]+)?\s*,?\s*)+)`;
 const CHECK_RE = new RegExp(
   String.raw`\b(\w+)\s+(?:in\s*\(\s*${LIST}\)|=\s*any\s*\(\s*array\s*\[\s*${LIST}\]\s*\))`,
   "gi",
@@ -60,21 +61,18 @@ export function readDbVocabulary(): DbVocabulary {
   for (const file of files) {
     const sql = readFileSync(join(MIGRATIONS, file), "utf8").replaceAll(/--[^\n]*/g, "");
 
-    const tableAt = (index: number): string | null => {
-      const head = sql.slice(0, index);
-      const re =
-        /(?:create table(?: if not exists)?|alter table(?: only)?(?: if exists)?)\s+(?:public\.)?"?(\w+)"?/gi;
-      let last: string | null = null;
-      for (let match = re.exec(head); match; match = re.exec(head)) {
-        last = match[1] ?? null;
-      }
-      return last;
-    };
+    const tables = [
+      ...sql.matchAll(
+        /(?:create table(?: if not exists)?|alter table(?: only)?(?: if exists)?)\s+(?:public\.)?"?(\w+)"?/gi,
+      ),
+    ].map((match) => ({ at: match.index, name: match[1] }));
+    const tableAt = (index: number): string | undefined =>
+      tables.findLast(({ at }) => at < index)?.name;
 
     for (let match = CHECK_RE.exec(sql); match; match = CHECK_RE.exec(sql)) {
       const before = sql.slice(Math.max(0, match.index - 160), match.index);
-      const nullable = /is\s+null\s+or\s*\(*\s*$/i.test(before);
-      if (!/check\s*\(\s*\(*\s*(?:\w+\s+is\s+null\s+or\s*\(*\s*)?$/i.test(before)) continue;
+      const nullable = /is\s+null\s*\)?\s*or\s*\(*\s*$/i.test(before);
+      if (!/check\s*\(\s*\(*\s*(?:\w+\s+is\s+null\s*\)?\s*or\s*\(*\s*)?$/i.test(before)) continue;
       const table = tableAt(match.index);
       if (!table) continue;
       checks.set(`${table}.${match[1]}`, {

@@ -113,7 +113,7 @@ storage splits into two arms that are governed **differently on purpose**:
   per-company `pg_advisory_xact_lock` and inserts in one transaction — the claim
   is the **sole** budget authority (no check-then-write TOCTOU). Over budget →
   **409 `conflict`** with plain copy; freeing space means deleting files
-  (`supabase/migrations/20260704030000_attach_fixes.sql:178-235`,
+  (`supabase/migrations/20261231235000_baseline.sql`,
   `apps/api/src/routes/attachments.ts:254-319`). The per-file (25 MB) and
   per-owner (10) caps still stand. A maxed tenant costs ~$0.11 (Starter) / ~$0.53
   (Pro) per month — inside plan margin.
@@ -126,7 +126,7 @@ storage splits into two arms that are governed **differently on purpose**:
 
 **Accounting:** per-company stored bytes for both arms (generic
 `attachments_bytes` + display-only `mms_bytes`) come from the exact-sum RPC
-`api_storage_usage` (`supabase/migrations/20260704050000_storage_accounting.sql:29-50`),
+`api_storage_usage` (`supabase/migrations/20261231235000_baseline.sql`),
 surfaced by `GET /v1/usage` (`apps/api/src/routes/usage.ts`) and the
 **`/settings/usage`** page (`apps/web/src/app/(app)/settings/usage/page.tsx`), so
 an owner sees storage the way they see segments. Retention is unchanged

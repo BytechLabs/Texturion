@@ -10,8 +10,8 @@
  *     (zero live legs ∧ zero push-capable) — the founder invariant, fuzzed.
  *   - ring-me NEVER emits a hangup/cancel effect (§6, review R2-B2), fuzzed.
  */
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { CALL_END_REASONS, CALL_ROUTINGS } from '@loonext/shared';
 import type { CallEndReason, CallRouting } from '@loonext/shared';
@@ -19,6 +19,19 @@ import { describe, expect, it } from "vitest";
 
 import { CALL_STATES, isTerminal, reduce, UNAVAILABLE_NOTICE } from './transitions';
 import type { CallState, Effect, InitiatedContext, OutboundInitiatedContext, SessionEvent, SessionMachine } from './transitions';
+
+/** The values the newest definition of a named check allows, read from the migrations. */
+function allowedByCheck(name: string): string[] {
+  const folder = join(import.meta.dirname, "../../../../supabase/migrations");
+  const sql = readdirSync(folder)
+    .filter((file) => file.endsWith(".sql"))
+    .toSorted()
+    .map((file) => readFileSync(join(folder, file), "utf8"))
+    .join("\n");
+  const check = sql.split(new RegExp(`${name}\\s+check\\b`, "i")).at(-1) ?? "";
+  const list = /\(\s*(?:'[a-z_]+'(?:::text)?\s*,?\s*)+\)|\[[^\]]*\]/.exec(check)?.[0] ?? "";
+  return [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+}
 
 // ---- builders --------------------------------------------------------------
 
@@ -129,15 +142,7 @@ describe("T1 — call.initiated branches", () => {
   });
 
   it("#721: the database check allows exactly the shared routes", () => {
-    const migration = fileURLToPath(
-      new URL(
-        "../../../../supabase/migrations/20261111180000_calls_record_their_routing.sql",
-        import.meta.url,
-      ),
-    );
-    const allowed = [...readFileSync(migration, "utf8").matchAll(/'([a-z_]+)'/g)].map(
-      (match) => match[1],
-    );
+    const allowed = allowedByCheck("calls_routing_check");
     expect(new Set(allowed)).toEqual(new Set(CALL_ROUTINGS));
   });
 
@@ -2242,18 +2247,7 @@ describe("#725 — every terminal transition records why the call ended", () => 
   });
 
   it("the database check allows exactly the shared reasons", () => {
-    const migration = fileURLToPath(
-      new URL(
-        "../../../../supabase/migrations/20261111190000_calls_record_why_they_ended.sql",
-        import.meta.url,
-      ),
-    );
-    const sql = readFileSync(migration, "utf8");
-    const check = sql.slice(
-      sql.indexOf("calls_ended_reason_check check"),
-      sql.indexOf("comment on column"),
-    );
-    const allowed = [...check.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+    const allowed = allowedByCheck("calls_ended_reason_check");
     expect(new Set(allowed)).toEqual(new Set(CALL_END_REASONS));
     expect(allowed).toHaveLength(CALL_END_REASONS.length);
   });

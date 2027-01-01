@@ -164,8 +164,11 @@ describe("G01, isolation self-test", () => {
   });
 
   it("expects the errors apps/api raises when rig mode's database refuses a stranger", () => {
-    const migration = readdirSync(repoPath("supabase/migrations")).find((name) => name.endsWith("_the_rig_database_texts_and_dials_only_its_own_numbers.sql"))!;
-    const sql = readFileSync(repoPath(`supabase/migrations/${migration}`), "utf8");
+    const migrations = repoPath("supabase/migrations");
+    const sql = readdirSync(migrations)
+      .filter((name) => name.endsWith(".sql"))
+      .map((name) => readFileSync(`${migrations}/${name}`, "utf8"))
+      .join("\n");
     const text = destinationRefusedEvent("POST /v1/conversations", 0).exceptions![0]!.value;
     const dial = destinationRefusedEvent("POST /v1/calls/browser", 0).exceptions![0]!.value;
     expect(sql).toContain(`raise exception '${text.slice("gate_outbound_send failed: ".length)}'`);
@@ -1079,12 +1082,13 @@ function s26World() {
 describe("S26, messaging caps", () => {
   it("seeds past the gates apps/api runs, at their own numbers", async () => {
     const migrations = repoPath("supabase/migrations");
+    const defines = /create (?:or replace )?function public\.gate_outbound_send\(/i;
     // The last one that writes it out. A later one only patches what the database holds.
     const latest = readdirSync(migrations)
       .filter((name) => name.endsWith(".sql"))
       .toSorted()
-      .findLast((name) => readFileSync(`${migrations}/${name}`, "utf8").includes("create or replace function public.gate_outbound_send"))!;
-    const gate = readFileSync(`${migrations}/${latest}`, "utf8");
+      .findLast((name) => readFileSync(`${migrations}/${name}`, "utf8").search(defines) >= 0)!;
+    const gate = readFileSync(`${migrations}/${latest}`, "utf8").split(defines).at(-1);
     expect(gate).toMatch(/v_hour_segments >= 250/);
     expect(gate).toMatch(/when 'starter' then 500 when 'pro' then 2500/);
     expect(SEGMENT_CAP_SEED).toBeGreaterThanOrEqual(10 * 2500);

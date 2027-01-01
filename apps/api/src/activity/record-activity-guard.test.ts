@@ -224,7 +224,7 @@ describe("record_activity guard (#714)", () => {
         .map((c) => c.slice("trigger:".length)),
     );
     const absent = [...named].filter(
-      (name) => !sql.includes(`create trigger record_activity_from_${name}\n`),
+      (name) => !new RegExp(`create trigger record_activity_from_${name}\\s`, "i").test(sql),
     );
     expect(absent, `Missing record_activity_from_<name> triggers:\n${absent.join("\n")}`).toEqual([]);
   });

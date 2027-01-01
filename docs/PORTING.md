@@ -207,7 +207,7 @@ carrier confirms it needs more information, contact Telnyx porting support (D203
 the same place: the §3.4 PATCH is never issued again, and the port stops being editable (§7), once
 `status` reaches `ported` or `cancelled`. So `account_number`, `pin_passcode` and `ssn_sin_last4`
 are **nulled on the write that makes the port terminal**, by the `port_requests_scrub_credentials`
-BEFORE trigger in `supabase/migrations/20260812200000_a_finished_port_does_not_keep_the_pin.sql`.
+BEFORE trigger in `supabase/migrations/20261231235000_baseline.sql`.
 Details that matter:
 
 - **Terminal is `('ported','cancelled')`** — the same set `port_requests_open_idx` and the §5.2

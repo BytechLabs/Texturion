@@ -11,23 +11,24 @@
  * Pinned here rather than in SQL because only this side can read the shared
  * constant. This is the mirror guard the pricing report already uses (#255).
  */
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { TAGS_PER_WORKSPACE } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
-const MIGRATION = fileURLToPath(
-  new URL(
-    "../../../../supabase/migrations/20260801170000_tag_descriptions.sql",
-    import.meta.url,
-  ),
-);
+const MIGRATIONS = join(import.meta.dirname, "../../../../supabase/migrations");
 
 describe("#298 the tag ceiling mirrors the shared constant", () => {
   it("refuses at exactly TAGS_PER_WORKSPACE", () => {
-    const sql = readFileSync(MIGRATION, "utf8");
-    const match = /if v_count >= (\d+) then/.exec(sql);
+    const sql = readdirSync(MIGRATIONS)
+      .filter((name) => name.endsWith(".sql"))
+      .toSorted()
+      .map((name) => readFileSync(join(MIGRATIONS, name), "utf8"))
+      .join("\n");
+    // The newest definition of the function is the one that refuses.
+    const body = sql.split(/create (?:or replace )?function public\.api_find_or_create_tag\(/i).at(-1);
+    const match = /if v_count >= (\d+) then/.exec(body ?? "");
     expect(match, "the ceiling check moved or was renamed").not.toBeNull();
     expect(Number(match?.[1])).toBe(TAGS_PER_WORKSPACE);
   });

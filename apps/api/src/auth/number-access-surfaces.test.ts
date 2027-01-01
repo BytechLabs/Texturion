@@ -226,8 +226,7 @@ describe("#368 — every filtered read surface is called with the deny list", ()
       unrostered,
       `principal_kind appears in production TypeScript:\n${unrostered.join("\n")}\n` +
         "Ranking 'user' over 'role' over 'all' is the #106 precedence rule, and " +
-        "it has exactly one home: public.member_number_levels in " +
-        "supabase/migrations/20260730030000_member_number_level.sql. Two " +
+        "it has exactly one home: public.member_number_levels in the database. Two " +
         "implementations of one security decision is what D79 exists to prevent.",
     ).toEqual([]);
 
