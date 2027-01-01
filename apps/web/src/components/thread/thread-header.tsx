@@ -68,8 +68,8 @@ export function ThreadHeader({
   /** What the name opens is open, so there is nowhere on for it to point. */
   nameOpened?: boolean;
   onOpenPanel: () => void;
-  /** To their details, where the name is typed. */
-  onAddName: () => void;
+  /** To their details, where the name is typed. Left out while those are open. */
+  onAddName?: () => void;
   /** #716: ask Lou for a catch-up. Absent when the thread does not offer one. */
   onCatchUp?: () => void;
   onFind?: () => void;
@@ -175,7 +175,7 @@ export function ThreadHeader({
           </button>
         </h1>
         <div className="flex min-w-0 items-center gap-1 px-1 text-[13px] text-app-muted empty:hidden">
-          {conversation.contact.name === null ? (
+          {conversation.contact.name === null ? onAddName && (
             <>
               <button
                 type="button"

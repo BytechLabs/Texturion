@@ -16,6 +16,7 @@ import type {
   ContactDetail,
   ContactListItem,
   ContactTag,
+  ConversationDetail,
   ImportResult,
   OptOut,
   Page,
@@ -200,6 +201,30 @@ export function mergeContactDetail(
   };
 }
 
+/** Puts what was saved on the customer's open conversation, so its header says it at once. */
+function saveInConversations(queryClient: QueryClient, companyId: string, saved: Contact) {
+  queryClient.setQueriesData<ConversationDetail>(
+    { queryKey: keys.conversations.details(companyId) },
+    (detail) => {
+      if (detail?.contact.id !== saved.id) return detail;
+      const { name, address, email, business_name, notes } = { ...detail.contact, ...saved };
+      return { ...detail, contact: { ...detail.contact, name, address, email, business_name, notes } };
+    },
+  );
+}
+
+/** Lists that show a customer's name beside something else. */
+function refreshNames(queryClient: QueryClient, companyId: string) {
+  for (const queryKey of [
+    keys.conversations.lists(companyId),
+    keys.conversations.pinnedRoot(companyId),
+    keys.tasks.lists(companyId),
+    keys.tasks.details(companyId),
+    keys.tasks.plannerWeeks(companyId),
+    keys.forYou(companyId),
+  ]) void queryClient.invalidateQueries({ queryKey });
+}
+
 export interface ContactCreateInput {
   phone_e164: string;
   name?: string;
@@ -279,8 +304,12 @@ export function useUpdateContact(contactId: string) {
         queryKey: keys.contacts.lists(companyId),
         refetchType: "active",
       });
-      // A rename can make a same-name pair or resolve one.
-      if ("name" in patch) invalidateDuplicates(queryClient, companyId);
+      saveInConversations(queryClient, companyId, contact);
+      if ("name" in patch) {
+        // A rename can make a same-name pair or resolve one.
+        invalidateDuplicates(queryClient, companyId);
+        refreshNames(queryClient, companyId);
+      }
       // #292: only the timezone changes what the server RESOLVES, and only it
       // is worth a round trip — an autosaved name would refetch the detail on
       // every keystroke pause for no change anyone can see.
