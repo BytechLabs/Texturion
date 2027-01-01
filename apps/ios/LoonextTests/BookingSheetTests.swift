@@ -406,7 +406,7 @@ final class BookingSheetTests: XCTestCase {
 
     private func taskPage(_ values: TaskFieldValues) -> some View {
         var actions = TaskFieldActions(
-            setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _ in }, setPriority: { _ in },
+            setDue: { _ in }, setPeople: { _ in }, setAddress: { _ in }, setNotes: { _, _ in }, setPriority: { _ in },
             setRepeat: { _, _ in }, addTag: { _ in }, createTag: { _ in }, removeTag: { _ in }
         )
         if !values.isDone { actions.book = { _ in } }

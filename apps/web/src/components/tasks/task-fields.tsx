@@ -76,7 +76,8 @@ export interface TaskFieldsProps {
   /** Where an address that nobody typed came from. */
   addressSource?: string | null;
   notes: string;
-  onNotes: (notes: string) => void;
+  /** `was` is what it was written over, so a colleague's words stay. */
+  onNotes: (notes: string, was: string) => void;
   /** Left out once there is a checklist, and before the task exists. */
   onAddChecklist?: () => void;
   priority: TaskPriority | undefined;

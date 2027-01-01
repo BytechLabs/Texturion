@@ -75,7 +75,7 @@ struct TaskFieldActions {
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
     let setAddress: @MainActor (String) -> Void
-    let setNotes: @MainActor (String) -> Void
+    let setNotes: @MainActor (_ text: String, _ was: String) -> Void
     let setPriority: @MainActor (TaskPriority) -> Void
     /// The due date is set when the repeat needs a first day and the task has none.
     let setRepeat: @MainActor (TaskRepeatDraft?, TaskDue?) -> Void
@@ -355,7 +355,7 @@ struct TaskFields: View {
                         limit: taskAddressMax,
                         savesWhileTyping: isForm,
                         startsFocused: typing == .address,
-                        onSave: actions.setAddress
+                        onSave: { text, _ in actions.setAddress(text) }
                     )
                     .textInputAutocapitalization(.words)
                     if let source = values.addressSource {

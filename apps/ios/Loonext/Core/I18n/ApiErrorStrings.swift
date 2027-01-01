@@ -283,6 +283,8 @@ enum ApiErrorStrings {
                 "This company already has a subscription.",
             "apiRefusals.carrierOptOutNeedsStart":
                 "This customer texted STOP, so their carrier is blocking your texts. Only they can undo it, by texting START to your number.",
+            "apiRefusals.tooLongTogether": "A colleague wrote here too, and together it's too long. Shorten what you wrote.",
+            "apiRefusals.contactBusy": "Somebody else is changing this customer. Try again.",
             "apiRefusals.contactNotFound": "No such contact.",
             "apiRefusals.contactInTrash":
                 "This contact is in the Trash. Ask an owner or admin to restore it.",
@@ -719,6 +721,8 @@ enum ApiErrorStrings {
                 "Cet espace de travail a déjà un abonnement.",
             "apiRefusals.carrierOptOutNeedsStart":
                 "Ce client a texté STOP. Son fournisseur bloque vos textos. Seul le client peut lever ce blocage en textant START à votre numéro.",
+            "apiRefusals.tooLongTogether": "Un collègue a écrit ici aussi, et le tout est trop long. Raccourcissez ce que vous avez écrit.",
+            "apiRefusals.contactBusy": "Quelqu’un d’autre modifie ce client. Réessayez.",
             "apiRefusals.contactNotFound": "Ce client est introuvable.",
             "apiRefusals.contactInTrash":
                 "Ce client est dans la corbeille. Demandez à un propriétaire ou à un administrateur de le restaurer.",

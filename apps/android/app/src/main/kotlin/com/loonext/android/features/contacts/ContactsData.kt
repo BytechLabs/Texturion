@@ -26,7 +26,6 @@ import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -43,6 +42,12 @@ const val CONTACT_ADDRESS_MAX = 500
 /** #291: the DB caps this at 254, which is the RFC's own limit. */
 const val CONTACT_EMAIL_MAX = 254
 const val CONTACT_NOTES_MAX = 5000
+
+/** One changed field; null clears it. With [was], the server keeps what a colleague wrote in the notes meanwhile. */
+internal fun contactFieldBody(field: String, value: String?, was: String? = null): JsonObject = buildJsonObject {
+    put(field, JsonPrimitive(value))
+    if (field == "notes" && was != null) put("notes_was", was)
+}
 
 @Serializable
 data class HistoryLink(val url: String)
@@ -168,13 +173,8 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         contactId: String,
         field: String,
         value: String?,
-    ): Contact = api.patch(
-        "/v1/contacts/${pathSegment(contactId)}",
-        buildJsonObject {
-            if (value == null) put(field, JsonNull) else put(field, value)
-        },
-        companyId = companyId,
-    )
+        was: String? = null,
+    ): Contact = api.patch("/v1/contacts/${pathSegment(contactId)}", contactFieldBody(field, value, was), companyId = companyId)
 
     /**
      * #291: the fields this workspace defined for itself.
@@ -202,14 +202,7 @@ class ContactMutations(private val api: ApiClient, baseUrl: String) {
         companyId = companyId,
     )
 
-    /**
-     * #291: the WHOLE values object, every time.
-     *
-     * The API stores what it is given, so sending only the field that changed
-     * would empty every other one — and that failure is invisible at the
-     * moment it happens: the edited field saves, the rest go blank on the next
-     * load.
-     */
+    /** [values] holds only the changed answers. The server keeps the others, and "" clears one. */
     suspend fun updateCustomFields(
         companyId: String,
         contactId: String,

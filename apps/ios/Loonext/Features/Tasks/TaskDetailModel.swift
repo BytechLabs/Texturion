@@ -56,6 +56,8 @@ final class TaskDetailModel {
     @ObservationIgnored var isShown = false
     @ObservationIgnored private var waitingForScope: [Edit] = []
     @ObservationIgnored private var hasReadNotes = false
+    /// Notes that did not save, and the saved ones each was written over.
+    @ObservationIgnored private var unsavedNotes: [String: String] = [:]
     @ObservationIgnored private var checklistChanges = 0
     /// The words of the last "On my way" that isn't known to have gone out.
     @ObservationIgnored private var lastTold: (words: String, key: String)?
@@ -296,8 +298,14 @@ final class TaskDetailModel {
         edit { [self] scope in try await update(body, scope: scope) }
     }
 
-    func setNotes(_ notes: String) {
-        edit { [self] scope in try await update(taskDescribeBody(notes), scope: scope) }
+    /// `was` is the text the notes were written over.
+    func setNotes(_ notes: String, over was: String) {
+        edit { [self] scope in
+            let base = unsavedNotes[was] ?? was
+            unsavedNotes[notes] = base
+            try await update(taskDescribeBody(notes, was: base), scope: scope)
+            unsavedNotes[notes] = nil
+        }
     }
 
     func setPriority(_ priority: TaskPriority) {

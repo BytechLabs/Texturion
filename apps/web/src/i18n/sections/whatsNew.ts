@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  bothKeepTheirWordsTitle: "Write notes at the same time",
+  bothKeepTheirWordsBody: "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
   numberAnswersAtAGlanceTitle: "See how each number answers",
   numberAnswersAtAGlanceBody: "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
   askedBeforeTextingTitle: "You decide if a customer hears about it",
@@ -29,6 +31,8 @@ export const whatsNewEn = {
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  bothKeepTheirWordsTitle: "Écrivez des notes en même temps",
+  bothKeepTheirWordsBody: "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
   numberAnswersAtAGlanceTitle: "Voyez comment chaque numéro répond",
   numberAnswersAtAGlanceBody: "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
   askedBeforeTextingTitle: "Vous décidez si le client est averti",

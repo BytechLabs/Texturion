@@ -655,7 +655,7 @@ private fun TaskTitle(
         title = {
             FieldText(
                 value = task.title,
-                onSave = editor::rename,
+                onSave = { title, _ -> editor.rename(title) },
                 label = t("contactsTasks.taskTitlePlaceholder"),
                 maxLength = TASK_TITLE_MAX,
                 style = style,

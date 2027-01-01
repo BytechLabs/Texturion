@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.TextOffer
@@ -614,7 +615,24 @@ class TaskDetailTest {
         waitForText("Repeating task")
         press("This and future")
         waitForSent()
-        assertEquals("""PATCH /v1/tasks/t1 {"description":"Bring the ladder","scope":"future"}""", server.sent.single())
+        assertEquals("""PATCH /v1/tasks/t1 {"description":"Bring the ladder","description_was":"","scope":"future"}""", server.sent.single())
+    }
+
+    @Test
+    fun `details that did not save go again over what is really stored`() {
+        show(""""description":"Bring the ladder","addr_street":"14 Birch Lane"""")
+        refuseWrites()
+        field("Details").performTextReplacement("Bring the ladder and a torch")
+        field("Address").requestFocus()
+        waitForText("It could not be saved.")
+        server.refusal = null
+        field("Details").performTextReplacement("Bring the ladder, a torch and tape")
+        field("Address").requestFocus()
+        waitForSent(2)
+        assertEquals(
+            """PATCH /v1/tasks/t1 {"description":"Bring the ladder, a torch and tape","description_was":"Bring the ladder"}""",
+            server.sent.last(),
+        )
     }
 
     @Test

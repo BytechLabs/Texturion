@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "bothKeepTheirWords",
+      "date": "2027-01-01",
+      "href": "/contacts",
+      "en": {
+        "title": "Write notes at the same time",
+        "body": "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place."
+      },
+      "fr": {
+        "title": "Écrivez des notes en même temps",
+        "body": "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer."
+      }
+    },
+    {
       "id": "numberAnswersAtAGlance",
       "date": "2027-01-01",
       "href": "/settings/numbers",

@@ -80,6 +80,7 @@ import {
 } from "./core/http";
 import { changeManualOptOut } from "./core/manual-opt-out";
 import { kindOfWho, nameOfWho, resolveWhoNames } from "./core/attribution";
+import { writtenTogether } from "./core/written-together";
 import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactFileText, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
 import type { ContactFieldKind, ContactImportColumnDeclaration, ContactImportMapping, VCardPropertyDeclaration } from '@loonext/shared';
 
@@ -171,6 +172,10 @@ type ContactListFilters = {
   filterValue?: string;
 };
 
+const NOTES_MAX = 5000;
+/** How often a change is written again because the customer changed in between. */
+const WRITE_TURNS = 5;
+
 /**
  * #291: an email, checked for shape rather than validated.
  *
@@ -191,7 +196,7 @@ export const createSchema = z.object({
   phone_e164: z.string().trim().min(1).max(32),
   name: z.string().trim().min(1).max(200).optional(),
   address: z.string().trim().min(1).max(500).optional(),
-  notes: z.string().max(5000).optional(),
+  notes: z.string().max(NOTES_MAX).optional(),
   /** #291: one of the two ways to reach a customer, finally stored. */
   email: emailField.optional(),
   /** #291: who they work for, when that is the relationship. */
@@ -202,7 +207,9 @@ export const patchSchema = z
   .object({
     name: z.string().trim().min(1).max(200).nullable().optional(),
     address: z.string().trim().min(1).max(500).nullable().optional(),
-    notes: z.string().max(5000).nullable().optional(),
+    notes: z.string().max(NOTES_MAX).nullable().optional(),
+    /** The notes this change started from, so what a colleague wrote since then stays. */
+    notes_was: z.string().max(NOTES_MAX).nullable().optional(),
     // #291. Nullable so a mistyped email can be cleared — a field somebody
     // cannot empty is a field they stop trusting.
     email: emailField.nullable().optional(),
@@ -225,9 +232,8 @@ export const patchSchema = z
       })
       .nullable()
       .optional(),
-    // #291: the workspace's own fields, as a whole object. A PARTIAL merge
-    // would leave no way to clear one value — the omitted key and the cleared
-    // key would look identical — so the client sends the set it wants stored.
+    // #291: answers to the workspace's own fields. One that is left out stays as it
+    // is, so two people can answer different ones. An empty text clears one.
     custom_fields: z
       .record(z.string(), z.string().max(CONTACT_FIELD_VALUE_MAX))
       .nullable()
@@ -2385,15 +2391,17 @@ async function validateCustomFields(
   companyId: string,
   values: Record<string, string>,
   stored: Record<string, string>,
-): Promise<Record<string, string>> {
+): Promise<void> {
   const changed = Object.fromEntries(
     Object.entries(values).filter(([key, value]) => stored[key] !== value),
   );
   if (Object.keys(changed).length > 0) {
     checkCustomFields(await contactFieldDefinitions(db, companyId), changed);
   }
-  return values;
 }
+
+const customFieldsOf = (contact: Record<string, unknown>) =>
+  (contact.custom_fields ?? {}) as Record<string, string>;
 
 async function contactFieldDefinitions(db: Db, companyId: string) {
   const defs = unwrap<Record<string, unknown>[]>(
@@ -2461,7 +2469,6 @@ contactsRoutes.patch("/contacts/:id", requireCapability("conversations.note"), a
     // Address write → re-geocode (a null address becomes 'no_address') (D25).
     Object.assign(patch, geocodeReset(nextAddress));
   }
-  if ("notes" in body) patch.notes = body.notes ?? null;
   // #291: `in` rather than `!== undefined`, matching its neighbours — an
   // explicit null is how a field gets CLEARED, and a check that could not tell
   // "absent" from "null" would make the wrong email permanent.
@@ -2473,13 +2480,8 @@ contactsRoutes.patch("/contacts/:id", requireCapability("conversations.note"), a
   // null hands this contact back to the company default, which is a different
   // instruction from "leave the override alone" and has to stay sayable.
   if ("locale" in body) patch.locale = body.locale ?? null;
-  if ("custom_fields" in body) {
-    patch.custom_fields = await validateCustomFields(
-      db,
-      companyId,
-      body.custom_fields ?? {},
-      (contact.custom_fields ?? {}) as Record<string, string>,
-    );
+  if (body.custom_fields) {
+    await validateCustomFields(db, companyId, body.custom_fields, customFieldsOf(contact));
   }
   // #292/D49: null is meaningful here — it clears the correction and goes back
   // to inferring from the area code, which is what you want after fixing a
@@ -2526,18 +2528,41 @@ contactsRoutes.patch("/contacts/:id", requireCapability("conversations.note"), a
     }
   }
 
-  const rows = unwrap<Record<string, unknown>[]>(
-    await db
+  // What is added to somebody else's words is written over exactly what was read. When the
+  // customer has changed since, it is read again.
+  const joins = Boolean(body.custom_fields) || ("notes" in body && body.notes_was !== undefined);
+  let saved: Record<string, unknown> | undefined;
+  let current: Record<string, unknown> | null = contact;
+  for (let turn = 0; current && !saved && turn < WRITE_TURNS; turn += 1) {
+    if ("notes" in body) {
+      patch.notes = writtenTogether({
+        was: body.notes_was,
+        mine: body.notes ?? "",
+        saved: current.notes as string | null,
+        max: NOTES_MAX,
+      }) || null;
+    }
+    if (body.custom_fields) {
+      patch.custom_fields = { ...customFieldsOf(current), ...body.custom_fields };
+    }
+    let write = db
       .from("contacts")
       .update(patch)
       .eq("company_id", companyId)
       .eq("id", id)
       .is("deleted_at", null)
-      .is("merged_into", null)
-      .select(CONTACT_COLUMNS),
-    "contact update",
-  );
-  if (!rows[0]) return errorResponse(c, "not_found", "No such contact.");
+      .is("merged_into", null);
+    if (joins) write = write.eq("updated_at", current.updated_at);
+    [saved] = unwrap<Record<string, unknown>[]>(await write.select(CONTACT_COLUMNS), "contact update");
+    if (!saved) current = joins ? await findContact(db, companyId, id) : null;
+  }
+  if (!saved) {
+    return current
+      ? errorResponse(c, "conflict", "Somebody else is changing this customer. Try again.", {
+          key: "apiRefusals.contactBusy",
+        })
+      : errorResponse(c, "not_found", "No such contact.");
+  }
 
   if (body.consent_attested === true) {
     await insertConversationEvents(db, [
@@ -2559,7 +2584,7 @@ contactsRoutes.patch("/contacts/:id", requireCapability("conversations.note"), a
   // cannot change a contact's phone, so the answer is the same one, and one
   // read that two decisions share cannot disagree with itself.
   return c.json({
-    ...rows[0],
+    ...saved,
     opted_out: optOuts.length > 0,
     opt_out_source: (optOuts[0]?.source as string | undefined) ?? null,
   });

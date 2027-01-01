@@ -427,7 +427,7 @@ function TaskDetailLoaded({
             }}
             addressSource={sourceOfAddress(task, t)}
             notes={task.description}
-            onNotes={(description) => save({ description }, "tasks.descriptionSaveFailed")}
+            onNotes={(description, was) => save({ description, description_was: was }, "tasks.descriptionSaveFailed")}
             onAddChecklist={noAccess || hasChecklist ? undefined : () => setStartsChecklist(true)}
             priority={task.priority}
             onPriority={(priority) => save({ priority })}

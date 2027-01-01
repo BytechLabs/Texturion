@@ -236,6 +236,8 @@ export interface ContactPatch {
   name?: string | null;
   address?: string | null;
   notes?: string | null;
+  /** What the notes were written over. What a colleague added since then stays. */
+  notes_was?: string | null;
   /**
    * #292/D49: correct the area-code inference, or null to go back to
    * inferring — which is what you want after fixing a wrong NUMBER rather than
@@ -249,9 +251,8 @@ export interface ContactPatch {
    */
   locale?: Locale | null;
   /**
-   * #291: the workspace's own fields, as a WHOLE object. A partial send would
-   * drop every value it left out — the API stores what it is given, because
-   * merging would leave no way to clear one.
+   * #291: answers to the workspace's own fields. Only the changed ones: the rest
+   * stay as they are, also when a colleague changed them. An empty text clears one.
    */
   custom_fields?: Record<string, string>;
   /** §5 consent attestation — only literal true has meaning. */

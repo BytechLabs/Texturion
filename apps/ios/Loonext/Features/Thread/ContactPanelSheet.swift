@@ -65,8 +65,8 @@ struct ContactPanelSheet: View {
                                 large: true,
                                 saves: saves,
                                 name: "name"
-                            ) { value in
-                                try await controller.saveContactField("name", value)
+                            ) { value, was in
+                                try await controller.saveContactField("name", value, was: was)
                             }
                             .id("\(detail.contact_id)|name")
                             CopyablePhoneNumber(
@@ -86,8 +86,8 @@ struct ContactPanelSheet: View {
                             multiline: false,
                             saves: saves,
                             name: "address"
-                        ) { value in
-                            try await controller.saveContactField("address", value)
+                        ) { value, was in
+                            try await controller.saveContactField("address", value, was: was)
                         }
                         .id("\(detail.contact_id)|address")
                         PanelAutosaveField(
@@ -98,8 +98,8 @@ struct ContactPanelSheet: View {
                             multiline: true,
                             saves: saves,
                             name: "notes"
-                        ) { value in
-                            try await controller.saveContactField("notes", value)
+                        ) { value, was in
+                            try await controller.saveContactField("notes", value, was: was)
                         }
                         .id("\(detail.contact_id)|notes")
                     }
@@ -369,7 +369,7 @@ private struct PanelAutosaveField: View {
     /// The sheet this is part of, by the name the field has there.
     let saves: FormSaves
     let name: String
-    private let writeField: (String?) async throws -> Void
+    private let writeField: (_ value: String?, _ was: String) async throws -> Void
 
     @State private var value: String
     @State private var autosave: DebouncedTextSave
@@ -387,7 +387,7 @@ private struct PanelAutosaveField: View {
         large: Bool = false,
         saves: FormSaves,
         name: String,
-        save: @escaping (String?) async throws -> Void
+        save: @escaping (_ value: String?, _ was: String) async throws -> Void
     ) {
         self.label = label
         self.initial = initial
@@ -435,10 +435,10 @@ private struct PanelAutosaveField: View {
         }
     }
 
-    private func persist(_ value: String) async -> Bool {
+    private func persist(_ value: String, over was: String) async -> Bool {
         saveState = .saving
         do {
-            try await writeField(value.isEmpty ? nil : value)
+            try await writeField(value.isEmpty ? nil : value, was)
             saveState = .saved
             return true
         } catch {

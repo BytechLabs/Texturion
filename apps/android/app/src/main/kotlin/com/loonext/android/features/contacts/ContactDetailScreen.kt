@@ -982,7 +982,8 @@ internal fun AutosaveField(
     maxLength: Int,
     placeholder: String,
     singleLine: Boolean,
-    save: suspend (String?) -> Unit,
+    /** `was` is the text it was written over. */
+    save: suspend (value: String?, was: String) -> Unit,
     /** The form this is part of, so that closing it waits for this field. */
     saves: FormSaves,
     keyboard: KeyboardType = KeyboardType.Text,
@@ -997,10 +998,10 @@ internal fun AutosaveField(
     var value by remember(fieldKey) { mutableStateOf(initial) }
     var state by remember(fieldKey) { mutableStateOf(SaveState.Idle) }
 
-    val autosave = rememberDebouncedTextSave(fieldKey, appScope, initial) { valueToSave ->
+    val autosave = rememberDebouncedTextSave(fieldKey, appScope, initial) { valueToSave, was ->
         state = SaveState.Saving
         try {
-            save(valueToSave.ifEmpty { null })
+            save(valueToSave.ifEmpty { null }, was)
             state = SaveState.Saved
             true
         } catch (_: Exception) {

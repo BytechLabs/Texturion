@@ -1715,14 +1715,15 @@ final class ThreadController {
     /// One contact field write for the sheet's auto-save (the G6 800ms clock
     /// lives in the field view). Refreshes the header/consent line on success;
     /// throws so the field shows its calm failure sentence.
-    func saveContactField(_ field: String, _ value: String?) async throws {
+    func saveContactField(_ field: String, _ value: String?, was: String? = nil) async throws {
         guard let contactId = conversation?.contact_id else { return }
         let previous = contact
         var saved = try await contacts.updateField(
             companyId: companyId,
             contactId: contactId,
             field: field,
-            value: value
+            value: value,
+            was: was
         )
         // #505: PATCH echoes the stored COLUMNS and nothing derived — the
         // relationship counts are computed only in the GET handler

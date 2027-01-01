@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.bothKeepTheirWordsTitle": "Write notes at the same time",
+            "whatsNew.bothKeepTheirWordsBody": "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
             "whatsNew.numberAnswersAtAGlanceTitle": "See how each number answers",
             "whatsNew.numberAnswersAtAGlanceBody": "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
             "whatsNew.askedBeforeTextingTitle": "You decide if a customer hears about it",
@@ -29,6 +31,8 @@ enum WhatsNewStrings {
             "whatsNew.quotesFollowUpBody": "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
         ],
         frCA: [
+            "whatsNew.bothKeepTheirWordsTitle": "Écrivez des notes en même temps",
+            "whatsNew.bothKeepTheirWordsBody": "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
             "whatsNew.numberAnswersAtAGlanceTitle": "Voyez comment chaque numéro répond",
             "whatsNew.numberAnswersAtAGlanceBody": "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
             "whatsNew.askedBeforeTextingTitle": "Vous décidez si le client est averti",

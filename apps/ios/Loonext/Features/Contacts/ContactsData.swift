@@ -28,9 +28,12 @@ struct HistoryLink: Decodable, Sendable {
 
 // MARK: - Wire bodies (pure, tested)
 
-/// PATCH one field; blank input clears it (an explicit JSON null).
-func contactFieldBody(_ field: String, _ value: String?) -> JSONValue {
-    .object([field: value.map(JSONValue.string) ?? .null])
+/// One changed field; nil clears it. With `was`, the server keeps what a colleague wrote in the
+/// notes meanwhile.
+func contactFieldBody(_ field: String, _ value: String?, was: String? = nil) -> JSONValue {
+    var body = [field: value.map(JSONValue.string) ?? .null]
+    if field == "notes", let was { body["notes_was"] = .string(was) }
+    return .object(body)
 }
 
 /// POST /v1/contacts body — optional fields are OMITTED, not nulled.
@@ -153,11 +156,12 @@ struct ContactMutations: Sendable {
         companyId: String,
         contactId: String,
         field: String,
-        value: String?
+        value: String?,
+        was: String? = nil
     ) async throws -> Contact {
         try await api.patch(
             "/v1/contacts/\(contactId)",
-            body: contactFieldBody(field, value),
+            body: contactFieldBody(field, value, was: was),
             companyId: companyId
         )
     }
@@ -222,12 +226,7 @@ struct ContactMutations: Sendable {
         )
     }
 
-    /// #291: the WHOLE values object, every time.
-    ///
-    /// The API stores what it is given, so sending only the field that changed
-    /// would empty every other one — and that failure is invisible at the
-    /// moment it happens: the edited field saves, the rest go blank on the
-    /// next load.
+    /// `values` holds only the changed answers. The server keeps the others, and "" clears one.
     func updateCustomFields(
         companyId: String,
         contactId: String,

@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.bothKeepTheirWordsTitle" to "Write notes at the same time",
+        "whatsNew.bothKeepTheirWordsBody" to "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
         "whatsNew.numberAnswersAtAGlanceTitle" to "See how each number answers",
         "whatsNew.numberAnswersAtAGlanceBody" to "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
         "whatsNew.askedBeforeTextingTitle" to "You decide if a customer hears about it",
@@ -30,6 +32,8 @@ object WhatsNewStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
+        "whatsNew.bothKeepTheirWordsTitle" to "Écrivez des notes en même temps",
+        "whatsNew.bothKeepTheirWordsBody" to "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
         "whatsNew.numberAnswersAtAGlanceTitle" to "Voyez comment chaque numéro répond",
         "whatsNew.numberAnswersAtAGlanceBody" to "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
         "whatsNew.askedBeforeTextingTitle" to "Vous décidez si le client est averti",

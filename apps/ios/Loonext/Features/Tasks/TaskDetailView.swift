@@ -184,7 +184,7 @@ struct TaskDetailView: View {
                 offer: text("contactsTasks.taskTitlePlaceholder"),
                 limit: taskTitleMax,
                 allowsEmpty: false,
-                onSave: { model.rename($0) }
+                onSave: { title, _ in model.rename(title) }
             )
             .id(model.resets)
             .font(.golos(20, weight: .semibold))
@@ -254,7 +254,7 @@ struct TaskDetailView: View {
             setDue: { model.setDue($0) },
             setPeople: { model.setPeople($0) },
             setAddress: { model.setAddress($0) },
-            setNotes: { model.setNotes($0) },
+            setNotes: { model.setNotes($0, over: $1) },
             setPriority: { model.setPriority($0) },
             setRepeat: { model.setRepeat($0, firstDue: $1, clock: clock) },
             addTag: { model.addTag(id: $0.id, name: nil) },

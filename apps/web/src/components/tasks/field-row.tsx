@@ -76,7 +76,8 @@ export function FieldText({
   ...props
 }: Omit<ComponentProps<"textarea">, "value" | "onChange" | "onBlur"> & {
   value: string;
-  onCommit: (text: string) => void;
+  /** `was` is the text it was written over. */
+  onCommit: (text: string, was: string) => void;
   /** Enter starts a new line rather than saving. */
   multiline?: boolean;
   /** `#` offers tasks and customers to refer to. */
@@ -84,14 +85,25 @@ export function FieldText({
 }) {
   const [draft, setDraft] = useState(value);
   const saved = useRef(value);
+  const typed = useRef(value);
+  const over = useRef<string>(undefined);
+  typed.current = draft;
   useEffect(() => {
+    // A colleague's change doesn't replace words that are still being typed.
+    if (typed.current !== saved.current) {
+      // The last save didn't go through, so what is stored is the text before it again.
+      if (value === over.current) saved.current = value;
+      return;
+    }
     saved.current = value;
     setDraft(value);
   }, [value]);
   const commit = (text: string) => {
-    if (text === saved.current) return;
+    const was = saved.current;
+    if (text === was) return;
+    over.current = was;
     saved.current = text;
-    onCommit(text);
+    onCommit(text, was);
   };
   const saveDraft = useRef(() => {});
   saveDraft.current = () => commit(draft);

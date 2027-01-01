@@ -12394,3 +12394,13 @@ Every button that can be undone was pressed and undone against a real database, 
 - **Undoing a merge gives each customer their own back**: conversations, calls, tasks, quotes and payments, including what came in on their number since the merge. The conversations used to stay with the other customer, and the next text could go to the wrong person. A conversation carries the number it is with, so this also works for merges made earlier.
 - **Merging no longer closes a conversation.** That was needed while a customer had one number and one open conversation. It hid a question nobody had answered.
 - **An opt-out stays**, on both numbers, whatever is undone. A yes to being texted goes back to the one who gave it.
+
+## D330 - two people writing on the same customer or task keep both their words
+
+Two people who had the same customer open could each save the notes, and the later one wiped what the other had written. An answer to a workspace's own question went the same way: saving the gate code also put back the old answers to all the others.
+
+- **Customer notes and a task's details are joined line by line.** An app sends the text its words were written over (`notes_was`, `description_was`), and the server puts in what a colleague changed since. A line both changed keeps both versions, one under the other. An app that sends no such text saves its own words, as before.
+- **A workspace's own questions are saved one answer at a time.** An answer that isn't sent stays as it is, and an empty one clears it.
+- **Words being typed aren't replaced by a colleague's change.** It joins them at the next save.
+- Only when both together are too long is anybody asked to do something: shorten what they wrote.
+- Short values with one right answer, such as a name, an address or a due date, still take the last one.

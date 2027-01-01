@@ -1663,10 +1663,10 @@ class ThreadController(
      * lives in the field composable). Refreshes the header/consent line on
      * success; throws so the field shows its calm failure sentence.
      */
-    suspend fun saveContactField(field: String, value: String?) {
+    suspend fun saveContactField(field: String, value: String?, was: String? = null) {
         val contactId = conversation?.contact_id ?: return
         val previous = contact
-        val saved = repo.updateContactField(companyId, contactId, field, value)
+        val saved = repo.updateContactField(companyId, contactId, field, value, was)
         // #505: PATCH echoes the stored COLUMNS and nothing derived — the
         // relationship counts are computed only in the GET handler
         // (apps/api/src/routes/contacts.ts). Assigning the response wholesale

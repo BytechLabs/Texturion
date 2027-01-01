@@ -77,7 +77,7 @@ internal class TaskFieldEdits(
     /** Null when the text or call a task came from decides its customer, and once a saved task has one. */
     val onCustomer: ((Contact?) -> Unit)?,
     val onAddress: (String) -> Unit,
-    val onNotes: (String) -> Unit,
+    val onNotes: (text: String, was: String) -> Unit,
     val onPriority: (String) -> Unit,
     val onAddLabel: (TaskLabel) -> Unit,
     val onRemoveLabel: (TaskLabel) -> Unit,
@@ -235,7 +235,7 @@ internal fun TaskFields(
         ) {
             FieldText(
                 value = values.address,
-                onSave = edits.onAddress,
+                onSave = { text, _ -> edits.onAddress(text) },
                 label = t("contactsTasks.address"),
                 placeholder = t("contactsTasks.addAnAddress"),
                 maxLength = ADDRESS_MAX_LENGTH,

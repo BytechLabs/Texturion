@@ -321,7 +321,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("PATCH /v1/tasks/:id", "crew_change", "conversations.note", "Change a task: title, details, when it is due, who does it, priority, or done.", tasksPatchSchema, null, {
     reaches: {
       by: "fields",
-      quiet: ["title", "description", "assignee_ids", "assigned_user_id", "address", "priority", "scope"],
+      quiet: ["title", "description", "description_was", "assignee_ids", "assigned_user_id", "address", "priority", "scope"],
       reach: { done: DONE, due_at: ["visit_time"], due_on: ["visit_time"], repeat: ["visit_time"], contact_id: ["visit_time"], conversation_id: ["visit_time"] },
     },
   }),

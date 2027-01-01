@@ -144,9 +144,9 @@ export function AutoSaveNotes({
     // Notes keep their spacing; only an all-blank note is cleared.
     normalize: (draft) => (draft.trim() === "" ? "" : draft),
     // The toast also reports a save sent as the panel closes.
-    save: (next) =>
+    save: (next, was) =>
       update
-        .mutateAsync({ notes: next === "" ? null : next })
+        .mutateAsync({ notes: next === "" ? null : next, notes_was: was })
         .catch((error: unknown) => {
           toast.error(
             error instanceof ApiError

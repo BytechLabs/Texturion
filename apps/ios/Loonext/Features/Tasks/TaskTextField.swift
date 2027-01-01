@@ -18,10 +18,12 @@ struct TaskTextField: View {
     let references: (@MainActor (String) async -> [ReferencePick])?
     /// Whether the cursor is in it, for a row that shows more while it is.
     let isWriting: Binding<Bool>?
-    let onSave: @MainActor (String) -> Void
+    /// `was` is the text it was written over.
+    let onSave: @MainActor (_ text: String, _ was: String) -> Void
 
     @State private var text: String
     @State private var saved: String
+    @State private var base: String
     @State private var referencesOpen = false
     @FocusState private var focused: Bool
 
@@ -36,7 +38,7 @@ struct TaskTextField: View {
         startsFocused: Bool = false,
         references: (@MainActor (String) async -> [ReferencePick])? = nil,
         isWriting: Binding<Bool>? = nil,
-        onSave: @escaping @MainActor (String) -> Void
+        onSave: @escaping @MainActor (_ text: String, _ was: String) -> Void
     ) {
         self.value = value
         self.name = name
@@ -51,6 +53,7 @@ struct TaskTextField: View {
         self.onSave = onSave
         _text = State(initialValue: value)
         _saved = State(initialValue: value)
+        _base = State(initialValue: value)
     }
 
     var body: some View {
@@ -73,6 +76,7 @@ struct TaskTextField: View {
                 guard !focused || savesWhileTyping || text == saved else { return }
                 if next != text { text = next }
                 saved = next
+                base = next
             }
             .onChange(of: focused) { _, isFocused in
                 isWriting?.wrappedValue = isFocused
@@ -99,7 +103,7 @@ struct TaskTextField: View {
             text = String(next.prefix(limit))
             return
         }
-        if savesWhileTyping { onSave(next) }
+        if savesWhileTyping { onSave(next, base) }
         if references != nil, opensReferencePicker(previous: previous, value: next) { referencesOpen = true }
     }
 
@@ -116,6 +120,7 @@ struct TaskTextField: View {
         }
         guard next != saved.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         saved = next
-        onSave(next)
+        onSave(next, base)
+        base = next
     }
 }
