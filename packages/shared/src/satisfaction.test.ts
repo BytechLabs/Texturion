@@ -27,14 +27,15 @@ describe(formatSatisfaction, () => {
   it("SF-1: renders an em dash rather than a zero nobody could score", () => {
     // 0.0 would be a score outside the 1–5 scale, i.e. the panel lying about a
     // workspace nobody has answered for.
-    expect(formatSatisfaction(null)).toBe("—");
-    expect(formatSatisfaction(undefined)).toBe("—");
-    expect(formatSatisfaction(Number.NaN)).toBe("—");
+    expect(formatSatisfaction(null, "en")).toBe("—");
+    expect(formatSatisfaction(undefined, "en")).toBe("—");
+    expect(formatSatisfaction(Number.NaN, "fr-CA")).toBe("—");
   });
 
   it("SF-2: one decimal, because a second is noise on a 1-5 scale", () => {
-    expect(formatSatisfaction(4.25)).toBe("4.3");
-    expect(formatSatisfaction(5)).toBe("5.0");
+    expect(formatSatisfaction(4.25, "en")).toBe("4.3");
+    expect(formatSatisfaction(5, "en")).toBe("5.0");
+    expect(formatSatisfaction(4.25, "fr-CA")).toBe("4,3");
   });
 });
 

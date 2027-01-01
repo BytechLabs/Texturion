@@ -2196,9 +2196,11 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertEqual(formatMonthlyCents(500), "$5")
         XCTAssertEqual(formatMonthlyCents(750), "$7.50")
         XCTAssertEqual(formatCents(1234), "$12.34")
-        XCTAssertEqual(formatBytes(0), "0 B")
-        XCTAssertEqual(formatBytes(412 * 1024), "412 KB")
-        XCTAssertEqual(formatBytes(Int(1.2 * 1024 * 1024 * 1024)), "1.2 GB")
+        XCTAssertEqual(formatBytes(0, locale: "en"), "0 B")
+        XCTAssertEqual(formatBytes(412 * 1024, locale: "en"), "412 KB")
+        XCTAssertEqual(formatBytes(Int(1.2 * 1024 * 1024 * 1024), locale: "en"), "1.2 GB")
+        XCTAssertEqual(formatBytes(412 * 1024, locale: "fr-CA"), "412 ko")
+        XCTAssertEqual(formatBytes(Int(1.2 * 1024 * 1024 * 1024), locale: "fr-CA"), "1,2 Go")
     }
 
     func testNanpInputNormalizesToE164OrRefuses() {
