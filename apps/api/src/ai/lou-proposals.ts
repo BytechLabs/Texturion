@@ -572,11 +572,13 @@ export const LOU_REACH: Readonly<Record<string, Readonly<Record<string, string>>
  * so a field like `scope` cannot arrive unseen.
  */
 export const LOU_PATCH_VALUES: Readonly<Record<string, readonly string[]>> = {
+  // The words a text was written over (D330), which say nothing new of the record.
+  "PATCH /v1/contacts/:id": ["notes_was"],
   "PATCH /v1/conversations/:id": ["pinned", "spam_reviewed", "spam_suspected"],
   "PATCH /v1/lead-sources/:id": ["archived"],
   "PATCH /v1/messages/:id": ["done", "pinned"],
   "PATCH /v1/tasks/:id/comments/:commentId": ["mention_user_ids"],
-  "PATCH /v1/tasks/:id": ["done", "address", "repeat"],
+  "PATCH /v1/tasks/:id": ["done", "address", "repeat", "description_was"],
 };
 
 function groupsOf(op: string): readonly (readonly string[])[] {

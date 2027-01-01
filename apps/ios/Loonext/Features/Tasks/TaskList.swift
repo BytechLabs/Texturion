@@ -13,7 +13,8 @@ struct TaskListContext {
     /// Ticks the server hasn't answered yet, by task id.
     let ticks: [String: Bool]
     let onOpen: @MainActor (String) -> Void
-    let onTick: @MainActor (TaskItem, Bool) -> Void
+    /// Nil for somebody who can only look.
+    let onTick: (@MainActor (TaskItem, Bool) -> Void)?
     let onAssign: @MainActor (DatedTask) -> Void
     let onSelect: @MainActor (String) -> Void
 }
@@ -161,7 +162,7 @@ private struct TaskListRow: View {
         } else {
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    onTitleLine(tickButton)
+                    onTitleLine(tick)
                     Button { context.onOpen(task.id) } label: { details }
                         .buttonStyle(.plain)
                 }
@@ -174,9 +175,10 @@ private struct TaskListRow: View {
         }
     }
 
-    /// The ring sits inside its 44 points, so this puts it in line with the headings.
+    /// The ring sits inside its 44 points, so this puts it in line with the headings. Without one the title is.
     private var edges: EdgeInsets {
-        EdgeInsets(top: 0, leading: taskTitleInset - 44, bottom: 0, trailing: 18)
+        let hasMark = context.selection != nil || context.onTick != nil || done
+        return EdgeInsets(top: 0, leading: hasMark ? taskTitleInset - 44 : 18, bottom: 0, trailing: 18)
     }
 
     /// At the largest text sizes the people go under the task.
@@ -196,14 +198,19 @@ private struct TaskListRow: View {
 
     // MARK: - Tick and select
 
-    private var tickButton: some View {
-        Button { context.onTick(task, !done) } label: {
-            TaskDoneRing(isDone: done)
+    @ViewBuilder
+    private var tick: some View {
+        if let onTick = context.onTick {
+            Button { onTick(task, !done) } label: {
+                TaskDoneRing(isDone: done)
+            }
+            .buttonStyle(.plain)
+            .disabled(!task.doneToggleAllowed)
+            .accessibilityLabel(text(done ? "contactsTasks.markNotDone" : "contactsTasks.markDone"))
+            .accessibilityValue(task.title)
+        } else if done {
+            TaskDoneRing(isDone: true).accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .disabled(!task.doneToggleAllowed)
-        .accessibilityLabel(text(done ? "contactsTasks.markNotDone" : "contactsTasks.markDone"))
-        .accessibilityValue(task.title)
     }
 
     private func selectButton(chosen: Bool) -> some View {
@@ -239,8 +246,11 @@ private struct TaskListRow: View {
             WrappingRows(spacing: 10, lineSpacing: 0) {
                 Group {
                     if let when {
-                        Text(when)
-                            .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                        HStack(spacing: 4) {
+                            if row.when?.booked == true, !task.done { VisitSign(row: row) }
+                            Text(when)
+                                .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)
+                        }
                     }
                     if !place.isEmpty {
                         Text(place).foregroundStyle(BrandColor.muted600)
@@ -262,7 +272,7 @@ private struct TaskListRow: View {
 
     /// "Maria Alvarez, 14 Birch Lane"
     private var place: String {
-        let customer = task.contact?.name ?? task.call.map { taskCallerName($0, locale: appLocale) }
+        let customer = taskCustomerName(task.contact, call: task.call, locale: appLocale)
         return [customer, task.addr_street].compactMap { $0 }.filter { !$0.isBlank }.joined(separator: ", ")
     }
 

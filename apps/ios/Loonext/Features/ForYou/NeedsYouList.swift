@@ -48,7 +48,7 @@ struct NeedsYouList: View {
         case .visit(let task), .work(let task):
             TaskQueueRow(
                 task: task,
-                onDone: { actions.completeTask(task) },
+                onDone: finishing(task, actions.completeTask),
                 onOpen: { actions.openTask(task.task_id) }
             )
         case .reminder(let reminder): reminderRow(reminder)

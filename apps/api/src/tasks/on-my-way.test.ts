@@ -42,12 +42,15 @@ describe("\"On my way\" from the task", () => {
     const answer = await ask();
     expect(answer?.choices.map(({ minutes }) => minutes)).toEqual([10, 20, 30, 45]);
     expect(answer?.choices[1]?.text).toBe("En route - environ 20 minutes.");
-    expect(answer).toMatchObject({ coming: null, failed: false, conversation_id: "thread" });
+    expect(answer).toMatchObject({ coming: null, failed: false, late: true, conversation_id: "thread" });
   });
 
   it("offers it on a visit nobody is chosen for, and not on somebody else's", async () => {
     world();
-    expect((await ask({ visits: [{ ...AT_NINE, assignee_ids: [] }] }))?.choices).toHaveLength(4);
+    const nobody = await ask({ visits: [{ ...AT_NINE, assignee_ids: [] }] });
+    expect(nobody?.choices).toHaveLength(4);
+    // It isn't theirs to be late for.
+    expect(nobody?.late).toBe(false);
     await expect(ask({ visits: [{ ...AT_NINE, assignee_ids: ["dana"] }] })).resolves.toBeNull();
   });
 
@@ -80,7 +83,7 @@ describe("\"On my way\" from the task", () => {
   it("says who is coming to everybody who can read it, and stops offering it", async () => {
     world({ texts: [text("On my way - about 20 minutes.", "2027-01-05T16:21:00Z")] });
     const coming = { by: SAM, there_at: "2027-01-05T16:40:00Z" };
-    await expect(ask()).resolves.toEqual({ coming, failed: false, choices: [], conversation_id: "thread" });
+    await expect(ask()).resolves.toEqual({ coming, failed: false, choices: [], late: false, conversation_id: "thread" });
     await expect(ask({ userId: "dana", canText: false })).resolves.toMatchObject({ coming });
     // They have been there for a while, so nobody is on the road.
     await expect(ask({ now: new Date("2027-01-05T17:05:00Z") })).resolves.toBeNull();
@@ -92,6 +95,6 @@ describe("\"On my way\" from the task", () => {
     expect(answer?.failed).toBe(true);
     expect(answer?.choices).toHaveLength(4);
     // The office hears it too, and can call.
-    await expect(ask({ userId: "dana" })).resolves.toEqual({ coming: null, failed: true, choices: [], conversation_id: "thread" });
+    await expect(ask({ userId: "dana" })).resolves.toEqual({ coming: null, failed: true, choices: [], late: false, conversation_id: "thread" });
   });
 });

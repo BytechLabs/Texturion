@@ -32,6 +32,7 @@ internal fun TaskRecordMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     canDelete: Boolean,
+    canWrite: Boolean,
     graph: AppGraph,
     companyId: String,
     onToggleDone: (Task, Boolean) -> Unit,
@@ -56,7 +57,7 @@ internal fun TaskRecordMenu(
             TaskActionsInput(
                 done = task.done,
                 // A list row does not carry the viewer's level; the server refuses what is not theirs.
-                hasAccess = true,
+                hasAccess = canWrite,
                 canDelete = canDelete,
                 canOpen = onOpen != null,
                 canCopyLink = true,

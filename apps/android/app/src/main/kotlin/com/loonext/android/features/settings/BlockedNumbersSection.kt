@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,11 +25,11 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 private data class BlockedNumbers(
     val senders: List<BlockedSender>,
@@ -130,7 +129,7 @@ private fun UnblockDialog(
 ) {
     val locale = LocalAppLocale.current
     val haptics = rememberHaptics()
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val unblocked = t("thread.numberUnblocked")
     var isBusy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -156,7 +155,7 @@ private fun UnblockDialog(
         onConfirm = {
             isBusy = true
             error = null
-            coroutines.launch {
+            saves.launch {
                 try {
                     messaging.unblockSender(scope.companyId, sender.id)
                     haptics.confirm()
@@ -165,7 +164,7 @@ private fun UnblockDialog(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (cause: Exception) {
-                    error = cause.userMessage(locale)
+                    saves.say(cause.userMessage(locale)) { error = it }
                 } finally {
                     isBusy = false
                 }

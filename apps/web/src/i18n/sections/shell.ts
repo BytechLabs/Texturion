@@ -392,13 +392,10 @@ export const shellEn = {
   recentCalls: "Recent calls",
   callsLoadFailed: "Couldn't load your calls.",
   checkConnection: "Check your connection and try again.",
-  emptyMissed: "No missed calls. Nice.",
+  emptyMissed: "No missed calls.",
   emptyVoicemail: "No voicemails.",
-  emptyCalls: "Calls to your business number will show up here.",
-  emptyCallsDescription:
-    "Calls ring right here in the app; unanswered ones go to your voicemail " +
-    "and land in this log. Your greeting, call screening, and the missed-call " +
-    "text-back live in Settings › Calling.",
+  emptyCalls: "No calls yet.",
+  emptyCallsDescription: "When customers call your number, they land here.",
   setUpCalls: "Set up calls",
   loadMore: "Load more",
 
@@ -648,9 +645,9 @@ export const shellFr: Translated<typeof shellEn> = {
     "Activation des textos sur votre numéro actuel. L'examen par le fournisseur prend habituellement quelques jours ouvrables. Les appels continuent de fonctionner pendant tout ce temps.",
   regPending:
     "Les textos vers les États-Unis s'activent en environ 3 à 7 jours ouvrables (approbation du fournisseur). Les appels, la réception de textos et les textos vers les numéros canadiens fonctionnent déjà.",
-  regBusinessDetailsNeeded: "Fournissez les renseignements sur votre entreprise pour les textos vers les États-Unis",
-  regTextingDetailsNeeded: "Terminez la configuration des textos vers les États-Unis",
-  regFinishRegistration: "Continuer la configuration",
+  regBusinessDetailsNeeded: "Décrivez votre entreprise pour texter aux États-Unis",
+  regTextingDetailsNeeded: "Terminez la configuration pour texter aux États-Unis",
+  regFinishRegistration: "Continuer",
   needsYouRegistrationRejected: "Vos textos vers les États-Unis demandent une correction",
   needsYouRegistrationSuspended: "Vos textos vers les États-Unis sont arrêtés",
   needsYouRegistrationCode: "Vos textos vers les États-Unis attendent un code",
@@ -826,26 +823,22 @@ export const shellFr: Translated<typeof shellEn> = {
 
   filterAll: "Tous",
   filterMissed: "Manqués",
-  filterVoicemail: "Boîte vocale",
+  filterVoicemail: "Messagerie vocale",
   filterCalls: "Filtrer les appels",
   textBackOfferBody: "Quand personne ne répond, l'appelant reçoit ce texto.",
   textBackOn: "Les appels manqués reçoivent maintenant un texto",
   recentCalls: "Appels récents",
   callsLoadFailed: "Impossible de charger vos appels.",
   checkConnection: "Vérifiez votre connexion et réessayez.",
-  emptyMissed: "Aucun appel manqué. Parfait.",
+  emptyMissed: "Aucun appel manqué.",
   emptyVoicemail: "Aucun message vocal.",
-  emptyCalls: "Les appels à votre numéro d'entreprise apparaîtront ici.",
-  emptyCallsDescription:
-    "Les appels sonnent ici même dans l'application ; ceux qui restent sans " +
-    "réponse vont à votre boîte vocale et se retrouvent dans ce journal. " +
-    "Votre message d'accueil, le filtrage des appels et le texto de rappel " +
-    "automatique se trouvent dans Paramètres › Appels.",
+  emptyCalls: "Aucun appel pour l'instant.",
+  emptyCallsDescription: "Quand des clients appellent votre numéro, les appels arrivent ici.",
   setUpCalls: "Configurer les appels",
   loadMore: "Afficher plus",
 
   ringing: "Sonnerie…",
-  goingToVoicemail: "Vers la boîte vocale",
+  goingToVoicemail: "Vers la messagerie vocale",
   outgoingCall: "Appel sortant",
   withMember: "Avec {name}",
   aTeammate: "un coéquipier",
@@ -908,5 +901,5 @@ export const shellFr: Translated<typeof shellEn> = {
   tooManyCalls: "Vous avez déjà deux appels en cours. Raccrochez-en un d'abord.",
   callStartFailedPleaseRetry:
     "Impossible de lancer l'appel. Veuillez réessayer.",
-  lineUnreachable: "Impossible de joindre la ligne. Veuillez réessayer.",
+  lineUnreachable: "Impossible de joindre ce numéro. Veuillez réessayer.",
 };

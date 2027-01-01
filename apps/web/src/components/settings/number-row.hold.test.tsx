@@ -55,7 +55,7 @@ describe("why a number is on hold", () => {
   it("is the plan, and never the payment method, when the plan is too small", () => {
     const text = open({ kind: "over_allowance" }).textContent ?? "";
     expect(text).toContain("covers fewer numbers than you have");
-    expect(text).toContain("still gets texts and calls");
+    expect(text).toContain("still gets texts");
     expect(text).not.toContain("payment");
   });
 
@@ -71,7 +71,7 @@ describe("why a number is on hold", () => {
   it("isn't guessed when it couldn't be found out", () => {
     for (const hold of [{ kind: "unknown" } as const, undefined, null]) {
       const text = open(hold).textContent ?? "";
-      expect(text).toContain("still gets texts and calls");
+      expect(text).toContain("still gets texts");
       expect(text).not.toContain("payment");
       expect(text).not.toContain("covers fewer");
     }

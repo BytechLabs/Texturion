@@ -19,6 +19,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ConversationEvent
+import com.loonext.android.core.model.TaskContact
 import com.loonext.android.core.model.TaskSourceCall
 import com.loonext.android.core.model.VoicemailTaskDraft
 import com.loonext.android.ui.common.IconSize
@@ -31,6 +32,12 @@ fun taskCallerName(call: TaskSourceCall, locale: String?): String =
     call.caller_name?.takeIf { it.isNotBlank() }
         ?: call.caller_e164?.takeIf { it.isNotBlank() }?.let { formatPhone(it) }
         ?: AppStrings.translate(locale, "contactsTasks.callUnknownCaller")
+
+/** Who a task is for: their name, else their number. Null when it is for nobody. */
+fun taskCustomerName(contact: TaskContact?, call: TaskSourceCall?, locale: String?): String? =
+    listOf(contact?.name, call?.caller_name).firstOrNull { !it.isNullOrBlank() }
+        ?: contact?.phone_e164?.takeIf { it.isNotBlank() }?.let { formatPhone(it) }
+        ?: call?.let { taskCallerName(it, locale) }
 
 /**
  * The carrier session id of a timeline line that narrates an ANSWERED call, else

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.Role
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.phoneNumberCopyAction
+import com.loonext.android.ui.common.rememberSaves
 import kotlinx.coroutines.delay
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.IconSize
@@ -263,6 +264,7 @@ fun SettingsHome(
     var refreshKey by remember(companyId) { mutableStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val context = LocalContext.current
     // Every sentence below that a coroutine writes — a snackbar, a clipboard
     // label — is read from here, because `t` is a composable read and none of
@@ -276,7 +278,7 @@ fun SettingsHome(
             me = me,
             role = role,
             reloadMe = reloadMe,
-            showMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
+            showMessage = { message -> saves.say(message) { scope.launch { snackbar.showSnackbar(it) } } },
         )
     }
 

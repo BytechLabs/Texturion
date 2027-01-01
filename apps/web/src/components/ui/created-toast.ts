@@ -8,6 +8,9 @@ import { UNDO_DURATION_MS } from "./optimistic-undo";
  * there is time to take it. A creation that already shows its result (it
  * navigated there, or the new row appears in place) keeps a plain toast; the
  * guard in `created-toast.test.ts` holds the list of those.
+ *
+ * Somebody who presses anything else has gone on, and it may cover what they
+ * went on to, so it goes.
  */
 export function createdToast({
   message,
@@ -18,8 +21,18 @@ export function createdToast({
   openLabel: string;
   onOpen: () => void;
 }): string | number {
-  return toast.success(message, {
+  const forget = () => document.removeEventListener("pointerdown", goneOn, true);
+  const id = toast.success(message, {
     duration: UNDO_DURATION_MS,
     action: { label: openLabel, onClick: onOpen },
+    onDismiss: forget,
+    onAutoClose: forget,
   });
+  function goneOn({ target }: PointerEvent) {
+    if (target instanceof Element && target.closest("[data-sonner-toast]")) return;
+    forget();
+    toast.dismiss(id);
+  }
+  document.addEventListener("pointerdown", goneOn, true);
+  return id;
 }

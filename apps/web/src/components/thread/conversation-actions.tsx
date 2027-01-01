@@ -216,7 +216,7 @@ export function buildConversationActions(
       label: t("thread.assignTo"),
       icon: UserRound,
       group: "state",
-      allowed: viewer.canWrite && input.members.length > 0,
+      allowed: viewer.canWrite && input.members.length > 1,
       submenu: [
         {
           id: "unassigned",
@@ -374,7 +374,8 @@ export function buildConversationActions(
       icon: Undo2,
       group: "danger",
       allowed: Boolean(
-        input.optOut?.optedOut && !input.optOut.carrierEnforced && input.optOut.canOptIn !== false,
+        viewer.canWrite &&
+          input.optOut?.optedOut && !input.optOut.carrierEnforced && input.optOut.canOptIn !== false,
       ),
       onSelect: run.optIn,
     },
@@ -414,7 +415,7 @@ export function buildConversationActions(
           label: t("thread.optOutContact"),
           icon: MessageCircleOff,
           group: "danger",
-          allowed: input.optOut !== undefined && !input.optOut.optedOut,
+          allowed: viewer.canWrite && input.optOut !== undefined && !input.optOut.optedOut,
           onSelect: run.askOptOut,
         },
         {

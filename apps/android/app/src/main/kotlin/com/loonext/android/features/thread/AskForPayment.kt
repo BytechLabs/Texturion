@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +39,7 @@ import com.loonext.android.features.payments.Payments
 import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
+import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
 import java.util.UUID
@@ -112,6 +112,7 @@ internal fun typedAmount(cents: Int): String =
 @Composable
 fun AskForPayment(
     account: PayoutAccount,
+    saves: Saves,
     sending: Boolean,
     onSending: (Boolean) -> Unit,
     onClose: () -> Unit,
@@ -136,7 +137,6 @@ fun AskForPayment(
     val canCharge = account.canCharge
     val currency = moneyCurrency(account, country)
     val haptics = rememberHaptics()
-    val coroutines = rememberCoroutineScope()
 
     // Read once, up here: the reset below runs inside a coroutine, where a
     // @Composable lookup cannot go.
@@ -185,7 +185,7 @@ fun AskForPayment(
     fun send(how: suspend (PaymentAsk) -> Boolean) {
         haptics.tap()
         onSending(true)
-        coroutines.launch {
+        saves.launch {
             val sent = how(
                 PaymentAsk(
                     amountCents = cents ?: return@launch,

@@ -87,7 +87,7 @@ struct AutoMessageForm<Content: View>: View {
         content(customMessage(text, defaultText: defaultText) ?? defaultText)
     }
 
-    private func persist(_ words: String) async -> Bool {
+    private func persist(_ words: String, over _: String) async -> Bool {
         isSaved = false
         do {
             let updated = try await scope.repo.updateCompany(

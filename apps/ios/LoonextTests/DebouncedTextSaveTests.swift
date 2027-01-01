@@ -9,11 +9,11 @@ final class DebouncedTextSaveTests: XCTestCase {
         didWrite.assertForOverFulfill = true
         var writes: [String] = []
 
-        autosave.schedule("first edit") { value in
+        autosave.schedule("first edit") { value, _ in
             writes.append(value)
             return true
         }
-        autosave.schedule(" latest edit ") { value in
+        autosave.schedule(" latest edit ") { value, _ in
             writes.append(value)
             didWrite.fulfill()
             return true
@@ -31,7 +31,7 @@ final class DebouncedTextSaveTests: XCTestCase {
         let autosave = DebouncedTextSave("old")
         var writes: [String] = []
         var hasSignal = false
-        autosave.schedule("gate code 0110") { value in
+        autosave.schedule("gate code 0110") { value, _ in
             writes.append(value)
             return hasSignal
         }
@@ -51,11 +51,25 @@ final class DebouncedTextSaveTests: XCTestCase {
     }
 
     @MainActor
+    func testEachSaveSaysWhatItWasWrittenOverAndALostOneDoesNotCount() async {
+        let autosave = DebouncedTextSave("old")
+        var over: [String] = []
+        for text in ["one", "two", "three"] {
+            autosave.schedule(text) { _, was in
+                over.append(was)
+                return text != "two"
+            }
+            _ = await autosave.finish()
+        }
+        XCTAssertEqual(over, ["old", "one", "one"])
+    }
+
+    @MainActor
     func testLeavingAFieldSaysSoOnlyWhenItsTextWasLost() async {
         let autosave = DebouncedTextSave("old")
         var writes: [String] = []
         var hasSignal = false
-        autosave.schedule("Back at nine.") { value in
+        autosave.schedule("Back at nine.") { value, _ in
             writes.append(value)
             return hasSignal
         }
@@ -93,7 +107,7 @@ final class DebouncedTextSaveTests: XCTestCase {
     func testFinishingWaitsForTheSaveOnItsWay() async {
         let autosave = DebouncedTextSave("old")
         var writes = 0
-        autosave.schedule("new") { _ in
+        autosave.schedule("new") { _, _ in
             writes += 1
             try? await Task.sleep(for: .milliseconds(100))
             return false
@@ -113,8 +127,8 @@ final class DebouncedTextSaveTests: XCTestCase {
         saves.join("name", name)
         saves.join("notes", notes)
         var saved: [String] = []
-        name.schedule("Dana") { _ in false }
-        notes.schedule("Side door") { value in
+        name.schedule("Dana") { _, _ in false }
+        notes.schedule("Side door") { value, _ in
             saved.append(value)
             return true
         }

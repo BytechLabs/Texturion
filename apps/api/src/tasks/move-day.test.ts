@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DispatchTask, StoredPlan } from "./dispatch";
-import { dayMove } from "./move-day";
+import { dayLater, dayMove } from "./move-day";
 
 type Block = StoredPlan["blocks"][number];
 
@@ -135,5 +135,62 @@ describe("giving somebody's day away", () => {
   it("finds a gap around what the other person has", () => {
     expect(landing(plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "roof", "mia", TUESDAY, 8, 10)]),
       { from: TUESDAY, person: "sam", giveTo: "mia" })).toEqual([`paint ${TUESDAY} 10:00 12:00 mia`]);
+  });
+});
+
+describe("running late", () => {
+  const noon = Date.parse(at(TUESDAY, 12));
+  const later = (blocks: Block[], minutes: number, now = noon, fields: Record<string, Partial<DispatchTask>> = {}) =>
+    dayLater(plan(blocks, fields), { date: TUESDAY, person: "sam", minutes }, now);
+  const times = (move: ReturnType<typeof dayLater>) =>
+    move.visits.map(({ title, start, end, was }) => [title, start, end, was ? `was ${was.start}` : "stays"].join(" "));
+
+  it("pushes the next visit back, and the ones after it only as far as they are in the way", () => {
+    // The roof keeps its time, so it isn't among them.
+    const move = later([
+      visit("1", "sink", "sam", TUESDAY, 13, 14), visit("2", "tap", "sam", TUESDAY, 14.75, 15.5), visit("3", "roof", "sam", TUESDAY, 18, 19),
+    ], 60);
+    expect(times(move)).toEqual(["sink 14:00 15:00 was 13:00", "tap 15:30 16:15 was 14:45"]);
+    expect(move.save.map(({ id, start }) => [id, start])).toEqual([["1", "14:00"], ["2", "15:30"]]);
+    expect(move).toMatchObject({ to: TUESDAY, remove: [], full: [] });
+  });
+
+  it("moves two at the same time by the same", () => {
+    expect(times(later([visit("1", "sink", "sam", TUESDAY, 13, 15), visit("2", "tap", "sam", TUESDAY, 14, 14.5), visit("3", "roof", "sam", TUESDAY, 15.5, 16)], 30)))
+      .toEqual(["sink 13:30 15:30 was 13:00", "tap 14:30 15:00 was 14:00", "roof 16:00 16:30 was 15:30"]);
+  });
+
+  it("leaves work that is under way, finished work, other people and other days alone", () => {
+    const blocks = [
+      visit("1", "paint", "sam", TUESDAY, 11, 14), visit("2", "sink", "sam", TUESDAY, 11.75, 13), visit("3", "done", "sam", TUESDAY, 14, 15),
+      visit("4", "roof", "mia", TUESDAY, 14, 15), visit("5", "tap", "sam", WEDNESDAY, 8, 9),
+    ];
+    // Somebody not there yet, a quarter of an hour in, is who this is for.
+    expect(times(later(blocks, 30, noon, { done: { done: true } }))).toEqual(["sink 12:15 13:30 was 11:45"]);
+  });
+
+  it("takes the whole crew along, says what is wrong with the new time, and who is told", () => {
+    const texted = { customer_text: { customer: "Ana", on: true, from: `${TUESDAY}T12:00`, next: `${TUESDAY}T16:00` } };
+    const move = later([
+      visit("1", "roof", "sam", TUESDAY, 16, 17), visit("2", "roof", "mia", TUESDAY, 16, 17),
+    ], 120, noon, { roof: texted });
+    expect(move.visits).toMatchObject([{ assignee_ids: ["sam", "mia"], start: "18:00", warning: { reason: "hours" } }]);
+    expect(move.save.map(({ assignee_id, start, end }) => [assignee_id, start, end])).toEqual([["sam", "18:00", "19:00"], ["mia", "18:00", "19:00"]]);
+    expect(move.texts).toEqual(["roof"]);
+  });
+
+  it("offers a text to everybody it can reach, and says whom it can't", () => {
+    const reached = { customer: "Ana", customer_text: { customer: "Ana", on: true, from: `${TUESDAY}T12:00`, next: `${TUESDAY}T13:00` } };
+    const move = later([
+      visit("1", "roof", "sam", TUESDAY, 13, 14), visit("2", "sink", "sam", TUESDAY, 14, 15), visit("3", "tap", "sam", TUESDAY, 15, 16),
+      visit("4", "own", "sam", TUESDAY, 16, 17), visit("5", "gate", "sam", TUESDAY, 17, 18), visit("6", "paint", "sam", TUESDAY, 18, 19),
+      visit("7", "far", "sam", TUESDAY, 23, 23.5),
+    ], 60, noon, {
+      roof: reached, sink: { customer: "Bo", customer_text: { customer: "Bo", on: false } }, tap: { customer_text: { customer: null, on: false } },
+      own: { customer: "Di" }, far: { customer: "Cy" }, gate: { conversation_id: "thread" },
+    });
+    expect(move.texts).toEqual(["roof", "sink", "tap"]);
+    expect(move.visits.map(({ customer, untold }) => [customer, untold]))
+      .toEqual([["Ana", false], ["Bo", false], [null, false], ["Di", true], [null, true], [null, false]]);
   });
 });

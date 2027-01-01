@@ -11,6 +11,7 @@ struct TaskDetailView: View {
 
     @State private var model: TaskDetailModel
     @State private var openBooking: OpenBooking?
+    @State private var isLate = false
     @State private var linkingOpen = false
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
@@ -46,6 +47,7 @@ struct TaskDetailView: View {
                     after: open.after, onSaved: model.refresh
                 )
             }
+            .sheet(isPresented: $isLate) { runningLateSheet }
             .referencePickerSheet(
                 isPresented: $linkingOpen,
                 search: referenceSearchClosure(graph: graph, companyId: companyId, includeRecords: false),
@@ -113,7 +115,7 @@ struct TaskDetailView: View {
         case .ready(let task):
             VStack(spacing: 0) {
                 details(task)
-                if !task.isHidden { composer(task) }
+                if canChange(task) { composer(task) }
             }
         }
     }
@@ -174,9 +176,11 @@ struct TaskDetailView: View {
 
     private func header(_ task: TaskDetail) -> some View {
         RecordHeader(showsActions: false) {
-            doneButton(task)
-                // The ring sits inside its 44 points, so this puts it in line with the icons.
-                .padding(.horizontal, -11)
+            if canWriteNotes || task.done {
+                doneButton(task)
+                    // The ring sits inside its 44 points, so this puts it in line with the icons.
+                    .padding(.horizontal, -11)
+            }
         } content: {
             TaskTextField(
                 value: task.title,
@@ -184,7 +188,8 @@ struct TaskDetailView: View {
                 offer: text("contactsTasks.taskTitlePlaceholder"),
                 limit: taskTitleMax,
                 allowsEmpty: false,
-                onSave: { model.rename($0) }
+                isReadOnly: !canWriteNotes,
+                onSave: { title, _ in model.rename(title) }
             )
             .id(model.resets)
             .font(.golos(20, weight: .semibold))
@@ -218,6 +223,10 @@ struct TaskDetailView: View {
                 .frame(width: 22, height: 22)
                 .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
+        } else if !canWriteNotes {
+            TaskDoneRing(isDone: true)
+                .accessibilityElement()
+                .accessibilityLabel(text("contactsTasks.done"))
         } else {
             Button { model.toggleDone(by: me.user_id) } label: { TaskDoneRing(isDone: task.done) }
                 .buttonStyle(.plain)
@@ -244,9 +253,48 @@ struct TaskDetailView: View {
                 searchCustomers: customerSearch(graph: graph, companyId: companyId),
                 searchReferences: referenceSearchClosure(graph: graph, companyId: companyId)
             ),
-            blockers: task.isHidden ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: unlink)
+            isReadOnly: !canWriteNotes,
+            blockers: task.isHidden
+                ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: canWriteNotes ? unlink : nil)
         )
         .id(model.resets)
+    }
+
+    private var runningLateSheet: some View {
+        RunningLateSheet(
+            people: [me.user_id], meUserId: me.user_id, nameOf: { model.name(of: $0) }, load: model.loadLate
+        ) { change, message in
+            isLate = false
+            pushBack(change, message: message)
+        }
+    }
+
+    private func pushBack(_ change: BookingChange, message: String) {
+        let today = clock.today
+        Task {
+            do {
+                let saved = try await model.saveVisits(change, today: today)
+                let tasks = saved.tasks(of: change)
+                tell(saved, tasks: tasks, done: Toast.undoable(
+                    id: AppRouter.newNoticeId(), text: saved.news(message, locale: appLocale), locale: appLocale
+                ) {
+                    Task {
+                        do {
+                            tell(try await model.saveVisits(saved.undo, today: today), tasks: tasks)
+                        } catch {
+                            AppRouter.shared.say(error.userMessage)
+                        }
+                    }
+                })
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+        }
+    }
+
+    private func tell(_ saved: SavedBookings, tasks: [String], done: ThreadNotice? = nil) {
+        model.refresh()
+        AskToText.shared.changed(tasks: tasks, offers: saved.offers, done: done, api: graph.api, companyId: companyId)
     }
 
     private func fieldActions(_ task: TaskDetail) -> TaskFieldActions {
@@ -254,19 +302,22 @@ struct TaskDetailView: View {
             setDue: { model.setDue($0) },
             setPeople: { model.setPeople($0) },
             setAddress: { model.setAddress($0) },
-            setNotes: { model.setNotes($0) },
+            setNotes: { model.setNotes($0, over: $1) },
             setPriority: { model.setPriority($0) },
             setRepeat: { model.setRepeat($0, firstDue: $1, clock: clock) },
             addTag: { model.addTag(id: $0.id, name: nil) },
             createTag: { model.addTag(id: nil, name: $0) },
             removeTag: { model.removeTag($0) }
         )
-        actions.setReminder = { model.setReminder($0) }
+        if canWriteNotes { actions.setReminder = { model.setReminder($0) } }
         if let contactId = task.contact?.id {
             actions.openCustomer = { AppRouter.shared.openContactId = contactId }
         }
         guard !task.isHidden else { return actions }
-        actions.sayOnMyWay = { model.sayOnMyWay($0) }
+        if canWriteNotes {
+            actions.sayOnMyWay = { model.sayOnMyWay($0) }
+            if task.on_my_way?.late == true { actions.runLate = { isLate = true } }
+        }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         if canWriteNotes { actions.again = { model.doAgain(months: $0) } }
@@ -280,7 +331,7 @@ struct TaskDetailView: View {
             actions.openConversation = { onOpenConversation(conversationId, nil) }
         }
         // Once it has one, the task's menu takes them off.
-        guard !task.isFromSource, task.contact == nil else { return actions }
+        guard canWriteNotes, !task.isFromSource, task.contact == nil else { return actions }
         actions.setCustomer = { picked in
             if let picked { model.setCustomer(picked) }
         }
@@ -298,7 +349,7 @@ struct TaskDetailView: View {
         if hasChecklist(task) {
             TaskChecklist(
                 lines: task.checklistLines,
-                isReadOnly: task.isHidden,
+                isReadOnly: !canChange(task),
                 onChange: { model.changeChecklist($0) },
                 onRemove: { model.removeLine($0) }
             )
@@ -327,7 +378,7 @@ struct TaskDetailView: View {
     @ViewBuilder
     private var links: some View {
         let others = model.links.filter { $0.relation != TaskRelation.blockedBy }
-        if !others.isEmpty { TaskLinksSection(links: others, onRemove: unlink) }
+        if !others.isEmpty { TaskLinksSection(links: others, onRemove: canWriteNotes ? unlink : nil) }
     }
 
     private func unlink(_ link: TaskLink) {
@@ -350,6 +401,9 @@ struct TaskDetailView: View {
         let role = me.memberships.first { $0.company_id == companyId }?.role
         return MemberRole.has(role, Capability.conversationsNote)
     }
+
+    /// They may change it, and it isn't from a number they can't see.
+    private func canChange(_ task: TaskDetail) -> Bool { !task.isHidden && canWriteNotes }
 
     private func mayDeleteFile(_ file: TaskAttachmentItem) -> Bool {
         let role = me.memberships.first { $0.company_id == companyId }?.role
@@ -385,7 +439,8 @@ struct TaskDetailView: View {
 
     private func actions(_ task: TaskDetail) -> [RecordAction] {
         let role = me.memberships.first { $0.company_id == companyId }?.role
-        let canConfirm = task.confirmed_at != nil || (!task.done && (task.due(clock) != nil || task.booking(clock) != nil))
+        let hasDate = task.due(clock) != nil || task.booking(clock) != nil
+        let canConfirm = canChange(task) && (task.confirmed_at != nil || (!task.done && hasDate))
         return taskActions(
             TaskActionsInput(
                 done: task.done,
@@ -394,10 +449,10 @@ struct TaskDetailView: View {
                 canOpen: false,
                 canCopyLink: false,
                 movesDue: false,
-                isConfirmed: !task.isHidden && canConfirm ? task.confirmed_at != nil : nil,
+                isConfirmed: canConfirm ? task.confirmed_at != nil : nil,
                 isFollowing: task.isHidden ? nil : task.subscribed == true,
-                canLink: !task.isHidden,
-                canRemoveCustomer: !task.isHidden && !task.isFromSource && task.contact != nil,
+                canLink: canChange(task),
+                canRemoveCustomer: canChange(task) && !task.isFromSource && task.contact != nil,
                 allowedActions: task.allowed_actions
             )
         )

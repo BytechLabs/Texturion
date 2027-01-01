@@ -1,6 +1,5 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -218,7 +217,9 @@ internal fun NewTaskForm(
     val locale = LocalAppLocale.current
     val fromSource = state.start.source != null
     val customer = state.customer
-    val quote = (state.start.source as? NewTaskSource.Text)?.body?.takeIf { it.isNotEmpty() && it != state.start.title }
+    val quote = remember(state) {
+        (state.start.source as? NewTaskSource.Text)?.body?.takeIf { it.isNotEmpty() && textSaysMore(it, state.start.title) }
+    }
 
     Column(Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -236,11 +237,7 @@ internal fun NewTaskForm(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = QUOTE_LINES,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .padding(horizontal = TASK_SIDE, vertical = 4.dp)
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
-                        .padding(12.dp),
+                    modifier = Modifier.padding(start = TASK_SIDE, end = TASK_SIDE, bottom = 8.dp),
                 )
             }
             TaskFields(
@@ -260,7 +257,7 @@ internal fun NewTaskForm(
                     onAssignees = state::pickPeople,
                     onCustomer = if (fromSource) null else state::pickCustomer,
                     onAddress = { state.address = it },
-                    onNotes = { state.notes = it },
+                    onNotes = { notes, _ -> state.notes = notes },
                     onPriority = state::pickPriority,
                     onAddLabel = state::addLabel,
                     onRemoveLabel = state::removeLabel,

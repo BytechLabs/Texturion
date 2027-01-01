@@ -107,7 +107,7 @@ func duplicateTitle(_ pair: DuplicatePair, locale: String) -> String {
 func describeContact(_ name: String?, _ phone: String) -> String {
     let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let trimmed, !trimmed.isEmpty else { return formatPhone(phone) }
-    return "\(trimmed) (\(formatPhone(phone)))"
+    return trimmed
 }
 
 /// One of the two in a merge: the name, the number under it, and when they last wrote or called.

@@ -1,6 +1,5 @@
 import type { Translate } from "@/i18n/translate";
 import type {
-  TaskLabel,
   TaskPriority,
   TaskRepeat,
 } from "@/lib/api/types";
@@ -59,10 +58,10 @@ export function priorityLabelKey(value: string | null | undefined) {
  * The chips a row or card has room for, and how many were left out ("+2").
  * Two fit beside a title without crowding it.
  */
-export function capLabels(
-  labels: readonly TaskLabel[] | null | undefined,
+export function capLabels<T>(
+  labels: readonly T[] | null | undefined,
   max = 2,
-): { shown: TaskLabel[]; more: number } {
+): { shown: T[]; more: number } {
   const all = labels ?? [];
   return { shown: all.slice(0, max), more: Math.max(0, all.length - max) };
 }

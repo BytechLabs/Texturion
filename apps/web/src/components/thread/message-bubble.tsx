@@ -21,6 +21,7 @@ import type { Translate } from "@/i18n/provider";
 import { useRetryMessage } from "@/lib/api/messages";
 import type { AttachmentSummary, ChecklistTask, Message, MessageTaskLink } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatTimestamp } from "@/lib/format/time";
+import { useCanReachCustomers } from "@/lib/hooks/use-may";
 import { requestSendAgain } from "@/lib/messaging/composer-drafts";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ export function DeliveryState({
 }) {
   const t = useT();
   const retry = useRetryMessage();
+  const canReach = useCanReachCustomers();
 
   if (message.status === "failed") {
     // #241: the reason, not the vendor code it was derived from.
@@ -70,6 +72,7 @@ export function DeliveryState({
       && message.body.trim() !== "" && !hasLink;
     const retryable =
       (message.allowed_actions?.includes("retry") ?? true) &&
+      canReach &&
       (message.telnyx_message_id === null || (hasLink && nextAction === "send_again")) &&
       !optedOut && !call && !sendAgain;
     return (
@@ -235,6 +238,7 @@ function MessageBubbleView({
   contactTimeZone = null,
   senderName = null,
   namesSender = false,
+  ownNote = false,
   task,
   onSelectPhone,
   allowFailureActions = false,
@@ -251,6 +255,8 @@ function MessageBubbleView({
   senderName?: string | null;
   /** The first of somebody else's texts says whose they are. */
   namesSender?: boolean;
+  /** Written by the only person here, so it needs no name. */
+  ownNote?: boolean;
   /** The task it became, once its day is loaded. */
   task?: ChecklistTask;
   onSelectPhone?: (number: string) => void;
@@ -261,6 +267,7 @@ function MessageBubbleView({
   const outbound = direction === "outbound";
   const note = direction === "note";
   const author = direction === "inbound" ? contactName : (senderName ?? t("inbox.teammateFallback"));
+  const noteLabel = ownNote ? t("thread.noteOwn") : t("thread.noteFrom", { name: author });
   const nameShown = !note && namesSender && senderName;
   const authorId = useId();
   const bodyId = useId();
@@ -310,7 +317,7 @@ function MessageBubbleView({
           <span aria-hidden className="px-1 text-[13px] text-app-muted">{senderName}</span>
         )}
         <span id={authorId} className="sr-only">
-          {note ? t("thread.noteFrom", { name: author }) : t("thread.messageAuthorPrefix", { name: author })}
+          {note ? noteLabel : t("thread.messageAuthorPrefix", { name: author })}
           {!hasBody && attachments.length > 0 && ` ${t("thread.attachments")}. `}
         </span>
         {!note && attachments.length > 0 && (
@@ -328,7 +335,7 @@ function MessageBubbleView({
           >
             {(note || nameShown && attachments.length === 0) && (
               <span aria-hidden className="block text-[13px] font-semibold">
-                {note ? t("thread.noteFrom", { name: author }) : senderName}
+                {note ? noteLabel : senderName}
               </span>
             )}
             {hasBody && (

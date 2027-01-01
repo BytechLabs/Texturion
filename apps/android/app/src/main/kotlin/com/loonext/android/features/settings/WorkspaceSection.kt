@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,11 +35,11 @@ import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SegmentedSize
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -88,7 +87,7 @@ private fun BusinessCard(
     var name by remember(company.name) { mutableStateOf(company.name) }
     // The field being saved and its new value, shown until the server answers.
     var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val locale = LocalAppLocale.current
     val haptics = rememberHaptics()
     val nameSaved = t("settingsMore.workspaceNameSaved")
@@ -98,7 +97,7 @@ private fun BusinessCard(
 
     fun save(key: String, value: String, onSaved: () -> Unit = {}) {
         pending = key to value
-        coroutines.launch {
+        saves.launch {
             try {
                 val patch = buildJsonObject { put(key, value) }
                 onCompanyUpdated(scope.repo.updateCompany(scope.companyId, patch))

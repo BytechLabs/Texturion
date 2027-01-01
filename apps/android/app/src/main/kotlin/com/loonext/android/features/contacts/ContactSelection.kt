@@ -25,6 +25,7 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.SelectionBar
 import com.loonext.android.ui.common.SelectionMainAction
 import com.loonext.android.ui.common.formatPhone
@@ -50,6 +51,7 @@ internal class ContactSelection(
     private val deletion: RecordDeletionRepository,
     private val companyId: String,
     private val scope: CoroutineScope,
+    private val saves: Saves,
     private val snackbar: SnackbarHostState,
     private val locale: String,
     private val onChanged: () -> Unit,
@@ -124,14 +126,14 @@ internal class ContactSelection(
         message: (count: Int) -> String,
         undo: suspend (changed: List<String>) -> Unit,
     ) {
-        scope.launch {
+        saves.launch {
             isWorking = true
             val changed = try {
                 apply()
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                snackbar.showSnackbar(cause.userMessage(locale))
+                saves.say(cause.userMessage(locale), ::show)
                 return@launch
             } finally {
                 isWorking = false
@@ -139,11 +141,17 @@ internal class ContactSelection(
             clear()
             onChanged()
             if (changed.isEmpty()) {
-                snackbar.showSnackbar(AppStrings.translate(locale, "contactsTasks.bulkFailed"))
+                saves.say(AppStrings.translate(locale, "contactsTasks.bulkFailed"), ::show)
+            } else if (saves.isOpen) {
+                scope.launch { offerUndo(message(changed.size)) { undo(changed) } }
             } else {
-                offerUndo(message(changed.size)) { undo(changed) }
+                saves.say(message(changed.size), ::show)
             }
         }
+    }
+
+    private fun show(message: String) {
+        scope.launch { snackbar.showSnackbar(message) }
     }
 
     private suspend fun offerUndo(message: String, undoneMessage: String? = null, undo: suspend () -> Unit) {

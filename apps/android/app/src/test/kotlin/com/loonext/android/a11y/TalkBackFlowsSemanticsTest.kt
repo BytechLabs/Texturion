@@ -171,8 +171,8 @@ class TalkBackFlowsSemanticsTest {
     @Test fun `text edited in place says which field it is, full or empty`() {
         show {
             Column {
-                FieldText("14 Birch Lane", onSave = {}, label = "Address", maxLength = 200)
-                FieldText("", onSave = {}, label = "Notes", maxLength = 200, placeholder = "Add notes")
+                FieldText("14 Birch Lane", onSave = { _, _ -> }, label = "Address", maxLength = 200)
+                FieldText("", onSave = { _, _ -> }, label = "Notes", maxLength = 200, placeholder = "Add notes")
             }
         }
         for (name in listOf("Address", "Notes")) {
@@ -214,6 +214,26 @@ class TalkBackFlowsSemanticsTest {
         compose.onNode(hasText("All")).assertExists()
         compose.onNode(hasText("Save these filters")).assertDoesNotExist()
         compose.onNode(hasText("Manage views")).assertDoesNotExist()
+    }
+
+    @Test fun `once only inviting is left the card leads there, and can be put away at once`() {
+        val opened = mutableListOf<String>()
+        show {
+            GettingStartedCard(
+                title = "Getting started",
+                steps = listOf(
+                    StartedStep("a", done = true, label = "Send your first reply"),
+                    StartedStep("b", done = false, label = "Invite a teammate"),
+                ),
+                companyId = "co-test",
+                kind = StartedAudience.SETUP,
+                actionFor = { step -> { opened += step.key } },
+            )
+        }
+        compose.onNode(hasText("Invite a teammate")).assert(hasRole(Role.Button)).performClick()
+        assertEquals(listOf("b"), opened)
+        compose.onNode(hasClickAction() and hasContentDescription("Dismiss", substring = true)).assert(hasRole(Role.Button)).performClick()
+        compose.onNode(hasText("Invite a teammate")).assertDoesNotExist()
     }
 
     @Test fun `the getting started card is one line that opens the list`() {

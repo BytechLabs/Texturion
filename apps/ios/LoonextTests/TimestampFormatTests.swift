@@ -67,8 +67,8 @@ final class TimestampFormatTests: XCTestCase {
         XCTAssertEqual(range("09:00", "17:00", "en"), "9 AM – 5 PM")
         XCTAssertEqual(range("13:30", "15:00", "en"), "1:30 – 3:00 PM")
         XCTAssertEqual(range("22:00", "02:00", "en"), "10 PM – 2 AM")
-        XCTAssertEqual(range("09:00", "11:00", "fr-CA"), "9 h – 11 h")
-        XCTAssertEqual(range("13:30", "15:00", "fr-CA"), "13 h 30 – 15 h 00")
+        XCTAssertEqual(range("09:00", "11:00", "fr-CA"), "9\u{A0}h – 11\u{A0}h")
+        XCTAssertEqual(range("13:30", "15:00", "fr-CA"), "13\u{A0}h\u{A0}30 – 15\u{A0}h\u{A0}00")
     }
 
     func testShortLabelsFollowTheBuckets() {
@@ -107,7 +107,7 @@ final class TimestampFormatTests: XCTestCase {
         XCTAssertEqual(planned("2026-11-11T13:00:00Z"), "Wed 8 AM")
         XCTAssertEqual(planned("2026-11-20T13:00:00Z"), "Nov 20, 8 AM")
         XCTAssertEqual(planned("2027-01-04T13:00:00Z"), "Jan 4, 8 AM")
-        XCTAssertEqual(planned("2026-11-11T13:00:00Z", "fr-CA"), "mer. 8 h")
+        XCTAssertEqual(planned("2026-11-11T13:00:00Z", "fr-CA"), "mer. 8\u{A0}h")
     }
 
     func testFrenchWords() {

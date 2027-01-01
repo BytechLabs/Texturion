@@ -13,8 +13,6 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.features.settings.MfaState
 import com.loonext.android.ui.common.previewMe
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import mockwebserver3.Dispatcher
@@ -43,7 +41,7 @@ class BookkeeperSettingsNavigationTest {
     fun `billing returns to a stable settings root for a bookkeeper`() {
         val app = ApplicationProvider.getApplicationContext<LoonextApp>()
         val originalGraph = app.graph
-        runBlocking { originalGraph.appScope.coroutineContext.job.cancelAndJoin() }
+        originalGraph.end()
         val seed = previewMe()
         val company = requireNotNull(seed.company)
         val bookkeeper = seed.copy(
@@ -86,7 +84,7 @@ class BookkeeperSettingsNavigationTest {
                     compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)
                 }
             } finally {
-                runBlocking { graph.appScope.coroutineContext.job.cancelAndJoin() }
+                graph.end()
                 ReflectionHelpers.setField(app, "graph", originalGraph)
             }
         }

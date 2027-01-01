@@ -96,10 +96,15 @@ export function ContactPanel({
   conversation,
   contact,
   contactPending,
+  nameAsked = false,
+  onNameAsked,
 }: {
   conversation: ConversationDetail;
   contact: ContactDetail | undefined;
   contactPending: boolean;
+  /** Opened by "Add a name": the name is ready to type. */
+  nameAsked?: boolean;
+  onNameAsked?: () => void;
 }) {
   const t = useT();
   const memberNames = useMemberNames();
@@ -146,6 +151,8 @@ export function ContactPanel({
             label={t("contacts.contactNameLabel")}
             placeholder={t("contacts.addName")}
             className="text-[15px] font-semibold"
+            asked={nameAsked}
+            onAsked={onNameAsked}
           />
           <CopyablePhoneNumber number={contact.phone_e164} className="whitespace-nowrap px-2 text-sm tabular-nums text-muted-foreground" />
           <InlineTextField
@@ -507,7 +514,7 @@ function PriorConversations({
   currentConversationId: string;
 }) {
   const t = useT();
-  const conversations = useConversations({ q: phoneE164 });
+  const conversations = useConversations({ q: phoneE164, snoozed: "all" });
   const rows = flattenPages(conversations.data).filter(
     (row) => row.id !== currentConversationId,
   );

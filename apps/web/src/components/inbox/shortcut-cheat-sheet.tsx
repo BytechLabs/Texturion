@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { TOAST_SHORTCUT } from "@/components/ui/sonner";
 import { useT } from "@/i18n/provider";
+import { useHasTeammates } from "@/lib/api/team";
 import { INBOX_KEYMAP } from '@/lib/inbox/shortcuts';
 import type { ShortcutAction } from '@/lib/inbox/shortcuts';
 import { CALL_SHORTCUTS } from '@/lib/softphone/shortcuts';
@@ -26,10 +27,6 @@ const ORDER: ShortcutAction[] = [
   "search",
   "help",
 ];
-const SHORTCUTS = [
-  ...ORDER.map((action) => INBOX_KEYMAP[action]),
-  { cap: TOAST_SHORTCUT.cap, label: "inbox.shortcutFocusNotifications" as const },
-];
 
 export function ShortcutCheatSheet({
   open,
@@ -39,6 +36,11 @@ export function ShortcutCheatSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useT();
+  const hasTeammates = useHasTeammates();
+  const shortcuts = [
+    ...ORDER.filter((action) => action !== "assign" || hasTeammates).map((action) => INBOX_KEYMAP[action]),
+    { cap: TOAST_SHORTCUT.cap, label: "inbox.shortcutFocusNotifications" as const },
+  ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
@@ -47,7 +49,7 @@ export function ShortcutCheatSheet({
           <DialogDescription>{t("inbox.shortcutsDescription")}</DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-          {SHORTCUTS.map(({ cap, label }) => (
+          {shortcuts.map(({ cap, label }) => (
             <div key={cap} className="contents">
               <dt>
                 <kbd className="inline-flex min-w-7 justify-center rounded-md border border-app-line bg-app-ground px-1.5 py-0.5 font-mono text-xs font-medium text-app-ink">

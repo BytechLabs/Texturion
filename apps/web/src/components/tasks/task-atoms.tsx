@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { useT } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/api/types";
+import { useCanWrite } from "@/lib/hooks/use-may";
 
 import { taskActionAllowed } from "./task-format";
 import { useTickTask } from "./use-task-mutations";
@@ -19,6 +20,14 @@ export function TaskDoneCheckbox({
 }) {
   const t = useT();
   const { tick, isPending } = useTickTask();
+  const canWrite = useCanWrite();
+  if (!canWrite) {
+    return (
+      <span className={cn("flex h-5 shrink-0 items-center text-app-muted", className)}>
+        {task.done && <Check className="size-4" strokeWidth={2} role="img" aria-label={t("tasks.statusDone")} />}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
@@ -69,9 +78,7 @@ export function TaskSign({ icon: Icon, children }: { icon: LucideIcon; children:
   );
 }
 
-export function TaskConfirmation({ task, inWords = false }: { task: Pick<Task, "confirmed_at">; inWords?: boolean }) {
+export function TaskConfirmation({ task }: { task: Pick<Task, "confirmed_at"> }) {
   const t = useT();
-  if (!task.confirmed_at) return null;
-  if (inWords) return <TaskSign icon={CalendarCheck}>{t("tasks.confirmed")}</TaskSign>;
-  return <CalendarCheck className="inline size-3.5 text-success" role="img" aria-label={t("tasks.confirmed")} />;
+  return task.confirmed_at ? <TaskSign icon={CalendarCheck}>{t("tasks.confirmed")}</TaskSign> : null;
 }

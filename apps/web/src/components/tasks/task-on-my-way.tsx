@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { isDriving } from "@loonext/shared";
 
@@ -13,12 +14,16 @@ import type { TaskOnMyWay } from "@/lib/api/types";
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
+import { RunningLateDialog } from "./running-late-dialog";
 import type { TaskClock } from "./task-clock";
 import { formatTaskClock } from "./task-when";
 
-/** Tells the customer somebody is driving there, on the day of the visit (D296). */
+/** Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D313). */
 export function OnMyWayButton({ taskId, offer }: { taskId: string; offer: TaskOnMyWay }) {
+  const t = useT();
   const companyId = useCompanyId();
+  const { userId } = useActiveCompany();
+  const [isLate, setIsLate] = useState(false);
   const queryClient = useQueryClient();
   const { queryKey } = taskDetailQueryOptions(companyId, taskId);
   const { action } = useOnMyWay(offer.conversation_id, offer.choices, () => {
@@ -26,7 +31,13 @@ export function OnMyWayButton({ taskId, offer }: { taskId: string; offer: TaskOn
     // The task then says who is coming, to everybody.
     void queryClient.invalidateQueries({ queryKey, exact: true });
   });
-  return offer.choices.length > 0 && <NextStep {...action} />;
+  const instead = offer.late ? { id: "late", label: t("tasks.planLate"), onSelect: () => setIsLate(true) } : undefined;
+  return (
+    <>
+      {offer.choices.length > 0 && <NextStep {...action} instead={instead} />}
+      {isLate && <RunningLateDialog people={[userId]} onClose={() => setIsLate(false)} />}
+    </>
+  );
 }
 
 /** Whoever told the customer they are coming, while they are on the road. A page left open doesn't keep them there. */

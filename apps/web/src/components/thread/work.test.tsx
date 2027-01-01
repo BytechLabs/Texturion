@@ -17,7 +17,8 @@ import { useWork } from "./use-work";
 import { WorkBar } from "./work-bar";
 import { WorkPanel } from "./work-panel";
 
-const { apiFetch, openTask, undoableToast, answers } = vi.hoisted(() => ({
+const { apiFetch, openTask, undoableToast, answers, team } = vi.hoisted(() => ({
+  team: { names: new Map([["sam", "Sam"], ["me", "Dana"]]) },
   apiFetch: vi.fn(),
   undoableToast: vi.fn(),
   openTask: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSea
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/components/ui/optimistic-undo", () => ({ undoableToast }));
 vi.mock("@/components/tasks/use-task-drawer", () => ({ useTaskDrawer: () => ({ openTask }) }));
-vi.mock("@/components/inbox/member-avatar", () => ({ useMemberNames: () => new Map([["sam", "Sam"], ["me", "Dana"]]) }));
+vi.mock("@/components/inbox/member-avatar", () => ({ useMemberNames: () => team.names }));
 
 const HOUR = 3_600_000;
 /** Midday, so an hour either way is still today. */
@@ -132,6 +133,18 @@ it("says quietly what comes next when nothing is pressing, and opens on a press"
   expect(bar.getAllByRole("button")).toHaveLength(1);
   fireEvent.click(line);
   expect(onToggle).toHaveBeenCalledOnce();
+});
+
+it("doesn't tell somebody who works alone that each task is theirs", async () => {
+  const mine = [task({ assignee_ids: ["me"], assigned_user_id: "me" })];
+  const crew = await show({ tasks: mine });
+  await expect(crew.bar.findByText("You")).resolves.toBeInstanceOf(Element);
+  cleanup();
+  const everybody = team.names;
+  team.names = new Map([["me", "Dana"]]);
+  const { bar } = await show({ tasks: mine });
+  await expect(bar.findByRole("button", { name: "Swap the water heater. Open money, tasks and notes" })).resolves.toBeInstanceOf(Element);
+  team.names = everybody;
 });
 
 it("leads with a yes that has no day, and one button to book it", async () => {

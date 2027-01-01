@@ -93,9 +93,21 @@ struct TaskRowBadges: View {
                 .font(.golos(13))
                 .foregroundStyle(BrandColor.muted700)
         }
-        if task.confirmed_at != nil {
+    }
+}
+
+/// What is out of the ordinary about a visit: it comes after the due date, or the customer confirmed it.
+struct VisitSign: View {
+    let row: DatedTask
+    @Environment(\.appLocale) private var appLocale
+
+    var body: some View {
+        if let due = row.dueBeforeVisit {
+            Image(systemName: "exclamationmark.triangle")
+                .foregroundStyle(BrandColor.overdueAmber)
+                .accessibilityLabel(PlannerWarning(reason: "due", due: due).text(locale: appLocale) ?? "")
+        } else if row.task.confirmed_at != nil {
             Image(systemName: "calendar.badge.checkmark")
-                .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.olive)
                 .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.confirmed"))
         }

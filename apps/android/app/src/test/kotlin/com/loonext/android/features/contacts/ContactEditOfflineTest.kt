@@ -80,8 +80,11 @@ class ContactEditOfflineTest {
                         appScope = graph.appScope,
                         mutations = ContactMutations(graph.api, url),
                         companyId = "company",
-                        contact = Contact(id = "contact", phone_e164 = "+14165550100", created_at = "2026-11-18", updated_at = "2026-11-18"),
-                        fields = listOf(ContactFieldDef(key = "gate", label = "Gate code", kind = "text")),
+                        contact = Contact(id = "contact", phone_e164 = "+14165550100", created_at = "2026-11-18", updated_at = "2026-11-18", custom_fields = mapOf("dog" to "Rex")),
+                        fields = listOf(
+                            ContactFieldDef(key = "gate", label = "Gate code", kind = "text"),
+                            ContactFieldDef(key = "dog", label = "Dog", kind = "text"),
+                        ),
                         workspaceTags = emptyList(),
                         companyLocale = "en",
                         consent = null,
@@ -135,7 +138,8 @@ class ContactEditOfflineTest {
         gotThrough = true
         compose.onNodeWithText("Done").performClick()
         waitFor { !isOpen.value }
-        assertTrue(saved.last().contains("0110"))
+        // The other answer stays out of it, because a colleague may have changed it since.
+        assertEquals("""{"custom_fields":{"gate":"0110"}}""", saved.last())
     }
 
     @Test

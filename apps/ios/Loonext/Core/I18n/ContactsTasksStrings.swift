@@ -77,6 +77,16 @@ enum ContactsTasksStrings {
             "contactsTasks.planGiveTo": "Give to {name}",
             "contactsTasks.planWas": "Was {time}",
             "contactsTasks.planMoveNone": "Nothing left to move on this day.",
+            "contactsTasks.planLate": "Running late",
+            "contactsTasks.planLateBy": "How much later",
+            "contactsTasks.planLateMinutes": "{count} min",
+            "contactsTasks.planLateHour": "1 hour",
+            "contactsTasks.planLateHours": "{count} hours",
+            "contactsTasks.planLateNone": "No visits left to push back today.",
+            "contactsTasks.planLateSavedOne": "1 visit pushed back.",
+            "contactsTasks.planLateSavedMany": "{count} visits pushed back.",
+            "contactsTasks.planLateMove": "Push back visits",
+            "contactsTasks.planLateUntold": "{name} can’t be texted",
             "contactsTasks.planMoved": "Moved to {when}.",
             "contactsTasks.planGiven": "{name} has these visits now.",
             "contactsTasks.planFrom": "From",
@@ -86,6 +96,7 @@ enum ContactsTasksStrings {
             "contactsTasks.planRemoveLater": "Remove this and later visits",
             "contactsTasks.planRemoveAll": "Remove all {count} visits",
             "contactsTasks.planBooked": "Booked {who} for {when}.",
+            "contactsTasks.planBookedAlone": "Booked for {when}.",
             "contactsTasks.planBookedNobody": "Booked for {when}. Nobody is going yet.",
             "contactsTasks.askText": "Text {name} about it?",
             "contactsTasks.askTextMany": "Text {count} customers about it?",
@@ -129,6 +140,7 @@ enum ContactsTasksStrings {
             "contactsTasks.planWarnHours": "Outside working hours",
             "contactsTasks.planWarnTravel": "Needs {minutes} more min to drive there",
             "contactsTasks.planWarnWindow": "Outside the customer's hours",
+            "contactsTasks.planWarnDue": "After its due date, {day}",
             // ── Tasks ────────────────────────────────────────────────────────
             "contactsTasks.tasksTitle": "Tasks",
             "contactsTasks.searchTasks": "Search tasks",
@@ -176,6 +188,7 @@ enum ContactsTasksStrings {
             "contactsTasks.markDone": "Mark done",
             "contactsTasks.markNotDone": "Mark not done",
             "contactsTasks.dueWhen": "Due {when}",
+            "contactsTasks.dueOnly": "Due",
             "contactsTasks.today": "Today",
             "contactsTasks.tomorrow": "Tomorrow",
             "contactsTasks.bulkFailed": "That didn't go through. Nothing was changed.",
@@ -331,7 +344,6 @@ enum ContactsTasksStrings {
             // beside the same `columnDone`: one is a verb somebody presses,
             // the other is a status a task is in. They read alike in both
             // languages today and are still two different sentences.
-            "contactsTasks.working": "Working…",
             "contactsTasks.saveFailed": "Couldn't save. Check your connection.",
             "contactsTasks.optional": "Optional",
             "contactsTasks.labelField": "Label",
@@ -391,9 +403,6 @@ enum ContactsTasksStrings {
             // word, so it is never translated.
             "contactsTasks.optedOutByCarrier":
                 "Only they can opt back in, by texting START.",
-            "contactsTasks.optedOutByHand":
-                "Someone here recorded this, so you can undo it.",
-            "contactsTasks.markOptedInAgain": "Mark opted in again",
             "contactsTasks.optOut": "Opt out",
             "contactsTasks.optOutTitle": "Opt out this contact?",
             "contactsTasks.optOutBody":
@@ -613,14 +622,13 @@ enum ContactsTasksStrings {
 
             // Undoing a merge, and tags on a customer (#695)
             "contactsTasks.mergedUndone": "Merge undone.",
-            "contactsTasks.mergedFromLine": "Merged from {name} ({date})",
+            "contactsTasks.mergedFromLine": "Merged with {name}",
             "contactsTasks.unmergeAction": "Unmerge",
             "contactsTasks.unmergeTitle": "Unmerge {name}?",
             "contactsTasks.unmergeBody":
-                "{name} comes back as its own customer, with its own number. Their "
-                + "conversations stay under this contact, because there is no telling "
-                + "which conversation came from which record. If either number was opted "
-                + "out, it stays opted out.",
+                "{name} becomes a separate customer again, with their own number, "
+                + "conversations, calls and tasks. If either number was opted out, it "
+                + "stays opted out.",
             "contactsTasks.unmergeConfirm": "Unmerge",
             "contactsTasks.tagsHeading": "Tags",
             "contactsTasks.tagAdd": "Tag",
@@ -895,6 +903,16 @@ enum ContactsTasksStrings {
             "contactsTasks.planGiveTo": "Donner à {name}",
             "contactsTasks.planWas": "Avant : {time}",
             "contactsTasks.planMoveNone": "Il ne reste rien à déplacer ce jour-là.",
+            "contactsTasks.planLate": "Signaler un retard",
+            "contactsTasks.planLateBy": "Retard de",
+            "contactsTasks.planLateMinutes": "{count} min",
+            "contactsTasks.planLateHour": "1 heure",
+            "contactsTasks.planLateHours": "{count} heures",
+            "contactsTasks.planLateNone": "Aucune visite à repousser aujourd’hui.",
+            "contactsTasks.planLateSavedOne": "1 visite repoussée.",
+            "contactsTasks.planLateSavedMany": "{count} visites repoussées.",
+            "contactsTasks.planLateMove": "Repousser les visites",
+            "contactsTasks.planLateUntold": "{name} ne reçoit pas de textos",
             "contactsTasks.planMoved": "Déplacé : {when}",
             "contactsTasks.planGiven": "{name} a maintenant ces visites.",
             "contactsTasks.planFrom": "De",
@@ -904,6 +922,7 @@ enum ContactsTasksStrings {
             "contactsTasks.planRemoveLater": "Retirer celle-ci et les suivantes",
             "contactsTasks.planRemoveAll": "Retirer les {count} visites",
             "contactsTasks.planBooked": "Planifié pour {when} avec {who}.",
+            "contactsTasks.planBookedAlone": "Planifié pour {when}.",
             "contactsTasks.planBookedNobody": "Planifié pour {when}, sans personne pour le moment.",
             "contactsTasks.askText": "Aviser {name} par texto?",
             "contactsTasks.askTextMany": "Aviser {count} clients par texto?",
@@ -947,6 +966,7 @@ enum ContactsTasksStrings {
             "contactsTasks.planWarnHours": "Hors des heures de travail",
             "contactsTasks.planWarnTravel": "Il manque {minutes} min pour s'y rendre",
             "contactsTasks.planWarnWindow": "Hors des disponibilités du client",
+            "contactsTasks.planWarnDue": "Après l'échéance du {day}",
             // ── Tâches ───────────────────────────────────────────────────────
             "contactsTasks.tasksTitle": "Tâches",
             "contactsTasks.searchTasks": "Rechercher des tâches",
@@ -994,6 +1014,7 @@ enum ContactsTasksStrings {
             "contactsTasks.markDone": "Marquer comme terminée",
             "contactsTasks.markNotDone": "Marquer comme non terminée",
             "contactsTasks.dueWhen": "Échéance {when}",
+            "contactsTasks.dueOnly": "Échéance",
             "contactsTasks.today": "Aujourd'hui",
             "contactsTasks.tomorrow": "Demain",
             "contactsTasks.bulkFailed": "L'opération n'a pas abouti. Rien n'a été modifié.",
@@ -1144,7 +1165,6 @@ enum ContactsTasksStrings {
             "contactsTasks.adding": "Ajout…",
             "contactsTasks.add": "Ajouter",
             "contactsTasks.new": "Créer",
-            "contactsTasks.working": "Traitement…",
             "contactsTasks.saveFailed":
                 "Enregistrement impossible. Vérifiez votre connexion.",
             "contactsTasks.optional": "Facultatif",
@@ -1203,9 +1223,6 @@ enum ContactsTasksStrings {
             "contactsTasks.calling": "Appel…",
             "contactsTasks.optedOutByCarrier":
                 "Seule la personne peut se réabonner, en textant START.",
-            "contactsTasks.optedOutByHand":
-                "Quelqu'un d'ici l'a noté, donc vous pouvez l'annuler.",
-            "contactsTasks.markOptedInAgain": "Marquer comme réabonné",
             "contactsTasks.optOut": "Désabonner",
             "contactsTasks.optOutTitle": "Désabonner ce client ?",
             "contactsTasks.optOutBody":
@@ -1424,13 +1441,12 @@ enum ContactsTasksStrings {
 
             // Annuler une fusion, et les étiquettes d'un client (#695)
             "contactsTasks.mergedUndone": "Fusion annulée.",
-            "contactsTasks.mergedFromLine": "Fusionné depuis {name} ({date})",
+            "contactsTasks.mergedFromLine": "Fusionné avec {name}",
             "contactsTasks.unmergeAction": "Défusionner",
             "contactsTasks.unmergeTitle": "Défusionner {name} ?",
             "contactsTasks.unmergeBody":
-                "{name} redevient un client distinct, avec son propre numéro. Ses "
-                + "conversations restent sous cette fiche, car on ne peut pas savoir "
-                + "quel fil venait de quelle fiche. Si l'un des numéros était "
+                "{name} redevient un client distinct, avec son numéro, ses "
+                + "conversations, ses appels et ses tâches. Si l'un des numéros était "
                 + "désabonné, il le reste.",
             "contactsTasks.unmergeConfirm": "Défusionner",
             "contactsTasks.tagsHeading": "Étiquettes",

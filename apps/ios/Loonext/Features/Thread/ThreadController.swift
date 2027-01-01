@@ -813,6 +813,19 @@ final class ThreadController {
         event.payload[key]?.stringValue
     }
 
+    /// A burst of changes, to its status, tags or customer, is one reading of the conversation.
+    private func refreshDetailSoon() {
+        convRefreshTask?.cancel()
+        convRefreshTask = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if Task.isCancelled { return }
+            try? await self.refreshConversationDetail()
+            try? await self.refreshEvents()
+            try? await self.refreshPinned()
+            try? await self.refreshContact()
+        }
+    }
+
     func onRealtime(_ event: RealtimeEvent) {
         switch event.event {
         case "message.created":
@@ -855,18 +868,10 @@ final class ThreadController {
             }
 
         case "conversation.updated":
-            guard payloadString(event, "conversation_id") == conversationId else { return }
-            // 250ms debounce per SPEC §8 — status/assign/spam/tag/pin bursts
-            // collapse into one detail refetch.
-            convRefreshTask?.cancel()
-            convRefreshTask = Task {
-                try? await Task.sleep(for: .milliseconds(250))
-                if Task.isCancelled { return }
-                try? await self.refreshConversationDetail()
-                try? await self.refreshEvents()
-                try? await self.refreshPinned()
-                try? await self.refreshContact()
-            }
+            if payloadString(event, "conversation_id") == conversationId { refreshDetailSoon() }
+
+        case "contact.changed":
+            if event.changesContact(conversation?.contact_id) { refreshDetailSoon() }
 
         case "task.changed":
             let changed = payloadString(event, "conversation_id")
@@ -1715,14 +1720,15 @@ final class ThreadController {
     /// One contact field write for the sheet's auto-save (the G6 800ms clock
     /// lives in the field view). Refreshes the header/consent line on success;
     /// throws so the field shows its calm failure sentence.
-    func saveContactField(_ field: String, _ value: String?) async throws {
+    func saveContactField(_ field: String, _ value: String?, was: String? = nil) async throws {
         guard let contactId = conversation?.contact_id else { return }
         let previous = contact
         var saved = try await contacts.updateField(
             companyId: companyId,
             contactId: contactId,
             field: field,
-            value: value
+            value: value,
+            was: was
         )
         // #505: PATCH echoes the stored COLUMNS and nothing derived — the
         // relationship counts are computed only in the GET handler

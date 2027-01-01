@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +63,9 @@ import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.time.ZoneId
-import kotlinx.coroutines.launch
 
 /**
  * #287 — what this thread has been quoted, and the way to quote it.
@@ -160,7 +159,7 @@ fun threadQuotes(
 
     val rows = (state as? LoadState.Ready)?.value ?: emptyList()
 
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     var prices by remember { mutableStateOf(ONE_PRICE) }
@@ -207,13 +206,13 @@ fun threadQuotes(
     /** Both put a text in the thread, so both end the same way. */
     fun textCustomer(id: String, text: suspend () -> Unit) {
         sendingId = id
-        coroutines.launch {
+        saves.launch {
             try {
                 text()
                 haptics.confirm()
                 onSent()
             } catch (cause: Exception) {
-                onNotice(cause.userMessage(locale))
+                saves.say(cause.userMessage(locale), onNotice)
             } finally {
                 sendingId = null
                 refreshKey++
@@ -246,7 +245,7 @@ fun threadQuotes(
         val work = description.text.trim()
         val expiry = Quotes.defaultExpiry(now)
         busy = true
-        coroutines.launch {
+        saves.launch {
             try {
                 val saved = if (quoteId == null) {
                     repo.create(companyId, conversationId, cents, read.options, work, expiry, autoRemind, revising?.id)
@@ -257,7 +256,7 @@ fun threadQuotes(
                 refreshKey++
                 if (sendNow) send(saved.id)
             } catch (cause: Exception) {
-                onNotice(cause.userMessage(locale))
+                saves.say(cause.userMessage(locale), onNotice)
             } finally {
                 busy = false
             }
@@ -266,13 +265,13 @@ fun threadQuotes(
 
     /** Answers that need no question first. */
     fun answer(id: String, path: String, then: () -> Unit = {}) {
-        coroutines.launch {
+        saves.launch {
             try {
                 repo.decide(companyId, id, path)
                 haptics.confirm()
                 then()
             } catch (cause: Exception) {
-                onNotice(cause.userMessage(locale))
+                saves.say(cause.userMessage(locale), onNotice)
             } finally {
                 refreshKey++
             }
@@ -281,15 +280,15 @@ fun threadQuotes(
 
     /** Heard on the phone. The line then offers to book the work, so a slip is only undone. */
     fun saidYes(id: String) =
-        onUndoable(AppStrings.translate(locale, "quotes.markAccepted")) { answer(id, QuoteDecision.Undo.path) }
+        saves.sayUndoable(AppStrings.translate(locale, "quotes.markAccepted"), { answer(id, QuoteDecision.Undo.path) }, onUndoable)
 
     fun setReminders(id: String, on: Boolean) {
-        coroutines.launch {
+        saves.launch {
             try {
                 repo.setReminders(companyId, id, on)
-                if (!on) onUndoable(AppStrings.translate(locale, "quotes.remindersStopped")) { setReminders(id, on = true) }
+                if (!on) saves.sayUndoable(AppStrings.translate(locale, "quotes.remindersStopped"), { setReminders(id, on = true) }, onUndoable)
             } catch (cause: Exception) {
-                onNotice(cause.userMessage(locale))
+                saves.say(cause.userMessage(locale), onNotice)
             } finally {
                 refreshKey++
             }
@@ -300,14 +299,14 @@ fun threadQuotes(
     fun decide(then: () -> Unit, save: suspend () -> Unit) {
         deciding = true
         decisionError = null
-        coroutines.launch {
+        saves.launch {
             try {
                 save()
                 haptics.confirm()
                 then()
                 refreshKey++
             } catch (cause: Exception) {
-                decisionError = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { decisionError = it }
             } finally {
                 deciding = false
             }
@@ -416,14 +415,14 @@ fun threadQuotes(
                 onConfirm = {
                     busy = true
                     deleteError = null
-                    coroutines.launch {
+                    saves.launch {
                         try {
                             repo.deleteDraft(companyId, id)
                             if (editId == id) closeForm()
                             deleteId = null
                             refreshKey++
                         } catch (cause: Exception) {
-                            deleteError = cause.userMessage(locale)
+                            saves.say(cause.userMessage(locale)) { deleteError = it }
                         } finally {
                             busy = false
                         }

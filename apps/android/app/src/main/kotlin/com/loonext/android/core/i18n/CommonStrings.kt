@@ -177,7 +177,7 @@ object CommonStrings : AppStrings.Section {
         "contactsSync.textAction" to "Envoyer un texto avec Loonext",
 
         "telephony.placementUnreachable" to
-            "Impossible de joindre la ligne. Veuillez réessayer.",
+            "Impossible de joindre ce numéro. Veuillez réessayer.",
         "telephony.placementNoSession" to
             "Impossible de démarrer l'appel. Veuillez réessayer.",
         "telephony.temporarilyUnavailable" to

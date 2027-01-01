@@ -637,7 +637,7 @@ struct MessagingRepository: Sendable {
     ) async throws -> Page<ConversationListItem> {
         try await api.get(
             "/v1/conversations",
-            query: ["q": phoneE164, "limit": "25"],
+            query: ["q": phoneE164, "snoozed": "all", "limit": "25"],
             companyId: companyId
         )
     }

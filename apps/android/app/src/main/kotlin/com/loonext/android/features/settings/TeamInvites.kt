@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,10 +47,10 @@ import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ItemRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.shareText
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
-import kotlinx.coroutines.launch
 
 /** As long as the server lets a name be. */
 private const val INVITE_NAME_MAX = 80
@@ -106,7 +105,7 @@ private fun InviteSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     val clipLabel = t("settingsMore.inviteLinkClipLabel")
@@ -119,11 +118,11 @@ private fun InviteSheet(
     fun change(save: suspend () -> Unit) {
         busy = true
         error = null
-        coroutines.launch {
+        saves.launch {
             try {
                 save()
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 busy = false
             }
@@ -253,7 +252,7 @@ internal fun InviteForm(
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     val clipLabel = t("settingsMore.inviteLinkClipLabel")
@@ -284,7 +283,7 @@ internal fun InviteForm(
         if (isWhoMissing) return
         sending = true
         error = null
-        coroutines.launch {
+        saves.launch {
             try {
                 val invite = scope.repo.createInvite(
                     scope.companyId,
@@ -306,7 +305,7 @@ internal fun InviteForm(
                 }
                 onDone()
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 sending = false
             }

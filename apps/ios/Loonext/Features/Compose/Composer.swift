@@ -214,6 +214,8 @@ struct ThreadComposerView: View {
     let noteOnly: Bool
     /// #315: view-only — no text box and no note box, just the reason.
     var readOnly: Bool = false
+    /// False for somebody who works alone, so a note is for themselves.
+    var hasTeammates = true
     let banner: ComposerBanner?
     let contactName: String?
     let businessName: String?
@@ -603,7 +605,7 @@ struct ThreadComposerView: View {
 
     private var noteHeading: some View {
         HStack(spacing: 8) {
-            Text(t("thread.noteHeading"))
+            Text(t(hasTeammates ? "thread.noteHeading" : "thread.noteHeadingAlone"))
                 .font(.golos(13, weight: .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !textBlocked {
@@ -805,7 +807,7 @@ struct ThreadComposerView: View {
                         Button {
                             state.mode = .note
                         } label: {
-                            Label(t("thread.noteForTheCrew"), systemImage: "note.text")
+                            Label(t(hasTeammates ? "thread.noteForTheCrew" : "thread.noteToYourself"), systemImage: "note.text")
                         }
                         Button {
                             templatePickerOpen = true
@@ -826,7 +828,7 @@ struct ThreadComposerView: View {
                         Image(systemName: "plus")
                             .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                             .foregroundStyle(BrandColor.muted500)
-                            .frame(width: 44, height: 44)
+                            .iconRoom(44)
                     }
                     .accessibilityLabel(t("thread.addToMessage"))
 
@@ -855,7 +857,7 @@ struct ThreadComposerView: View {
                         Image(systemName: "paperclip")
                             .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                             .foregroundStyle(BrandColor.noteInk)
-                            .frame(width: 44, height: 44)
+                            .iconRoom(44)
                     }
                     .disabled(state.files.count >= maxNoteFiles)
                     .accessibilityLabel(t("thread.attachFilesToNote"))
@@ -896,7 +898,7 @@ struct ThreadComposerView: View {
                         Image(systemName: "clock")
                             .font(.scaled(IconSize.standard))
                             .foregroundStyle(BrandColor.muted500)
-                            .frame(width: 34, height: 34)
+                            .iconRoom(34)
                     }
                     .accessibilityLabel(t("thread.sendLater"))
                 }
@@ -911,7 +913,7 @@ struct ThreadComposerView: View {
                                 ? (isNote ? BrandColor.note : BrandColor.onLime)
                                 : BrandColor.muted500
                         )
-                        .frame(width: 34, height: 34)
+                        .iconRoom(34)
                         .background(
                             Circle().fill(
                                 canSend
@@ -968,7 +970,7 @@ struct ThreadComposerView: View {
         }
         // The paperclip's frame, so the two controls sit on one baseline
         // without a spacing decision being made by eye.
-        .frame(width: 36, height: 36)
+        .iconRoom(36)
         .contentShape(Circle())
         // `minimumDuration` is a ceiling nobody can reach, and that is the
         // whole trick. `onPressingChanged` reports false the moment the long

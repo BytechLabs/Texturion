@@ -31,7 +31,7 @@ if you want analytics. See [06](./06-env-reference.md) §E.
 
 ## 2. The hostname plan
 
-Loonext resolves three public hostnames. The two Worker origins are baked into
+Loonext resolves these public hostnames. The two Worker origins are baked into
 config and env, so decide them before setting secrets.
 
 | Hostname (PLACEHOLDER) | Serves | Cloudflare object | Feeds env |
@@ -40,6 +40,7 @@ config and env, so decide them before setting secrets.
 | `api.loonext.com` | The API + webhooks (`loonext-api` Worker) | Custom domain on `loonext-api` | `API_ORIGIN` (api secret), `NEXT_PUBLIC_API_URL` (web build) |
 | `loonext.com` (root) + `www.loonext.com` | Marketing site **only** (D27) | Custom domains on the same `loonext-web` Worker | — |
 | `blog.loonext.com` | The blog **only** (#130) — same `loonext-web` Worker, served at the host root | Custom domain on `loonext-web` | `NEXT_PUBLIC_BLOG_ORIGIN` (web build, optional) |
+| `try.loonext.com` | The sample business **only** (D340), same `loonext-web` Worker | Custom domain on `loonext-web` | `NEXT_PUBLIC_TRY_ORIGIN` (web build, optional) |
 | `status.loonext.com` | Hosted status page | CNAME to the status provider | — |
 
 > **D27 — marketing/app host split** (`docs/DECISIONS.md` D27): there is still
@@ -102,7 +103,10 @@ links, and the host split break.
    in the web build env and redeploy. The middleware then serves the blog at the
    subdomain root. No new Worker, no MDX pipeline: the existing typed blog routes
    render identically on the subdomain.
-6. For **`status.loonext.com`**, add a `CNAME` to whatever host your status provider
+6. For the **sample business** (D340), add `try.loonext.com` the same way, and then set
+   `NEXT_PUBLIC_TRY_ORIGIN=https://try.loonext.com` in the web build env. In this order,
+   because the homepage links to it as soon as the variable is set.
+7. For **`status.loonext.com`**, add a `CNAME` to whatever host your status provider
    gives you (this is external to the Workers).
 
 > **DNS records are created for you** when you attach a Worker custom domain — you

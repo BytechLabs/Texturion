@@ -876,6 +876,7 @@ export {
 } from "./appointment-reminders";
 export { trimTrailingCharacters } from "./trim-trailing-characters";
 export { firstOf, mendJson, parseWhole, wholeText } from "./whole-text";
+export { mergeText } from "./merge-text";
 export {
   SCHEDULED_BODY_MAX,
   SCHEDULED_HOLD_REASONS,
@@ -1324,6 +1325,7 @@ export {
   type QuickAddResult,
   type QuickAddUnderstood,
 } from "./quick-add";
+export { taskNameFromText, textSaysMore } from "./task-name";
 
 export {
   parseReferenceTokens,

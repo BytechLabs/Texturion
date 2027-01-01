@@ -30,6 +30,7 @@ import { MoveDayForm } from "./move-day-form";
 import { bookedMessage, changeFor, removalOf, usePlannerWeek, useSaveBookings, useSaveHours, useTimeOff, usualTimes, visitOf } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerPerson, PlannerWeek, TimeOff } from "./planner-data";
 import { DayList, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
+import { RunningLateDialog } from "./running-late-dialog";
 import { useZoneElsewhere } from "./task-clock";
 import { NO_CONVERSATION } from "./task-format";
 import { TimeOffForm } from "./time-off-form";
@@ -67,6 +68,7 @@ export function Planner() {
   const [form, setForm] = useState<BookingStart | null>(null);
   const [filling, setFilling] = useState(false);
   const [moving, setMoving] = useState<{ dates: string[]; people?: string[] } | null>(null);
+  const [late, setLate] = useState<string[] | null>(null);
   const [offFor, setOffFor] = useState<PlannerPerson | null>(null);
   const [hoursFor, setHoursFor] = useState<PlannerPerson | null>(null);
   const week = query.data;
@@ -146,6 +148,7 @@ export function Planner() {
     onBook: (assigneeIds: string[], day?: string) => setForm(day ? { assigneeIds, date: day } : { assigneeIds, from: date < today ? today : date }),
     onOpen: (booking: PlannerBooking) => (canBook ? setForm({ booking }) : openTask(booking.task_id)),
     onMoveDay: (dates: string[], people?: string[]) => setMoving({ dates, people }),
+    onLate: setLate,
     canSetOff,
     onTimeOff: setOffFor,
   };
@@ -163,8 +166,8 @@ export function Planner() {
       {!week && !query.isError && <ListSkeleton rows={6} />}
       {week && (
         <div data-planner className="space-y-4">
-          <ToBookLine week={week} canBook={canBook} onBookAll={() => setFilling(true)}
-            onPick={(task) => (canBook ? setForm({ taskId: task.id, from: date < today ? today : date }) : openTask(task.id))} />
+          {canBook && <ToBookLine week={week} onBookAll={() => setFilling(true)}
+            onPick={(task) => setForm({ taskId: task.id, from: date < today ? today : date })} />}
           <div className="hidden lg:block">
             <WeekGrid week={week} {...actions} onDropTask={dropTask} onMove={move} />
           </div>
@@ -188,6 +191,7 @@ export function Planner() {
           setMoving(null);
         }} />}
       </Dialog>
+      {late && <RunningLateDialog people={late} onClose={() => setLate(null)} />}
       <Dialog open={offFor !== null && week !== undefined} onOpenChange={(open) => { if (!open) setOffFor(null); }}>
         {offFor && week && <TimeOffForm week={week} people={week.people.filter(canSetOff)}
           startWith={offFor.id} saving={timeOff.saving}

@@ -43,8 +43,8 @@ function Page() {
   );
 }
 
-function open(answer: () => Promise<unknown>) {
-  task = { id: "t1", on_my_way: offer };
+function open(answer: () => Promise<unknown>, said = offer) {
+  task = { id: "t1", on_my_way: said };
   apiFetch.mockImplementation((path) => (path === "/v1/tasks/t1" ? Promise.resolve(task) : answer()));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Page /></QueryClientProvider>);
 }
@@ -117,4 +117,18 @@ it("says who is coming and about when, on the clock of the business", () => {
   // A quarter of an hour after they said they'd be there, nobody is on the road.
   const later = { ...clock, now: new Date("2027-01-05T17:06:00Z") };
   expect(render(<OnMyWayLine said={{ ...offer, choices: [], coming }} clock={later} />).container.textContent).toBe("");
+});
+
+it("opens the new times instead when they run late, and only for a visit of theirs", async () => {
+  open(() => Promise.resolve({ to: "2027-01-05", visits: [], save: [], remove: [], texts: [] }));
+  const button = await screen.findByRole("button", { name: "On my way" });
+  fireEvent.keyDown(button, { key: "Enter" });
+  await screen.findByRole("menuitem", { name: "20 min" });
+  expect(screen.queryByRole("menuitem", { name: "Running late" })).toBeNull();
+  cleanup();
+
+  open(() => Promise.resolve({ to: "2027-01-05", visits: [], save: [], remove: [], texts: [] }), { ...offer, late: true });
+  await say("Running late");
+  await expect(screen.findByRole("dialog", { name: "Running late" })).resolves.toBeInstanceOf(Element);
+  expect(sends()).toHaveLength(0);
 });

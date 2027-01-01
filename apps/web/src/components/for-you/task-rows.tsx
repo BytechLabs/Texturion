@@ -15,6 +15,7 @@ import type { Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useCompleteForYouTask } from "@/lib/api/for-you";
 import type { ForYouTask, ForYouTriageTask } from "@/lib/api/types";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 interface Timing {
@@ -68,6 +69,7 @@ export function MyTaskRow({ task }: { task: ForYouTask }) {
   const clock = useTaskClock();
   const { openTask } = useTaskDrawer();
   const complete = useCompleteForYouTask();
+  const canWrite = useCanWrite();
   const failed = (error: Error, fallback: string) =>
     toast.error(error instanceof ApiError ? error.message : fallback);
 
@@ -90,6 +92,7 @@ export function MyTaskRow({ task }: { task: ForYouTask }) {
     );
   };
 
+  if (!canWrite) return <OpenTaskRow task={task} />;
   return (
     <TickRow label={t("inbox.forYouCompleteTaskAria", { title: task.title })} busy={complete.isPending} onTick={onComplete}>
       <Row title={task.title} detail={taskDetail(task, clock, t)} onOpen={() => openTask(task.task_id)} className="pl-3" />
@@ -131,7 +134,7 @@ export function OtherTasksSection({ tasks, total }: { tasks: readonly ForYouTask
 }
 
 /** A task nobody has. There is no tick: the thing to do with it is give it to somebody. */
-function OpenTaskRow({ task }: { task: ForYouTriageTask }) {
+function OpenTaskRow({ task }: { task: ForYouTask | ForYouTriageTask }) {
   const t = useT();
   const clock = useTaskClock();
   const { openTask } = useTaskDrawer();

@@ -98,7 +98,8 @@ internal fun ContactPanelSheet(
     onDismiss: () -> Unit,
     /** #726: whether this member may add a lead source while picking one. */
     canAddLeadSource: Boolean = false,
-    /** With nothing open there is no line to press, and what is behind it is here. */
+    /** Opened by "Add a name", so the name is ready to type. */
+    namesFirst: Boolean = false,
 ) {
     val detail = controller.conversation ?: return
     val contact = controller.contact
@@ -145,12 +146,13 @@ internal fun ContactPanelSheet(
                                 maxLength = CONTACT_NAME_MAX,
                                 placeholder = t("thread.addName"),
                                 singleLine = true,
-                                save = { value -> controller.saveContactField("name", value) },
+                                save = { value, was -> controller.saveContactField("name", value, was) },
                                 saves = saves,
                                 quiet = true,
                                 textStyle = MaterialTheme.typography.titleMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 ),
+                                startsFocused = namesFirst,
                             )
                         },
                         meta = {
@@ -171,7 +173,7 @@ internal fun ContactPanelSheet(
                         maxLength = CONTACT_ADDRESS_MAX,
                         placeholder = t("thread.addAddress"),
                         singleLine = true,
-                        save = { value -> controller.saveContactField("address", value) },
+                        save = { value, was -> controller.saveContactField("address", value, was) },
                         saves = saves,
                         quiet = true,
                     )
@@ -183,7 +185,7 @@ internal fun ContactPanelSheet(
                         maxLength = CONTACT_NOTES_MAX,
                         placeholder = t("thread.notesPlaceholder"),
                         singleLine = false,
-                        save = { value -> controller.saveContactField("notes", value) },
+                        save = { value, was -> controller.saveContactField("notes", value, was) },
                         saves = saves,
                         quiet = true,
                     )

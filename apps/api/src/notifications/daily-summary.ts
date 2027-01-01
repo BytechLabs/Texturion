@@ -93,7 +93,8 @@ interface TaskDates {
 /**
  * #689 D: how many of this member's open tasks are overdue, due or scheduled by
  * the end of THEIR day. `my_tasks` is every open task assigned to them, dated or
- * not, so its total is not "due"; an undated to-do is not due today.
+ * not, so its total is not "due"; an undated to-do is not due today, and neither
+ * is one that was due earlier and is booked for a later day (D327: not overdue).
  */
 export function tasksNeedingToday(
   rows: TaskDates[],
@@ -102,15 +103,10 @@ export function tasksNeedingToday(
 ): number {
   let count = 0;
   for (const row of rows) {
-    if (row.overdue === true || (row.due_on && row.due_on <= today)) {
-      count += 1;
-      continue;
-    }
-    const isByToday = [row.due_at, row.scheduled_at].some((at) => {
-      const local = at ? localClock(timezone, new Date(at)) : null;
-      return local !== null && local.date <= today;
-    });
-    if (isByToday) count += 1;
+    const [dueDay, visitDay] = [row.due_at, row.scheduled_at].map((at) =>
+      at ? localClock(timezone, new Date(at))?.date : undefined);
+    const isDueToday = row.due_on === today || dueDay === today;
+    if (row.overdue === true || isDueToday || (visitDay && visitDay <= today)) count += 1;
   }
   return count;
 }

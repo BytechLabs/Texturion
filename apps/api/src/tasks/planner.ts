@@ -1,4 +1,4 @@
-import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClockInZone } from "@loonext/shared";
+import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClockInZone, WORK_UNDER_WAY_MINUTES } from "@loonext/shared";
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { assignedPlan, dispatchConflicts } from "./dispatch";
@@ -84,8 +84,14 @@ export interface PlannerWeek {
     customer_text: { customer: string | null; on: boolean; from: string; next: string | null } | null;
   }[];
   bookings: PlannerBooking[];
+  /** Whoever has a visit today they can still be late for. */
+  can_run_late: string[];
   more_tasks: boolean;
 }
+
+/** Work that has gone on for a while is under way. Before that, nobody may have got there yet. */
+export const canBeLateFor = (visit: { starts_at: string }, now: number) =>
+  now - ms(visit.starts_at) < WORK_UNDER_WAY_MINUTES * MINUTE;
 
 export type BookingToSave = Omit<PlannerBooking, "id" | "warning"> & { id?: string };
 
@@ -237,6 +243,9 @@ function hasWorkLeft(plan: StoredPlan, day: DispatchDay, now: number): boolean {
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const warned = warnings(assignedPlan(plan), now);
   const today = wallClock(now, plan.timezone).date;
+  const done = new Set(plan.tasks.flatMap((task) => (task.done ? [task.id] : [])));
+  const late = plan.blocks.flatMap((block) => block.assignee_id && !done.has(block.task_id) && canBeLateFor(block, now)
+    && wallClock(ms(block.starts_at), plan.timezone).date === today ? [block.assignee_id] : []);
   return {
     today,
     opens_on: plan.days.find((day) => day.date >= today && hasWorkLeft(plan, day, now))?.date ?? today,
@@ -276,6 +285,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
     bookings: plan.blocks.map((block) => ({
       ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,
     })),
+    can_run_late: [...new Set(late)],
     more_tasks: plan.queue_truncated,
   };
 }

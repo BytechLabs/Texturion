@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,10 +26,10 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -65,7 +64,7 @@ fun ClosedDatesCard(
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val canEdit = SettingsRoleGate.canEditWorkspace(scope.role)
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
     var saving by remember { mutableStateOf(false) }
@@ -83,7 +82,7 @@ fun ClosedDatesCard(
     fun commit(next: List<HoursException>, message: String, onSaved: () -> Unit = {}) {
         error = null
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 val body = buildJsonObject {
                     put(
@@ -108,7 +107,7 @@ fun ClosedDatesCard(
             } catch (cause: CancellationException) {
                 throw cause
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }

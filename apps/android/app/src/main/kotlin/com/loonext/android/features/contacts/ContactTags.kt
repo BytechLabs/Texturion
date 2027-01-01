@@ -28,15 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ContactTag
 import com.loonext.android.core.model.MergedFrom
 import com.loonext.android.core.model.Tag
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
-import com.loonext.android.ui.common.spokenAs
-import com.loonext.android.ui.common.timedText
 
 /** The tags a customer carries, in the Edit form: the same list the conversations use. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -107,14 +104,13 @@ internal fun ContactTagsField(
 }
 
 /**
- * #695 - "Merged from Jane Smith (Nov 2)", and the way back.
+ * #695 - "Merged with Jane Smith", and the way back.
  *
  * Shown on the SURVIVING contact for the most recent record folded into it.
  * Unmerge is gated like merge (`settings.manage`): the line is information for
  * everybody, the action only for those who could have done the merge.
  *
- * The confirmation says what does NOT come back (the threads stay put, an
- * opt-out stays) before the button does anything.
+ * The confirmation says that an opt-out stays before the button does anything.
  */
 @Composable
 fun MergedFromRow(
@@ -123,23 +119,19 @@ fun MergedFromRow(
     onUnmerge: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val locale = LocalAppLocale.current
     val haptics = rememberHaptics()
     var confirming by remember(mergedFrom.id) { mutableStateOf(false) }
     val name = describeContact(mergedFrom.name, mergedFrom.phone_e164)
-    val line = timedText(locale) { time ->
-        t("contactsTasks.mergedFromLine", "name" to name, "date" to time(mergedFrom.merged_at))
-    }
 
     Row(
         modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            line.visible,
+            t("contactsTasks.mergedFromLine", "name" to name),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).spokenAs(line),
+            modifier = Modifier.weight(1f),
         )
         if (canUnmerge) {
             SecondaryButton(onClick = { confirming = true }, compact = true) {

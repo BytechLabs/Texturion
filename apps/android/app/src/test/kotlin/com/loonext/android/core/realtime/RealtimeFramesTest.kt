@@ -5,11 +5,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import okhttp3.Request
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +43,24 @@ class RealtimeFramesTest {
         }
 
         fun deliver(frame: String) = listener.onMessage(socket, frame)
+    }
+
+    @Test
+    fun `a change is about one customer, or about several at once`() {
+        fun changed(payload: String) = RealtimeEvent("contact.changed", Json.parseToJsonElement(payload).jsonObject)
+        assertTrue(changed("""{"contact_id":"k1"}""").changesContact("k1"))
+        assertFalse(changed("""{"contact_id":"k1"}""").changesContact("k2"))
+        assertTrue(changed("""{"contact_id":null}""").changesContact("k2"))
+        assertFalse(changed("""{"contact_id":null}""").changesContact(null))
+        assertFalse(RealtimeEvent("task.changed", Json.parseToJsonElement("{}").jsonObject).changesContact("k1"))
+    }
+
+    @Test
+    fun `a read is only for its own person`() {
+        fun event(name: String) = RealtimeEvent(name, Json.parseToJsonElement("""{"user_id":"u1"}""").jsonObject)
+        assertTrue(event("read.conversation").isReadBy("u1"))
+        assertFalse(event("read.conversation").isReadBy("u2"))
+        assertFalse(event("task.changed").isReadBy("u1"))
     }
 
     private val presence = "realtime:company:c1:number:n1:presence"

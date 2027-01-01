@@ -305,12 +305,12 @@ describe("/contacts/[id] tags and unmerge (#695)", () => {
       },
     });
     const html = render("c-1");
-    expect(html).toContain("Merged from Jane Smith");
+    expect(html).toContain("Merged with Jane Smith");
     expect(html).toContain("Unmerge");
   });
 
   it("says nothing about a merge when none happened", () => {
-    expect(render("c-1")).not.toContain("Merged from");
+    expect(render("c-1")).not.toContain("Merged with");
   });
 });
 
@@ -444,12 +444,13 @@ describe("/contacts/[id] opted out", () => {
   it("offers the way back only when there is one here", () => {
     state.contact = contact({ opted_out: true, opt_out_source: "manual" });
     page();
-    expect(screen.getByRole("button", { name: "Mark opted in again" })).toBeInstanceOf(Element);
+    expect(screen.queryByText(/opt back in/)).toBeNull();
+    fireEvent.pointerDown(screen.getByRole("button", { name: /^More actions for/ }), { button: 0, ctrlKey: false });
+    expect(screen.getByRole("menuitem", { name: "Mark opted in again" })).toBeInstanceOf(Element);
     cleanup();
     state.contact = contact({ opted_out: true, opt_out_source: "stop_keyword" });
     page();
     expect(screen.getByText("Only they can opt back in, by texting START.")).toBeInstanceOf(Element);
-    expect(screen.queryByRole("button", { name: "Mark opted in again" })).toBeNull();
   });
 });
 

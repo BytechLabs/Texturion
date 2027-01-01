@@ -541,7 +541,8 @@ final class CallsLogicTests: XCTestCase {
                     hasVoicemail: false,
                     canDelete: canDelete,
                     canMakeTask: call.outcome == "answered" && call.conversation_id != nil,
-                    canOpenDetails: true
+                    canOpenDetails: true,
+                    canWrite: true
                 )
             ).visibleIds
         }
@@ -550,12 +551,12 @@ final class CallsLogicTests: XCTestCase {
             conversationId: "conv-1", contactId: "con-1"
         )
         XCTAssertEqual(
-            ["call-back", "text", "contact", "task", "details", "delete-call"],
+            ["call-back", "text", "contact", "task", "details", "block", "delete-call"],
             ids(linked, canDelete: true)
         )
         // An unsaved number offers Add contact in place of Contact; a miss has no task.
         XCTAssertEqual(
-            ["call-back", "text", "add-contact", "details"],
+            ["call-back", "text", "add-contact", "details", "block"],
             ids(call(outcome: "missed", callerE164: "+14155550101"))
         )
         // No number and no thread: Details is all that is left.

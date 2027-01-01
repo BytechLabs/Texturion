@@ -16,6 +16,8 @@ const { rows, useSavedViewCounts } = vi.hoisted(() => ({
   >(() => ({ data: undefined })),
 }));
 
+const roster = vi.hoisted(() => ({ hasTeammates: true }));
+vi.mock("@/lib/api/team", () => ({ useHasTeammates: () => roster.hasTeammates }));
 vi.mock("@/lib/api/saved-views", () => ({
   useSavedViews: () => ({
     data: { data: rows.current, defaults: { conversations: null, tasks: null } },
@@ -83,6 +85,18 @@ describe(ListShownPicker, () => {
     );
     fireEvent.click(checkbox);
     expect(checkbox.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("has nobody to share with for somebody who works alone", async () => {
+    roster.hasTeammates = false;
+    try {
+      open();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Save these filters" }));
+      await screen.findByRole("dialog");
+      expect(screen.queryByRole("checkbox")).toBeNull();
+    } finally {
+      roster.hasTeammates = true;
+    }
   });
 
   it("SV-2: filters that are already a view are not saved twice", () => {

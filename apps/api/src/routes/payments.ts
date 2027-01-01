@@ -194,6 +194,7 @@ function canStill(action: string, row: PaymentRequestRow): boolean {
 function accountJson(
   row: ConnectAccountRow | null,
   scope: "operator" | "sender",
+  isOwner: boolean,
 ): Record<string, unknown> {
   const readiness = readinessOf(row);
   const copy = payoutReadinessCopy(readiness);
@@ -224,10 +225,13 @@ function accountJson(
     // better than to draw.
     return { ...shared, action: null, action_key: null };
   }
+  // Setting it up is the owner's alone, so nobody else is offered the button for it.
+  const isSetUp = readiness !== "not_connected" && readiness !== "onboarding_incomplete";
+  const offersAction = isSetUp || isOwner;
   return {
     ...shared,
-    action: copy.action,
-    action_key: keys.actionKey,
+    action: offersAction ? copy.action : null,
+    action_key: offersAction ? keys.actionKey : null,
     country: row?.country ?? null,
     payouts_enabled: row?.payouts_enabled ?? false,
     details_submitted: row?.details_submitted ?? false,
@@ -275,7 +279,7 @@ paymentAccountRoutes.get(
         void reportHandledFailure(env, "stripe-connect-refresh", error, { ids: { companyId } });
       }
     }
-    return c.json(accountJson(row, scopeFor(c.get("role"))));
+    return c.json(accountJson(row, scopeFor(c.get("role")), roleHasCapability(c.get("role"), "workspace.own")));
   },
 );
 
@@ -346,7 +350,7 @@ paymentAccountRoutes.post(
       stale: returnUrl(env, app, "/settings/payments?stripe=refresh"),
     });
     // Always the operator width: this route is owner-only.
-    return c.json({ url, account: accountJson(row, "operator") });
+    return c.json({ url, account: accountJson(row, "operator", true) });
   },
 );
 
