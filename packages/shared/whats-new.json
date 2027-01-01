@@ -805,6 +805,10 @@
   ],
   "quietReleases": [
     {
+      "date": "2027-01-01",
+      "reason": "A new public home page and a fix for For you; nothing new to do in the app."
+    },
+    {
       "date": "2026-11-21",
       "reason": "The only feature is a marketing page about booked-job text reminders; nothing in the app changed."
     }
