@@ -40,9 +40,10 @@ const CLIENT_FLAGS: FlagKey[] = ["kill:realtime"];
  * nothing in it says a rollout is under way.
  *
  * Knowing the switch opens nothing. `rollout:lou` is checked again by the
- * route that answers, which is the only place that can refuse.
+ * route that answers, which is the only place that can refuse, and
+ * `rollout:lou-acts` by every route that presses.
  */
-const CLIENT_ROLLOUTS: FlagKey[] = ["rollout:lou"];
+const CLIENT_ROLLOUTS: FlagKey[] = ["rollout:lou", "rollout:lou-acts"];
 
 /**
  * Evaluate the client-visible flags for one workspace.

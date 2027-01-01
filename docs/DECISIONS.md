@@ -12541,3 +12541,38 @@ PostHog read a few views in the database as `posthog_reader` (D146, D147). That 
 the database takes connections from PostHog's computers. The server now sends the numbers itself,
 once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
 only, with no id, name or number. The login and its views are gone.
+
+## D323 - Lou's page on the website is a chat, and what Lou proposes waits for a press
+
+Where Lou is switched on (`rollout:lou`), Lou's page is a chat and its settings are one press
+away. Where it isn't, the page is the settings, as before. Where Lou may act
+(`rollout:lou-acts`), the first screen says so: one suggestion asks for a change, and the box
+reads "Ask, or say what to change".
+
+- **Each piece of an answer is drawn as whose words it is**: Lou's, a record's or ours. A list
+  in an answer is plain lines, since none can be pressed.
+- **What Lou proposes is one card under its answer, in steps.** A step is what one press
+  covers, with its buttons right under it. The button says what the press does: "Confirm 3
+  changes", "Send a text".
+- **Changes that stay inside the crew go with one press**, and a tick box leaves one out.
+  Anything else is pressed alone: a text, and any change that can end in a text to a customer
+  or in money. Of several such in a row, only the first that waits has buttons. The others
+  show all they would change and get theirs in turn.
+- **A record is named with which one it is beside the name** while its change waits: a task's
+  number, a person's role, a conversation's line and day. No address of a record reaches this
+  page, so a row is never a link.
+- **What several records would get alike is said once**, with each record as a row under it.
+  Words that would be sent are shown whole, as a quotation, with who wrote them.
+- **What a change can end in is said once for the changes it is true of**, where their
+  buttons are. "Can't be undone" stands beside a Confirm that Undo will not cover.
+- **One filled button on the page**: the first step that waits in the newest answer that has
+  something to decide.
+- **After a press each proposal is one line**: a tick, a cross with "Dismissed", an arrow with
+  "Undone". A change that went through has no word beside a task's name, where "done" would
+  read as the task being finished.
+- **What was refused, was not tried, or nobody can tell about stays open** with its sentence
+  first. "We can't tell" says to check before asking again.
+- **Undo stands away from where Confirm stood** and takes no press for a moment after a press
+  ended. It puts back the last change first.
+- **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
+- **The phones get the same chat next.** Lou stays off for everybody until then.

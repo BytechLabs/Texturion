@@ -233,8 +233,8 @@
   },
   "reaches": {
     "visit_time": [
-      "A customer who was told a time can be texted that it moved or was cancelled, and the reminders before the visit follow the new time.",
-      "Un client à qui une heure a été annoncée peut recevoir un texto disant qu'elle a changé ou qu'elle est annulée, et les rappels avant la visite suivent la nouvelle heure."
+      "If the customer was told a time, a text about the change waits until somebody sends it.",
+      "Si une heure a été annoncée au client, un texto sur le changement attend que quelqu'un l'envoie."
     ],
     "rating_ask": [
       "The customer can be asked by text how the work went.",
