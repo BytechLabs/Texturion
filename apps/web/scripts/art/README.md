@@ -89,7 +89,7 @@ timestamp keeps the output reproducible.
 export SOURCE_DATE_EPOCH=1798379023
 python -m fontTools.varLib.instancer scripts/fonts-src/marketing/HankenGrotesk-Variable.ttf wght=580 --output "$ART_OUT/Share.ttf"
 python -m fontTools.subset "$ART_OUT/Share.ttf" --unicodes='U+0020-007E,U+00A0-017F,U+2000-206F,U+20AC' --output-file="$ART_OUT/HankenGrotesk-share.ttf"
-cmp "$ART_OUT/HankenGrotesk-share.ttf" scripts/fonts-src/marketing/HankenGrotesk-share.ttf
+cmp "$ART_OUT/HankenGrotesk-share.ttf" scripts/fonts-src/marketing/HankenGrotesk-share.ttf.bin
 ```
 
 ### Shipping a change

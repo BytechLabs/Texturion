@@ -1,20 +1,18 @@
 import { formatMoney, PLAN_PRICE_CENTS, PLAN_SEATS } from "@loonext/shared";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { fill, homeCopy } from "@/i18n/marketing/home";
 
+import background from "../../../scripts/art-src/line-share.jpg.bin";
+import font from "../../../scripts/fonts-src/marketing/HankenGrotesk-share.ttf.bin";
+
 export const shareSize = { width: 1200, height: 630 };
 
-// File-convention cards are rendered once at build time. Unlike the page,
-// they have no visitor country, so always identify the currency (#328).
-export async function homeShareImage(locale: MarketingLocale) {
-  const [background, font] = await Promise.all([
-    readFile(join(process.cwd(), "scripts/art-src/line-share.jpg"), "base64"),
-    readFile(join(process.cwd(), "scripts/fonts-src/marketing/HankenGrotesk-share.ttf")),
-  ]);
+// The Worker draws this card when it is asked for, so what it draws with is
+// imported: there is no disk to read (see no-runtime-fs.test.ts). A card has no
+// visitor country, so always identify the currency (#328).
+export function homeShareImage(locale: MarketingLocale) {
   const copy = homeCopy(locale);
   const amount = formatMoney(PLAN_PRICE_CENTS.usd.starter, "usd", "cad", locale);
   const monthly = fill(copy.monthly, { seats: String(PLAN_SEATS.starter) });
@@ -63,6 +61,6 @@ export async function homeShareImage(locale: MarketingLocale) {
         style={{ fontSize: 30, maxWidth: 742, letterSpacing: "-0.028em" }}
       >{`${copy.from} ${amount}${monthly}`}</div>
     </div>,
-    { ...shareSize, fonts: [{ name: "Hanken", data: font, style: "normal" }] },
+    { ...shareSize, fonts: [{ name: "Hanken", data: Buffer.from(font, "base64"), style: "normal" }] },
   );
 }

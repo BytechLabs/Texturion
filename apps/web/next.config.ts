@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import createMDX from "@next/mdx";
@@ -103,7 +104,14 @@ const nextConfig: NextConfig = {
    * extension and not this one.
    */
   webpack(config) {
-    config.module.rules.push({ test: /\.md$/, type: "asset/source" });
+    config.module.rules.push(
+      { test: /\.md$/, type: "asset/source" },
+      {
+        test: /\.bin$/,
+        loader: fileURLToPath(new URL("loaders/base64-source-loader.mjs", import.meta.url)),
+        type: "javascript/auto",
+      },
+    );
     return config;
   },
   /*
@@ -122,6 +130,8 @@ const nextConfig: NextConfig = {
     } : {}),
     rules: {
       "*.md": { loaders: ["./loaders/markdown-source-loader.mjs"], as: "*.js" },
+      // Pictures and fonts a share card is drawn with.
+      "*.bin": { loaders: ["./loaders/base64-source-loader.mjs"], as: "*.js" },
     },
   },
   // Keep the Next.js badge out of product captures from the local demo.

@@ -237,6 +237,7 @@
       // Next.js loads these by default export, and tools load their configs the same way.
       "files": [
         "apps/web/src/app/**/{page,layout,template,loading,error,global-error,not-found,global-not-found,default,opengraph-image,twitter-image,icon,apple-icon,sitemap,robots,manifest}.{ts,tsx}",
+        "apps/web/loaders/base64-source-loader.mjs",
         "apps/web/loaders/markdown-source-loader.mjs",
         "**/*.config.{ts,mts,js,mjs,cjs}",
         "**/eslint.config.mjs",
