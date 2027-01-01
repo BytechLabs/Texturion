@@ -12665,8 +12665,9 @@ reads "Ask, or say what to change".
 - **What several records would get alike is said once**, with each record as a row under it.
   Words that would be sent are shown whole, as a quotation, with who wrote them.
 - **What a change can end in is said once for the changes it is true of**, where their
-  buttons are, reminders that go by themselves included. "Can't be undone" stands beside a
-  Confirm that Undo will not cover.
+  buttons are, reminders that go by themselves included. "Lou can't undo this" stands beside a
+  Confirm that Undo will not cover. It doesn't say that nobody can: the app takes a task back
+  out of the Trash.
 - **One filled button on the page**: the first step that waits in the newest answer that has
   something to decide.
 - **After a press each proposal is one line**: a tick, a cross with "Dismissed", an arrow with

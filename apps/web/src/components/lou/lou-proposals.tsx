@@ -161,7 +161,7 @@ function saysOf(card: LouCard, decision: LouDecision, isUndoAbout: boolean): Mes
   if (!ended.folds) return (decision.ended === "refused" && decision.code !== null ? REFUSALS[decision.code] : undefined) ?? ended.says;
   // Only a change inside the crew is ever put back, so only one of those says when it is not.
   const stays = decision.ended === "done" && isUndoAbout && !decision.undo && card.press === "crew_change";
-  return stays ? "shell.louDoneForGood" : ended.state;
+  return stays ? "shell.louNoUndo" : ended.state;
 }
 
 interface Listing {
@@ -496,7 +496,7 @@ function Step({
               <Button variant="ghost" disabled={isBusy} onClick={() => void run(actions.dismiss(turn.id, ids(open)))}>
                 {t("shell.louDismiss")}
               </Button>
-              {isForGood && <span className="text-[13px] text-app-muted">{t("shell.louDoneForGood")}</span>}
+              {isForGood && <span className="text-[13px] text-app-muted">{t("shell.louNoUndo")}</span>}
             </>
           )}
           {isBusy && <Loader2 role="status" aria-label={t("shell.louPressing")} className="ml-1 size-4 animate-spin text-app-muted" />}

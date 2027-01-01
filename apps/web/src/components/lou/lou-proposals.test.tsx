@@ -319,13 +319,13 @@ describe("Confirm", () => {
     await shown(answered([waits(1, "Fix the valve"), waits(2, "Paint the fence"), moved(4, "Check the heater")]));
     routes[`proposals/${id(4)}/press`] = { outcome: "done", code: null, undo: false };
     // Before the press, its step says that Undo will not cover it.
-    screen.getByText(t("shell.louDoneForGood"));
+    screen.getByText(t("shell.louNoUndo"));
     press(t("shell.louConfirm"));
     await screen.findByRole("img", { name: t("shell.louDone") });
     expect(sent()).toEqual([[`proposals/${id(4)}/press`, undefined]]);
     // What it can still end in stays said: a text may be waiting for somebody to send it.
     expect(row("Check the heater").textContent).toBe(`Check the heaterDue Fri, Jan 8${REACH}`);
-    expect(screen.queryByText(t("shell.louDoneForGood"))).toBeNull();
+    expect(screen.queryByText(t("shell.louNoUndo"))).toBeNull();
     expect(screen.queryByRole("button", { name: /^Undo/u })).toBeNull();
     // The two that stay inside the crew still wait, together.
     screen.getByRole("button", { name: confirmSeveral(2) });
@@ -566,7 +566,21 @@ describe("Dismiss and Undo", () => {
     expect(screen.getAllByText("Change a task")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Change a task" })).toBeNull();
     expect(screen.getAllByRole("button", { name: t("shell.louConfirm") })).toHaveLength(1);
-    expect(screen.getAllByText(t("shell.louDoneForGood"))).toHaveLength(1);
+    expect(screen.getAllByText(t("shell.louNoUndo"))).toHaveLength(1);
+  });
+
+  it("says of a task going to the Trash that Lou cannot undo it, and not that nobody can", async () => {
+    // The app itself takes a task back out of the Trash. Only Lou has no way back for it.
+    await shown(answered([waits(1, "Fix the valve", "careful", { title: "Move a task to the Trash", lines: [] })]));
+    screen.getByText("Move a task to the Trash");
+    expect(screen.getAllByText("Lou can’t undo this")).toHaveLength(1);
+    expect(screen.queryByText(/can.t be undone/iu)).toBeNull();
+    expect(t("shell.louNoUndo")).toBe("Lou can’t undo this");
+    routes[`proposals/${id(1)}/press`] = { outcome: "done", code: null, undo: false };
+    press(t("shell.louConfirm"));
+    await screen.findByRole("img", { name: t("shell.louDone") });
+    expect(screen.queryByRole("button", { name: /^Undo/u })).toBeNull();
+    expect(screen.queryByText(/can.t be undone/iu)).toBeNull();
   });
 
   it("gives buttons only to the first of several changes that are each pressed alone, and to the next when that one is decided", async () => {
@@ -574,7 +588,7 @@ describe("Dismiss and Undo", () => {
     // One Confirm in view, with what it can end in and that Undo will not cover it.
     expect(screen.getAllByRole("button", { name: t("shell.louConfirm") })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: t("shell.louDismiss") })).toHaveLength(1);
-    expect(screen.getAllByText(t("shell.louDoneForGood"))).toHaveLength(1);
+    expect(screen.getAllByText(t("shell.louNoUndo"))).toHaveLength(1);
     within(row("Check the heater")).getByText(REACH);
     // The ones behind it say all they would change, the day before it too, so none reads as already moved.
     expect(row("Flush the tank").textContent).toBe(`Flush the tank #2DueFri, Jan 8${t("shell.louWas")} Wed, Jan 6`);
@@ -595,7 +609,7 @@ describe("Dismiss and Undo", () => {
     expect(screen.getAllByText(REACH)).toHaveLength(1);
 
     expect(screen.getAllByRole("button", { name: t("shell.louConfirm") })).toHaveLength(1);
-    expect(screen.getAllByText(t("shell.louDoneForGood"))).toHaveLength(1);
+    expect(screen.getAllByText(t("shell.louNoUndo"))).toHaveLength(1);
     // Once nothing of them waits, it stays said under the last that went through.
     routes[`proposals/${id(3)}/dismiss`] = { outcome: "dismissed", dismissed: true };
     press(t("shell.louDismiss"));
@@ -637,15 +651,15 @@ describe("Dismiss and Undo", () => {
       waiting: [],
     };
     press(confirmSeveral(2));
-    await screen.findByText(t("shell.louDoneForGood"));
-    expect(row("Paint the fence").textContent).toBe(`Paint the fence${t("shell.louDoneForGood")}`);
+    await screen.findByText(t("shell.louNoUndo"));
+    expect(row("Paint the fence").textContent).toBe(`Paint the fence${t("shell.louNoUndo")}`);
     expect(row("Fix the valve").textContent).toBe(`Fix the valve`);
     // The button says how many it puts back.
     routes[`proposals/${id(1)}/undo`] = { outcome: "undone", code: null };
     undo(t("shell.louUndoChange"));
     await screen.findByText(t("shell.louUndone"));
     expect(sent().slice(1)).toEqual([[`proposals/${id(1)}/undo`, undefined]]);
-    screen.getByText(t("shell.louDoneForGood"));
+    screen.getByText(t("shell.louNoUndo"));
     expect(screen.queryByRole("button", { name: /^Undo/u })).toBeNull();
   });
 
@@ -654,7 +668,7 @@ describe("Dismiss and Undo", () => {
     routes[`sets/${SET}/press`] = { outcome: "done", results: [1, 2].map((n) => ({ id: id(n), outcome: "done", code: null, undo: true })), waiting: [] };
     press(confirmSeveral(2));
     await waitFor(() => expect(screen.getAllByRole("img", { name: t("shell.louDone") })).toHaveLength(2));
-    expect(screen.queryByText(t("shell.louDoneForGood"))).toBeNull();
+    expect(screen.queryByText(t("shell.louNoUndo"))).toBeNull();
   });
 
   it("dismisses everything of a step that still waits, each by its own id, and folds it to one line", async () => {
@@ -706,7 +720,7 @@ describe("Dismiss and Undo", () => {
     await waitFor(() => expect(page.said).toHaveBeenCalledWith(t("shell.louUndoChanged")));
     expect(sent().slice(1)).toEqual([[`proposals/${id(4)}/undo`, undefined], [`proposals/${id(2)}/undo`, undefined]]);
     // The one that changed since has no way back any more and says so. The first still has.
-    expect(row("Paint the fence").textContent).toBe(`Paint the fence${t("shell.louDoneForGood")}`);
+    expect(row("Paint the fence").textContent).toBe(`Paint the fence${t("shell.louNoUndo")}`);
     expect(row("Fix the valve").textContent).toBe(`Fix the valve`);
     expect(screen.getAllByRole("button", { name: t("shell.louUndoChange") })).toHaveLength(1);
   });
