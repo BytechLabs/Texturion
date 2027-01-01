@@ -620,7 +620,7 @@
     "api_lou_asking_holds": [{"args":[["p_id","uuid",false],["p_taken","numeric",false],["p_day","date",false],["p_held","numeric",false]],"set":false,"saves":true,"returns":"void","table":null}],
     "api_lou_dismiss": [{"args":[["p_id","uuid",false],["p_company_id","uuid",false],["p_user_id","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_lou_press": [{"args":[["p_id","uuid",false],["p_company_id","uuid",false],["p_user_id","uuid",false]],"set":true,"saves":true,"returns":"row","table":null}],
-    "api_lou_press_set": [{"args":[["p_set_id","uuid",false],["p_company_id","uuid",false],["p_user_id","uuid",false]],"set":true,"saves":true,"returns":"row","table":null}],
+    "api_lou_press_set": [{"args":[["p_set_id","uuid",false],["p_company_id","uuid",false],["p_user_id","uuid",false],["p_ids","uuid[]",false]],"set":true,"saves":true,"returns":"row","table":null}],
     "api_lou_pressed": [{"args":[["p_id","uuid",false],["p_company_id","uuid",false],["p_result_status","integer",false],["p_undo","jsonb",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_lou_proposals_waiting": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "api_lou_propose": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_rows","jsonb",false],["p_minutes","integer",false]],"set":true,"saves":true,"returns":"row","table":null}],

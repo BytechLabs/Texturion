@@ -413,6 +413,11 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/exports",
   "POST /v1/exports/usage",
   "POST /v1/lou/answers",
+  // A person's own press for what Lou proposed. Lou proposes none of them: a press does not press.
+  "POST /v1/lou/proposals/:id/press",
+  "POST /v1/lou/sets/:id/press",
+  "POST /v1/lou/proposals/:id/dismiss",
+  "POST /v1/lou/proposals/:id/undo",
   "POST /v1/calls/live/decline-mine",
   "POST /v1/calls/live/:sessionId/transfer",
   "POST /v1/calls/live/:sessionId/transfer/ring-me",
