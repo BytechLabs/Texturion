@@ -8,10 +8,10 @@ func taskLink(origin: URL, taskId: String) -> String {
 }
 
 /// What a menu choice makes of a due date, as the API takes it.
-func dueFields(_ choice: DueChoice, for task: TaskItem, now: Date = Date()) -> [String: JSONValue] {
-    let day = quickDueDays(from: taskDateKey(now)).first { $0.choice == choice }?.day
-    let time = TaskDue(dueOn: task.due_on, dueAt: task.due_at)?.at
-    return taskDueFields(day.map { TaskDue.on($0, keeping: time, now: now) })
+func dueFields(_ choice: DueChoice, for task: TaskItem, clock: TaskClock) -> [String: JSONValue] {
+    let day = quickDueDays(from: clock.today).first { $0.choice == choice }?.day
+    let time = TaskDue(dueOn: task.due_on, dueAt: task.due_at, clock: clock)?.at
+    return taskDueFields(day.map { TaskDue.on($0, keeping: time, clock: clock) })
 }
 
 /// #712: a task row's action menu. The task list provides it in the environment; a row
@@ -54,22 +54,21 @@ extension View {
     }
 }
 
-/// The task menu's writes and its delete confirmation, owned once so every view that
+/// The task menu's writes and what deleting can ask, owned once so every view that
 /// draws a task runs the same ones.
-///
-/// Delete asks first with a plain confirmation, because a row does not carry the notes
-/// and files the detail screen weighs before it asks. A repeating job deletes only the
-/// occurrence that was pointed at, the same as the web row menu.
 @MainActor
 @Observable
 final class TaskMenuController {
-    /// The task awaiting a delete confirmation.
-    var confirmingDelete: TaskItem?
+    /// A task that repeats is waiting to hear which ones to delete.
+    var asksWhich = false
+    /// The text the customer of a deleted task will get.
+    var correction: BookingCorrectionNotice?
     /// Opens the list of people for a task. Nil where nobody else could have it.
     var onAssign: (@MainActor (TaskItem) -> Void)?
 
-    private let api: TaskMutations
-    private let companyId: String
+    let api: TaskMutations
+    let companyId: String
+    @ObservationIgnored private var deleting: TaskItem?
     private let canDelete: Bool
     private let onOpen: @MainActor (String) -> Void
     private let onToggleDone: @MainActor (TaskItem, Bool) -> Void
@@ -96,7 +95,7 @@ final class TaskMenuController {
 
     /// The task's action list. A list row does not carry the viewer's level, so access to
     /// the source conversation is assumed; the server refuses what is not theirs.
-    func actions(for task: TaskItem) -> [RecordAction] {
+    func actions(for task: TaskItem, clock: TaskClock) -> [RecordAction] {
         taskActions(
             TaskActionsInput(
                 done: task.done,
@@ -104,7 +103,7 @@ final class TaskMenuController {
                 canDelete: canDelete,
                 canOpen: true,
                 canCopyLink: true,
-                movesDue: !hasVisitAhead(task, now: Date()),
+                movesDue: !hasVisitAhead(task, clock: clock),
                 hasDue: task.due_on != nil || task.due_at != nil,
                 canAssign: onAssign != nil,
                 allowedActions: task.allowed_actions
@@ -112,7 +111,7 @@ final class TaskMenuController {
         )
     }
 
-    func perform(_ task: TaskItem, actionId: String, subId: String?) {
+    func perform(_ task: TaskItem, actionId: String, subId: String?, clock: TaskClock) {
         switch actionId {
         case TaskActionId.open:
             onOpen(task.id)
@@ -126,7 +125,7 @@ final class TaskMenuController {
         case TaskActionId.due:
             guard let choice = subId.flatMap(DueChoice.init(rawValue:)) else { return }
             Haptics.tap()
-            let fields = dueFields(choice, for: task)
+            let fields = dueFields(choice, for: task, clock: clock)
             let scope = taskNeedsScope(task.repeatRule) ? "this" : nil
             Task {
                 do {
@@ -142,55 +141,61 @@ final class TaskMenuController {
                 }
             }
         case TaskActionId.delete:
-            confirmingDelete = task
+            deleting = task
+            if taskNeedsScope(task.repeatRule) { asksWhich = true } else { delete(scope: nil) }
         default:
             break
         }
     }
 
-    func confirmDelete(_ task: TaskItem) {
-        confirmingDelete = nil
+    /// Deletes the task whose menu was used last.
+    func delete(scope: String?) {
+        guard let task = deleting else { return }
         Haptics.reject()
-        let scope = taskNeedsScope(task.repeatRule) ? "this" : nil
         Task {
             do {
-                try await api.delete(companyId: companyId, taskId: task.id, scope: scope)
+                correction = try await api.delete(companyId: companyId, taskId: task.id, scope: scope)
                 onChanged()
+                if correction == nil { sayDeleted() }
             } catch {
                 onError(error.userMessage)
             }
         }
     }
-}
 
-extension View {
-    /// The delete confirmation for `TaskMenuController`, mounted once outside any menu: a
-    /// dialog mounted inside menu content unmounts the moment the menu closes.
-    func taskMenuDeleteDialog(_ controller: TaskMenuController) -> some View {
-        modifier(TaskMenuDeleteDialog(controller: controller))
+    func sayDeleted() {
+        guard let task = deleting else { return }
+        let locale = UiLocaleStore.shared.resolved
+        sayTasksDeleted(
+            AppStrings.translate(locale, "contactsTasks.deleted"),
+            ids: [task.id], api: api.api, companyId: companyId, locale: locale, onRestored: onChanged
+        )
     }
 }
 
-private struct TaskMenuDeleteDialog: ViewModifier {
+/// Asks which ones of a repeating task go, and shows the text a customer gets about it. Mounted
+/// outside any menu: a dialog inside menu content unmounts the moment the menu closes.
+private struct TaskDeleteQuestions: ViewModifier {
     @Bindable var controller: TaskMenuController
-    @Environment(\.appLocale) private var appLocale
 
     func body(content: Content) -> some View {
-        content.confirmDialog(
-            AppStrings.translate(appLocale, "contactsTasks.deleteTaskTitle"),
-            item: $controller.confirmingDelete,
-            message: { _ in AppStrings.translate(appLocale, "recordMenu.taskDeleteBody") },
-            confirmLabel: AppStrings.translate(appLocale, "contactsTasks.deleteTask")
-        ) { task in
-            controller.confirmDelete(task)
-        }
+        content
+            .deleteScopeDialog(isPresented: $controller.asksWhich) { controller.delete(scope: $0) }
+            .sheet(item: $controller.correction, onDismiss: { controller.sayDeleted() }) { notice in
+                BookingCorrectionSheet(
+                    repository: MessagingRepository(api: controller.api.api),
+                    companyId: controller.companyId,
+                    notice: notice
+                )
+            }
     }
 }
 
-/// Puts the task menu in the environment and mounts its delete confirmation, once the
+/// Puts the task menu in the environment and mounts what deleting can ask, once the
 /// controller exists.
 struct TaskMenuInstaller: ViewModifier {
     let controller: TaskMenuController?
+    @Environment(\.workspaceZone) private var workspaceZone
 
     func body(content: Content) -> some View {
         if let controller {
@@ -198,13 +203,15 @@ struct TaskMenuInstaller: ViewModifier {
                 .environment(
                     \.taskMenuHost,
                     TaskMenuHost(
-                        actions: { controller.actions(for: $0) },
+                        actions: { controller.actions(for: $0, clock: TaskClock(in: workspaceZone)) },
                         perform: { task, actionId, subId in
-                            controller.perform(task, actionId: actionId, subId: subId)
+                            controller.perform(
+                                task, actionId: actionId, subId: subId, clock: TaskClock(in: workspaceZone)
+                            )
                         }
                     )
                 )
-                .taskMenuDeleteDialog(controller)
+                .modifier(TaskDeleteQuestions(controller: controller))
         } else {
             content
         }

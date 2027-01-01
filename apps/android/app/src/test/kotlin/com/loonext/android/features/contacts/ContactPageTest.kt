@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -62,7 +63,7 @@ class ContactPageTest {
 
     private fun task(n: Int, done: Boolean = false, due: String? = null) =
         """{"id":"t$n","company_id":"co_1","conversation_id":"c1","message_id":"m$n","title":"Job $n","done":$done,"created_by_user_id":"usr_1",
-           "due_on":${due?.let { "\"$it\"" }},"created_at":"2026-06-01T00:00:00Z","updated_at":"2026-06-01T00:00:00Z"}"""
+           "due_on":${due?.let { "\"$it\"" }},"done_at":${if (done) "\"2020-01-15T18:00:00Z\"" else null},"created_at":"2026-06-01T00:00:00Z","updated_at":"2026-06-01T00:00:00Z"}"""
 
     private fun page(vararg rows: String) = """{"data":[${rows.joinToString(",")}],"next_cursor":null}"""
 
@@ -267,7 +268,7 @@ class ContactPageTest {
         compose.onNodeWithText("Job 7").assertExists()
         compose.onNodeWithText("Job 8").assertDoesNotExist()
         compose.onNodeWithText("Show 1 done").performClick()
-        compose.onNodeWithText("Job 8").assertExists()
+        compose.onNode(hasText("Job 8") and hasContentDescription("Done ", substring = true) and hasContentDescription("2020", substring = true)).assertExists()
         compose.onNodeWithText("Job 2").performClick()
         assertEquals("t2", opened)
     }

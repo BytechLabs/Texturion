@@ -219,6 +219,8 @@ const UNGATED_WRITES: Record<string, string> = {
     "belongs to a person, not a workspace",
   "POST /device-push-tokens": "registers the caller's own device",
   "DELETE /device-push-tokens": "removes the caller's own device",
+  "POST /mfa/proof": "asks about your own sign-in and changes nothing",
+  "DELETE /mfa": "your own second factor",
   "POST /mfa/recovery-codes": "your own second factor",
   "POST /mfa/recover": "your own second factor, when it is the way back in",
   "POST /sessions/revoke": "your own sessions",

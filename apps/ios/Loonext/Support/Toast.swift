@@ -90,26 +90,30 @@ struct ToastView: View {
         .onTapGesture { onDismiss() }
     }
 
+    /// Beside "View Trash" the Undo is the main one. Alone it needs no rank.
+    private var actionStyle: CapsuleButtonStyle { notice.trashLabel == nil ? .secondary : .filled }
+
     @ViewBuilder
     private var content: some View {
         Text(notice.text)
             .font(.golos(12.5))
             .foregroundStyle(BrandColor.ink)
-            .lineLimit(2)
+            .lineLimit(4)
         if notice.actionLabel != nil || notice.trashLabel != nil {
             HStack(spacing: 8) {
-                if let label = notice.actionLabel {
-                    Button(label) {
-                        notice.action?()
-                        onDismiss()
-                    }
-                }
-                // #710: a delete notice also leads to the Trash.
+                // #710: a delete notice also leads to the Trash. Undo stays the main button, in the corner.
                 if let trashLabel = notice.trashLabel {
                     Button(trashLabel) {
                         AppRouter.shared.openTrash = true
                         onDismiss()
                     }
+                }
+                if let label = notice.actionLabel {
+                    Button(label) {
+                        notice.action?()
+                        onDismiss()
+                    }
+                    .buttonStyle(actionStyle)
                 }
             }
             .buttonStyle(.secondary)

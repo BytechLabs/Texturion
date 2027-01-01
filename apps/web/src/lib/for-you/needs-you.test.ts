@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ForYou, ForYouTask } from "@/lib/api/types";
 import { isForToday, needsYou, needsYouCount, waitingNotSent } from "./needs-you";
 
-const NOW = new Date(2026, 10, 12, 9);
+const NOW = { now: new Date(2026, 10, 12, 9) };
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour).toISOString();
 
 const task = (over: Partial<ForYouTask> = {}): ForYouTask => ({

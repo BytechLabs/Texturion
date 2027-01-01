@@ -1,0 +1,89 @@
+[
+  {
+    "name": "a crew with the same visits is one row, where the first of them stood",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben" }, { "id": "cy" }, { "id": "dee" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "16:00" },
+      { "who": "ben", "task": "drywall", "date": "2026-12-28", "start": "08:00", "end": "16:00" },
+      { "who": "cy", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "16:00" },
+      { "who": "dee", "task": "drywall", "date": "2026-12-28", "start": "08:00", "end": "16:00" }
+    ],
+    "rows": [["ana", "cy"], ["ben", "dee"]]
+  },
+  {
+    "name": "one more visit is a row of its own",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben" }, { "id": "cy" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "cy", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "cy", "task": "fence", "date": "2026-12-28", "start": "13:00", "end": "15:00" }
+    ],
+    "rows": [["ana", "ben"], ["cy"]]
+  },
+  {
+    "name": "another time is another row",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "garage", "date": "2026-12-28", "start": "09:00", "end": "12:00" }
+    ],
+    "rows": [["ana"], ["ben"]]
+  },
+  {
+    "name": "people with nothing booked keep a row each",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben" }],
+    "visits": [],
+    "rows": [["ana"], ["ben"]]
+  },
+  {
+    "name": "somebody away has their own row, with the visit they still have",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben", "away": ["2026-12-27", "2026-12-29"] }, { "id": "cy" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "cy", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" }
+    ],
+    "rows": [["ana", "cy"], ["ben"]]
+  },
+  {
+    "name": "a warning that is only about one of them isn't said for all",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben" }, { "id": "cy" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00", "warning": { "reason": "hours" } },
+      { "who": "cy", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" }
+    ],
+    "rows": [["ana", "cy"], ["ben"]]
+  },
+  {
+    "name": "a week is the same only when every day of it is",
+    "dates": ["2026-12-28", "2026-12-29"],
+    "people": [{ "id": "ana" }, { "id": "ben" }, { "id": "cy" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "cy", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ana", "task": "fence", "date": "2026-12-29", "start": "08:00", "end": "12:00" },
+      { "who": "cy", "task": "fence", "date": "2026-12-29", "start": "08:00", "end": "12:00" }
+    ],
+    "rows": [["ana", "cy"], ["ben"]]
+  },
+  {
+    "name": "a visit on another day doesn't matter",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "fence", "date": "2026-12-29", "start": "08:00", "end": "12:00" }
+    ],
+    "rows": [["ana", "ben"]]
+  }
+]

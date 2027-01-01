@@ -154,6 +154,8 @@ struct AssigneeStack: View {
     var size: CGFloat = 28
     /// The colour behind the stack, which parts one avatar from the next.
     var ground: Color = BrandColor.paper
+    /// What is read out instead of who the task is given to.
+    var label: String?
 
     @Environment(\.appLocale) private var appLocale
 
@@ -173,7 +175,7 @@ struct AssigneeStack: View {
                 if extra > 0 { overflowChip }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(taskAssigneeSpoken(faces, locale: appLocale) ?? "")
+            .accessibilityLabel(label ?? taskAssigneeSpoken(faces, locale: appLocale) ?? "")
         }
     }
 

@@ -1,5 +1,7 @@
 package com.loonext.android.features.tasks
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -22,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,12 +43,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.DayHours
@@ -56,10 +62,12 @@ import com.loonext.android.features.settings.isValidDayWindow
 import com.loonext.android.features.settings.toFormState
 import com.loonext.android.features.settings.usualWeek
 import com.loonext.android.ui.common.ActionMenu
-import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ChoiceChip
+import com.loonext.android.ui.common.FieldLabel
+import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
+import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.PickerOption
@@ -69,23 +77,23 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectTrigger
-import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.userMessage
+import com.loonext.android.ui.common.wrappedGap
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
 private fun List<String>.toggled(value: String): List<String> = if (value in this) this - value else this + value
 
-/** Books a task, or changes a booking. [from] is the earliest day offered when no day was pressed. */
+/** Books a task, or changes a booking. [from] is the day in view, and the earliest one offered when none was pressed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BookingSheet(
     /** The two weeks it was opened from. */
     opened: PlannerWeek,
     start: BookingStart,
-    from: String,
+    from: String?,
     busy: Boolean,
     error: String?,
     loadWeek: suspend (LocalDate) -> PlannerWeek,
@@ -94,7 +102,8 @@ internal fun BookingSheet(
     onBook: (BookingChoice, PlannerWeek) -> Unit,
     /** With true, the visits after it go too. */
     onRemove: (List<PlannerBooking>, Boolean) -> Unit,
-    onOpenTask: (String) -> Unit,
+    /** Null on the task's own page, which is right behind this. */
+    onOpenTask: ((String) -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
     val editing = start.booking
@@ -106,37 +115,50 @@ internal fun BookingSheet(
     var taskId by remember { mutableStateOf(start.taskId.orEmpty()) }
     var people by remember { mutableStateOf(week.likelyPeople(start)) }
     var dates by remember {
-        mutableStateOf(listOf(editing?.date ?: start.date ?: week.nextWorkingDay(people.firstOrNull(), from)))
+        val likely = people.firstOrNull()
+        mutableStateOf(listOf(editing?.date ?: start.date ?: start.after?.let { week.workingDayAfter(likely, it.date) } ?: week.nextWorkingDay(likely, from)))
     }
     val hadCrew = remember { people.size > 1 }
-    var typedTimes by remember { mutableStateOf(editing?.let { it.start to it.end }) }
+    var typedTimes by remember { mutableStateOf((editing ?: start.after)?.let { it.start to it.end }) }
     var text by remember { mutableStateOf<Boolean?>(null) }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
+    // The task's own page adds a day itself, and has the repeat of one that is booked already.
+    val addsDay = onOpenTask != null
+    val moreKey = when {
+        week.people.size > 1 -> if (addsDay) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddPerson"
+        else -> "contactsTasks.planAddDay".takeIf { addsDay }
+    }
+    val filledIn = listOf(people, dates, typedTimes, text, later, repeat)
+    val opensWith = remember { filledIn }
+    // With something to save, nothing here leads away from it.
+    val changed = filledIn != opensWith
 
     val task = week.task(taskId)
+    // What the sheet was opened for. Its name leads to its own page.
+    val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
         ?: week.usualTimes(task, people.firstOrNull(), dates)
-    val everyBooking = week.bookings.filter { it.task_id == taskId }
     val customer = task?.customerToText(dates, begins, editing)
     val visit = editing?.let(week::visitOf).orEmpty()
+    val left = week.visitsLeft(visit)
     val clash = week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
     // The late ones come first. What has a day already comes up when it is searched for.
-    val choices = (week.toBook() + week.tasks.filter { it.booked && !it.done }).map { choice ->
+    val choices = (week.toBook() + week.tasks.filter { it.booked && !it.goes_on && !it.done }).map { choice ->
         val next = week.bookings.firstOrNull { it.task_id == choice.id && it.date >= week.today }?.takeIf { choice.booked }
         PickerOption(
             choice.id, choice.title,
             description = next?.let { t("contactsTasks.bookedWhen", "when" to TimestampFormat.weekdayDate(LocalDate.parse(it.date), false, locale)) },
-            detail = if (choice.booked) null else { { DueLine(choice, week.today) } },
-            isOnlyFound = choice.booked,
+            detail = if (next != null) null else { { DueLine(choice, week.today) } },
+            isOnlyFound = choice.booked && !choice.goes_on,
         )
     }
     fun choose(id: String) {
         taskId = id
         text = null
-        if (start.assigneeId == null) people = week.likelyPeople(BookingStart(taskId = id))
+        if (start.assigneeIds.isEmpty()) people = week.likelyPeople(BookingStart(taskId = id))
     }
     if (taskId.isEmpty()) {
         // Which task comes first, on a sheet of its own: the rest has nothing to be about yet.
@@ -153,19 +175,19 @@ internal fun BookingSheet(
     }
 
     PlannerSheet(
-        if (start.taskId == null) t("contactsTasks.planBookTask") else task?.title.orEmpty(),
+        named?.title ?: t("contactsTasks.planBookTask"),
         onDismiss,
+        subtitle = named?.placeLine,
+        onTitle = onOpenTask?.takeIf { named != null && !changed }?.let { open -> { open(taskId) } },
         menu = {
             if (editing != null && task != null) {
                 VisitMenu(
                     listOfNotNull(
-                        LineAction(t(if (week.people.size > 1) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddDay")) { adding = true }
-                            .takeIf { !adding },
-                        LineAction(t("contactsTasks.planOpenTask")) { onOpenTask(task.id) },
+                        moreKey?.takeIf { !adding }?.let { LineAction(t(it)) { adding = true } },
                         LineAction(t("contactsTasks.planRemove")) { onRemove(visit, false) },
                         LineAction(t("contactsTasks.planRemoveLater")) { onRemove(visit, true) }.takeIf { task.repeats },
-                        LineAction(t("contactsTasks.planRemoveAll", "count" to everyBooking.size.toString())) { onRemove(everyBooking, false) }
-                            .takeIf { !task.repeats && everyBooking.size > visit.size },
+                        LineAction(t("contactsTasks.planRemoveAll", "count" to left.size.toString())) { onRemove(left.flatten(), false) }
+                            .takeIf { !task.repeats && left.size > 1 },
                     ),
                     enabled = !busy,
                 )
@@ -184,20 +206,13 @@ internal fun BookingSheet(
                 SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
             }
             InlineError(error)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (editing == null && task != null) {
-                    SecondaryButton(onClick = { onOpenTask(task.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(t("contactsTasks.planOpenTask"))
-                    }
-                }
-                Button(
-                    onClick = {
-                        onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
-                    },
-                    enabled = ready && !busy,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
-            }
+            Button(
+                onClick = {
+                    onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, customer?.let { text ?: it.on }, later, repeat.takeIf { task?.repeats != true }), week)
+                },
+                enabled = ready && !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
         },
     ) {
         if (start.taskId == null) {
@@ -215,7 +230,10 @@ internal fun BookingSheet(
         if (week.people.size > 1) {
             Column {
                 FieldLabel(t("contactsTasks.planWho"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(wrappedGap()),
+                ) {
                     for (person in week.people) {
                         ChoiceChip(
                             label = person.name ?: t("contactsTasks.teammate"),
@@ -234,7 +252,7 @@ internal fun BookingSheet(
             }
         }
         BookingDays(
-            opened, more, loadWeek, people, dates,
+            opened, more, loadWeek, people, dates, taskId = taskId,
             isOpen = { it >= week.today || it in dates || it == start.date },
         ) { dates = if (adding) dates.toggled(it) else listOf(it) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,18 +263,21 @@ internal fun BookingSheet(
                 }
                 BookingTime(t("contactsTasks.planTo"), ends, Modifier.weight(1f)) { typedTimes = begins to it }
             }
+            ZoneLine()
             Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { clash?.let { WarningRow(it) } }
         }
         if (task?.repeats == true) {
             // How it does is changed on its own page.
-            SelectTrigger(
-                text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
-                label = null,
-                enabled = !busy,
-                fillWidth = true,
-                goesElsewhere = true,
-            ) { onOpenTask(task.id) }
-        } else {
+            onOpenTask?.let { open ->
+                SelectTrigger(
+                    text = task.repeat?.let { repeatSummary(it, locale) } ?: t("contactsTasks.repeats"),
+                    label = null,
+                    enabled = !busy && !changed,
+                    fillWidth = true,
+                    goesElsewhere = true,
+                ) { open(task.id) }
+            }
+        } else if (start.after == null && (editing == null || addsDay)) {
             Column {
                 FieldLabel(t("contactsTasks.repeat"))
                 SelectField(
@@ -297,6 +318,8 @@ internal fun BookingDays(
     /** Empty counts everybody. */
     people: List<String>,
     dates: List<String>,
+    /** The task being booked, whose own days are marked whoever is going. */
+    taskId: String? = null,
     isOpen: (String) -> Boolean,
     onToggle: (String) -> Unit,
 ) {
@@ -333,7 +356,7 @@ internal fun BookingDays(
         Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (day in days.take(WEEK_DAYS)) {
                 Text(
-                    TimestampFormat.shortWeekday(LocalDate.parse(day), locale),
+                    weekdayHead(LocalDate.parse(day)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -347,9 +370,12 @@ internal fun BookingDays(
                 for (day in row) {
                     val on = day in dates
                     val isOff = !on && counted.areAllOff(day)
+                    val isBooked = week.hasWork(people, day, taskId)
                     val open = isOpen(day)
                     val date = LocalDate.parse(day)
-                    val spoken = TimestampFormat.fullDay(date, locale) + if (isOff) ", $dayOff" else ""
+                    val spoken = TimestampFormat.fullDay(date, locale)
+                        .let { if (isBooked) AppStrings.translate(locale, "contactsTasks.planDayBooked", mapOf("day" to it)) else it } +
+                        if (isOff) ", $dayOff" else ""
                     val ink = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     Surface(
                         onClick = { onToggle(day) },
@@ -360,19 +386,25 @@ internal fun BookingDays(
                         border = if (!on && day == week.today) todayRing() else null,
                         modifier = Modifier.weight(1f).semantics { contentDescription = spoken }.asToggleButton(on),
                     ) {
-                        Text(
-                            date.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.then(if (isOff) Modifier.awayStripes() else Modifier)
-                                .heightIn(min = 48.dp).wrapContentHeight().clearAndSetSemantics {},
-                        )
+                        Box(
+                            Modifier.then(if (isOff) Modifier.awayStripes() else Modifier).heightIn(min = 48.dp).clearAndSetSemantics {},
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium)
+                            if (isBooked) BookedDot(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+                        }
                     }
                 }
             }
         }
         if (daysError != null) LoadError(daysError, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
     }
+}
+
+/** Somebody has something that day. */
+@Composable
+internal fun BookedDot(modifier: Modifier = Modifier) {
+    Box(modifier.size(4.dp).background(LocalContentColor.current, CircleShape))
 }
 
 @Composable
@@ -423,6 +455,8 @@ internal fun PlannerSheet(
     onDismiss: () -> Unit,
     /** Under the title. */
     subtitle: String? = null,
+    /** Opens what the title names. */
+    onTitle: (() -> Unit)? = null,
     /** Beside the title. */
     menu: @Composable () -> Unit = {},
     /** What saves it. In view however long the rest is. */
@@ -436,8 +470,21 @@ internal fun PlannerSheet(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+                    val opens = onTitle?.let {
+                        Modifier.clickable(onClickLabel = t("contactsTasks.planOpenTask"), role = Role.Button, onClick = it).heightIn(min = 48.dp)
+                    }
+                    Column(Modifier.weight(1f).then(opens ?: Modifier), verticalArrangement = Arrangement.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f, fill = false).asHeading())
+                            if (onTitle != null) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(IconSize.Default),
+                                )
+                            }
+                        }
                         if (subtitle != null) {
                             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -446,7 +493,8 @@ internal fun PlannerSheet(
                 }
                 content()
             }
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), content = footer)
+            // A switch stands clear of the button under it.
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
         }
     }
 }

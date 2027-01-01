@@ -71,6 +71,7 @@ interface NewestMessage {
   id: string;
   direction: string;
   body: string;
+  status: string | null;
   created_at: string;
   message_attachments: { content_type: string | null }[];
 }
@@ -112,6 +113,7 @@ function toPreview(message: NewestMessage) {
     attachment_count: kinds.length,
     attachment_kind:
       kinds.length === 0 ? null : (NAMED_KINDS.find((kind) => kinds.includes(kind)) ?? "file"),
+    failed: message.direction === "outbound" && message.status === "failed",
   };
 }
 
@@ -134,7 +136,7 @@ async function withPreviews<T extends Queue>(
     await db
       .from("conversations")
       .select(
-        `id,messages(id,direction,body,created_at,message_attachments(content_type)),
+        `id,messages(id,direction,body,status,created_at,message_attachments(content_type)),
          calls(direction,outcome,started_at),conversation_unread_basis(customer_said_at,crew_said_at)`,
       )
       .eq("company_id", companyId)

@@ -333,6 +333,7 @@ struct TrashSheet: View {
     let onPurge: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
@@ -342,7 +343,7 @@ struct TrashSheet: View {
         let detail = TrashText.detailLabel(row, locale: appLocale)
         let deleted = timedText(
             locale: appLocale,
-            drawTime: { TimestampFormat.label($0, style: .long, locale: appLocale) }
+            drawTime: { TimestampFormat.label($0, style: .clock, locale: appLocale) }
         ) { time in
             TrashText.deletedLine(
                 row, when: time(row.deleted_at), locale: appLocale, meUserId: meUserId, memberNames: memberNames
@@ -365,6 +366,10 @@ struct TrashSheet: View {
                 ForEach(row.details?.linked_tasks ?? []) { job in
                     Text(TrashText.taskLabel(job, locale: appLocale))
                 }
+                if let time = TrashText.timeLine(row, clock: TaskClock(in: workspaceZone), locale: appLocale) {
+                    Text(time)
+                }
+                if let later = TrashText.laterLine(row, locale: appLocale) { Text(later) }
                 Text(deleted.visible)
                     .spokenAs(deleted)
                     .foregroundStyle(BrandColor.muted600)
@@ -463,6 +468,17 @@ private struct TrashAuditScreen: View {
                     contact_name: "Priya Nair",
                     file_name: "IMG_4021.jpg",
                     content_type: "image/jpeg"
+                )
+            ),
+            TrashRow(
+                id: "t6",
+                kind: "task",
+                deleted_at: Self.isoAfter(days: -6),
+                deleted_by_user_id: "u-other",
+                purge_after: Self.isoAfter(days: 24),
+                task: TrashDetails(
+                    contact_name: "Maria Alvarez", title: "Furnace service", later: 2,
+                    scheduled_at: Self.isoAfter(days: 2)
                 )
             ),
             TrashRow(

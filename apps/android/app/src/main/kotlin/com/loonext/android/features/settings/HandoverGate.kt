@@ -141,17 +141,25 @@ internal suspend fun attemptHandover(
     }
 }
 
-/** Answers the sign-in service with [code] and keeps the newer session it gives back. */
-internal suspend fun proveFactor(graph: AppGraph, repo: SettingsRepository, code: String) {
+/**
+ * Answers the sign-in service with [code] and keeps the newer session it gives back.
+ * [only] is an authenticator that is still being set up, which isn't in anybody's list yet.
+ */
+internal suspend fun proveFactor(
+    graph: AppGraph,
+    repo: SettingsRepository,
+    code: String,
+    only: String? = null,
+) {
     val token = graph.api.freshSession()?.accessToken ?: error("signed out")
     val digits = code.filter { it.isDigit() }
     var failure: Exception = IllegalStateException("no factor")
     // GET /v1/mfa returns verified factors only. Somebody with several may read the code
     // from any of them.
-    for (factor in repo.mfa().factors) {
+    for (id in only?.let(::listOf) ?: repo.mfa().factors.map { it.id }) {
         try {
-            val challenge = graph.supabaseAuth.challengeFactor(token, factor.id)
-            val next = graph.supabaseAuth.verifyFactor(token, factor.id, challenge, digits)
+            val challenge = graph.supabaseAuth.challengeFactor(token, id)
+            val next = graph.supabaseAuth.verifyFactor(token, id, challenge, digits)
             graph.sessionStore.save(next.toSession())
             return
         } catch (cause: CancellationException) {

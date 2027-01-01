@@ -9,13 +9,17 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { TasksPage } from "./tasks-page";
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/api/client", () => ({
   apiFetch: async (path: string) =>
     path === "/v1/tasks"
       ? { data: [{ id: "a", title: "Fit the faucet", done: false, labels: [], assignee_ids: [] }], next_cursor: null }
       : { data: [] },
 }));
+vi.mock("@/lib/api/companies", () => ({ useCompany: () => ({ data: undefined }) }));
 vi.mock("@/lib/company/provider", () => ({
   useCompanyId: () => "c-1",
   useActiveCompany: () => ({ companyId: "c-1", role: "owner", userId: "u1" }),

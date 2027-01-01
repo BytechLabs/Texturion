@@ -6,26 +6,26 @@ import type { Task } from "@/lib/api/types";
 import { formatWhen, groupTasks, hasVisitAhead, taskWhen } from "./task-when";
 
 /** Wednesday 23 December 2026, 10 in the morning on this device. */
-const now = new Date(2026, 11, 23, 10);
+const clock = { now: new Date(2026, 11, 23, 10) };
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
 const task = (id: string, fields: Partial<Task> = {}) => ({ id, title: id, done: false, ...fields }) as Task;
 
 describe(taskWhen, () => {
   it("prefers a booking still to come, then the due date, then a visit that has passed", () => {
     const due = { due_on: "2026-12-30" };
-    expect(taskWhen(task("a", { ...due, scheduled_at: at(24, 9) }), now)).toMatchObject({ day: "2026-12-24", booked: true });
-    expect(taskWhen(task("a", { ...due, scheduled_at: at(21, 9) }), now)).toMatchObject({ day: "2026-12-30", booked: false });
-    expect(taskWhen(task("a", { scheduled_at: at(21, 9) }), now)).toMatchObject({ day: "2026-12-21", booked: true });
-    expect(taskWhen(task("a"), now)).toBeNull();
+    expect(taskWhen(task("a", { ...due, scheduled_at: at(24, 9) }), clock)).toMatchObject({ day: "2026-12-24", booked: true });
+    expect(taskWhen(task("a", { ...due, scheduled_at: at(21, 9) }), clock)).toMatchObject({ day: "2026-12-30", booked: false });
+    expect(taskWhen(task("a", { scheduled_at: at(21, 9) }), clock)).toMatchObject({ day: "2026-12-21", booked: true });
+    expect(taskWhen(task("a"), clock)).toBeNull();
   });
 });
 
 describe(hasVisitAhead, () => {
   it("lasts until the day of the visit is over", () => {
-    expect(hasVisitAhead(task("a", { scheduled_at: at(24, 9) }), now)).toBe(true);
-    expect(hasVisitAhead(task("a", { scheduled_at: at(23, 8) }), now)).toBe(true);
-    expect(hasVisitAhead(task("a", { scheduled_at: at(22, 9) }), now)).toBe(false);
-    expect(hasVisitAhead(task("a", { due_on: "2026-12-30" }), now)).toBe(false);
+    expect(hasVisitAhead(task("a", { scheduled_at: at(24, 9) }), clock)).toBe(true);
+    expect(hasVisitAhead(task("a", { scheduled_at: at(23, 8) }), clock)).toBe(true);
+    expect(hasVisitAhead(task("a", { scheduled_at: at(22, 9) }), clock)).toBe(false);
+    expect(hasVisitAhead(task("a", { due_on: "2026-12-30" }), clock)).toBe(false);
   });
 });
 
@@ -42,7 +42,7 @@ describe(groupTasks, () => {
       task("this morning", { due_at: at(23, 8) }),
       task("tonight", { due_at: at(23, 18) }),
       task("last week", { due_on: "2026-12-15" }),
-    ], now);
+    ], clock);
     expect(groups.map(({ group, rows }) => [group, rows.map((row) => row.task.id)])).toEqual([
       ["overdue", ["last week", "this morning"]],
       ["today", ["tonight"]],
@@ -55,16 +55,16 @@ describe(groupTasks, () => {
   });
 
   it("keeps a booking earlier today under today, because it is not late", () => {
-    expect(groupTasks([task("visit", { scheduled_at: at(23, 8) })], now)[0]?.group).toBe("today");
+    expect(groupTasks([task("visit", { scheduled_at: at(23, 8) })], clock)[0]?.group).toBe("today");
   });
 });
 
 describe(formatWhen, () => {
   const t = makeTranslate("en");
   const say = (fields: Partial<Task>, underHeading = false) => {
-    const when = taskWhen(task("a", fields), now);
+    const when = taskWhen(task("a", fields), clock);
     // Intl puts a narrow space before AM and PM.
-    return when && formatWhen(when, now, t, { underHeading }).replaceAll("\u202F", " ");
+    return when && formatWhen(when, clock, t, { underHeading }).replaceAll("\u202F", " ");
   };
 
   it("is as short as it can be and still clear", () => {
@@ -75,6 +75,16 @@ describe(formatWhen, () => {
     expect(say({ due_on: "2027-01-20" })).toBe("Jan 20");
     expect(say({ due_on: "2027-09-01" })).toBe("Sep 1, 2027");
     expect(say({ due_on: "2026-11-20" })).toBe("Nov 20");
+  });
+
+  it("is on the business's clock, and says so on a device with another one", () => {
+    const visit = { scheduled_at: "2026-12-23T23:00:00Z" };
+    const tokyo = { now: new Date("2026-12-23T12:00:00Z"), timeZone: "Asia/Tokyo" };
+    const when = taskWhen(task("a", visit), tokyo)!;
+    expect(when.day).toBe("2026-12-24");
+    expect(formatWhen(when, tokyo, t).replaceAll("\u202F", " ")).toBe("tomorrow 8 AM GMT+9");
+    expect(formatWhen(when, tokyo, t, { signed: false }).replaceAll("\u202F", " ")).toBe("tomorrow 8 AM");
+    expect(groupTasks([task("a", visit)], tokyo)[0]?.group).toBe("tomorrow");
   });
 
   it("says nothing for an untimed task under its own day", () => {

@@ -66,6 +66,56 @@ begin
   execute p_sql;
 end $$;
 
+-- Runs a sweep with the database made to choose the rows one of two ways: once
+-- for the statement, or once more for every row it looks at. Left to itself it
+-- picks by how full it thinks the tables are, which a test cannot hold still,
+-- and it keeps the way it picked for a statement it has run before, so what it
+-- kept is thrown away first and again afterwards.
+create function pg_temp.sweeps(p_sweep text, p_way text) returns integer
+language plpgsql as $$
+declare
+  v_once constant boolean := p_way = 'once';
+  v_took integer;
+begin
+  perform set_config('plan_cache_mode', 'force_custom_plan', true);
+  perform set_config('enable_nestloop', case when v_once then 'off' else 'on' end, true);
+  perform set_config(g, case when v_once then 'on' else 'off' end, true)
+     from unnest(array['enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
+  discard plans;
+  execute format('select %s()', p_sweep::regproc) into v_took;
+  perform set_config(g, 'on', true)
+     from unnest(array['enable_nestloop', 'enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
+  perform set_config('plan_cache_mode', 'auto', true);
+  discard plans;
+  return v_took;
+end $$;
+
+-- The helper shown to do what it says, on a delete that chooses its rows
+-- inside itself, as the sweeps once did. Chosen once it keeps to its ten;
+-- chosen for every row it takes more. If a later database stops running it the
+-- second way, this fails here and says that the sweeps' own tests hold nothing.
+create temp table careless_rows (id integer primary key) on commit drop;
+insert into careless_rows select generate_series(1, 200);
+create function pg_temp.careless_sweep() returns integer
+language plpgsql as $$
+declare
+  v_count integer;
+begin
+  delete from careless_rows gone
+   where gone.id in (select r.id from careless_rows r limit 10 for update skip locked);
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+do $$
+declare
+  v_once integer := pg_temp.sweeps('pg_temp.careless_sweep', 'once');
+  v_every integer := pg_temp.sweeps('pg_temp.careless_sweep', 'for every row');
+begin
+  if v_once is distinct from 10 or v_every is null or v_every <= 10 then
+    raise exception 'the helper no longer makes the database choose both ways: once took %, for every row took %', v_once, v_every;
+  end if;
+end $$;
+
 -- Does the table itself refuse this, with no grant in the way?
 create function pg_temp.owner_is_refused(p_sql text) returns boolean
 language plpgsql security definer as $$
@@ -893,6 +943,8 @@ declare
   v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
   v_live uuid;
   v_ended uuid;
+  v_way text;
+  v_kind text;
 begin
   perform pg_temp.owner_does('delete from public.app_tokens');
   perform pg_temp.owner_does('delete from public.app_allow_requests');
@@ -939,18 +991,36 @@ begin
   perform pg_temp.must('CG-7 tokens long past their end are erased', pg_temp.owner_counts(format(
     'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 0);
 
-  -- More than one run can take: a run takes 5,000 and leaves the rest, so that
-  -- no run is ever too long to finish.
-  perform pg_temp.owner_does(format($q$
-    insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at)
-    select %L, %L, 'access', 'public_api', encode(sha256(('bite ' || n)::bytea), 'hex'),
-           clock_timestamp() - interval '3 days', clock_timestamp() - interval '2 days'
-      from generate_series(1, 5001) n$q$, v_live, v_c1));
-  perform pg_temp.must('CG-7 one run takes one bite', public.app_tokens_sweep() = 5000);
-  perform pg_temp.must('CG-7 and leaves the rest', pg_temp.owner_counts(format(
-    'select count(*) from public.app_tokens where connection_id = %L', v_live)) = 1);
-  perform pg_temp.must('CG-7 which the next run takes', public.app_tokens_sweep() = 1);
-  perform pg_temp.must('CG-7 and a run with nothing to do says so', public.app_tokens_sweep() = 0);
+  -- More than one run can take: a run takes 5,000 of each kind and leaves the
+  -- rest, so that no run is ever too long to finish. Each kind is tried both
+  -- ways the database may run a choice of rows: once for the statement, and once
+  -- more for every row it looks at, where a choice made inside the delete takes
+  -- the next 5,000 on every go and so takes everything.
+  foreach v_way in array array['once', 'for every row'] loop
+    foreach v_kind in array array['long past its end', 'ended and never used', 'of a connection that ended', 'a request nobody answered'] loop
+      perform pg_temp.owner_does(case v_kind
+        when 'a request nobody answered' then format($q$
+          insert into public.app_allow_requests (registered_app, client_id, redirect_uri, scopes, code_challenge,
+                 audience, for_person, person_id, created_at, expires_at)
+          select 'sample_seven', 'sample_seven', 'https://sample-seven.com/back', array['contacts:read'], repeat('a', 43),
+                 'public_api', false, %L, clock_timestamp() - interval '3 days', clock_timestamp() - interval '3 days' + interval '10 minutes'
+            from generate_series(1, 5001) n$q$, v_owner)
+        else format($q$
+          insert into public.app_tokens (connection_id, company_id, kind, audience, token_hash, issued_at, expires_at, ended_at, ended_because)
+          select %L, %L, 'access', 'public_api', encode(sha256((%L || n)::bytea), 'hex'), clock_timestamp() - interval '3 days',
+                 clock_timestamp() + %L::interval, %s
+            from generate_series(1, 5001) n$q$,
+          case v_kind when 'of a connection that ended' then v_ended else v_live end, v_c1, v_way || v_kind,
+          case v_kind when 'long past its end' then '-2 days' else '1 hour' end,
+          case v_kind when 'ended and never used' then $q$clock_timestamp() - interval '2 days', 'replaced'$q$ else 'null, null' end)
+        end);
+      perform pg_temp.must(format('CG-7 one run takes one bite (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 5000);
+      perform pg_temp.must(format('CG-7 and leaves the rest (%s, chosen %s)', v_kind, v_way), pg_temp.owner_counts(
+        'select (select count(*) from public.app_tokens) + (select count(*) from public.app_allow_requests)') = 1);
+      perform pg_temp.must(format('CG-7 which the next run takes (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 1);
+      perform pg_temp.must(format('CG-7 and a run with nothing to do says so (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 0);
+    end loop;
+  end loop;
 
   -- Made again, it is still the server's to call and nobody else's.
   perform pg_temp.must('CG-7 the sweep is still the server''s to call and nobody else''s',
@@ -1013,6 +1083,83 @@ begin
     raise exception 'CG-9 FAILED: the erasure took another workspace''s tokens';
   end if;
   raise notice 'CG-9 PASSED: an erased workspace leaves no request and no token, and nobody else loses one';
+end $$;
+
+-- ===========================================================================
+-- CG-10. Which connection a refresh token is for: asked before it is used, so
+--        the server can count for the connection first.
+-- ===========================================================================
+
+-- What the function says about a hash, as whoever asks: the connection, or
+-- 'none'. Anything but one row that agrees with itself is neither.
+create function pg_temp.names(p_hash text) returns text
+language sql as $$
+  select case
+           when count(*) <> 1 then 'not one row'
+           when bool_and(said.known) and min(said.connection_id::text) is not null then min(said.connection_id::text)
+           when not bool_or(said.known) and min(said.connection_id::text) is null then 'none'
+           else 'a row that contradicts itself'
+         end
+    from public.app_refresh_connection(p_hash) said
+$$;
+
+do $$
+declare
+  v_owner constant uuid := 'c0ab0000-0000-4000-8000-000000000001';
+  v_c1    constant uuid := 'c0ab0000-0000-4000-8000-0000000000c1';
+  v_connection uuid;
+  v_other uuid;
+  v_again uuid;
+begin
+  -- Asked as the server asks it, so that it must work with the server's rights.
+  set local role service_role;
+  v_connection := pg_temp.connects('sample_ten', array['contacts:read'], false, v_owner, v_c1, 'ten');
+  v_other := pg_temp.connects('sample_ten_b', array['contacts:read'], false, v_owner, v_c1, 'ten-b');
+  perform pg_temp.must('CG-10 a refresh token names its own connection',
+    pg_temp.names(pg_temp.hash_of('ten refresh')) = v_connection::text
+    and pg_temp.names(pg_temp.hash_of('ten-b refresh')) = v_other::text
+    and v_connection <> v_other);
+  perform pg_temp.must('CG-10 asking spends nothing',
+    pg_temp.holds('ten access', 'public_api')
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten refresh'), 'sample_ten', 'public_api',
+           pg_temp.hash_of('ten a2'), pg_temp.hash_of('ten r2'))) = 'issued');
+  -- A used one is still looked at by the next step, which ends the connection
+  -- for it, so it still names the connection it is counted for.
+  perform pg_temp.must('CG-10 a used one still names its connection, and so does the next',
+    pg_temp.names(pg_temp.hash_of('ten refresh')) = v_connection::text
+    and pg_temp.names(pg_temp.hash_of('ten r2')) = v_connection::text);
+  perform pg_temp.must('CG-10 an access token, a code, an unknown hash and no hash name none, each in a row that says so',
+    pg_temp.names(pg_temp.hash_of('ten a2')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('ten code')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('nobody')) = 'none'
+    and pg_temp.names('not a hash') = 'none'
+    and pg_temp.names(upper(pg_temp.hash_of('ten r2'))) = 'none'
+    and pg_temp.names(null) = 'none');
+
+  -- From another time: refused by the next step with nothing ended, so counted
+  -- for nobody here.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_tokens set expires_at = clock_timestamp() - interval '1 second' where token_hash = %L$q$,
+    pg_temp.hash_of('ten r2')));
+  perform pg_temp.must('CG-10 a refresh token past its end names none',
+    pg_temp.names(pg_temp.hash_of('ten r2')) = 'none'
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten r2'), 'sample_ten', 'public_api',
+           pg_temp.hash_of('ten a3'), pg_temp.hash_of('ten r3'))) = 'refused');
+  v_again := pg_temp.connects('sample_ten_b', array['contacts:read'], false, v_owner, v_c1, 'ten-c');
+  perform pg_temp.must('CG-10 a refresh token from before the last press on Allow names none, and the new one does',
+    v_again = v_other
+    and pg_temp.names(pg_temp.hash_of('ten-b refresh')) = 'none'
+    and pg_temp.names(pg_temp.hash_of('ten-c refresh')) = v_other::text
+    and (select status from public.app_token_refresh(pg_temp.hash_of('ten-b refresh'), 'sample_ten_b', 'public_api',
+           pg_temp.hash_of('ten-b a2'), pg_temp.hash_of('ten-b r2'))) = 'refused'
+    and pg_temp.holds('ten-c access', 'public_api'));
+
+  perform pg_temp.must('CG-10 only the server may ask',
+    has_function_privilege('service_role', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('anon', 'public.app_refresh_connection(text)', 'execute')
+    and not has_function_privilege('public', 'public.app_refresh_connection(text)', 'execute'));
+  raise notice 'CG-10 PASSED: a refresh token names its connection while the next step would look at it, and nothing else does';
 end $$;
 
 rollback;

@@ -30,6 +30,7 @@ export interface Session {
 /** One of its own for each name, so a check of the name says what else there is. */
 type Outcome<Name extends string, More = object> = Name extends string ? { outcome: Name } & More : never;
 type Signed = Outcome<"ok", Session>;
+type NeedsProof = Outcome<"needs_proof", { missing: "authenticator" | "email" }>;
 type WithPerson = Outcome<"ok", { person: Person }>;
 
 /**
@@ -65,13 +66,13 @@ interface Questions {
   change_password: WithPerson | Outcome<"gone" | "needs_second_factor" | "needs_code" | "wrong_code">;
   change_details: WithPerson | Outcome<"gone" | "too_large">;
   change_email: WithPerson | Outcome<"gone" | "needs_second_factor" | "exists" | "wait">;
-  add_factor: Outcome<"ok" | "gone" | "needs_second_factor" | "same_name" | "too_many">;
+  add_factor: Outcome<"ok" | "gone" | "needs_second_factor" | "same_name" | "too_many"> | NeedsProof;
   factor:
     | Outcome<"ok", { type: string; secret: string | null; challenged: boolean; known_place: boolean }>
     | Outcome<"none">;
   challenge: Outcome<"ok", { id: string }> | Outcome<"none">;
   prove_factor: Outcome<"ok", Session & { first_time: boolean }> | Outcome<"none" | "expired" | "used">;
-  remove_factor: Outcome<"ok" | "none" | "needs_second_factor">;
+  remove_factor: Outcome<"ok" | "none" | "needs_second_factor"> | NeedsProof;
   leave_for: unknown;
   came_back: Outcome<"ok", { trip: string; provider: string; redirect_to: string }> | Outcome<"none">;
   // `joined` when the account had another way in already.

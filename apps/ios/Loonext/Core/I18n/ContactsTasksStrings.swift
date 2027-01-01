@@ -50,6 +50,13 @@ enum ContactsTasksStrings {
             "contactsTasks.planBookAllMany": "Book {count} visits",
             "contactsTasks.planBookedAllOne": "1 visit booked.",
             "contactsTasks.planBookedAllMany": "{count} visits booked.",
+            "contactsTasks.planSameAgain": "{days}, same as the week before",
+            "contactsTasks.planWeekAfter": "{days}, the week after",
+            "contactsTasks.planBookedLaterOne": "1 visit booked for the week after.",
+            "contactsTasks.planBookedLaterMany": "{count} visits booked for the week after.",
+            "contactsTasks.planBookedSomeLater": "{count} visits booked, {later} of them the week after.",
+            "contactsTasks.planLastVisit": "Last visit {day}",
+            "contactsTasks.planBookedUntil": "Booked until {day}",
             "contactsTasks.planNoRoom": "No room in these two weeks",
             "contactsTasks.planTextBooked": "Text the customers about their visit",
             "contactsTasks.planTaskSearch": "Search or type a new task",
@@ -58,8 +65,10 @@ enum ContactsTasksStrings {
             "contactsTasks.planLater": "Later days",
             "contactsTasks.planAddDay": "Add a day",
             "contactsTasks.planAddDayOrPerson": "Add a day or person",
+            "contactsTasks.planAddPerson": "Add a person",
             "contactsTasks.planMove": "Move",
             "contactsTasks.planMoveDay": "Move day",
+            "contactsTasks.planDayBooked": "{day}, already booked",
             "contactsTasks.planMoveVisits": "Move visits",
             "contactsTasks.planMoveDayTitle": "Move {day}",
             "contactsTasks.planMoveVisitsTitle": "Move {name}'s visits",
@@ -179,8 +188,8 @@ enum ContactsTasksStrings {
             "contactsTasks.bulkLabelAddedMany": "Tagged {count} tasks",
             "contactsTasks.bulkLabelRemovedOne": "Removed the tag from {count} task",
             "contactsTasks.bulkLabelRemovedMany": "Removed the tag from {count} tasks",
-            "contactsTasks.bulkDeletedOne": "Deleted {count} task",
-            "contactsTasks.bulkDeletedMany": "Deleted {count} tasks",
+            "contactsTasks.bulkDeletedOne": "{count} task moved to Trash",
+            "contactsTasks.bulkDeletedMany": "{count} tasks moved to Trash",
 
             // Weekdays
             "contactsTasks.weekdayMon": "Mon",
@@ -193,6 +202,10 @@ enum ContactsTasksStrings {
 
             // Bookings
             "contactsTasks.confirmed": "Confirmed",
+            "contactsTasks.correctionQueued": "{name} will be told about the schedule change.",
+            "contactsTasks.correctionQueuedAnonymous": "The customer will be told about the schedule change.",
+            "contactsTasks.bulkDeletedTellsOne": "A text will tell the customer that their visit is canceled.",
+            "contactsTasks.bulkDeletedTellsMany": "A text will tell {count} customers that their visit is canceled.",
             "contactsTasks.correctionText": "{name} will get this text unless you stop it.",
             "contactsTasks.correctionTextAnonymous": "The customer will get this text unless you stop it.",
             "contactsTasks.correctionEdit": "Edit text",
@@ -241,12 +254,7 @@ enum ContactsTasksStrings {
             "contactsTasks.remindCustomer": "Remind this customer",
             "contactsTasks.notePlaceholder": "Add a note",
             "contactsTasks.notePost": "Post",
-            "contactsTasks.deleted": "Task deleted.",
-            "contactsTasks.deleteSummaryNote": "a note",
-            "contactsTasks.deleteSummaryNotes": "{count} notes",
-            "contactsTasks.deleteSummaryFile": "a file",
-            "contactsTasks.deleteSummaryFiles": "{count} files",
-            "contactsTasks.deleteSummaryAnd": "{first} and {second}",
+            "contactsTasks.deleted": "Task moved to Trash",
 
             // Task detail
             "contactsTasks.taskGone": "This task doesn't exist or was removed.",
@@ -254,10 +262,6 @@ enum ContactsTasksStrings {
             "contactsTasks.deleteTask": "Delete task",
             "contactsTasks.deleteForbidden":
                 "Only an admin or the owner can delete tasks.",
-            "contactsTasks.deleteTaskTitle": "Delete this task?",
-            "contactsTasks.deleteTaskBody":
-                "This task has {summary}. Deleting it removes the task and its activity "
-                + "for everyone. This can't be undone.",
             "contactsTasks.andJoiner": " and ",
             "contactsTasks.taskTitlePlaceholder": "Task title",
             "contactsTasks.calendarHold": "Calendar needs a decision",
@@ -771,6 +775,14 @@ enum ContactsTasksStrings {
 
             // Repeat (#693)
             "contactsTasks.repeat": "Repeat",
+            "contactsTasks.doAgain": "Do this again",
+            "contactsTasks.againMonths": "Every {count} months",
+            "contactsTasks.againSet": "It comes back by itself.",
+            "contactsTasks.nextOne": "Next one {when}",
+            "contactsTasks.lastDone": "Last done {when}",
+            "contactsTasks.doneWhen": "Done {when}",
+            "contactsTasks.doneWhenBy": "Done {when} by {name}",
+            "contactsTasks.doneBy": "Done by {name}",
             "contactsTasks.repeatingTask": "Repeating task",
             "contactsTasks.everyDay": "Every day",
             "contactsTasks.everyWeek": "Every week",
@@ -829,6 +841,8 @@ enum ContactsTasksStrings {
             "contactsTasks.repeatAfterWeekMany": "Repeats {n} weeks after it's done",
             "contactsTasks.repeatAfterMonthOne": "Repeats 1 month after it's done",
             "contactsTasks.repeatAfterMonthMany": "Repeats {n} months after it's done",
+            "contactsTasks.repeatAfterYearOne": "Repeats 1 year after it's done",
+            "contactsTasks.repeatAfterYearMany": "Repeats {n} years after it's done",
 
             // Which occurrences (#693)
             "contactsTasks.scopeTitle": "Repeating task",
@@ -856,6 +870,13 @@ enum ContactsTasksStrings {
             "contactsTasks.planBookAllMany": "Planifier {count} visites",
             "contactsTasks.planBookedAllOne": "1 visite planifiée.",
             "contactsTasks.planBookedAllMany": "{count} visites planifiées.",
+            "contactsTasks.planSameAgain": "{days}, comme la semaine d’avant",
+            "contactsTasks.planWeekAfter": "{days}, la semaine d’après",
+            "contactsTasks.planBookedLaterOne": "1 visite planifiée la semaine d’après.",
+            "contactsTasks.planBookedLaterMany": "{count} visites planifiées la semaine d’après.",
+            "contactsTasks.planBookedSomeLater": "{count} visites planifiées, dont {later} la semaine d’après.",
+            "contactsTasks.planLastVisit": "Dernière visite : {day}",
+            "contactsTasks.planBookedUntil": "Planifiée jusqu’au {day}",
             "contactsTasks.planNoRoom": "Pas de place dans ces deux semaines",
             "contactsTasks.planTextBooked": "Aviser les clients de leur visite par texto",
             "contactsTasks.planTaskSearch": "Rechercher ou saisir une nouvelle tâche",
@@ -864,8 +885,10 @@ enum ContactsTasksStrings {
             "contactsTasks.planLater": "Jours suivants",
             "contactsTasks.planAddDay": "Ajouter un jour",
             "contactsTasks.planAddDayOrPerson": "Autre jour ou personne",
+            "contactsTasks.planAddPerson": "Ajouter une personne",
             "contactsTasks.planMove": "Déplacer",
-            "contactsTasks.planMoveDay": "Déplacer",
+            "contactsTasks.planMoveDay": "Déplacer la journée",
+            "contactsTasks.planDayBooked": "{day}, déjà planifié",
             "contactsTasks.planMoveVisits": "Déplacer les visites",
             "contactsTasks.planMoveDayTitle": "Déplacer le {day}",
             "contactsTasks.planMoveVisitsTitle": "Déplacer les visites de {name}",
@@ -948,7 +971,7 @@ enum ContactsTasksStrings {
             "contactsTasks.showAllTasks": "Afficher toutes les tâches",
             "contactsTasks.selectTasks": "Sélectionner des tâches",
             "contactsTasks.selectAll": "Tout sélectionner ({count})",
-            "contactsTasks.bulkMarkDone": "Terminer",
+            "contactsTasks.bulkMarkDone": "Terminées",
             "contactsTasks.selectRow": "Sélectionner {title}",
             "contactsTasks.taskHeading": "Tâche",
             "contactsTasks.clearSearch": "Effacer la recherche",
@@ -985,8 +1008,8 @@ enum ContactsTasksStrings {
             "contactsTasks.bulkLabelAddedMany": "{count} tâches étiquetées",
             "contactsTasks.bulkLabelRemovedOne": "Étiquette retirée de {count} tâche",
             "contactsTasks.bulkLabelRemovedMany": "Étiquette retirée de {count} tâches",
-            "contactsTasks.bulkDeletedOne": "{count} tâche supprimée",
-            "contactsTasks.bulkDeletedMany": "{count} tâches supprimées",
+            "contactsTasks.bulkDeletedOne": "{count} tâche mise à la corbeille",
+            "contactsTasks.bulkDeletedMany": "{count} tâches mises à la corbeille",
 
             // Jours de la semaine
             "contactsTasks.weekdayMon": "lun",
@@ -999,6 +1022,10 @@ enum ContactsTasksStrings {
 
             // Rendez-vous
             "contactsTasks.confirmed": "Confirmée",
+            "contactsTasks.correctionQueued": "{name} sera avisé du changement d’horaire.",
+            "contactsTasks.correctionQueuedAnonymous": "Le client sera avisé du changement d’horaire.",
+            "contactsTasks.bulkDeletedTellsOne": "Un texto avisera le client que sa visite n’aura pas lieu.",
+            "contactsTasks.bulkDeletedTellsMany": "Un texto avisera {count} clients que leur visite n’aura pas lieu.",
             "contactsTasks.correctionText": "{name} recevra ce texto, sauf si vous l’arrêtez.",
             "contactsTasks.correctionTextAnonymous": "Le client recevra ce texto, sauf si vous l’arrêtez.",
             "contactsTasks.correctionEdit": "Modifier le texto",
@@ -1047,12 +1074,7 @@ enum ContactsTasksStrings {
             "contactsTasks.remindCustomer": "Rappeler au client",
             "contactsTasks.notePlaceholder": "Ajouter une note",
             "contactsTasks.notePost": "Publier",
-            "contactsTasks.deleted": "Tâche supprimée.",
-            "contactsTasks.deleteSummaryNote": "une note",
-            "contactsTasks.deleteSummaryNotes": "{count} notes",
-            "contactsTasks.deleteSummaryFile": "un fichier",
-            "contactsTasks.deleteSummaryFiles": "{count} fichiers",
-            "contactsTasks.deleteSummaryAnd": "{first} et {second}",
+            "contactsTasks.deleted": "Tâche mise à la corbeille",
 
             // Détail de la tâche
             "contactsTasks.taskGone": "Cette tâche n'existe pas ou a été supprimée.",
@@ -1060,10 +1082,6 @@ enum ContactsTasksStrings {
             "contactsTasks.deleteTask": "Supprimer la tâche",
             "contactsTasks.deleteForbidden":
                 "Seul un administrateur ou le propriétaire peut supprimer des tâches.",
-            "contactsTasks.deleteTaskTitle": "Supprimer cette tâche ?",
-            "contactsTasks.deleteTaskBody":
-                "Cette tâche contient {summary}. La supprimer retire la tâche et son "
-                + "activité pour tout le monde. Cette action est irréversible.",
             "contactsTasks.andJoiner": " et ",
             "contactsTasks.taskTitlePlaceholder": "Titre de la tâche",
             "contactsTasks.calendarHold": "Décision de calendrier requise",
@@ -1569,6 +1587,14 @@ enum ContactsTasksStrings {
 
             // Repeat (#693)
             "contactsTasks.repeat": "Répéter",
+            "contactsTasks.doAgain": "Refaire cette tâche",
+            "contactsTasks.againMonths": "Tous les {count} mois",
+            "contactsTasks.againSet": "Elle reviendra d'elle-même.",
+            "contactsTasks.nextOne": "La prochaine : {when}",
+            "contactsTasks.lastDone": "Dernière fois : {when}",
+            "contactsTasks.doneWhen": "Terminée : {when}",
+            "contactsTasks.doneWhenBy": "Terminée : {when}, par {name}",
+            "contactsTasks.doneBy": "Terminée par {name}",
             "contactsTasks.repeatingTask": "Tâche récurrente",
             "contactsTasks.everyDay": "Chaque jour",
             "contactsTasks.everyWeek": "Chaque semaine",
@@ -1627,6 +1653,8 @@ enum ContactsTasksStrings {
             "contactsTasks.repeatAfterWeekMany": "Se répète {n} semaines après avoir été terminée",
             "contactsTasks.repeatAfterMonthOne": "Se répète 1 mois après avoir été terminée",
             "contactsTasks.repeatAfterMonthMany": "Se répète {n} mois après avoir été terminée",
+            "contactsTasks.repeatAfterYearOne": "Se répète 1 an après avoir été terminée",
+            "contactsTasks.repeatAfterYearMany": "Se répète {n} ans après avoir été terminée",
 
             // Which occurrences (#693)
             "contactsTasks.scopeTitle": "Tâche récurrente",

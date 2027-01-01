@@ -2,7 +2,7 @@ import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClock
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { assignedPlan, dispatchConflicts } from "./dispatch";
-import type { DispatchChange, DispatchDay, DispatchPlan, StoredPlan, WorkerHours } from "./dispatch";
+import type { DispatchChange, DispatchDay, DispatchPlan, DispatchTask, StoredPlan, WorkerHours } from "./dispatch";
 import { publicRepeat } from "./repeat";
 import type { PublicRepeat } from "./repeat";
 import { visitTextSendAt } from "./visit-texts";
@@ -13,6 +13,8 @@ const QUARTER_HOUR = 15 * MINUTE;
 /** When a day starts if nobody has set any hours. */
 export const USUAL_START = "08:00";
 export const USUAL_END = "17:00";
+/** Until hours are set, nothing counts on somebody working a Saturday or a Sunday. */
+export const isWeekend = (date: string) => [0, 6].includes(new Date(date).getUTCDay());
 const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /** A gap between two bookings shorter than this isn't offered. */
 const SHORTEST_GAP = 60 * MINUTE;
@@ -42,6 +44,8 @@ export interface PlannerBooking {
 
 export interface PlannerWeek {
   today: string;
+  /** The day to open on: today, or the next day with work in it once today has none left. */
+  opens_on: string;
   days: string[];
   people: {
     id: string;
@@ -51,24 +55,36 @@ export interface PlannerWeek {
     own_hours: boolean;
     /** Days they are away, from today on. */
     time_off: { id: string; from: string; to: string }[];
-    /** By date: whether they're off, their working day, and when they're next free. */
-    days: Record<string, { off: boolean; start: string; end: string; free: string }>;
+    /**
+     * By date: whether they're off, their working day, and when they're next free.
+     * `rest` is a weekend nobody said they work, so it isn't offered unless asked for.
+     */
+    days: Record<string, { off: boolean; rest: boolean; start: string; end: string; free: string }>;
   }[];
   tasks: {
     id: string;
     title: string;
+    /** Whose it is and where, as far as is known: "Maria Alvarez" and "1214 Cypress Ave". */
+    place: string[];
     due: string | null;
     done: boolean;
     /** It has a visit today or later. One that is over puts the task back on the list to book. */
     booked: boolean;
+    /** It ran for several days in the week before the ones asked for, and has nothing booked since. */
+    goes_on: boolean;
+    /** The day of its last visit, for a task that is waiting for the next one. */
+    last_day: string | null;
     /** It is booked again by itself each time it comes round. */
     repeats: boolean;
     /** How it repeats, or did before it was stopped. */
     repeat: PublicRepeat | null;
     minutes: number | null;
     assignee_ids: string[];
-    /** Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time. */
-    customer_text: { customer: string | null; on: boolean; from: string } | null;
+    /**
+     * Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time.
+     * One after `next`, the visit they already expect, isn't told: it is another day of it.
+     */
+    customer_text: { customer: string | null; on: boolean; from: string; next: string | null } | null;
   }[];
   bookings: PlannerBooking[];
   more_tasks: boolean;
@@ -92,6 +108,13 @@ export function wallClock(instant: number, timeZone: string) {
     date: `${wall.year}-${twoDigits(wall.month)}-${twoDigits(wall.day)}`,
     time: `${twoDigits(wall.hour)}:${twoDigits(wall.minute)}`,
   };
+}
+
+export const wallTime = ({ date, time }: ReturnType<typeof wallClock>) => `${date}T${time}`;
+
+/** Whether the customer hears about a visit that is new, or moved from `was`. Another day of the one they expect isn't told. */
+export function hearsAbout({ from, next }: { from: string; next: string | null }, at: string, was?: string): boolean {
+  return at > from && (next === null || next === was || at < next);
 }
 
 export function instantAt(date: string, time: string, timeZone: string): number | null {
@@ -130,6 +153,11 @@ export function hoursOn(plan: StoredPlan, day: DispatchDay, assigneeId: string) 
   return own
     ? { off: own.start === null, opens: own.start, closes: own.end }
     : { off: day.closed, opens: day.opens_at, closes: day.closes_at };
+}
+
+function isRest(plan: StoredPlan, day: DispatchDay, assigneeId: string): boolean {
+  const { off, closes } = hoursOn(plan, day, assigneeId);
+  return !off && !closes && isWeekend(day.date);
 }
 
 function nextFree(plan: StoredPlan, day: DispatchDay, assigneeId: string, now: number): string {
@@ -192,12 +220,30 @@ function savedBooking(block: StoredPlan["blocks"][number], timeZone: string): Om
   };
 }
 
+/** A job that ran for several days before the ones asked for, with nothing booked since. It mostly isn't finished. */
+export function goesOn(task: DispatchTask, plan: Pick<StoredPlan, "days">): boolean {
+  return !task.done && !task.repeats && (task.days_before ?? 0) > 1 && Boolean(task.last_visit_ends) &&
+    ms(task.last_visit_ends ?? "") <= ms(plan.days[0].start);
+}
+
+/** Somebody is still to work that day, or a visit is still to end. */
+function hasWorkLeft(plan: StoredPlan, day: DispatchDay, now: number): boolean {
+  const visits = plan.blocks.some((block) => ms(block.ends_at) > now &&
+    ms(block.starts_at) >= ms(day.start) && ms(block.starts_at) < ms(day.end));
+  return visits || plan.members.some(({ id }) => {
+    const { off, closes } = hoursOn(plan, day, id);
+    if (off || isRest(plan, day, id)) return false;
+    return (closes ? ms(closes) : instantAt(day.date, USUAL_END, plan.timezone) ?? ms(day.end)) > now;
+  });
+}
+
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const warned = warnings(assignedPlan(plan), now);
   const today = wallClock(now, plan.timezone).date;
   const textable = wallClock(visitTextSendAt(now, plan.timezone, null).getTime() + VISIT_TEXT_LEAD, plan.timezone);
   return {
     today,
+    opens_on: plan.days.find((day) => day.date >= today && hasWorkLeft(plan, day, now))?.date ?? today,
     days: plan.days.map((day) => day.date),
     people: plan.members.map(({ id, name, shifts = {}, time_off = [] }) => ({
       id, name, time_off,
@@ -207,20 +253,30 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
         const { off, opens, closes } = hoursOn(plan, day, id);
         return [day.date, {
           off,
+          rest: isRest(plan, day, id),
           start: opens ? wallClock(ms(opens), plan.timezone).time : USUAL_START,
           end: closes ? wallClock(ms(closes), plan.timezone).time : USUAL_END,
           free: nextFree(plan, day, id, now),
         }];
       })),
     })),
-    tasks: plan.tasks.map((task) => ({
-      id: task.id, title: task.title, done: task.done, repeats: task.repeats ?? false,
-      repeat: task.series ? publicRepeat(task.series) : null,
-      booked: Boolean(task.last_visit_ends) && wallClock(ms(task.last_visit_ends ?? "") - 1, plan.timezone).date >= today,
-      due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
-      minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
-      customer_text: task.customer_text ? { ...task.customer_text, from: `${textable.date}T${textable.time}` } : null,
-    })),
+    tasks: plan.tasks.map((task) => {
+      const lastDay = task.last_visit_ends ? wallClock(ms(task.last_visit_ends) - 1, plan.timezone).date : null;
+      const booked = lastDay !== null && lastDay >= today;
+      const goes_on = goesOn(task, plan);
+      return {
+        id: task.id, title: task.title, place: [task.customer, task.street].filter((part) => part !== null && part !== undefined),
+        done: task.done, repeats: task.repeats ?? false,
+        repeat: task.series ? publicRepeat(task.series) : null,
+        booked, goes_on, last_day: booked && !goes_on ? null : lastDay,
+        due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
+        minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
+        customer_text: task.customer_text ? {
+          ...task.customer_text, from: wallTime(textable),
+          next: task.next_visit_starts ? wallTime(wallClock(ms(task.next_visit_starts), plan.timezone)) : null,
+        } : null,
+      };
+    }),
     bookings: plan.blocks.map((block) => ({
       ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,
     })),
@@ -228,7 +284,13 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   };
 }
 
-/** Null when a time doesn't exist that day, or a booking runs past 12 hours. */
+/** When a visit is over: the next morning when it ends no later than it starts, also on the night the clocks change. */
+function endOf({ date, start, end }: Pick<BookingToSave, "date" | "start" | "end">, timeZone: string): number | null {
+  if (end > start) return instantAt(date, end, timeZone);
+  return instantAt(new Date(ms(date) + DAY).toISOString().slice(0, 10), end, timeZone);
+}
+
+/** Null when a booking runs past 12 hours. */
 export function bookingChanges(
   plan: StoredPlan, save: BookingToSave[], remove: string[],
 ): BookingChange[] | null {
@@ -240,10 +302,8 @@ export function bookingChanges(
   });
   for (const booking of save) {
     const from = instantAt(booking.date, booking.start, plan.timezone);
-    const sameDay = instantAt(booking.date, booking.end, plan.timezone);
-    if (from === null || sameDay === null) return null;
-    const until = sameDay > from ? sameDay : sameDay + DAY;
-    if (until - from > LONGEST_BOOKING) return null;
+    const until = endOf(booking, plan.timezone);
+    if (from === null || until === null || until - from > LONGEST_BOOKING) return null;
     const visit = Boolean(tasks.get(booking.task_id)?.address);
     const id = booking.id ?? crypto.randomUUID();
     changes.push({

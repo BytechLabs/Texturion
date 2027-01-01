@@ -715,9 +715,11 @@ func quoteEventLine(_ event: ConversationEvent, actor: String, locale: String? =
     case "quote_sent":
         line = AppStrings.translate(locale, "thread.sysQuoteSent", ["by": actor])
     case "quote_accepted":
-        line = AppStrings.translate(locale, "thread.sysQuoteAccepted")
-    case "quote_declined":
         // The customer from their link, or somebody here who heard it on the phone.
+        line = event.actor_user_id == nil
+            ? AppStrings.translate(locale, "thread.sysQuoteAccepted")
+            : AppStrings.translate(locale, "thread.sysQuoteAcceptedBy", ["by": actor])
+    case "quote_declined":
         line = event.actor_user_id == nil
             ? AppStrings.translate(locale, "thread.sysQuoteDeclined")
             : AppStrings.translate(locale, "thread.sysQuoteDeclinedBy", ["by": actor])

@@ -94,6 +94,7 @@ const CODE_PURPOSES: Record<string, [string, string]> = {
   release_number: ["release a number", "libérer un numéro"],
   delete_records: ["delete records", "supprimer des éléments"],
   make_admin: ["make somebody an admin", "nommer un administrateur"],
+  change_second_step: ["change two-factor", "modifier la double authentification"],
   relax_mfa: ["stop requiring two-factor", "ne plus exiger la double authentification"],
 };
 const OTHER_PURPOSE: [string, string] = ["confirm a change", "confirmer un changement"];
@@ -1125,12 +1126,12 @@ export function auditSentence(row: AuditSentenceRow, reader: AuditReader): strin
   const name = subjectName(row, before, after);
   const noun = pick(NOUNS[row.target_type] ?? CUSTOMER_NOUN, locale);
   const system = row.actor_user_id === null ? COMPANY_NAME : null;
+  const title = name === null ? noun : quoted(name, locale);
+  const recordName = row.target_type === "task" ? title : record(row.target_type, name ?? noun, locale);
   const subject: Subject = {
     who: text(row.actor_name) ?? system ?? (locale === "en" ? "Someone" : "Quelqu'un"),
-    name: row.action.startsWith("record.")
-      ? record(row.target_type, name ?? noun, locale)
-      : name ?? noun,
-    title: name === null ? noun : quoted(name, locale),
+    name: row.action.startsWith("record.") ? recordName : name ?? noun,
+    title,
     before,
     after,
     reader,

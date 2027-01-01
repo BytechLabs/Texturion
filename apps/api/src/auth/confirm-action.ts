@@ -216,7 +216,7 @@ export async function requireRecentProof(c: Context<AppEnv>): Promise<Response |
 type Proof = "given" | "authenticator" | "email";
 
 /** What a proof lasts for. The names go to the apps, which say which one they ask for. */
-export const PROVED_ACTIONS = ["delete_records", "make_admin"] as const;
+export const PROVED_ACTIONS = ["delete_records", "make_admin", "change_second_step"] as const;
 export type ProvedAction = (typeof PROVED_ACTIONS)[number];
 
 /** Whether this sign-in proved in the last ten minutes who is asking, and if not, how it can. */
@@ -276,6 +276,25 @@ export async function requireProofToGiveRole(
   if (!roleHasCapability(role, "records.delete")) return null;
   if (before && roleHasCapability(before, "records.delete")) return null;
   return requireRecentSignInProof(c, "make_admin");
+}
+
+/**
+ * Before a second step is added, removed, or gets new recovery codes. Null when this sign-in
+ * has given proof. Sign-in asks the same question of its own when the change arrives, so the
+ * rule is the database's (api_missing_proof).
+ */
+export async function requireProofForSecondStep(
+  c: Context<AppEnv>,
+  { isAfterAdding = false }: { /** Adding the one just set up took proof already. */ isAfterAdding?: boolean } = {},
+): Promise<Response | null> {
+  const { data, error } = await getDb(getEnv(c.env)).rpc("api_missing_proof", {
+    p_user_id: c.get("userId"),
+    p_session_id: c.get("sessionId") ?? null,
+    p_after_adding: isAfterAdding,
+  });
+  if (error) throw new Error(`api_missing_proof failed: ${error.message}`);
+  if (data === null) return null;
+  return askForProof(c, data === "authenticator" ? "authenticator" : "email", "change_second_step");
 }
 
 /** False when `count` more would go past a limit. With proof they are always counted. */

@@ -42,6 +42,8 @@ class TimestampFormatTest {
         assertEquals("Monday, December 21", TimestampFormat.fullDay(monday, "en"))
         assertEquals("lundi 21 décembre", TimestampFormat.fullDay(monday, "fr-CA"))
         assertEquals("Mon", TimestampFormat.shortWeekday(monday, "en"))
+        assertEquals("M", TimestampFormat.weekdayLetter(monday, "en"))
+        assertEquals("L", TimestampFormat.weekdayLetter(monday, "fr-CA"))
 
         fun range(start: String, end: String, locale: String = "en") =
             TimestampFormat.timeRange(LocalTime.parse(start), LocalTime.parse(end), locale)

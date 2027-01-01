@@ -97,13 +97,14 @@ struct WorkPanel<MoneyForm: View>: View {
         let newTask = LineAction(id: "task", label: t("thread.newTask"), onSelect: actions.onNewTask)
         return WorkSection(title: t("thread.workTasks"), addLabel: newTask.label, add: canWrite ? [newTask] : []) {
             if work.tasksFailed { couldNotRead(actions.onRetryTasks) }
-            ForEach(showsDone ? open + done : open) { row in taskLine(row) }
+            ForEach(open) { row in taskLine(row) }
             if !done.isEmpty {
                 FoldButton(
                     label: showsDone ? t("thread.hideDone") : t("thread.showDone", ["count": String(done.count)]),
                     isOpen: $showsDone
                 )
                 .workFold()
+                if showsDone { ForEach(done) { row in taskLine(row) } }
             }
         }
     }
@@ -255,7 +256,7 @@ private struct TaskLine: View {
                         if step != nil { arrow }
                     }
                     if let blocker { blocked(blocker) }
-                    if !done { under }
+                    if !done || !row.line.isEmpty { under }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if step == nil { arrow }
@@ -286,7 +287,7 @@ private struct TaskLine: View {
 
     private var under: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if blocker == nil {
+            if !done, blocker == nil {
                 TaskPriorityMark(priority: row.task.priorityValue, ink: tone?.ink)
             }
             if !row.line.isEmpty {

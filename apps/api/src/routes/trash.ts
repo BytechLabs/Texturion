@@ -1,7 +1,8 @@
 /**
  * #691 — deleting a message, a conversation, a call or a voicemail, and the
  * workspace Trash that holds them for 30 days. A file waits there too; its delete
- * route is in routes/attachments.ts, because its uploader may also delete it.
+ * route is in routes/attachments.ts, because its uploader may also delete it. So does a
+ * task, with everything on it; its delete route is in routes/tasks.ts.
  *
  * Every route here asks for `records.delete`: owner and admin by default, never a
  * member. The one exception is somebody's own note, which its author can delete
@@ -303,13 +304,14 @@ trashRoutes.get("/trash/source-tasks/:kind/:id", requireCapability("records.dele
 });
 
 /**
- * GET /v1/trash — what is in the Trash, newest deletion first. `include=files` adds
- * deleted files. An app that does not ask for them was made before they were kept
- * here, and could not show one.
+ * GET /v1/trash — what is in the Trash, newest deletion first. `include=files,tasks` adds
+ * deleted files and tasks. An app that does not ask for them was made before they were
+ * kept here, and could not show one.
  */
 trashRoutes.get("/trash", requireCapability("records.delete"), async (c) => {
   const limit = parseLimit(c, 25, 100);
   const cursor = parseCursor(c);
+  const include = c.req.query("include")?.split(",");
   const who = await whoIs(c);
 
   const rows = unwrap<({ id: string; deleted_at: string } & Record<string, unknown>)[]>(
@@ -319,7 +321,8 @@ trashRoutes.get("/trash", requireCapability("records.delete"), async (c) => {
       p_cursor_ts: cursor?.ts ?? null,
       p_cursor_id: cursor?.id ?? null,
       p_hidden_number_ids: who.hidden,
-      p_include_files: c.req.query("include") === "files",
+      p_include_files: include?.includes("files") ?? false,
+      p_include_tasks: include?.includes("tasks") ?? false,
     }),
     "trash list",
   );
@@ -405,7 +408,13 @@ trashRoutes.post(
     if (!allowed) return roleRefused(c);
     const who = await whoIs(c);
 
-    const result = unwrap<{ outcome: string; scheduled_restored?: number; scheduled_missed?: number }>(
+    const result = unwrap<{
+      outcome: string;
+      scheduled_restored?: number;
+      scheduled_missed?: number;
+      /** What the customer is about to be told, because a visit they had been told about is on again. */
+      correction?: { id: string; body: string; recipient: string | null } | null;
+    }>(
       await who.db.rpc("api_restore_trash", {
         p_company_id: who.companyId,
         p_user_id: who.userId,
@@ -437,6 +446,7 @@ trashRoutes.post(
         scheduled_restored: result.scheduled_restored ?? 0,
         scheduled_missed: result.scheduled_missed ?? 0,
       }),
+      ...(result.correction && { correction: result.correction }),
     });
   },
 );

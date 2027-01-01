@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -186,6 +187,17 @@ internal fun TaskBlockers(links: List<TaskLink>, onOpenTask: ((taskId: String) -
                     modifier = Modifier.padding(vertical = fieldLinePadding(style)),
                 )
             }
+        }
+    }
+}
+
+/** The same work at another time, which is a task of its own. */
+@Composable
+internal fun OtherTaskRow(icon: ImageVector, text: String, onOpen: (() -> Unit)?) {
+    val style = MaterialTheme.typography.bodyLarge
+    LinkPress(onOpen = onOpen, onRemove = null) {
+        FieldRow(icon, action = onOpen?.let { { OpenArrow(Modifier.padding(top = 14.dp, end = 12.dp)) } }) {
+            Text(text, style = style, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = fieldLinePadding(style)))
         }
     }
 }

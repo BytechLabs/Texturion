@@ -36,6 +36,41 @@ func blockersOf(_ links: [TaskLink]) -> [TaskLink] {
     links.filter { $0.relation == TaskRelation.blockedBy && !$0.done }
 }
 
+/// A line that opens a task.
+private struct OpensTask<Label: View>: View {
+    let taskId: String
+    let spoken: String
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button {
+            AppRouter.shared.openTaskId = taskId
+        } label: {
+            HStack(spacing: 10) {
+                label()
+                Image(systemName: "chevron.right")
+                    .font(.scaled(IconSize.small, weight: .medium))
+                    .foregroundStyle(BrandColor.muted500)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
+    }
+}
+
+/// The same work at another time, which is a task of its own.
+struct OtherTaskRow: View {
+    let task: OtherTask
+    let icon: String
+    let text: String
+
+    var body: some View {
+        OpensTask(taskId: task.id, spoken: text) { TaskRow(icon: icon) { Text(text) } }
+    }
+}
+
 /// Pressing one opens the task. Holding it takes the link off.
 private struct LinkPress<Label: View>: View {
     let link: TaskLink
@@ -50,23 +85,10 @@ private struct LinkPress<Label: View>: View {
     }
 
     var body: some View {
-        Button {
-            AppRouter.shared.openTaskId = link.task_id
-        } label: {
-            HStack(spacing: 10) {
-                label()
-                Image(systemName: "chevron.right")
-                    .font(.scaled(IconSize.small, weight: .medium))
-                    .foregroundStyle(BrandColor.muted500)
-                    .accessibilityHidden(true)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(spoken)
-        // The line through it can't be heard.
-        .accessibilityValue(link.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
-        .recordContextMenu(Self.remove) { _, _ in onRemove(link) }
+        OpensTask(taskId: link.task_id, spoken: spoken, label: label)
+            // The line through it can't be heard.
+            .accessibilityValue(link.done ? AppStrings.translate(appLocale, "taskRefs.stateDone") : "")
+            .recordContextMenu(Self.remove) { _, _ in onRemove(link) }
     }
 }
 

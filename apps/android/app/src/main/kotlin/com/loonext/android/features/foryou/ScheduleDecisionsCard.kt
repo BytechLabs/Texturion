@@ -29,6 +29,8 @@ import com.loonext.android.core.model.ScheduleDecision
 import com.loonext.android.core.model.ScheduleDecisionRequest
 import com.loonext.android.core.model.ScheduleDecisionSnapshot
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.zoneNameId
+import com.loonext.android.core.time.zoneOf
 import com.loonext.android.features.tasks.parseInstant
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.SecondaryButton
@@ -138,7 +140,7 @@ internal fun ScheduleDecisionsCard(
 private fun ScheduleSnapshot(label: String, snapshot: ScheduleDecisionSnapshot) {
     Text(label, style = MaterialTheme.typography.labelMedium)
     Text(snapshot.title, style = MaterialTheme.typography.bodySmall)
-    runCatching { ZoneId.of(snapshot.time_zone) }.getOrNull()?.let { zone ->
+    zoneOf(snapshot.time_zone)?.let { zone ->
         val locale = LocalAppLocale.current
         val start = TimestampFormat.exact(snapshot.start, locale, zone)
         val end = TimestampFormat.exact(snapshot.end, locale, zone)
@@ -147,7 +149,7 @@ private fun ScheduleSnapshot(label: String, snapshot: ScheduleDecisionSnapshot) 
 }
 
 private val ScheduleDecision.zone: ZoneId?
-    get() = runCatching { ZoneId.of(ours?.time_zone ?: theirs?.time_zone ?: connection.time_zone) }.getOrNull()
+    get() = zoneOf(ours?.time_zone ?: theirs?.time_zone ?: connection.time_zone)
 
 private fun scheduleReason(row: ScheduleDecision): String = when (row.state) {
     "conflict" -> when (row.provider_condition) {
@@ -192,7 +194,7 @@ private fun MovedSchedulePicker(due: String?, zone: ZoneId, onDismiss: () -> Uni
         val offsets = zone.rules.getValidOffsets(local)
         ConfirmDialog(
             title = t("calendarFeed.newDateLabel"),
-            body = t("calendarFeed.newDateTimeZone", "zone" to zone.id),
+            body = t("calendarFeed.newDateTimeZone", "zone" to zoneNameId(zone)),
             confirmLabel = t("calendarFeed.saveMovedDate"),
             confirmEnabled = offsets.size == 1,
             onDismiss = onDismiss,

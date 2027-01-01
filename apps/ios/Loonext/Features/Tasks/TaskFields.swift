@@ -13,9 +13,19 @@ struct TaskReminder: Equatable {
     let news: String?
 }
 
+/// The same work at another time.
+struct OtherTask: Equatable {
+    let id: String
+    let when: TaskWhen
+}
+
 /// What a task says about itself, before and after it exists.
 struct TaskFieldValues {
     var booked: TaskWhen?
+    /// Every visit still ahead, that one first. None once the task is done.
+    var visits: [VisitAhead] = []
+    /// Its visit is over, and it is still open.
+    var isVisitOver = false
     var due: TaskDue?
     /// Late, and still open.
     var isOverdue = false
@@ -23,6 +33,10 @@ struct TaskFieldValues {
     var isConfirmed = false
     var people: [AssigneeFace] = []
     var customer: TaskCustomer?
+    /// What they can be told on the day of the visit.
+    var onMyWay: [OnMyWayChoice] = []
+    /// What they were told about today.
+    var told: ToldCustomer?
     var reminder: TaskReminder?
     var address = ""
     /// Where an address that nobody typed came from.
@@ -33,19 +47,30 @@ struct TaskFieldValues {
     /// A saved repeat can be paused.
     var isRepeatSaved = false
     var labels: [TaskLabel] = []
+    var isDone = false
+    /// When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes.
+    var finished: TaskWhen?
+    var finishedBy: AssigneeFace?
+    /// The one to do next, once this one is finished.
+    var nextOne: OtherTask?
+    /// The last time it was done, on the one that came after.
+    var lastOne: OtherTask?
 }
 
 /// What pressing each row does. A nil one leaves its row, or that part of it, out.
 struct TaskFieldActions {
-    var openPlanner: (@MainActor () -> Void)?
-    /// Set once the visit is over and the task is still open.
-    var bookAgain: (@MainActor () -> Void)?
+    /// Changes that visit, or books another. Nil for a task that is done, and for somebody who can only read.
+    var book: (@MainActor (VisitAhead?) -> Void)?
+    /// Has the finished work done again, that many months from now.
+    var again: (@MainActor (Int) -> Void)?
     let setDue: @MainActor (TaskDue?) -> Void
     let setPeople: @MainActor ([String]) -> Void
     /// Nil when the text or call a task came from decides its customer.
     var setCustomer: (@MainActor (Contact?) -> Void)?
     var openCustomer: (@MainActor () -> Void)?
     var openConversation: (@MainActor () -> Void)?
+    /// Tells them somebody is driving there.
+    var sayOnMyWay: (@MainActor (OnMyWayChoice) -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
@@ -97,18 +122,20 @@ struct TaskFields: View {
     @State private var sheet: Sheet?
     @State private var typing: Typed?
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            finished
             priority
             blockers
             when
-            if showsPeople { people }
+            if showsPeople, !peopleAreOnVisits, !isByThemAlone { people }
             customer
             if !values.address.isEmpty || typing == .address { address }
             if !values.notes.isEmpty || typing == .notes { notes }
             extras
-            offers
+            offers.padding(.top, 8)
         }
         .sheet(item: $sheet) { sheetContent($0) }
     }
@@ -117,8 +144,10 @@ struct TaskFields: View {
         AppStrings.translate(appLocale, key, vars)
     }
 
+    private var clock: TaskClock { TaskClock(in: workspaceZone) }
+
     private func words(_ when: TaskWhen) -> String {
-        formatWhen(when, now: Date(), underHeading: false, locale: appLocale)
+        formatWhen(when, clock: clock, underHeading: false, locale: appLocale)
     }
 
     /// A row that opens something.
@@ -140,30 +169,77 @@ struct TaskFields: View {
 
     // MARK: - When
 
+    /// Who finished it, when that says something.
+    private var finisher: String? {
+        guard hasCrew, values.finished != nil, let by = values.finishedBy else { return nil }
+        return by.id == choices.meUserId ? text("thread.you") : by.name
+    }
+
+    /// The first line has their name already.
+    private var isByThemAlone: Bool { finisher != nil && values.people.map(\.id) == [values.finishedBy?.id] }
+
+    /// "Done Dec 24, 1:10 PM by Sam Rivera". Working alone, there is no need to say who.
+    @ViewBuilder
+    private var finished: some View {
+        if let done = values.finished {
+            let name = finisher
+            TaskRow(icon: "calendar") {
+                Text(text(
+                    name == nil ? "contactsTasks.doneWhen" : "contactsTasks.doneWhenBy",
+                    ["when": words(done), "name": name ?? ""]
+                ))
+            }
+        }
+    }
+
     private var isBooked: Bool { values.booked != nil }
+
+    /// The visits say who goes, because it isn't everybody on the task every time.
+    private var namesCrews: Bool { hasCrew && values.visits.crewsDiffer(from: values.people) }
+    private var peopleAreOnVisits: Bool { namesCrews && values.visits.nameEverybody(of: values.people) }
+
+    private var nextCrew: String? {
+        guard namesCrews else { return nil }
+        return values.visits.first?.crewText(meUserId: choices.meUserId, locale: appLocale)
+    }
+
+    /// Nobody is going to the next visit.
+    private var needsPeople: Bool { namesCrews && values.visits.first?.crew.isEmpty == true }
+
+    /// Pressing it changes the visit. One that is over stays as it was.
+    @ViewBuilder
+    private func bookedRow(_ booked: TaskWhen) -> some View {
+        let isOver = values.isVisitOver
+        let ink = isOver || needsPeople ? LeadTone.late.ink : BrandColor.ink
+        let day = text(isOver || values.isDone ? "thread.leadWasBooked" : "contactsTasks.bookedWhen", ["when": words(booked)])
+        let title = [day, nextCrew].compactMap { $0 }.joined(separator: ", ")
+        if let next = values.visits.first, let book = actions.book {
+            pressable("calendar.badge.clock", title, color: ink) { book(next) }
+        } else {
+            TaskRow(icon: "calendar.badge.clock", iconColor: ink == BrandColor.ink ? BrandColor.muted600 : ink) {
+                Text(title).foregroundStyle(ink)
+            }
+        }
+    }
 
     @ViewBuilder
     private var when: some View {
-        if let booked = values.booked, let openPlanner = actions.openPlanner {
-            TaskRowWithActions(isLate: actions.bookAgain != nil) {
-                pressable(
-                    "calendar.badge.clock",
-                    text(
-                        actions.bookAgain == nil ? "contactsTasks.bookedWhen" : "thread.leadWasBooked",
-                        ["when": words(booked)]
-                    ),
-                    color: actions.bookAgain == nil ? BrandColor.ink : LeadTone.late.ink,
-                    action: openPlanner
-                )
+        if let booked = values.booked {
+            TaskRowWithActions(isLate: values.isVisitOver || needsPeople) {
+                bookedRow(booked)
             } actions: {
-                if let bookAgain = actions.bookAgain {
-                    Button(text("contactsTasks.bookAgain"), action: bookAgain)
+                if !values.isVisitOver {
+                    dateMarks
+                } else if let book = actions.book {
+                    Button(text("contactsTasks.bookAgain")) { book(nil) }
                         .buttonStyle(.secondary)
                         .controlSize(.small)
-                } else {
-                    dateMarks
                 }
             }
+            LaterVisits(
+                visits: values.visits, namesCrews: namesCrews, meUserId: choices.meUserId,
+                clock: clock, onOpen: actions.book
+            )
         }
         if let due = values.due {
             TaskRowWithActions(isLate: values.isOverdue) {
@@ -218,6 +294,9 @@ struct TaskFields: View {
             TaskRowWithActions {
                 customerName(customer)
             } actions: {
+                if let say = actions.sayOnMyWay, !values.onMyWay.isEmpty {
+                    NextStepButton(step: onMyWayStep(values.onMyWay, locale: appLocale, onChoose: say), tone: .plain)
+                }
                 if let openConversation = actions.openConversation {
                     TaskRowIconButton(
                         title: text("contactsTasks.openTheConversation"), icon: "bubble.left", action: openConversation
@@ -225,6 +304,13 @@ struct TaskFields: View {
                 }
                 if let setCustomer = actions.setCustomer {
                     TaskRowIconButton(title: text("contactsTasks.removeCustomer"), icon: "xmark") { setCustomer(nil) }
+                }
+            }
+            if let told = values.told {
+                TaskRow(icon: nil, verticalPadding: 0) {
+                    Text(told.words)
+                        .font(.golos(13, weight: told.hasFailed ? .medium : .regular))
+                        .foregroundStyle(told.hasFailed ? BrandColor.destructive : BrandColor.ink)
                 }
             }
         }
@@ -322,7 +408,15 @@ struct TaskFields: View {
 
     @ViewBuilder
     private var extras: some View {
-        if let rule = values.repeatRule {
+        if let last = values.lastOne {
+            OtherTaskRow(
+                task: last, icon: "clock.arrow.circlepath",
+                text: text("contactsTasks.lastDone", ["when": words(last.when)])
+            )
+        }
+        if let next = values.nextOne {
+            OtherTaskRow(task: next, icon: "repeat", text: text("contactsTasks.nextOne", ["when": words(next.when)]))
+        } else if let rule = values.repeatRule {
             repeatMenu {
                 TaskRow(icon: "repeat") { Text(taskRepeatDetailLine(rule, locale: appLocale)) }
             }
@@ -344,9 +438,12 @@ struct TaskFields: View {
 
     private var offers: some View {
         WrappingRows(spacing: 8) {
-            if !isBooked, let openPlanner = actions.openPlanner {
-                Button(action: openPlanner) {
-                    TaskAddLabel(title: text("contactsTasks.bookTime"), icon: "calendar.badge.clock")
+            if !isBooked || !values.visits.isEmpty, let book = actions.book {
+                Button { book(nil) } label: {
+                    TaskAddLabel(
+                        title: text(isBooked ? "contactsTasks.planAddDay" : "contactsTasks.bookTime"),
+                        icon: "calendar.badge.clock"
+                    )
                 }
             }
             if offersDue {
@@ -354,13 +451,17 @@ struct TaskFields: View {
                     TaskAddLabel(title: text("contactsTasks.addDueDate"), icon: "calendar")
                 }
             }
-            if hasCrew, values.people.isEmpty {
+            if hasCrew, !values.isDone, !peopleAreOnVisits, values.people.isEmpty {
                 Button { sheet = .people } label: {
                     TaskAddLabel(title: text("contactsTasks.assignSomeone"), icon: "person.2")
                 }
             }
             if values.repeatRule == nil {
-                repeatMenu { TaskAddLabel(title: text("contactsTasks.repeat"), icon: "repeat") }
+                if !values.isDone {
+                    repeatMenu { TaskAddLabel(title: text("contactsTasks.repeat"), icon: "repeat") }
+                } else if let again = actions.again {
+                    againMenu(again)
+                }
             }
             if hasMore {
                 Menu { more } label: { TaskAddLabel(title: text("contactsTasks.addMore"), icon: "plus") }
@@ -377,17 +478,17 @@ struct TaskFields: View {
     private var hasMore: Bool {
         let isComplete = !values.address.isEmpty && !values.notes.isEmpty && !values.labels.isEmpty
         let hasCustomer = values.customer != nil || actions.setCustomer == nil
-        let hasAll = isComplete && hasCustomer && values.due != nil && values.priority.isFlagged
-        return !hasAll || actions.addChecklist != nil
+        guard isComplete, hasCustomer else { return true }
+        return !values.isDone && (values.due == nil || !values.priority.isFlagged || actions.addChecklist != nil)
     }
 
     /// What few tasks need, out of the way until it's asked for.
     @ViewBuilder
     private var more: some View {
-        if let addChecklist = actions.addChecklist {
+        if !values.isDone, let addChecklist = actions.addChecklist {
             Button(text("contactsTasks.checklist"), systemImage: "checklist", action: addChecklist)
         }
-        if values.due == nil, !offersDue {
+        if values.due == nil, !offersDue, !values.isDone {
             Button(text("contactsTasks.addDueDate"), systemImage: "calendar") { sheet = .due }
         }
         if values.customer == nil, actions.setCustomer != nil {
@@ -399,7 +500,7 @@ struct TaskFields: View {
         if values.notes.isEmpty {
             Button(text("contactsTasks.addDetails"), systemImage: "text.alignleft") { typing = .notes }
         }
-        if !values.priority.isFlagged {
+        if !values.priority.isFlagged, !values.isDone {
             priorityMenu { Label(text("contactsTasks.priority"), systemImage: "flag") }
         }
         if values.labels.isEmpty {
@@ -437,11 +538,26 @@ struct TaskFields: View {
         }
     }
 
+    /// Finished work that is worth doing again later: a yearly service, a check after the winter.
+    private func againMenu(_ again: @escaping @MainActor (Int) -> Void) -> some View {
+        Menu {
+            ForEach(taskAgainAfter, id: \.self) { months in
+                Button(
+                    months == 12
+                        ? text("contactsTasks.everyYear")
+                        : text("contactsTasks.againMonths", ["count": String(months)])
+                ) { again(months) }
+            }
+        } label: {
+            TaskAddLabel(title: text("contactsTasks.doAgain"), icon: "repeat")
+        }
+    }
+
     private func openCustomRepeat() { sheet = .customRepeat }
 
     /// The day a repeat counts from: the due date, else the day it is booked, else today.
     private var countsFrom: String {
-        values.due?.day ?? max(values.booked?.day ?? "", taskDateKey(Date()))
+        values.due?.day ?? max(values.booked?.day ?? "", clock.today)
     }
 
     private func repeats(_ draft: TaskRepeatDraft) {
@@ -475,7 +591,7 @@ struct TaskFields: View {
     private func sheetContent(_ sheet: Sheet) -> some View {
         switch sheet {
         case .due:
-            TaskDueSheet(initial: values.due, onSave: actions.setDue)
+            TaskDueSheet(initial: values.due, clock: clock, onSave: actions.setDue)
         case .people:
             TaskAssigneesSheet(
                 members: choices.members,

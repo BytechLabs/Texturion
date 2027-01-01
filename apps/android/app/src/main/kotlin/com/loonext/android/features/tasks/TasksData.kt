@@ -214,6 +214,10 @@ class TaskMutations(private val api: ApiClient) {
             },
         )
 
+    /** The same work, that many months from today, and from each time it is done after that. */
+    suspend fun doAgain(companyId: String, taskId: String, months: Int): Task =
+        patch(companyId, taskId, buildJsonObject { put("repeat", againJson(months)) })
+
     /** #693: attach a workspace tag by id, or by name (created if new). */
     suspend fun addLabel(
         companyId: String,

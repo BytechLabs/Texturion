@@ -298,7 +298,10 @@ enum A11yFixtureData {
     }
 
     private static func doneTasks() -> [[String: Any]] {
-        [task("d1", "Flush tank", done: true), task("d2", "Pay invoice", done: true)]
+        [
+            task("d1", "Flush tank", done: true, ["done_at": time(0, 9), "done_by_user_id": "u1"]),
+            task("d2", "Pay invoice", done: true, ["done_at": time(-3, 16), "done_by_user_id": "u3"]),
+        ]
     }
 
     // MARK: One task
@@ -462,12 +465,13 @@ enum A11yFixtureData {
             "people": crew,
             "tasks": [
                 ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"],
-                 "repeats": true, "repeat": ["kind": "schedule", "unit": "week", "every": 1] as [String: Any]] as [String: Any],
+                 "place": ["Dana Whitcomb", "41 Bay St"], "repeats": true, "repeat": ["kind": "schedule", "unit": "week", "every": 1] as [String: Any]] as [String: Any],
                 ["id": "fence", "title": "Mend fence", "done": false, "booked": true,
-                 "assignee_ids": [String]()] as [String: Any],
+                 "place": ["Priya Natarajan"], "assignee_ids": [String]()] as [String: Any],
                 ["id": "vent", "title": "Clean vent", "done": false, "booked": false,
                  "assignee_ids": [String]()] as [String: Any],
-                ["id": "faucet", "title": "Replace faucet", "done": false, "booked": true, "assignee_ids": ["u1"]] as [String: Any],
+                ["id": "faucet", "title": "Replace faucet", "done": false, "booked": true, "assignee_ids": ["u1"],
+                 "place": ["Leo Martin", "12 Oak Street"]] as [String: Any],
                 ["id": "drain", "title": "Clear drain", "done": false, "booked": true, "assignee_ids": ["u3"]] as [String: Any],
                 ["id": "gate", "title": "Repair gate", "due": PlannerClock.shift(today, by: -1),
                  "done": false, "booked": false, "assignee_ids": [String]()] as [String: Any],

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -101,7 +102,7 @@ class ConversationScreenTest {
     private fun quote(status: String = "viewed", task: String = "null", cents: Int = 185_000) =
         """{"id":"q1","conversation_id":"c1","contact_id":"k1","amount_cents":$cents,"currency":"usd","description":"Replace the water heater",
             "status":"$status","effective_status":"$status","expires_at":"${from(200.0)}","sent_at":"${at(3, "11:00")}","created_at":"${at(3, "11:00")}",
-            "allowed_actions":${mapOf("viewed" to """["remind","revise","withdraw","decline"]""", "draft" to """["send","edit","delete"]""", "declined" to """["revise"]""", "withdrawn" to """["revise"]""")[status] ?: "[]"},"task":$task}"""
+            "allowed_actions":${mapOf("viewed" to """["remind","revise","accept","withdraw","decline"]""", "draft" to """["send","edit","delete"]""", "declined" to """["revise"]""", "withdrawn" to """["revise"]""")[status] ?: "[]"},"task":$task}"""
 
     /** One whose text never arrived. */
     private fun lost(textId: String) = quote("draft", cents = 125_000)
@@ -149,7 +150,7 @@ class ConversationScreenTest {
         texts = texts, events = happened, payments = listOf(owed()), quotes = listOf(quote()),
         tasks = listOf(
             task("t1", "Order the 50 gallon Rheem", ""","message_id":"n1","due_at":"${at(-1, "09:00")}","due_time_set":true"""),
-            task("t2", "Confirm the tank is in stock").replace("\"done\":false", "\"done\":true"),
+            task("t2", "Confirm the tank is in stock").replace("\"done\":false", """"done":true,"done_at":"2020-01-15T18:00:00Z""""),
         ),
         detail = detail,
     )
@@ -316,6 +317,64 @@ class ConversationScreenTest {
         assertTrue("and still with the customer", shows("Send the invoice"))
     }
 
+    @Test fun `a yes heard on the phone is noted from the quote, and a slip is taken back`() {
+        server.answer("POST /v1/quotes/q1/accept", """{"accepted":true}""")
+        server.answer("POST /v1/quotes/q1/undo-acceptance", """{"reopened":true}""")
+        show(Given(firstTexts, quotes = listOf(quote()), tasks = listOf(task("t2", "Send the invoice"))))
+        press("Quote for $1,850")
+        waitFor("Send the invoice")
+        press("Quote for $1,850")
+        waitFor("They said yes")
+        shoot("thread-quote-menu")
+        server.answer("GET /v1/quotes", """{"data":[${quote("accepted", """{"id":"t1","booked":false}""")}],"next_cursor":null}""")
+        press("They said yes")
+        waitFor("Undo")
+        waitFor("Said yes to $1,850")
+        assertTrue("the next step is right there", shows("Book the work"))
+        shoot("thread-quote-yes")
+        server.answer("GET /v1/quotes", """{"data":[${quote()}],"next_cursor":null}""")
+        press("Undo")
+        waitFor("Quote for $1,850")
+        assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/undo-acceptance") })
+    }
+
+    @Test fun `a quote that reminds them by itself waits quietly, says when, and is stopped from its menu`() {
+        val row = quote().replaceFirst("{", """{"auto_remind":true,"next_reminder_at":"${from(48.0)}",""")
+        server.answer("POST /v1/quotes/q1/reminders", quote())
+        show(Given(firstTexts, happened, quotes = listOf(row)))
+        waitFor("Quote for $1,850")
+        assertFalse("nobody has to chase it", shows("no answer yet"))
+        shoot("thread-quote-reminds")
+        press("Quote for $1,850")
+        waitFor("What happened")
+        press("Quote for $1,850")
+        waitFor("Stop reminders")
+        shoot("thread-quote-reminds-menu")
+        server.answer("GET /v1/quotes", """{"data":[${quote()}],"next_cursor":null}""")
+        press("Stop reminders")
+        waitFor("Reminders stopped")
+        waitFor("no answer yet")
+        shoot("thread-quote-reminds-stopped")
+        assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/reminders") && "false" in it })
+    }
+
+    @Test fun `a quote written here starts as the last one did`() {
+        server.answer("GET /v1/quotes/last-choice", """{"auto_remind":true}""")
+        show(Given(firstTexts, tasks = listOf(task("t2", "Send the invoice"))))
+        waitFor("Sounds good")
+        pressName()
+        press("Send a quote or ask for a payment")
+        press("New quote")
+        compose.onNode(hasText("Amount") and hasSetTextAction()).performTextInput("1850")
+        compose.onNode(hasText("The work") and hasSetTextAction()).performTextInput("Replace the water heater")
+        waitUntil { compose.onAllNodes(hasText("Remind them after 3 and 7 days") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        shoot("thread-new-quote")
+        server.answer("POST /v1/quotes", quote("draft"))
+        press("Remind them after 3 and 7 days")
+        press("Save draft")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/quotes {") && "\"auto_remind\":false" in it } }
+    }
+
     @Test fun `picture of a task that is late`() {
         show(Given(firstTexts, happened, tasks = listOf(task("t1", "Send the tile options", ""","due_at":"${at(2, "16:00")}","due_time_set":true""", who = ME))))
         waitFor("Send the tile options")
@@ -369,7 +428,7 @@ class ConversationScreenTest {
         val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         val coming = ours("m10", from(0.0), "On my way - about 20 minutes.", by = SAM)
         show(Given(listOf(coming) + firstTexts.drop(2), tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME))))
-        waitFor("Sam Rivera is on the way, about ")
+        waitFor("Sam Rivera arrives about ")
         waitFor("Mark done")
         compose.onNode(hasText("On my way") and hasClickAction()).assertDoesNotExist()
     }
@@ -394,6 +453,7 @@ class ConversationScreenTest {
         assertFalse(shows("Confirm the tank is in stock"))
         press("Show 1 done")
         waitFor("Confirm the tank is in stock")
+        assertTrue(shows("Done Jan 15, 2020"))
         assertFalse("a note that became a task is that task", shows("Rheem and an expansion tank"))
     }
 
@@ -493,6 +553,19 @@ class ConversationScreenTest {
         shoot("thread-work-decided")
     }
 
+    @Test fun `a quote that ran out can still be written again, or noted as a yes`() {
+        val ranOut = Regex("\"expires_at\":\"[^\"]*\"").replace(quote("viewed"), "\"expires_at\":\"${at(1, "09:00")}\"")
+            .let { Regex("\"allowed_actions\":\\[[^]]*]").replace(it, "\"allowed_actions\":[\"revise\",\"accept\"]") }
+        show(Given(firstTexts, quotes = listOf(ranOut)))
+        waitFor("Sounds good")
+        pressName()
+        waitFor("Quote for $1,850, expired")
+        shoot("thread-work-expired")
+        press("Quote for $1,850, expired")
+        waitFor("They said yes")
+        shoot("thread-work-expired-pressed")
+    }
+
     @Test fun `their photos and files open from the same list`() {
         show(Given(firstTexts, happened, photos = 5))
         waitFor("Sounds good")
@@ -550,6 +623,26 @@ class ConversationScreenTest {
         pressName()
         waitFor("5 more")
         shoot("thread-work-paid-often")
+    }
+
+    @Test fun `a reminder that never arrived leads in red, and the list starts with the same one`() {
+        val never = """"failed_text":{"message_id":"m0","send_again":true,"reminder":true},"""
+        val reminded = quote().replaceFirst("{", "{$never")
+        val owes = owed().replaceFirst("{", "{${never.replace("m0", "m00")}")
+        show(Given(sinceThen + firstTexts + quoteText("m0", at(4, "09:00")), payments = listOf(owes), quotes = listOf(reminded)))
+        waitFor("$450 owed, reminder not\u00A0delivered")
+        shoot("thread-reminder-lost")
+        press("$450 owed, reminder")
+        waitFor("What happened")
+        val (first, second) = listOf("$450 owed, reminder", "Quote for $1,850, reminder").map {
+            compose.onNode(hasText(it, substring = true) and hasClickAction()).fetchSemanticsNode().positionInRoot.y
+        }
+        assertTrue(first < second)
+        shoot("thread-work-reminder-lost")
+        press("Quote for $1,850, reminder")
+        waitFor("They said yes")
+        compose.onNode(hasText("Send a reminder")).assertDoesNotExist()
+        shoot("thread-work-reminder-lost-pressed")
     }
 
     @Test fun `and it goes again from the line`() {

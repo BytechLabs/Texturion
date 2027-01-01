@@ -114,9 +114,9 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaEnrolTitle" to "This workspace needs two-factor",
         "auth.mfaRecoveryTitle" to "Use a recovery code",
         "auth.mfaChallengeTitle" to "Enter your code",
+        "auth.mfaEnrolWhy" to "The owner turned it on, and the grace period has ended.",
         "auth.mfaEnrolBody" to
-            "The owner turned it on, and the grace period has ended. Open your " +
-            "authenticator app, add the key below, then type the six digits it shows.",
+            "Open your authenticator app, add the key below, then type the six digits it shows.",
         "auth.mfaRecoveryBody" to
             "One of the ten codes you saved when you set two-factor up. Using one " +
             "turns two-factor OFF so you can get in and set it up again.",
@@ -229,8 +229,9 @@ object AuthStrings : AppStrings.Section {
         "auth.mfaEnrolTitle" to "Cet espace de travail exige la double authentification",
         "auth.mfaRecoveryTitle" to "Utiliser un code de récupération",
         "auth.mfaChallengeTitle" to "Entrez votre code",
+        "auth.mfaEnrolWhy" to
+            "Le propriétaire l'a activée et la période de grâce est terminée.",
         "auth.mfaEnrolBody" to
-            "Le propriétaire l'a activée et la période de grâce est terminée. " +
             "Ouvrez votre application d'authentification, ajoutez la clé " +
             "ci-dessous, puis tapez les six chiffres affichés.",
         "auth.mfaRecoveryBody" to

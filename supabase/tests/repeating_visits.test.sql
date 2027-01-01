@@ -36,10 +36,15 @@ declare
   busy uuid := gen_random_uuid();
   yearly uuid := gen_random_uuid();
   weekly_clean uuid := gen_random_uuid();
+  service uuid := gen_random_uuid();
+  ended uuid := gen_random_uuid();
+  skipped uuid := gen_random_uuid();
+  kept jsonb;
   block uuid := gen_random_uuid();
   -- A Tuesday two weeks out, so every occurrence is ahead of now.
   tue date := date_trunc('week', now() at time zone 'America/Toronto')::date + 15;
   at_nine timestamptz := (tue + time '09:00') at time zone 'America/Toronto';
+  yearly_again constant jsonb := '{"kind": "after_done", "unit": "month", "every": 12, "books_itself": false}';
   weekly constant jsonb := '{"kind": "schedule", "unit": "week", "every": 1}';
   series uuid;
   result jsonb;
@@ -170,15 +175,104 @@ begin
   -- RV-9  The Planner knows which tasks repeat.
   if (select bool_or((t ->> 'repeats')::boolean) from jsonb_array_elements(
       public.api_dispatch_read(company, owner_id, tue, 7) -> 'tasks') t where (t ->> 'id')::uuid = busy)
-    or not (select bool_and((t ->> 'repeats')::boolean) from jsonb_array_elements(
-      public.api_dispatch_read(company, owner_id, tue, 7) -> 'tasks') t where (t ->> 'id')::uuid = third)
+    or (select bool_and((t ->> 'repeats')::boolean) from jsonb_array_elements(
+      public.api_dispatch_read(company, owner_id, tue, 7, third) -> 'tasks') t where (t ->> 'id')::uuid = third) is distinct from true
   then raise exception 'RV-9 FAILED: the Planner has the wrong tasks repeating'; end if;
   if exists (select 1 from public.tasks x join public.task_series s on s.id = x.series_id, jsonb_array_elements(
-      public.api_dispatch_read(company, owner_id, tue, 7) -> 'tasks') t
+      public.api_dispatch_read(company, owner_id, tue, 7, third) -> 'tasks') t
     where x.id = third and (t ->> 'id')::uuid = third
       and (t -> 'series' ->> 'unit', (t -> 'series' ->> 'every')::integer, t -> 'series' ? 'visits')
         is distinct from (s.unit, s.every, false))
   then raise exception 'RV-9 FAILED: the Planner says the wrong thing about how it repeats'; end if;
+
+  -- RV-11  Done again months later: the next one has a day, no time and no visit, because nobody agreed to one.
+  insert into public.tasks(id, company_id, created_by_user_id, title, due_at, done_at)
+    values (service, company, owner_id, 'Service the furnace', at_nine, now());
+  insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at)
+    values (gen_random_uuid(), company, service, sam, at_nine, at_nine + interval '2 hours');
+  result := public.api_set_task_repeat(company, service, owner_id, '{"kind": "after_done", "unit": "month", "every": 6, "books_itself": false}');
+  select series_id into series from public.tasks where id = service;
+  perform pg_temp.want('RV-11', pg_temp.booked(series), '2: -');
+  select id into third from public.tasks where series_id = series and occurrence_no = 2;
+  perform pg_temp.want('RV-11 day', (select concat_ws(' ', due_on, due_at) from public.tasks where id = third),
+    ((now() at time zone 'America/Toronto')::date + interval '6 months')::date::text);
+
+  -- It waits for a place in the week its day is in, and no sooner.
+  if exists (select 1 from jsonb_array_elements(public.api_dispatch_read(company, owner_id, tue, 14) -> 'tasks') t where (t ->> 'id')::uuid = third)
+  then raise exception 'RV-11 FAILED: work for six months from now waits in the Planner today'; end if;
+  if not exists (select 1 from public.tasks x, jsonb_array_elements(public.api_dispatch_read(company, owner_id, x.due_on - 3, 7) -> 'tasks') t
+    where x.id = third and (t ->> 'id')::uuid = third)
+  then raise exception 'RV-11 FAILED: it does not wait in the week its day is in'; end if;
+
+  -- Booking it by hand says nothing about the one after it.
+  result := public.api_planner_save_repeating(company, owner_id, pg_temp.booking(gen_random_uuid(), third, sam, at_nine + interval '8 days'), '[]');
+  perform pg_temp.want('RV-11 by hand', result ->> 'repeated', 'false');
+  update public.tasks set done_at = now() where id = third;
+  perform pg_temp.want('RV-11 after that', pg_temp.booked(series), '3: -');
+
+  -- Undo: the one that was made goes, and this one is finished work again.
+  perform public.api_set_task_repeat(company, service, owner_id, null);
+  if pg_temp.booked(series) is not null or exists (select 1 from public.tasks where id = service and (series_id is not null or done_at is null))
+  then raise exception 'RV-11 FAILED: Undo left something behind'; end if;
+
+  -- RV-13  Undo puts back what the repeat said, though the one on screen had been changed by itself.
+  update public.tasks set deleted_at = null, due_on = tue where id = weekly_clean;
+  result := public.api_planner_save_with_repeat(company, owner_id, pg_temp.booking(block, weekly_clean, sam, at_nine),
+    '[]', '[]', '[]', false, jsonb_build_object('task_id', weekly_clean, 'unit', 'week', 'every', 1));
+  select series_id into series from public.tasks where id = weekly_clean;
+  update public.task_series set assignee_ids = array[owner_id, sam], assigned_user_id = owner_id where id = series;
+  -- This one only goes to Mia, a day later.
+  perform public.api_planner_save_repeating(company, owner_id, pg_temp.booking(block, weekly_clean, mia, at_nine + interval '1 day'), '[]');
+  select to_jsonb(s) into kept from public.task_series s where s.id = series;
+  result := public.api_planner_save_repeating(company, owner_id, pg_temp.booking(block, weekly_clean, null, at_nine + interval '2 days'), '[]', p_later => true);
+  perform pg_temp.want('RV-13 later', pg_temp.booked(series), format('1: nobody %s 09:00, 2: nobody %s 09:00', tue + 2, tue + 9));
+  result := public.api_planner_save_repeating(company, owner_id, pg_temp.booking(block, weekly_clean, mia, at_nine + interval '1 day'), '[]',
+    p_later => true, p_series => result -> 'series');
+  if (select to_jsonb(s) - 'updated_at' from public.task_series s where s.id = series) is distinct from kept - 'updated_at'
+  then raise exception 'RV-13 FAILED: Undo changed what the repeat says'; end if;
+  -- Somebody who has left since doesn't come back with it.
+  perform public.api_planner_save_repeating(company, owner_id, pg_temp.booking(block, weekly_clean, mia, at_nine + interval '1 day'), '[]',
+    p_series => jsonb_build_array(jsonb_build_object('id', series, 'visits', null, 'assignee_ids', jsonb_build_array(gen_random_uuid(), sam))));
+  if not exists (select 1 from public.task_series s where s.id = series and s.visits is null and s.assignee_ids = array[sam] and s.assigned_user_id = sam)
+  then raise exception 'RV-13 FAILED: a stranger is on the repeat'; end if;
+
+  -- RV-14  A repeat that ran out can start again where the task is booked.
+  insert into public.tasks(id, company_id, created_by_user_id, title, due_on) values (ended, company, owner_id, 'Mow the lawn', tue);
+  perform public.api_set_task_repeat(company, ended, owner_id, '{"kind": "schedule", "unit": "week", "every": 1, "ends": {"kind": "after", "after": 1}}');
+  result := public.api_planner_save_with_repeat(company, owner_id, pg_temp.booking(gen_random_uuid(), ended, sam, at_nine + interval '5 hours'),
+    '[]', '[]', '[]', false, jsonb_build_object('task_id', ended, 'unit', 'month', 'every', 1));
+  perform pg_temp.want('RV-14', result ->> 'repeated', 'true');
+  perform pg_temp.want('RV-14 made', (select count(*)::text from public.tasks t join public.tasks this on this.series_id = t.series_id where this.id = ended), '2');
+
+  -- RV-15  Work due months from now that is deleted is skipped, and the next one counts from its day.
+  insert into public.tasks(id, company_id, created_by_user_id, title, due_on) values (skipped, company, owner_id, 'Service the pump', tue + 100);
+  perform public.api_set_task_repeat(company, skipped, owner_id, '{"kind": "after_done", "unit": "day", "every": 30}');
+  select series_id into series from public.tasks where id = skipped;
+  perform public.delete_task(company, skipped, owner_id);
+  perform pg_temp.want('RV-15', (select due_on::text from public.tasks where series_id = series and occurrence_no = 2), (tue + 130)::text);
+
+  -- RV-16  Each one is still agreed on first when somebody else is put on all of them.
+  update public.tasks set done_at = now() where id = service;
+  perform public.api_set_task_repeat(company, service, owner_id, yearly_again);
+  select series_id into series from public.tasks where id = service;
+  select id into third from public.tasks where series_id = series and occurrence_no = 2;
+  perform public.api_edit_task_series(company, third, owner_id, jsonb_build_object('assignee_ids', jsonb_build_array(mia)));
+  perform pg_temp.want('RV-16', (select s.visits::text || ' ' || (s.assignee_ids = array[mia]) from public.task_series s where s.id = series), '[] true');
+  perform public.api_set_task_repeat(company, service, owner_id, null);
+
+  -- RV-12  Work finished long ago comes back a year from today, also after an earlier repeat was stopped.
+  update public.tasks set done_at = now() - interval '3 years' where id = service;
+  result := public.api_set_task_repeat(company, service, owner_id, yearly_again);
+  select series_id into series from public.tasks where id = service;
+  select id into third from public.tasks where series_id = series and occurrence_no = 2;
+  perform pg_temp.want('RV-12', (select due_on::text from public.tasks where id = third),
+    ((now() at time zone 'America/Toronto')::date + interval '1 year')::date::text);
+  perform public.api_set_task_repeat(company, third, owner_id, null);
+  update public.tasks set deleted_at = now() where id = third;
+  result := public.api_set_task_repeat(company, service, owner_id, yearly_again);
+  perform pg_temp.want('RV-12 again', (select string_agg(t.occurrence_no || ' ' || t.due_on, ', ') from public.tasks t
+      join public.tasks this on this.series_id = t.series_id where this.id = service and t.id <> service and t.deleted_at is null),
+    '2 ' || ((now() at time zone 'America/Toronto')::date + interval '1 year')::date);
 end $$;
 
 rollback;

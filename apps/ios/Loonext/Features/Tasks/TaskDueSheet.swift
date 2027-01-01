@@ -3,6 +3,7 @@ import SwiftUI
 /// The day a task is due, and a time when it has one. Nothing is saved until it closes with an answer.
 struct TaskDueSheet: View {
     let initial: TaskDue?
+    let clock: TaskClock
     let onSave: @MainActor (TaskDue?) -> Void
 
     @State private var due: TaskDue
@@ -10,10 +11,11 @@ struct TaskDueSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLocale) private var appLocale
 
-    init(initial: TaskDue?, onSave: @escaping @MainActor (TaskDue?) -> Void) {
+    init(initial: TaskDue?, clock: TaskClock, onSave: @escaping @MainActor (TaskDue?) -> Void) {
         self.initial = initial
+        self.clock = clock
         self.onSave = onSave
-        _due = State(initialValue: initial ?? TaskDue(day: taskDateKey(Date())))
+        _due = State(initialValue: initial ?? TaskDue(day: clock.today))
     }
 
     var body: some View {
@@ -61,7 +63,7 @@ struct TaskDueSheet: View {
 
     private var quickDays: some View {
         WrappingRows(spacing: 8) {
-            ForEach(quickDueDays(from: taskDateKey(Date())), id: \.choice) { choice, day in
+            ForEach(quickDueDays(from: clock.today), id: \.choice) { choice, day in
                 quickDay(choice.labelKey, day)
             }
         }
@@ -70,7 +72,7 @@ struct TaskDueSheet: View {
     /// One press is the whole answer.
     private func quickDay(_ key: String, _ day: String) -> some View {
         TaskChoiceChip(title: text(key), selected: initial?.day == day) {
-            finish(TaskDue.on(day, keeping: due.at))
+            finish(TaskDue.on(day, keeping: due.at, clock: clock))
         }
     }
 
@@ -78,12 +80,14 @@ struct TaskDueSheet: View {
         DatePicker(
             text("contactsTasks.dueDate"),
             selection: Binding(
-                get: { taskDay(due.day) ?? Date() },
-                set: { due = TaskDue.on(taskDateKey($0), sameTimeAs: due.at) }
+                get: { taskDay(due.day) ?? clock.now },
+                set: { due = TaskDue.on(taskDateKey($0), sameTimeAs: due.at, clock: clock) }
             ),
             displayedComponents: [.date]
         )
         .datePickerStyle(.graphical)
+        // Grey, the day that is chosen looks like one that can't be.
+        .tint(BrandColor.ink)
         .environment(\.locale, Locale(identifier: appLocale))
     }
 
@@ -93,7 +97,7 @@ struct TaskDueSheet: View {
             text("contactsTasks.dueTime"),
             isOn: Binding(
                 get: { due.at != nil },
-                set: { due = TaskDue.on(due.day, sameTimeAs: $0 ? usualTime : nil) }
+                set: { due = TaskDue.on(due.day, sameTimeAs: $0 ? usualTime : nil, clock: clock) }
             )
         )
         .tint(BrandColor.accentMark)
@@ -101,17 +105,19 @@ struct TaskDueSheet: View {
         if let at = due.at {
             DatePicker(
                 text("contactsTasks.dueTime"),
-                selection: Binding(get: { at }, set: { due = TaskDue(at: $0) }),
+                selection: Binding(get: { at }, set: { due = TaskDue(at: $0, clock: clock) }),
                 displayedComponents: [.hourAndMinute]
             )
             .labelsHidden()
             .environment(\.locale, Locale(identifier: appLocale))
+            .environment(\.timeZone, clock.timeZone)
             .frame(minHeight: 44)
+            ZoneLine(zone: clock.timeZone)
         }
     }
 
     /// Nine in the morning, until somebody says otherwise.
     private var usualTime: Date? {
-        Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date())
+        clock.calendar.date(bySettingHour: 9, minute: 0, second: 0, of: clock.now)
     }
 }

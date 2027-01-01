@@ -719,6 +719,20 @@ function factorId(c: Context<AppEnv>): string {
   return id.data;
 }
 
+/**
+ * The apps ask for the code before they come here (POST /v1/mfa/proof). One from before
+ * that shows this sentence. The codes are the ones the rest of the server uses.
+ */
+const askForProof = ({ person }: Session, missing: "authenticator" | "email") =>
+  new RefusalError(
+    403,
+    missing === "authenticator" ? "mfa_reprove_required" : "confirmation_code_required",
+    localeOf(person) === "fr-CA"
+      ? "Cette modification demande un code, pour confirmer que c’est bien vous. Mettez l’application à jour ou actualisez la page, puis réessayez."
+      : "This needs a code to make sure it’s you. Update the app or reload the page, then try again.",
+    { prove: "change_second_step" },
+  );
+
 signInRoutes.post("/factors", async (c) => {
   const { env, signIn, session, ids, isHalfIn } = await whoAsks(c);
   const body = await readBody(c, {
@@ -730,19 +744,22 @@ signInRoutes.post("/factors", async (c) => {
     throw new RefusalError(422, "mfa_webauthn_enroll_not_enabled", "MFA enroll is disabled for WebAuthn");
   }
   if (body.factor_type !== "totp") throw invalid("factor_type needs to be totp");
-  const needsProof = () => new RefusalError(403, "insufficient_aal", "AAL2 required to enroll a new factor");
-  if (isHalfIn) throw needsProof();
+  const needsSecondStep = () => new RefusalError(403, "insufficient_aal", "AAL2 required to enroll a new factor");
+  if (isHalfIn) throw needsSecondStep();
   const secret = newSecret();
   const id = crypto.randomUUID();
-  const { outcome } = await askSignIn(signIn, "add_factor", {
+  const added = await askSignIn(signIn, "add_factor", {
     ...ids, factor: id, name: body.friendly_name, secret: await encrypt(signIn, "factor", secret), most: MOST_FACTORS,
   });
-  switch (outcome) {
+  switch (added.outcome) {
     case "ok": {
       break;
     }
     case "needs_second_factor": {
-      throw needsProof();
+      throw needsSecondStep();
+    }
+    case "needs_proof": {
+      throw askForProof(session, added.missing);
     }
     case "same_name": {
       throw new RefusalError(422, "mfa_factor_name_conflict", "A factor with the friendly name for this user already exists");
@@ -817,13 +834,14 @@ signInRoutes.delete("/factors/:id", async (c) => {
   const { env, signIn, session, ids, isHalfIn } = await whoAsks(c);
   const factor = factorId(c);
   const isVerified = session.person.factors?.some(({ id, status }) => id === factor && status === "verified");
-  const { outcome } = isHalfIn && isVerified === true
+  const removed = isHalfIn && isVerified === true
     ? { outcome: "needs_second_factor" as const }
     : await askSignIn(signIn, "remove_factor", { ...ids, factor });
-  if (outcome === "needs_second_factor") {
+  if (removed.outcome === "needs_second_factor") {
     throw new RefusalError(422, "insufficient_aal", "AAL2 required to unenroll verified factor");
   }
-  if (outcome !== "ok") throw noSuchFactor();
+  if (removed.outcome === "needs_proof") throw askForProof(session, removed.missing);
+  if (removed.outcome !== "ok") throw noSuchFactor();
   if (isVerified === true) {
     const { person } = session;
     const email = secondStepRemovedEmail(localeOf(person), person.email, env.APP_ORIGIN);

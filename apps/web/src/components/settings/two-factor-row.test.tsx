@@ -1,8 +1,5 @@
 /** @vitest-environment happy-dom */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { cleanup, fireEvent, render as mount, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as mount, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MfaState } from "@/lib/api/mfa";
@@ -20,8 +17,12 @@ let state: MfaState = {
   aal: "aal1",
 };
 
+const { turnOff } = vi.hoisted(() => ({ turnOff: vi.fn<() => Promise<void>>() }));
+
 vi.mock("@/lib/api/mfa", () => ({
   useMfa: () => ({ isPending: false, data: state, refetch: vi.fn() }),
+  useProveBeforeChange: () => vi.fn(),
+  useTurnOffTwoFactor: () => ({ mutateAsync: turnOff }),
   useIssueRecoveryCodes: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 
@@ -186,19 +187,23 @@ describe("passkeys (#473)", () => {
     expect(html).not.toContain("Passkey is on");
   });
 
-  it("removes a passkey with the same button that removes everything else", () => {
-    // Acceptance: recovery codes remove a passkey exactly as they remove TOTP,
-    // and so does turning it off. The loop is over `factors` and has never cared
-    // about the type — pinned here so a type-specific branch cannot creep in and
-    // leave one factor behind, which would be two-factor still on after somebody
-    // was told it was off.
-    const source = readFileSync(
-      join(import.meta.dirname, "two-factor-row.tsx"),
-      "utf8",
-    );
-    const turnOff = source.slice(source.indexOf("async function turnOff"));
-    const body = turnOff.slice(0, turnOff.indexOf("\n  }"));
-    expect(body).toContain("of mfa.data?.factors");
-    expect(body).not.toMatch(/type\s*===/);
+  it("asks the server to turn everything off, and stays open when it refuses", async () => {
+    state = {
+      factors: [{ id: "f1", type: "webauthn", name: "Passkey", created_at: null }],
+      enrolled: true,
+      recovery_codes_remaining: 3,
+      aal: "aal2",
+    };
+    turnOff.mockRejectedValueOnce(new Error("The code wasn't entered.")).mockResolvedValueOnce();
+    render();
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    const button = screen.getByRole("button", { name: "Turn it off" });
+    fireEvent.click(button);
+    expect(button).toHaveProperty("disabled", true);
+    await waitFor(() => expect(button).toHaveProperty("disabled", false));
+
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(turnOff).toHaveBeenCalledTimes(2);
   });
 });

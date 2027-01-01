@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.1](https://github.com/BytechLabs/Texturion/compare/api-v0.38.0...api-v0.38.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **api:** an emoji in a long text no longer stops For you opening ([#1609](https://github.com/BytechLabs/Texturion/issues/1609)) ([dfae412](https://github.com/BytechLabs/Texturion/commit/dfae4128be60f0971428a727ab126bd285eaa6c2))
+
 ## [0.38.0](https://github.com/BytechLabs/Texturion/compare/api-v0.37.0...api-v0.38.0) (2026-12-28)
 
 

@@ -101,6 +101,8 @@ internal fun AssigneeStack(
     memberIds: List<String>,
     /** The colour behind the avatars, which shows as a gap where they overlap. */
     ring: Color = MaterialTheme.colorScheme.surface,
+    /** What is read out instead of who the task is given to. */
+    label: String? = null,
 ) {
     if (names.isEmpty()) return
     val teammate = t("contactsTasks.teammate")
@@ -117,7 +119,7 @@ internal fun AssigneeStack(
         )
     }
     Row(
-        modifier.clearAndSetSemantics { contentDescription = description },
+        modifier.clearAndSetSemantics { contentDescription = label ?: description },
         horizontalArrangement = Arrangement.spacedBy(-(size * 0.3f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {

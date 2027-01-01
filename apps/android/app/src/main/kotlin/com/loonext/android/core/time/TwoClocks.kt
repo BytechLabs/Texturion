@@ -146,7 +146,7 @@ object TwoClocks {
      * device's own clock rather than sending at a guessed instant.
      */
     fun instantForWallClock(wall: LocalDateTime, timeZone: String): Instant? {
-        val zone = runCatching { ZoneId.of(timeZone) }.getOrNull() ?: return null
+        val zone = zoneOf(timeZone) ?: return null
         return wall.atZone(zone).toInstant()
     }
 }

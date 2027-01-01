@@ -4,6 +4,9 @@
  *   GET  /v1/mfa                    any  what is enrolled, how many recovery
  *                                        codes are left, and this token's
  *                                        assurance level
+ *   POST /v1/mfa/proof              any  may this sign-in change the second
+ *                                        step now, or what it has to prove
+ *   DELETE /v1/mfa                  any  turn it off
  *   POST /v1/mfa/recovery-codes     any  issue a fresh set. Plaintext is
  *                                        returned ONCE and never again.
  *   POST /v1/mfa/recover            any  burn a code and remove the factor
@@ -24,7 +27,7 @@ import { z } from "zod";
 
 import { recordAuditFromRequest } from "../audit/log";
 import { requireCapability } from "../auth/company";
-import { requireActionConfirmation } from "../auth/confirm-action";
+import { requireActionConfirmation, requireProofForSecondStep } from "../auth/confirm-action";
 import { requireStepUpForEnrolled } from "../auth/step-up";
 import { sendWorkspaceMfaNotices } from "../auth/workspace-mfa-notices";
 import type { AppEnv } from "../context";
@@ -35,6 +38,8 @@ import { getEnv } from '../env';
 import type { Env } from '../env';
 import { reportHandledFailure } from "../observability/capture";
 import { errorResponse } from "../http/errors";
+import { localeOf, secondStepRemovedEmail } from "../sign-in/emails";
+import type { SignInEmail } from "../sign-in/emails";
 import { keyedHash, signInOf, toHex } from "../sign-in/secrets";
 import { parseJsonBody } from "./core/http";
 
@@ -129,6 +134,48 @@ mfaRoutes.get("/mfa", async (c) => {
   });
 });
 
+/**
+ * The apps ask this before they add a second step with sign-in itself. A refusal here is the
+ * one their request path already knows how to ask about. Sign-in refuses it on its own as well.
+ */
+mfaRoutes.post("/mfa/proof", async (c) => {
+  const refused = (await requireStepUpForEnrolled(c, "changing two-factor authentication"))
+    ?? (await requireProofForSecondStep(c));
+  return refused ?? c.body(null, 204);
+});
+
+/** Takes away one after the other, whatever kind they are. A setup nobody finished goes with the last. */
+async function removeEveryFactor(db: ReturnType<typeof getDb>, userId: string): Promise<number> {
+  const { data, error } = await db.auth.admin.mfa.listFactors({ userId });
+  if (error) throw new Error(`mfa listFactors failed: ${error.message}`);
+  let removed = 0;
+  for (const { id, status } of data?.factors ?? []) {
+    if (status !== "verified") continue;
+    const { error: deleteError } = await db.auth.admin.mfa.deleteFactor({ id, userId });
+    // Another request took it away first.
+    if (deleteError?.code === "mfa_factor_not_found") continue;
+    if (deleteError) throw new Error(`mfa deleteFactor failed: ${deleteError.message}`);
+    removed += 1;
+  }
+  return removed;
+}
+
+/** Turns two-factor off. */
+mfaRoutes.delete("/mfa", async (c) => {
+  const refused = (await requireStepUpForEnrolled(c, "turning two-factor authentication off"))
+    ?? (await requireProofForSecondStep(c));
+  if (refused) return refused;
+
+  const env = getEnv(c.env);
+  const db = getDb(env);
+  const userId = c.get("userId");
+  if (await removeEveryFactor(db, userId) > 0) {
+    await notifyAccount(env, db, userId, (person) =>
+      secondStepRemovedEmail(localeOf(person), person.email, env.APP_ORIGIN));
+  }
+  return c.body(null, 204);
+});
+
 mfaRoutes.post("/mfa/recovery-codes", async (c) => {
   const env = getEnv(c.env);
   const db = getDb(env);
@@ -175,6 +222,10 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
     );
   }
 
+  // A code takes the second step away, so new ones take the proof that removing it does.
+  const refused = await requireProofForSecondStep(c, { isAfterAdding: true });
+  if (refused) return refused;
+
   const codes = generateCodes();
   const hashes = await Promise.all(codes.map(async (code) => hash(env, code)));
   const { error: storeError } = await db.rpc("api_mfa_set_recovery_codes", {
@@ -187,7 +238,7 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
 
   // Issuing a new set silently invalidates the old one, so the person is told
   // in the same breath — a printout they still trust is worse than none.
-  await notifyAccount(env, db, userId, {
+  await notifyAccount(env, db, userId, () => plainEmail({
     subject: "New recovery codes for your account",
     body:
       "A fresh set of recovery codes was just issued for your account. Any " +
@@ -195,7 +246,7 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
       "If this was not you, somebody has access to your account right now: " +
       "change your password and sign your other devices out.\n\n" +
       `${env.APP_ORIGIN}/settings/devices`,
-  });
+  }));
 
   // The ONLY time the plaintext exists outside the person's hands.
   return c.json({ codes });
@@ -235,22 +286,9 @@ mfaRoutes.post("/mfa/recover", async (c) => {
   // that granted aal2 would turn a stolen password plus a stolen printout
   // into a silent full bypass. Removing the factor is loud — the person is
   // emailed, and their next sign-in is password-only until they enrol again.
-  const { data: factorData, error: listError } =
-    await db.auth.admin.mfa.listFactors({ userId });
-  if (listError) throw new Error(`mfa listFactors failed: ${listError.message}`);
-  let removed = 0;
-  for (const factor of (factorData?.factors ?? []) as FactorRow[]) {
-    const { error: deleteError } = await db.auth.admin.mfa.deleteFactor({
-      id: factor.id,
-      userId,
-    });
-    if (deleteError) {
-      throw new Error(`mfa deleteFactor failed: ${deleteError.message}`);
-    }
-    removed += 1;
-  }
+  const removed = await removeEveryFactor(db, userId);
 
-  await notifyAccount(env, db, userId, {
+  await notifyAccount(env, db, userId, () => plainEmail({
     subject: "Two-factor authentication was removed from your account",
     body:
       "Somebody used a recovery code to remove two-factor authentication " +
@@ -259,7 +297,7 @@ mfaRoutes.post("/mfa/recover", async (c) => {
       "IF IT WAS NOT: change your password immediately and sign every other " +
       "device out.\n\n" +
       `${env.APP_ORIGIN}/settings/account`,
-  });
+  }));
 
   return c.json({
     removed_factors: removed,
@@ -353,6 +391,11 @@ mfaRoutes.put("/company/mfa", requireCapability("workspace.own"), async (c) => {
   });
 });
 
+type Email = Omit<SignInEmail, "locale"> & Partial<SignInEmail>;
+
+const plainEmail = ({ subject, body }: { subject: string; body: string }): Email =>
+  ({ subject, text: body, html: renderEmailHtml(body) });
+
 /**
  * Every one of these is a message about somebody's own account security, so it
  * goes to them and nobody else — not the owner, not the workspace.
@@ -365,18 +408,13 @@ async function notifyAccount(
   env: Env,
   db: ReturnType<typeof getDb>,
   userId: string,
-  message: { subject: string; body: string },
+  write: (person: { email: string; user_metadata: Record<string, unknown> }) => Email,
 ): Promise<void> {
   try {
     const { data } = await db.auth.admin.getUserById(userId);
-    const to = data?.user?.email;
+    const { email: to, user_metadata } = data?.user ?? {};
     if (!to) return;
-    await sendEmail(env, {
-      to,
-      subject: message.subject,
-      text: message.body,
-      html: renderEmailHtml(message.body),
-    });
+    await sendEmail(env, { to, ...write({ email: to, user_metadata: user_metadata ?? {} }), critical: true });
   } catch (error) {
     void reportHandledFailure(env, "mfa-notification", error);
   }

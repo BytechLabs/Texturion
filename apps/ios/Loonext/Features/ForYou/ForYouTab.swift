@@ -32,7 +32,7 @@ struct ForYouTab: View {
     @State private var paymentChanger: PaymentChanger?
     @State private var quotes: [Quote] = []
     /// D223: the quote whose reminder is on its way out.
-    @State private var remindingQuote: String?
+    @State private var quoteChaser: QuoteChaser?
     /// #342: spam marks that do not look like spam. Empty on nearly every day, and
     /// not a badge or a push: a signal you find, not one that finds you.
     @State private var spamReview: [SpamReviewItem] = []
@@ -263,7 +263,6 @@ struct ForYouTab: View {
             spamReview: spamReview,
             moneyOwed: moneyOwed,
             quotes: quotes,
-            remindingQuote: remindingQuote,
             recentCalls: recentCalls,
             responseTime: responseTime,
             satisfaction: satisfaction,
@@ -287,10 +286,10 @@ struct ForYouTab: View {
             },
             completeTask: { setDone($0, true) },
             finishReminder: { finishReminder($0, true) },
-            remindAboutQuote: remind,
             answerSpamReview: answerSpamReview,
             pickReportDays: { pickedDays = $0 },
-            payments: paymentChanger
+            payments: paymentChanger,
+            quotes: quoteChaser
         )
     }
 
@@ -525,24 +524,24 @@ struct ForYouTab: View {
         }
     }
 
-    private func remind(_ quote: Quote) {
-        remindingQuote = quote.id
-        Task {
-            do {
-                try await QuotesApi(api: graph.api).remind(companyId: companyId, quoteId: quote.id)
-            } catch {
-                AppRouter.shared.say(error.userMessage(appLocale ?? MessageLocale.en))
-            }
-            await reloadQuotes()
-            remindingQuote = nil
-        }
-    }
-
     private func reloadMoney() async {
-        if paymentChanger?.companyId != companyId {
-            paymentChanger = PaymentChanger(payments: PaymentsApi(api: graph.api), companyId: companyId) {
-                await reloadMoneyOwed()
-            }
+        let canText = MemberRole.has(membership?.role, Capability.conversationsSend)
+        if paymentChanger?.companyId != companyId || paymentChanger?.canText != canText {
+            paymentChanger = PaymentChanger(
+                payments: PaymentsApi(api: graph.api), companyId: companyId, canText: canText,
+                onChanged: {
+                    await reloadMoneyOwed()
+                    await reload()
+                }
+            )
+            quoteChaser = QuoteChaser(
+                quotes: QuotesApi(api: graph.api), companyId: companyId, canText: canText,
+                onChanged: {
+                    await reloadQuotes()
+                    await reloadPipeline()
+                    await reload()
+                }
+            )
         }
         await reloadMoneyOwed()
         await reloadQuotes()
