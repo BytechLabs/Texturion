@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable } from "./lou-card";
+import { LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable, louReadsAs } from "./lou-card";
 import type { LouSeen } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_OPERATIONS, LOU_REACHES, louCheckRequest, louOperation, louRequestShape } from "./lou-operations";
@@ -441,6 +441,20 @@ describe("a card", () => {
     // In a list too, and against what it was.
     const crew = proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { assignee_ids: [USER_1, USER_2] });
     expect(louCard(crew, { ...SEEN, names: new Map([...NAMES, [USER_2, "Alex"]]) }, EN)).toBeNull();
+    // Alike is as a person reads it: a space more, a capital, a letter typed as two characters, something unseen.
+    expect(louReadsAs("  Zoe\u0308   Stone\u200B ")).toBe("zo\u00EB stone");
+    expect(louReadsAs("\uFF33pring\uFE0F")).toBe("spring");
+    expect(louReadsAs("\u200B \u3164")).toBe("");
+    for (const twin of ["Spring ", "spring", "Spr\u200Bing", "Spring\uFE0F", "S\u0070ring  ", "\uFF33pring"]) {
+      expect(louCard(merge, { ...SEEN, names: new Map([...NAMES, [TAG_2, twin]]) }, EN), JSON.stringify(twin)).toBeNull();
+    }
+    expect(louCard(merge, { ...SEEN, names: new Map([...NAMES, [TAG_2, "Spring 2"]]) }, EN)).not.toBeNull();
+    // A name that reads as nothing is no name.
+    expect(louCard(merge, { ...SEEN, names: new Map([...NAMES, [TAG_2, "\u200B\u3164"]]) }, EN)).toBeNull();
+    // Across kinds the same name is the same person: a conversation is called by its customer.
+    const linked = proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { conversation_id: CONVERSATION_1, contact_id: QUOTE_1 });
+    const sam = new Map([...NAMES, [QUOTE_1, "Sam Example"]]);
+    expect(louCard(linked, { ...SEEN, names: sam }, EN)?.lines.map((line) => line.now)).toEqual([["Sam Example"], ["Sam Example"]]);
     // The same record twice is one name, and a name with a comma stays one entry.
     const comma = new Map([...NAMES, [USER_1, "Alex, Robin"]]);
     expect(louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { assignee_ids: [USER_1] }), { ...SEEN, names: comma }, EN)?.lines[0]?.now).toEqual(["Alex, Robin"]);
@@ -453,8 +467,24 @@ describe("a card", () => {
 
   it("writes a character nobody can see as its code, and says so", () => {
     expect(louMarked("plain words\n  and a second line")).toBe("plain words\n  and a second line");
-    expect(louMarked("pay\u202Eyap\u200B now\u0007\t\u2028x\uFEFF")).toBe("pay[U+202E]yap[U+200B] now[U+0007][U+0009][U+2028]x[U+FEFF]");
+    expect(louMarked("pay\u202Eyap\u200B now\u0007\u2028x\uFEFF")).toBe("pay[U+202E]yap[U+200B] now[U+0007][U+2028]x[U+FEFF]");
     expect(louMarked("tag \u{E0041}")).toBe("tag [U+E0041]");
+    // Fillers that show as nothing: a Hangul filler, a blank braille cell, a joiner of marks, a soft hyphen.
+    expect(louMarked("a\u3164b\u2800c\u034Fd\u00ADe\u115Ff")).toBe("a[U+3164]b[U+2800]c[U+034F]d[U+00AD]e[U+115F]f");
+    // A line break of either kind and a tab stay. A return alone is no line break.
+    expect(louMarked("one\r\ntwo\tthree\nfour")).toBe("one\r\ntwo\tthree\nfour");
+    expect(louMarked("one\rtwo")).toBe("one[U+000D]two");
+    // One picture made of several stays whole: a plumber, a family, a flag in colour.
+    const plumber = "\u{1F9D1}\u200D\u{1F527}";
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    const toned = "\u{1F469}\u{1F3FD}\u200D\u{1F527}";
+    const heart = "\u2764\uFE0F\u200D\u{1F525}";
+    for (const picture of [plumber, family, toned, heart, "\u2764\uFE0F"]) expect(louMarked(`See you ${picture} soon`)).toBe(`See you ${picture} soon`);
+    // A joiner that joins no two pictures is marked: between letters, at either end, after a picture alone.
+    expect(louMarked("pay\u200Dpal")).toBe("pay[U+200D]pal");
+    expect(louMarked(`\u200D${plumber}\u200D`)).toBe(`[U+200D]${plumber}[U+200D]`);
+    expect(louMarked("\u{1F527}\u200Dx")).toBe("\u{1F527}[U+200D]x");
+    expect(louMarked("x\u200D\u{1F527}")).toBe("x[U+200D]\u{1F527}");
     const text = "Pay at loonext.example\u202Emoc.elpmaxe";
     const card = louCard(proposal("POST /v1/messages/send", {}, { conversation_id: CONVERSATION_1, body: text }, { press: "customer_or_money" }), SEEN, EN);
     expect(card?.lines[1]?.now).toEqual(["Pay at loonext.example[U+202E]moc.elpmaxe"]);
@@ -465,9 +495,6 @@ describe("a card", () => {
     const was = louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: "One" }), { ...SEEN, before: { title: "Old\u2066" } }, EN);
     expect(was?.lines[0]?.was).toEqual(["Old[U+2066]"]);
     expect(was?.notes).toHaveLength(1);
-    // Two names that differ only by such a character are told apart by it.
-    const merge = proposal("POST /v1/tags/:id/merge", { id: TAG_1 }, { into_tag_id: TAG_2 }, { press: "careful" });
-    expect(louCard(merge, { ...SEEN, names: new Map([...NAMES, [TAG_2, "Spring\u200B"]]) }, EN)?.lines[0]?.now).toEqual(["Spring[U+200B]"]);
     // In the saved words of a text that waits, which the request does not set.
     const moved = proposal("PATCH /v1/scheduled-messages/:id", { id: SCHEDULED_1 }, { send_at: "2026-03-13T14:00:00Z" });
     const saved = louCard(moved, { ...SEEN, before: { body: "See you\u200B at ten." } }, EN);

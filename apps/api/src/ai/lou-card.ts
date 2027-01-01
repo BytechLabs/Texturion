@@ -330,15 +330,35 @@ class NoCardError extends Error {
   }
 }
 
-/** A character nobody can see, or one that turns the words around it: a format or control character, a line or paragraph separator. */
-const HIDDEN = /[\p{Cf}\p{Cc}\p{Zl}\p{Zp}]/gu;
+/**
+ * A character nobody can see, or one that turns the words around it: whatever a screen is
+ * told to leave out, a control character, a line or paragraph separator, a blank braille cell.
+ */
+const UNSEEN = /\r\n|[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
+const BEFORE_A_JOINER = /\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*$/u;
+const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
 
 /**
  * Words as a person can read them whole: each character that cannot be seen is written
- * as its code in brackets. A line break stays a line break.
+ * as its code in brackets. A line break and a tab stay, and so does what makes one
+ * picture out of several: the joiner between two of them, and the mark that asks for a
+ * picture in colour.
  */
 export function louMarked(text: string): string {
-  return text.replaceAll(HIDDEN, (one) => (one === "\n" ? one : `[U+${(one.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`));
+  return text.replaceAll(UNSEEN, (one: string, at: number) => {
+    if (one === "\n" || one === "\r\n" || one === "\t" || one === "\uFE0F") return one;
+    if (one === "\u200D" && BEFORE_A_JOINER.test(text.slice(0, at)) && AFTER_A_JOINER.test(text.slice(at + 1))) return one;
+    return `[U+${(one.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`;
+  });
+}
+
+/**
+ * What a name reads as: the same letters however they were typed, with nothing unseen,
+ * one space where there were several, and capitals as small letters. Two names that read
+ * alike are one name to a person, whatever the bytes say.
+ */
+export function louReadsAs(name: string): string {
+  return name.normalize("NFKC").replaceAll(/\p{Default_Ignorable_Code_Point}/gu, "").replaceAll(/\s+/gu, " ").trim().toLowerCase();
 }
 
 const isCurrency = (one: unknown): one is string => typeof one === "string" && /^[a-z]{3}$/iu.test(one);
@@ -369,28 +389,29 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     if (marked !== text) hidden = true;
     return marked;
   };
-  // Two records on one card never read alike: a person could not tell which is merged into which.
+  // Two records of one kind never read alike on a card: a person could not tell which is merged into which.
+  // A conversation is called by its customer, so across kinds the same name is the same person.
   const called = new Map<string, string>();
-  const named = (id: unknown): string => {
+  const named = (id: unknown, table: string | null | undefined): string => {
     const name = typeof id === "string" ? seen.names.get(id) : undefined;
-    if (typeof id !== "string" || name === undefined || name.trim() === "") throw new NoCardError();
-    const shown = readable(name);
-    const other = called.get(shown);
+    if (typeof id !== "string" || name === undefined || louReadsAs(name) === "" || table === null || table === undefined) throw new NoCardError();
+    const as = `${table} ${louReadsAs(name)}`;
+    const other = called.get(as);
     if (other !== undefined && other !== id) throw new NoCardError();
-    called.set(shown, id);
-    return shown;
+    called.set(as, id);
+    return readable(name);
   };
 
   /** One value as a person reads it, in the currency given where it is an amount. */
   const written = (field: string, kind: LouCardKind, value: unknown, currency: () => string): string[] => {
-    const person = louFieldTable(field, proposal.op) === "profiles";
-    const empty = [(person ? says.nobody : says.nothing)[at]];
+    const table = louFieldTable(field, proposal.op);
+    const empty = [(table === "profiles" ? says.nobody : says.nothing)[at]];
     if (value === null || value === undefined) return empty;
-    if (kind === "record") return [named(value)];
+    if (kind === "record") return [named(value, table)];
     if (kind === "records") {
       if (!Array.isArray(value)) throw new NoCardError();
       // The route keeps each record once, so the card names each once.
-      return value.length === 0 ? empty : [...new Set(value)].map(named);
+      return value.length === 0 ? empty : [...new Set(value)].map((one) => named(one, table));
     }
     if (kind === "yes_no") {
       if (typeof value !== "boolean") throw new NoCardError();
@@ -458,11 +479,11 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
 
   try {
     const [first, ...rest] = path;
-    const about = first === undefined ? null : named(proposal.ids[first.name]);
+    const about = first === undefined ? null : named(proposal.ids[first.name], first.table);
     const lines: LouCardLine[] = rest.map((one) => {
       const label = own(LOU_CARD_WORDS.ids, one.name)?.[at];
       if (label === undefined) throw new NoCardError();
-      return { label, now: [named(proposal.ids[one.name])], was: null, words: false, kept: false };
+      return { label, now: [named(proposal.ids[one.name], one.table)], was: null, words: false, kept: false };
     });
     const held = [...Object.entries(body), ...Object.entries(isRecord(proposal.query) ? proposal.query : {})];
     for (const [field, value] of held) {
