@@ -39,6 +39,8 @@ enum A11yAuditSurface: String, CaseIterable {
     case newTask
     case newTaskTyped
     case newTaskFromText
+    /// A customer who is only a number, for "Add a name".
+    case nameless
     /// #749: the Calling settings, with after-hours calls on voicemail and the note
     /// saying who chose it.
     case callingSettings
@@ -126,6 +128,8 @@ struct A11yAuditHost: View {
             A11yNewTaskSurface(source: NewTaskContext(title: A11yFixtureData.typedTitle))
         case .newTaskFromText:
             A11yNewTaskSurface(source: A11yFixtureData.textSource())
+        case .nameless:
+            A11yNamelessSurface()
         case .contactDetail:
             A11yContactSurface()
         case .calendarSettings:

@@ -118,7 +118,7 @@ enum A11yFixtureData {
                 "name": "Ada Moss", "opted_out": true, "opt_out_source": "manual", "can_opt_in": true,
                 "timezone_resolved": "Asia/Kolkata",
             ]))
-        default: return oneTask(route)
+        default: return oneTask(route) ?? customerWithoutAName(route)
         }
     }
 
@@ -464,6 +464,7 @@ enum A11yFixtureData {
             "today": today,
             "days": days,
             "people": crew,
+            "can_run_late": ["u1"],
             "tasks": [
                 ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"],
                  "place": ["Dana Whitcomb", "41 Bay St"], "repeats": true, "repeat": ["kind": "schedule", "unit": "week", "every": 1] as [String: Any]] as [String: Any],
@@ -594,6 +595,33 @@ enum A11yFixtureData {
         ]
     }
 
+    /// A conversation with somebody who is only a number, and what hangs off it.
+    static let namelessConversation = "cv-9"
+
+    private static func customerWithoutAName(_ route: String) -> String? {
+        let thread = "/v1/conversations/\(namelessConversation)"
+        let words: [String: Any] = [
+            "id": "ms9", "conversation_id": namelessConversation, "direction": "inbound", "status": "received",
+            "body": textWords, "created_at": ago(days: 1), "attachments": [Any](),
+        ]
+        switch route {
+        case thread:
+            let who: [String: Any] = ["id": bareContactId, "phone_e164": "+14165550191"]
+            return json([
+                "id": namelessConversation, "company_id": companyId, "contact_id": bareContactId,
+                "contact_phone_e164": "+14165550191", "phone_number_id": "n1", "status": "open", "is_spam": false,
+                "last_message_at": ago(days: 1), "last_read_at": ago(days: 0), "created_at": ago(days: 1),
+                "updated_at": ago(days: 1), "viewer_level": "text", "allowed_actions": [String](),
+                "tags": [Any](), "contact": who, "messages": page([words]),
+            ] as [String: Any])
+        case "\(thread)/messages": return json(page([words]))
+        case "\(thread)/payment-requests": return json(["payment_requests": [Any]()])
+        case "\(thread)/events", "\(thread)/tasks", "\(thread)/pinned", "/v1/quotes", "/v1/scheduled-messages":
+            return json(page([]))
+        default: return nil
+        }
+    }
+
     private static func contactHistory() -> [[String: Any]] {
         let sam: [String: Any] = ["type": "member", "user_id": "u1", "display_name": "Sam Rivera"]
         let tagged: [String: Any] = [
@@ -714,6 +742,19 @@ struct A11yTaskSurface: View {
                 onOpenConversation: { _, _ in }
             )
         }
+    }
+}
+
+/// The real conversation with somebody who has no name yet.
+@MainActor
+struct A11yNamelessSurface: View {
+    @State private var graph = A11yFixtureGraph.make()
+
+    var body: some View {
+        ThreadView(
+            graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me(),
+            conversationId: A11yFixtureData.namelessConversation, onBack: {}
+        )
     }
 }
 

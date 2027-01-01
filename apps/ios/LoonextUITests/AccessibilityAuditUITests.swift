@@ -236,6 +236,26 @@ final class AccessibilityAuditUITests: XCTestCase {
         }
     }
 
+    /// "Add a name" opens the customer's details with the name ready to type.
+    func testANameCanBeTypedRightAway() {
+        for theme in ["light", "dark"] {
+            let app = launchEvidence("nameless", theme)
+            defer { app.terminate() }
+            let add = app.buttons["Add a name"].firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 40), "the conversation never appeared")
+            sleep(1)
+            attach(app, "customer without a name", theme)
+            add.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "nothing is ready to type in")
+            sleep(1)
+            attach(app, "add a name", theme)
+            app.typeText("Rita Gagnon")
+            XCTAssertEqual(app.textFields["Name"].firstMatch.value as? String, "Rita Gagnon")
+            sleep(1)
+            attach(app, "add a name typed", theme)
+        }
+    }
+
     func testEvidenceTaskScreensInCanadianFrench() {
         evidence("taskDetailFull", showing: "Urgente", "light", canadianFrench: true) { $0.swipeUp() }
         evidence("taskDetailHidden", showing: "Ses messages", "light", canadianFrench: true)
@@ -347,7 +367,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         press(app, "Book all", expecting: "Clean vent")
         attach(app, "planner book all", theme)
         app.buttons["Cancel"].firstMatch.tap()
-        press(app, "Sam Rivera", expecting: "Move visits")
+        press(app, "Sam Rivera", expecting: "Running late")
         attach(app, "planner name", theme)
     }
 
