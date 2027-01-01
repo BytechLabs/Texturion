@@ -12506,3 +12506,16 @@ Somebody whose account was taken over writes to us, and gets the workspace back 
 Crews in Quebec say "soumission", and our website already did. The apps, the texts to customers,
 the notifications and the activity log say it too, never "devis", and agree with it
 ("envoyée", "retirée").
+
+## D340 - anybody can try Loonext before they sign up
+
+Signing up asks for a card before anybody has sent a text, so people decided from pictures.
+They can press around in the real app first, in a sample business that answers them.
+
+- **It is the real app on an address of its own**, with a made-up plumbing business in it. What changes in the app changes there too, and nobody draws a demo twice.
+- **What somebody types there stays in their browser.** A small part of the page answers what the app asks. We only count pages and errors, as on the website. There is no account, no number, no text, no call and no cost, and nothing for somebody to misuse. Closing the page forgets it.
+- **The address is its own** because the browser then keeps its storage and cookies apart from a signed-in crew's. The build refuses the app's own address for it.
+- **It starts in a conversation with a customer who needs help now.** They answer a moment after the visitor does, and a task, a booking and a tag work as they do in a workspace.
+- **One line at the top says that it is a sample and that nothing is sent**, with the way to a number of one's own. What the sample doesn't have says so.
+- **It speaks English as a business in the United States and French as one in Quebec.**
+- **It is off** until `NEXT_PUBLIC_TRY_ORIGIN` is set, and nothing on the website names it before that.

@@ -66,6 +66,7 @@ import { blockedNumbersEn, blockedNumbersFr } from "./sections/blockedNumbers";
 import { calendarFeedEn, calendarFeedFr } from "./sections/calendarFeed";
 import { domainEn, domainFr } from "./sections/domain";
 import { trashEn, trashFr } from "./sections/trash";
+import { tryEn, tryFr } from "./sections/try";
 import { notMeEn, notMeFr } from "./sections/notMe";
 import { recoveryEn, recoveryFr } from "./sections/recovery";
 import { quotesEn, quotesFr } from "./sections/quotes";
@@ -439,6 +440,7 @@ export const EN = {
   tasks: tasksEn,
   shell: shellEn,
   misc: miscEn,
+  try: tryEn,
 } as const;
 
 /** The shape a full translation must have: every section, every key. */
@@ -475,6 +477,7 @@ export const FR_CA: Catalog = {
   tasks: tasksFr,
   shell: shellFr,
   misc: miscFr,
+  try: tryFr,
 };
 
 /** Every catalogue, by locale. */

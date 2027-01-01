@@ -2,6 +2,8 @@ import { publicEnv } from "@/env";
 import { readerTranslate } from "@/i18n/reader";
 import { leaveEndedSession } from "@/lib/auth/end-session";
 import { getAccessToken, renewAccessToken } from "@/lib/supabase/browser";
+import { tryFetch } from "@/lib/try/fetch";
+import { isTrying } from "@/lib/try/host";
 
 import { createApiClient } from './core';
 import { askForProof } from "./proof";
@@ -13,6 +15,7 @@ export const apiFetch = createApiClient({
   renewAccessToken: (refused) => renewAccessToken(refused),
   onSessionEnded: () => void leaveEndedSession(),
   askForProof,
+  fetch: isTrying() ? tryFetch : undefined,
   t: readerTranslate,
 });
 

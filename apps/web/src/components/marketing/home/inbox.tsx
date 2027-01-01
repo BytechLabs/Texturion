@@ -3,8 +3,9 @@ import Link from "next/link";
 
 import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { inboxExample } from "@/i18n/marketing/inbox-example";
-import { LIVE_ROUTES } from "@/lib/marketing/site";
+import { appLink, LIVE_ROUTES } from "@/lib/marketing/site";
 import { localizedPath } from "@/lib/marketing/translated-pages";
+import { TRY_ORIGIN } from "@/lib/try/host";
 
 import { ProductScreen } from "../product-screen";
 import { InboxExample } from "./inbox-example";
@@ -29,10 +30,17 @@ export function SharedInbox({ locale }: { locale: MarketingLocale }) {
         />
       </InboxExample>
       <div className={styles.links}>
-        <Link href={localizedPath(LIVE_ROUTES.featuresSharedInbox, locale)}>
-          {words.more}
-          <ArrowUpRight size={23} aria-hidden />
-        </Link>
+        {TRY_ORIGIN ? (
+          <a href={appLink(`${TRY_ORIGIN}/`, locale)}>
+            {words.tryIt}
+            <ArrowUpRight size={23} aria-hidden />
+          </a>
+        ) : (
+          <Link href={localizedPath(LIVE_ROUTES.featuresSharedInbox, locale)}>
+            {words.more}
+            <ArrowUpRight size={23} aria-hidden />
+          </Link>
+        )}
         <Link href={localizedPath(LIVE_ROUTES.featuresCalls, locale)}>
           {words.calling}
           <ArrowUpRight size={23} aria-hidden />

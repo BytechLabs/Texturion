@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { isAppSurfacePath } from "./app-surface";
-import { decideBlogRoute, decideHostRedirect } from "./hosts";
+import { decideBlogRoute, decideHostRedirect, decideTryRoute } from "./hosts";
+import { FIRST } from "./try/ids";
 
 const APP = "https://app.loonext.com";
 const BLOG = "https://blog.loonext.com";
@@ -229,5 +230,29 @@ describe("pages the app frames", () => {
     expect(framed).toContain("/widget-preview");
     expect(framed.filter((path) => !isAppSurfacePath(path))).toEqual([]);
     expect(decide("app.loonext.com", "/widget-preview")).toBeNull();
+  });
+});
+
+describe(decideTryRoute, () => {
+  const sample = (pathname: string, over: { host?: string; tryOrigin?: string; appOrigin?: string } = {}) =>
+    decideTryRoute({ host: "try.loonext.com", pathname, search: "?lang=fr-CA", tryOrigin: "https://try.loonext.com", appOrigin: APP, ...over });
+
+  it("is off without an origin, and on every other host", () => {
+    expect(sample("/inbox", { tryOrigin: undefined })).toBeNull();
+    expect(sample("/inbox", { tryOrigin: "not a url" })).toBeNull();
+    expect(sample("/inbox", { host: "app.loonext.com" })).toBeNull();
+    expect(sample("/inbox", { host: "loonext.com" })).toBeNull();
+  });
+
+  it("starts in a conversation and opens the app's pages", () => {
+    expect(sample("/")).toStrictEqual({ kind: "redirect", url: `https://try.loonext.com/inbox/${FIRST}?lang=fr-CA` });
+    for (const path of ["/inbox", "/tasks/planner", "/contacts/abc", "/settings"]) expect(sample(path)).toStrictEqual({ kind: "show" });
+  });
+
+  it("sends signing up to the app and the rest to the website", () => {
+    for (const path of ["/signup", "/login", "/onboarding", "/onboarding/plan", "/invite/tok"]) {
+      expect(sample(path)).toStrictEqual({ kind: "redirect", url: `${APP}${path}?lang=fr-CA` });
+    }
+    expect(sample("/pricing")).toStrictEqual({ kind: "redirect", url: "https://loonext.com/pricing?lang=fr-CA" });
   });
 });
