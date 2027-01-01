@@ -12,9 +12,9 @@ import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
 
 import { WEEK_DAYS } from "./day-keys";
-import { tasksToBook, useFilledWeek, visitRuns } from "./planner-data";
-import type { BookingChange, FilledVisit, PlannerWeek } from "./planner-data";
-import { DueLine } from "./planner-views";
+import { pastDue, tasksToBook, useFilledWeek, visitRuns } from "./planner-data";
+import type { BookingChange, FilledVisit, PlannerWarning, PlannerWeek } from "./planner-data";
+import { DueLine, WarningLine } from "./planner-views";
 import { upperFirst } from "./task-when";
 
 /** Books every task that is waiting at once, showing when each one is and who goes first. */
@@ -53,7 +53,7 @@ export function FillWeekForm({ week, from, saving, onBook }: {
   const said = ({ start, end, assignee_ids }: FilledVisit) =>
     [formatWallTimes(start, end, t.locale), ...(week.people.length > 1 ? [names.format(assignee_ids.map(nameOf))] : [])];
   const weekday = (date: string) => formatShortWeekday(date, t.locale);
-  const row = (taskId: string, title: string, lines: string[]) => (
+  const row = (taskId: string, title: string, lines: string[], warning: PlannerWarning | null = null) => (
     <li key={taskId}>
       <label htmlFor={`fill-${taskId}`} className="flex items-start gap-2.5 rounded-md bg-app-tint px-3 py-2.5 text-app-ink">
         <Checkbox id={`fill-${taskId}`} className="mt-0.5" checked={isBooked(taskId)} onCheckedChange={(checked) =>
@@ -61,6 +61,7 @@ export function FillWeekForm({ week, from, saving, onBook }: {
         <span className="min-w-0">
           <span className="block break-words text-sm font-medium">{title}</span>
           {lines.map((line) => <span key={line} className="block text-[13px] text-app-muted tabular-nums">{line}</span>)}
+          {warning && <WarningLine warning={warning} />}
         </span>
       </label>
     </li>
@@ -120,7 +121,7 @@ export function FillWeekForm({ week, from, saving, onBook }: {
               <section key={date} className="space-y-1.5" aria-label={formatWallDay(date, t.locale)}>
                 <h3 className="text-sm font-medium first-letter:uppercase">{formatScheduleDay(date, t.locale)}</h3>
                 <ul className="space-y-1.5">
-                  {once.filter((visit) => visit.date === date).map((visit) => row(visit.task_id, visit.title, [said(visit).join(", ")]))}
+                  {once.filter((visit) => visit.date === date).map((visit) => row(visit.task_id, visit.title, [said(visit).join(", ")], pastDue(week, visit)))}
                 </ul>
               </section>
             ))}
@@ -128,7 +129,7 @@ export function FillWeekForm({ week, from, saving, onBook }: {
               <section className="space-y-1.5" aria-label={weekAfter}>
                 <h3 className="text-sm font-medium">{weekAfter}</h3>
                 <ul className="space-y-1.5">
-                  {later.map((visit) => row(visit.task_id, visit.title, [[upperFirst(weekday(visit.date)), ...said(visit)].join(", ")]))}
+                  {later.map((visit) => row(visit.task_id, visit.title, [[upperFirst(weekday(visit.date)), ...said(visit)].join(", ")], pastDue(week, visit)))}
                 </ul>
               </section>
             )}

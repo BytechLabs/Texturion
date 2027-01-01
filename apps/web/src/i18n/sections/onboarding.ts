@@ -445,7 +445,7 @@ export const onboardingEn = {
   join: "Join",
   joinCompany: "Join {company}",
   setUpOwnBusiness: "Set up my own business",
-  joiningTeamHint: "Joining a team? Sign in with the email your invite was sent to.",
+  joiningTeamHint: "Joining a team? Open the link in your invite.",
   dismissInvite: "Dismiss invite",
   openingInvite: "Opening your invite…",
   invitedTitle: "You're invited",
@@ -927,7 +927,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   joinCompany: "Rejoindre {company}",
   setUpOwnBusiness: "Configurer ma propre entreprise",
   joiningTeamHint:
-    "Vous rejoignez une équipe ? Connectez-vous avec l'adresse courriel à laquelle votre invitation a été envoyée.",
+    "Vous rejoignez une équipe ? Ouvrez le lien de votre invitation.",
   dismissInvite: "Ignorer l'invitation",
   openingInvite: "Ouverture de votre invitation…",
   invitedTitle: "Vous êtes invité",

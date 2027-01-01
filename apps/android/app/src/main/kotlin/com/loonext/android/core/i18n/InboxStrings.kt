@@ -131,7 +131,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterMe" to "Me",
         "inbox.filterGroupTags" to "Tags",
         "inbox.filterGroupTag" to "Tag",
-        "inbox.filterNoTags" to "No tags yet. Add them from a conversation.",
         "inbox.filterAnyTag" to "Any tag",
         "inbox.filterUnansweredOnly" to "Unanswered only",
         "inbox.filterUnreadOnly" to "Unread only",
@@ -389,7 +388,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.whileWaitHours" to "Set your business hours",
         // D316: the reply that went off, until an owner answers.
         "inbox.emergencyReplyOffTitle" to "Emergency texts no longer get a reply",
-        "inbox.emergencyReplyOffBody" to "Your team is still alerted. Customers used to get this:",
+        "inbox.emergencyReplyOffBody" to "You still get the alert. Customers used to get this:",
         "inbox.emergencyReplyLeaveOff" to "Leave it off",
         "inbox.emergencyReplyStaysOff" to "The reply stays off. You can turn it on in Settings, under Automatic texts.",
         "inbox.emergencyReplyIsOn" to "Customers get the emergency reply again.",
@@ -489,7 +488,6 @@ object InboxStrings : AppStrings.Section {
         "inbox.filterMe" to "Moi",
         "inbox.filterGroupTags" to "Étiquettes",
         "inbox.filterGroupTag" to "Étiquette",
-        "inbox.filterNoTags" to "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation.",
         "inbox.filterAnyTag" to "Toute étiquette",
         "inbox.filterUnansweredOnly" to "Sans réponse seulement",
         "inbox.filterUnreadOnly" to "Non lues seulement",
@@ -742,7 +740,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.whileWaitHours" to "Définir vos heures d'ouverture",
         // D316: the reply that went off, until an owner answers.
         "inbox.emergencyReplyOffTitle" to "Les textos d’urgence ne reçoivent plus de réponse",
-        "inbox.emergencyReplyOffBody" to "Votre équipe est toujours alertée. Les clients recevaient ceci :",
+        "inbox.emergencyReplyOffBody" to "Vous recevez toujours l'alerte. Les clients recevaient ceci :",
         "inbox.emergencyReplyLeaveOff" to "Laisser désactivée",
         "inbox.emergencyReplyStaysOff" to "La réponse reste désactivée. Vous pouvez l’activer dans les paramètres, sous Textos automatiques.",
         "inbox.emergencyReplyIsOn" to "Les clients reçoivent de nouveau la réponse d’urgence.",

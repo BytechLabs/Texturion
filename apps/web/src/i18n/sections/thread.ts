@@ -384,6 +384,7 @@ export const threadEn = {
   callTaskSourceUnavailable: "Only an answered call or a saved voicemail can become a task.",
   makeTaskFromCallAria: "Make a task from this call",
   callTaskTitle: "Follow up with {name}",
+  taskTitleFallback: "Follow up",
   taskCreateFailed: "Couldn't make a task. Try again.",
   taskTitleLabel: "Task",
   taskTitlePlaceholder: "What needs doing?",
@@ -523,10 +524,13 @@ export const threadEn = {
 
   // --- What was said, and the work behind it (D245) -------------------------
   noteForTheCrew: "Note for the crew",
+  noteToYourself: "Note to yourself",
   notePlaceholder: "Note",
   noteHeading: "Note, only your crew sees it",
+  noteHeadingAlone: "Note, the customer doesn't see it",
   backToTexting: "Back to texting",
   noteFrom: "Note from {name}",
+  noteOwn: "Note",
   /** The customer's own hour, in a message's details, when it isn't ours. */
   sentTheirTime: "{time} their time",
   alsoSentTo: "Also sent to {names}",
@@ -1195,6 +1199,7 @@ export const threadFr: Translated<typeof threadEn> = {
   callTaskSourceUnavailable: "Seuls un appel auquel on a répondu ou un message vocal enregistré peuvent devenir une tâche.",
   makeTaskFromCallAria: "Créer une tâche à partir de cet appel",
   callTaskTitle: "Faire un suivi avec {name}",
+  taskTitleFallback: "Faire un suivi",
   taskCreateFailed: "Impossible de créer la tâche. Réessayez.",
   taskTitleLabel: "Tâche",
   taskTitlePlaceholder: "Qu'y a-t-il à faire ?",
@@ -1335,10 +1340,13 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- What was said, and the work behind it (D245) -------------------------
   noteForTheCrew: "Note pour l'équipe",
+  noteToYourself: "Note pour vous",
   notePlaceholder: "Note",
   noteHeading: "Note, visible par votre équipe seulement",
+  noteHeadingAlone: "Note, le client ne la voit pas",
   backToTexting: "Revenir au texto",
   noteFrom: "Note de {name}",
+  noteOwn: "Note",
   sentTheirTime: "{time} chez le client",
   alsoSentTo: "Aussi envoyé à {names}",
   onlyCustomerGetsReply: "Votre réponse va seulement à {name}.",

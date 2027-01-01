@@ -161,6 +161,8 @@ internal fun MessageBubble(
     gettingFiles: Boolean = false,
     /** The first of somebody else's texts says whose they are. */
     namesSender: Boolean = false,
+    /** Written by the only person here, so it needs no name. */
+    ownNote: Boolean = false,
     /** The last thing said, and ours: whether it arrived is news. */
     showsArrival: Boolean = false,
     /** The last of the texts that also went to these people. */
@@ -225,6 +227,7 @@ internal fun MessageBubble(
                         message = message,
                         authorName = authorName,
                         named = namedInside,
+                        ownNote = ownNote,
                         onPress = onPress,
                         references = references,
                         onSelectPhone = onSelectPhone,
@@ -277,6 +280,7 @@ private fun MessageWords(
     authorName: String,
     /** The first of a colleague's in a row says whose they are. */
     named: Boolean,
+    ownNote: Boolean,
     onPress: () -> Unit,
     references: ReferenceSource?,
     onSelectPhone: ((String) -> Unit)?,
@@ -300,7 +304,11 @@ private fun MessageWords(
         outbound -> scheme.primary to scheme.onPrimary
         else -> bubbleInColor() to scheme.onSurface
     }
-    val from = t(if (note) "thread.noteFrom" else "thread.messageAuthorPrefix", "name" to authorName)
+    val from = when {
+        note && ownNote -> t("thread.noteOwn")
+        note -> t("thread.noteFrom", "name" to authorName)
+        else -> t("thread.messageAuthorPrefix", "name" to authorName)
+    }
     val sentAt = TimestampFormat.exact(message.created_at, LocalAppLocale.current)
     val words = MaterialTheme.typography.bodyLarge.copy(
         lineHeight = 23.sp,

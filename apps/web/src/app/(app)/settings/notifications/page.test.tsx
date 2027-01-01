@@ -13,6 +13,7 @@ const { state, mutate, unsubscribe } = vi.hoisted(() => ({
 vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => ({ role: state.role }),
 }));
+vi.mock("@/lib/api/team", () => ({ useHasTeammates: () => true }));
 vi.mock("@/lib/api/me", () => ({ useMe: () => ({ data: { user_id: "me" } }) }));
 vi.mock("@/lib/api/on-call", () => ({ useOnCallShifts: () => ({ data: state.shifts }) }));
 vi.mock("@/lib/api/notifications", () => ({

@@ -222,6 +222,20 @@ final class ConversationPicturesTests: XCTestCase {
         )
     }
 
+    /// A number without a name asks for one, and the box for it is ready to type in.
+    func testACustomerWithoutAName() async throws {
+        let unnamed = customer(owesMoney: false).mapValues {
+            $0.replacingOccurrences(of: #""name":"Maria Alvarez","#, with: "")
+        }
+        try await keepConversation("conversation without a name", unnamed)
+        try await keepBehind("a name to type", unnamed) { open in
+            ContactPanelSheet(
+                controller: open.controller, members: [], onOpenConversation: nil, onOpenContact: { _ in },
+                onManageTags: {}, namesFirst: true
+            )
+        }
+    }
+
     func testWritingANote() async throws {
         let drafts = ComposerDrafts()
         drafts.save("c1", text: "Bring the long ladder")

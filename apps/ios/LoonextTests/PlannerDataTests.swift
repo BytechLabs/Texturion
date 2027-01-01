@@ -248,6 +248,21 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertNil(clash("12:00", "14:00"))
     }
 
+    func testAVisitAfterTheDayItsTaskIsDueSaysSo() {
+        var sink = task("sink", due: "2026-12-24")
+        func late(_ task: PlannerTask, today: String = "2026-12-24", on date: String = "2026-12-26") -> PlannerWarning? {
+            PlannerWeek(today: today, days: [today], people: [], tasks: [task], bookings: [], more_tasks: false)
+                .pastDue(task.id, on: date)
+        }
+        XCTAssertEqual(late(sink), PlannerWarning(reason: "due", due: "2026-12-24"))
+        XCTAssertEqual(late(sink)?.text(locale: "en"), "After its due date, Thu Dec 24")
+        XCTAssertNil(late(sink, on: "2026-12-24"))
+        // It was late already, or the repeat made the date.
+        XCTAssertNil(late(sink, today: "2026-12-25"))
+        sink.repeats = true
+        XCTAssertNil(late(sink))
+    }
+
     func testAVisitShowsWhatTheServerFoundUntilItIsChanged() {
         let week = makeWeek()
         var visit = week.bookings[0]
@@ -273,6 +288,14 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertTrue(said(["2026-12-24"], start: "09:00", end: "14:00").hasPrefix("Moved to Thu Dec 24, 9"))
         XCTAssertTrue(said(["2026-12-24"], people: ["ben"]).hasSuffix("for Thu Dec 24."))
         XCTAssertFalse(week.bookedMessage(choice("roof", ["ana"], ["2026-12-28"]), locale: "en").contains("Moved"))
+    }
+
+    func testSomebodyWhoWorksAloneIsNotNamed() {
+        var alone = makeWeek()
+        alone.people = alone.people.filter { $0.id == "ana" }
+        let booked = choice("roof", ["ana"], ["2026-12-28"])
+        XCTAssertEqual(alone.bookedMessage(booked, locale: "en"), "Booked for Mon Dec 28.")
+        XCTAssertNotEqual(makeWeek().bookedMessage(booked, locale: "en"), "Booked for Mon Dec 28.")
     }
 
     // MARK: What is saved
@@ -432,6 +455,27 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(week.tasks.map { $0.isOverdue(on: week.today) }, [false, true])
         XCTAssertNil(week.bookings[0].warning)
         XCTAssertEqual(week.bookings[1].warning?.text(locale: "en"), "Needs 13 more min to drive there")
+    }
+
+    func testTheCustomersOfWhoeverRunsLateAreToldSo() throws {
+        let json = """
+        {"to":"2026-12-24","visits":[
+          {"task_id":"roof","title":"Roof","date":"2026-12-24","start":"10:30","end":"11:30",
+           "was":{"start":"10:00","end":"11:00"},"assignee_ids":["ana"],"warning":null},
+          {"task_id":"fence","title":"Fence","date":"2026-12-24","start":"14:00","end":"15:00",
+           "was":null,"assignee_ids":["ana"],"warning":null}],
+         "save":[{"id":"b1","task_id":"roof","assignee_id":"ana","date":"2026-12-24","start":"10:30","end":"11:30"}],
+         "remove":[],"texts":["roof"],"full":[]}
+        """
+        let move = try JSONDecoder().decode(DayMove.self, from: Data(json.utf8))
+        XCTAssertEqual(move.visits.map(\.was), [VisitTimes(start: "10:00", end: "11:00"), nil])
+        var change = move.change
+        XCTAssertNil(BookingsRequest(day: "2026-12-21", change: change).late)
+        change.late = true
+        let request = BookingsRequest(day: "2026-12-21", change: change)
+        XCTAssertEqual(request.late, true)
+        XCTAssertEqual(request.texts, ["roof"])
+        XCTAssertEqual(RunningLateSheet.query(person: "ana", minutes: 60), ["person": "ana", "by": "60"])
     }
 
     func testASaveAnswersWithTheTextsToAskAboutAndWhatUndoSendsBack() throws {

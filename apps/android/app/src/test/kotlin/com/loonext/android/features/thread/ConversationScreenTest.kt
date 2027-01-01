@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -149,7 +150,7 @@ class ConversationScreenTest {
         event("e3", at(3, "10:31"), "assigned", """{"to":"$ME"}"""),
     )
 
-    private class Given(
+    private data class Given(
         val texts: List<String>,
         val events: List<String> = emptyList(),
         val payments: List<String> = emptyList(),
@@ -157,6 +158,7 @@ class ConversationScreenTest {
         val tasks: List<String> = emptyList(),
         val detail: String = "",
         val contact: String = "",
+        val name: String? = "Maria Alvarez",
         val blocked: Boolean = false,
         val status: String = "open",
         val photos: Int = 0,
@@ -172,11 +174,12 @@ class ConversationScreenTest {
         detail = detail,
     )
 
-    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+    /** What the server answers from now on. */
+    private fun serve(given: Given) {
         val page = { rows: List<String> -> """{"data":[${rows.joinToString(",")}],"next_cursor":null}""" }
         val route = "GET /v1/conversations/c1"
         val texts = page(given.texts)
-        val person = """"name":"Maria Alvarez","phone_e164":"+14155560111","address":"1214 Cypress Ave, San Rafael, CA",
+        val person = """"name":${JsonPrimitive(given.name)},"phone_e164":"+14155560111","address":"1214 Cypress Ave, San Rafael, CA",
             "notes":"Prefers mornings. Two labs in the yard, friendly.","consent_source":"attested","consent_at":"${at(3, "10:27")}""""
         server.answer(
             route,
@@ -208,6 +211,10 @@ class ConversationScreenTest {
             ),
         )
         if (given.blocked) server.answer("GET /v1/blocked-senders", """{"data":[{"id":"b1","phone_e164":"+14155560111","created_at":"${at(1, "09:00")}"}]}""")
+    }
+
+    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+        serve(given)
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
                 CompositionLocalProvider(
@@ -982,6 +989,15 @@ class ConversationScreenTest {
         shoot("thread-make-a-task")
     }
 
+    @Test fun `picture of a task made from a new customer's text`() {
+        val words = "Hi, our furnace stopped blowing warm air. Can you come look this week? We're at 22 Elm St. Rita Moreau"
+        show(Given(texts = listOf(said("m1", at(0, "08:27"), "inbound", words)), name = null))
+        press("Hi, our furnace")
+        press("Make a task")
+        waitFor("Create task")
+        shoot("thread-task-from-text")
+    }
+
     @Test fun `picture of the menu`() {
         show(full())
         waitFor("owed for")
@@ -1028,6 +1044,23 @@ class ConversationScreenTest {
         waitUntil { server.sent.any { "/snooze" in it && "\"kind\":\"snooze\"" in it } }
     }
 
+    @Test fun `a name is typed right after Add a name, and saved`() {
+        // As on a phone, where no box is chosen until somebody presses it.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        show(full().copy(name = null))
+        server.answer("PATCH /v1/contacts/k1", """{"id":"k1","name":"Rita Moreau","phone_e164":"+14155560111","created_at":"${at(3, "10:27")}","updated_at":"${at(0, "08:27")}"}""")
+        press("Add a name")
+        val field = hasContentDescription("Name") and isFocused()
+        waitUntil { compose.onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
+        serve(full().copy(name = "Rita Moreau"))
+        compose.onNode(field).performTextInput("Rita Moreau")
+        waitFor("Saved")
+        assertTrue(server.sent.any { "/contacts/k1" in it && "Rita Moreau" in it })
+        // Over the conversation it says so as well.
+        waitUntil { !shows("Add a name") }
+        shoot("thread-add-a-name")
+    }
+
     @Test fun `picture of the customer's details`() {
         // A finger on the glass, so opening the page doesn't start typing in its first box.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
@@ -1047,6 +1080,22 @@ class ConversationScreenTest {
         press("Note for the crew")
         waitFor("Note, only your crew sees it")
         shoot("thread-note")
+    }
+
+    @Test fun `for somebody who works alone a note is their own, and there is nobody to assign to`() {
+        val theirs = firstTexts.map { it.replace(SAM, ME).replace("Can Sam look", "Can you look") }
+        show(full(texts = theirs).copy(crew = listOf(ME to "Jordan Lee")))
+        waitFor("owed for")
+        waitUntil { !shows("Assigned to you") }
+        assertFalse(shows("Note from Jordan Lee"))
+        press("Add to message")
+        press("Note to yourself")
+        waitFor("Note, the customer doesn't see it")
+        shoot("alone-note")
+        press("More")
+        waitFor("Mute")
+        assertFalse(shows("Assign to"))
+        shoot("alone-conversation-menu")
     }
 
     @Test fun `picture of writing a text while it is night there`() {

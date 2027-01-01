@@ -128,7 +128,6 @@ enum InboxStrings {
             "inbox.filterGroupLine": "Number",
             "inbox.filterAnyLine": "Any number",
             "inbox.filterAnyTag": "Any tag",
-            "inbox.filterNoTags": "No tags yet. Add them from a conversation.",
             "inbox.youSuffix": " (you)",
 
             // --- Global search ----------------------------------------------------
@@ -393,7 +392,7 @@ enum InboxStrings {
             "inbox.whileWaitHours": "Set your business hours",
             // D316: the reply that went off, until an owner answers.
             "inbox.emergencyReplyOffTitle": "Emergency texts no longer get a reply",
-            "inbox.emergencyReplyOffBody": "Your team is still alerted. Customers used to get this:",
+            "inbox.emergencyReplyOffBody": "You still get the alert. Customers used to get this:",
             "inbox.emergencyReplyLeaveOff": "Leave it off",
             "inbox.emergencyReplyStaysOff": "The reply stays off. You can turn it on in Settings, under Automatic texts.",
             "inbox.emergencyReplyIsOn": "Customers get the emergency reply again.",
@@ -524,7 +523,6 @@ enum InboxStrings {
             "inbox.filterGroupLine": "Numéro",
             "inbox.filterAnyLine": "Tous les numéros",
             "inbox.filterAnyTag": "Toute étiquette",
-            "inbox.filterNoTags": "Aucune étiquette pour l'instant. Ajoutez-en depuis une conversation.",
             "inbox.youSuffix": " (vous)",
 
             // --- Global search ----------------------------------------------------
@@ -771,7 +769,7 @@ enum InboxStrings {
             "inbox.whileWaitHours": "Définir vos heures d'ouverture",
             // D316: the reply that went off, until an owner answers.
             "inbox.emergencyReplyOffTitle": "Les textos d’urgence ne reçoivent plus de réponse",
-            "inbox.emergencyReplyOffBody": "Votre équipe est toujours alertée. Les clients recevaient ceci :",
+            "inbox.emergencyReplyOffBody": "Vous recevez toujours l'alerte. Les clients recevaient ceci :",
             "inbox.emergencyReplyLeaveOff": "Laisser désactivée",
             "inbox.emergencyReplyStaysOff": "La réponse reste désactivée. Vous pouvez l’activer dans les paramètres, sous Textos automatiques.",
             "inbox.emergencyReplyIsOn": "Les clients reçoivent de nouveau la réponse d’urgence.",

@@ -27,6 +27,7 @@ import {
 import { flattenPages } from "@/lib/api/pagination";
 import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import { useConversationTasks } from "@/lib/api/tasks";
+import { useHasTeammates } from "@/lib/api/team";
 import type { Message } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { sentAutomaticallyLabel } from "@/lib/format/message-automation";
@@ -160,6 +161,7 @@ export function MessageList({
   const eventsQuery = useConversationEvents(conversationId);
   const memberNames = useMemberNames();
   const { userId } = useActiveCompany();
+  const hasTeammates = useHasTeammates();
   const checklist = useConversationTasks(conversationId);
   const taskById = useMemo(() => new Map((checklist.data?.data ?? []).map((task) => [task.id, task])), [checklist.data]);
 
@@ -710,6 +712,7 @@ export function MessageList({
                             // #101: clusters split per author (clusters.ts), so
                             // one name is honest for the whole run, and said once.
                             namesSender={index === 0 && item.direction === "outbound" && (item.automated || item.senderUserId !== userId)}
+                            ownNote={!hasTeammates && item.senderUserId === userId}
                             task={taskById.get(taskOf(message)?.id ?? "")}
                             senderName={
                               item.direction === "inbound"

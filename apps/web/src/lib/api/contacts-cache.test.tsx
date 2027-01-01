@@ -162,3 +162,22 @@ describe("saving the field definitions", () => {
     expect(client.getQueryState(keys.contacts.detail(C, "ct-1"))?.isInvalidated).toBe(true);
   });
 });
+
+describe("saving a customer's name", () => {
+  it("is on their open conversation at once, and on no other", async () => {
+    const client = makeClient();
+    const nameless = { id: "ct-1", name: null, phone_e164: "+16135550100", notes: "Side gate", deleted_at: null };
+    client.setQueryData(keys.conversations.detail(C, "cv-1"), { id: "cv-1", status: "open", contact: nameless });
+    const other = { id: "cv-2", contact: { ...nameless, id: "ct-2" } };
+    client.setQueryData(keys.conversations.detail(C, "cv-2"), other);
+    client.setQueryData(keys.conversations.list(C, {}), { pages: [], pageParams: [] });
+    apiFetch.mockResolvedValue({ ...nameless, name: "Rita Moreau" });
+    const { result } = mount(client, () => useUpdateContact("ct-1"));
+    await act(async () => { await result.current.mutateAsync({ name: "Rita Moreau" }); });
+    expect(client.getQueryData(keys.conversations.detail(C, "cv-1"))).toEqual({
+      id: "cv-1", status: "open", contact: { ...nameless, name: "Rita Moreau" },
+    });
+    expect(client.getQueryData(keys.conversations.detail(C, "cv-2"))).toBe(other);
+    expect(client.getQueryState(keys.conversations.list(C, {}))?.isInvalidated).toBe(true);
+  });
+});

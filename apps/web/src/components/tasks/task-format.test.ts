@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
-import { taskActionAllowed, taskCallerName } from "./task-format";
+import { taskActionAllowed, taskCallerName, taskCustomerName } from "./task-format";
 
 const t = makeTranslate("en");
 
@@ -26,6 +26,13 @@ describe("D64 a task that came from a call", () => {
       "Unknown caller",
     );
     expect(taskCallerName({ call: null }, t)).toBeNull();
+  });
+
+  it("names the customer by the best that is known", () => {
+    const contact = { id: "c1", name: null, phone_e164: "+14165550133", lat: null, lng: null };
+    expect(taskCustomerName({ call: null, contact: { ...contact, name: "Rita" } }, t)).toBe("Rita");
+    expect(taskCustomerName({ call: null, contact }, t)).toBe("(416) 555-0133");
+    expect(taskCustomerName({ call: null, contact: null }, t)).toBeNull();
   });
 });
 

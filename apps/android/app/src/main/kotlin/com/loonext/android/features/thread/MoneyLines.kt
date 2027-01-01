@@ -54,6 +54,8 @@ class NextStep(
     val busy: Boolean = false,
     /** Over the ways to do it, when choosing one of them does it at once. */
     val heading: String? = null,
+    /** Something else to do, under a line of its own. */
+    val instead: LineAction? = null,
 )
 
 enum class LineTone { PLAIN, GOOD, ALERT, LATE, FAILED }
@@ -232,7 +234,7 @@ private fun PriceLine(price: OfferedPrice) {
 @Composable
 internal fun NextStepButton(step: NextStep, tone: LeadTone) {
     var open by remember { mutableStateOf(false) }
-    val one = step.actions.singleOrNull()
+    val one = step.actions.singleOrNull()?.takeIf { step.instead == null }
     val words: @Composable RowScope.() -> Unit = {
         Text(step.label)
         if (one == null) MenuArrow()
@@ -256,6 +258,6 @@ internal fun NextStepButton(step: NextStep, tone: LeadTone) {
                 content = words,
             )
         }
-        ActionMenu(open, { open = false }, step.actions, step.heading) { it.short }
+        ActionMenu(open, { open = false }, step.actions, step.heading, instead = step.instead) { it.short }
     }
 }

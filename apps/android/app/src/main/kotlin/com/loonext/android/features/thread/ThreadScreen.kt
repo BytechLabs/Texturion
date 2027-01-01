@@ -109,6 +109,7 @@ import com.loonext.android.core.model.canDeleteFile
 import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.customerStillHasCopy
 import com.loonext.android.core.model.shouldOfferThreadSummaryFor
+import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.features.attachments.openOriginal
 import com.loonext.android.features.compose.bannerKind
@@ -555,6 +556,7 @@ private fun ThreadLoaded(
     }
 
     var contactPanelOpen by remember(controller) { mutableStateOf(false) }
+    var namingContact by remember(controller) { mutableStateOf(false) }
     var tagSheetOpen by remember(controller) { mutableStateOf(false) }
 
     fun authorOf(message: Message): String = when (message.direction) {
@@ -897,7 +899,10 @@ private fun ThreadLoaded(
             onOpenCustomer = {
                 if (panel == ThreadPanel.WORK) onPanels(panels.dropLast(1)) else open(ThreadPanel.WORK)
             },
-            onAddName = { contactPanelOpen = true },
+            onAddName = {
+                namingContact = true
+                contactPanelOpen = true
+            },
             onFind = {
                 onPanels(emptyList())
                 findOpen = true
@@ -1048,6 +1053,7 @@ private fun ThreadLoaded(
                                                 // who already answered, asked once for each run.
                                                 namesSender = item.opensRun && message.direction == MessageDirection.OUTBOUND &&
                                                     (message.automated || message.sent_by_user_id != me.user_id),
+                                                ownNote = !controller.members.hasTeammates && message.sent_by_user_id == me.user_id,
                                                 showsArrival = message.id == arrivalOf,
                                                 showsOthers = message.id in saysOthers,
                                                 canReply = allowFailureActions,
@@ -1371,6 +1377,7 @@ private fun ThreadLoaded(
                     references = references,
                     noteOnly = detail.viewer_level == "note",
                     readOnly = viewerReadOnly,
+                    hasTeammates = controller.members.hasTeammates,
                     onNewQuote = money.newQuote,
                     onAskForPayment = money.askForPayment,
                     onTyping = {
@@ -1496,7 +1503,10 @@ private fun ThreadLoaded(
                                 onOpenTask = onOpenTask,
                                 onOpenGallery = onOpenGallery,
                                 onOpenHistory = { open(ThreadPanel.HISTORY) },
-                                onOpenDetails = { contactPanelOpen = true },
+                                onOpenDetails = {
+                                    namingContact = false
+                                    contactPanelOpen = true
+                                },
                             )
 
                             ThreadPanel.HISTORY -> ThreadHistory(
@@ -1655,6 +1665,7 @@ private fun ThreadLoaded(
             },
             onDismiss = { contactPanelOpen = false },
             canAddLeadSource = canAddLeadSource(role),
+            namesFirst = namingContact,
         )
     }
 

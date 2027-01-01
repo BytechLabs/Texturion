@@ -175,6 +175,8 @@ struct ConversationActionsInput: Sendable {
     let viewer: RecordViewer
     let surface: ConversationSurface
     var assignChoices: [RecordSubAction] = []
+    /// False for somebody who works alone: there is nobody to give the conversation to.
+    var hasTeammates = true
     var laterChoices: [RecordSubAction] = []
     /// #722: the server's status, spam and trash actions for this member; nil keeps the viewer checks alone.
     var allowedActions: [String]? = nil
@@ -228,7 +230,7 @@ func conversationActions(_ input: ConversationActionsInput) -> [RecordAction] {
     ))
     list.append(RecordAction(
         id: ConversationActionId.assign, labelKey: "recordMenu.assign",
-        group: .state, allowed: viewer.canWrite,
+        group: .state, allowed: viewer.canWrite && input.hasTeammates,
         submenu: input.assignChoices
     ))
     list.append(

@@ -75,6 +75,8 @@ class ListViews(
     val canSaveCurrent: Boolean,
     /** Sharing a view is workspace configuration, so it rides the capability the server gates it on. */
     val canShare: Boolean,
+    /** False for somebody who works alone: there is nobody to share a view with. */
+    val hasTeammates: Boolean = true,
     val onApply: (id: String) -> Unit,
     val onSaveCurrent: () -> Unit,
     val onDefault: (id: String?) -> Unit,
@@ -264,7 +266,7 @@ private fun ManagedView(views: ListViews, view: ViewsMenuEntry, onRename: () -> 
         })
         if (canChange) {
             add(LineAction(t("inbox.viewRename"), onSelect = onRename))
-            if (views.canShare) {
+            if (views.canShare && views.hasTeammates) {
                 add(LineAction(t(if (view.shared) "inbox.viewMakeMine" else "inbox.viewShareWithCrew")) { views.onShare(view.id, !view.shared) })
             }
             add(LineAction(t("common.delete"), destructive = true, onSelect = onDelete))

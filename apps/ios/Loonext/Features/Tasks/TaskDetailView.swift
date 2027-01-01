@@ -11,6 +11,7 @@ struct TaskDetailView: View {
 
     @State private var model: TaskDetailModel
     @State private var openBooking: OpenBooking?
+    @State private var isLate = false
     @State private var linkingOpen = false
     @State private var linkRelation = TaskRelation.blockedBy
     /// Set when a note is posted, until the list has it and scrolls to it.
@@ -46,6 +47,7 @@ struct TaskDetailView: View {
                     after: open.after, onSaved: model.refresh
                 )
             }
+            .sheet(isPresented: $isLate) { runningLateSheet }
             .referencePickerSheet(
                 isPresented: $linkingOpen,
                 search: referenceSearchClosure(graph: graph, companyId: companyId, includeRecords: false),
@@ -258,6 +260,43 @@ struct TaskDetailView: View {
         .id(model.resets)
     }
 
+    private var runningLateSheet: some View {
+        RunningLateSheet(
+            people: [me.user_id], meUserId: me.user_id, nameOf: { model.name(of: $0) }, load: model.loadLate
+        ) { change, message in
+            isLate = false
+            pushBack(change, message: message)
+        }
+    }
+
+    private func pushBack(_ change: BookingChange, message: String) {
+        let today = clock.today
+        Task {
+            do {
+                let saved = try await model.saveVisits(change, today: today)
+                let tasks = saved.tasks(of: change)
+                tell(saved, tasks: tasks, done: Toast.undoable(
+                    id: AppRouter.newNoticeId(), text: saved.news(message, locale: appLocale), locale: appLocale
+                ) {
+                    Task {
+                        do {
+                            tell(try await model.saveVisits(saved.undo, today: today), tasks: tasks)
+                        } catch {
+                            AppRouter.shared.say(error.userMessage)
+                        }
+                    }
+                })
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+        }
+    }
+
+    private func tell(_ saved: SavedBookings, tasks: [String], done: ThreadNotice? = nil) {
+        model.refresh()
+        AskToText.shared.changed(tasks: tasks, offers: saved.offers, done: done, api: graph.api, companyId: companyId)
+    }
+
     private func fieldActions(_ task: TaskDetail) -> TaskFieldActions {
         var actions = TaskFieldActions(
             setDue: { model.setDue($0) },
@@ -275,7 +314,10 @@ struct TaskDetailView: View {
             actions.openCustomer = { AppRouter.shared.openContactId = contactId }
         }
         guard !task.isHidden else { return actions }
-        if canWriteNotes { actions.sayOnMyWay = { model.sayOnMyWay($0) } }
+        if canWriteNotes {
+            actions.sayOnMyWay = { model.sayOnMyWay($0) }
+            if task.on_my_way?.late == true { actions.runLate = { isLate = true } }
+        }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         if canWriteNotes { actions.again = { model.doAgain(months: $0) } }

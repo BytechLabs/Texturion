@@ -298,6 +298,17 @@ class RecordActionsTest {
     }
 
     @Test
+    fun `somebody who works alone can't assign a conversation`() {
+        val open = ConversationActionsInput(
+            unread = false, closed = false, waiting = false, urgent = false, pinned = false, hasReminder = false, muted = false,
+            followed = false, hears = true, spam = false, blocked = null, optOut = null, viewer = viewer(MemberRole.OWNER),
+            surface = ConversationSurface(canOpen = false, hasCatchUp = false),
+        )
+        assertTrue("assign" in conversationActions(open).visibleIds())
+        assertFalse("assign" in conversationActions(open.copy(hasTeammates = false)).visibleIds())
+    }
+
+    @Test
     fun `assigning is offered where there is somebody to assign`() {
         val row = TaskActionsInput(done = false, hasAccess = true, canDelete = false, canOpen = true, canCopyLink = true, canAssign = true)
         assertEquals(listOf("open", "copy-link", "done", "due", "assign"), taskActions(row).visibleIds())

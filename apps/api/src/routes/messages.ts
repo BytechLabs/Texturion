@@ -37,7 +37,7 @@
  *        carry `file_name` too.
  */
 
-import { estimateSegments, sendFailureAction, stateMachines } from "@loonext/shared";
+import { estimateSegments, onTheWay, sendFailureAction, stateMachines } from "@loonext/shared";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -50,9 +50,11 @@ import {
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import type { Env } from "../env";
 import { notifyPromotedMessageDone } from "../tasks/notify";
 import { syncReferences } from "../tasks/references";
 import { afterTasksCompleted, syncRemindersAfterWrite } from "../tasks/follow-ups";
+import { takeVisit } from "../tasks/take-visit";
 import { ApiError } from "../http/errors";
 import { reportHandledFailure } from "../observability/capture";
 import { encodeCursor } from '../http/pagination';
@@ -350,9 +352,19 @@ messageRoutes.post("/messages/send", requireCapability("conversations.send"), as
   if (body.template_id) {
     await recordOutboundTemplateUse(env, db, companyId, body.template_id, body.template_edited ?? false);
   }
+  await goToVisit(env, db, { companyId, userId: c.get("userId"), message: sent });
 
   return c.json(messageJson(sent, attachments), 201);
 });
+
+/** "On my way" is out by now, so not finding the visit is no reason to say that the text failed. */
+async function goToVisit(env: Env, db: ReturnType<typeof getDb>, sent: { companyId: string; userId: string; message: MessageRow }) {
+  const { companyId, userId, message } = sent;
+  const now = new Date();
+  if (!onTheWay([message], now.toISOString())?.driving) return;
+  await takeVisit(db, { companyId, userId, conversationId: message.conversation_id, now })
+    .catch((error: unknown) => reportHandledFailure(env, "take-visit", error));
+}
 
 /**
  * What a quote or a payment request says about its texts, once one went out

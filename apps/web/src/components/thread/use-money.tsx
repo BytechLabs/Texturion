@@ -47,6 +47,8 @@ export interface NextAction {
   /** Over the ways to do it, when choosing one of them does it at once. */
   heading?: string;
   actions: LineAction[];
+  /** Something else to do instead, under a line of its own. */
+  instead?: LineAction;
 }
 
 /** One payment or one quote, in one line with its latest state. */
@@ -232,7 +234,7 @@ function Line({ line, lead }: { line: MoneyLine; lead?: Pressing }) {
           "size-4 shrink-0",
           !tone && "text-app-muted",
           !tone && line.tone === "good" && "text-success",
-          !tone && line.tone === "alert" && "text-app-amber",
+          !tone && line.tone === "alert" && "text-warning",
         )}
         strokeWidth={1.75}
         aria-hidden

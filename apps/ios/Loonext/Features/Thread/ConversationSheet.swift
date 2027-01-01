@@ -84,6 +84,7 @@ struct ConversationSheet: View {
                 optOut: optOut,
                 viewer: RecordViewer(canWrite: canWrite, canDelete: onDeleteConversation != nil),
                 surface: ConversationSurface(canOpen: false, hasCatchUp: onCatchUp != nil),
+                hasTeammates: controller.members.hasTeammates,
                 laterChoices: laterChoices(kind, locale: appLocale) + [pickADate],
                 allowedActions: detail.allowed_actions
             )

@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import com.loonext.android.core.model.CompanyAiSettings
 import com.loonext.android.core.model.Contact
+import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.TaskAddress
 import com.loonext.android.core.model.TaskEnrichment
@@ -160,9 +161,15 @@ class NewTaskTest {
     }
 
     @Test
-    fun `a task from a text is titled with its first words`() {
-        assertEquals("The sink is leaking again", messageTaskTitle("  The sink\nis  leaking again ", null))
-        assertEquals("Follow up", messageTaskTitle(" ", null))
-        assertEquals(118, messageTaskTitle("a".repeat(400), null).length)
+    fun `a task from a text gets a short name and keeps the whole text`() {
+        val words = "Hi, our furnace stopped blowing warm air. Can you come look this week?"
+        fun start(body: String, locale: String?): NewTaskStart {
+            val sent = Message("m1", conversation_id = "c1", direction = "inbound", body = body, created_at = "2026-11-11T15:30:00Z")
+            return newTaskFromText(sent, NewTaskCustomer("Pat", conversationId = "c1"), locale)
+        }
+        assertEquals("Furnace stopped blowing warm air", start(words, null).title)
+        assertEquals(NewTaskSource.Text("m1", words), start(words, null).source)
+        assertEquals("Follow up", start(" ", null).title)
+        assertEquals("Faire un suivi", start(" ", MessageLocale.FR_CA).title)
     }
 }

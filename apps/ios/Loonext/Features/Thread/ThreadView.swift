@@ -122,7 +122,8 @@ struct ThreadActionCards<Content: View>: View {
 /// without the dismiss-then-present flicker two separate presentations would cause.
 private enum ThreadDetailSheet: Identifiable {
     case conversation
-    case contactPanel
+    /// `naming` when it is opened to type a name.
+    case contactPanel(naming: Bool)
     case assignee
     case tags
     /// Writing to us about the notice of this kind.
@@ -603,7 +604,7 @@ private struct ThreadBody: View {
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
             onOpenGallery: { galleryOpen = true },
             onOpenHistory: { open(.history) },
-            onOpenDetails: { detailSheet = .contactPanel }
+            onOpenDetails: { detailSheet = .contactPanel(naming: false) }
         )
     }
 
@@ -656,7 +657,7 @@ private struct ThreadBody: View {
                 onBack: { if panels.isEmpty { onBack() } else { panels.removeLast() } },
                 isNameOpened: panels.last == .work,
                 onOpenCustomer: { if panels.last == .work { panels.removeLast() } else { open(.work) } },
-                onAddName: { detailSheet = .contactPanel },
+                onAddName: { detailSheet = .contactPanel(naming: true) },
                 onCall: call,
                 onOpenMenu: { detailSheet = .conversation }
             )
@@ -884,8 +885,8 @@ private struct ThreadBody: View {
                         onDeleteConversation: deleteConversationAction(),
                         canWrite: canWriteConversations
                     )
-                case .contactPanel:
-                    contactPanel(detail)
+                case .contactPanel(let naming):
+                    contactPanel(detail, naming: naming)
                 case .assignee:
                     AssigneePickerSheet(
                         members: controller.members,
@@ -929,7 +930,7 @@ private struct ThreadBody: View {
             }
     }
 
-    private func contactPanel(_ detail: ConversationDetail) -> some View {
+    private func contactPanel(_ detail: ConversationDetail, naming: Bool) -> some View {
         ContactPanelSheet(
             controller: controller,
             members: controller.members,
@@ -946,7 +947,8 @@ private struct ThreadBody: View {
                 AppRouter.shared.openContactId = contactId
             },
             onManageTags: { detailSheet = .tags },
-            canAddLeadSource: canAddLeadSource(role: viewerRole(detail))
+            canAddLeadSource: canAddLeadSource(role: viewerRole(detail)),
+            namesFirst: naming
         )
     }
 
@@ -1299,6 +1301,7 @@ private struct ThreadBody: View {
             // #101: the first question about a text of ours is who already answered,
             // asked once for each run.
             namesSender: opensRun && message.direction == MessageDirection.outbound && !isMine,
+            ownNote: !controller.members.hasTeammates && message.sent_by_user_id == me.user_id,
             showsArrival: message.id == look.arrivalId,
             showsOthers: look.othersIds.contains(message.id),
             canReply: look.allowFailureActions,
@@ -1748,6 +1751,7 @@ private struct ThreadBody: View {
             state: composer,
             noteOnly: detail.viewer_level == "note",
             readOnly: viewerReadOnly,
+            hasTeammates: controller.members.hasTeammates,
             banner: banner,
             contactName: detail.contact.name,
             businessName: controller.company?.name,

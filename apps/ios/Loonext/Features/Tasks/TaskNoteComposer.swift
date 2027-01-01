@@ -76,7 +76,7 @@ struct TaskNoteComposer: View {
                     Image(systemName: "paperclip")
                         .font(.scaled(IconSize.standard, inside: 44))
                         .foregroundStyle(BrandColor.muted600)
-                        .frame(width: 44, height: 44)
+                        .iconRoom(44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
@@ -107,9 +107,9 @@ struct TaskNoteComposer: View {
                     Image(systemName: "arrow.up")
                         .font(.scaled(IconSize.standard, weight: .semibold, inside: 38))
                         .foregroundStyle(BrandColor.paper)
-                        .frame(width: 38, height: 38)
+                        .iconRoom(38)
                         .background(BrandColor.ink, in: Circle())
-                        .frame(width: 44, height: 44)
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)

@@ -21,13 +21,13 @@ import { cn } from "@/lib/utils";
 
 import { AssigneeStack } from "./assignee-field";
 import { useTaskRowActions } from "./task-actions";
-import { TaskCalendarHold, TaskChecklistProgress, TaskConfirmation, TaskDoneCheckbox } from "./task-atoms";
+import { TaskCalendarHold, TaskChecklistProgress, TaskDoneCheckbox } from "./task-atoms";
 import { taskAssigneeIds } from "./task-assignees";
 import { TaskBulkBar } from "./task-bulk-bar";
 import { useTaskClock } from "./task-clock";
 import type { TaskClock } from "./task-clock";
 import { EmptyTasks } from "./task-empty";
-import { taskCallerName } from "./task-format";
+import { taskCustomerName } from "./task-format";
 import { InlineAssignee, InlineWhen } from "./task-inline-edit";
 import { LabelChips, PriorityMark, RepeatMark } from "./task-planning-ui";
 import { MAX_ROUTE_STOPS, routeHref, routeStops } from "./task-route";
@@ -253,7 +253,7 @@ function TaskRowView({
   const prefetch = usePrefetchTask();
   const { actions, dialogs } = useTaskRowActions(task);
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const customer = task.contact?.name ?? taskCallerName(task, t);
+  const customer = taskCustomerName(task, t);
   const place = [customer, task.addr_street].filter(Boolean).join(", ");
   const finished = doneWhen(task, clock);
 
@@ -296,7 +296,10 @@ function TaskRowView({
         </button>
         {/* Under the title on a phone. On a wider screen the date has its own column. */}
         <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2.5 text-[13px] text-app-muted md:contents">
-          <div inert={selecting} className="z-10 -ml-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:ml-0">
+          <div
+            inert={selecting}
+            className="z-10 -ml-1.5 md:col-start-3 md:row-span-2 md:row-start-1 md:ml-0 [@media(hover:none)]:has-data-without-date:hidden"
+          >
             {task.done
               ? finished && <span className="px-1.5 text-[13px] tabular-nums">{upperFirst(formatWhen({ ...finished, at: null }, clock, t))}</span>
               : <InlineWhen task={task} clock={clock} underHeading={underHeading} />}
@@ -309,7 +312,6 @@ function TaskRowView({
             <RepeatMark repeat={task.repeat} />
             <LabelChips labels={task.labels} />
             <TaskCalendarHold task={task} />
-            <TaskConfirmation task={task} />
           </div>
         </div>
         {showPeople && (

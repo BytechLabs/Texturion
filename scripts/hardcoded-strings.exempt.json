@@ -64,6 +64,20 @@
         "(root=$rootHeightPx ime=$imeBottom). The host contract ",
         "(#199, ui/common/ImeContract.kt) is broken - fix the "
       ]
+    },
+    "com/loonext/android/features/tasks/TaskName.kt": {
+      "why": "Patterns that read a customer's own text, in English and French at once, to name a task after it (D332). Nobody sees them, and in one language they would stop finding what customers write.",
+      "literals": [
+        "(?: (?:there|again|guys|all|everyone|folks|team|sir|madam|encore|[àa] tous|[àa] vous))?",
+        "(?:please|pls|plz|s'il vous plaît|s’il vous plaît|s'il te plaît|s’il te plaît|svp|stp),? ",
+        "(?:is it possible|would it be possible) (?:for (?:you|someone|somebody) )?to ",
+        "(?:would|are|will) you (?:guys )?be able to |are you (?:guys )?able to |would you (?:guys )?mind ",
+        "(?:can|could|would|will) (?:you|you guys|someone|somebody|anyone|one of you) (?:please |maybe |possibly |",
+        "(?:est-ce que |est-ce qu'|est-ce qu’)?(?:vous |tu |on |quelqu'un |quelqu’un )?(?:pouvez|pourriez|peux|pourrais|pourrait|",
+        "(?:j'|j’|je |on |nous )(?:aimerais|aimerait|aimerions|voudrais|voudrait|voudrions|veux|veut|voulons) (?:avoir |",
+        "(?:j'ai|j’ai|j'aurais|j’aurais|on a|on aurait|nous avons|nous aurions) besoin (?:d'une? |d’une? |de |d'|d’)",
+        "(?:me |nous )?(?:donner|faire|envoyer|préparer) (?:une? )?(?=(?:prix|soumission|devis|estimation)${END})"
+      ]
     }
   },
   "ios": {
@@ -125,6 +139,17 @@
       "why": "This is an HTTP multipart Content-Disposition header prefix. Its exact spelling and escaping are executable protocol bytes consumed by the server, so translating it would corrupt the request rather than localise UI.",
       "literals": [
         "Content-Disposition: form-data; name=\\"
+      ]
+    },
+    "Features/Tasks/TaskName.swift": {
+      "why": "Patterns that read a customer's own text, in English and French at once, to name a task after it (D332). Nobody sees them, and in one language they would stop finding what customers write.",
+      "literals": [
+        "(?: (?:there|again|guys|all|everyone|folks|team|sir|madam|encore|[àa] tous|[àa] vous))?",
+        "(?:please|pls|plz|s'il vous plaît|s’il vous plaît|s'il te plaît|s’il te plaît|svp|stp),? ",
+        "(?:is it possible|would it be possible) (?:for (?:you|someone|somebody) )?to ",
+        "(?:would|are|will) you (?:guys )?be able to |are you (?:guys )?able to |would you (?:guys )?mind ",
+        "(?:j'ai|j’ai|j'aurais|j’aurais|on a|on aurait|nous avons|nous aurions) besoin (?:d'une? |d’une? |de |d'|d’)",
+        "(?:me |nous )?(?:donner|faire|envoyer|préparer) (?:une? )?(?=(?:prix|soumission|devis|estimation)\\#(end))"
       ]
     }
   },
@@ -260,6 +285,15 @@
       "why": "A company's own name on the public list of who handles data. Amazon Web Services is called that in French too, and the data agreement names it the same way.",
       "literals": [
         "Amazon Web Services"
+      ]
+    },
+    "task-name.ts": {
+      "why": "Patterns that read a customer's own text, in English and French at once, to name a task after it (D332). Nobody sees them, and in one language they would stop finding what customers write.",
+      "literals": [
+        "(?: (?:there|again|guys|all|everyone|folks|team|sir|madam|encore|[àa] tous|[àa] vous))?",
+        "(?:please|pls|plz|s'il vous plaît|s’il vous plaît|s'il te plaît|s’il te plaît|svp|stp),?",
+        "(?:can|could|would|will) (?:you|you guys|someone|somebody|anyone|one of you) (?:please |maybe |possibly |also )?(?:come (?:over |out |by |back )?(?:and |to )|stop by (?:and |to )|swing by (?:and |to )|send (?:someone|somebody) (?:over |out |by )?to )?",
+        "(?:j'|j’|je |on |nous )(?:aimerais|aimerait|aimerions|voudrais|voudrait|voudrions|veux|veut|voulons) (?:avoir |obtenir )?(?:une? |des )?"
       ]
     }
   }

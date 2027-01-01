@@ -3,12 +3,16 @@ import SwiftUI
 /// #736: the panels this member has on the page, and every way to change that. Each change saves at once.
 @MainActor
 struct PageArrangement {
+    private static let unassigned = "unassigned"
+
     let shown: [DashboardLayoutEntry]
 
     private let layout: DashboardLayout
     /// What #540's set puts away. The website and both phones keep the two in step.
     private let hidden: [String]
     private let locale: String?
+    /// False for somebody who works alone: every task is theirs, so there is no list of tasks nobody has.
+    private let hasTeammates: Bool
     /// The string is what VoiceOver hears.
     private let saveLayout: @MainActor (DashboardLayout?, String) -> Void
     private let saveHidden: @MainActor ([String]) -> Void
@@ -18,6 +22,7 @@ struct PageArrangement {
         stored: DashboardLayout?,
         hidden: [String],
         locale: String?,
+        hasTeammates: Bool = true,
         saveLayout: @escaping @MainActor (DashboardLayout?, String) -> Void,
         saveHidden: @escaping @MainActor ([String]) -> Void
     ) {
@@ -25,13 +30,18 @@ struct PageArrangement {
         self.layout = layout
         self.hidden = hidden
         self.locale = locale
+        self.hasTeammates = hasTeammates
         self.saveLayout = saveLayout
         self.saveHidden = saveHidden
-        shown = layout.panels.filter { !DashboardLayouts.isHidden(hidden, $0.id) }
+        shown = layout.panels.filter {
+            !DashboardLayouts.isHidden(hidden, $0.id) && (hasTeammates || $0.id != Self.unassigned)
+        }
     }
 
     var notShown: [String] {
-        DashboardLayouts.panelIds.filter { id in !shown.contains { $0.id == id } }
+        DashboardLayouts.panelIds.filter { id in
+            !shown.contains { $0.id == id } && (hasTeammates || id != Self.unassigned)
+        }
     }
 
     /// Puts one where another stands.

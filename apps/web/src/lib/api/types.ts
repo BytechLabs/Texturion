@@ -1371,6 +1371,8 @@ export interface TaskSourceCall {
 export interface TaskContactLocation {
   id: string;
   name: string | null;
+  /** Says who it is while they have no name. The map's rows come without it. */
+  phone_e164?: string;
   lat: number | null;
   lng: number | null;
 }
@@ -1602,6 +1604,8 @@ export interface TaskOnMyWay {
   failed: boolean;
   /** What this member can tell them now. */
   choices: OnMyWayChoice[];
+  /** They go there themselves, so they can push it back when they run late. */
+  late?: boolean;
   conversation_id: string;
 }
 

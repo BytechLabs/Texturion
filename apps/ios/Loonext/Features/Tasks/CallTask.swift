@@ -18,6 +18,14 @@ func taskCallerName(_ call: TaskSourceCall, locale: String?) -> String {
     return AppStrings.translate(locale, "contactsTasks.callUnknownCaller")
 }
 
+/// Who a task is for: their name, else their number. Nil when it is for nobody.
+func taskCustomerName(_ contact: TaskContact?, call: TaskSourceCall?, locale: String?) -> String? {
+    let names = [contact?.name, call?.caller_name].compactMap { $0 }
+    if let name = names.first(where: { !$0.isBlank }) { return name }
+    if let number = contact?.phone_e164, !number.isBlank { return formatPhone(number) }
+    return call.map { taskCallerName($0, locale: locale) }
+}
+
 /// The carrier session id of a timeline line that narrates an ANSWERED call,
 /// else nil. A voicemail or transfer line carries a `kind`, and an outbound or
 /// missed call is not one a task can come from: the server refuses anything but

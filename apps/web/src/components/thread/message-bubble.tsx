@@ -282,6 +282,7 @@ function MessageBubbleView({
   contactTimeZone = null,
   senderName = null,
   namesSender = false,
+  ownNote = false,
   task,
   onSelectPhone,
   allowFailureActions = false,
@@ -300,6 +301,8 @@ function MessageBubbleView({
   senderName?: string | null;
   /** The first of somebody else's texts says whose they are. */
   namesSender?: boolean;
+  /** Written by the only person here, so it needs no name. */
+  ownNote?: boolean;
   /** The task it became, once its day is loaded. */
   task?: ChecklistTask;
   onSelectPhone?: (number: string) => void;
@@ -310,6 +313,7 @@ function MessageBubbleView({
   const outbound = direction === "outbound";
   const note = direction === "note";
   const author = direction === "inbound" ? contactName : (senderName ?? t("inbox.teammateFallback"));
+  const noteLabel = ownNote ? t("thread.noteOwn") : t("thread.noteFrom", { name: author });
   const nameShown = !note && namesSender && senderName;
   const authorId = useId();
   const bodyId = useId();
@@ -361,7 +365,7 @@ function MessageBubbleView({
           <span aria-hidden className="px-1 text-[13px] text-app-muted">{senderName}</span>
         )}
         <span id={authorId} className="sr-only">
-          {note ? t("thread.noteFrom", { name: author }) : t("thread.messageAuthorPrefix", { name: author })}
+          {note ? noteLabel : t("thread.messageAuthorPrefix", { name: author })}
           {!hasBody && attachments.length > 0 && ` ${t("thread.attachments")}. `}
         </span>
         {!note && attachments.length > 0 && (
@@ -379,7 +383,7 @@ function MessageBubbleView({
           >
             {(note || nameShown && attachments.length === 0) && (
               <span aria-hidden className="block text-[13px] font-semibold">
-                {note ? t("thread.noteFrom", { name: author }) : senderName}
+                {note ? noteLabel : senderName}
               </span>
             )}
             {hasBody && (

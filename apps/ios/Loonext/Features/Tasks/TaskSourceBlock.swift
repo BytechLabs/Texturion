@@ -30,7 +30,12 @@ struct TaskSourceBlock: View {
     }
 
     private func block(_ label: String?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        // "From a text" alone when the name already says what they wrote.
+        let words = task.source_message.flatMap { message in
+            label == nil || TaskName.saysMore(message.body, than: task.title) ? message.body : nil
+        }
+        let boxed = words != nil || task.source_call != nil
+        return VStack(alignment: .leading, spacing: 6) {
             if let label {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(label)
@@ -41,8 +46,8 @@ struct TaskSourceBlock: View {
                 }
                 .foregroundStyle(BrandColor.muted600)
             }
-            if let message = task.source_message {
-                Text(message.body.isBlank ? AppStrings.translate(appLocale, "contactsTasks.aPhoto") : message.body)
+            if let words {
+                Text(words.isBlank ? AppStrings.translate(appLocale, "contactsTasks.aPhoto") : words)
                     .font(.golos(15))
                     .foregroundStyle(BrandColor.ink)
             }
@@ -60,9 +65,9 @@ struct TaskSourceBlock: View {
             }
         }
         .multilineTextAlignment(.leading)
-        .padding(12)
+        .padding(boxed ? 12 : 0)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .background(BrandColor.insetDeep, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(boxed ? BrandColor.insetDeep : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
     }
 }

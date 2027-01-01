@@ -103,6 +103,7 @@ enum A11yFixtureData {
         case "/v1/company/ai-settings": return json([String: Any]())
         case "/v1/planner": return json(planner())
         case "/v1/planner/move": return json(movedDay())
+        case "/v1/planner/late": return json(lateDay())
         case "/v1/planner/fill": return json(filledWeek())
         case "/v1/calls": return json(page(query.contains(contactId) ? calls() : []))
         case "/v1/contacts/\(contactId)": return json(contact())
@@ -117,7 +118,7 @@ enum A11yFixtureData {
                 "name": "Ada Moss", "opted_out": true, "opt_out_source": "manual", "can_opt_in": true,
                 "timezone_resolved": "Asia/Kolkata",
             ]))
-        default: return oneTask(route)
+        default: return oneTask(route) ?? customerWithoutAName(route)
         }
     }
 
@@ -463,6 +464,7 @@ enum A11yFixtureData {
             "today": today,
             "days": days,
             "people": crew,
+            "can_run_late": ["u1"],
             "tasks": [
                 ["id": "sink", "title": "Install sink", "done": false, "booked": true, "assignee_ids": ["u1"],
                  "place": ["Dana Whitcomb", "41 Bay St"], "repeats": true, "repeat": ["kind": "schedule", "unit": "week", "every": 1] as [String: Any]] as [String: Any],
@@ -509,8 +511,10 @@ enum A11yFixtureData {
         [
             "to": plannerDay(1),
             "visits": [
-                placed("sink", "Install sink", on: 1, "10:30", "12:30", ["u1"]),
-                placed("faucet", "Replace faucet", on: 1, "13:00", "14:30", ["u1"]),
+                placed("sink", "Install sink", on: 1, "10:30", "12:30", ["u1"])
+                    .merging(["was": ["start": "09:00", "end": "11:00"]]) { $1 },
+                placed("faucet", "Replace faucet", on: 1, "13:00", "14:30", ["u1"])
+                    .merging(["was": ["start": "10:30", "end": "12:00"]]) { $1 },
                 placed("fence", "Mend fence", on: 1, "13:00", "14:30", []),
                 placed("drain", "Clear drain", on: 1, "13:00", "15:00", ["u3"])
                     .merging(["warning": ["reason": "off"]]) { $1 },
@@ -518,6 +522,21 @@ enum A11yFixtureData {
             "save": [savedVisit("sink-today", "sink", on: 1, "10:30", "12:30")],
             "remove": [Any](),
             "texts": [String](),
+        ]
+    }
+
+    private static func lateDay() -> [String: Any] {
+        [
+            "to": plannerDay(0),
+            "visits": [
+                placed("sink", "Install sink", on: 0, "11:00", "13:00", ["u1"])
+                    .merging(["was": ["start": "10:30", "end": "12:30"]]) { $1 },
+                placed("faucet", "Replace faucet", on: 0, "13:30", "15:00", ["u1", "u3"])
+                    .merging(["was": ["start": "13:00", "end": "14:30"], "untold": true, "customer": "Maria Alvarez"]) { $1 },
+            ],
+            "save": [savedVisit("sink-today", "sink", on: 0, "11:00", "13:00")],
+            "remove": [Any](),
+            "texts": ["sink"],
         ]
     }
 
@@ -574,6 +593,33 @@ enum A11yFixtureData {
             "status": status, "is_spam": false, "last_message_at": at, "created_at": at, "updated_at": at,
             "contact": who, "tags": [Any](), "unread": false, "last_message": last,
         ]
+    }
+
+    /// A conversation with somebody who is only a number, and what hangs off it.
+    static let namelessConversation = "cv-9"
+
+    private static func customerWithoutAName(_ route: String) -> String? {
+        let thread = "/v1/conversations/\(namelessConversation)"
+        let words: [String: Any] = [
+            "id": "ms9", "conversation_id": namelessConversation, "direction": "inbound", "status": "received",
+            "body": textWords, "created_at": ago(days: 1), "attachments": [Any](),
+        ]
+        switch route {
+        case thread:
+            let who: [String: Any] = ["id": bareContactId, "phone_e164": "+14165550191"]
+            return json([
+                "id": namelessConversation, "company_id": companyId, "contact_id": bareContactId,
+                "contact_phone_e164": "+14165550191", "phone_number_id": "n1", "status": "open", "is_spam": false,
+                "last_message_at": ago(days: 1), "last_read_at": ago(days: 0), "created_at": ago(days: 1),
+                "updated_at": ago(days: 1), "viewer_level": "text", "allowed_actions": [String](),
+                "tags": [Any](), "contact": who, "messages": page([words]),
+            ] as [String: Any])
+        case "\(thread)/messages": return json(page([words]))
+        case "\(thread)/payment-requests": return json(["payment_requests": [Any]()])
+        case "\(thread)/events", "\(thread)/tasks", "\(thread)/pinned", "/v1/quotes", "/v1/scheduled-messages":
+            return json(page([]))
+        default: return nil
+        }
     }
 
     private static func contactHistory() -> [[String: Any]] {
@@ -696,6 +742,19 @@ struct A11yTaskSurface: View {
                 onOpenConversation: { _, _ in }
             )
         }
+    }
+}
+
+/// The real conversation with somebody who has no name yet.
+@MainActor
+struct A11yNamelessSurface: View {
+    @State private var graph = A11yFixtureGraph.make()
+
+    var body: some View {
+        ThreadView(
+            graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me(),
+            conversationId: A11yFixtureData.namelessConversation, onBack: {}
+        )
     }
 }
 
