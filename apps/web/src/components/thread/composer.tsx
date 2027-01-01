@@ -454,9 +454,10 @@ export function MergeFieldPreview({
 
 /**
  * Auto-grow: 1 → 6 rows (§3.1), then internal scroll. Words that need more than one
- * line mark their row as tall: on a phone they then take its whole width.
+ * line mark their row as tall: on a phone they then take its whole width. The words of an
+ * empty field count too, and change with what is being written.
  */
-export function useAutoGrow(value: string) {
+export function useAutoGrow(value: string, mode?: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -469,7 +470,7 @@ export function useAutoGrow(value: string) {
     const max = lineHeight * 6 + 16; // and its padding
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- measure after React updates the textarea value.
-  }, [value]);
+  }, [value, mode]);
   return ref;
 }
 
@@ -598,7 +599,7 @@ export function Composer({
     setWrapUpError(null);
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the draft belongs to its original conversation.
   }, [conversationId]);
-  const textareaRef = useAutoGrow(text);
+  const textareaRef = useAutoGrow(text, mode);
   // #694: the r shortcut on the inbox list asks for the reply box. It may fire
   // before this thread has mounted (consumed on mount) or while it is open
   // already (consumed on the event).
