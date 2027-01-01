@@ -24,8 +24,6 @@ struct BookingSheet: View {
     @State private var more: [PlannerWeek] = []
     /// Nil until someone sets a time, so the usual times follow the day and the person.
     @State private var typedTimes: BookingTimes?
-    /// Nil until someone turns it on or off.
-    @State private var textsCustomer: Bool?
     @State private var changesLater = false
     @State private var repeats: TaskRepeatChoice?
     @State private var search = ""
@@ -68,16 +66,13 @@ struct BookingSheet: View {
         var people: [String]
         var dates: [String]
         var times: BookingTimes?
-        var texts: Bool?
         var later = false
         var repeats: TaskRepeatChoice?
     }
 
     /// With something to save, nothing here leads away from it.
     private var changed: Bool {
-        let now = FilledIn(
-            people: people, dates: dates, times: typedTimes, texts: textsCustomer, later: changesLater, repeats: repeats
-        )
+        let now = FilledIn(people: people, dates: dates, times: typedTimes, later: changesLater, repeats: repeats)
         return now != opensWith
     }
 
@@ -88,9 +83,6 @@ struct BookingSheet: View {
     private var task: PlannerTask? { taskId.flatMap { week.task($0) } }
     private var times: BookingTimes {
         typedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
-    }
-    private var customer: CustomerText? {
-        task?.customerToText(on: dates, start: times.start, editing: start.booking)
     }
     private var alreadyRepeats: Bool { task?.repeats == true }
     private var opensTask: Bool { onOpenTask != nil }
@@ -113,7 +105,6 @@ struct BookingSheet: View {
                         } else if start.after == nil, start.booking == nil || opensTask {
                             repeatSection
                         }
-                        if let customer { customerToggle(customer) }
                         if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
                     }
@@ -318,7 +309,6 @@ struct BookingSheet: View {
 
     private func choose(_ id: String) {
         taskId = id
-        textsCustomer = nil
         if start.assigneeIds.isEmpty { people = week.likelyPeople(BookingStart(taskId: id)) }
     }
 
@@ -437,20 +427,6 @@ struct BookingSheet: View {
             + TaskRepeatChoice.allCases.map { SelectOption($0, title: text($0.labelKey)) }
     }
 
-    // MARK: - Texting the customer
-
-    private func customerToggle(_ customer: CustomerText) -> some View {
-        Toggle(
-            customer.customer.map { text("contactsTasks.planText", ["name": $0]) }
-                ?? text("contactsTasks.planTextCustomer"),
-            isOn: Binding(get: { textsCustomer ?? customer.on }, set: { textsCustomer = $0 })
-        )
-        .tint(BrandColor.accentMark)
-        .font(.golos(15))
-        .foregroundStyle(BrandColor.ink)
-        .frame(minHeight: 44)
-    }
-
     // MARK: - The visits after this one
 
     private var laterToggle: some View {
@@ -467,8 +443,7 @@ struct BookingSheet: View {
         guard let taskId else { return }
         let choice = BookingChoice(
             taskId: taskId, assigneeIds: people, dates: dates.sorted(), times: times,
-            text: customer.map { textsCustomer ?? $0.on }, later: changesLater,
-            repeats: alreadyRepeats ? nil : repeats
+            later: changesLater, repeats: alreadyRepeats ? nil : repeats
         )
         saving = true
         Task {

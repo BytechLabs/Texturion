@@ -23,13 +23,6 @@ struct Planner: View {
     @State private var hoursFor: PlannerPerson?
     /// Opened once the time off sheet is closed, which would cover it.
     @State private var waitingHours: PlannerPerson?
-    @State private var correction: BookingCorrectionNotice?
-    /// Shown once the sheet about the customer's text is closed, which would cover it.
-    @State private var waitingNotice: ThreadNotice?
-    @State private var notice: ThreadNotice?
-    /// What is saved after the planner closed is said over the screen behind.
-    @State private var isShown = true
-    @State private var noticeDismissTask: Task<Void, Never>?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
@@ -61,11 +54,6 @@ struct Planner: View {
             .sheet(item: $form) { bookingSheet($0) }
             .sheet(item: $moving) { moveDaySheet($0) }
             .sheet(isPresented: $filling) { fillWeekSheet }
-            .sheet(item: $correction, onDismiss: showWaitingNotice) { notice in
-                BookingCorrectionSheet(
-                    repository: MessagingRepository(api: graph.api), companyId: companyId, notice: notice
-                )
-            }
             .sheet(item: $offFor, onDismiss: showWaitingHours) { timeOffSheet($0) }
             .sheet(item: $hoursFor) { person in
                 WorkingHoursSheet(person: person) { hours in await saveHours(hours, for: person) }
@@ -114,8 +102,8 @@ struct Planner: View {
         ) {
             form = BookingStart(from: max(date, today))
         }
-        .overlay(alignment: .bottom) { noticeToast }
-        .onDisappear { isShown = false }
+        // It stays open after a change, and covers the shell, which would say it otherwise.
+        .appNotices(bottom: MainAction.size + MainAction.bottom * 2)
         .task(id: "\(monday):\(refreshKey)") { await load() }
         .task(id: companyId) {
             for await event in await graph.realtime.events()
@@ -434,24 +422,22 @@ struct Planner: View {
                 )
                 finishSaving(day)
                 show(saved.week)
-                let correction = saved.correction
-                if isShown { self.correction = correction }
-                if let message {
-                    let told = isShown ? nil : correction.map { $0.queuedLine(locale: appLocale) }
-                    let undoable = Toast.undoable(
-                        id: AppRouter.newNoticeId(),
-                        text: [saved.news(message, locale: appLocale), told].compactMap(\.self).joined(separator: " "),
-                        locale: appLocale
+                let undoable = message.map { message in
+                    Toast.undoable(
+                        id: AppRouter.newNoticeId(), text: saved.news(message, locale: appLocale), locale: appLocale
                     ) {
                         save(saved.undo, in: day, message: nil)
                     }
-                    if correction == nil || !isShown { present(undoable) } else { waitingNotice = undoable }
                 }
+                AskToText.shared.changed(
+                    tasks: saved.tasks(of: change), offers: saved.offers, done: undoable, api: graph.api,
+                    companyId: companyId
+                )
             } catch {
                 finishSaving(day)
                 if let before, week?.days == before.days { week = before }
                 refreshKey += 1
-                present(ThreadNotice(id: AppRouter.newNoticeId(), text: error.userMessage))
+                AppRouter.shared.say(error.userMessage)
             }
         }
     }
@@ -484,15 +470,15 @@ struct Planner: View {
     }
 
     private func presentUndoable(_ message: String, undo: @escaping @MainActor () async throws -> Void) {
-        present(Toast.undoable(id: AppRouter.newNoticeId(), text: message, locale: appLocale) {
+        AppRouter.shared.notice = Toast.undoable(id: AppRouter.newNoticeId(), text: message, locale: appLocale) {
             Task {
                 do {
                     try await undo()
                 } catch {
-                    present(ThreadNotice(id: AppRouter.newNoticeId(), text: error.userMessage))
+                    AppRouter.shared.say(error.userMessage)
                 }
             }
-        })
+        }
     }
 
     private func saveTimeOff(_ from: String, _ to: String, for person: PlannerPerson) async -> String? {
@@ -562,34 +548,5 @@ struct Planner: View {
         form = nil
         dismiss()
         onTask(taskId)
-    }
-
-    // MARK: - Notice
-
-    private func showWaitingNotice() {
-        guard let waitingNotice else { return }
-        self.waitingNotice = nil
-        present(waitingNotice)
-    }
-
-    private func present(_ shown: ThreadNotice) {
-        guard isShown else {
-            AppRouter.shared.notice = shown
-            return
-        }
-        notice = shown
-        noticeDismissTask?.cancel()
-        noticeDismissTask = Task {
-            try? await Task.sleep(for: .seconds(shown.seconds))
-            if !Task.isCancelled, notice?.id == shown.id { notice = nil }
-        }
-    }
-
-    @ViewBuilder
-    private var noticeToast: some View {
-        if let notice {
-            ToastView(notice: notice) { self.notice = nil }
-                .padding(.bottom, MainAction.size + MainAction.bottom * 2)
-        }
     }
 }

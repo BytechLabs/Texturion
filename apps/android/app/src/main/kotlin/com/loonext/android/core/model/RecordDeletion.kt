@@ -40,8 +40,8 @@ data class TrashSourceTasks(val linked_tasks: List<TrashLinkedTask> = emptyList(
 @Serializable
 data class RestoredRecord(
     val scheduled_missed: Int = 0,
-    /** The text telling a customer that their visit is back on. */
-    val correction: BookingCorrection? = null,
+    /** Texts that would tell customers their visit is on again. */
+    val offers: List<TextOffer> = emptyList(),
 ) {
     fun notice(locale: String?, fallback: String): String {
         val key = when (scheduled_missed) {

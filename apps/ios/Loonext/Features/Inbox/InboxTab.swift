@@ -1461,6 +1461,9 @@ private struct InboxList: View {
         .onChange(of: showsScheduled) { _, shown in
             if shown { controller?.refreshScheduled() }
         }
+        .onChange(of: AskToText.shared.answers) {
+            if showsScheduled { controller?.refreshScheduled() }
+        }
         .task(id: companyId) {
             if controller == nil {
                 let created = InboxController(

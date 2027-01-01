@@ -170,6 +170,7 @@ class FirstTextLaterTest {
                         ScheduledStrip(
                             rows = listOf(text("a", "Here is the finished porch."), text("b", "")),
                             clock = null,
+                            onSend = {},
                             onUpdate = { _, _ -> ScheduleOutcome.Failed },
                             onCancel = {},
                         )

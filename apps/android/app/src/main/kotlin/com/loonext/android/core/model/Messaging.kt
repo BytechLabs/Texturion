@@ -493,6 +493,8 @@ data class ScheduledMessage(
      */
     val held_reason_key: String? = null,
     val held_at: String? = null,
+    /** D317: nobody has said that it may go. Nothing is wrong with it. */
+    val needs_yes: Boolean = false,
     val expires_at: String? = null,
     val sent_message_id: String? = null,
     val created_by: String? = null,
@@ -719,8 +721,8 @@ data class BulkTasksResult(
     val applied: List<BulkAppliedRow> = emptyList(),
     val failed: List<BulkFailedRow> = emptyList(),
     val capped: Boolean = false,
-    /** How many customers get a text because their visit was deleted. */
-    val customers_told: Int = 0,
+    /** Texts for the customers whose visit was deleted. */
+    val offers: List<TextOffer> = emptyList(),
 )
 
 @Serializable

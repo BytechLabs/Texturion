@@ -21,7 +21,6 @@ struct MoveDaySheet: View {
     @State private var move: DayMove?
     @State private var failure: String?
     @State private var attempt = 0
-    @State private var textsCustomers = true
     @State private var more: [PlannerWeek] = []
 
     @Environment(\.appLocale) private var appLocale
@@ -71,12 +70,6 @@ struct MoveDaySheet: View {
                         dates: (ask.to ?? move?.to).map { [$0] } ?? [],
                         isOpen: canGoOn
                     ) { ask.to = $0 }
-                    if let move, !move.texts.isEmpty {
-                        Toggle(text("contactsTasks.planTextCustomers"), isOn: $textsCustomers)
-                            .font(.golos(15))
-                            .foregroundStyle(BrandColor.ink)
-                            .frame(minHeight: 44)
-                    }
                     visits
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,7 +298,7 @@ struct MoveDaySheet: View {
 
     private func save() {
         guard let move, ready else { return }
-        onMove(move.change(textsCustomers: textsCustomers), message(move))
+        onMove(move.change, message(move))
     }
 
     private func message(_ move: DayMove) -> String {

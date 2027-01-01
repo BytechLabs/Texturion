@@ -57,7 +57,7 @@ fun AppSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     val openTrash = LocalOpenTrash.current
     // A button drawn larger than its touch area would reach the notice's edge.
     val room = if (isLargeText()) 6.dp else 0.dp
-    SnackbarHost(state, modifier) { data ->
+    SnackbarHost(state, modifier.aboveNoticeFloor()) { data ->
         val visuals = data.visuals
         Snackbar(
             modifier = Modifier.padding(12.dp),

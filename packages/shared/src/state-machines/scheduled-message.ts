@@ -20,7 +20,8 @@ export const scheduledMessageMachine = defineMachine<ScheduledMessageState>({
     columns: [{ table: "scheduled_messages", column: "status" }],
   },
   states: ["pending", "held", "sent", "canceled", "expired", "failed"],
-  initial: ["pending"],
+  // Held from the start: a text that follows from something else waits for a yes (D317).
+  initial: ["pending", "held"],
   transitions: {
     pending: ["pending", "held", "sent", "canceled", "expired", "failed"],
     held: ["held", "pending", "sent", "canceled", "expired", "failed"],

@@ -336,6 +336,7 @@ struct ResponseTimeReport: Codable, Sendable {
     var split_row_limit: Int = 0
 }
 
+/// `not_told`: their visit changed, and nobody has sent the text about it (D317).
 struct ForYouTextAlert: Codable, Sendable, Identifiable {
     let conversation_id: String
     let kind: String
@@ -356,6 +357,8 @@ struct ForYou: Codable, Sendable {
     /// costs nobody a compile error.
     @Default<DefaultEmptyList<ForYouFollowUp>> var follow_ups: [ForYouFollowUp] = []
     @Default<DefaultEmptyList<ForYouTextAlert>> var text_alerts: [ForYouTextAlert] = []
+    /// Texts about a change that wait for somebody to send them.
+    @Default<DefaultEmptyList<TextOffer>> var not_told: [TextOffer] = []
     @Default<DefaultEmptyList<ForYouWaiting>> var waiting_on_you: [ForYouWaiting]
     @Default<DefaultEmptyList<ForYouTask>> var my_tasks: [ForYouTask]
     let triage: ForYouTriage?

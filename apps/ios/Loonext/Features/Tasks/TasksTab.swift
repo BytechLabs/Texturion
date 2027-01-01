@@ -366,11 +366,14 @@ struct TasksTab: View {
     private func assign(_ task: TaskItem, to userIds: [String]) {
         Task {
             do {
-                try await TaskMutations(api: graph.api).update(
+                let saved = try await TaskMutations(api: graph.api).update(
                     companyId: companyId,
                     taskId: task.id,
                     body: taskAssigneesBody(userIds),
                     scope: taskNeedsScope(task.repeatRule) ? "this" : nil
+                )
+                AskToText.shared.changed(
+                    tasks: [task.id], offers: saved.offers, api: graph.api, companyId: companyId
                 )
             } catch {
                 say(error.userMessage)
@@ -444,7 +447,7 @@ struct TasksTab: View {
                     say(message)
                 } else {
                     sayTasksDeleted(
-                        message, ids: deleted, api: graph.api, companyId: companyId, locale: appLocale,
+                        message, ids: deleted, offers: result.offers, api: graph.api, companyId: companyId, locale: appLocale,
                         onRestored: { refreshKey += 1 }
                     )
                 }

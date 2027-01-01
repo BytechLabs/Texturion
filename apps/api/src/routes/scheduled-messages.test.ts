@@ -13,6 +13,7 @@ import {
 } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
+import { textOffer } from "../test/text-offer";
 import { scheduledMessageRoutes } from "./scheduled-messages";
 
 const env = completeEnv();
@@ -215,6 +216,19 @@ describe("GET /v1/scheduled-messages allowed actions (#722)", () => {
 
   it("lets a member edit and cancel a live text, and nothing on a sent one", async () => {
     await expect(listAs("member")).resolves.toEqual({ s1: ["edit", "cancel"], s2: ["edit", "cancel"], s3: [] });
+  });
+
+  it("a text nobody said yes to can only be dropped when they replied STOP", async () => {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("GET", "/rest/v1/scheduled_messages", () => ["+14155550142", "+14155550143"].map((contact_phone_e164) =>
+      ({ id: contact_phone_e164, status: "held", needs_yes: true, conversations: { contact_phone_e164 } })));
+    sb.on("GET", "/rest/v1/opt_outs", () => [{ phone_e164: "+14155550142" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/scheduled-messages?status=all", { companyId: COMPANY_ID });
+    const { scheduled_messages: rows } = await res.json<{ scheduled_messages: { allowed_actions: string[]; held_reason_key?: string }[] }>();
+    expect(rows.map((row) => row.allowed_actions)).toEqual([["cancel"], ["edit", "cancel"]]);
+    expect(rows.map((row) => row.held_reason_key)).toEqual(["domain.scheduledHoldNeedsYesOptedOut", undefined]);
   });
 
   it("offers a view-only member nothing", async () => {
@@ -472,5 +486,77 @@ describe("files on a scheduled text", () => {
   it.each(["replayed", "thread_cap"])("keeps no second copy when the text was not written (%s)", async (outcome) => {
     const { files } = await scheduleWithPhoto(outcome);
     expect(files).toEqual(["POST", "DELETE"]);
+  });
+});
+
+describe("a text that waits for a yes", () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function answer(at: string, path: string, body: object, over: Parameters<typeof textOffer>[0] = {}) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(at);
+    const offer = textOffer({ id: SCHEDULED_ID, contact_timezone: "America/Toronto", ...over });
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/texts_offered", () => [offer]);
+    sb.on("POST", "/rest/v1/rpc/api_send_offered_texts", () => [SCHEDULED_ID]);
+    sb.on("POST", "/rest/v1/rpc/api_drop_offered_texts", () => null);
+    stubFetch(jwksRoute(auth), sb.route);
+    const response = await apiRequest(app, env, await auth.token(), path, { method: "POST", companyId: COMPANY_ID, body });
+    return { response, sent: sb.find("POST", "/rest/v1/rpc/api_send_offered_texts"), dropped: sb.find("POST", "/rest/v1/rpc/api_drop_offered_texts") };
+  }
+
+  it("goes at once, in the words somebody changed it to", async () => {
+    const { response, sent } = await answer("2027-01-05T17:00:00Z", "/v1/scheduled-messages/send", {
+      texts: [{ id: SCHEDULED_ID, body: "We're coming at 10 instead" }],
+    });
+    expect(sent[0].body).toMatchObject({
+      p_user_id: auth.subject,
+      p_texts: [{ id: SCHEDULED_ID, body: "We're coming at 10 instead", send_at: "2027-01-05T17:00:00.000Z" }],
+    });
+    await expect(response.json()).resolves.toEqual({ sent: [{ id: SCHEDULED_ID, sends_at: null }] });
+  });
+
+  it("waits for the morning where the customer is, and says so", async () => {
+    const { response, sent } = await answer("2027-01-06T03:00:00Z", "/v1/scheduled-messages/send", { texts: [{ id: SCHEDULED_ID }] });
+    expect(sent[0].body).toMatchObject({ p_texts: [{ send_at: "2027-01-06T13:00:00.000Z" }] });
+    await expect(response.json()).resolves.toEqual({ sent: [{ id: SCHEDULED_ID, sends_at: "2027-01-06T13:00:00.000Z" }] });
+  });
+
+  it("goes at night when the morning is too late", async () => {
+    const { sent } = await answer("2027-01-06T03:00:00Z", "/v1/scheduled-messages/send", { texts: [{ id: SCHEDULED_ID }] },
+      { expires_at: "2027-01-06T12:30:00Z" });
+    expect(sent[0].body).toMatchObject({ p_texts: [{ send_at: "2027-01-06T03:00:00.000Z" }] });
+  });
+
+  it("is dropped with Don't send", async () => {
+    const { response, dropped } = await answer("2027-01-05T17:00:00Z", "/v1/scheduled-messages/drop", { ids: [SCHEDULED_ID] });
+    expect(response.status).toBe(204);
+    expect(dropped[0].body).toEqual({ p_company_id: COMPANY_ID, p_user_id: auth.subject, p_ids: [SCHEDULED_ID] });
+  });
+
+  it("gets its yes from \"Send now\" in an app from before this", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2027-01-05T17:00:00Z");
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("GET", "/rest/v1/scheduled_messages", () => [{
+      status: "held", media: [], conversation_id: CONVERSATION_ID, created_by: "someone", needs_yes: true,
+      expires_at: "2027-01-20T14:00:00+00:00",
+      conversations: { phone_number_id: null, contact_phone_e164: "+16135550142", contacts: { timezone: "America/Toronto" } },
+    }]);
+    sb.on("GET", "/rest/v1/companies", () => [{ id: COMPANY_ID }]);
+    sb.on("PATCH", "/rest/v1/scheduled_messages", () => [{ id: SCHEDULED_ID, media: [] }]);
+    sb.on("GET", /\/rest\/v1\//, () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const patch = async (body: object) => {
+      await apiRequest(app, env, await auth.token(), `/v1/scheduled-messages/${SCHEDULED_ID}`, { method: "PATCH", companyId: COMPANY_ID, body });
+      return sb.find("PATCH", "/rest/v1/scheduled_messages").at(-1)?.body;
+    };
+    await expect(patch({ send_now: true })).resolves.toMatchObject({
+      status: "pending", approved_by: auth.subject, created_by: auth.subject, expires_at: "2027-01-20T14:00:00+00:00",
+    });
+    // Better words alone are no yes.
+    expect(Object.keys(await patch({ body: "See you at 10" }) as object).toSorted()).toEqual(["body", "claimed_at", "updated_at"]);
   });
 });

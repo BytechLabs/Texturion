@@ -5,6 +5,7 @@ import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.ForYouWaiting
 import com.loonext.android.core.model.TeammateVisit
+import com.loonext.android.core.model.TextOffer
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -39,6 +40,19 @@ class NeedRowsTest {
         val day = fullDay(now)
         assertEquals(listOf("c1", "t2", "c4", "t1", "c2", "c3"), day.forYou.needsYou(now).map { it.id })
         assertEquals(0, day.forYou.waitingNotSent)
+    }
+
+    @Test
+    fun `a customer who doesn't know about the change comes with the failed texts, and is counted once`() {
+        val day = fullDay(now).forYou
+        val untold = TextOffer("s1", "t3", "c8", "Your appointment is now Thursday.", "Ana Whitfield", "+14155550142")
+        val needs = day.copy(not_told = listOf(untold, untold.copy(id = "s2"))).needsYou(now)
+        assertEquals(listOf("c1", "c8", "t2"), needs.take(3).map { it.id })
+        assertEquals(day.needsYou(now).size + 1, needs.size)
+        val alert = (needs[1] as NeedRow.TextAlert).item
+        assertEquals("not_told" to "Ana Whitfield", alert.kind to alert.contact.name)
+        val stopped = day.copy(not_told = listOf(untold.copy(opted_out = true))).needsYou(now)[1] as NeedRow.TextAlert
+        assertEquals("not_told_opted_out", stopped.item.kind)
     }
 
     @Test

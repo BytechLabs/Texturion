@@ -3,10 +3,12 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.askedBeforeTextingTitle" to "You decide if a customer hears about it",
+        "whatsNew.askedBeforeTextingBody" to "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
         "whatsNew.doneSaysWhenTitle" to "See when work was finished",
         "whatsNew.doneSaysWhenBody" to "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
         "whatsNew.deletedTasksComeBackTitle" to "Bring back a deleted task",
-        "whatsNew.deletedTasksComeBackBody" to "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits, and a customer who was told it’s canceled hears that it’s on again.",
+        "whatsNew.deletedTasksComeBackBody" to "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits.",
         "whatsNew.onMyWayFromTaskTitle" to "Say you’re on your way from the task",
         "whatsNew.onMyWayFromTaskBody" to "On the day of a visit, open the task and press On my way beside the customer’s name. Pick how many minutes, and they get the text. The task then tells everybody who is on the way, and about when.",
         "whatsNew.doThisAgainTitle" to "Yearly work comes back by itself",
@@ -25,15 +27,15 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.quotesFollowUpBody" to "Tick “Remind them after 3 and 7 days” when you write a quote. The reminders stop when the customer answers. If they say yes in a call, press the quote and choose “They said yes”.",
         "whatsNew.automaticTextsStartOffTitle" to "Automatic texts are off until you turn them on",
         "whatsNew.automaticTextsStartOffBody" to "“Text the customer back” in an emergency and “Ask how it went after a task” are now off, unless you had set them yourself. Your team still gets the emergency alert. Turn on what you want in Settings.",
-        "whatsNew.codeBeforeDeletingTitle" to "A code before what matters most",
-        "whatsNew.codeBeforeDeletingBody" to "Deleting for good, exporting, payment details, two-factor changes and making somebody an admin now ask for a code from your email or authenticator app. One code lasts ten minutes.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.askedBeforeTextingTitle" to "Vous décidez si le client est averti",
+        "whatsNew.askedBeforeTextingBody" to "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
         "whatsNew.doneSaysWhenTitle" to "Voyez quand le travail a été terminé",
         "whatsNew.doneSaysWhenBody" to "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
         "whatsNew.deletedTasksComeBackTitle" to "Récupérez une tâche supprimée",
-        "whatsNew.deletedTasksComeBackBody" to "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, photos et visites, et le client averti de l’annulation apprend que c’est maintenu.",
+        "whatsNew.deletedTasksComeBackBody" to "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, ses photos et ses visites.",
         "whatsNew.onMyWayFromTaskTitle" to "Dites « En route » depuis la tâche",
         "whatsNew.onMyWayFromTaskBody" to "Le jour de la visite, ouvrez la tâche et touchez En route à côté du nom du client. Choisissez les minutes et le client reçoit le texto. La tâche dit ensuite à tout le monde qui est en route, et vers quelle heure.",
         "whatsNew.doThisAgainTitle" to "L’entretien annuel revient tout seul",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.quotesFollowUpBody" to "Cochez « Envoyer un rappel après 3 et 7 jours » en écrivant un devis. Les rappels s’arrêtent quand le client répond. S’il dit oui au téléphone, touchez le devis et choisissez « Le client a dit oui ».",
         "whatsNew.automaticTextsStartOffTitle" to "Les textos automatiques sont désactivés au départ",
         "whatsNew.automaticTextsStartOffBody" to "La réponse au client en cas d’urgence et « Demander comment ça s’est passé » sont désactivées, sauf si vous les aviez réglées. Votre équipe reçoit toujours l’alerte. Activez ce que vous voulez dans les paramètres.",
-        "whatsNew.codeBeforeDeletingTitle" to "Un code avant ce qui compte le plus",
-        "whatsNew.codeBeforeDeletingBody" to "Supprimer pour de bon, exporter, ouvrir les informations de paiement, modifier la double authentification ou nommer un administrateur demande un code, valable dix minutes.",
     )
 }

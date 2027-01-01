@@ -75,6 +75,9 @@ object ScheduledSend {
         "opt_out_unresolved" to "domain.scheduledHoldOptOutUnresolved",
         "calendar_unverified" to "domain.scheduledHoldCalendarUnverified",
         "customer_replied" to "domain.scheduledHoldCustomerReplied",
+        // D317: a change somebody made would text the customer. It waits for a yes, or lapses.
+        "needs_yes" to "domain.scheduledHoldNeedsYes",
+        "needs_yes_opted_out" to "domain.scheduledHoldNeedsYesOptedOut",
         "recipient_opted_out" to "domain.scheduledHoldOptedOut",
         "invalid_destination" to "domain.scheduledHoldInvalidDestination",
         "expired" to "domain.scheduledHoldExpired",
@@ -111,7 +114,7 @@ object ScheduledSend {
         // destroy a workspace's scheduled work.
         "subscription_inactive", "workspace_paused", "registration_pending",
         "service_unavailable", "calendar_unverified", "customer_replied",
-        "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved",
+        "needs_yes", "usage_cap_reached", "rate_limited", "quiet_hours", "opt_out_unresolved",
         "author_lost_access" -> true
         else -> false
     }

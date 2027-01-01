@@ -32,7 +32,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
-import com.loonext.android.core.model.BookingCorrection
+import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.keepPicture
@@ -93,7 +93,7 @@ class TaskDetailTest {
                             onOpenTask = { opened += "task $it" },
                             modifier = Modifier.weight(1f),
                         )
-                        TaskNoticeHost(server.graph, onOpenTask = {})
+                        TaskNoticeHost(server.graph, "co_1", onOpenTask = {})
                     }
                 }
             }
@@ -194,18 +194,18 @@ class TaskDetailTest {
     private val nine = tomorrow.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant()
 
     /** The two weeks around tomorrow, with this task's visits in them. */
-    private fun plan(vararg visits: PlannerBooking, correction: BookingCorrection? = null, texts: CustomerText? = null) {
+    private fun plan(vararg visits: PlannerBooking, offers: List<TextOffer> = emptyList()) {
         val days = (0L until 14).map { mondayOf(tomorrow).plusDays(it).toString() }
         val open = days.associateWith { PlannerDay(off = false, start = "08:00", end = "17:00", free = "08:00") }
         val week = PlannerWeek(
             today = LocalDate.now().toString(),
             days = days,
             people = listOf(PlannerPerson("usr_1", "Jordan", days = open), PlannerPerson("usr_2", "Sam", days = open)),
-            tasks = listOf(PlannerTask("t1", "Fix the sink", booked = visits.isNotEmpty(), assignee_ids = listOf("usr_2"), place = listOf("Maria Alvarez", "14 Birch Lane"), customer_text = texts)),
+            tasks = listOf(PlannerTask("t1", "Fix the sink", booked = visits.isNotEmpty(), assignee_ids = listOf("usr_2"), place = listOf("Maria Alvarez", "14 Birch Lane"))),
             bookings = visits.toList(),
         )
         server.answer("GET /v1/planner", Json.encodeToString(week))
-        server.answer("PUT /v1/planner/bookings", Json.encodeToString(SavedBookings(week, BookingChange(remove = listOf("undo-this")), correction = correction)))
+        server.answer("PUT /v1/planner/bookings", Json.encodeToString(SavedBookings(week, BookingChange(remove = listOf("undo-this")), offers = offers)))
     }
 
     private fun inSheet(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")))
@@ -436,46 +436,55 @@ class TaskDetailTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `booking says whether the customer gets a text about it`() {
-        plan(texts = CustomerText("Maria Alvarez", on = true, from = "2020-01-01T00:00"))
+    fun `the booking form says nothing about texting`() {
+        plan()
         show(""""assignee_ids":["usr_2"]""")
         press("Book a time")
-        waitForText("Text Maria Alvarez about this visit")
-        compose.keepPicture("book-with-a-text")
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `moving a visit offers to tell the customer, and opening it doesn't`() {
-        plan(
-            PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
-            texts = CustomerText("Maria Alvarez", on = true, from = "2020-01-01T00:00"),
-        )
-        show(""""assignee_ids":["usr_2"],"scheduled_at":"$nine"""")
-        press("Booked tomorrow 9 AM")
         waitForText("Who")
-        assertTrue(!shows("Text Maria Alvarez about this visit"))
-        compose.onNodeWithContentDescription(TimestampFormat.fullDay(tomorrow.plusDays(1), "en")).performClick()
-        waitForText("Text Maria Alvarez about this visit")
-        compose.keepPicture("move-from-task")
+        compose.onAllNodesWithText("Text ", substring = true).assertCountEquals(0)
+        compose.keepPicture("booking form")
+        inSheet("Book").performClick()
+        waitForText("Booked Sam")
+        assertEquals(listOf("t1"), lastChange().texts)
+        assertEquals(null, lastChange().reminders)
     }
 
     @Test
-    fun `a visit is taken off where it is, and Undo waits for the text about it`() {
+    fun `a visit is taken off where it is, and its customer is asked about beside Undo`() {
         plan(
             PlannerBooking("b1", "t1", "usr_2", tomorrow.toString(), "09:00", "11:00"),
-            correction = BookingCorrection("text-1", "Your visit is off.", "Maria"),
+            offers = listOf(TextOffer("text-1", "t1", "cv-1", "Your visit is off.", "Maria")),
         )
         show(""""scheduled_at":"$nine"""")
         compose.onNode(hasText("Booked tomorrow 9", substring = true) and hasClickAction()).performClick()
         waitForText("Who")
         compose.onNodeWithContentDescription("More actions").performClick()
         press("Remove this visit")
-        waitForText("Maria will get this text unless you stop it.")
+        waitForText("Text Maria about it?")
         assertEquals(listOf("b1"), lastChange().remove)
-        assertTrue(!shows("Undo"))
-        press("Close")
-        waitForText("Undo")
+        assertEquals(null, lastChange().texts)
+        assertTrue(shows("Undo"))
+        press("Don't send")
+        waitUntil { !shows("Text Maria about it?") }
+        assertEquals("""POST /v1/scheduled-messages/drop {"ids":["text-1"]}""", server.sent.last())
+    }
+
+    @Test
+    fun `another due date takes back the question about the old one, and new notes don't`() {
+        show(""""due_on":"${LocalDate.now().plusDays(1)}"""")
+        val moved = TextOffer("text-1", "t1", "cv-1", "We come on Friday.", "Maria")
+        compose.runOnIdle { server.graph.askToText("co_1", "en", listOf("t1"), listOf(moved)) }
+        waitForText("Text Maria about it?")
+        press("More")
+        press("Priority")
+        press("High")
+        waitForSent()
+        waitForText("High")
+        assertTrue(shows("Text Maria about it?"))
+
+        press("Due tomorrow")
+        press("Today")
+        waitUntil { !shows("Text Maria about it?") }
     }
 
     @Test

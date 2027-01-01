@@ -23,7 +23,7 @@ const week: PlannerWeek = {
   today: "2026-12-07", days: DAYS, more_tasks: false,
   people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: usual })),
   tasks: ["paint", "sink"].map((id) => ({
-    id, title: id, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null,
+    id, title: id, due: null, done: false, booked: true, repeats: false, repeat: null, minutes: null, assignee_ids: [],
   })),
   bookings: [booked("b1", "paint", "sam"), booked("b2", "sink", "mia")],
 };
@@ -123,15 +123,14 @@ describe("moving a day", () => {
     await expect(screen.findByText("9 – 11 AM")).resolves.toBeDefined();
   });
 
-  it("asks again for another day, and can leave the customers alone", async () => {
+  it("asks again for another day", async () => {
     const onMove = open();
     await screen.findByText("Paint the hall");
     fireEvent.click(button(/December 11/));
     await waitFor(() => expect(asked()).toMatchObject({ from: "2026-12-08", to: "2026-12-11" }));
-    fireEvent.click(screen.getByRole("checkbox"));
     await waitFor(() => expect(button("Move").hasAttribute("disabled")).toBe(false));
     fireEvent.click(button("Move"));
-    expect(onMove).toHaveBeenCalledWith({ save, remove: [], reminders: [{ task_id: "paint", on: false }] }, expect.any(String));
+    expect(onMove).toHaveBeenCalledWith({ save, remove: [], texts: ["paint"] }, expect.any(String));
   });
 
   it("gives one person's day to somebody else", async () => {

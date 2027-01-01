@@ -121,13 +121,9 @@ export function TaskBulkBar({
   function run(body: Omit<BulkTasksBody, "ids" | "filter">, onFailed?: () => void) {
     bulk.mutate({ ...body, ids: [...selection] }, {
       onSuccess: (result) => {
-        const told = result.customers_told ?? 0;
-        const message = [
-          bulkResultMessage(BULK_DONE[body.action], result, t),
-          told > 0 && t(told === 1 ? "tasks.bulkDeletedTellsOne" : "tasks.bulkDeletedTellsMany", { count: told }),
-        ].filter(Boolean).join(". ");
+        const message = bulkResultMessage(BULK_DONE[body.action], result, t);
         const deleted = body.action === "delete" ? result.applied : [];
-        if (deleted.length > 0) announceDeleted(message, deleted.map(({ id }) => ({ kind: "task", id })));
+        if (deleted.length > 0) announceDeleted(message, deleted.map(({ id }) => ({ kind: "task", id })), result.offers);
         else toast.success(message);
         onSelectionChange(null);
       },

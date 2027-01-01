@@ -17,7 +17,7 @@ $$;
 
 create function pg_temp.waiting(p_task uuid) returns text language sql as $$
   select string_agg(body, ' | ') from public.scheduled_messages
-   where task_id = p_task and origin = 'correction' and status = 'pending'
+   where task_id = p_task and origin = 'correction' and status = 'held'
 $$;
 
 -- `now()` stands still in one transaction. This is what tells two deletions apart.
@@ -239,28 +239,28 @@ begin
   values (company, thread, gutters, 'reminder', 1440, 'See you tomorrow', now() - interval '1 hour',
     'America/Toronto', 'company', now() + interval '1 day', owner_id, 'sent', tomorrow);
   result := public.delete_task(company, gutters, owner_id);
-  perform pg_temp.want('DT-10 told', result #>> '{correction,body}',
+  perform pg_temp.want('DT-10 told', result #>> '{offers,0,body}',
     'Your appointment on ' || public.appointment_words(tomorrow, null, 'America/Toronto', false) || ' was canceled.');
   result := public.api_restore_trash(company, owner_id, 'task', gutters);
-  perform pg_temp.want('DT-10 back', result ->> 'correction', null);
+  perform pg_temp.want('DT-10 back', result ->> 'offers', '[]');
   perform pg_temp.want('DT-10 waiting', pg_temp.waiting(gutters), null);
   -- In French, and with only a day booked.
   update public.contacts set locale = 'fr-CA' where company_id = company and id = (select contact_id from public.conversations where id = thread);
   update public.scheduled_messages set advertised_due_at = null, advertised_due_on = date '2031-01-01' where task_id = gutters and status = 'sent';
   result := public.delete_task(company, gutters, owner_id);
-  perform pg_temp.want('DT-10 in French', result #>> '{correction,body}', 'Votre rendez-vous du mercredi 1er janvier a été annulé.');
+  perform pg_temp.want('DT-10 in French', result #>> '{offers,0,body}', 'Votre rendez-vous du mercredi 1er janvier a été annulé.');
   perform public.api_restore_trash(company, owner_id, 'task', gutters);
   update public.contacts set locale = null where company_id = company and id = (select contact_id from public.conversations where id = thread);
-  update public.scheduled_messages set status = 'canceled', canceled_at = now() where task_id = gutters and status = 'pending';
+  update public.scheduled_messages set status = 'canceled', canceled_at = now() where task_id = gutters and status = 'held';
   update public.scheduled_messages set advertised_due_at = tomorrow, advertised_due_on = null where task_id = gutters and status = 'sent';
   -- Once that text is out, they hear that it is on again.
   perform public.delete_task(company, gutters, owner_id);
-  update public.scheduled_messages set status = 'sent', updated_at = now() + interval '1 minute'
-   where task_id = gutters and origin = 'correction' and status = 'pending';
+  update public.scheduled_messages set status = 'sent', approved_at = now(), updated_at = now() + interval '1 minute'
+   where task_id = gutters and origin = 'correction' and status = 'held';
   result := public.api_restore_trash(company, owner_id, 'task', gutters);
-  perform pg_temp.want('DT-10 on again', left(result #>> '{correction,body}', 23), 'Your appointment is now');
+  perform pg_temp.want('DT-10 on again', left(result #>> '{offers,0,body}', 23), 'Your appointment is now');
 
-  -- DT-11  "You're booked" waits for ten minutes. Deleting stops it, and Undo sends it after all.
+  -- DT-11  "You're booked" waits for a yes. Deleting drops it, and Undo asks again.
   insert into public.tasks(id, company_id, conversation_id, created_by_user_id, title, visit_at)
   values (porch, company, thread, owner_id, 'Paint the porch', tomorrow);
   perform public.queue_visit_text(t, owner_id, now() + interval '10 minutes', 'America/Toronto', 'company')

@@ -18,7 +18,7 @@ const week: PlannerWeek = {
   today: "2026-12-07", days: Array.from({ length: 14 }, (_, day) => `2026-12-${String(7 + day).padStart(2, "0")}`), more_tasks: false, bookings: [],
   people: ["Mia", "Sam"].map((name) => ({ id: name.toLowerCase(), name, hours: {}, own_hours: false, time_off: [], days: {} })),
   tasks: ["paint", "sink"].map((id) => ({
-    id, title: id, due: null, done: false, booked: false, repeats: false, repeat: null, minutes: null, assignee_ids: [], customer_text: null,
+    id, title: id, due: null, done: false, booked: false, repeats: false, repeat: null, minutes: null, assignee_ids: [],
   })),
 };
 const saved = (task_id: string, assignee_id: string) =>
@@ -88,13 +88,12 @@ describe("booking everything that waits", () => {
     expect(onBook).toHaveBeenLastCalledWith(expect.anything(), "1 visit booked for the week after.");
   });
 
-  it("leaves out what is unticked, and can leave the customers alone", async () => {
+  it("leaves out what is unticked", async () => {
     const onBook = open();
     fireEvent.click(await screen.findByRole("checkbox", { name: /Fix the sink/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Text the customers about their visit" }));
     fireEvent.click(button("Book 1 visit"));
     expect(onBook).toHaveBeenCalledWith(
-      { save: [saved("paint", "sam")], remove: [], reminders: [{ task_id: "paint", on: false }] }, "1 visit booked.",
+      { save: [saved("paint", "sam")], remove: [], texts: ["paint"] }, "1 visit booked.",
     );
   });
 

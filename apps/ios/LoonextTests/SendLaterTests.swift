@@ -222,6 +222,15 @@ final class SendLaterTests: XCTestCase {
         XCTAssertEqual(scheduledWords(waiting("a", at: "2020-01-05T16:00:00Z"), locale: "en"), "Going out now")
         XCTAssertEqual(scheduledWords(waiting("a", at: "not a time"), locale: "en"), "Waiting")
         XCTAssertEqual(scheduledWords(waiting("a", status: "held"), locale: "fr-CA"), "En attente")
+
+        var unasked = waiting("a", status: "held")
+        unasked.needs_yes = true
+        unasked.held_reason_key = "domain.scheduledHoldNeedsYes"
+        XCTAssertTrue(unasked.isUnasked)
+        XCTAssertEqual(scheduledWords(unasked, locale: "en"), "Nobody has sent this yet.")
+        unasked.held_reason_key = "domain.scheduledHoldNeedsYesOptedOut"
+        XCTAssertTrue(unasked.isOptedOut)
+        XCTAssertEqual(scheduledWords(unasked, locale: "en"), "Not sent")
     }
 
     func testAFractionalSecondsInstantStillParses() {
