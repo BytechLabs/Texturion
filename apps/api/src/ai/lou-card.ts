@@ -44,7 +44,7 @@ interface CardWords {
   readonly valuesOf: Readonly<Record<string, Pairs>>;
   readonly reaches: Readonly<Record<LouReach, Pair>>;
   /** What a record is called where its name is made of others: "Text to {who}". */
-  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "apart", Pair>>;
+  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation", Pair>>;
   readonly says: Readonly<Record<"yes" | "no" | "nothing" | "nobody" | "lous" | "leftOut" | "more" | "hidden", Pair>>;
 }
 
@@ -177,6 +177,14 @@ export const LOU_SHOWN_WITH: Readonly<Record<string, readonly string[]>> = {
   "PATCH /v1/scheduled-messages/:id": ["body"],
 };
 
+/**
+ * Operations whose card needs something the server cannot read for it yet. A text that
+ * waits can carry files, and a new time sends those too: until a card can name them,
+ * changing one is the person's to do in the app. Lou is not told of these, a request for
+ * one is refused when it is proposed, and nothing is read for its card.
+ */
+export const LOU_CARD_NOT_YET: readonly string[] = ["PATCH /v1/scheduled-messages/:id"];
+
 function fieldsOf(operation: LouOperation): LouCardFields {
   const shape = louRequestShape(operation);
   const shown = new Map<string, LouCardKind>();
@@ -218,7 +226,7 @@ export function louCardFields(operation: LouOperation): LouCardFields {
  * card can show whole. The others are the person's to do in the app until a card can.
  */
 export function louProposable(role: MemberRole): LouOperation[] {
-  return louOperationsFor(role).filter((operation) => louCardFields(operation).offered);
+  return louOperationsFor(role).filter((operation) => louCardFields(operation).offered && !LOU_CARD_NOT_YET.includes(operation.op));
 }
 
 /** Names for a card that is only tried, never shown: each record gets a name of its own. */
@@ -228,7 +236,7 @@ function anyNames(): LouNames {
     get(id) {
       const name = given.get(id) ?? `record ${given.size + 1}`;
       given.set(id, name);
-      return name;
+      return { name, which: null, quoted: false };
     },
   };
 }
@@ -243,7 +251,9 @@ function anyNames(): LouNames {
  */
 export function louCardRefusal(proposal: LouProposal): string | null {
   const operation = louOperation(proposal.op);
-  if (operation === undefined || !louCardFields(operation).offered) return "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.";
+  if (operation === undefined || !louCardFields(operation).offered || LOU_CARD_NOT_YET.includes(operation.op)) {
+    return "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.";
+  }
   const unshown = [...new Set([...louCardUnshown(operation, proposal.body, proposal.query), ...proposal.leftOut.filter((field) => !louCardFields(operation).shown.has(field))])].toSorted();
   if (unshown.length > 0) return `Loonext cannot show these fields to the person yet, so leave them out or leave the change to the person: ${unshown.join(", ")}.`;
   // What the card takes from the record stands in here: only what the request itself holds is tried.
@@ -283,12 +293,26 @@ export function louCardShape(shape: Record<string, unknown> | null, operation: L
 }
 
 /** One line of a card: what is set, to what, and what it was where the server knows the whole of that. */
+/** One value on a card: a record by what it is called, or a value as a person reads it. */
+export interface LouCardValue {
+  readonly text: string;
+  /**
+   * Of a record: which one it is among others of its name, as the server read it: a number, a
+   * time, the line it is on. A screen shows it beside the name and never as part of it, so no
+   * name can be typed to look like another record's. Null for a value that is no record, and
+   * for a kind of record that has nothing of the sort.
+   */
+  readonly which: string | null;
+  /** Of a record: its name is somebody's own words cut short, so a screen shows it as a quotation. */
+  readonly quoted: boolean;
+}
+
 export interface LouCardLine {
   readonly label: string;
   /** One entry for a value, and one for each record of a list. A screen never joins them into one run of words. */
-  readonly now: readonly string[];
+  readonly now: readonly LouCardValue[];
   /** What it was, said only where that is the whole truth as the app shows it. Null where it is not known. */
-  readonly was: readonly string[] | null;
+  readonly was: readonly LouCardValue[] | null;
   /** Words as they would be sent or saved. A screen shows them whole, as a quotation. */
   readonly words: boolean;
   /** Shown because it goes with the change, as the record holds it: the request does not set it. */
@@ -299,7 +323,7 @@ export interface LouCard {
   /** What the change is: "Change a task". */
   readonly title: string;
   /** The record it is about, by name. Null where it makes something new or is about none. */
-  readonly about: string | null;
+  readonly about: LouCardValue | null;
   readonly lines: readonly LouCardLine[];
   /** How a customer can hear of it although it is no text, one sentence each. */
   readonly hears: readonly string[];
@@ -311,8 +335,17 @@ export interface LouCard {
 }
 
 /** What each record is called, by its id. Two records on one card must not read alike: the name says what tells them apart. */
+/** What a record is called, as the server read it for the person. */
+export interface LouCalled {
+  readonly name: string;
+  /** Which one it is among others of its name. Null where its kind has nothing of the sort. */
+  readonly which: string | null;
+  /** The name is somebody's own words cut short. */
+  readonly quoted: boolean;
+}
+
 export interface LouNames {
-  get(id: string): string | undefined;
+  get(id: string): LouCalled | undefined;
 }
 
 /** What the server read for a card, as the person. */
@@ -334,9 +367,10 @@ class NoCardError extends Error {
 
 /**
  * A character nobody can see, or one that turns the words around it: whatever a screen is
- * told to leave out, a control character, a line or paragraph separator, a blank braille cell.
+ * told to leave out, a character that only directs the ones beside it, a control character,
+ * a line or paragraph separator, a blank braille cell.
  */
-const UNSEEN = /\r\n|[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
+const UNSEEN = /\r\n|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
 const BEFORE_A_JOINER = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*$/u;
 const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
 
@@ -360,14 +394,15 @@ export function louMarked(text: string): string {
  * alike are one name to a person, whatever the bytes say.
  */
 export function louReadsAs(name: string): string {
-  return name.normalize("NFKC").replaceAll(/\p{Default_Ignorable_Code_Point}/gu, "").replaceAll(/\s+/gu, " ").trim().toLowerCase();
+  return name.normalize("NFKC").replaceAll(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").replaceAll(/\s+/gu, " ").trim().toLowerCase();
 }
 
 const isCurrency = (one: unknown): one is string => typeof one === "string" && /^[a-z]{3}$/iu.test(one);
 
 /**
  * The card of one proposal, or null where the server cannot say everything it holds:
- * a field with no words, a record with no name read for it, two records that read alike,
+ * a field with no words, a record with no name read for it, two records of one kind that
+ * read alike in their name and in what tells them apart,
  * an amount with no currency.
  */
 export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowing): LouCard | null {
@@ -391,23 +426,25 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     if (marked !== text) hidden = true;
     return marked;
   };
-  // Two records of one kind never read alike on a card: a person could not tell which is merged into which.
-  // A conversation is called by its customer, so across kinds the same name is the same person.
+  const plain = (text: string): LouCardValue => ({ text, which: null, quoted: false });
+  // Two records of one kind never read alike on a card, in their name and in what tells them apart: a person
+  // could not tell which is merged into which. A conversation is called by its customer, so across kinds the
+  // same name is the same person.
   const called = new Map<string, string>();
-  const named = (id: unknown, table: string | null | undefined): string => {
-    const name = typeof id === "string" ? seen.names.get(id) : undefined;
-    if (typeof id !== "string" || name === undefined || louReadsAs(name) === "" || table === null || table === undefined) throw new NoCardError();
-    const as = `${table} ${louReadsAs(name)}`;
+  const named = (id: unknown, table: string | null | undefined): LouCardValue => {
+    const record = typeof id === "string" ? seen.names.get(id) : undefined;
+    if (typeof id !== "string" || record === undefined || louReadsAs(record.name) === "" || table === null || table === undefined) throw new NoCardError();
+    const as = `${table} ${louReadsAs(record.name)}\n${louReadsAs(record.which ?? "")}`;
     const other = called.get(as);
     if (other !== undefined && other !== id) throw new NoCardError();
     called.set(as, id);
-    return readable(name);
+    return { text: readable(record.name), which: record.which === null ? null : readable(record.which), quoted: record.quoted };
   };
 
   /** One value as a person reads it, in the currency given where it is an amount. */
-  const written = (field: string, kind: LouCardKind, value: unknown, currency: () => string): string[] => {
+  const written = (field: string, kind: LouCardKind, value: unknown, currency: () => string): LouCardValue[] => {
     const table = louFieldTable(field, proposal.op);
-    const empty = [(table === "profiles" ? says.nobody : says.nothing)[at]];
+    const empty = [plain((table === "profiles" ? says.nobody : says.nothing)[at])];
     if (value === null || value === undefined) return empty;
     if (kind === "record") return [named(value, table)];
     if (kind === "records") {
@@ -417,21 +454,21 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     }
     if (kind === "yes_no") {
       if (typeof value !== "boolean") throw new NoCardError();
-      return [(value ? says.yes : says.no)[at]];
+      return [plain((value ? says.yes : says.no)[at])];
     }
     if (kind === "amount" || kind === "number") {
       if (typeof value !== "number") throw new NoCardError();
-      return [kind === "amount" ? louShown(value, showing, "amount_cents", { currency: currency() }) : louShown(value, showing)];
+      return [plain(kind === "amount" ? louShown(value, showing, "amount_cents", { currency: currency() }) : louShown(value, showing))];
     }
     if (kind === "choice") {
       // A choice can be a word or yes and no: each has a name of its own.
       const name = typeof value === "string" || typeof value === "boolean" ? own(valueNames(proposal.op, field) ?? {}, String(value))?.[at] : undefined;
       if (name === undefined) throw new NoCardError();
-      return [name];
+      return [plain(name)];
     }
     if (typeof value !== "string") throw new NoCardError();
-    if (kind === "words") return value === "" ? empty : [readable(value)];
-    return [louShown(value, showing)];
+    if (kind === "words") return value === "" ? empty : [plain(readable(value))];
+    return [plain(louShown(value, showing))];
   };
 
   /** The currency an amount is set in: the request's own, the record's, the workspace's. */
@@ -452,9 +489,9 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
    * them, a day or a time. A customer that is not on the record can still be its
    * conversation's, so "nothing" is not said of it.
    */
-  const wasOf = (field: string): readonly string[] | null => {
+  const wasOf = (field: string): readonly LouCardValue[] | null => {
     if (before === null) return null;
-    const one = (name: string): readonly string[] | null => {
+    const one = (name: string): readonly LouCardValue[] | null => {
       const kind = fields.shown.get(name);
       if (kind === undefined || !Object.hasOwn(before, name)) return null;
       try {
@@ -499,7 +536,7 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
       const label = labelPair(proposal.op, field)?.[at];
       const saved = before?.[field];
       if (fields.shown.get(field) !== "words" || label === undefined || typeof saved !== "string" || saved === "") throw new NoCardError();
-      lines.push({ label, now: [readable(saved)], was: null, words: true, kept: true });
+      lines.push({ label, now: [plain(readable(saved))], was: null, words: true, kept: true });
     }
     const notes: string[] = [];
     if (proposal.leftOut.length > 0) {

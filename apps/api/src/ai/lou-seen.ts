@@ -7,12 +7,17 @@
  * the proposal has no card. The record a PATCH changes is read the same way, for what it
  * holds now.
  *
- * A name says which record it is and nothing more. Where two records of one kind on one
- * card would read alike, each gets what tells them apart: a customer's number, a task's
- * number, the line a conversation is on. Kinds that no request names two of have none.
+ * A record is called by its name, and beside the name the server says which one it is: a
+ * customer's number, a task's number, the line a conversation is on and when it began, a
+ * call's time, who wrote a comment and when. That is said of every record, also of one
+ * that stands alone on its card, and it is never part of the name: a name typed to look
+ * like another record's still stands beside its own number.
+ *
+ * A record that is part of another, a comment on a task or a customer's number, is named
+ * only as a part of the one its route names it under.
  */
-import { LOU_CARD_WORDS, LOU_SHOWN_WITH, louCardFields, louReadsAs } from "./lou-card";
-import type { LouNames, LouSeen } from "./lou-card";
+import { LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SHOWN_WITH, louCardFields } from "./lou-card";
+import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { louOperation } from "./lou-operations";
@@ -27,22 +32,16 @@ const AT = { en: 0, fr: 1 } as const;
 /** The longest a name made of somebody's own words gets, in characters. The words themselves are on the card in full where the change is about them. */
 export const LOU_NAME_LENGTH = 80;
 
-/**
- * Operations whose card needs something the reader cannot read yet. A text that waits
- * can carry files, and a new time sends those too: until the card can name them, no
- * card is made for changing one.
- */
-export const LOU_SEEN_NOT_YET: readonly string[] = ["PATCH /v1/scheduled-messages/:id"];
-
 function own<T>(of: Readonly<Record<string, T>>, key: string): T | undefined {
   return Object.hasOwn(of, key) ? of[key] : undefined;
 }
 
 const words = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
-/** Words cut to a name's length, between two characters as a person counts them: a picture with its colour is one. */
+/** Words cut to a name's length, on one line, between two characters as a person counts them: a picture with its colour is one. */
 function clipped(text: string): string {
-  const letters = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text.trim())].map((one) => one.segment);
+  const line = text.trim().replaceAll(/\s+/gu, " ");
+  const letters = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line)].map((one) => one.segment);
   return letters.length <= LOU_NAME_LENGTH ? letters.join("") : `${letters.slice(0, LOU_NAME_LENGTH).join("").trimEnd()}…`;
 }
 
@@ -53,28 +52,48 @@ const time = (column: LouQuery): LouQuery => louSql`to_char(${column} at time zo
 const customer = (contact: LouQuery): LouQuery =>
   louSql`(select coalesce(nullif(btrim(c.name), ''), nullif(btrim(c.business_name), ''), c.phone_e164) from contacts as c where c.id = ${contact} limit 1)`;
 
+/** The customer of a conversation. */
+const customerIn = (conversation: LouQuery): LouQuery => louSql`(select ${customer(louSql`v.contact_id`)} from conversations as v where v.id = ${conversation} limit 1)`;
+
+/** Somebody of the crew, by the name the app shows. */
+const member = (user: LouQuery): LouQuery => louSql`(select nullif(btrim(p.display_name), '') from profiles as p where p.user_id = ${user} limit 1)`;
+
 interface Said {
   readonly showing: LouShowing;
   readonly at: 0 | 1;
 }
 
-/** How a record of one table is called. `read` is what is selected of the row `r`, beside its id. */
+/**
+ * How a record of one table is called. `read` is what is selected of the row `r`, beside
+ * its id. `which` says which one it is among others of its name, always and not only when
+ * two stand on one card: a card about one record alone has to say which one too.
+ */
 interface Calling {
   readonly key: "id" | "user_id";
   readonly read: LouQuery;
   readonly name: (row: LouRow, said: Said) => string | null;
-  readonly apart: (row: LouRow, said: Said) => string | null;
+  readonly which: (row: LouRow, said: Said) => string | null;
+  /** The name is somebody's own words, cut short. */
+  readonly quoted?: true;
 }
 
 const filled = (pattern: string, parts: Readonly<Record<string, string>>): string =>
   pattern.replaceAll(/\{([a-z]+)\}/g, (whole: string, part: string) => own(parts, part) ?? whole);
 
 const plain = (row: LouRow): string | null => words(row.name);
-const apartPlain = (row: LouRow): string | null => words(row.apart);
 const none = (): null => null;
 
+/** A time of the row, as the person reads times. */
+const at = (row: LouRow, said: Said): string | null => (words(row.at) === null ? null : louShown(row.at, said.showing));
+
+/** What says which record it is, from its parts: the ones there are, in order. */
+const listed = (...parts: readonly (string | null)[]): string | null => {
+  const there = parts.filter((part): part is string => part !== null);
+  return there.length === 0 ? null : there.join(", ");
+};
+
 /** A name made with a customer in it: "Text to Avery Stone". Nothing where the customer has no name to give. */
-function withWho(pattern: keyof typeof LOU_CARD_WORDS.names): Calling["name"] {
+function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith"): Calling["name"] {
   return function named(row, said) {
     const who = words(row.who);
     if (who === null) return null;
@@ -87,69 +106,122 @@ function withWho(pattern: keyof typeof LOU_CARD_WORDS.names): Calling["name"] {
   };
 }
 
-const ownWords = (row: LouRow, said: Said): string => {
-  const body = words(row.name);
-  return body === null ? LOU_CARD_WORDS.names.noWords[said.at] : clipped(body);
-};
+/** Somebody's own words as a name, or what the server says of a record that has none: a photo alone. */
+function ownWords(empty: (row: LouRow) => "noWords" | "noWordsNote" | "noWordsComment"): Calling["name"] {
+  return function named(row, said) {
+    const body = words(row.name);
+    return body === null ? LOU_CARD_WORDS.names[empty(row)][said.at] : clipped(body);
+  };
+}
+
+/** Who wrote it and when. */
+const byAndAt = (row: LouRow, said: Said): string | null => listed(words(row.by), at(row, said));
+/** What it is for, cut short, and when it was made. */
+const forAndAt = (row: LouRow, said: Said): string | null => listed(words(row.about) === null ? null : clipped(String(row.about)), at(row, said));
+
+/** What a file hangs on, and when it was added. */
+function hangsOn(row: LouRow, said: Said): string | null {
+  const task = words(row.task);
+  const who = words(row.who);
+  const { names } = LOU_CARD_WORDS;
+  let on: string | null = null;
+  if (task !== null) on = filled(names.onTask[said.at], { what: clipped(task) });
+  else if (who !== null) on = filled(names.inConversation[said.at], { who });
+  return listed(on, at(row, said));
+}
 
 /**
  * Every table a proposal can name a record of. The test beside this file fails when an
  * operation that is offered names a table that is not here.
  */
 export const LOU_CALLED: Readonly<Record<string, Calling>> = {
-  attachments: { key: "id", read: louSql`r.file_name as name`, name: plain, apart: none },
+  attachments: {
+    key: "id",
+    read: louSql`r.file_name as name, ${time(louSql`r.created_at`)} as at, ${customerIn(louSql`r.conversation_id`)} as who, (case r.owner_type when 'task' then (select t.title from tasks as t where t.id = r.owner_id limit 1) when 'task_comment' then (select t.title from task_comments as k join tasks as t on t.id = k.task_id where k.id = r.owner_id limit 1) end) as task`,
+    name: plain,
+    which: hangsOn,
+  },
   calls: {
     key: "id",
-    read: louSql`coalesce(${customer(louSql`r.contact_id`)}, nullif(btrim(r.caller_name), ''), r.caller_e164) as who`,
+    read: louSql`coalesce(${customer(louSql`r.contact_id`)}, nullif(btrim(r.caller_name), ''), r.caller_e164) as who, ${time(louSql`coalesce(r.started_at, r.created_at)`)} as at`,
     name: withWho("callWith"),
-    apart: none,
+    which: at,
   },
-  contact_addresses: { key: "id", read: louSql`r.address as name`, name: plain, apart: none },
-  contact_phones: { key: "id", read: louSql`r.phone_e164 as name`, name: plain, apart: none },
+  contact_addresses: { key: "id", read: louSql`r.address as name`, name: plain, which: none },
+  contact_phones: { key: "id", read: louSql`r.phone_e164 as name`, name: plain, which: none },
   contacts: {
     key: "id",
-    read: louSql`coalesce(nullif(btrim(r.name), ''), nullif(btrim(r.business_name), ''), r.phone_e164) as name, r.phone_e164 as apart`,
+    read: louSql`coalesce(nullif(btrim(r.name), ''), nullif(btrim(r.business_name), ''), r.phone_e164) as name, r.phone_e164 as number`,
     name: plain,
-    apart: apartPlain,
+    which: (row) => words(row.number),
   },
-  // A conversation is called by its customer, and told from their other one by the line it is on.
+  // A conversation is called by its customer, and told from their others by the line it is on and when it began.
   conversations: {
     key: "id",
-    read: louSql`${customer(louSql`r.contact_id`)} as name, (select coalesce(nullif(btrim(n.label), ''), n.number_e164) from phone_numbers as n where n.id = r.phone_number_id limit 1) as apart`,
+    read: louSql`${customer(louSql`r.contact_id`)} as name, (select coalesce(nullif(btrim(n.label), ''), n.number_e164) from phone_numbers as n where n.id = r.phone_number_id limit 1) as line, ${time(louSql`r.created_at`)} as at`,
     name: plain,
-    apart: apartPlain,
+    which: (row, said) => listed(words(row.line), at(row, said)),
   },
-  lead_sources: { key: "id", read: louSql`r.name as name`, name: plain, apart: none },
-  messages: { key: "id", read: louSql`r.body as name`, name: ownWords, apart: none },
+  lead_sources: { key: "id", read: louSql`r.name as name`, name: plain, which: none },
+  messages: {
+    key: "id",
+    read: louSql`r.body as name, r.direction as direction, ${time(louSql`r.created_at`)} as at, (case when r.direction = 'inbound' then ${customerIn(louSql`r.conversation_id`)} else ${member(louSql`r.sent_by_user_id`)} end) as by`,
+    name: ownWords((row) => (row.direction === "note" ? "noWordsNote" : "noWords")),
+    which: byAndAt,
+    quoted: true,
+  },
   payment_requests: {
     key: "id",
-    read: louSql`${customer(louSql`r.contact_id`)} as who, r.amount_cents::float8 as amount, r.currency as currency`,
+    read: louSql`${customer(louSql`r.contact_id`)} as who, r.amount_cents::float8 as amount, r.currency as currency, r.description as about, ${time(louSql`r.created_at`)} as at`,
     name: withWho("paymentTo"),
-    apart: none,
+    which: forAndAt,
   },
-  phone_numbers: { key: "id", read: louSql`coalesce(nullif(btrim(r.label), ''), r.number_e164) as name`, name: plain, apart: none },
-  profiles: { key: "user_id", read: louSql`r.display_name as name`, name: plain, apart: none },
+  // A line is called by its label, and then its number says which.
+  phone_numbers: {
+    key: "id",
+    read: louSql`coalesce(nullif(btrim(r.label), ''), r.number_e164) as name, (case when nullif(btrim(r.label), '') is not null then r.number_e164 end) as number`,
+    name: plain,
+    which: (row) => words(row.number),
+  },
+  profiles: { key: "user_id", read: louSql`r.display_name as name`, name: plain, which: none },
   quotes: {
     key: "id",
-    read: louSql`${customer(louSql`r.contact_id`)} as who, r.amount_cents::float8 as amount, r.currency as currency`,
+    read: louSql`${customer(louSql`r.contact_id`)} as who, r.amount_cents::float8 as amount, r.currency as currency, r.description as about, ${time(louSql`r.created_at`)} as at`,
     name: withWho("quoteFor"),
-    apart: none,
+    which: forAndAt,
   },
   scheduled_messages: {
     key: "id",
-    read: louSql`(select ${customer(louSql`v.contact_id`)} from conversations as v where v.id = r.conversation_id limit 1) as who`,
+    read: louSql`${customerIn(louSql`r.conversation_id`)} as who, ${time(louSql`r.send_at`)} as at`,
     name: withWho("textTo"),
-    apart: none,
+    which: at,
   },
-  tags: { key: "id", read: louSql`r.name as name`, name: plain, apart: none },
-  task_comments: { key: "id", read: louSql`r.body as name`, name: ownWords, apart: none },
+  tags: { key: "id", read: louSql`r.name as name`, name: plain, which: none },
+  task_comments: {
+    key: "id",
+    read: louSql`r.body as name, ${time(louSql`r.created_at`)} as at, ${member(louSql`r.author_user_id`)} as by`,
+    name: ownWords(() => "noWordsComment"),
+    which: byAndAt,
+    quoted: true,
+  },
   tasks: {
     key: "id",
-    read: louSql`r.title as name, r.number as apart`,
+    read: louSql`r.title as name, r.number as number`,
     name: plain,
-    apart: (row) => (typeof row.apart === "number" ? `#${row.apart}` : null),
+    which: (row) => (typeof row.number === "number" ? `#${row.number}` : null),
   },
-  templates: { key: "id", read: louSql`r.name as name`, name: plain, apart: none },
+  templates: { key: "id", read: louSql`r.name as name`, name: plain, which: none },
+};
+
+/**
+ * A record that is part of another: a customer's number, their address, a comment on a
+ * task. Its route names both, and it is named only as a part of the one the route names
+ * with it. By the column that says whose it is.
+ */
+export const LOU_PART_OF: Readonly<Record<string, { readonly of: string; readonly by: string }>> = {
+  contact_addresses: { of: "contacts", by: "contact_id" },
+  contact_phones: { of: "contacts", by: "contact_id" },
+  task_comments: { of: "tasks", by: "task_id" },
 };
 
 /**
@@ -223,6 +295,21 @@ function namedBy(proposal: LouProposal, before: Readonly<Record<string, unknown>
   return found;
 }
 
+/** Each part a proposal's path names, with the id of the record the path names it under. */
+function partsOf(proposal: LouProposal): Map<string, string> {
+  const whose = new Map<string, string>();
+  const path = louPathTables(proposal.op);
+  for (const [index, one] of path.entries()) {
+    const under = path[index - 1];
+    const part = one.table === null ? undefined : own(LOU_PART_OF, one.table);
+    const id = proposal.ids[one.name];
+    const parent = under === undefined ? undefined : proposal.ids[under.name];
+    if (part === undefined || under === undefined || under.table !== part.of || id === undefined || parent === undefined) continue;
+    whose.set(`${one.table} ${id}`, parent);
+  }
+  return whose;
+}
+
 /** Each set of ids with those of every other proposal, so that a table is read once. */
 function gathered(all: readonly Map<string, Set<string>>[]): Map<string, Set<string>> {
   const whole = new Map<string, Set<string>>();
@@ -248,7 +335,7 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
   const said: Said = { showing, at: AT[showing.locale] };
 
   // What each changed record holds now, one read a table.
-  const changes = proposals.map((proposal) => (LOU_SEEN_NOT_YET.includes(proposal.op) ? null : changed(proposal)));
+  const changes = proposals.map((proposal) => (LOU_CARD_NOT_YET.includes(proposal.op) ? null : changed(proposal)));
   const wanted = new Map<string, { ids: Set<string>; fields: Set<string> }>();
   for (const change of changes) {
     if (change === null) continue;
@@ -277,31 +364,36 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
   });
 
   // What every record named is called, one read a table.
-  const named = proposals.map((proposal, index) => (LOU_SEEN_NOT_YET.includes(proposal.op) ? new Map<string, Set<string>>() : namedBy(proposal, befores[index] ?? null)));
-  const called = new Map<string, { name: string; apart: string | null }>();
+  const named = proposals.map((proposal, index) => (LOU_CARD_NOT_YET.includes(proposal.op) ? new Map<string, Set<string>>() : namedBy(proposal, befores[index] ?? null)));
+  const called = new Map<string, { called: LouCalled; part: string | null }>();
   for (const [table, ids] of gathered(named)) {
     const calling = own(LOU_CALLED, table);
     if (calling === undefined) continue;
+    const part = own(LOU_PART_OF, table);
+    const whose = part === undefined ? louSql`null::text` : louSql`r.${louName(part.by)}::text`;
     const rows = await reader.read(
-      louSql`select r.${louName(calling.key)}::text as lou_id, ${calling.read} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
+      louSql`select r.${louName(calling.key)}::text as lou_id, ${whose} as lou_part, ${calling.read} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
     );
     for (const row of rows) {
       const name = calling.name(row, said);
-      if (typeof row.lou_id === "string" && name !== null) called.set(`${table} ${row.lou_id}`, { name, apart: calling.apart(row, said) });
+      if (typeof row.lou_id !== "string" || name === null) continue;
+      called.set(`${table} ${row.lou_id}`, {
+        called: { name, which: calling.which(row, said), quoted: calling.quoted === true },
+        part: typeof row.lou_part === "string" ? row.lou_part : null,
+      });
     }
   }
 
   return proposals.map((proposal, index): LouSeen => {
-    const names = new Map<string, string>();
+    const names = new Map<string, LouCalled>();
+    const whose = partsOf(proposal);
     for (const [table, ids] of named[index] ?? []) {
-      const here = [...ids].flatMap((id) => {
+      for (const id of ids) {
         const one = called.get(`${table} ${id}`);
-        return one === undefined ? [] : [{ id, ...one }];
-      });
-      for (const one of here) {
-        // Two of one kind that read alike each say what tells them apart.
-        const alike = here.some((other) => other.id !== one.id && louReadsAs(other.name) === louReadsAs(one.name));
-        names.set(one.id, alike && one.apart !== null ? filled(LOU_CARD_WORDS.names.apart[said.at], { name: one.name, apart: one.apart }) : one.name);
+        if (one === undefined) continue;
+        // A part is named only as a part of the record its route names it under: a comment of another task has no name here.
+        if (Object.hasOwn(LOU_PART_OF, table) && (one.part === null || one.part !== whose.get(`${table} ${id}`))) continue;
+        names.set(id, one.called);
       }
     }
     const lookup: LouNames = { get: (id) => names.get(id) };

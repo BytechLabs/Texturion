@@ -255,7 +255,10 @@
     "paymentTo": ["Payment request of {amount} to {who}", "Demande de paiement de {amount} à {who}"],
     "callWith": ["Call with {who}", "Appel avec {who}"],
     "noWords": ["A text with no words", "Un texto sans mots"],
-    "apart": ["{name} ({apart})", "{name} ({apart})"]
+    "noWordsNote": ["A note with no words", "Une note sans mots"],
+    "noWordsComment": ["A comment with no words", "Un commentaire sans mots"],
+    "onTask": ["On the task {what}", "Sur la tâche {what}"],
+    "inConversation": ["In the conversation with {who}", "Dans la conversation avec {who}"]
   },
   "says": {
     "hidden": ["Some characters here cannot be seen. Each is written as its code in brackets.", "Certains caractères ne se voient pas. Chacun est écrit par son code entre crochets."],

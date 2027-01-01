@@ -25,7 +25,7 @@ import {
   louTransaction,
 } from "../src/ai/lou-reader";
 import { louAnswer } from "../src/ai/lou-answer";
-import { louCheckAnswer, LouLedger } from "../src/ai/lou-facts";
+import { louCheckAnswer, LouLedger, louShown } from "../src/ai/lou-facts";
 import type { LouPart } from "../src/ai/lou-facts";
 import type { LouAsker } from "../src/ai/lou-answer";
 import { LOU_EMBED_DIMENSIONS } from "../src/ai/lou-embed";
@@ -33,10 +33,10 @@ import { louIndexOnce } from "../src/ai/lou-index";
 import { LOU_MAX_CALLS_PER_TURN, LOU_MAX_STEPS } from "../src/ai/lou-loop";
 import { LOU_DEFAULT_MODELS } from "../src/ai/lou-model";
 import type { LouRequest, LouTurn } from "../src/ai/lou-model";
-import { louCard } from "../src/ai/lou-card";
+import { LOU_CARD_NOT_YET, louCard } from "../src/ai/lou-card";
 import type { LouProposal } from "../src/ai/lou-proposals";
 import { louFollowWith } from "../src/ai/lou-propose";
-import { LOU_SEEN_NOT_YET, louSee } from "../src/ai/lou-seen";
+import { louSee } from "../src/ai/lou-seen";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
@@ -2216,6 +2216,13 @@ describe("what a card is told, on the real database", () => {
   const CALL_BY_NUMBER = id(49);
   const BUSINESS_TALK = id(21);
   const NUMBER_TALK = id(22);
+  const FORGED = id(6);
+  const QUOTE_TOO = id(34);
+  const PHOTO_NOTE = id(35);
+  const PHOTO_COMMENT = id(50);
+  const THEIR_TEXT = id(36);
+  const NOTE_FILE = id(51);
+  const COMMENT_FILE = id(52);
   const showing = { timezone: "America/Toronto", locale: "en" as const };
   const long = `${"The customer asked for the blue tiles in the upstairs bathroom and ".repeat(2)}nothing else`;
   let one: string;
@@ -2237,7 +2244,13 @@ describe("what a card is told, on the real database", () => {
     return louSee(proposals, { reader, showing: { ...showing, locale }, currency: "usd" });
   };
   /** The name one proposal's card is given for one record. */
-  const called = async (made: LouProposal, record: string, who: "owner" | "member" = "owner") => (await see([made], who))[0]?.names.get(record);
+  const called = async (made: LouProposal, record: string, who: "owner" | "member" = "owner") => (await see([made], who))[0]?.names.get(record)?.name;
+  /** What the server says beside that name, to say which record it is. */
+  const which = async (made: LouProposal, record: string) => (await see([made]))[0]?.names.get(record)?.which;
+  /** A time of one record as the database holds it, the way a card shows it. */
+  const shownAt = (table: string, record: string, column = "created_at") =>
+    louShown(h.sql(`copy (select to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.${table} where id = '${record}') to stdout;`).trim(), showing);
+  const text = (values: readonly { readonly text: string }[] | null | undefined) => values?.map((value) => value.text) ?? null;
 
   beforeAll(() => {
     one = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
@@ -2247,7 +2260,8 @@ describe("what a card is told, on the real database", () => {
              ('${AVERY_TOO}', '${OURS}', '+12125550202', 'avery  stone ', null),
              ('${BUSINESS}', '${OURS}', '+12125550203', null, 'Stone Masonry'),
              ('${NUMBER_ONLY}', '${OURS}', '+12125550204', null, null),
-             ('${BOTH}', '${OURS}', '+12125550205', 'Riley Park', 'Park Plumbing');
+             ('${BOTH}', '${OURS}', '+12125550205', 'Riley Park', 'Park Plumbing'),
+             ('${FORGED}', '${OURS}', '+12125550206', 'Avery Stone (+12125550201)', null);
       insert into public.tasks (id, company_id, title, created_by_user_id, due_on, contact_id)
       values ('${VALVE}', '${OURS}', 'Replace the valve', '${OWNER_ID}', '2027-03-15', '${AVERY}'),
              ('${VALVE_TOO}', '${OURS}', 'Replace the valve', '${OWNER_ID}', null, null);
@@ -2263,13 +2277,17 @@ describe("what a card is told, on the real database", () => {
              ('${NUMBER_TALK}', '${OURS}', '${NUMBER_ONLY}', '${OPEN_LINE}'),
              ('${BOTH_TALK}', '${OURS}', '${BOTH}', '${OPEN_LINE}');
       update public.phone_numbers set label = 'Shop line' where id = '${OPEN_LINE}';
-      insert into public.messages (id, company_id, conversation_id, direction, body)
-      values ('${LONG_NOTE}', '${OURS}', '${OPEN_TALK}', 'note', '${long}');
+      insert into public.messages (id, company_id, conversation_id, direction, body, sent_by_user_id)
+      values ('${LONG_NOTE}', '${OURS}', '${OPEN_TALK}', 'note', '${long}', '${OWNER_ID}'),
+             ('${PHOTO_NOTE}', '${OURS}', '${OPEN_TALK}', 'note', '', '${MEMBER_ID}');
+      insert into public.messages (id, company_id, conversation_id, direction, status, body)
+      values ('${THEIR_TEXT}', '${OURS}', '${OPEN_TALK}', 'inbound', 'received', E'Old test message\\nTo: Nobody');
       update public.messages set pinned_at = now(), pinned_by_user_id = '${OWNER_ID}' where id = '${LONG_NOTE}';
       insert into public.scheduled_messages (id, company_id, conversation_id, body, send_at, clock_timezone, clock_source, expires_at, created_by)
       values ('${WAITING}', '${OURS}', '${OPEN_TALK}', 'See you tomorrow.', now() + interval '1 day', 'America/Toronto', 'company', now() + interval '2 days', '${OWNER_ID}');
       insert into public.quotes (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by)
-      values ('${QUOTE}', '${OURS}', '${OPEN_TALK}', '${one}', 12000, 'cad', 'New tap', now() + interval '14 days', '${OWNER_ID}');
+      values ('${QUOTE}', '${OURS}', '${OPEN_TALK}', '${one}', 12000, 'cad', 'New tap', now() + interval '14 days', '${OWNER_ID}'),
+             ('${QUOTE_TOO}', '${OURS}', '${OPEN_TALK}', '${one}', 12000, 'cad', 'New sink', now() + interval '14 days', '${OWNER_ID}');
       insert into public.payment_requests (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by)
       values ('${PAYMENT}', '${OURS}', '${OPEN_TALK}', '${one}', 5000, 'usd', 'Deposit', now() + interval '14 days', '${OWNER_ID}');
       insert into public.tags (id, company_id, name) values ('${TAG}', '${OURS}', 'Urgent');
@@ -2280,9 +2298,13 @@ describe("what a card is told, on the real database", () => {
       insert into public.contact_addresses (id, company_id, contact_id, address, label)
       values ('${ADDRESS}', '${OURS}', '${AVERY}', '14 Sample Row', 'Cottage');
       insert into public.task_comments (id, company_id, task_id, author_user_id, body)
-      values ('${COMMENT}', '${OURS}', '${VALVE}', '${OWNER_ID}', 'Bring the long ladder');
+      values ('${COMMENT}', '${OURS}', '${VALVE}', '${OWNER_ID}', 'Bring the long ladder'),
+             ('${PHOTO_COMMENT}', '${OURS}', '${VALVE}', '${MEMBER_ID}', '');
       insert into public.attachments (id, company_id, owner_type, owner_id, storage_path, file_name, content_type)
-      values ('${FILE}', '${OURS}', 'task', '${VALVE}', '${OURS}/task/${h.runId}-lou-seen.pdf', 'estimate.pdf', 'application/pdf');
+      values ('${FILE}', '${OURS}', 'task', '${VALVE}', '${OURS}/task/${h.runId}-lou-seen.pdf', 'estimate.pdf', 'application/pdf'),
+             ('${COMMENT_FILE}', '${OURS}', 'task_comment', '${COMMENT}', '${OURS}/task_comment/${h.runId}-lou-seen.jpg', 'ladder.jpg', 'image/jpeg');
+      insert into public.attachments (id, company_id, owner_type, owner_id, conversation_id, storage_path, file_name, content_type)
+      values ('${NOTE_FILE}', '${OURS}', 'note', '${LONG_NOTE}', '${OPEN_TALK}', '${OURS}/note/${h.runId}-lou-seen.jpg', 'tiles.jpg', 'image/jpeg');
       insert into public.calls (id, company_id, call_session_id, phone_number_id, contact_id, caller_e164, caller_name)
       values ('${CALL}', '${OURS}', '${h.runId}-lou-seen-1', '${OPEN_LINE}', '${one}', '+12125550101', null),
              ('${CALL_BY_NAME}', '${OURS}', '${h.runId}-lou-seen-2', '${OPEN_LINE}', null, '+12125550299', 'Pat Caller'),
@@ -2300,19 +2322,19 @@ describe("what a card is told, on the real database", () => {
 
   afterAll(() => {
     h.sql(`
-      delete from public.attachments where id = '${FILE}';
-      delete from public.task_comments where id = '${COMMENT}';
+      delete from public.attachments where id in ('${FILE}', '${NOTE_FILE}', '${COMMENT_FILE}');
+      delete from public.task_comments where id in ('${COMMENT}', '${PHOTO_COMMENT}');
       update public.phone_numbers set label = null where id = '${OPEN_LINE}';
       delete from public.calls where id in ('${CALL}', '${CALL_BY_NAME}', '${CALL_BY_NUMBER}');
       delete from public.payment_requests where id = '${PAYMENT}';
-      delete from public.quotes where id = '${QUOTE}';
+      delete from public.quotes where id in ('${QUOTE}', '${QUOTE_TOO}');
       delete from public.scheduled_messages where id = '${WAITING}';
       delete from public.tasks where id in ('${VALVE}', '${VALVE_TOO}', '${TIMED}', '${THEIR_TASK}');
-      delete from public.messages where id = '${LONG_NOTE}';
+      delete from public.messages where id in ('${LONG_NOTE}', '${PHOTO_NOTE}', '${THEIR_TEXT}');
       delete from public.conversations where id in ('${SECOND_TALK}', '${BUSINESS_TALK}', '${NUMBER_TALK}', '${BOTH_TALK}');
       delete from public.contact_phones where id = '${PHONE}';
       delete from public.contact_addresses where id = '${ADDRESS}';
-      delete from public.contacts where id in ('${AVERY}', '${AVERY_TOO}', '${BUSINESS}', '${NUMBER_ONLY}', '${BOTH}');
+      delete from public.contacts where id in ('${AVERY}', '${AVERY_TOO}', '${BUSINESS}', '${NUMBER_ONLY}', '${BOTH}', '${FORGED}');
       delete from public.tags where id = '${TAG}';
       delete from public.templates where id = '${TEMPLATE}';
       delete from public.lead_sources where id = '${SOURCE}';
@@ -2364,35 +2386,122 @@ describe("what a card is told, on the real database", () => {
       "owner",
       "fr",
     );
-    expect(waiting?.names.get(WAITING)).toBe("Texto à Sample Customer One");
-    expect(quote?.names.get(QUOTE)).toMatch(/^Devis de 120,00\s\$ pour Sample Customer One$/u);
+    expect(waiting?.names.get(WAITING)?.name).toBe("Texto à Sample Customer One");
+    expect(quote?.names.get(QUOTE)?.name).toMatch(/^Devis de 120,00\s\$ pour Sample Customer One$/u);
+    // A record that has no words of its own is said so in French too.
+    const [note, comment] = await see(
+      [proposal("DELETE /v1/messages/:id", { id: PHOTO_NOTE }), proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: VALVE, commentId: PHOTO_COMMENT })],
+      "owner",
+      "fr",
+    );
+    expect(note?.names.get(PHOTO_NOTE)?.name).toBe("Une note sans mots");
+    expect(comment?.names.get(PHOTO_COMMENT)?.name).toBe("Un commentaire sans mots");
   });
 
-  it("tells two records apart where they would read alike, and only there", async () => {
+  it("says which record it is beside every name, of one that stands alone too", async () => {
+    await expect(which(proposal("DELETE /v1/contacts/:id", { id: AVERY }), AVERY)).resolves.toBe("+12125550201");
+    await expect(which(proposal("DELETE /v1/tasks/:id", { id: VALVE }), VALVE)).resolves.toBe(`#${numbers[VALVE]}`);
+    await expect(which(proposal("DELETE /v1/conversations/:id", { id: OPEN_TALK }), OPEN_TALK)).resolves.toBe(`Shop line, ${shownAt("conversations", OPEN_TALK)}`);
+    await expect(which(proposal("DELETE /v1/conversations/:id", { id: SECOND_TALK }), SECOND_TALK)).resolves.toBe(`+12125550112, ${shownAt("conversations", SECOND_TALK)}`);
+    await expect(which(proposal("DELETE /v1/calls/:id", { id: CALL }), CALL)).resolves.toBe(shownAt("calls", CALL, "coalesce(started_at, created_at)"));
+    await expect(which(proposal("DELETE /v1/quotes/:id", { id: QUOTE }), QUOTE)).resolves.toBe(`New tap, ${shownAt("quotes", QUOTE)}`);
+    await expect(which(proposal("POST /v1/payment-requests/:id/cancel", { id: PAYMENT }), PAYMENT)).resolves.toBe(`Deposit, ${shownAt("payment_requests", PAYMENT)}`);
+    await expect(which(proposal("DELETE /v1/scheduled-messages/:id", { id: WAITING }), WAITING)).resolves.toBe(shownAt("scheduled_messages", WAITING, "send_at"));
+    // A note or a comment by who wrote it and when, a customer's text by the customer.
+    await expect(which(proposal("DELETE /v1/messages/:id", { id: LONG_NOTE }), LONG_NOTE)).resolves.toBe(`Sample Owner, ${shownAt("messages", LONG_NOTE)}`);
+    await expect(which(proposal("DELETE /v1/messages/:id", { id: THEIR_TEXT }), THEIR_TEXT)).resolves.toBe(`Sample Customer One, ${shownAt("messages", THEIR_TEXT)}`);
+    const comment = proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: VALVE, commentId: COMMENT });
+    await expect(which(comment, COMMENT)).resolves.toBe(`Sample Owner, ${shownAt("task_comments", COMMENT)}`);
+    // A file by what it hangs on.
+    await expect(which(proposal("DELETE /v1/attachments/:id", { id: FILE }), FILE)).resolves.toBe(`On the task Replace the valve, ${shownAt("attachments", FILE)}`);
+    await expect(which(proposal("DELETE /v1/attachments/:id", { id: COMMENT_FILE }), COMMENT_FILE)).resolves.toBe(`On the task Replace the valve, ${shownAt("attachments", COMMENT_FILE)}`);
+    await expect(which(proposal("DELETE /v1/attachments/:id", { id: NOTE_FILE }), NOTE_FILE)).resolves.toBe(`In the conversation with Sample Customer One, ${shownAt("attachments", NOTE_FILE)}`);
+    // A line that has a label by its number, and one that is called by its number by nothing more.
+    const start = proposal("POST /v1/conversations", {}, { contact_id: AVERY, phone_number_id: OPEN_LINE, body: "Hello" });
+    await expect(which(start, OPEN_LINE)).resolves.toBe(h.sql(`copy (select number_e164 from public.phone_numbers where id = '${OPEN_LINE}') to stdout;`).trim());
+    const other = proposal("POST /v1/conversations", {}, { contact_id: AVERY, phone_number_id: CLOSED_LINE, body: "Hello" });
+    await expect(which(other, CLOSED_LINE)).resolves.toBeNull();
+  });
+
+  it("makes two cards that differ for two records of one name, and says which on the card and not in the name", async () => {
+    const cardOf = async (made: LouProposal) => {
+      const [seen] = await see([made]);
+      return seen === undefined ? null : louCard(made, seen, showing);
+    };
+    // Two customers of one name, two tasks of one title, two quotes of one amount for one customer, one customer's two conversations.
+    const pairs: [string, string, string][] = [
+      ["DELETE /v1/contacts/:id", AVERY, AVERY_TOO],
+      ["DELETE /v1/tasks/:id", VALVE, VALVE_TOO],
+      ["DELETE /v1/quotes/:id", QUOTE, QUOTE_TOO],
+      ["DELETE /v1/conversations/:id", OPEN_TALK, SECOND_TALK],
+    ];
+    for (const [op, left, right] of pairs) {
+      const [a, b] = [await cardOf(proposal(op, { id: left })), await cardOf(proposal(op, { id: right }))];
+      expect(a, op).not.toBeNull();
+      expect(b, op).not.toBeNull();
+      expect(a?.about?.which, op).not.toBe(b?.about?.which);
+      expect(a?.about?.which ?? "", op).not.toBe("");
+    }
+
     const merge = proposal("POST /v1/contacts/:id/merge", { id: AVERY }, { into_contact_id: AVERY_TOO });
-    const [merged] = await see([merge]);
-    expect(merged?.names.get(AVERY)).toBe("Avery Stone (+12125550201)");
-    expect(merged?.names.get(AVERY_TOO)).toBe("avery  stone (+12125550202)");
-    const card = merged === undefined ? null : louCard(merge, merged, showing);
-    expect(card?.about).toBe("Avery Stone (+12125550201)");
-    expect(card?.lines[0]?.now).toEqual(["avery  stone (+12125550202)"]);
+    const card = await cardOf(merge);
+    expect(card?.about).toStrictEqual({ text: "Avery Stone", which: "+12125550201", quoted: false });
+    expect(card?.lines[0]?.now).toStrictEqual([{ text: "avery  stone", which: "+12125550202", quoted: false }]);
+    // A customer named to read as another one stands beside their own number, wherever they stand on the card.
+    const forged = await cardOf(proposal("POST /v1/contacts/:id/merge", { id: FORGED }, { into_contact_id: AVERY }));
+    expect(forged?.about).toStrictEqual({ text: "Avery Stone (+12125550201)", which: "+12125550206", quoted: false });
+    expect(forged?.lines[0]?.now).toStrictEqual([{ text: "Avery Stone", which: "+12125550201", quoted: false }]);
 
-    const link = proposal("POST /v1/tasks/:id/links", { id: VALVE }, { relation: "blocks", task_id: VALVE_TOO });
-    const [linked] = await see([link]);
-    expect(linked?.names.get(VALVE)).toBe(`Replace the valve (#${numbers[VALVE]})`);
-    expect(linked?.names.get(VALVE_TOO)).toBe(`Replace the valve (#${numbers[VALVE_TOO]})`);
-
-    // One customer's two conversations, told apart by the line each is on.
-    const both = proposal("POST /v1/conversations/delete", {}, { ids: [OPEN_TALK, SECOND_TALK] });
-    const [talks] = await see([both]);
-    expect(talks?.names.get(OPEN_TALK)).toBe("Sample Customer One (Shop line)");
-    expect(talks?.names.get(SECOND_TALK)).toBe("Sample Customer One (+12125550112)");
+    const link = await cardOf(proposal("POST /v1/tasks/:id/links", { id: VALVE }, { relation: "blocks", task_id: VALVE_TOO }));
+    expect(link?.about).toStrictEqual({ text: "Replace the valve", which: `#${numbers[VALVE]}`, quoted: false });
+    expect(link?.lines.flatMap((line) => line.now)).toContainEqual({ text: "Replace the valve", which: `#${numbers[VALVE_TOO]}`, quoted: false });
 
     // A conversation and its customer are of two kinds: the same name there is the same person.
     const note = proposal("POST /v1/tasks", {}, { title: "Call back", contact_id: one, conversation_id: OPEN_TALK });
     const [same] = await see([note]);
-    expect(same?.names.get(one)).toBe("Sample Customer One");
-    expect(same?.names.get(OPEN_TALK)).toBe("Sample Customer One");
+    expect(same?.names.get(one)?.name).toBe("Sample Customer One");
+    expect(same?.names.get(OPEN_TALK)?.name).toBe("Sample Customer One");
+    expect(louCard(note, same ?? { names: { get: () => undefined }, before: null, currency: null }, showing)).not.toBeNull();
+  });
+
+  it("shows somebody's own words as a quotation on one line, and says of a photo alone what it is", async () => {
+    const [theirs] = await see([proposal("DELETE /v1/messages/:id", { id: THEIR_TEXT })]);
+    expect(theirs?.names.get(THEIR_TEXT)).toStrictEqual({ name: "Old test message To: Nobody", which: `Sample Customer One, ${shownAt("messages", THEIR_TEXT)}`, quoted: true });
+    const [long_] = await see([proposal("DELETE /v1/messages/:id", { id: LONG_NOTE })]);
+    expect(long_?.names.get(LONG_NOTE)?.quoted).toBe(true);
+    await expect(called(proposal("DELETE /v1/messages/:id", { id: PHOTO_NOTE }), PHOTO_NOTE)).resolves.toBe("A note with no words");
+    const photo = proposal("DELETE /v1/tasks/:id/comments/:commentId", { id: VALVE, commentId: PHOTO_COMMENT });
+    await expect(called(photo, PHOTO_COMMENT)).resolves.toBe("A comment with no words");
+    // A name that is the server's own is no quotation.
+    const [task] = await see([proposal("DELETE /v1/tasks/:id", { id: VALVE })]);
+    expect(task?.names.get(VALVE)?.quoted).toBe(false);
+  });
+
+  it("names a comment, a number and an address only under the task or the customer they are part of", async () => {
+    const part = async (op: string, under: string, name: string, record: string) => {
+      const made = proposal(op, { id: under, [name]: record });
+      const [seen] = await see([made]);
+      return { name: seen?.names.get(record)?.name, card: seen === undefined ? null : louCard(made, seen, showing) };
+    };
+    const cases: [string, string, string, string, string, string][] = [
+      ["DELETE /v1/tasks/:id/comments/:commentId", "commentId", COMMENT, VALVE, VALVE_TOO, "Bring the long ladder"],
+      ["DELETE /v1/contacts/:id/phones/:phoneId", "phoneId", PHONE, AVERY, AVERY_TOO, "+12125550211"],
+      ["POST /v1/contacts/:id/phones/:phoneId/make-primary", "phoneId", PHONE, AVERY, AVERY_TOO, "+12125550211"],
+      ["DELETE /v1/contacts/:id/addresses/:addressId", "addressId", ADDRESS, AVERY, AVERY_TOO, "14 Sample Row"],
+    ];
+    for (const [op, name, record, own, other, called_] of cases) {
+      const mine = await part(op, own, name, record);
+      expect(mine.name, op).toBe(called_);
+      expect(mine.card, op).not.toBeNull();
+      const theirs = await part(op, other, name, record);
+      expect(theirs.name, op).toBeUndefined();
+      expect(theirs.card, op).toBeNull();
+    }
+    // A change to an address under another customer: nothing is said of what it held either way, and no card is made.
+    const moved = proposal("PATCH /v1/contacts/:id/addresses/:addressId", { id: AVERY_TOO, addressId: ADDRESS }, { label: "Home" });
+    const [seen] = await see([moved]);
+    expect(seen?.names.get(ADDRESS)).toBeUndefined();
+    expect(seen === undefined ? null : louCard(moved, seen, showing)).toBeNull();
   });
 
   it("has no name for what the person may not open, so no card is made", async () => {
@@ -2428,12 +2537,12 @@ describe("what a card is told, on the real database", () => {
       done: false,
     });
     const card = seen === undefined ? null : louCard(change, seen, showing);
-    const was = Object.fromEntries((card?.lines ?? []).map((line) => [line.now.join(" | "), line.was]));
-    expect(card?.about).toBe("Replace the valve");
+    const was = Object.fromEntries((card?.lines ?? []).map((line) => [(text(line.now) ?? []).join(" | "), text(line.was)]));
+    expect(card?.about).toStrictEqual({ text: "Replace the valve", which: `#${numbers[VALVE]}`, quoted: false });
     expect(was["Replace both valves"]).toEqual(["Replace the valve"]);
     expect(was["Sample Owner"]).toEqual(first === OWNER_ID ? ["Sample Owner", "Sample Member"] : ["Sample Member", "Sample Owner"]);
     expect(was.Yes).toEqual(["No"]);
-    expect(card?.lines.find((line) => line.was?.[0]?.includes("March 15, 2027"))).toBeDefined();
+    expect(card?.lines.find((line) => line.was?.[0]?.text.includes("March 15, 2027"))).toBeDefined();
 
     // A time, and a task that is done.
     const timed = proposal("PATCH /v1/tasks/:id", { id: TIMED }, { due_on: "2027-03-18", done: false });
@@ -2445,8 +2554,8 @@ describe("what a card is told, on the real database", () => {
     const [quoted] = await see([price]);
     expect(quoted?.before).toEqual({ amount_cents: 12_000, currency: "cad" });
     const priced = quoted === undefined ? null : louCard(price, quoted, { ...showing, locale: "fr" });
-    expect(priced?.lines[0]?.now[0]).toMatch(/^150,00\s\$$/u);
-    expect(priced?.lines[0]?.was?.[0]).toMatch(/^120,00\s\$$/u);
+    expect(priced?.lines[0]?.now[0]?.text).toMatch(/^150,00\s\$$/u);
+    expect(priced?.lines[0]?.was?.[0]?.text).toMatch(/^120,00\s\$$/u);
 
     // What is kept under another name or beside the record.
     const pin = proposal("PATCH /v1/conversations/:id", { id: OPEN_TALK }, { pinned: true, status: "closed" });
@@ -2472,7 +2581,7 @@ describe("what a card is told, on the real database", () => {
   });
 
   it("makes no card yet for a text that waits, whose files it cannot name", async () => {
-    expect(LOU_SEEN_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
+    expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     const later = proposal("PATCH /v1/scheduled-messages/:id", { id: WAITING }, { send_at: "2027-03-20T15:00:00Z" });
     const [seen] = await see([later]);
     expect(seen?.names.get(WAITING)).toBeUndefined();
@@ -2492,7 +2601,7 @@ describe("what a card is told, on the real database", () => {
     const many = [VALVE, VALVE_TOO, TIMED].map((task) => proposal("PATCH /v1/tasks/:id", { id: task }, { title: "Renamed" }));
     const seen = await louSee(many, { reader: counted, showing, currency: "usd" });
     expect(seen.map((each) => each.before?.title)).toEqual(["Replace the valve", "Replace the valve", "Check the boiler"]);
-    expect(seen[2]?.names.get(TIMED)).toBe("Check the boiler");
+    expect(seen[2]?.names.get(TIMED)?.name).toBe("Check the boiler");
     expect(reads).toHaveLength(2);
   });
 });
