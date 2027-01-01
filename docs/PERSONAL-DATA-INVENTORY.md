@@ -71,9 +71,12 @@ enter. Only the server's functions reach them.
   record held before. It can hold a customer's words, such as a text to them or
   a task's title. A proposal is removed 30 days after it was written, by a
   daily job. All of a workspace's proposals are removed at once when one of its
-  customers is erased or purged from the Trash, and when the workspace closes.
-  Proposals are not in a workspace export: what a person confirmed is in the
-  records it changed.
+  customers is erased, and when the workspace closes. When a record is deleted
+  for good, from the Trash by hand or after its 30 days there, every proposal
+  written before that record went to the Trash is removed, since only those
+  can hold its words. A workspace under a legal hold keeps its proposals until
+  the hold is lifted. Proposals are not in a workspace export: what a person
+  confirmed is in the records it changed.
 - **Spend and questions under way.** A count of requests and cost for each
   workspace and day, and one row for each question being answered, with the
   member who asked. No customer data. Removed with the workspace.

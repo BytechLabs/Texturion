@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CRON_JOBS } from "../index";
 import { rpcMatch, stubRoute } from "../test/messaging-support";
 import { completeEnv, stubFetch } from "../test/support";
+import { TRASH_KINDS } from "../trash/purge";
 import { LOU_SWEEP_ASKS, sweepLouProposals } from "./lou-sweep";
 
 const env = completeEnv();
@@ -83,5 +84,13 @@ describe("the sweep of Lou's old proposals", () => {
     expect(CRON_JOBS["30 15 * * *"]).toContainEqual({ key: "job:sweep-lou-proposals", run: sweepLouProposals });
     const keys = Object.values(CRON_JOBS).flatMap((jobs) => jobs.map((job) => job.key));
     expect(keys.filter((key) => key === "job:sweep-lou-proposals")).toHaveLength(1);
+  });
+});
+
+describe("what is deleted for good takes Lou's earlier proposals with it", () => {
+  it("for every kind of thing the Trash holds", () => {
+    // The database does this by a trigger for each kind (supabase/tests/lou_proposals.test.sql, LQ-14 and
+    // LQ-15). A new kind in the Trash needs its trigger before it is added here.
+    expect([...TRASH_KINDS]).toEqual(["message", "conversation", "call", "voicemail", "contact", "file", "task"]);
   });
 });
