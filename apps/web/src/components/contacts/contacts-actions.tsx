@@ -14,6 +14,7 @@ import { useT } from "@/i18n/provider";
 import type { ContactFieldFilter } from "@/lib/api/contacts";
 import { useExportContacts } from "@/lib/api/contacts-export-hook";
 import { ApiError } from "@/lib/api/error";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { updateSearch } from "@/lib/url/search-state";
 
 import { NewContactDialog } from "./new-contact-dialog";
@@ -139,6 +140,8 @@ export function NewContactAction() {
   // the whole app means one set of validation rules to keep true.
   const newFromDialer = searchParams.get("new");
   const [creating, setCreating] = useState(false);
+  const canWrite = useCanWrite();
+  if (!canWrite) return null;
   return (
     <>
       <Button size="sm" onClick={() => setCreating(true)}>

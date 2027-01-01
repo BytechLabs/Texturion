@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import com.loonext.android.ui.common.rememberSaves
 import kotlinx.serialization.json.JsonObject
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -31,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +42,6 @@ import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -136,7 +135,7 @@ private fun VoicemailCard(
     var saving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<VoicemailGreeting?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
 
     val dirty = customMessage(greeting, defaultText) != customMessage(saved, defaultText)
 
@@ -146,12 +145,12 @@ private fun VoicemailCard(
     fun attempt(done: String, action: suspend () -> Unit) {
         error = null
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 action()
                 scope.showMessage(done)
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }
@@ -290,7 +289,7 @@ private fun ScreeningCard(
     val locale = LocalAppLocale.current
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
 
     val screeningUpdated = t("settings.screeningUpdated")
 
@@ -309,7 +308,7 @@ private fun ScreeningCard(
             onSelect = { value ->
                 error = null
                 saving = true
-                coroutines.launch {
+                saves.launch {
                     try {
                         val updated = scope.repo.updateCompany(
                             scope.companyId,
@@ -320,7 +319,7 @@ private fun ScreeningCard(
                         onCompanyUpdated(updated)
                         scope.showMessage(screeningUpdated)
                     } catch (cause: Exception) {
-                        error = cause.userMessage(locale)
+                        saves.say(cause.userMessage(locale)) { error = it }
                     } finally {
                         saving = false
                     }
@@ -367,17 +366,17 @@ private fun RingCard(
     val locale = LocalAppLocale.current
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
 
     fun save(patch: JsonObject, message: String) {
         error = null
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 onCompanyUpdated(scope.repo.updateCompany(scope.companyId, patch))
                 scope.showMessage(message)
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }
@@ -565,20 +564,20 @@ private fun AfterHoursRouting(
     val locale = LocalAppLocale.current
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
 
     val afterHoursUpdated = t("settings.afterHoursUpdated")
 
     fun save(field: String, value: String?) {
         error = null
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 val body = buildJsonObject { put(field, value) }
                 onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
                 scope.showMessage(afterHoursUpdated)
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }
@@ -680,7 +679,7 @@ private fun CallerIdCard(
     var draft by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
 
     val newName = customMessage(draft, cnamFromCompanyName(company.name))
     val draftInvalid = newName != null && !isValidCnam(newName)
@@ -693,14 +692,14 @@ private fun CallerIdCard(
             return
         }
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 val body = buildJsonObject { put("cnam_display_name", newName) }
                 onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
                 editing = false
                 scope.showMessage(nameSaved)
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }
@@ -710,7 +709,7 @@ private fun CallerIdCard(
     fun saveLookup(next: Boolean) {
         error = null
         saving = true
-        coroutines.launch {
+        saves.launch {
             try {
                 val updated = scope.repo.updateCompany(
                     scope.companyId,
@@ -718,7 +717,7 @@ private fun CallerIdCard(
                 )
                 onCompanyUpdated(updated)
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 saving = false
             }

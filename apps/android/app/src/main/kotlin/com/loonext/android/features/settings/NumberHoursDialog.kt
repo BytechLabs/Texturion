@@ -26,8 +26,8 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -64,6 +64,7 @@ internal fun NumberHoursDialog(
     var pending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     // #228: the load and save failures are both written from coroutines, where
     // there is no composition left to read the reader's language out of.
     val locale = LocalAppLocale.current
@@ -88,7 +89,7 @@ internal fun NumberHoursDialog(
 
     /** Send JsonNull for one setting: that is what "use the workspace's" means. */
     fun clear(field: String) {
-        coroutines.launch {
+        saves.launch {
             pending = true
             error = null
             try {
@@ -101,7 +102,7 @@ internal fun NumberHoursDialog(
                 loaded = LoadState.Ready(next)
                 onChanged()
             } catch (cause: Exception) {
-                error = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { error = it }
             } finally {
                 pending = false
             }
@@ -204,7 +205,7 @@ internal fun NumberHoursDialog(
                 enabled = !pending && loaded is LoadState.Ready,
                 onClick = {
                     val current = (loaded as? LoadState.Ready)?.value ?: return@Button
-                    coroutines.launch {
+                    saves.launch {
                         pending = true
                         error = null
                         try {
@@ -216,7 +217,7 @@ internal fun NumberHoursDialog(
                             onChanged()
                             onDismiss()
                         } catch (cause: Exception) {
-                            error = cause.userMessage(locale)
+                            saves.say(cause.userMessage(locale)) { error = it }
                         } finally {
                             pending = false
                         }

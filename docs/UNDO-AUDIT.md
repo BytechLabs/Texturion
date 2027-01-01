@@ -118,11 +118,10 @@ first instead of offering an undo, because the person who added a file may delet
 without being able to open the Trash, so they could not bring it back.
 
 ⁴ The merge toast offers Undo, and Undo is `POST /v1/contacts/:id/unmerge` on the
-record that was folded in. It puts the second contact and its number back; it does
-not move the conversations back (which thread came from which record is not
-recoverable) and it never lifts an opt-out. The survivor's page shows "Merged from
-{name}" with an Unmerge action behind a confirmation that says both of those
-things, gated like merge (`settings.manage`).
+record that was folded in. It puts the second contact back with its number,
+conversations, calls, tasks and payments (D319), and it never lifts an opt-out. The
+survivor's page shows "Merged with {name}" with an Unmerge action behind a
+confirmation that says so, gated like merge (`settings.manage`).
 
 The undo of a bulk contact tag or untag is the other tag action over the rows
 `applied[]` says changed, so it can never strip a tag somebody already had. Bulk

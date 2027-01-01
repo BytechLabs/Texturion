@@ -85,11 +85,8 @@ internal fun sharedName(pair: DuplicatePair): String? {
 }
 
 /** A contact as somebody recognises it: the name if there is one, else the number. */
-internal fun describeContact(name: String?, phone: String): String {
-    val trimmed = name?.trim()
-    return if (trimmed.isNullOrEmpty()) formatPhone(phone)
-    else "$trimmed (${formatPhone(phone)})"
-}
+internal fun describeContact(name: String?, phone: String): String =
+    name?.trim()?.takeIf { it.isNotEmpty() } ?: formatPhone(phone)
 
 /** Which of the two stays. Everything of the other moves to it. */
 @Composable

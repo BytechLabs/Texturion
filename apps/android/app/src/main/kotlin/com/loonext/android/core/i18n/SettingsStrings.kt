@@ -524,7 +524,7 @@ private val CALLING_EN = mapOf(
     "settings.ringInTurnDetail" to
         "The longest-serving person's phone rings first. Another joins every 12 seconds.",
     "settings.ringHowLong" to "How long they ring",
-    "settings.ringSecondsLabel" to "{seconds} seconds (about {rings} rings)",
+    "settings.ringSecondsLabel" to "{seconds} seconds, about {rings} rings",
     "settings.ringInTurnNoteOne" to "In {seconds} seconds, only one phone rings.",
     "settings.ringInTurnNote" to "In {seconds} seconds, up to {phones} phones ring.",
     "settings.ringUpdated" to "Ringing updated.",
@@ -606,7 +606,7 @@ private val CALLING_FR = mapOf(
     "settings.voicemailSaved" to "Message d'accueil enregistré.",
     "settings.voicemailReadOnly" to
         "Seuls les propriétaires et les administrateurs peuvent modifier le message " +
-        "d'accueil de la boîte vocale.",
+        "d'accueil de la messagerie vocale.",
 
     "settings.screeningTitle" to "Filtrage des appels",
     "settings.screeningIntro" to
@@ -632,7 +632,7 @@ private val CALLING_FR = mapOf(
         "Le téléphone de la personne la plus ancienne sonne en premier. Un autre s'ajoute " +
         "toutes les 12 secondes.",
     "settings.ringHowLong" to "Durée de la sonnerie",
-    "settings.ringSecondsLabel" to "{seconds} secondes (environ {rings} sonneries)",
+    "settings.ringSecondsLabel" to "{seconds} secondes, environ {rings} sonneries",
     "settings.ringInTurnNoteOne" to "En {seconds} secondes, un seul téléphone sonne.",
     "settings.ringInTurnNote" to "En {seconds} secondes, jusqu'à {phones} téléphones sonnent.",
     "settings.ringUpdated" to "Sonnerie mise à jour.",
@@ -1467,7 +1467,7 @@ private val SUPPORT_FR = mapOf(
  * it as `{kept}`. It is the half somebody could plan a business around being
  * wrong about: an owner who reads "on hold" and concludes the line is dead tells
  * customers to use a different number, or starts a transfer they do not need.
- * Two copies of it are two chances for one of them to lose the "still reach it"
+ * Two copies of it are two chances for one of them to lose the "texts still arrive"
  * half in an edit.
  *
  * THE PLAN NOTE IS TWO WHOLE SENTENCES rather than a stem with `is`/`are`
@@ -1479,12 +1479,11 @@ private val SUPPORT_FR = mapOf(
  */
 private val HOLD_COPY_EN = mapOf(
     "settings.heldKeptOne" to
-        "It hasn't been given up: texts and calls still reach it and its " +
-        "history is untouched, but you can't send or answer from it while it's on hold.",
+        "It hasn't been given up: texts still arrive and its history is untouched. " +
+        "While it's on hold you can't send from it, and callers hear that it isn't taking calls.",
     "settings.heldKeptMany" to
-        "They haven't been given up: texts and calls still reach them and their " +
-        "history is untouched, but you can't send or answer from them while " +
-        "they're on hold.",
+        "They haven't been given up: texts still arrive and their history is untouched. " +
+        "While they're on hold you can't send from them, and callers hear that they aren't taking calls.",
     // The word between two numbers in a list, and the sentence for the numbers
     // we hold but cannot spell.
     "settings.heldAndJoiner" to " and ",
@@ -1508,13 +1507,13 @@ private val HOLD_COPY_EN = mapOf(
 
 private val HOLD_COPY_FR = mapOf(
     "settings.heldKeptOne" to
-        "Il n'a pas été abandonné : les textos et les appels s'y rendent " +
-        "toujours et l'historique est intact, mais vous ne pouvez pas envoyer ni " +
-        "répondre à partir de ce numéro tant qu'il est en attente.",
+        "Il n'a pas été abandonné : les textos arrivent encore et " +
+        "l'historique est intact. Tant qu'il est en attente, vous ne pouvez pas envoyer à " +
+        "partir de ce numéro, et les appelants entendent qu'il ne prend pas d'appels.",
     "settings.heldKeptMany" to
-        "Ils n'ont pas été abandonnés : les textos et les appels s'y rendent " +
-        "toujours et leur historique est intact, mais vous ne pouvez pas envoyer ni " +
-        "répondre à partir de ces numéros tant qu'ils sont en attente.",
+        "Ils n'ont pas été abandonnés : les textos arrivent encore et " +
+        "leur historique est intact. Tant qu'ils sont en attente, vous ne pouvez pas envoyer à " +
+        "partir de ces numéros, et les appelants entendent qu'ils ne prennent pas d'appels.",
     "settings.heldAndJoiner" to " et ",
     "settings.heldCounted" to "{count} numéros en attente",
     "settings.heldOneOfYours" to "Un de vos numéros",

@@ -270,6 +270,8 @@ struct HandoverProofSheet: View {
     @State private var wantsCode = false
     @State private var isAsking = false
     @State private var passkeyFailed = false
+    /// What was refused before they went to the other way isn't about this one.
+    @State private var isFresh = false
     @FocusState private var isFieldFocused: Bool
 
     /// #228: the `*Key` constants beside each English convenience getter on
@@ -283,6 +285,8 @@ struct HandoverProofSheet: View {
     private var repo: SettingsRepository {
         SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
     }
+
+    private var wasRefused: Bool { rejected && !isFresh }
 
     private var asksForFactor: Bool { !HandoverConfirmation.codeGoesToOurApi(kind) }
 
@@ -302,6 +306,7 @@ struct HandoverProofSheet: View {
             passkeyFailed = false
             await loadFactors()
         }
+        .onChange(of: pending) { _, isPending in if isPending { isFresh = false } }
     }
 
     private func loadFactors() async {
@@ -340,9 +345,12 @@ struct HandoverProofSheet: View {
             onConfirm: { usePasskey(factorId) },
             onDismiss: onDismiss
         ) {
-            InlineError(passkeyFailed || (rejected && !pending) ? t("shell.mfaPasskeyFailed") : nil)
+            InlineError(passkeyFailed || (wasRefused && !pending) ? t("shell.mfaPasskeyFailed") : nil)
             if factors?.code != nil {
-                LinkButton(t("shell.mfaUseCode")) { wantsCode = true }
+                LinkButton(t("shell.mfaUseCode")) {
+                    isFresh = true
+                    wantsCode = true
+                }
                     .disabled(pending || isAsking)
                     .padding(.top, 10)
             } else if let onNoFactor {
@@ -392,7 +400,7 @@ struct HandoverProofSheet: View {
                     .accessibilityLabel(t(HandoverConfirmation.fieldKey))
                     .focused($isFieldFocused)
                 // The box empties after a wrong code. What is typed then is another one.
-                InlineError(rejected && code.isEmpty ? t(HandoverConfirmation.rejectedKey) : nil)
+                InlineError(wasRefused && code.isEmpty ? t(HandoverConfirmation.rejectedKey) : nil)
                 // Only on the email path. There is nothing to resend to somebody
                 // whose app is generating the codes, and the button would imply
                 // otherwise.
@@ -403,6 +411,7 @@ struct HandoverProofSheet: View {
                     if wantsCode {
                         LinkButton(t("shell.mfaUsePasskey")) {
                             passkeyFailed = false
+                            isFresh = true
                             wantsCode = false
                         }
                         .disabled(pending)

@@ -30,6 +30,7 @@ import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.CenteredLoading
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import kotlinx.coroutines.CancellationException
@@ -43,6 +44,7 @@ fun RegistrationScreen(graph: AppGraph, companyId: String, me: Me, modifier: Mod
     val repo = graph.settingsRepo
     val locale = LocalAppLocale.current
     val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val snackbar = remember { SnackbarHostState() }
     val scope = remember(graph, companyId, me) {
         SettingsScope(
@@ -51,7 +53,7 @@ fun RegistrationScreen(graph: AppGraph, companyId: String, me: Me, modifier: Mod
             companyId = companyId,
             me = me,
             role = me.memberships.firstOrNull { it.company_id == companyId }?.role,
-            showMessage = { message -> coroutines.launch { snackbar.showSnackbar(message) } },
+            showMessage = { message -> saves.say(message) { coroutines.launch { snackbar.showSnackbar(it) } } },
         )
     }
     var refreshKey by remember { mutableIntStateOf(0) }

@@ -595,6 +595,8 @@ export function useSourceTasks(conversationId: string, messageId?: string, callI
 export interface UpdateTaskInput {
   title?: string;
   description?: string;
+  /** What the description was written over. What a colleague added since then stays. */
+  description_was?: string;
   /** One person, exactly: the shorthand for a crew of one (null = nobody). */
   assigned_user_id?: string | null;
   /** #689 C: replace the whole crew. An empty list unassigns everyone. */
@@ -638,8 +640,9 @@ export function useUpdateTask() {
     onMutate: async (input) => {
       // `scope` is a request flag, and `repeat` goes in as a request rule but
       // is stored as a row; neither belongs in the cached row.
-      const { taskId, scope, repeat, ...patch } = input;
+      const { taskId, scope, repeat, description_was, ...patch } = input;
       void scope;
+      void description_was;
       void repeat;
       const detailKey = keys.tasks.detail(companyId, taskId);
       await queryClient.cancelQueries({ queryKey: detailKey });

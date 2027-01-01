@@ -345,8 +345,9 @@ final class HeldNumbersTests: XCTestCase {
         XCTAssertEqual(
             copy.kept,
             "A number on hold hasn't been given up. We're still holding it, texts "
-                + "and calls still reach it, and nothing in its history has been "
-                + "touched. You just can't send or answer from it while it's on hold."
+                + "still arrive, and nothing in its history has been touched. While "
+                + "it's on hold you can't send from it, and callers hear that it "
+                + "isn't taking calls."
         )
         XCTAssertFalse(copy.kept.contains("released"))
         // The paid route is the button on the row and is NOT restated in prose:
@@ -478,16 +479,16 @@ final class HeldNumbersTests: XCTestCase {
         for (status, cause) in causes {
             let note = suspendedNumberNote(status, canManageBilling: true)
             XCTAssertTrue(note.contains(cause), note)
-            XCTAssertTrue(note.contains("still gets texts and calls"), note)
+            XCTAssertTrue(note.contains("still gets texts"), note)
             XCTAssertEqual(note.contains("payment"), cause.contains("payment"), note)
 
             let member = suspendedNumberNote(status, canManageBilling: false)
-            XCTAssertTrue(member.contains("still gets texts and calls"), member)
+            XCTAssertTrue(member.contains("still gets texts"), member)
             XCTAssertTrue(member.contains("Ask an owner or admin"), member)
         }
         XCTAssertEqual(
             suspendedNumberNote("incomplete", canManageBilling: true),
-            "This number still gets texts and calls, but you can't send or answer from it."
+            "This number still gets texts, but you can't send from it, and callers hear that it isn't taking calls."
         )
     }
 
@@ -806,7 +807,7 @@ final class HeldNumbersTests: XCTestCase {
         // What it says instead: the hold is not the loss, and the other way out
         // closes with it.
         XCTAssertTrue(held.contains("on hold, not gone"))
-        XCTAssertTrue(held.contains("still reach it"))
+        XCTAssertTrue(held.contains("still arrive"))
         XCTAssertTrue(held.contains("Settings › Billing"))
         // Neither branch quotes a price. The only figure in this product for
         // ending a hold is the served one on the billing card.

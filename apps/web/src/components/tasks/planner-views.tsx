@@ -516,9 +516,8 @@ export function DueLine({ task, today }: { task: PlannerTask; today: string }) {
 }
 
 /** What is waiting for a day, one line until it is pressed. Absent when nothing waits. */
-export function ToBookLine({ week, canBook, onBookAll, onPick }: {
+export function ToBookLine({ week, onBookAll, onPick }: {
   week: PlannerWeek;
-  canBook: boolean;
   onBookAll: () => void;
   onPick: (task: PlannerTask) => void;
 }) {
@@ -539,13 +538,13 @@ export function ToBookLine({ week, canBook, onBookAll, onPick }: {
           <span className="min-w-0">{t(isOne ? "tasks.planWaitingOne" : "tasks.planWaitingMany", { count: waiting.length })}</span>
           <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
         </button>
-        {canBook && <Button variant="outline" size="sm" onClick={() => (isOne && !waiting[0].goes_on ? onPick(waiting[0]) : onBookAll())}>
+        <Button variant="outline" size="sm" onClick={() => (isOne && !waiting[0].goes_on ? onPick(waiting[0]) : onBookAll())}>
           {t(isOne ? "tasks.planBook" : "tasks.planBookAll")}
-        </Button>}
+        </Button>
       </div>
       {isOpen && (
         <ul className="divide-y divide-app-line-soft border-t border-app-line-soft lg:grid lg:grid-cols-3 lg:divide-y-0">
-          {waiting.map((task) => <WaitingTask key={task.id} task={task} today={week.today} canBook={canBook} onPick={onPick} />)}
+          {waiting.map((task) => <WaitingTask key={task.id} task={task} today={week.today} onPick={onPick} />)}
           {week.more_tasks && <li className="px-4 py-2.5 text-[13px] text-app-muted">{t("tasks.planMoreTasks")}</li>}
         </ul>
       )}
@@ -553,20 +552,19 @@ export function ToBookLine({ week, canBook, onBookAll, onPick }: {
   );
 }
 
-function WaitingTask({ task, today, canBook, onPick }: {
+function WaitingTask({ task, today, onPick }: {
   task: PlannerTask;
   today: string;
-  canBook: boolean;
   onPick: (task: PlannerTask) => void;
 }) {
   return (
     <li>
-      <button type="button" draggable={canBook} onClick={() => onPick(task)}
+      <button type="button" draggable onClick={() => onPick(task)}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData(TASK_MIME, task.id);
         }}
-        className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-app-hover", RING, canBook && "lg:cursor-grab")}>
+        className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-app-hover lg:cursor-grab", RING)}>
         <span className="min-w-0 flex-1 lg:flex-none">
           <span className="block break-words text-sm font-medium">{task.title}</span>
           <DueLine task={task} today={today} />

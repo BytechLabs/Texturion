@@ -6361,6 +6361,65 @@ describe("contact field definitions", () => {
     expect(read.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
+  describe("two people writing on the same customer", () => {
+    async function write(body: Record<string, unknown>, versions: Record<string, unknown>[]) {
+      const sb = stubWithRole("member");
+      let read = 0;
+      const now = () => contactRow({ updated_at: `v${read}`, ...versions[Math.min(read, versions.length) - 1] });
+      sb.on("GET", "/rest/v1/contacts", () => {
+        read += 1;
+        return [now()];
+      });
+      sb.on("GET", "/rest/v1/opt_outs", () => []);
+      sb.on("GET", "/rest/v1/contact_field_defs", () => [fieldRow()]);
+      // Whoever read an older version finds nothing to write over.
+      sb.on("PATCH", "/rest/v1/contacts", ({ url }) =>
+        [null, `eq.v${versions.length}`].includes(url.searchParams.get("updated_at")) ? [now()] : []);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${CONTACT_ID}`, {
+        method: "PATCH",
+        companyId: COMPANY_ID,
+        body,
+      });
+      return { res, last: sb.find("PATCH", "/rest/v1/contacts").at(-1)?.body as Record<string, unknown> };
+    }
+
+    it("keeps the notes of both", async () => {
+      const { res, last } = await write(
+        { notes: "Dog in the yard\nPays by cheque", notes_was: "Dog in the yard" },
+        [{ notes: "Side gate sticks\nDog in the yard" }],
+      );
+      expect(res.status).toBe(200);
+      expect(last.notes).toBe("Side gate sticks\nDog in the yard\nPays by cheque");
+    });
+
+    it("reads the customer again when they changed in between", async () => {
+      const { res, last } = await write(
+        { notes: "Pays by cheque", notes_was: null, custom_fields: { boiler_model: "Worcester" } },
+        [{ notes: null }, { notes: "Dog in the yard", custom_fields: { gate_code: "4471" } }],
+      );
+      expect(res.status).toBe(200);
+      expect(last).toMatchObject({
+        notes: "Dog in the yard\nPays by cheque",
+        custom_fields: { gate_code: "4471", boiler_model: "Worcester" },
+      });
+    });
+
+    it("saves what an app without that knowledge sends", async () => {
+      const { last } = await write({ notes: null }, [{ notes: "Dog in the yard" }]);
+      expect(last.notes).toBeNull();
+    });
+
+    it("says so when both together are too long", async () => {
+      const { res, last } = await write(
+        { notes: "a".repeat(4000), notes_was: "" },
+        [{ notes: "b".repeat(4000) }],
+      );
+      expect(res.status).toBe(422);
+      expect(last).toBeUndefined();
+    });
+  });
+
   describe("a contact that still holds answers to a field and a choice since removed", () => {
     const stored = { gate_code: "4471", system: "Oil", boiler_model: "Vaillant" };
 
@@ -6393,13 +6452,10 @@ describe("contact field definitions", () => {
       expect((writes[0].body as Record<string, unknown>).custom_fields).toEqual(next);
     });
 
-    it("clears one that is left out", async () => {
-      const { res, writes } = await edit({ system: "Oil", boiler_model: "Vaillant" });
+    it("keeps one that is left out, because a colleague may have just written it", async () => {
+      const { res, writes } = await edit({ boiler_model: "" });
       expect(res.status).toBe(200);
-      expect((writes[0].body as Record<string, unknown>).custom_fields).toEqual({
-        system: "Oil",
-        boiler_model: "Vaillant",
-      });
+      expect((writes[0].body as Record<string, unknown>).custom_fields).toEqual({ ...stored, boiler_model: "" });
     });
 
     it.each([

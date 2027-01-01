@@ -4,6 +4,24 @@ import type { WhatsNewEntry } from "./whats-new";
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
     date: "2027-01-01",
+    title: "whatsNew.changesShowRightAwayTitle",
+    body: "whatsNew.changesShowRightAwayBody",
+    href: "/contacts",
+  },
+  {
+    date: "2027-01-01",
+    title: "whatsNew.bothKeepTheirWordsTitle",
+    body: "whatsNew.bothKeepTheirWordsBody",
+    href: "/contacts",
+  },
+  {
+    date: "2027-01-01",
+    title: "whatsNew.numberAnswersAtAGlanceTitle",
+    body: "whatsNew.numberAnswersAtAGlanceBody",
+    href: "/settings/numbers",
+  },
+  {
+    date: "2027-01-01",
     title: "whatsNew.thisWasNotMeTitle",
     body: "whatsNew.thisWasNotMeBody",
     href: "/settings/account",
@@ -55,23 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.chaseFromForYouTitle",
     body: "whatsNew.chaseFromForYouBody",
     href: "/for-you",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.bookFromTheTaskTitle",
-    body: "whatsNew.bookFromTheTaskBody",
-    href: "/tasks",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.crewsShareARowTitle",
-    body: "whatsNew.crewsShareARowBody",
-    href: "/tasks/planner",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.plannerOpensAheadTitle",
-    body: "whatsNew.plannerOpensAheadBody",
-    href: "/tasks/planner",
   },
 ];

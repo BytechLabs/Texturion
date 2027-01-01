@@ -38,10 +38,10 @@ register was written, which is the argument for the register rather than an
 exception to it:
 
 - **"No MFA (#314)"** — MFA shipped, including enforced personal enrolment
-  (`supabase/migrations/20260729000300_mfa.sql`,
+  (`supabase/migrations/20261231235000_baseline.sql`,
   `20260731120000_mfa_enforce_personal_enrolment.sql`). Not a risk; a feature.
 - **"Nothing measures deliverability (#235)"** — number reputation shipped
-  (`supabase/migrations/20260730000300_number_reputation.sql`), and
+  (`supabase/migrations/20261231235000_baseline.sql`), and
   every final status sends a `message_outcome` event with its destination
   country, and PostHog's "Limits and rates" alert fires on a country's rate
   under 80% (D146). This one matters twice: it was the
@@ -57,7 +57,7 @@ Four entries have come out since. Their numbers are not used again.
   any minute of the last 14 days (D274). `docs/DISASTER-RECOVERY.md` has the restore
   that proved it, and a daily check fails if that stops being possible.
 - **R7, usage that didn't say its channel.** `usage_events` has had a channel
-  since `supabase/migrations/20260802050000_usage_events_channel.sql`.
+  since `supabase/migrations/20261231235000_baseline.sql`.
 - **R9, live updates after a sign-out.** Not accepted any more. Joining live
   updates asks what every request asks (D66), and an open connection ends with
   its sign-in token.

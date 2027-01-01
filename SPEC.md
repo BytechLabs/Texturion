@@ -1050,8 +1050,10 @@ create trigger registrations_broadcast after insert or update on public.messagin
 |---|---|---|
 | `message.created` | `{conversation_id, message_id, direction}` | number |
 | `message.status` | `{message_id, status}` + the D14 done fields and the #3 pin fields when present (done and pin toggles ride this same event) | number |
-| `conversation.updated` | `{conversation_id}` | number |
-| `task.changed` | `{conversation_id}` (TASKS.md T1.3 — create / assign / reschedule / soft-delete; **not** done, which rides `message.status`) | number |
+| `conversation.updated` | `{conversation_id, relist?}` (D333 — `relist` is true when it may belong in other lists now: it left Spam or the Trash, was opened again, or somebody set a reminder, a mute or a follow on it, which names nobody) | number |
+| `task.changed` | `{conversation_id}` (TASKS.md T1.3 — create / assign / reschedule / soft-delete, a note, a tag or a link; **not** done, which rides `message.status`) | number |
+| `contact.changed` | `{contact_id}` (D333 — what a screen shows of a customer changed: a field, a tag, another number or address, the Trash, a merge. Sent at commit. `null` when one write changed several) | company |
+| `quote.updated` | `{conversation_id, quote_id}` (a quote was made, changed, sent, opened or answered) | number |
 | `call.updated` | `{call_id, conversation_id, call_session_id, state, answered_by_user_id}` (#133 — /calls + the For You Recent-calls section refresh live) | number, **or company when the call's number was deleted** — the one deliberate exception above |
 | `read.conversation` | `{conversation_id, user_id, is_read}` (clients clear notifications only when their own thread becomes read) | number |
 | `port.updated` | `{port_request_id, status, messaging_port_status}` (PORTING.md §8.2) | number |

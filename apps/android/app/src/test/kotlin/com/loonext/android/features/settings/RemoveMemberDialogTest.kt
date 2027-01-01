@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.end
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.Me
@@ -17,8 +18,6 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -79,7 +78,7 @@ class RemoveMemberDialogTest {
 
     @After
     fun tearDown() {
-        runBlocking { graph.appScope.coroutineContext.job.cancelAndJoin() }
+        graph.end()
         server.close()
     }
 

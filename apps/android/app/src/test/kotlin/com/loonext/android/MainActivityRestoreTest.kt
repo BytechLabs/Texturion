@@ -15,8 +15,6 @@ import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.features.settings.MfaState
 import com.loonext.android.push.APP_HOST
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -59,7 +57,7 @@ class MainActivityRestoreTest {
         val app = ApplicationProvider.getApplicationContext<LoonextApp>()
         val originalGraph = app.graph
         // The default graph would warm the workspace using its configured API.
-        runBlocking { originalGraph.appScope.coroutineContext.job.cancelAndJoin() }
+        originalGraph.end()
         MockWebServer().use { server ->
             server.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse =
@@ -104,7 +102,7 @@ class MainActivityRestoreTest {
                     compose.onAllNodesWithText("Check the service panel").assertCountEquals(0)
                 }
             } finally {
-                runBlocking { graph.appScope.coroutineContext.job.cancelAndJoin() }
+                graph.end()
                 ReflectionHelpers.setField(app, "graph", originalGraph)
             }
         }

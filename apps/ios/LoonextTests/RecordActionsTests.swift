@@ -148,6 +148,13 @@ final class RecordActionsTests: XCTestCase {
             MemberRole.owner, optOut: OptOutState(optedOut: true, carrierEnforced: false)
         ).visibleIds
         XCTAssertTrue(ours.contains("opt-in") && !ours.contains("carrier-stop"))
+        // Somebody who may only look can't stop the texts or start them again (D335).
+        for stopped in [false, true] {
+            let reader = conversation(
+                MemberRole.readOnly, optOut: OptOutState(optedOut: stopped, carrierEnforced: false)
+            ).visibleIds
+            XCTAssertFalse(reader.contains("opt-in") || reader.contains("stop-block-delete"))
+        }
         let noteOnly = conversation(
             MemberRole.member,
             optOut: OptOutState(optedOut: true, carrierEnforced: false, canOptIn: false)
@@ -223,13 +230,15 @@ final class RecordActionsTests: XCTestCase {
             messageActions(message(), viewer: viewer(MemberRole.owner)).visibleIds,
             ["make-task", "done", "copy-text", "select-text", "pin", "delete"]
         )
-        for role in [MemberRole.member, MemberRole.readOnly] {
-            XCTAssertEqual(
-                messageActions(message(), viewer: viewer(role)).visibleIds,
-                ["make-task", "done", "copy-text", "select-text", "pin"],
-                role
-            )
-        }
+        XCTAssertEqual(
+            messageActions(message(), viewer: viewer(MemberRole.member)).visibleIds,
+            ["make-task", "done", "copy-text", "select-text", "pin"]
+        )
+        // The server refuses the rest to somebody who only reads.
+        XCTAssertEqual(
+            messageActions(message(), viewer: viewer(MemberRole.readOnly)).visibleIds,
+            ["copy-text", "select-text"]
+        )
     }
 
     func testWhatNeverArrivedCanOnlyBeSentAgainAndABlankBodyHasNothingToCopy() {
@@ -279,16 +288,20 @@ final class RecordActionsTests: XCTestCase {
     }
 
     func testACallOffersCallBackTextCopyAndTheTwoDeletesLast() {
-        func list(_ role: String, voicemail: Bool) -> [String] {
+        func actions(_ role: String, voicemail: Bool) -> [RecordAction] {
             callActions(
                 CallActionsInput(
                     hasConversation: true,
                     hasContact: true,
                     callerE164: "+14165550100",
                     hasVoicemail: voicemail,
-                    canDelete: viewer(role).canDelete
+                    canDelete: viewer(role).canDelete,
+                    canWrite: role != MemberRole.readOnly
                 )
-            ).visibleIds
+            ).visible
+        }
+        func list(_ role: String, voicemail: Bool) -> [String] {
+            actions(role, voicemail: voicemail).map(\.id).filter { $0 != "block" }
         }
         XCTAssertEqual(
             list(MemberRole.owner, voicemail: true),
@@ -301,8 +314,13 @@ final class RecordActionsTests: XCTestCase {
         XCTAssertEqual(
             list(MemberRole.member, voicemail: true), ["call-back", "text", "contact"]
         )
+        // Somebody who may only look opens the conversation, and can't call or text (D335).
+        XCTAssertEqual(list(MemberRole.readOnly, voicemail: true), ["text", "contact"])
         XCTAssertEqual(
-            list(MemberRole.readOnly, voicemail: true), ["call-back", "text", "contact"]
+            actions(MemberRole.readOnly, voicemail: true).first?.labelKey, "recordMenu.openConversation"
+        )
+        XCTAssertEqual(
+            actions(MemberRole.member, voicemail: true).first { $0.id == "text" }?.labelKey, "recordMenu.text"
         )
     }
 
@@ -396,7 +414,7 @@ final class RecordActionsTests: XCTestCase {
                 optedOut: optedOut,
                 carrierEnforced: carrier,
                 blocked: blocked,
-                canBlock: viewer(role).canWrite,
+                canWrite: viewer(role).canWrite,
                 canDelete: viewer(role).canDelete,
                 canExport: MemberRole.has(role, Capability.contactsBulk),
                 canOptIn: canOptIn
@@ -405,18 +423,18 @@ final class RecordActionsTests: XCTestCase {
     }
 
     func testACallerCanBeBlockedAndUnblockedBySomeoneWhoMay() {
-        func list(_ number: String?, blocked: Bool, canBlock: Bool = true) -> [String] {
+        func list(_ number: String?, blocked: Bool, canWrite: Bool = true) -> [String] {
             callActions(
                 CallActionsInput(
                     hasConversation: false, hasContact: false, callerE164: number,
-                    hasVoicemail: false, canDelete: true, canBlock: canBlock, blocked: blocked
+                    hasVoicemail: false, canDelete: true, canWrite: canWrite, blocked: blocked
                 )
             ).visible.map(\.id)
         }
         let number = "+14165550100"
         XCTAssertEqual(list(number, blocked: false), ["call-back", "text", "add-contact", "block", "delete-call"])
         XCTAssertEqual(list(number, blocked: true), ["call-back", "text", "add-contact", "unblock", "delete-call"])
-        XCTAssertFalse(list(number, blocked: false, canBlock: false).contains("block"))
+        XCTAssertEqual(list(number, blocked: false, canWrite: false), ["delete-call"])
         XCTAssertEqual(list(nil, blocked: false), ["delete-call"])
     }
 
@@ -430,7 +448,7 @@ final class RecordActionsTests: XCTestCase {
             ["open", "text", "call", "block", "opt-out"]
         )
         XCTAssertEqual(
-            contact(MemberRole.readOnly), ["open", "text", "call", "opt-out"]
+            contact(MemberRole.readOnly), ["open"]
         )
     }
 
@@ -445,11 +463,11 @@ final class RecordActionsTests: XCTestCase {
     func testAContactOptedOutByACarrierStopCanOnlyBeToldNeverReOptedIn() {
         XCTAssertEqual(
             contact(MemberRole.owner, optedOut: true, carrier: true),
-            ["open", "text", "call", "block", "carrier-stop", "delete"]
+            ["open", "block", "carrier-stop", "delete"]
         )
         XCTAssertEqual(
             contact(MemberRole.owner, optedOut: true, carrier: false),
-            ["open", "text", "call", "block", "opt-in", "delete"]
+            ["open", "block", "opt-in", "delete"]
         )
         XCTAssertFalse(
             contact(MemberRole.member, optedOut: true, canOptIn: false).contains("opt-in")
@@ -487,7 +505,7 @@ final class RecordActionsTests: XCTestCase {
             + contactActions(
                 ContactActionsInput(
                     canOpen: true, optedOut: false, carrierEnforced: false, blocked: false,
-                    canBlock: true, canDelete: true, canExport: true
+                    canWrite: true, canDelete: true, canExport: true
                 )
             )
             + scheduledActions()

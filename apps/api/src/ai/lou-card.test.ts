@@ -165,6 +165,8 @@ describe("what a card can show", () => {
       "POST /v1/conversations media",
       "POST /v1/conversations template_edited",
       "PATCH /v1/contacts/:id custom_fields",
+      // What a text was written over (D330) is for an app with the field open.
+      "PATCH /v1/contacts/:id notes_was",
       "PATCH /v1/conversations/:id emergency_at",
       "PATCH /v1/conversations/:id spam_reviewed",
       "PATCH /v1/conversations/:id spam_suspected",
@@ -181,6 +183,7 @@ describe("what a card can show", () => {
       "POST /v1/tasks independent_source",
       "POST /v1/tasks repeat",
       "PATCH /v1/tasks/:id address",
+      "PATCH /v1/tasks/:id description_was",
       "PATCH /v1/tasks/:id repeat",
     ]);
   });

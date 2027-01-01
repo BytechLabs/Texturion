@@ -251,14 +251,8 @@ are the same class: the workspace id, the call session id, directions,
 outcomes, durations, a two-letter country from the area code, provider error
 codes and segment and media counts. Never the number or the body.
 
-PostHog's Postgres source (connected 2026-11-07) reads the
-`ops_metrics` views as the login `posthog_reader` (D146): open and stuck calls
-by workspace and call id with their states and timings, bytes per Storage
-bucket and per day, and text counts per hour. No number, name, body, object
-path or payload, and `posthog_reader` can read no table, so it never reaches
-the personal tables beneath the views (`supabase/tests/posthog_reader.test.sql`).
-The views keep nothing; erasing a workspace's rows removes them from the next
-read.
+The hourly `ops_snapshot` event carries four totals: files, their bytes, open calls and stuck
+calls. PostHog has no sign-in to the database.
 
 ## 6. No personal data
 

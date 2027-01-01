@@ -1113,8 +1113,8 @@ conversationsRoutes.patch(
       patch.is_spam = body.is_spam;
       if (body.is_spam) {
         // "Mark as spam" sets is_spam AND closes the thread (SPEC §6); the
-        // forced close overrides any status in the same request. Un-spam only
-        // clears the flag — the conversation stays closed.
+        // forced close overrides any status in the same request. Un-spam sends the
+        // flag alone: the database brings the conversation back as it was.
         patch.status = "closed";
         patch.closed_at = (current.closed_at) ?? now;
         event("spam_marked", { forced_status: "closed" });
@@ -2468,7 +2468,7 @@ conversationsRoutes.post(
 
 conversationsRoutes.post(
   "/conversations/:id/read",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
@@ -2506,7 +2506,7 @@ conversationsRoutes.post(
 
 conversationsRoutes.delete(
   "/conversations/:id/read",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
@@ -2574,7 +2574,7 @@ export const snoozeSchema = z.object({
 
 conversationsRoutes.post(
   "/conversations/:id/snooze",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");
@@ -2637,7 +2637,7 @@ conversationsRoutes.post(
 
 conversationsRoutes.delete(
   "/conversations/:id/snooze",
-  requireCapability("conversations.note"),
+  requireCapability("conversations.read"),
   async (c) => {
     const id = pathUuid(c, "id");
     const companyId = c.get("companyId");

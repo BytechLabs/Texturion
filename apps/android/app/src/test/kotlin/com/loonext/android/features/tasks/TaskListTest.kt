@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -43,6 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 
 internal val noTaskRowActions = TaskRowActions(
     showPeople = true,
+    canWrite = true,
     memberName = { null },
     onOpen = {},
     onToggleDone = { _, _ -> },
@@ -79,6 +81,7 @@ class TaskListTest {
         selection: Set<String>? = null,
         directions: Boolean = false,
         showPeople: Boolean = true,
+        canWrite: Boolean = true,
         onShowAll: (() -> Unit)? = null,
         done: List<Task> = emptyList(),
     ) {
@@ -104,6 +107,7 @@ class TaskListTest {
                         onRetry = {},
                         actions = TaskRowActions(
                             showPeople = showPeople,
+                            canWrite = canWrite,
                             memberName = { id -> "Dana Brightside".takeIf { id == "u7" } },
                             onOpen = { happened += "open ${it.id}" },
                             onToggleDone = { task, isDone -> happened += "done ${task.id} $isDone" },
@@ -164,6 +168,20 @@ class TaskListTest {
     fun `everyone's day has none`() {
         show(*route)
         compose.onAllNodesWithText("Directions").assertCountEquals(0)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `someone who can only look has no circle to press`() {
+        showDone = true
+        show(
+            task("a", daysAway = 0, street = "9 Mill Rd", customer = "Maria Alvarez", people = listOf("u7")), task("b"),
+            canWrite = false, done = listOf(task("c", done = true)),
+        )
+        compose.onAllNodesWithContentDescription("Mark done").assertCountEquals(0)
+        compose.onNode(hasText("Task a")).performClick()
+        assertEquals(listOf("open a"), happened)
+        compose.keepPicture("tasks-to-read")
     }
 
     @Test

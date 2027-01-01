@@ -467,9 +467,17 @@ final class PaymentRealtimeTests: XCTestCase {
                 contentsOf: directory.appendingPathComponent(name),
                 encoding: .utf8
             ) else { continue }
-            if sql.contains("function public.\(function)") {
-                found.append((name: name, sql: sql))
-            }
+            // One file can define many functions, so only this one's text counts.
+            let defines = "create (or replace )?function public\\.\(function)\\("
+            guard let start = sql.range(
+                of: defines,
+                options: [.regularExpression, .caseInsensitive]
+            ) else { continue }
+            let end = sql.range(of: "$$;", range: start.upperBound..<sql.endIndex)
+            found.append((
+                name: name,
+                sql: String(sql[start.lowerBound..<(end?.upperBound ?? sql.endIndex)])
+            ))
         }
         return found
     }

@@ -8,7 +8,7 @@
  * A script that missed its value is a blank page or a dead button on the
  * product, and `next start` can't show it: only the Worker sends the policy.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { join } from "node:path";
 
 import { chromium } from "playwright";
@@ -23,6 +23,11 @@ const PAGES = [
 ];
 
 const failures = [];
+// A release puts the finished pages among the Worker's files, and a build alone doesn't.
+execFileSync("pnpm", ["exec", "opennextjs-cloudflare", "populateCache", "local"], {
+  cwd: join(import.meta.dirname, "..", "apps/web"),
+  stdio: ["ignore", "ignore", "inherit"],
+});
 const worker = spawn(
   "pnpm",
   ["exec", "wrangler", "dev", "--port", String(PORT), "--ip", "127.0.0.1"],

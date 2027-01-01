@@ -16,12 +16,7 @@ internal fun MissedCallTextCard(
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val words = rememberMessageWords(MISSED_CALL_TOKENS, company.name)
-    val defaultText = defaultMessage(
-        company.locale,
-        "settings.textBackDefault",
-        company.mctb_message,
-        company.mctb_effective_message,
-    )
+    val defaultText = missedCallDefaultText(company)
     CompanySwitchCard(
         anchor = "missed-call-text-back",
         scope = scope,
@@ -46,3 +41,11 @@ internal fun MissedCallTextCard(
         )
     }
 }
+
+/** The product's own text to a missed caller, in the language the business works in. */
+internal fun missedCallDefaultText(company: CompanyView): String = defaultMessage(
+    company.locale,
+    "settings.textBackDefault",
+    company.mctb_message,
+    company.mctb_effective_message,
+)

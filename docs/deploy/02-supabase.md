@@ -87,10 +87,10 @@ The migrations under `supabase/migrations/` create, among other things:
 
 - **Extensions** (in the `extensions` schema, *not* the dashboard):
   `moddatetime`, `pg_trgm`, `citext`
-  (`supabase/migrations/20260701000100_extensions_and_enums.sql:6-8`).
+  (`supabase/migrations/20261231235000_baseline.sql`).
 - **RLS deny-by-default** on every table, no grants to `anon`/`authenticated`; the
   only end-user policy is realtime `company:{id}` broadcast topic authorization
-  (`supabase/migrations/20260701000300_rls.sql:9-39,72-76`).
+  (`supabase/migrations/20261231235000_baseline.sql`).
 - The **`mms-media` storage bucket** — see §5.
 
 The three CI secrets this step needs (set them in [05](./05-workers-deploy.md) §5):
@@ -104,13 +104,12 @@ The three CI secrets this step needs (set them in [05](./05-workers-deploy.md) �
 **Do not create this bucket in the dashboard.** It is created by migration as a
 **private** bucket, 5 MB file-size limit, MIME allow-list
 `image/jpeg, image/png, image/gif, image/webp`
-(`supabase/migrations/20260701000300_rls.sql:84-86`,
-`supabase/migrations/20260701001000_mms_storage.sql:8-19`).
+(`supabase/migrations/20261231235000_baseline.sql`).
 
 There are **no end-user storage RLS policies** — the bucket is service-role only
 (the Worker's `sb_secret_` key), and the migration **fails loudly** if RLS is ever
 off or an `mms-media` end-user policy appears
-(`supabase/migrations/20260701001000_mms_storage.sql:29-49`). The API mints
+(`supabase/migrations/20261231235000_baseline.sql`). The API mints
 short-lived signed URLs after membership checks; object path is
 `{company_id}/{message_id}/{n}` (`apps/api/src/messaging/media.ts:41-47`).
 

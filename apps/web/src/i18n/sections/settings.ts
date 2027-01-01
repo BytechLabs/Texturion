@@ -387,13 +387,13 @@ export const settingsEn = {
   heldNumberNoun: "number",
   heldNumbersNoun: "numbers",
   heldReassuranceMany:
-    "Nothing has been given up. We're still holding them for you, texts and " +
-    "calls still come through, and the history is untouched. You just can't " +
-    "send or answer from them while they're on hold.",
+    "Nothing has been given up. We're still holding them for you, texts still " +
+    "arrive, and the history is untouched. While they're on hold you can't " +
+    "send from them, and callers hear that they aren't taking calls.",
   heldReassuranceOne:
-    "Nothing has been given up. We're still holding it for you, texts and " +
-    "calls still come through, and the history is untouched. You just can't " +
-    "send or answer from it while it's on hold.",
+    "Nothing has been given up. We're still holding it for you, texts still " +
+    "arrive, and the history is untouched. While it's on hold you can't " +
+    "send from it, and callers hear that it isn't taking calls.",
   heldYourNumber: "Your number",
   heldThisNumber: "this number",
   heldSince: "On hold since {since}.",
@@ -897,14 +897,14 @@ export const settingsFr: Translated<typeof settingsEn> = {
   heldNumbersNoun: "numéros",
   heldReassuranceMany:
     "Rien n'a été abandonné. Nous les gardons toujours pour vous, les textos " +
-    "et les appels entrent encore, et l'historique est intact. Vous ne " +
-    "pouvez simplement pas envoyer ni répondre à partir de ces numéros tant " +
-    "qu'ils sont en attente.",
+    "arrivent encore et l'historique est intact. Tant qu'ils sont en attente, " +
+    "vous ne pouvez pas envoyer à partir de ces numéros, et les appelants " +
+    "entendent qu'ils ne prennent pas d'appels.",
   heldReassuranceOne:
     "Rien n'a été abandonné. Nous le gardons toujours pour vous, les textos " +
-    "et les appels entrent encore, et l'historique est intact. Vous ne " +
-    "pouvez simplement pas envoyer ni répondre à partir de ce numéro tant " +
-    "qu'il est en attente.",
+    "arrivent encore et l'historique est intact. Tant qu'il est en attente, " +
+    "vous ne pouvez pas envoyer à partir de ce numéro, et les appelants " +
+    "entendent qu'il ne prend pas d'appels.",
   heldYourNumber: "Votre numéro",
   heldThisNumber: "ce numéro",
   heldSince: "En attente depuis le {since}.",

@@ -64,6 +64,13 @@ const SELF_SCOPED_WRITES = new Set([
   // D267: asking Lou changes no record. It reads what the asker may already
   // read, and counts what the question cost.
   "POST /lou/answers",
+  // D267: a press, Dismiss and Undo are for the person's own proposal. The
+  // change itself goes through the route it names, with that person's sign-in,
+  // and that route's own gate decides. Lou proposes nothing for an observer.
+  "POST /lou/proposals/:id/press",
+  "POST /lou/sets/:id/press",
+  "POST /lou/proposals/:id/dismiss",
+  "POST /lou/proposals/:id/undo",
   // Your own notification settings and delivery targets.
   "PUT /notification-prefs",
   "POST /push-subscriptions",
@@ -88,6 +95,13 @@ const SELF_SCOPED_WRITES = new Set([
   "DELETE /conversations/:id/mute",
   "PUT /conversations/:id/follow",
   "DELETE /conversations/:id/follow",
+  // D335: your own read marker and your own "remind me later" on a thread. Both handlers
+  // key the row to c.get("userId"), nobody else's inbox changes, and the number's own
+  // access is checked first.
+  "POST /conversations/:id/read",
+  "DELETE /conversations/:id/read",
+  "POST /conversations/:id/snooze",
+  "DELETE /conversations/:id/snooze",
   // #689 D: your own follow on a task. A row keyed to the caller's id that only
   // the task notifier reads; it changes nobody else's notifications.
   "POST /tasks/:id/subscription",

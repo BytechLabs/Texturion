@@ -9,7 +9,7 @@ struct CustomFields: View {
 
     let defs: [ContactFieldDef]
     let values: [String: String]
-    /// Takes every answer, because the server keeps only what it is given.
+    /// Takes the changed answers. The server keeps the others as they are.
     let onCommit: ([String: String]) async throws -> Void
     let saves: FormSaves
 
@@ -140,12 +140,13 @@ struct CustomFields: View {
     }
 
     private func send() async -> Bool {
-        var whole = drafts
-        for refused in errors.keys { whole[refused] = saved[refused] }
+        var changed: [String: String] = [:]
+        for def in defs where isChanged(def) && errors[def.key] == nil { changed[def.key] = answer(def) }
+        guard !changed.isEmpty else { return true }
         failure = nil
         do {
-            try await onCommit(whole)
-            saved = whole
+            try await onCommit(changed)
+            saved.merge(changed) { _, sent in sent }
             return true
         } catch {
             failure = error.userMessage

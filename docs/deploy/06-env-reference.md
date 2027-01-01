@@ -167,6 +167,7 @@ browser bundle).
 | `NEXT_PUBLIC_POSTHOG_KEY` — **OPTIONAL** | no (public) | PostHog → Project Settings → Project API key. Unset means product analytics and error tracking, browser and server, are silently off (D146), and a CSP staging window names no report endpoint (D147). The same key is the Worker's `POSTHOG_API_KEY`. | `phc_xxxxxxxxxxxx` |
 | `NEXT_PUBLIC_DEPLOY_ENV` — **OPTIONAL** | no (public) | `ship.yml` stamps `production`. Every exception carries it as `environment`, and PostHog's alerts read `production` only (D146). Unset is a laptop or CI and reports as `local`. | `production` |
 | `NEXT_PUBLIC_BLOG_ORIGIN` — **OPTIONAL** | no (public) | Operator decision (#130). When set, the middleware serves the blog at this host's root; `loonext.com/blog` keeps working either way. Unset = no blog host. | `https://blog.loonext.com` |
+| `NEXT_PUBLIC_TRY_ORIGIN` — **OPTIONAL** | no (public) | Operator decision (D340). When set, this host shows the app with a sample business that lives in the visitor's browser, and the homepage links to it. Exactly an origin, without a slash at the end, over https, on a host of its own. Needs `NEXT_PUBLIC_APP_ORIGIN`. Needs a custom domain on `loonext-web`. Unset = no sample. | `https://try.loonext.com` |
 
 > `NEXT_PUBLIC_GTM_ID` (`apps/web/src/env.ts`, #124): when set, the MARKETING
 > layout loads Google Tag Manager (marketing pages only — never the app) under

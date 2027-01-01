@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
+import { useCanReachCustomers } from "@/lib/hooks/use-may";
 import { MicPermissionError, useSoftphone } from "@/lib/softphone/provider";
 
 /**
@@ -92,6 +93,8 @@ export function CallButton({
 }) {
   const t = useT();
   const { place, busy } = usePlaceCall();
+  const canCall = useCanReachCustomers();
+  if (!canCall) return null;
 
   function onClick() {
     place({ conversationId, contactId, contactName, ...(contactPhoneE164 ? { contactPhoneE164 } : {}) });

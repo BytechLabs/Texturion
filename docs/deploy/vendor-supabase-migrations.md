@@ -30,7 +30,7 @@ The Worker talks to Supabase over **HTTP with the `sb_secret_` key** (PostgREST 
 Storage), not a Postgres connection and not the legacy `service_role` JWT
 (`apps/api/src/db.ts:11-22`, `SPEC.md:103`; `env.ts:10`). The `sb_secret_` role
 has `BYPASSRLS`, which is why RLS is defense-in-depth only
-(`supabase/migrations/20260701000300_rls.sql:5-7`).
+(`supabase/migrations/20261231235000_baseline.sql`).
 
 ## Step 2 — Enable ES256 (asymmetric) JWT signing keys — REQUIRED
 
@@ -134,7 +134,7 @@ and `db push` applies them all):
 ### Extensions installed (migration, not dashboard)
 
 Created in the `extensions` schema by the first migration
-(`supabase/migrations/20260701000100_extensions_and_enums.sql:6-8`):
+(`supabase/migrations/20261231235000_baseline.sql`):
 
 - `moddatetime` — `updated_at` maintenance
 - `pg_trgm` — trigram search
@@ -148,10 +148,10 @@ The bucket is created **by migration**, not in the Storage UI — do not create 
 by hand.
 
 - Inserted **private**, 5 MB limit, in the RLS migration
-  (`supabase/migrations/20260701000300_rls.sql:84-86`).
+  (`supabase/migrations/20261231235000_baseline.sql`).
 - Its MIME allow-list is pinned by the storage migration:
   `image/jpeg, image/png, image/gif, image/webp`, 5 MB limit
-  (`supabase/migrations/20260701001000_mms_storage.sql:8-19`).
+  (`supabase/migrations/20261231235000_baseline.sql`).
 - **No end-user storage RLS policies** — the bucket is service-role-only; the API
   mints short-lived signed URLs after membership checks
   (`20260701001000_mms_storage.sql:22-49`, `apps/api/src/messaging/media.ts:11,
@@ -166,7 +166,7 @@ handed to Telnyx as 24-hour signed URLs (`media.ts:118-177`).
 ### RLS posture (defense-in-depth)
 
 Every table has RLS enabled and there are **no** grants to `anon`/`authenticated`
-on data tables (`supabase/migrations/20260701000300_rls.sql:9-39`). The only
+on data tables (`supabase/migrations/20261231235000_baseline.sql`). The only
 end-user RLS policy is on `realtime.messages` for private company Broadcast
 topics `company:{id}` (`20260701000300_rls.sql:41-76`). Nothing to configure —
 the migration is the source of truth.

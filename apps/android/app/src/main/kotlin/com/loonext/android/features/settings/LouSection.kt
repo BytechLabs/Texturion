@@ -226,7 +226,7 @@ private fun BusinessDescription(
         graph.appScope,
         saved,
         onLost = { graph.taskNotices.tryEmit(TaskNotice(lost)) },
-    ) { words ->
+    ) { words, _ ->
         isSaved = false
         try {
             onSave(words)

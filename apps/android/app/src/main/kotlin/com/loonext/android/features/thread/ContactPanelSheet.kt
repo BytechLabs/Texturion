@@ -145,7 +145,7 @@ internal fun ContactPanelSheet(
                                 maxLength = CONTACT_NAME_MAX,
                                 placeholder = t("thread.addName"),
                                 singleLine = true,
-                                save = { value -> controller.saveContactField("name", value) },
+                                save = { value, was -> controller.saveContactField("name", value, was) },
                                 saves = saves,
                                 quiet = true,
                                 textStyle = MaterialTheme.typography.titleMedium.copy(
@@ -171,7 +171,7 @@ internal fun ContactPanelSheet(
                         maxLength = CONTACT_ADDRESS_MAX,
                         placeholder = t("thread.addAddress"),
                         singleLine = true,
-                        save = { value -> controller.saveContactField("address", value) },
+                        save = { value, was -> controller.saveContactField("address", value, was) },
                         saves = saves,
                         quiet = true,
                     )
@@ -183,7 +183,7 @@ internal fun ContactPanelSheet(
                         maxLength = CONTACT_NOTES_MAX,
                         placeholder = t("thread.notesPlaceholder"),
                         singleLine = false,
-                        save = { value -> controller.saveContactField("notes", value) },
+                        save = { value, was -> controller.saveContactField("notes", value, was) },
                         saves = saves,
                         quiet = true,
                     )

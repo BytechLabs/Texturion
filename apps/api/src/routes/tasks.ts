@@ -133,6 +133,7 @@ import {
   unwrapOptional,
   withoutAccents,
 } from "./core/http";
+import { writtenTogether } from "./core/written-together";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -641,6 +642,7 @@ export function withSource<T extends Record<string, unknown>>(
  * title and never computes the snippet itself.
  */
 const TITLE_MAX = 500;
+const DESCRIPTION_MAX = 5000;
 
 /**
  * #214: a structured task address in a create/update body. Every field
@@ -732,7 +734,9 @@ export const patchSchema = z
     // no-ops (completion is the message route, T4).
     done: z.boolean().optional(),
     title: z.string().trim().min(1).max(TITLE_MAX).optional(),
-    description: z.string().max(5000).optional(),
+    description: z.string().max(DESCRIPTION_MAX).optional(),
+    /** The notes this change started from, so what a colleague wrote since then stays. */
+    description_was: z.string().max(DESCRIPTION_MAX).nullable().optional(),
     // #689 C: the crew, replaced as a whole. `assigned_user_id` is the
     // one-person shorthand: exactly that person, or nobody for null.
     assignee_ids: assigneeIdsSchema.optional(),
@@ -3020,6 +3024,16 @@ tasksRoutes.patch("/tasks/:id", requireCapability("conversations.note"), async (
   // reflects every applied change) is returned. Each RPC returns `unchanged`
   // for a no-op field (no write, no event, no `task.changed` churn) — the
   // combined no-op still yields the current row via the 404/`unchanged` reads.
+  if (body.description !== undefined && body.description_was !== undefined) {
+    const saved = await findTask(db, companyId, id);
+    if (!saved) return errorResponse(c, "not_found", "No such task.");
+    body.description = writtenTogether({
+      was: body.description_was,
+      mine: body.description,
+      saved: saved.description as string | null,
+      max: DESCRIPTION_MAX,
+    });
+  }
   const touchesMeta =
     body.title !== undefined ||
     body.description !== undefined ||

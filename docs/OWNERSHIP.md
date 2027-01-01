@@ -11,7 +11,7 @@ way for it to move **deliberately**, so a founder who retires, sells, dies, or
 loses access to their email does not leave a business nobody can run.
 
 This page is the policy. The code is
-`supabase/migrations/20260729000200_ownership_transfer.sql` and
+`supabase/migrations/20261231235000_baseline.sql` and
 `apps/api/src/routes/ownership.ts`; the rules below are the ones a person has
 to follow, including the one that is not automated on purpose.
 

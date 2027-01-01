@@ -41,8 +41,8 @@ export const CALL_PUSH_COPY: Record<Locale, CallPushCopy> = {
       body: (member) => member ? `${member} a répondu.` : "Un membre de l’équipe a répondu.",
     },
     voicemail: {
-      title: "Appel dirigé vers la boîte vocale",
-      body: (caller) => `L’appel de ${caller} a été dirigé vers la boîte vocale.`,
+      title: "Appel dirigé vers la messagerie vocale",
+      body: (caller) => `L’appel de ${caller} a été dirigé vers la messagerie vocale.`,
     },
     missed: { title: "Appel manqué", body: (caller) => `${caller} a appelé. Personne n’a répondu.` },
     unknownCaller: "Quelqu’un",

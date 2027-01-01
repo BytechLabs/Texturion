@@ -89,7 +89,7 @@ export function PriorityMark({
 // ---------------------------------------------------------------------------
 
 const CHIP =
-  "inline-flex max-w-[9rem] items-center rounded-full bg-app-line-soft px-2 py-[2.5px] text-[11px] font-semibold leading-none text-app-muted";
+  "inline-flex max-w-[9rem] items-center rounded-full bg-app-line-soft px-2 py-[1.5px] text-[11px] font-semibold leading-[13px] text-app-muted";
 
 /** Read-only chips for a row or card, capped with "+N". */
 export function LabelChips({
@@ -97,7 +97,7 @@ export function LabelChips({
   max = 2,
   className,
 }: {
-  labels: readonly TaskLabel[] | undefined;
+  labels: readonly Pick<TaskLabel, "id" | "name">[] | undefined;
   max?: number;
   className?: string;
 }) {

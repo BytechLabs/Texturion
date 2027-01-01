@@ -42,6 +42,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.loonext.android.AppGraph
+import com.loonext.android.end
 import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.MemberRole
@@ -62,7 +63,6 @@ import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -86,7 +86,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
-import org.robolectric.shadows.ShadowLooper
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -240,13 +239,7 @@ class PlannerTest {
 
     @After
     fun tearDown() {
-        // A save still running finishes on the main thread, which this is.
-        val job = graph.appScope.coroutineContext.job
-        job.cancel()
-        while (!job.isCompleted) {
-            ShadowLooper.idleMainLooper()
-            Thread.sleep(5)
-        }
+        graph.end()
         server.close()
     }
 
@@ -259,7 +252,7 @@ class PlannerTest {
                 }
             }
         }
-        waitFor("to book")
+        waitFor(if (role == MemberRole.READ_ONLY) "Inspect sink leak" else "to book")
     }
 
     private fun inSheet(text: String) =
@@ -984,6 +977,8 @@ class PlannerTest {
     fun `someone who can only read opens the task instead`() {
         show(role = MemberRole.READ_ONLY)
         compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
+        // What waits to be booked is work for somebody who can book it (D335).
+        compose.onNodeWithText("1 task to book").assertDoesNotExist()
         compose.onNodeWithText("Inspect sink leak").performClick()
         assertEquals(listOf("sink"), opened)
     }

@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,9 +39,9 @@ import com.loonext.android.ui.common.assertAboveIme
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -176,7 +175,7 @@ private fun TagDialog(
     var error by remember { mutableStateOf<String?>(null) }
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
@@ -205,12 +204,12 @@ private fun TagDialog(
                 onClick = {
                     error = null
                     saving = true
-                    coroutines.launch {
+                    saves.launch {
                         try {
                             repo.describeTag(scope.companyId, tag.tag_id, draft.trim())
                             onSaved()
                         } catch (cause: Exception) {
-                            error = cause.userMessage(locale)
+                            saves.say(cause.userMessage(locale)) { error = it }
                         } finally {
                             saving = false
                         }
@@ -255,7 +254,7 @@ private fun MergeTagDialog(
     var into by remember(from.tag_id) { mutableStateOf<TagUsage?>(null) }
     var merging by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
 
@@ -303,7 +302,7 @@ private fun MergeTagDialog(
                     haptics.confirm()
                     error = null
                     merging = true
-                    coroutines.launch {
+                    saves.launch {
                         try {
                             repo.mergeTags(scope.companyId, from.tag_id, target.tag_id)
                             scope.showMessage(
@@ -315,7 +314,7 @@ private fun MergeTagDialog(
                             )
                             onMerged()
                         } catch (cause: Exception) {
-                            error = cause.userMessage(locale)
+                            saves.say(cause.userMessage(locale)) { error = it }
                         } finally {
                             merging = false
                         }
@@ -355,7 +354,7 @@ private fun TagLockRow(
 ) {
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
 
@@ -369,12 +368,12 @@ private fun TagLockRow(
             onCheckedChange = { next ->
                 error = null
                 saving = true
-                coroutines.launch {
+                saves.launch {
                     try {
                         val body = buildJsonObject { put("tags_locked", next) }
                         onCompanyUpdated(scope.repo.updateCompany(scope.companyId, body))
                     } catch (cause: Exception) {
-                        error = cause.userMessage(locale)
+                        saves.say(cause.userMessage(locale)) { error = it }
                     } finally {
                         saving = false
                     }

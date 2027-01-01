@@ -1059,7 +1059,7 @@ describe("PATCH /v1/conversations/:id (events per changed field)", () => {
     ]);
   });
 
-  it("is_spam=true forces closed and emits spam_marked; un-spam stays closed", async () => {
+  it("is_spam=true forces closed and emits spam_marked; un-spam only lifts the mark", async () => {
     const sb = patchStub(conversationRow({ status: "open" }));
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -1077,7 +1077,7 @@ describe("PATCH /v1/conversations/:id (events per changed field)", () => {
       .body as { type: string }[];
     expect(events.map((e) => e.type)).toEqual(["spam_marked"]);
 
-    // un-spam: flag cleared, conversation NOT reopened
+    // un-spam: the flag alone, and the database brings the conversation back
     const sb2 = patchStub(
       conversationRow({
         status: "closed",

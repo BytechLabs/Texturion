@@ -18,6 +18,7 @@ import {
   runMarketingContactRetentionJob,
 } from "./marketing/contact-retention";
 import { runAupSignalsJob } from "./messaging/aup-watch";
+import { sendOpsSnapshot } from "./observability/ops-snapshot";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
 import { runRetentionNoticeJob } from "./workspace/retention-notice";
 import { startNextVisits } from "./crons/next-visits";
@@ -596,6 +597,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       startNextVisits,
       sendWorkspaceMfaNotices,
       reconcileOutboundReceipts,
+      sendOpsSnapshot,
     ]);
     expect(runs("30 * * * *")).toEqual([nudgeSoleProprietorOtp]);
     expect(runs("20 * * * *")).toEqual([geocodeContactsJob]);

@@ -9,18 +9,25 @@ import XCTest
 final class ContactPagePicturesTests: XCTestCase {
     private func keepPage(
         _ name: String, contactId: String = A11yFixtureData.contactId, place: ContactPlace? = nil,
+        role: String = MemberRole.owner,
         width: CGFloat = 390, height: CGFloat = 844, locale: String = MessageLocale.en
     ) async throws {
         try await keepPictures(
             "contact \(name)", width: width, height: height, locale: locale, settle: .seconds(2)
         ) { _ in
-            A11yContactSurface(contactId: contactId, place: place)
+            A11yContactSurface(contactId: contactId, place: place, role: role)
         }
     }
 
     func testEverythingFilledIn() async throws {
         try await keepPage("page", height: 1500)
         try await keepPage("page french", width: 360, height: 1500, locale: MessageLocale.frCA)
+    }
+
+    /// Nothing to change, and no text or call they may not make (D335).
+    func testToRead() async throws {
+        try await keepPage("to read", role: MemberRole.readOnly, height: 1500)
+        try await keepPage("to read with nothing filled in", contactId: A11yFixtureData.bareContactId, role: MemberRole.readOnly)
     }
 
     func testNothingFilledIn() async throws {

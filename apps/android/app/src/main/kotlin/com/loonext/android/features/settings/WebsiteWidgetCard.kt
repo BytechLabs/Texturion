@@ -41,6 +41,7 @@ import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.choicesBesideDefault
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -180,7 +181,7 @@ private fun WidgetLine(
     onCompanyUpdated: (CompanyView) -> Unit,
 ) {
     val locale = LocalAppLocale.current
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     var isSaving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val routable = numbers.filter { it.status == NumberStatus.ACTIVE && !it.number_e164.isNullOrBlank() }
@@ -207,7 +208,7 @@ private fun WidgetLine(
         onSelect = { id ->
             isSaving = true
             error = null
-            coroutines.launch {
+            saves.launch {
                 try {
                     // Null is a real answer here: back to the oldest active number.
                     val body = buildJsonObject { put("widget_number_id", id) }
@@ -215,7 +216,7 @@ private fun WidgetLine(
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {
-                    error = cause.userMessage(locale)
+                    saves.say(cause.userMessage(locale)) { error = it }
                 } finally {
                     isSaving = false
                 }

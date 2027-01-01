@@ -68,7 +68,7 @@ class AllowedActionsGatingTest {
         fun ids(allowed: List<String>?) = callActions(
             CallActionsInput(
                 hasConversation = true, hasContact = false, callerE164 = "+14155550188",
-                hasVoicemail = false, canDelete = false, allowedActions = allowed,
+                hasVoicemail = false, canDelete = false, canWrite = true, allowedActions = allowed,
             ),
         ).visibleIds()
         assertTrue("call-back" in ids(null))

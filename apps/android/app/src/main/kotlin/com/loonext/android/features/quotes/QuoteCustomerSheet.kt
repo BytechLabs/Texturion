@@ -17,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,9 +34,9 @@ import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 /**
  * D233: a price for a customer, from their own page. It goes out as a text in
@@ -55,7 +54,7 @@ fun QuoteCustomerSheet(
     onDismiss: () -> Unit,
 ) {
     val repo = remember(graph) { QuotesRepository(graph.api) }
-    val scope = rememberCoroutineScope()
+    val saves = rememberSaves(graph)
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
     var prices by rememberSaveable(contactId, stateSaver = TypedPricesSaver) { mutableStateOf(ONE_PRICE) }
@@ -76,7 +75,7 @@ fun QuoteCustomerSheet(
         }
         problem = null
         busy = true
-        scope.launch {
+        saves.launch {
             try {
                 val expiry = Quotes.defaultExpiry(System.currentTimeMillis())
                 val quote = repo.createForContact(companyId, contactId, cents, read.options, work.trim(), expiry, autoRemind)
@@ -91,11 +90,11 @@ fun QuoteCustomerSheet(
                         graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
                     }
                 }
-                onSaved(quote.conversation_id)
+                if (saves.isOpen) onSaved(quote.conversation_id)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (cause: Exception) {
-                problem = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { problem = it }
             } finally {
                 busy = false
             }

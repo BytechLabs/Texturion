@@ -17,11 +17,10 @@ import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.MenuArrow
 import com.loonext.android.ui.common.LineAction
+import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /** The ways somebody hands over money without the link. Mirrors `PAID_BY_HAND` in packages/shared. */
 val PAID_BY_HAND = listOf("cash", "cheque", "transfer", "other")
@@ -56,7 +55,7 @@ fun paidWays(onPick: (String) -> Unit): List<LineAction> = PAID_BY_HAND.map { wa
 class PaymentChanger(
     private val repo: PaymentsRepository,
     private val companyId: String,
-    private val scope: CoroutineScope,
+    private val saves: Saves,
     private val locale: String,
     private val onNotice: (String) -> Unit,
     private val onUndoable: (String, () -> Unit) -> Unit,
@@ -77,7 +76,9 @@ class PaymentChanger(
         row,
         done = {
             val amount = formatMoney(row.amount_cents, row.money, locale = locale)
-            onUndoable(AppStrings.translate(locale, "payments.markedPaid", mapOf("amount" to amount))) { markUnpaid(row) }
+            saves.sayUndoable(
+                AppStrings.translate(locale, "payments.markedPaid", mapOf("amount" to amount)), { markUnpaid(row) }, onUndoable,
+            )
         },
     ) { repo.markPaid(companyId, row.id, paidBy) }
 
@@ -99,12 +100,12 @@ class PaymentChanger(
 
     fun cancel(row: PaymentRequest) = change(
         row,
-        done = { onNotice(AppStrings.translate(locale, "thread.paymentCalledOff")) },
+        done = { saves.say(AppStrings.translate(locale, "thread.paymentCalledOff"), onNotice) },
     ) { repo.cancelRequest(companyId, row.id) }
 
     private fun change(row: PaymentRequest, done: () -> Unit = {}, send: suspend () -> Unit) {
         busyId = row.id
-        scope.launch {
+        saves.launch {
             try {
                 try {
                     send()
@@ -115,7 +116,7 @@ class PaymentChanger(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (cause: Exception) {
-                onNotice(cause.userMessage(locale))
+                saves.say(cause.userMessage(locale), onNotice)
             }
             // The row waits for it, or it would say "Not delivered" once more and ask to be pressed twice.
             onChanged()

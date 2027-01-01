@@ -16,7 +16,7 @@ struct ContactAutosaveField: View {
     /// The form this is part of, so that closing it waits for this field, by the name it has there.
     let saves: FormSaves
     let name: String
-    private let writeField: (String?) async throws -> Void
+    private let writeField: (_ value: String?, _ was: String) async throws -> Void
 
     @State private var value: String
     @State private var autosave: DebouncedTextSave
@@ -34,7 +34,7 @@ struct ContactAutosaveField: View {
         keyboard: UIKeyboardType = .default,
         saves: FormSaves,
         name: String,
-        save: @escaping (String?) async throws -> Void
+        save: @escaping (_ value: String?, _ was: String) async throws -> Void
     ) {
         self.label = label
         self.initial = initial
@@ -79,10 +79,10 @@ struct ContactAutosaveField: View {
         }
     }
 
-    private func persist(_ value: String) async -> Bool {
+    private func persist(_ value: String, over was: String) async -> Bool {
         saveState = .saving
         do {
-            try await writeField(value.isEmpty ? nil : value)
+            try await writeField(value.isEmpty ? nil : value, was)
             saveState = .saved
             return true
         } catch {

@@ -16,8 +16,8 @@ class DebouncedTextSaveTest {
     @Test
     fun `flushing before the timer saves the newest draft once`() = runTest {
         val writes = mutableListOf<String>()
-        val autosave = DebouncedTextSave(this, "old") {
-            writes.add(it)
+        val autosave = DebouncedTextSave(this, "old") { text, _ ->
+            writes.add(text)
             true
         }
         autosave.schedule("first edit")
@@ -32,8 +32,8 @@ class DebouncedTextSaveTest {
     fun `a flush during a request waits and saves the next draft in order`() = runTest {
         val writes = mutableListOf<String>()
         val finishFirst = CompletableDeferred<Unit>()
-        val autosave = DebouncedTextSave(this, "old") {
-            writes.add(it)
+        val autosave = DebouncedTextSave(this, "old") { text, _ ->
+            writes.add(text)
             if (writes.size == 1) finishFirst.await()
             true
         }
@@ -52,8 +52,8 @@ class DebouncedTextSaveTest {
     fun `a text that did not save is kept and goes with the next try`() = runTest {
         val writes = mutableListOf<String>()
         var signal = false
-        val autosave = DebouncedTextSave(this, "old") {
-            writes.add(it)
+        val autosave = DebouncedTextSave(this, "old") { text, _ ->
+            writes.add(text)
             signal
         }
         autosave.schedule("gate code 0110")
@@ -73,7 +73,7 @@ class DebouncedTextSaveTest {
     fun `finishing waits for the save on its way and does not repeat it`() = runTest {
         val answer = CompletableDeferred<Boolean>()
         var writes = 0
-        val autosave = DebouncedTextSave(this, "old") {
+        val autosave = DebouncedTextSave(this, "old") { _, _ ->
             writes++
             answer.await()
         }
@@ -86,5 +86,19 @@ class DebouncedTextSaveTest {
         answer.complete(false)
         assertFalse(finished.await())
         assertEquals(1, writes)
+    }
+
+    @Test
+    fun `each save says what it was written over, and a lost one doesn't count`() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        val autosave = DebouncedTextSave(this, "old") { text, was ->
+            writes.add(text to was)
+            writes.size != 2
+        }
+        for (text in listOf("one", "two", "three")) {
+            autosave.schedule(text)
+            autosave.finish()
+        }
+        assertEquals(listOf("one" to "old", "two" to "one", "three" to "one"), writes)
     }
 }

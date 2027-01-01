@@ -27,8 +27,7 @@ final class RealtimeTopicsTests: XCTestCase {
         }
     }
 
-    /// A wire contract with `broadcast_number_scoped`
-    /// (supabase/migrations/20260730040000_number_scoped_topics.sql): the server
+    /// A wire contract with the database's `broadcast_number_scoped`: the server
     /// sends to `company:{id}` and `company:{id}:number:{n}`, and Phoenix
     /// prefixes the channel name with `realtime:`. A typo on either side is
     /// silence — no error anywhere, just events that never arrive.

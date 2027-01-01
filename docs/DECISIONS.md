@@ -12431,6 +12431,55 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **What protects it is the question before it goes:** the number typed out, a warning that the same one can't be had again, and a code of its own.
 - The 30 days after a canceled subscription stay as they are.
 
+## D319 - undo puts everything back (amends D298)
+
+Every button that can be undone was pressed and undone against a real database, and what differed afterwards was looked at. Two of them left something behind.
+
+- **"Not spam" means back in the inbox.** The conversation used to stay closed, so a customer marked by mistake was found only by somebody who went looking. It comes back as it was before the mark. If they wrote while it was marked, it comes back as new, with their last text on top and waiting for an answer.
+- **It stays closed where it was closed before the mark** and nothing has been written since, or where the same customer has another open conversation on that number.
+- **A conversation that is closed or taken by mistake keeps its wait.** Undone within ten minutes, the customer is still waiting since they wrote. Later, or once somebody has answered, it is a new start.
+- **Undoing a merge gives each customer their own back**: conversations, calls, tasks, quotes and payments, including what came in on their number since the merge. The conversations used to stay with the other customer, and the next text could go to the wrong person. A conversation carries the number it is with, so this also works for merges made earlier.
+- **Merging no longer closes a conversation.** That was needed while a customer had one number and one open conversation. It hid a question nobody had answered.
+- **An opt-out stays**, on both numbers, whatever is undone. A yes to being texted goes back to the one who gave it.
+
+## D330 - two people writing on the same customer or task keep both their words
+
+Two people who had the same customer open could each save the notes, and the later one wiped what the other had written. An answer to a workspace's own question went the same way: saving the gate code also put back the old answers to all the others.
+
+- **Customer notes and a task's details are joined line by line.** An app sends the text its words were written over (`notes_was`, `description_was`), and the server puts in what a colleague changed since. A line both changed keeps both versions, one under the other. An app that sends no such text saves its own words, as before.
+- **A workspace's own questions are saved one answer at a time.** An answer that isn't sent stays as it is, and an empty one clears it.
+- **Words being typed aren't replaced by a colleague's change.** It joins them at the next save.
+- Only when both together are too long is anybody asked to do something: shorten what they wrote.
+- Short values with one right answer, such as a name, an address or a due date, still take the last one.
+
+## D333 - what a colleague changes shows on the page you have open
+
+A customer or a task that was open kept its old words until the page was loaded again, so two people could work from two different addresses.
+
+- **A changed customer is told to every device in the workspace** (`contact.changed`), with only the customer's id. Each device then reads again what it shows of them: their page, the contacts list, a conversation, a task. Everybody in a workspace may see every customer, so this goes to the company's topic.
+- **Only what a screen shows counts**: a field, a tag, another number or address, the Trash, a merge. The time of the last text doesn't, because every text moves it.
+- **It is sent when the change is saved for good, and an import says it twice, not a thousand times.** The second one has no id and means "several".
+- **An open task is read again when it changes**, on the website too, and when the text it was made from is marked done. A note, a tag and a link on a task count as a change.
+- **What is one person's own follows them to their other devices**: a reminder, a mute and a follow. They are private, so the event says only that something about the conversation changed, never who did it.
+- **A conversation that comes back shows up again** in every list it belongs in, when somebody takes it out of Spam or the Trash or opens it again.
+- **A customer's page shows a conversation with a reminder on it too.** It was left out, and "Text" then stood where "Open conversation" belongs.
+- **A price a colleague is preparing shows in the conversation** (`quote.updated`), so a customer doesn't get two.
+- **Words being typed stay** (D330).
+
+## D335 - somebody is offered only what they may do
+
+Somebody with "View only" saw the same task, customer and calls as everybody else, with every button. Each one ended in a refusal. A bookkeeper who opened a link to a task was told to check their connection.
+
+- **A button the server would refuse isn't drawn.** Not greyed out, and no message after the press. What a page says stays the same, as text instead of a field.
+- **What only opens something stays for everybody who can see it**: the customer, the conversation, Directions, the task a task waits on.
+- **What is somebody's own stays theirs**: marking a conversation read, a reminder, a mute, alerts about a task. The server asks only that they can see the conversation.
+- **What is done stays visible** with its check. A task that is open has no circle, because there is nothing to press.
+- **A part with nothing in it isn't there.** "Details" without a single detail, and "⋯" without an action, are left out.
+- **A page somebody can't have says so**, with a way on, on a shared link too. A bookkeeper sees the bill and nothing about customers.
+- **A step only the owner can take says that it is the owner's**: connecting Stripe.
+- **The control asks by itself** (`use-may.ts` on the website, `MemberRole.has` with a capability on the phones). A new button that writes, texts or calls needs the same question. The server's refusal stays the real guard.
+- **What asks for work is shown to those who can do it.** The Planner's "2 tasks to book" isn't there for somebody who can't book. Anybody can still tell the crew about their own time off.
+
 ## D331 - "This wasn't me"
 
 - **An email says so when a workspace is closed, a number is released, the workspace is offered to a new owner, claimed by the backup owner or taken over, or a lot is deleted.** It names who did it and what can still be undone. It has one button, "This wasn't me".
@@ -12506,6 +12555,41 @@ Somebody whose account was taken over writes to us, and gets the workspace back 
 Crews in Quebec say "soumission", and our website already did. The apps, the texts to customers,
 the notifications and the activity log say it too, never "devis", and agree with it
 ("envoyée", "retirée").
+
+## D341 - old migrations become one file
+
+There were more than 700 migration files. A new database ran every one, and to see what a
+function does today somebody had to find the newest of several files that wrote it.
+
+- **The first 634 are `20261231235000_baseline.sql` now**, the same database in one file. Later
+  ones stay as they are. Building a database from nothing takes 11 seconds instead of 96.
+- **Production never runs it.** `scripts/plain-postgres/migrations.mjs` knows which file the
+  baseline ends with, and a database that ran that one goes on from there. One that stopped
+  earlier is refused.
+- **The old texts are kept** in git and in production's own list, `migrations.applied`, which is
+  never cleared.
+- **A test asks for a function, a trigger or a table by its name**, never for a file
+  (`packages/shared/src/state-machines/migration-text.ts`), so this can be done again.
+
+## D340 - anybody can try Loonext before they sign up
+
+Signing up asks for a card before anybody has sent a text, so people decided from pictures.
+They can press around in the real app first, in a sample business that answers them.
+
+- **It is the real app on an address of its own**, with a made-up plumbing business in it. What changes in the app changes there too, and nobody draws a demo twice.
+- **What somebody types there stays in their browser.** A small part of the page answers what the app asks. We only count pages and errors, as on the website. There is no account, no number, no text, no call and no cost, and nothing for somebody to misuse. Closing the page forgets it.
+- **The address is its own** because the browser then keeps its storage and cookies apart from a signed-in crew's. The build refuses the app's own address for it.
+- **It starts in a conversation with a customer who needs help now.** They answer a moment after the visitor does, and a task, a booking and a tag work as they do in a workspace.
+- **One line at the top says that it is a sample and that nothing is sent**, with the way to a number of one's own. What the sample doesn't have says so.
+- **It speaks English as a business in the United States and French as one in Quebec.**
+- **It is at try.loonext.com**, and the homepage leads there. Without `NEXT_PUBLIC_TRY_ORIGIN` it is off, and nothing on the website names it.
+
+## D342 - nobody outside signs in to the database, PostHog included
+
+PostHog read a few views in the database as `posthog_reader` (D146, D147). That works only when
+the database takes connections from PostHog's computers. The server now sends the numbers itself,
+once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
+only, with no id, name or number. The login and its views are gone.
 
 ## D344 - who is told when an app is let in (adds to D275)
 

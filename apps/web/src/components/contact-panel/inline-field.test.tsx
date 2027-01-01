@@ -56,7 +56,7 @@ describe(AutoSaveNotes, () => {
     fireEvent.change(notes, { target: { value: "a" } });
     await wait(800);
     await wait(5000);
-    expect(patches()).toEqual([{ notes: "a" }]);
+    expect(patches()).toEqual([{ notes: "a", notes_was: "" }]);
   });
 
   it("sends the note at once when the field loses focus", async () => {
@@ -64,6 +64,6 @@ describe(AutoSaveNotes, () => {
     fireEvent.change(notes, { target: { value: "Dog in yard" } });
     fireEvent.blur(notes);
     await wait(0);
-    expect(patches()).toEqual([{ notes: "Dog in yard" }]);
+    expect(patches()).toEqual([{ notes: "Dog in yard", notes_was: "" }]);
   });
 });

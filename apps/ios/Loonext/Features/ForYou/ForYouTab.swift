@@ -178,13 +178,11 @@ struct ForYouTab: View {
             // Any conversation/task/call movement can change the queue —
             // refetch quietly.
             for await event in await graph.realtime.events() {
-                let ownRead = event.event == "read.conversation" &&
-                    event.payload["user_id"]?.stringValue == me.user_id
                 if event.event.hasPrefix("message.") ||
                     event.event.hasPrefix("conversation.") ||
                     event.event.hasPrefix("task.") ||
                     event.event == "payment.updated" ||
-                    event.event.hasPrefix("call.") || ownRead {
+                    event.event.hasPrefix("call.") || event.isReadBy(me.user_id) {
                     refreshKey += 1
                 }
             }
@@ -287,7 +285,7 @@ struct ForYouTab: View {
                 AppRouter.shared.openSettingsAnchor = leadSourcesAnchor
                 AppRouter.shared.openSettingsSection = .numbers
             },
-            completeTask: { setDone($0, true) },
+            completeTask: completeTask,
             finishReminder: { finishReminder($0, true) },
             answerSpamReview: answerSpamReview,
             pickReportDays: { pickedDays = $0 },
@@ -442,8 +440,16 @@ struct ForYouTab: View {
         await decisions?.load()
     }
 
+    private var completeTask: (@MainActor (ForYouTask) -> Void)? {
+        guard canWrite else { return nil }
+        return { setDone($0, true) }
+    }
+
+    private var canWrite: Bool { MemberRole.has(membership?.role, Capability.conversationsNote) }
+
+    /// Only for somebody who may unmark one.
     private func reloadSpamReview() async {
-        if let page = try? await graph.forYouApi.spamReview(companyId: companyId) {
+        if canWrite, let page = try? await graph.forYouApi.spamReview(companyId: companyId) {
             spamReview = page.data
         }
     }

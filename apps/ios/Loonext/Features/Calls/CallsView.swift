@@ -342,7 +342,8 @@ struct CallsView: View {
         // #732: Dial is the tab's one main action, the shared button.
         .mainAction(
             systemImage: "circle.grid.3x3",
-            label: t("contactsTasks.dialANumber")
+            label: t("contactsTasks.dialANumber"),
+            isVisible: RecordViewer(role: role).canReach
         ) {
             activeSheet = .dialer(initialNumber: "")
         }
@@ -357,8 +358,10 @@ struct CallsView: View {
         record(call).actions(blocked: blocked, canOpenDetails: true)
     }
 
+    private var role: String? { me.memberships.first { $0.company_id == companyId }?.role }
+
     private func record(_ call: Call) -> CallRecord {
-        CallRecord(call: call, role: me.memberships.first { $0.company_id == companyId }?.role)
+        CallRecord(call: call, role: role)
     }
 
     private func performAction(_ actionId: String, for call: Call) {
@@ -491,7 +494,7 @@ struct CallsView: View {
 
     /// D64: "Make a task" on an answered call that landed in a conversation.
     private func makeTaskButton(for call: Call) -> AnyView? {
-        guard call.outcome == CallOutcome.answered,
+        guard RecordViewer(role: role).canWrite, call.outcome == CallOutcome.answered,
               let conversationId = call.conversation_id
         else { return nil }
         return AnyView(
@@ -509,7 +512,6 @@ struct CallsView: View {
     /// The workspace to offer texting missed callers back to, or nil. Not beside the reason chip:
     /// that is a visit to look at a few calls.
     private var textBackCompany: CompanyView? {
-        let role = me.memberships.first { $0.company_id == companyId }?.role
         guard let company = me.company, !isTextBackOn, reason == nil,
               offersTextBack(company, role: role, calls: newestCalls)
         else { return nil }
@@ -1495,7 +1497,8 @@ func callLogFixture(showsTextBackOffer: Bool = false) -> some View {
             hasContact: false,
             callerE164: "+14155550188",
             hasVoicemail: false,
-            canDelete: false
+            canDelete: false,
+            canWrite: true
         )
     )
     VStack(spacing: 0) {

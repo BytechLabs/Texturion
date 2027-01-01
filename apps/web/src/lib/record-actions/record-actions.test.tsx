@@ -125,6 +125,15 @@ describe("#712 conversation", () => {
     "mark-unread", "catch-up", "assign", "close", "pin", "later", "mute", "stop-block-delete",
   ]);
 
+  for (const optedOut of [false, true]) {
+    expectOneList(`somebody who may only look, texts ${optedOut ? "stopped" : "going"} (D335)`, buildConversationActions({
+      ...base,
+      viewer: { canWrite: false, canDelete: false },
+      surface: { hasCatchUp: false },
+      optOut: { optedOut, carrierEnforced: false },
+    }), ["mark-unread", "later", "mute"]);
+  }
+
   const behind = (over: Partial<ConversationActionsInput>) => {
     const list = buildConversationActions({ ...base, viewer: { canWrite: true, canDelete: true }, ...over });
     return visibleActions(list).find((action) => action.id === "stop-block-delete")?.inside ?? [];
@@ -231,7 +240,7 @@ describe("#712 message", () => {
     message: { body: "Running late", direction: "inbound" as const, pinned: false, done: false },
     completable: true,
     canEdit: false,
-    canWriteNotes: true,
+    canWrite: true,
     hasTask: false,
     details: "",
     retryable: false,
@@ -274,12 +283,12 @@ describe("#712 message", () => {
     expect(note.find((a) => a.id === "delete")?.label).toBe("Delete note");
   });
 
-  it.each([[true, 1], [false, 0]])("offers a note's files to a member who can write notes: %s", (canWriteNotes, offered) => {
+  it.each([[true, 1], [false, 0]])("offers a note's files to a member who can write notes: %s", (canWrite, offered) => {
     const note = buildMessageActions({
       ...base,
       message: { body: "x", direction: "note", pinned: false, done: false },
       canDelete: false,
-      canWriteNotes,
+      canWrite,
     });
     expect(note.filter((a) => a.id === "note-files" && a.allowed)).toHaveLength(offered);
   });
@@ -290,7 +299,7 @@ describe("#712 call", () => {
     t,
     hasVoicemail: true,
     canCallBack: true,
-    canBlock: true,
+    canWrite: true,
     blocked: false,
     unblocking: false,
     contactId: "k-1" as string | null,
@@ -310,6 +319,11 @@ describe("#712 call", () => {
   expectOneList("member (no records.delete)", buildCallActions({ ...base, canDelete: false }), [
     "call-back", "text", "contact", "details", "block",
   ]);
+  const reader = buildCallActions({ ...base, canDelete: false, canWrite: false });
+  expectOneList("somebody who may only look (D335)", reader, ["text", "contact", "details"]);
+  it("names the way into the conversation for somebody who can't text", () => {
+    expect(visibleActions(reader)[0].label).toBe("Open conversation");
+  });
   expectOneList(
     "member on a call from a withheld number",
     buildCallActions({
@@ -448,18 +462,18 @@ describe("#712 contact", () => {
   };
   expectOneList(
     "owner",
-    buildContactActions({ ...base, viewer: { canBlock: true, canDelete: true, canExport: true } }),
+    buildContactActions({ ...base, viewer: { canWrite: true, canDelete: true, canExport: true } }),
     ["open", "text", "call", "block", "opt-out", "delete"],
   );
   expectOneList(
     "member",
-    buildContactActions({ ...base, viewer: { canBlock: true, canDelete: false, canExport: false } }),
+    buildContactActions({ ...base, viewer: { canWrite: true, canDelete: false, canExport: false } }),
     ["open", "text", "call", "block", "opt-out"],
   );
   expectOneList(
     "read-only",
-    buildContactActions({ ...base, viewer: { canBlock: false, canDelete: false, canExport: false } }),
-    ["open", "text", "call", "opt-out"],
+    buildContactActions({ ...base, viewer: { canWrite: false, canDelete: false, canExport: false } }),
+    ["open"],
   );
   for (const canOptIn of [true, false]) {
     expectOneList(
@@ -467,9 +481,9 @@ describe("#712 contact", () => {
       buildContactActions({
         ...base,
         optedOut: true,
-        viewer: { canBlock: true, canDelete: false, canExport: false, canOptIn },
+        viewer: { canWrite: true, canDelete: false, canExport: false, canOptIn },
       }),
-      ["open", "text", "call", "block", ...(canOptIn ? ["opt-in"] : [])],
+      ["open", "block", ...(canOptIn ? ["opt-in"] : [])],
     );
   }
   expectOneList(
@@ -478,25 +492,25 @@ describe("#712 contact", () => {
       ...base,
       optedOut: true,
       carrierEnforced: true,
-      viewer: { canBlock: true, canDelete: true, canExport: true },
+      viewer: { canWrite: true, canDelete: true, canExport: true },
     }),
-    ["open", "text", "call", "block", "carrier-stop", "delete"],
+    ["open", "block", "carrier-stop", "delete"],
   );
   expectOneList(
     "owner on a contact opted out in the office: can opt back in",
     buildContactActions({
       ...base,
       optedOut: true,
-      viewer: { canBlock: true, canDelete: true, canExport: true },
+      viewer: { canWrite: true, canDelete: true, canExport: true },
     }),
-    ["open", "text", "call", "block", "opt-in", "delete"],
+    ["open", "block", "opt-in", "delete"],
   );
   expectOneList(
     "owner on the contact's own page: the header has Text and Call",
     buildContactActions({
       ...base,
       openHref: undefined,
-      viewer: { canBlock: true, canDelete: true, canExport: true },
+      viewer: { canWrite: true, canDelete: true, canExport: true },
     }),
     ["export", "block", "opt-out", "delete", "erase"],
   );
@@ -505,7 +519,7 @@ describe("#712 contact", () => {
     buildContactActions({
       ...base,
       openHref: undefined,
-      viewer: { canBlock: true, canDelete: false, canExport: false },
+      viewer: { canWrite: true, canDelete: false, canExport: false },
     }),
     ["block", "opt-out"],
   );

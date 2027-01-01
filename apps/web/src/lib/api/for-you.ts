@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 
 import { useCompanyId } from "@/lib/company/provider";
+import { useCanSeeCustomers, useCanWrite } from "@/lib/hooks/use-may";
 
 import { apiFetch } from "./client";
 import { keys } from "./keys";
@@ -31,12 +32,14 @@ import type {
  */
 export function useForYou(lineId?: string) {
   const companyId = useCompanyId();
+  const enabled = useCanSeeCustomers();
   const workspaceKey = keys.forYou(companyId);
   return useQuery({
     queryKey: lineId ? [...workspaceKey, lineId] : workspaceKey,
     // Always mounted, so a superseding refetch aborts the running request.
     queryFn: ({ signal }) =>
       apiFetch<ForYou>("/v1/for-you", { companyId, signal, searchParams: { phone_number_id: lineId } }),
+    enabled,
     staleTime: 30_000,
   });
 }
@@ -46,11 +49,14 @@ export function useForYou(lineId?: string) {
  *
  * Its own query rather than a section of /v1/for-you, because it answers a
  * different question and is empty on nearly every day. Five minutes stale:
- * marking and unmarking spam invalidate it, and nothing else changes it.
+ * marking and unmarking spam invalidate it, and nothing else changes it. Only for
+ * somebody who may unmark one.
  */
 export function useSpamReview() {
   const companyId = useCompanyId();
+  const enabled = useCanWrite();
   return useQuery({
+    enabled,
     queryKey: keys.spamReview(companyId),
     queryFn: () =>
       apiFetch<{ data: SpamReviewItem[] }>("/v1/spam-review", { companyId }),

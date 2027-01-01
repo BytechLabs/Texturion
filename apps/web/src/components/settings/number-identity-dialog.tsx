@@ -1,476 +1,468 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { copyForContact, resolveLocale } from "@loonext/shared";
+import type { MergeFieldToken } from "@loonext/shared";
+import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { SimpleSelect } from '@/components/ui/simple-select';
-import type { SimpleSelectOption } from '@/components/ui/simple-select';
+import {
+  customMessage,
+  MessageBox,
+  useMessageWords,
+} from "@/components/settings/auto-message-field";
 import { Button } from "@/components/ui/button";
+import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
+import { ChoiceCards } from "@/components/ui/choice-cards";
+import type { ChoiceCard } from "@/components/ui/choice-cards";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { useT } from '@/i18n/provider';
-import type { MessageKey, Translate } from '@/i18n/provider';
+import { ItemRow } from "@/components/ui/item-row";
+import { makeTranslate, useT } from "@/i18n/provider";
+import type { MessageKey, Translate } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
-import { ringsIn } from "@/components/settings/ring-card";
 import { useNumberIdentity, useSetNumberIdentity } from "@/lib/api/numbers";
 import { useVoicemailGreetings } from "@/lib/api/voicemail-greetings";
-import type { NumberIdentity, NumberIdentityPatch } from "@/lib/api/types";
+import type { CompanyView, NumberIdentity, NumberIdentityPatch } from "@/lib/api/types";
 import { offeredBesideDefault } from "@/lib/default-choice";
 
 /**
- * #307 — "How this line answers".
+ * #307: how one number answers, where it differs from the workspace.
  *
- * A workspace running a service line and a sales line had one identity across
- * both: the same name, the same greeting, the same away reply. Somebody who
- * bought a second number BECAUSE it is a different business found the product
- * quietly making it the same one.
- *
- * Design notes, and the principles behind them:
- *
- * - **Every box is pre-filled with what a caller ACTUALLY gets**, never blank.
- *   An empty field cannot tell an owner what the line currently does, and this
- *   screen's whole job is to show that before it is changed. *Applying: Smart
- *   Defaults — the default is the live value, not an empty box.*
- *
- * - **Inherited is stated, per field.** This is the distinction the entire
- *   model exists to make visible: without it, an owner editing a box cannot
- *   tell whether they are fixing a sales greeting or rewriting the one every
- *   customer already knows. A field that came from the workspace says so, and
- *   a field that did not offers a way back.
- *
- * - **"Use the workspace's" rather than a Clear button.** Clear implies empty,
- *   and empty is the one thing this cannot mean — a cleared greeting restores
- *   the workspace's, it does not silence the line. The label says the outcome.
- *   *Applying: Ethical Friction, on the control whose effect is easy to
- *   misread.*
- *
- * - **A dialog, not a permanent panel.** The numbers screen is a list of
- *   lines; this is one question about one of them, and it is answered rarely.
- *   *Applying: Zen of Clarity — secondary detail collapses.*
+ * One row for each setting, and the row says either that it follows the workspace or what
+ * this number has of its own, so what is special about a number is read without opening
+ * anything. Pressing a row opens that one setting under it. A choice is saved as it is
+ * made. Words are saved with their own button, because callers hear them straight away,
+ * and a row with unsaved words stays open.
  */
 export function NumberIdentityDialog({
   numberId,
+  number,
   open,
   onOpenChange,
 }: {
   numberId: string;
+  number: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useT();
-  const identity = useNumberIdentity(numberId, open);
-  const company = useCompany();
-  const save = useSetNumberIdentity(numberId);
-  // #309: only fetched while the dialog is open, and only to put NAMES on
-  // the ids the identity already carries.
-  const greetings = useVoicemailGreetings(open);
-  const recordings = greetings.data?.data ?? [];
-
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-
-  // Re-seed whenever the server's answer changes, including after a save that
-  // cleared a field: the box must show what a caller now gets, which for a
-  // cleared field is the workspace's value rather than what was typed.
-  useEffect(() => {
-    if (identity.data) setDraft(draftOf(identity.data));
-  }, [identity.data]);
-
-  async function submit() {
-    if (!identity.data) return;
-    try {
-      await save.mutateAsync(patchFrom(identity.data, draft));
-      onOpenChange(false);
-      toast.success(t("settingsMore.numberIdentitySaved"));
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t("settingsMore.saveFailedGeneric"),
-      );
-    }
-  }
-
-  async function restoreWorkspaceValue(field: ClearableField) {
-    try {
-      await save.mutateAsync({ [field]: null });
-      toast.success(t("settingsMore.backToWorkspace"));
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t("settingsMore.changeFailedGeneric"),
-      );
-    }
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("settingsMore.numberIdentityTitle")}</DialogTitle>
-          <DialogDescription>
-            {t("settingsMore.numberIdentityDescription")}
+          <DialogDescription asChild>
+            <div><CopyablePhoneNumber number={number} /></div>
           </DialogDescription>
         </DialogHeader>
-
-        {identity.isPending ? (
-          <p className="text-sm text-muted-foreground">
-            {t("settingsMore.loading")}
-          </p>
-        ) : (identity.data ? (
-          <div className="space-y-4">
-            {/*
-              The one control here that is not a box. It is rendered from the
-              RESOLVED value, so it shows what a missed caller gets today
-              rather than what this line has stored — which for every number
-              nobody has touched is the workspace's answer.
-
-              A switch is two-state and the setting is three: on, off, and
-              follow the workspace. Rather than invent a third position nobody
-              would recognise, the third state is carried by the same per-field
-              affordance the other four fields already use. One model across
-              the dialog beats a second one learned for a single row.
-              *Applying: the Safety Principle (a conventional control) and Zen
-              of Clarity (the exception lives in the label, not the widget).*
-            */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
-              <div className="space-y-0.5">
-                <Label htmlFor="identity-mctb-enabled">
-                  {t("settingsMore.numberIdentityMctbLabel")}
-                </Label>
-                <p className="text-[12px] text-app-muted-2">
-                  {t("settingsMore.numberIdentityMctbHint")}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {identity.data.mctb_enabled.inherited ? (
-                  <span className="text-[12px] text-app-muted-2">
-                    {t("settingsMore.sameAsWorkspace")}
-                  </span>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-auto px-1.5 py-0.5 text-[12px]"
-                    disabled={save.isPending}
-                    onClick={() => void restoreWorkspaceValue("mctb_enabled")}
-                  >
-                    {t("settingsMore.useWorkspaces")}
-                  </Button>
-                )}
-                <Switch
-                  id="identity-mctb-enabled"
-                  checked={draft.mctb_enabled}
-                  onCheckedChange={(checked) =>
-                    setDraft((d) => ({ ...d, mctb_enabled: checked }))
-                  }
-                />
-              </div>
-            </div>
-            {/*
-              #309: which voice, before which words.
-
-              A select rather than a list of radios: a workspace can hold
-              several greetings and this is one line in a dialog about five
-              other things. *Applying: Zen of Clarity.*
-            */}
-            {recordings.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Label htmlFor="identity-greeting">
-                    {t("settingsMore.numberIdentityVoiceLabel")}
-                  </Label>
-                  {identity.data.voicemail_greeting_id.inherited ? (
-                    <span className="text-[12px] text-app-muted-2">
-                      {t("settingsMore.sameAsWorkspace")}
-                    </span>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-auto px-1.5 py-0.5 text-[12px]"
-                      disabled={save.isPending}
-                      onClick={() =>
-                        void restoreWorkspaceValue("voicemail_greeting_id")
-                      }
-                    >
-                      {t("settingsMore.useWorkspaces")}
-                    </Button>
-                  )}
-                </div>
-                <SimpleSelect
-                  id="identity-greeting"
-                  value={
-                    identity.data.voicemail_greeting_id.inherited
-                      ? INHERIT
-                      : (identity.data.voicemail_greeting_id.value ?? INHERIT)
-                  }
-                  onValueChange={(next) =>
-                    void save.mutateAsync({
-                      voicemail_greeting_id: next === INHERIT ? null : next,
-                    })
-                  }
-                  options={voiceOptions(
-                    t,
-                    recordings,
-                    identity.data,
-                    company.data?.voicemail_greeting_id,
-                  )}
-                />
-                <p className="text-[12px] text-app-muted-2">
-                  {t("settingsMore.numberIdentityVoiceHint")}
-                </p>
-              </div>
-            )}
-            {/*
-              #278: what THIS line does after hours.
-
-              Per number because a service line and a sales line are two
-              businesses, and the one that must reach somebody at 3am is rarely
-              the one taking invoice questions. "Same as your workspace" is
-              first and is the default position — every line inherits until
-              somebody says otherwise, and the option that is always correct is
-              the one that needs no thought. *Applying: Smart Defaults.*
-            */}
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <Label htmlFor="identity-after-hours">
-                  {t("settingsMore.numberIdentityAfterHoursLabel")}
-                </Label>
-                {identity.data.after_hours_calls.inherited ? (
-                  <span className="text-[12px] text-app-muted-2">
-                    {t("settingsMore.sameAsWorkspace")}
-                  </span>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-auto px-1.5 py-0.5 text-[12px]"
-                    disabled={save.isPending}
-                    onClick={() =>
-                      void restoreWorkspaceValue("after_hours_calls")
-                    }
-                  >
-                    {t("settingsMore.useWorkspaces")}
-                  </Button>
-                )}
-              </div>
-              <SimpleSelect
-                id="identity-after-hours"
-                value={
-                  identity.data.after_hours_calls.inherited
-                    ? INHERIT
-                    : identity.data.after_hours_calls.value
-                }
-                onValueChange={(next) =>
-                  void save.mutateAsync({
-                    after_hours_calls:
-                      next === INHERIT
-                        ? null
-                        : (next as NumberIdentity["after_hours_calls"]["value"]),
-                  })
-                }
-                options={inheritableOptions({
-                  t,
-                  choices: ["ring_everyone", "on_call_only", "voicemail"] as const,
-                  field: identity.data.after_hours_calls,
-                  workspace: company.data?.after_hours_calls,
-                  labelOf: (value) => t(AFTER_HOURS_LABELS[value]),
-                })}
-              />
-              <p className="text-[12px] text-app-muted-2">
-                {t("settingsMore.numberIdentityAfterHoursHint")}
-              </p>
-            </div>
-            {/*
-              #278: how THIS line rings. Same inherit-first shape as everything
-              else here — the option that is always correct is the one that
-              needs no thought.
-            */}
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <Label htmlFor="identity-ring">
-                  {t("settingsMore.numberIdentityRingLabel")}
-                </Label>
-                {identity.data.ring_strategy.inherited ? (
-                  <span className="text-[12px] text-app-muted-2">
-                    {t("settingsMore.sameAsWorkspace")}
-                  </span>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-auto px-1.5 py-0.5 text-[12px]"
-                    disabled={save.isPending}
-                    onClick={() => void restoreWorkspaceValue("ring_strategy")}
-                  >
-                    {t("settingsMore.useWorkspaces")}
-                  </Button>
-                )}
-              </div>
-              <SimpleSelect
-                id="identity-ring"
-                value={
-                  identity.data.ring_strategy.inherited
-                    ? INHERIT
-                    : identity.data.ring_strategy.value
-                }
-                onValueChange={(next) =>
-                  void save.mutateAsync({
-                    ring_strategy:
-                      next === INHERIT
-                        ? null
-                        : (next as NumberIdentity["ring_strategy"]["value"]),
-                  })
-                }
-                options={inheritableOptions({
-                  t,
-                  choices: ["all", "in_turn"] as const,
-                  field: identity.data.ring_strategy,
-                  workspace: company.data?.ring_strategy,
-                  labelOf: (value) => t(RING_STRATEGY_LABELS[value]),
-                })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <Label htmlFor="identity-ring-seconds">
-                  {t("settingsMore.numberIdentityRingSecondsLabel")}
-                </Label>
-                {identity.data.ring_seconds.inherited ? (
-                  <span className="text-[12px] text-app-muted-2">
-                    {t("settingsMore.sameAsWorkspace")}
-                  </span>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-auto px-1.5 py-0.5 text-[12px]"
-                    disabled={save.isPending}
-                    onClick={() => void restoreWorkspaceValue("ring_seconds")}
-                  >
-                    {t("settingsMore.useWorkspaces")}
-                  </Button>
-                )}
-              </div>
-              <SimpleSelect
-                id="identity-ring-seconds"
-                value={
-                  identity.data.ring_seconds.inherited
-                    ? INHERIT
-                    : String(identity.data.ring_seconds.value)
-                }
-                onValueChange={(next) =>
-                  void save.mutateAsync({
-                    ring_seconds: next === INHERIT ? null : Number(next),
-                  })
-                }
-                options={inheritableOptions({
-                  t,
-                  choices: RING_SECOND_CHOICES,
-                  field: identity.data.ring_seconds,
-                  workspace: company.data?.ring_seconds,
-                  labelOf: (seconds) =>
-                    t("settingsMore.numberRingLength", {
-                      seconds,
-                      rings: ringsIn(seconds),
-                    }),
-                })}
-              />
-            </div>
-            {FIELDS.map((field) => {
-              const resolved = identity.data[field.key];
-              return (
-                <div key={field.key} className="space-y-1.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <Label htmlFor={`identity-${field.key}`}>
-                      {t(field.label)}
-                    </Label>
-                    {resolved.inherited ? (
-                      <span className="text-[12px] text-app-muted-2">
-                        {t("settingsMore.sameAsWorkspace")}
-                      </span>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-auto px-1.5 py-0.5 text-[12px]"
-                        disabled={save.isPending}
-                        onClick={() => void restoreWorkspaceValue(field.key)}
-                      >
-                        {t("settingsMore.useWorkspaces")}
-                      </Button>
-                    )}
-                  </div>
-                  {field.multiline ? (
-                    <Textarea
-                      id={`identity-${field.key}`}
-                      rows={3}
-                      value={draft[field.key]}
-                      onChange={(event) =>
-                        setDraft((d) => ({ ...d, [field.key]: event.target.value }))
-                      }
-                    />
-                  ) : (
-                    <Input
-                      id={`identity-${field.key}`}
-                      value={draft[field.key]}
-                      onChange={(event) =>
-                        setDraft((d) => ({ ...d, [field.key]: event.target.value }))
-                      }
-                    />
-                  )}
-                  <p className="text-[12px] text-app-muted-2">{t(field.hint)}</p>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("settingsMore.numberNotLoaded")}
-          </p>
-        ))}
-
-        <DialogFooter>
-          <Button
-            disabled={save.isPending || !identity.data}
-            onClick={() => void submit()}
-          >
-            {t("common.save")}
-          </Button>
-        </DialogFooter>
+        <IdentityRows numberId={numberId} />
       </DialogContent>
     </Dialog>
   );
 }
 
-type Field = "label" | "voicemail_greeting" | "away_message" | "mctb_message";
+type Row = "label" | "ring" | "seconds" | "afterHours" | "voicemail" | "away" | "missed";
 
-/** Every field the dialog can clear, including the one that is not text. */
-type ClearableField =
-  | Field
-  | "mctb_enabled"
-  | "voicemail_greeting_id"
-  // #278: null is INHERIT here too, and it is a value an owner sets on purpose
-  // — a line that was set to take messages after hours has to be able to go
-  // back to following the workspace.
-  | "after_hours_calls"
-  | "ring_strategy"
-  | "ring_seconds";
+function IdentityRows({ numberId }: { numberId: string }) {
+  const t = useT();
+  const identity = useNumberIdentity(numberId, true);
+  const company = useCompany().data;
+  const save = useSetNumberIdentity(numberId);
+  // #309: only to put NAMES on the ids the identity already carries.
+  const recordings = useVoicemailGreetings(true).data?.data ?? [];
+  const [openRow, setOpenRow] = useState<Row | null>(null);
+  /** Its own words were chosen and none are saved yet. */
+  const [isWriting, setIsWriting] = useState(false);
 
-/** The select's "follow the workspace" sentinel — Radix cannot hold null. */
+  if (identity.isPending) {
+    return <p className="text-sm text-muted-foreground">{t("settingsMore.loading")}</p>;
+  }
+  if (!identity.data || !company) {
+    return <p className="text-sm text-muted-foreground">{t("settingsMore.numberNotLoaded")}</p>;
+  }
+  const own = identity.data;
+  const same = t("settingsMore.sameAsWorkspace");
+  const defaults = defaultWords(company, own.label.value);
+
+  /** Whether it went through. `said` is left out where the row itself shows the change. */
+  async function change(patch: NumberIdentityPatch, said?: MessageKey) {
+    try {
+      await save.mutateAsync(patch);
+      if (said) toast.success(t(said));
+      return true;
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : t("settingsMore.saveFailedGeneric"),
+      );
+      return false;
+    }
+  }
+  const row = (key: Row) => ({
+    isOpen: openRow === key,
+    onToggle: () => setOpenRow(openRow === key ? null : key),
+  });
+  const choice = { disabled: save.isPending };
+  const recording = own.voicemail_greeting_id.inherited
+    ? undefined
+    : recordings.find(({ id }) => id === own.voicemail_greeting_id.value);
+  const hasOwnWords = isWriting || (!recording && !own.voicemail_greeting.inherited);
+  const greeting = hasOwnWords ? OWN_WORDS : (recording?.id ?? INHERIT);
+
+  function chooseGreeting(next: string) {
+    const needsWords = next === OWN_WORDS && own.voicemail_greeting.inherited;
+    setIsWriting(needsWords);
+    if (needsWords) return;
+    void change({
+      voicemail_greeting_id: next === INHERIT || next === OWN_WORDS ? null : next,
+      ...(next === INHERIT && { voicemail_greeting: null }),
+    });
+  }
+
+  return (
+    <div className="divide-y divide-border-subtle">
+      <WordsRow
+        {...row("label")}
+        title={t("settingsMore.numberIdentityNameLabel")}
+        hint={t("settingsMore.numberIdentityNameHint")}
+        field={own.label}
+        defaultText={company.name}
+        isOneLine
+        save={(value, said) => change({ label: value }, said)}
+      />
+      <SettingRow
+        {...row("ring")}
+        title={t("settingsMore.numberIdentityRingLabel")}
+        value={own.ring_strategy.inherited ? same : t(RING_STRATEGY_LABELS[own.ring_strategy.value])}
+      >
+        <ChoiceCards
+          {...choice}
+          ariaLabel={t("settingsMore.numberIdentityRingLabel")}
+          value={own.ring_strategy.inherited ? INHERIT : own.ring_strategy.value}
+          onChange={(next) =>
+            void change({
+              ring_strategy:
+                next === INHERIT ? null : (next as NumberIdentity["ring_strategy"]["value"]),
+            })
+          }
+          options={inheritableOptions({
+            t,
+            choices: ["all", "in_turn"] as const,
+            field: own.ring_strategy,
+            workspace: company.ring_strategy,
+            labelOf: (value) => t(RING_STRATEGY_LABELS[value]),
+          })}
+        />
+      </SettingRow>
+      <SettingRow
+        {...row("seconds")}
+        title={t("settingsMore.numberIdentityRingSecondsLabel")}
+        value={
+          own.ring_seconds.inherited
+            ? same
+            : t("settingsMore.ringSeconds", { seconds: own.ring_seconds.value })
+        }
+      >
+        <ChoiceCards
+          {...choice}
+          ariaLabel={t("settingsMore.numberIdentityRingSecondsLabel")}
+          value={own.ring_seconds.inherited ? INHERIT : String(own.ring_seconds.value)}
+          onChange={(next) =>
+            void change({ ring_seconds: next === INHERIT ? null : Number(next) })
+          }
+          options={inheritableOptions({
+            t,
+            choices: RING_SECOND_CHOICES,
+            field: own.ring_seconds,
+            workspace: company.ring_seconds,
+            labelOf: (seconds) => t("settingsMore.ringSeconds", { seconds }),
+          })}
+        />
+      </SettingRow>
+      <SettingRow
+        {...row("afterHours")}
+        title={t("settingsMore.numberIdentityAfterHoursLabel")}
+        value={
+          own.after_hours_calls.inherited ? same : t(AFTER_HOURS_LABELS[own.after_hours_calls.value])
+        }
+      >
+        <ChoiceCards
+          {...choice}
+          ariaLabel={t("settingsMore.numberIdentityAfterHoursLabel")}
+          value={own.after_hours_calls.inherited ? INHERIT : own.after_hours_calls.value}
+          onChange={(next) =>
+            void change({
+              after_hours_calls:
+                next === INHERIT ? null : (next as NumberIdentity["after_hours_calls"]["value"]),
+            })
+          }
+          options={inheritableOptions({
+            t,
+            choices: ["ring_everyone", "on_call_only", "voicemail"] as const,
+            field: own.after_hours_calls,
+            workspace: company.after_hours_calls,
+            labelOf: (value) => t(AFTER_HOURS_LABELS[value]),
+          }).map((option) =>
+            option.value === "on_call_only"
+              ? { ...option, description: t("settings.afterHoursOnCallOnlyDetail") }
+              : option,
+          )}
+        />
+      </SettingRow>
+      <WordsRow
+        {...row("voicemail")}
+        title={t("settingsMore.numberIdentityVoicemailLabel")}
+        // A recording is what plays, whatever the words are.
+        value={recording?.name}
+        field={own.voicemail_greeting}
+        defaultText={company.voicemail_greeting ?? defaults.greeting}
+        save={async (value, said) => {
+          const isSaved = await change(
+            { voicemail_greeting: value, ...(recording && { voicemail_greeting_id: null }) },
+            said,
+          );
+          if (isSaved) setIsWriting(false);
+          return isSaved;
+        }}
+        before={
+          recordings.length > 0 && (
+            <ChoiceCards
+              {...choice}
+              ariaLabel={t("settingsMore.numberIdentityVoicemailLabel")}
+              value={greeting}
+              onChange={chooseGreeting}
+              options={greetingOptions(
+                t,
+                recordings,
+                recording?.id,
+                company.voicemail_greeting_id,
+              )}
+            />
+          )
+        }
+        hasWords={recordings.length === 0 || hasOwnWords}
+        // The first choice is the way back.
+        hasWayBack={recordings.length === 0}
+      />
+      <WordsRow
+        {...row("away")}
+        title={t("settingsMore.numberIdentityAwayLabel")}
+        field={own.away_message}
+        defaultText={company.away_message ?? defaults.away}
+        tokens={["first_name", "business_name"]}
+        businessName={own.label.value}
+        save={(value, said) => change({ away_message: value }, said)}
+      />
+      <WordsRow
+        {...row("missed")}
+        title={t("settingsMore.numberIdentityMctbLabel")}
+        value={
+          own.mctb_enabled.inherited && own.mctb_message.inherited
+            ? undefined
+            : t(own.mctb_enabled.value ? "account.on" : "account.off")
+        }
+        label={t("settingsMore.numberIdentityMctbTextLabel")}
+        field={own.mctb_message}
+        defaultText={company.mctb_message ?? defaults.missed}
+        tokens={["business_name"]}
+        businessName={own.label.value}
+        save={(value, said) => change({ mctb_message: value }, said)}
+        before={
+          <ChoiceCards
+            {...choice}
+            ariaLabel={t("settingsMore.numberIdentityMctbLabel")}
+            value={own.mctb_enabled.inherited ? INHERIT : onOff(own.mctb_enabled.value)}
+            onChange={(next) =>
+              void change({ mctb_enabled: next === INHERIT ? null : next === "on" })
+            }
+            options={inheritableOptions({
+              t,
+              choices: ["on", "off"] as const,
+              field: { ...own.mctb_enabled, value: onOff(own.mctb_enabled.value) },
+              workspace: onOff(company.mctb_enabled),
+              labelOf: (value) => t(value === "on" ? "account.on" : "account.off"),
+            })}
+          />
+        }
+        hasWords={own.mctb_enabled.value}
+      />
+    </div>
+  );
+}
+
+/** One setting: its name, what it is set to, and the setting itself once it is pressed. */
+function SettingRow({
+  title,
+  value,
+  isOpen,
+  onToggle,
+  children,
+}: {
+  title: string;
+  value: string;
+  isOpen: boolean;
+  /** Left out while shutting the row would lose something. */
+  onToggle?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <ItemRow
+        title={title}
+        // Open, the setting itself says it.
+        detail={!isOpen && <span className="line-clamp-1">{value}</span>}
+        isExpanded={isOpen}
+        onOpen={onToggle}
+      />
+      {isOpen && <div className="space-y-3 pt-1 pb-4">{children}</div>}
+    </div>
+  );
+}
+
+const NO_TOKENS: readonly MergeFieldToken[] = [];
+
+/** A setting that is words: a name, a greeting or a text, with what decides about it over it. */
+function WordsRow({
+  title,
+  label = title,
+  value,
+  hint,
+  field,
+  defaultText,
+  tokens = NO_TOKENS,
+  businessName = "",
+  isOneLine = false,
+  hasWords = true,
+  hasWayBack = true,
+  before,
+  isOpen,
+  onToggle,
+  save,
+}: {
+  title: string;
+  /** What the box is called, where the row is named after something else. */
+  label?: string;
+  /** What the row says instead of the words. */
+  value?: string;
+  hint?: string;
+  field: { value: string | null; inherited: boolean };
+  /** What a customer gets while this number has no words of its own. */
+  defaultText: string;
+  tokens?: readonly MergeFieldToken[];
+  businessName?: string;
+  isOneLine?: boolean;
+  /** Whether the words are used as things are set now. */
+  hasWords?: boolean;
+  /** Whether going back to the workspace's words is offered under them. */
+  hasWayBack?: boolean;
+  before?: ReactNode;
+  isOpen: boolean;
+  onToggle: () => void;
+  save: (value: string | null, said: MessageKey) => Promise<boolean>;
+}) {
+  const t = useT();
+  const hintId = useId();
+  const words = useMessageWords(tokens, businessName);
+  const current = field.inherited ? defaultText : (field.value ?? defaultText);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const text = draft ?? current;
+  const isChanged = hasWords && draft !== null && draft.trim() !== current.trim();
+
+  /** Null goes back to the workspace's words, which is also what an emptied box means. */
+  async function send(next: string | null) {
+    setIsSaving(true);
+    const isSaved = await save(
+      next,
+      next === null ? "settingsMore.backToWorkspace" : "settingsMore.numberIdentitySaved",
+    );
+    setIsSaving(false);
+    if (isSaved) setDraft(null);
+  }
+
+  const shared = {
+    "aria-label": label,
+    "aria-describedby": hint ? hintId : undefined,
+    disabled: isSaving,
+  };
+  return (
+    <SettingRow
+      title={title}
+      value={value ?? (field.inherited ? t("settingsMore.sameAsWorkspace") : current)}
+      isOpen={isOpen || isChanged}
+      onToggle={isChanged ? undefined : onToggle}
+    >
+      {before && <div>{before}</div>}
+      {hasWords && (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (isChanged) void send(customMessage(text, defaultText));
+          }}
+        >
+          {isOneLine ? (
+            <Input {...shared} value={text} onChange={(event) => setDraft(event.target.value)} />
+          ) : (
+            <MessageBox {...shared} rows={3} value={text} words={words} onChange={setDraft} />
+          )}
+          {hint && (
+            <p id={hintId} className="text-xs text-muted-foreground">
+              {hint}
+            </p>
+          )}
+          {isChanged ? (
+            <Button type="submit" size="sm" disabled={isSaving}>
+              {t("common.save")}
+            </Button>
+          ) : (
+            hasWayBack &&
+            !field.inherited && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSaving}
+                onClick={() => void send(null)}
+              >
+                {t("settingsMore.useWorkspaces")}
+              </Button>
+            )
+          )}
+        </form>
+      )}
+    </SettingRow>
+  );
+}
+
+/** What a caller or texter gets while neither the number nor the workspace has words. */
+function defaultWords(company: CompanyView, name: string) {
+  const copy = copyForContact(null, company.locale);
+  return {
+    // The server's own spoken default (inbound-ring.ts `defaultGreeting`), in the
+    // workspace's language: the caller hears it, not the person reading this.
+    greeting: makeTranslate(resolveLocale(null, company.locale))(
+      "settings.defaultVoicemailGreeting",
+      { name },
+    ),
+    away: copy.awayReply,
+    missed: copy.missedCallTextBack,
+  };
+}
+
+/** The choice that follows the workspace. */
 const INHERIT = "__inherit__";
+/** The greeting this number has written for itself. */
+const OWN_WORDS = "__words__";
+
+const onOff = (isOn: boolean) => (isOn ? "on" : "off");
 
 /** The same four the workspace card offers, so the two never disagree about
  *  what a reasonable ring length is. */
@@ -507,7 +499,7 @@ function inheritableOptions<T extends string | number>({
   /** From the company; a field that follows the workspace also carries it. */
   workspace: T | undefined;
   labelOf: (value: T) => string;
-}): SimpleSelectOption[] {
+}): ChoiceCard<string>[] {
   const known = workspace ?? (field.inherited ? field.value : undefined);
   const override = field.inherited ? null : field.value;
   return [
@@ -525,111 +517,26 @@ function inheritableOptions<T extends string | number>({
 }
 
 /**
- * A line's own recording, or what it plays without one: its own written words
- * when it has them, else whatever the workspace plays.
+ * What this number plays: whatever the workspace plays, one of the recordings, or words of
+ * its own. The words come last, so their box is right under them.
  */
-function voiceOptions(
+function greetingOptions(
   t: Translate,
   recordings: { id: string; name: string }[],
-  identity: NumberIdentity,
+  chosen: string | undefined,
   workspaceRecordingId: string | null | undefined,
-): SimpleSelectOption[] {
-  const followed = identity.voicemail_greeting.inherited
-    ? recordings.find((row) => row.id === workspaceRecordingId)
-    : undefined;
-  const chosen = identity.voicemail_greeting_id.inherited
-    ? null
-    : identity.voicemail_greeting_id.value;
+): ChoiceCard<string>[] {
+  const followed = recordings.find((row) => row.id === workspaceRecordingId);
   return [
     {
       value: INHERIT,
       label: followed
         ? t("settingsMore.sameAsWorkspaceNamed", { value: followed.name })
-        : t("settingsMore.numberIdentityWrittenGreeting"),
+        : t("settingsMore.sameAsWorkspace"),
     },
     ...recordings
-      .filter((row) => offeredBesideDefault(row.id, followed?.id, chosen))
+      .filter((row) => offeredBesideDefault(row.id, followed?.id, chosen ?? null))
       .map((row) => ({ value: row.id, label: row.name })),
+    { value: OWN_WORDS, label: t("settingsMore.numberIdentityOwnGreeting") },
   ];
-}
-
-const FIELDS: {
-  key: Field;
-  label: MessageKey;
-  hint: MessageKey;
-  multiline?: boolean;
-}[] = [
-  {
-    key: "label",
-    label: "settingsMore.numberIdentityNameLabel",
-    hint: "settingsMore.numberIdentityNameHint",
-  },
-  {
-    key: "voicemail_greeting",
-    label: "settingsMore.numberIdentityVoicemailLabel",
-    hint: "settingsMore.numberIdentityVoicemailHint",
-    multiline: true,
-  },
-  {
-    key: "away_message",
-    label: "settingsMore.numberIdentityAwayLabel",
-    hint: "settingsMore.numberIdentityAwayHint",
-    multiline: true,
-  },
-  {
-    key: "mctb_message",
-    label: "settingsMore.numberIdentityMctbTextLabel",
-    hint: "settingsMore.numberIdentityMctbTextHint",
-    multiline: true,
-  },
-];
-
-const EMPTY_DRAFT: Draft = {
-  label: "",
-  voicemail_greeting: "",
-  away_message: "",
-  mctb_message: "",
-  mctb_enabled: false,
-};
-
-/** The boxes, plus the one switch. */
-type Draft = Record<Field, string> & { mctb_enabled: boolean };
-
-/** The boxes start at what a caller GETS, inherited or not. */
-function draftOf(identity: NumberIdentity): Draft {
-  return {
-    label: identity.label.value,
-    voicemail_greeting: identity.voicemail_greeting.value ?? "",
-    away_message: identity.away_message.value ?? "",
-    mctb_message: identity.mctb_message.value ?? "",
-    // The switch starts at what a missed caller gets TODAY, never off.
-    // *Applying: Smart Defaults.*
-    mctb_enabled: identity.mctb_enabled.value,
-  };
-}
-
-/**
- * Only what actually changed.
- *
- * A field left alone must not be SENT — sending the resolved value back would
- * turn an inherited field into an override just by opening the dialog, and the
- * line would stop following the workspace without anybody choosing that.
- */
-export function patchFrom(
-  identity: NumberIdentity,
-  draft: Draft,
-): NumberIdentityPatch {
-  const patch: NumberIdentityPatch = {};
-  for (const field of FIELDS) {
-    const current = identity[field.key].value ?? "";
-    if (draft[field.key] !== current) patch[field.key] = draft[field.key];
-  }
-  // The switch, by the same rule. Flipping it to the value it already shows is
-  // not a change — and sending it anyway would turn an inherited toggle into
-  // an override just by opening the dialog, which is the one thing this
-  // function exists to prevent.
-  if (draft.mctb_enabled !== identity.mctb_enabled.value) {
-    patch.mctb_enabled = draft.mctb_enabled;
-  }
-  return patch;
 }

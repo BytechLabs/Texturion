@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,9 +41,9 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.TimePickerSheet
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import java.time.LocalTime
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -104,7 +103,7 @@ private fun BusinessHoursCard(
     var days by remember(saved) { mutableStateOf(if (hoursSet) saved else usualWeek()) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val coroutines = rememberCoroutineScope()
+    val saves = rememberSaves(scope.graph)
     // #228: the save failure is written from a coroutine, outside composition.
     val locale = LocalAppLocale.current
 
@@ -158,7 +157,7 @@ private fun BusinessHoursCard(
                         onClick = {
                             error = null
                             saving = true
-                            coroutines.launch {
+                            saves.launch {
                                 try {
                                     val body = buildJsonObject {
                                         putJsonObject("business_hours") {
@@ -176,7 +175,7 @@ private fun BusinessHoursCard(
                                     onCompanyUpdated(updated)
                                     scope.showMessage(savedMessage)
                                 } catch (cause: Exception) {
-                                    error = cause.userMessage(locale)
+                                    saves.say(cause.userMessage(locale)) { error = it }
                                 } finally {
                                     saving = false
                                 }

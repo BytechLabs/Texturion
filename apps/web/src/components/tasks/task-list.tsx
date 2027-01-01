@@ -16,6 +16,7 @@ import { TASK_PAGE_LIMIT, useAllTasks, usePrefetchTask, useTasks } from "@/lib/a
 import type { TaskListFilters } from "@/lib/api/tasks";
 import { useHasTeammates } from "@/lib/api/team";
 import type { Task } from "@/lib/api/types";
+import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
 import { AssigneeStack } from "./assignee-field";
@@ -246,6 +247,7 @@ function TaskRowView({
   selected: boolean | null;
 } & RowContext) {
   const t = useT();
+  const canWrite = useCanWrite();
   const selecting = selected !== null;
   const { openTask } = useTaskDrawer();
   const prefetch = usePrefetchTask();
@@ -261,6 +263,8 @@ function TaskRowView({
         className={cn(
           "group/task relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-app-ctrl px-2 py-2 transition-colors duration-150 ease-out hover:bg-app-hover data-[state=open]:bg-app-hover md:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
           selected && PICKED_ROW_CLASS,
+          // No circle to start with, so the title stands under its heading.
+          !canWrite && !task.done && "-ml-1 pl-0",
         )}
       >
         {selected === null ? (

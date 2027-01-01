@@ -891,7 +891,7 @@ private fun ThreadLoaded(
             onBack = { if (panel == null) onBack() else onPanels(panels.dropLast(1)) },
             onLeave = onBack,
             calling = placingCall,
-            onCall = callOrAskForMic.takeIf { detail.viewer_level == "text" && controller.threadOptedOut != true },
+            onCall = callOrAskForMic.takeIf { canContactPhone && controller.threadOptedOut != true },
             nameOpened = panel == ThreadPanel.WORK,
             onOpenCustomer = {
                 if (panel == ThreadPanel.WORK) onPanels(panels.dropLast(1)) else open(ThreadPanel.WORK)

@@ -26,6 +26,7 @@ import {
 import type { LouChange, LouFollow, LouJoined, LouProposal } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
+import { louCrewNamed, louUnclearCrew } from "./lou-seen";
 
 /** The most changes Lou writes in one call. Each may stand for many requests, one a row. */
 export const LOU_CHANGES_AT_ONCE = 5;
@@ -241,6 +242,11 @@ interface Told {
   covers_only_the_rows_you_saw?: true;
 }
 
+/** Fixed words, with nobody's name in them: the row Lou used says who. */
+const UNCLEAR_CREW =
+  "Two people of the crew have the same name and role, so Loonext cannot show the person which of them this means. " +
+  "Say that in your answer, and that this change is theirs to make in the app.";
+
 const NOTE =
   "Nothing has changed. Loonext lists these under your answer, and the person presses Confirm or not. " +
   "In your answer show the records by reference, such as [[rows L1: title]], and write no sentence of your own about the change.";
@@ -255,6 +261,7 @@ const MORE_NOTE = " A lookup with more rows than you were handed is covered only
 
 /** The tool, for one answer: `ledger` is what Lou looked up in it, and `proposing` is where its proposals wait. */
 export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouTool<LouProposeContext> {
+  let crew: Promise<Set<string>> | undefined;
   return {
     spec: {
       name: "propose",
@@ -313,6 +320,14 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
         // What a card cannot say in full is not proposed: the person would press without seeing all of it.
         const unshown = resolved.proposals.map((request) => louCardRefusal(request)).find((why) => why !== null);
         if (unshown !== undefined) throw new LouToolRefusalError(`Change ${at + 1}: ${unshown} None of these changes was kept.`);
+        // Two of the crew who read alike cannot be told apart on a card. Lou is told, so that it can say so.
+        const people = louCrewNamed(resolved.proposals);
+        if (people.size > 0) {
+          // Read once in an answer. The card reads it again when the answer is written down.
+          crew ??= louUnclearCrew(reader, ledger.showing);
+          const unclear = await crew;
+          if ([...people].some((id) => unclear.has(id))) throw new LouToolRefusalError(`Change ${at + 1}: ${UNCLEAR_CREW} None of these changes was kept.`);
+        }
         made.push([...resolved.proposals]);
       }
       const taken = proposing.take(made, withdraw, (earlier, later) => louJoinProposals(earlier, later, role));

@@ -2125,6 +2125,23 @@ describe("PATCH /v1/tasks/:id — metadata", () => {
     expect(body.assigned_user_id).toBe(OTHER_USER);
   });
 
+  it("keeps what a colleague added to the details in the meantime", async () => {
+    const stubs = patchStubs();
+    const saved = stubRoute(
+      (url, init) => url.pathname === "/rest/v1/tasks" && (init?.method ?? "GET") === "GET",
+      () => [taskRow({ description: "Bring the long ladder\nPark at the back" })],
+    );
+    stubFetch(saved.route, ...stubs.all);
+    const response = await request("PATCH", `/v1/tasks/${TASK_ID}`, {
+      description: "Bring the long ladder\nRing first",
+      description_was: "Bring the long ladder",
+    });
+    expect(response.status).toBe(200);
+    expect(stubs.update.calls[0].body).toMatchObject({
+      p_description: "Bring the long ladder\nPark at the back\nRing first",
+    });
+  });
+
   it("assignee_ids replaces the crew as a whole; 422 for a stranger or more than ten (#689 C)", async () => {
     const stubs = patchStubs({ current: { assigned_user_id: null } });
     stubFetch(...stubs.all);

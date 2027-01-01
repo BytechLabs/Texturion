@@ -168,8 +168,8 @@ class HeldNumbersTest {
         ).forEach { status ->
             listOf(true, false).forEach { canManage ->
                 val note = suspendedNumberNote(status, canManage)
-                assertTrue("$status/$canManage: $note", note.contains("still gets texts and calls"))
-                assertTrue("$status/$canManage: $note", note.contains("can't send or answer"))
+                assertTrue("$status/$canManage: $note", note.contains("still gets texts"))
+                assertTrue("$status/$canManage: $note", note.contains("can't send from it"))
                 assertTrue("$status/$canManage: $note", note.split(". ").size <= 2)
             }
         }
@@ -516,12 +516,12 @@ class HeldNumbersTest {
     fun `the plan note says what has NOT happened, however many are held`() {
         val one = heldNumbersPlanNote(listOf("+14155550102"))!!
         assertTrue("got: $one", one.contains("hasn't been given up"))
-        assertTrue("got: $one", one.contains("texts and calls still reach it"))
+        assertTrue("got: $one", one.contains("texts still arrive"))
         assertTrue("got: $one", one.contains("is on hold"))
 
         val two = heldNumbersPlanNote(listOf("+14155550102", "+14155550103"))!!
         assertTrue("got: $two", two.contains("haven't been given up"))
-        assertTrue("got: $two", two.contains("texts and calls still reach them"))
+        assertTrue("got: $two", two.contains("texts still arrive"))
         assertTrue("got: $two", two.contains("are on hold"))
 
         listOf(one, two).forEach { note ->

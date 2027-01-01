@@ -249,8 +249,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/conversations/bulk", "crew_change", "conversations.note", "Mark read, set the status, assign, mark as spam, tag or untag a set of conversations, named by id.", conversationsBulkSchema, null, { withheld: ["filter"] }),
   row("PATCH /v1/conversations/:id", "crew_change", "conversations.note", "Change a conversation: its status or who it is assigned to.", conversationsPatchSchema),
   row("POST /v1/conversations/:id/notes", "crew_change", "conversations.note", "Write a note for the crew in a conversation. The customer never sees it.", conversationsNoteSchema),
-  row("POST /v1/conversations/:id/snooze", "crew_change", "conversations.note", "Put a conversation aside until a time.", conversationsSnoozeSchema),
-  row("DELETE /v1/conversations/:id/snooze", "crew_change", "conversations.note", "Bring a conversation back now.", null),
+  row("POST /v1/conversations/:id/snooze", "crew_change", "conversations.read", "Put a conversation aside until a time.", conversationsSnoozeSchema),
+  row("DELETE /v1/conversations/:id/snooze", "crew_change", "conversations.read", "Bring a conversation back now.", null),
   row("POST /v1/conversations/:id/tags", "crew_change", "conversations.note", "Put a tag on a conversation.", conversationsAttachTagSchema),
   row("DELETE /v1/conversations/:id/tags/:tag_id", "crew_change", "conversations.note", "Take a tag off a conversation.", null),
   row("PUT /v1/dispatch/shifts", "careful", "settings.manage", "Set a crew member's shift on a weekday.", dispatchShiftRequest),
@@ -321,7 +321,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("PATCH /v1/tasks/:id", "crew_change", "conversations.note", "Change a task: title, details, when it is due, who does it, priority, or done.", tasksPatchSchema, null, {
     reaches: {
       by: "fields",
-      quiet: ["title", "description", "assignee_ids", "assigned_user_id", "address", "priority", "scope"],
+      quiet: ["title", "description", "description_was", "assignee_ids", "assigned_user_id", "address", "priority", "scope"],
       reach: { done: DONE, due_at: ["visit_time"], due_on: ["visit_time"], repeat: ["visit_time"], contact_id: ["visit_time"], conversation_id: ["visit_time"] },
     },
   }),
@@ -413,6 +413,11 @@ export const LOU_NEVER: readonly string[] = [
   "POST /v1/exports",
   "POST /v1/exports/usage",
   "POST /v1/lou/answers",
+  // A person's own press for what Lou proposed. Lou proposes none of them: a press does not press.
+  "POST /v1/lou/proposals/:id/press",
+  "POST /v1/lou/sets/:id/press",
+  "POST /v1/lou/proposals/:id/dismiss",
+  "POST /v1/lou/proposals/:id/undo",
   "POST /v1/calls/live/decline-mine",
   "POST /v1/calls/live/:sessionId/transfer",
   "POST /v1/calls/live/:sessionId/transfer/ring-me",

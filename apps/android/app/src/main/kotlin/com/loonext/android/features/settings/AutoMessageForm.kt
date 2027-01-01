@@ -47,7 +47,7 @@ internal fun AutoMessageForm(
         scope.graph.appScope,
         saved.orEmpty(),
         onLost = { scope.graph.taskNotices.tryEmit(TaskNotice(lost)) },
-    ) { words ->
+    ) { words, _ ->
         isSaved = false
         try {
             val patch = buildJsonObject { put(settingKey, JsonPrimitive(words.ifEmpty { null })) }

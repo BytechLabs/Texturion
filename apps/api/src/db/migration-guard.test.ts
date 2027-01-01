@@ -41,17 +41,6 @@ const REPO = join(
 );
 const SCRIPT = join(REPO, "scripts", "check-migrations.mjs");
 
-/**
- * The script refuses to run when its grandfathered allowlist names a migration
- * that is absent — deliberately, because a stale allowlist stops guarding. The
- * fixture directory therefore has to contain them, inert.
- */
-const GRANDFATHERED = [
-  "20260704110000_hard_overage_ceiling.sql",
-  "20260705010000_drop_google_review_link.sql",
-  "20260712000200_delete_forwarding.sql",
-];
-
 let workspace: string | null = null;
 
 afterEach(() => {
@@ -68,13 +57,6 @@ function guard(sql: string): { ok: boolean; output: string } {
   workspace = mkdtempSync(join(tmpdir(), "migration-guard-"));
   const dir = join(workspace, "supabase", "migrations");
   mkdirSync(dir, { recursive: true });
-  // The script also fails when a GRANDFATHERED entry names a file that is not
-  // there — a stale allowlist quietly stops guarding things, so it is right
-  // that it does. The fixture dir has to satisfy that check to reach the one
-  // under test, so each grandfathered name gets an inert placeholder.
-  for (const name of GRANDFATHERED) {
-    writeFileSync(join(dir, name), "-- placeholder for the guard's own test\n", "utf8");
-  }
   writeFileSync(join(dir, "20260101000000_fixture.sql"), sql, "utf8");
   try {
     const output = execFileSync(process.execPath, [SCRIPT], {

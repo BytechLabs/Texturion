@@ -43,14 +43,7 @@ struct MissedCallTextCard: View {
         MergeFields.messageWords(missedCallTokens, businessName: company.name, locale: appLocale)
     }
 
-    private var defaultText: String {
-        defaultMessage(
-            locale: company.locale,
-            key: "settings.textBackDefault",
-            custom: company.mctb_message,
-            effective: company.mctb_effective_message
-        )
-    }
+    private var defaultText: String { missedCallDefaultText(company) }
 
     private var form: some View {
         AutoMessageForm(
@@ -63,4 +56,14 @@ struct MissedCallTextCard: View {
             onCompanyUpdated: onCompanyUpdated
         ) { _ in EmptyView() }
     }
+}
+
+/// The product's own text to a missed caller, in the language the business works in.
+func missedCallDefaultText(_ company: CompanyView) -> String {
+    defaultMessage(
+        locale: company.locale,
+        key: "settings.textBackDefault",
+        custom: company.mctb_message,
+        effective: company.mctb_effective_message
+    )
 }

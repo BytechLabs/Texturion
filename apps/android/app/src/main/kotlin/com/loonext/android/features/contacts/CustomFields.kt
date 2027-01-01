@@ -41,7 +41,7 @@ import com.loonext.android.core.model.ContactFieldDef
 internal fun CustomFields(
     defs: List<ContactFieldDef>,
     values: Map<String, String>,
-    /** Called with every answer, because the server keeps exactly what it is given. */
+    /** Takes the changed answers. The server keeps the others as they are. */
     onCommit: suspend (Map<String, String>) -> Unit,
     saves: FormSaves,
     modifier: Modifier = Modifier,
@@ -66,7 +66,7 @@ internal fun CustomFields(
 
     suspend fun send(answers: Map<String, String>) {
         try {
-            onCommit(saved + sent)
+            onCommit(answers)
         } catch (cause: Exception) {
             sent = sent - answers.keys
             throw cause

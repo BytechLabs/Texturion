@@ -3,7 +3,7 @@
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
-import { payoutRequirementCopy } from "@loonext/shared";
+import { payoutRequirementCopy, roleHasCapability } from "@loonext/shared";
 
 import { SettingsCard } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
@@ -18,6 +18,7 @@ import {
   useStartPayoutOnboarding,
   useStripeDashboardLink,
 } from "@/lib/api/payments";
+import { useActiveCompany } from "@/lib/company/provider";
 
 /**
  * #224 — "Getting paid", the owner's side of text-to-pay.
@@ -65,6 +66,7 @@ export function PaymentsCard() {
   const account = usePayoutAccount(true, { refetchOnMount: "always" });
   const onboarding = useStartPayoutOnboarding();
   const dashboard = useStripeDashboardLink();
+  const isOwner = roleHasCapability(useActiveCompany().role, "workspace.own");
 
   if (account.isLoading) {
     return (
@@ -132,7 +134,11 @@ export function PaymentsCard() {
         </div>
       )}
 
-      {state.action && (
+      {needsOnboarding && !isOwner && (
+        <p className="mt-4 text-sm">{t("payments.onlyOwnerConnectsStripe")}</p>
+      )}
+
+      {state.action && (!needsOnboarding || isOwner) && (
         <div className="mt-4">
           <Button
             type="button"

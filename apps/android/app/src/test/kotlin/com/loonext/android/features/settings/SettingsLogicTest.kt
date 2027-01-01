@@ -538,13 +538,14 @@ class SettingsLogicTest {
      * Every character ceiling the migrations declare for a note an inviter
      * writes, as column to characters.
      *
-     * Anchored on `is null or` because other tables carry an unrelated `note`
+     * Anchored on `is null or` (pg_dump writes brackets and capitals) because other tables carry an unrelated `note`
      * with a ceiling of its own, and matching one of those would pin this field
      * to a number that has nothing to do with it.
      */
     private fun noteCheckConstraints(): List<Pair<String, Int>> {
         val check = Regex(
-            """(note|joining_note)\s+is\s+null\s+or\s+char_length\(\1\)\s*<=\s*(\d+)""",
+            """(note|joining_note)\s+is\s+null\)?\s+or\s+\(?char_length\(\1\)\s*<=\s*(\d+)""",
+            RegexOption.IGNORE_CASE,
         )
         return repoDir("supabase/migrations").walkTopDown()
             .filter { it.isFile && it.extension == "sql" }

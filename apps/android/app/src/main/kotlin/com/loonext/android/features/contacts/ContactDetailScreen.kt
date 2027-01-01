@@ -5,7 +5,6 @@ import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.PaperIconButton
-import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.RecordHeader
 import android.Manifest
 import com.loonext.android.ui.common.ConfirmDialog
@@ -49,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +82,7 @@ import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.ContactActionId
 import com.loonext.android.ui.common.ContactActionsInput
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.visible
 import com.loonext.android.ui.common.contactActions
 import androidx.compose.material.icons.outlined.MoreHoriz
 import com.loonext.android.core.model.Capability
@@ -107,17 +108,20 @@ import com.loonext.android.features.thread.MoreRow
 import com.loonext.android.features.thread.memberNames
 import com.loonext.android.features.thread.rememberGallery
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.pressScale
 import com.loonext.android.ui.common.rememberCacheFirst
 import com.loonext.android.ui.common.rememberDebouncedTextSave
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** Auto-save lifecycle for one field: idle → saving → saved / failed. */
@@ -239,6 +243,11 @@ internal fun ContactDetailScreen(
             throw cause
         }
     }
+    LaunchedEffect(contactId) {
+        graph.realtime.events.filter { it.changesContact(contactId) }.collect { refreshKey++ }
+    }
+    LaunchedEffect(contactId) { graph.realtime.reconnected.collect { refreshKey++ } }
+    ResyncOnResume(contactId) { refreshKey++ }
     LaunchedEffect(companyId) {
         runCatching { mutations.members(companyId) }.onSuccess { members = it.data }
     }
@@ -259,7 +268,7 @@ internal fun ContactDetailScreen(
     }
     val customer = (state as? LoadState.Ready)?.value
     val phone = customer?.phone_e164
-    LaunchedEffect(phone) {
+    LaunchedEffect(phone, customer?.merged_from?.id) {
         if (customer == null) return@LaunchedEffect
         runCatching { mutations.conversations(companyId, customer) }.onSuccess { conversations = it }
     }
@@ -433,7 +442,7 @@ private fun ContactDetailBody(
     }
     var confirmDelete by remember(contact.id) { mutableStateOf(false) }
     var working by remember(contact.id) { mutableStateOf(false) }
-    val gallery = rememberGallery(messaging, graph.storeCache, companyId, GalleryScope.contact(contact.id), refreshKey = 0)
+    val gallery = rememberGallery(messaging, graph.storeCache, companyId, GalleryScope.contact(contact.id), refreshKey = contact.merged_from?.id.hashCode())
 
     val softphone = remember(graph) { SoftphoneManager.get(context, graph.api) }
     var placingCall by remember(contact.id) { mutableStateOf(false) }
@@ -470,14 +479,15 @@ private fun ContactDetailBody(
         }
     }
 
+    val saves = rememberSaves(graph)
     fun runAction(action: suspend () -> Unit) {
         working = true
         actionError = null
-        scope.launch {
+        saves.launch {
             try {
                 action()
             } catch (cause: Exception) {
-                actionError = cause.userMessage(locale)
+                saves.say(cause.userMessage(locale)) { actionError = it }
             } finally {
                 working = false
             }
@@ -495,12 +505,15 @@ private fun ContactDetailBody(
             optedOut = contact.opted_out,
             carrierEnforced = isCarrierEnforcedOptOut(contact.opt_out_source),
             blocked = blockedSender != null,
-            canBlock = canWrite,
+            canWrite = canWrite,
             canDelete = canDelete,
             canExport = MemberRole.has(role, Capability.CONTACTS_BULK),
             canOptIn = contact.can_opt_in != false,
         ),
     )
+    // Only somebody who may text and call customers, and only one who can be.
+    val mayReach = MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+    val canReach = mayReach && !contact.opted_out
     fun startCall(number: String? = null) {
         if (softphone.hasMicPermission()) {
             placeCall(number)
@@ -530,7 +543,7 @@ private fun ContactDetailBody(
     }
 
     ContactTopBar(onBack) {
-        Box {
+        if (contactMenuActions.visible().isNotEmpty()) Box {
             PaperIconButton(
                 onClick = { contactMenuOpen = true },
                 contentDescription = t("recordMenu.moreActionsFor", "name" to displayName),
@@ -602,7 +615,7 @@ private fun ContactDetailBody(
                             onOpenConversation(conversation.id)
                         },
                     )
-                } else if (conversation == null && onComposeNew != null && !contact.opted_out) {
+                } else if (conversation == null && onComposeNew != null && canReach) {
                     ActionPill(
                         label = t("contactsTasks.textAction"),
                         container = MaterialTheme.colorScheme.primary,
@@ -613,7 +626,7 @@ private fun ContactDetailBody(
                         },
                     )
                 }
-                if (!contact.opted_out) {
+                if (canReach) {
                     ActionPill(
                         label = if (placingCall) {
                             t("contactsTasks.calling")
@@ -629,10 +642,9 @@ private fun ContactDetailBody(
                         },
                     )
                 }
-                val canQuote = onOpenConversation != null && !contact.opted_out &&
-                    MemberRole.has(role, Capability.CONVERSATIONS_SEND)
+                val canQuote = onOpenConversation != null && canReach
                 var newMenuOpen by remember { mutableStateOf(false) }
-                Box {
+                if (canWrite) Box {
                     ActionPill(
                         label = t(if (canQuote) "contactsTasks.new" else "thread.newTask"),
                         container = MaterialTheme.colorScheme.surface,
@@ -695,30 +707,14 @@ private fun ContactDetailBody(
             )
         }
 
-        // Taking back a STOP here would not lift the carrier's block, so only a record made by hand has a button.
-        val stoppedByCustomer = isCarrierEnforcedOptOut(contact.opt_out_source)
-        if (contact.opted_out && (stoppedByCustomer || contact.can_opt_in != false)) {
-            PaperCard(Modifier.fillMaxWidth().padding(horizontal = CONTACT_SIDE).padding(top = 12.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        t(if (stoppedByCustomer) "contactsTasks.optedOutByCarrier" else "contactsTasks.optedOutByHand"),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (!stoppedByCustomer) {
-                        SecondaryButton(
-                            enabled = !working,
-                            onClick = {
-                                haptics.confirm()
-                                runAction {
-                                    mutations.revokeOptOut(companyId, contact.id)
-                                    onChanged()
-                                }
-                            },
-                            compact = true,
-                        ) { Text(t(if (working) "contactsTasks.working" else "contactsTasks.markOptedInAgain")) }
-                    }
-                }
-            }
+        // Our own record is taken back in the menu. A block their carrier holds can't be.
+        if (contact.opted_out && isCarrierEnforcedOptOut(contact.opt_out_source)) {
+            Text(
+                t("contactsTasks.optedOutByCarrier"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = CONTACT_SIDE).padding(top = 12.dp),
+            )
         }
 
         // #695: only when a record was folded into this one.
@@ -742,18 +738,21 @@ private fun ContactDetailBody(
             details = details,
             tags = contact.tags,
             onEdit = onEdit.takeIf { canWrite },
-            onText = onComposeNumber?.let { compose -> { number -> compose(contact.id, number) } },
-            onCall = ::startCall,
+            onText = onComposeNumber?.takeIf { mayReach }?.let { compose -> { number -> compose(contact.id, number) } },
+            onCall = ::startCall.takeIf { mayReach },
         )
-        if (onOpenTask != null) ContactTasksSection(graph, companyId, contact.id, tasksMade, onOpenTask)
+        // Undoing a merge gives part of these lists back to the other customer.
+        key(contact.merged_from?.id) {
+            if (onOpenTask != null) ContactTasksSection(graph, companyId, contact.id, tasksMade, onOpenTask)
 
-        Spacer(Modifier.height(8.dp))
-        if (gallery is LoadState.Failed || !gallery.valueOrNull()?.items.isNullOrEmpty()) {
-            MoreRow(t("thread.photosAndFiles"), style = MaterialTheme.typography.titleSmall, side = CONTACT_SIDE, onOpen = onOpenFiles)
+            Spacer(Modifier.height(8.dp))
+            if (gallery is LoadState.Failed || !gallery.valueOrNull()?.items.isNullOrEmpty()) {
+                MoreRow(t("thread.photosAndFiles"), style = MaterialTheme.typography.titleSmall, side = CONTACT_SIDE, onOpen = onOpenFiles)
+            }
+            ContactCallsFold(graph, mutations, companyId, contact.id, blocked = blockedSender != null, onOpenCall)
+            if (onOpenConversation != null) ContactConversationsFold(conversations, onOpenConversation)
+            ContactHistoryFold(graph, companyId, contact.id, memberNames(members)::get, onOpenConversation, onOpenTask)
         }
-        ContactCallsFold(graph, mutations, companyId, contact.id, blocked = blockedSender != null, onOpenCall)
-        if (onOpenConversation != null) ContactConversationsFold(conversations, onOpenConversation)
-        ContactHistoryFold(graph, companyId, contact.id, memberNames(members)::get, onOpenConversation, onOpenTask)
 
         Spacer(Modifier.height(24.dp))
     }
@@ -993,7 +992,8 @@ internal fun AutosaveField(
     maxLength: Int,
     placeholder: String,
     singleLine: Boolean,
-    save: suspend (String?) -> Unit,
+    /** `was` is the text it was written over. */
+    save: suspend (value: String?, was: String) -> Unit,
     /** The form this is part of, so that closing it waits for this field. */
     saves: FormSaves,
     keyboard: KeyboardType = KeyboardType.Text,
@@ -1008,10 +1008,10 @@ internal fun AutosaveField(
     var value by remember(fieldKey) { mutableStateOf(initial) }
     var state by remember(fieldKey) { mutableStateOf(SaveState.Idle) }
 
-    val autosave = rememberDebouncedTextSave(fieldKey, appScope, initial) { valueToSave ->
+    val autosave = rememberDebouncedTextSave(fieldKey, appScope, initial) { valueToSave, was ->
         state = SaveState.Saving
         try {
-            save(valueToSave.ifEmpty { null })
+            save(valueToSave.ifEmpty { null }, was)
             state = SaveState.Saved
             true
         } catch (_: Exception) {

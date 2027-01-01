@@ -128,7 +128,7 @@ struct PaymentsSectionView: View {
                 // it happens to be owner-only today is how a gate silently
                 // changes meaning when that action's rule moves.
                 if scope.role != MemberRole.owner,
-                   account.resolvedReadiness == .notConnected {
+                   [.notConnected, .onboardingIncomplete].contains(account.resolvedReadiness) {
                     // Honest, and specific about WHICH role. Connecting the
                     // account binds a legal entity and a bank account, so the
                     // server holds it to the owner alone — an admin or a

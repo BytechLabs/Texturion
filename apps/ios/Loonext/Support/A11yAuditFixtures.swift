@@ -717,6 +717,7 @@ struct A11yNewTaskSurface: View {
 struct A11yContactSurface: View {
     var contactId = A11yFixtureData.contactId
     var place: ContactPlace?
+    var role = MemberRole.owner
 
     @State private var graph = A11yFixtureGraph.make()
 
@@ -729,10 +730,10 @@ struct A11yContactSurface: View {
                 onOpenConversation: { _ in },
                 onComposeNew: { _ in },
                 callerIdName: "Sam Rivera",
-                canUnmerge: true,
-                canDelete: true,
-                canWrite: true,
-                role: MemberRole.owner,
+                canUnmerge: role == MemberRole.owner,
+                canDelete: role == MemberRole.owner,
+                canWrite: MemberRole.has(role, Capability.conversationsNote),
+                role: role,
                 place: place,
                 onComposeNumber: { _, _ in }
             )

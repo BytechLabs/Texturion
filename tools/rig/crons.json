@@ -124,9 +124,10 @@
         "job:expire-payment-requests",
         "job:workspace-mfa-notices",
         "job:reconcile-outbound-receipts",
-        "job:start-next-visits"
+        "job:start-next-visits",
+        "job:ops-snapshot"
       ],
-      "note": "Receipt reconciliation only runs in production. start-next-visits only writes to the database. Usage goes to Stripe's shared test mode, which S01's meter check reads. sweep-stale-calls hangs up a runaway leg through the guard's leg-command class."
+      "note": "ops-snapshot sends one event with totals, filed under the rig. Receipt reconciliation only runs in production. start-next-visits only writes to the database. Usage goes to Stripe's shared test mode, which S01's meter check reads. sweep-stale-calls hangs up a runaway leg through the guard's leg-command class."
     },
     {
       "config": "apps/api/wrangler.jsonc",

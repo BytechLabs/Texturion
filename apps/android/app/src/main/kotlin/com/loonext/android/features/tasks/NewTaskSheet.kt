@@ -260,7 +260,7 @@ internal fun NewTaskForm(
                     onAssignees = state::pickPeople,
                     onCustomer = if (fromSource) null else state::pickCustomer,
                     onAddress = { state.address = it },
-                    onNotes = { state.notes = it },
+                    onNotes = { notes, _ -> state.notes = notes },
                     onPriority = state::pickPriority,
                     onAddLabel = state::addLabel,
                     onRemoveLabel = state::removeLabel,

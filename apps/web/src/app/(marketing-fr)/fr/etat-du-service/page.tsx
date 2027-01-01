@@ -12,7 +12,8 @@ export const metadata: Metadata = buildMetadata({
   path: PATH,
 });
 
-export const revalidate = 60;
+// Like /status: the live line is read on every visit.
+export const dynamic = "force-dynamic";
 
 export default function EtatDuServicePage() {
   return <StatusPageBody locale="fr-CA" />;
