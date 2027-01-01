@@ -136,6 +136,9 @@ describe("the conversation's header", () => {
     dom.render(header({ contact: { ...CONVERSATION.contact, name: null } }, { onAddName }));
     dom.fireEvent.click(dom.screen.getByRole("button", { name: "Add a name" }));
     expect(onAddName).toHaveBeenCalledOnce();
+    dom.cleanup();
+    dom.render(header({ contact: { ...CONVERSATION.contact, name: null } }, { onAddName: undefined }));
+    expect(dom.screen.queryByRole("button", { name: "Add a name" })).toBeNull();
   });
 
   it("marks an urgent conversation until it is closed", () => {

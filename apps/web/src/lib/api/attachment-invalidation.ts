@@ -58,7 +58,7 @@ function updateMessageFiles(
       },
   );
   queryClient.setQueriesData<ConversationDetail>(
-    { queryKey: [companyId, "conversations", "detail"] },
+    { queryKey: keys.conversations.details(companyId) },
     (detail) =>
       detail && {
         ...detail,

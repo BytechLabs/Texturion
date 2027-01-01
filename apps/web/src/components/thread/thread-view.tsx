@@ -506,9 +506,9 @@ function ThreadLoaded({
           } : undefined}
           nameOpened={view === nameOpens}
           onOpenPanel={() => showPanel(view === nameOpens ? null : nameOpens, wide || covers ? "replace" : "push")}
-          onAddName={() => {
+          onAddName={view === "details" ? undefined : () => {
             setNameAsked(true);
-            if (view !== "details") showPanel("details");
+            showPanel("details");
           }}
           onCatchUp={catchUp.offered ? catchUp.ask : undefined}
           onFind={() => setFindOpen(true)}
