@@ -276,7 +276,7 @@ struct PlannerDayCard: View {
                             .accessibilityLabel(text("contactsTasks.repeatingTask"))
                     }
                     if isSaidAbove {
-                        Image(systemName: "exclamationmark.triangle.fill")
+                        Image(systemName: "exclamationmark.triangle")
                             .font(.scaled(IconSize.small))
                             .foregroundStyle(BrandColor.overdueAmber)
                             .accessibilityLabel(text("contactsTasks.planNeedsLook"))

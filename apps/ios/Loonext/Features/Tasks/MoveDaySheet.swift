@@ -367,7 +367,7 @@ struct PlannerWarningRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(systemName: "exclamationmark.triangle")
                 .font(.scaled(IconSize.small))
                 .foregroundStyle(BrandColor.overdueAmber)
                 .accessibilityHidden(true)
