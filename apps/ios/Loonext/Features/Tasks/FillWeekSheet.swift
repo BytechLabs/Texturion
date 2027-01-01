@@ -195,9 +195,9 @@ struct FillWeekSheet: View {
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: isBooked ? "checkmark.circle.fill" : "circle")
-                    .font(.scaled(IconSize.standard))
-                    .foregroundStyle(isBooked ? BrandColor.olive : BrandColor.muted600)
+                Image(systemName: isBooked ? "checkmark.square.fill" : "square")
+                    .font(.scaled(IconSize.large))
+                    .foregroundStyle(isBooked ? BrandColor.ink : BrandColor.muted600)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(BrandColor.ink)
