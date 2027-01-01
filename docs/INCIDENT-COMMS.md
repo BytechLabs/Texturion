@@ -168,11 +168,11 @@ already use offers subscribe-by-email. Direct email to affected owners (§2) is
 the channel that reaches customers. A status provider that brings a mailing
 list would be a new vendor account, which the founder has ruled out.
 
-**A KV read per request would be a cost center** on a page that gets linked around
-during an incident, so the page caches at the edge for 60 seconds
-(`revalidate = 60`). An incident line can therefore be up to a minute stale, which
-is far inside the fifteen-minute commitment in §3, and a link storm cannot turn the
-status page into a bill.
+**The page reads KV on every visit** (`force-dynamic`), because every other finished
+page is served from the files of the last release and would show an old line until the
+next one. KV keeps what it read for up to a minute in each place, so a link storm costs
+little, and an incident line can be about a minute late, far inside the fifteen-minute
+commitment in §3.
 
 ## 6. What must never be added to `/status`
 

@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
@@ -47,14 +49,36 @@ function renderedLabels(document) {
     (element) => element.textContent.replaceAll(/\s+/gu, " ").trim()).filter(Boolean));
 }
 
-function readPage(path) {
+/** Started for the first page that is rendered on every visit, such as /status. */
+let server = null;
+process.on("exit", () => server?.kill());
+const SERVER = "http://127.0.0.1:3188";
+
+async function renderedPage(path) {
+  server ??= spawn(
+    process.execPath,
+    [createRequire(import.meta.url).resolve("next/dist/bin/next"), "start", "-p", "3188", "-H", "127.0.0.1"],
+    { cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: ["ignore", "ignore", "inherit"] },
+  );
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (server.exitCode !== null) throw new Error("The built website stopped before it answered.");
+    const response = await fetch(`${SERVER}${path}`, { redirect: "manual" }).catch(() => null);
+    if (response?.status === 200) return response.text();
+    if (response) throw new Error(`${path} answered ${response.status}.`);
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+  }
+  throw new Error("The built website never answered.");
+}
+
+async function readPage(path) {
   const file = new URL(`../.next/server/app${path === "/" ? "/index" : path}.html`, import.meta.url);
-  return parser.parseFromString(readFileSync(file, "utf8"), "text/html");
+  const html = existsSync(file) ? readFileSync(file, "utf8") : await renderedPage(path);
+  return parser.parseFromString(html, "text/html");
 }
 
 for (const page of TRANSLATED_PAGES) {
   if (page.index === false) continue;
-  const document = readPage(page.fr);
+  const document = await readPage(page.fr);
   if (document.documentElement.lang !== "fr-CA") {
     errors.push(`${page.fr}: expected lang="fr-CA"`);
   }
@@ -78,7 +102,7 @@ for (const page of TRANSLATED_PAGES) {
     }
   }
 
-  const english = renderedLabels(readPage(page.en));
+  const english = renderedLabels(await readPage(page.en));
   const french = renderedLabels(document);
   labels += french.size;
   for (const label of french) {
@@ -90,6 +114,7 @@ for (const page of TRANSLATED_PAGES) {
 }
 
 await dom.happyDOM.close();
+server?.kill();
 console.log(`Checked ${pages} French pages, ${labels} rendered labels, and ${links} internal links.`);
 
 // Check built URLs, including responsive picture sources and the optional
