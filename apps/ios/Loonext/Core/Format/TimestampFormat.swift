@@ -267,7 +267,9 @@ enum TimestampFormat {
         case .now:
             return isExact ? time : AppStrings.translate(words, "time.now")
         case .minutesAgo:
-            return isExact ? time : "\(shape.minutes)m"
+            return isExact
+                ? time
+                : AppStrings.translate(words, "time.minutesAgo", ["count": String(shape.minutes)])
         case .today:
             return time
         case .yesterday:

@@ -226,12 +226,19 @@ struct ClosedWorkspace: Codable, Sendable {
     let plan_renews_on: String?
 }
 
+/// One that support locked until it knows whose it is (D337). Nobody can open it until then.
+struct LockedWorkspace: Codable, Sendable {
+    let company_id: String
+    let name: String
+}
+
 /// GET /v1/me — optionally hydrated with `company` when X-Company-Id is sent.
 struct Me: Codable, Sendable {
     let user_id: String
     let display_name: String
     let memberships: [Membership]
     @Default<DefaultEmptyList<ClosedWorkspace>> var closed_workspaces: [ClosedWorkspace] = []
+    @Default<DefaultEmptyList<LockedWorkspace>> var locked_workspaces: [LockedWorkspace] = []
     /// #386: nil when email can reach this person, which is the common case.
     /// Present when their address hard-bounced or reported us as spam — the
     /// only other symptom is that their notifications stop, which looks

@@ -72,7 +72,7 @@ describe("\"On my way\" from the task", () => {
     world();
     await expect(ask({ canText: false })).resolves.toBeNull();
     vi.mocked(getSendGates).mockResolvedValueOnce({
-      aupEnforcement: "none", paused: false, subscriptionActive: false, usApproved: true, caAllowed: true,
+      aupEnforcement: "none", paused: false, isLocked: false, subscriptionActive: false, usApproved: true, caAllowed: true,
     });
     await expect(ask()).resolves.toBeNull();
   });

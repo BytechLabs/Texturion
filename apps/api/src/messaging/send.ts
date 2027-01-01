@@ -163,7 +163,7 @@ async function checkSendAvailability(
   if (await isKilled(env, "kill:outbound-send", companyId)) {
     throw new ApiError(
       "service_unavailable",
-      "Texting is paused while we deal with an issue. Nothing you sent was lost.",
+      "Texting is paused while we fix a problem. Nothing you sent was lost.",
       { key: "apiRefusals.outboundSendPaused" },
     );
   }
@@ -185,6 +185,14 @@ async function checkSendAvailability(
    * looking — not in an API error that would either be uselessly vague or
    * would hand a real abuser a description of the detector.
    */
+  // D337: whoever got in may have written the automatic replies.
+  if (gates.isLocked) {
+    throw new ApiError(
+      "sending_suspended",
+      "This workspace is locked while our support finds out whose it is. Nothing is sent from it.",
+      { key: "apiRefusals.workspaceLocked" },
+    );
+  }
   if (gates.aupEnforcement === "suspended") {
     throw new ApiError(
       "sending_suspended",

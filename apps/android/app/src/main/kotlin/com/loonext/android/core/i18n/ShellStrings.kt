@@ -187,6 +187,9 @@ object ShellStrings : AppStrings.Section {
         "shell.setUpOwnBusiness" to "Set up my own business",
 
         "shell.workspaceClosed" to "Closed",
+        "shell.lockedTitle" to "{name} is locked for now",
+        "shell.lockedFor" to
+            "Our support is finding out whose it is. Texts and calls from your customers keep arriving.",
         "shell.closedTitle" to "{name} is closed",
         "shell.closedForOwner" to
             "It will be erased on {date}. Until then you can reopen it and get everything " +
@@ -326,7 +329,7 @@ object ShellStrings : AppStrings.Section {
         "shell.callEndedRejectedOverLimit" to "Calling limit reached",
         "shell.callEndedLinePaused" to "Number paused",
         "shell.callEndedStuckCallCleanedUp" to "The call stopped responding and was ended",
-        "shell.callEndedIntentExpired" to "The transfer timed out",
+        "shell.callEndedIntentExpired" to "The transfer took too long",
         "shell.callEndedVoicemailFailed" to "The voicemail could not record",
         "shell.callEndedCarrierRefused" to "The carrier refused the call",
         "shell.callEndedPlacerHungUp" to "Hung up on our side",
@@ -473,6 +476,9 @@ object ShellStrings : AppStrings.Section {
         "shell.setUpOwnBusiness" to "Configurer ma propre entreprise",
 
         "shell.workspaceClosed" to "Fermé",
+        "shell.lockedTitle" to "{name} est verrouillé pour l’instant",
+        "shell.lockedFor" to
+            "Notre équipe de soutien vérifie à qui il appartient. Les textos et les appels de vos clients continuent d’arriver.",
         "shell.closedTitle" to "{name} est fermé",
         "shell.closedForOwner" to
             "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir " +
@@ -583,7 +589,7 @@ object ShellStrings : AppStrings.Section {
         "shell.callEndedRejectedOverLimit" to "Limite d'appels atteinte",
         "shell.callEndedLinePaused" to "Ligne en pause",
         "shell.callEndedStuckCallCleanedUp" to "L'appel ne répondait plus et a été terminé",
-        "shell.callEndedIntentExpired" to "Le transfert a expiré",
+        "shell.callEndedIntentExpired" to "Le transfert a pris trop de temps",
         "shell.callEndedVoicemailFailed" to "Le message vocal n'a pas pu être enregistré",
         "shell.callEndedCarrierRefused" to "L'opérateur a refusé l'appel",
         "shell.callEndedPlacerHungUp" to "Raccroché de notre côté",

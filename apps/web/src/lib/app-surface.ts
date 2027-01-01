@@ -37,6 +37,8 @@ const EXTRA_APP_PREFIXES = [
   "/pay",
   // The page behind "This wasn't me" in an email (D331), for somebody who may be signed out.
   "/not-me",
+  // The pages behind the emails about giving a workspace back (D337).
+  "/recovery",
   // The website button's live preview, framed by Settings on the app host. On
   // neither list it was 308ed to the marketing apex, which only lets itself
   // frame its pages, so Settings showed "loonext.com refused to connect".

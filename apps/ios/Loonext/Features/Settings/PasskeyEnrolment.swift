@@ -2,7 +2,7 @@ import AuthenticationServices
 import Foundation
 import UIKit
 
-/// #473 — enrolling a passkey on iOS, through AuthenticationServices.
+/// #473 — making and using a passkey on iOS, through AuthenticationServices.
 ///
 /// ## The case for this being the iOS story rather than a nice extra
 ///
@@ -42,6 +42,12 @@ enum Passkeys {
         let challenge: Data
         let userId: Data
         let userName: String
+    }
+
+    /// What the caller needs out of the server's request options.
+    struct RequestOptions: Equatable {
+        let challenge: Data
+        let credentialIds: [Data]
     }
 
     /// Base64url without padding, per the WebAuthn spec's `Base64URLString`.
@@ -97,6 +103,61 @@ enum Passkeys {
             ?? (user["displayName"] as? String)
             ?? ""
         return CreationOptions(challenge: challenge, userId: userId, userName: name)
+    }
+
+    /// The same for the server's `PublicKeyCredentialRequestOptionsJSON`, which names the
+    /// passkeys this person has.
+    static func requestOptions(fromJson json: String) -> RequestOptions? {
+        guard let root = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+              let challenge = (root["challenge"] as? String).flatMap(base64UrlDecode),
+              let allowed = root["allowCredentials"] as? [[String: Any]]
+        else { return nil }
+        let ids = allowed.compactMap { ($0["id"] as? String).flatMap(base64UrlDecode) }
+        return ids.isEmpty ? nil : RequestOptions(challenge: challenge, credentialIds: ids)
+    }
+
+    /// Build the `AuthenticationResponseJSON` the server's verify step expects.
+    static func authenticationResponseJson(
+        credentialId: Data,
+        clientDataJson: Data,
+        authenticatorData: Data,
+        signature: Data
+    ) -> String? {
+        let id = base64UrlEncode(credentialId)
+        let payload: [String: Any] = [
+            "id": id,
+            "rawId": id,
+            "type": "public-key",
+            "response": [
+                "clientDataJSON": base64UrlEncode(clientDataJson),
+                "authenticatorData": base64UrlEncode(authenticatorData),
+                "signature": base64UrlEncode(signature),
+            ],
+            "clientExtensionResults": [String: String](),
+        ]
+        return (try? JSONSerialization.data(withJSONObject: payload))
+            .flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    /// Asks this phone for a passkey made before, and answers with the response the server
+    /// checks. Nil when the person closed the sheet.
+    @MainActor
+    static func use(optionsJson: String) async throws -> String? {
+        guard let options = requestOptions(fromJson: optionsJson) else { throw PasskeyProblem() }
+        guard let authorization = try await PasskeyEnrolment().useCredential(
+            rpId: relyingPartyId, options: options
+        ) else { return nil }
+        guard let used = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion,
+              let authenticatorData = used.rawAuthenticatorData,
+              let signature = used.signature,
+              let response = authenticationResponseJson(
+                  credentialId: used.credentialID,
+                  clientDataJson: used.rawClientDataJSON,
+                  authenticatorData: authenticatorData,
+                  signature: signature
+              )
+        else { throw PasskeyProblem() }
+        return response
     }
 
     /// Build the `RegistrationResponseJSON` GoTrue's verify step expects.
@@ -177,7 +238,10 @@ enum Passkeys {
     }
 }
 
-/// Runs the platform's passkey creation sheet and hands back the credential.
+/// Whoever catches this says their own sentence about it.
+struct PasskeyProblem: Error {}
+
+/// Runs the platform's passkey sheet and hands back the credential.
 ///
 /// A class with a strong self-reference for the duration: `ASAuthorizationController`
 /// holds its delegate weakly, so a flow driven from a free function would be
@@ -208,6 +272,28 @@ final class PasskeyEnrolment: NSObject {
             name: options.userName,
             userID: options.userId
         )
+        // The server refuses a passkey used without a face, a fingerprint or the screen lock.
+        request.userVerificationPreference = .required
+        return try await perform(request)
+    }
+
+    /// The same sheet for a passkey made before.
+    func useCredential(
+        rpId: String,
+        options: Passkeys.RequestOptions
+    ) async throws -> ASAuthorization? {
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(
+            relyingPartyIdentifier: rpId
+        )
+        let request = provider.createCredentialAssertionRequest(challenge: options.challenge)
+        request.allowedCredentials = options.credentialIds.map {
+            ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0)
+        }
+        request.userVerificationPreference = .required
+        return try await perform(request)
+    }
+
+    private func perform(_ request: ASAuthorizationRequest) async throws -> ASAuthorization? {
         let controller = ASAuthorizationController(authorizationRequests: [request])
         controller.delegate = self
         controller.presentationContextProvider = self

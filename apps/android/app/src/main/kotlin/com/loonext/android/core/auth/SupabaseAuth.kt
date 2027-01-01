@@ -45,17 +45,19 @@ internal val AUTH_REFUSALS = mapOf(
 )
 
 /**
- * #473 — a WebAuthn creation ceremony, waiting for an authenticator.
+ * #473 — what the server asks this phone to do with a passkey.
  *
- * [creationOptionsJson] is the server's PublicKeyCredentialCreationOptionsJSON
- * verbatim. It is a String rather than a parsed object on purpose: this app is
+ * [optionsJson] is the server's standard passkey options JSON, verbatim. It is a String rather than a parsed object on purpose: this app is
  * a courier between GoTrue and Credential Manager, and every field it re-encodes
  * is a field it can corrupt.
  */
 data class WebauthnChallenge(
     val challengeId: String,
-    val creationOptionsJson: String,
+    val optionsJson: String,
 )
+
+/** Making a passkey, or using one that was made before. */
+enum class PasskeyStep(val wire: String) { CREATE("create"), USE("request") }
 
 @Serializable
 data class AuthUser(
@@ -362,7 +364,7 @@ class SupabaseAuth(
     }
 
     /**
-     * Ask for a creation ceremony.
+     * Ask what this device should do with a passkey: make one or use one.
      *
      * `rpOrigins` carries the https origin rather than an `android:apk-key-hash`
      * entry: Credential Manager builds the origin itself from the calling
@@ -373,6 +375,7 @@ class SupabaseAuth(
         accessToken: String,
         factorId: String,
         rpId: String,
+        step: PasskeyStep,
     ): WebauthnChallenge {
         val body = json.parseToJsonElement(
             request(
@@ -389,18 +392,17 @@ class SupabaseAuth(
 
         val webauthn = body["webauthn"]?.jsonObject
             ?: throw IllegalStateException("challenge carried no webauthn options")
-        // Enrolling a fresh factor can only be a creation ceremony. If the
-        // server asks for an assertion instead, something is being replayed —
-        // stop rather than sign whatever was sent.
+        // Setting one up asks for a new passkey, signing in for the one they have.
+        // Anything else is stopped rather than signed.
         val type = webauthn["type"]?.jsonPrimitive?.content
-        if (type != "create") throw IllegalStateException("unexpected ceremony: $type")
+        if (type != step.wire) throw IllegalStateException("unexpected ceremony: $type")
 
         return WebauthnChallenge(
             challengeId = body["id"]!!.jsonPrimitive.content,
-            // PublicKeyCredentialCreationOptionsJSON, exactly as Credential
-            // Manager's `requestJson` wants it. Passed through untouched: every
+            // The standard options JSON, exactly as Credential Manager's
+            // `requestJson` wants it. Passed through untouched: every
             // base64url field in here is the server's to define.
-            creationOptionsJson = webauthn["credential_options"]
+            optionsJson = webauthn["credential_options"]
                 ?.jsonObject
                 ?.get("publicKey")
                 ?.toString()
@@ -417,7 +419,8 @@ class SupabaseAuth(
         factorId: String,
         challengeId: String,
         rpId: String,
-        registrationResponseJson: String,
+        step: PasskeyStep,
+        responseJson: String,
     ): AuthSession =
         json.decodeFromString<AuthSession>(
             request(
@@ -427,13 +430,13 @@ class SupabaseAuth(
                     putJsonObject("webauthn") {
                         put("rpId", rpId)
                         putJsonArray("rpOrigins") { add("https://$rpId") }
-                        put("type", "create")
-                        // RegistrationResponseJSON from Credential Manager,
+                        put("type", step.wire)
+                        // Credential Manager's own response JSON,
                         // re-parsed rather than re-built: re-encoding it by hand
                         // is how a clientDataJSON stops matching its signature.
                         put(
                             "credential_response",
-                            json.parseToJsonElement(registrationResponseJson),
+                            json.parseToJsonElement(responseJson),
                         )
                     }
                 },

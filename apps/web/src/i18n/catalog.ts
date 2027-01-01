@@ -67,6 +67,7 @@ import { calendarFeedEn, calendarFeedFr } from "./sections/calendarFeed";
 import { domainEn, domainFr } from "./sections/domain";
 import { trashEn, trashFr } from "./sections/trash";
 import { notMeEn, notMeFr } from "./sections/notMe";
+import { recoveryEn, recoveryFr } from "./sections/recovery";
 import { quotesEn, quotesFr } from "./sections/quotes";
 import { recordMenuEn, recordMenuFr } from "./sections/recordMenu";
 import { webhooksEn, webhooksFr } from "./sections/webhooks";
@@ -107,6 +108,7 @@ const paymentsEn = {
   owes: "{amount} owed",
   forDay: "Overdue, 1 day",
   forDays: "Overdue, {days} days",
+  lateReminded: "Overdue, reminded",
   lineIs: "{state}, {amount}",
   cancelRequest: "No longer owed",
   showMore: "{count} more",
@@ -274,6 +276,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   owes: "{amount} à payer",
   forDay: "En retard, 1 jour",
   forDays: "En retard, {days} jours",
+  lateReminded: "En retard, rappel envoyé",
   lineIs: "{state}, {amount}",
   cancelRequest: "N'est plus dû",
   showMore: "{count} de plus",
@@ -418,6 +421,7 @@ export const EN = {
   domain: domainEn,
   trash: trashEn,
   notMe: notMeEn,
+  recovery: recoveryEn,
   quotes: quotesEn,
   webhooks: webhooksEn,
   apiKeys: apiKeysEn,
@@ -453,6 +457,7 @@ export const FR_CA: Catalog = {
   domain: domainFr,
   trash: trashFr,
   notMe: notMeFr,
+  recovery: recoveryFr,
   quotes: quotesFr,
   webhooks: webhooksFr,
   apiKeys: apiKeysFr,

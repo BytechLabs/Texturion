@@ -227,7 +227,7 @@ enum WebhooksStrings {
             "webhooks.event.callDeleted": "Un appel ou un message vocal est supprimé",
             "webhooks.event.paymentPaid": "Un paiement est reçu",
             "webhooks.event.paymentRefunded": "Un paiement est remboursé",
-            "webhooks.event.quoteAccepted": "Un devis est accepté",
+            "webhooks.event.quoteAccepted": "Une soumission est acceptée",
             "webhooks.urlError.notAUrl": "Ça ne ressemble pas à une adresse web.",
             "webhooks.urlError.notHttps":
                 "L'adresse doit commencer par https://. Avec http, quelqu'un d'autre "

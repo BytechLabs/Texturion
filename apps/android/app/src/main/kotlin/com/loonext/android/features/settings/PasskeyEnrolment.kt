@@ -6,8 +6,13 @@ import android.content.ContextWrapper
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import com.loonext.android.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,13 +25,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * #473 — enrolling a passkey on Android, through Credential Manager.
+ * #473 — making and using a passkey on Android, through Credential Manager.
  *
  * ## What this file is, and is not
  *
- * It is a courier. GoTrue produces `PublicKeyCredentialCreationOptionsJSON`,
- * Credential Manager consumes it and produces `RegistrationResponseJSON`, and
- * GoTrue consumes that. Both are the shapes the WebAuthn spec defines, so the
+ * It is a courier. Our server produces the options, Credential Manager consumes
+ * them and produces a response, and our server consumes that. Both are the shapes the WebAuthn spec defines, so the
  * two ends already agree and nothing here parses, re-encodes, or base64s
  * anything. No private key is ever visible to this process — the credential is
  * created and held by the platform, behind the user's own screen lock.
@@ -132,8 +136,8 @@ private const val LOGIN_CREDS_RELATION = "delegate_permission/common.get_login_c
 
 /** What came back from the platform's passkey sheet. */
 sealed interface PasskeyResult {
-    /** The registration response JSON, ready for GoTrue verbatim. */
-    data class Created(val registrationResponseJson: String) : PasskeyResult
+    /** Credential Manager's response JSON, ready for our server verbatim. */
+    data class Answered(val responseJson: String) : PasskeyResult
 
     /** Somebody dismissed the sheet. Not a failure to report. */
     data object Dismissed : PasskeyResult
@@ -169,7 +173,7 @@ suspend fun createPasskey(
         )
         val created = response as? CreatePublicKeyCredentialResponse
             ?: return PasskeyResult.Failed(message = null, domainNotAssociated = false)
-        PasskeyResult.Created(created.registrationResponseJson)
+        PasskeyResult.Answered(created.registrationResponseJson)
     } catch (_: CreateCredentialCancellationException) {
         PasskeyResult.Dismissed
     } catch (cause: CreateCredentialException) {
@@ -177,6 +181,27 @@ suspend fun createPasskey(
             message = cause.errorMessage?.toString(),
             domainNotAssociated = cause.isDomainAssociationFailure(),
         )
+    }
+}
+
+/** Run the platform's sheet for a passkey that was made before. Needs an [Activity] too. */
+suspend fun usePasskey(
+    context: Context,
+    requestOptionsJson: String,
+): PasskeyResult {
+    val failed = PasskeyResult.Failed(message = null, domainNotAssociated = false)
+    val activity = context.findActivity() ?: return failed
+    return try {
+        val response = CredentialManager.create(activity).getCredential(
+            context = activity,
+            request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(requestOptionsJson))),
+        )
+        val used = response.credential as? PublicKeyCredential ?: return failed
+        PasskeyResult.Answered(used.authenticationResponseJson)
+    } catch (_: GetCredentialCancellationException) {
+        PasskeyResult.Dismissed
+    } catch (_: GetCredentialException) {
+        failed
     }
 }
 

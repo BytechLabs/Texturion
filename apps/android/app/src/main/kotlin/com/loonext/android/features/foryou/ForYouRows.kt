@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.tasks.DoneCircle
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.ActionMenu
+import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.IconSize
@@ -51,6 +53,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.plainText
 import com.loonext.android.ui.common.spokenAs
 
@@ -66,6 +69,8 @@ internal fun PersonRow(
     onOpen: () -> Unit,
     detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     at: String? = null,
+    /** The dot of something nobody has opened yet, by the time. */
+    isNew: Boolean = false,
     chip: (@Composable () -> Unit)? = null,
     /** Stands where the face would, for a row that is about something else. */
     sign: (@Composable () -> Unit)? = null,
@@ -75,7 +80,12 @@ internal fun PersonRow(
     val known = name?.takeIf { it.isNotBlank() }
     val shownName = known ?: phone?.let(::formatPhone) ?: t("inbox.forYouUnknownCaller")
     val time: (@Composable () -> Unit)? = at?.let {
-        { Timestamp(it, textStyle = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Timestamp(it, textStyle = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (isNew) AttentionDot()
+            }
+        }
     }
     Row(
         Modifier
@@ -122,6 +132,8 @@ internal fun PersonRow(
                     detail.visible,
                     style = MaterialTheme.typography.bodySmall,
                     color = detailColor,
+                    // What stands out doesn't rest on its colour alone.
+                    fontWeight = if (detailColor == MaterialTheme.colorScheme.onSurfaceVariant) null else FontWeight.SemiBold,
                     maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.spokenAs(detail),
@@ -235,6 +247,7 @@ internal fun MenuRow(
     val small = MaterialTheme.typography.bodySmall
     val strong = MaterialTheme.typography.bodyMedium
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val lines = if (isLargeText()) Int.MAX_VALUE else 1
     var open by remember { mutableStateOf(false) }
     Box {
         // Two lines of their own, so a long note never cuts the name above it.
@@ -247,47 +260,64 @@ internal fun MenuRow(
                 .alpha(if (busy) 0.55f else 1f)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = strong,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (actions.isNotEmpty()) {
-                        Icon(
-                            Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = quiet,
-                            modifier = Modifier.padding(start = 2.dp).size(IconSize.Small),
+            MenuRowLine(
+                { modifier ->
+                    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title,
+                            style = strong,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = lines,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        if (actions.isNotEmpty()) {
+                            Icon(
+                                Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = quiet,
+                                modifier = Modifier.padding(start = 2.dp).size(IconSize.Small),
+                            )
+                        }
                     }
-                }
-                if (amount != null) Text(amount, style = strong, fontWeight = FontWeight.Medium)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    detail.orEmpty(),
-                    style = small,
-                    color = quiet,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (note != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        sign?.let { Icon(it, contentDescription = null, tint = noteColor, modifier = Modifier.size(IconSize.Small)) }
-                        Text(note, style = small, color = noteColor)
+                },
+                { if (amount != null) Text(amount, style = strong, fontWeight = FontWeight.Medium) },
+            )
+            MenuRowLine(
+                { modifier ->
+                    if (detail != null) {
+                        Text(detail, modifier, style = small, color = quiet, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Spacer(modifier)
                     }
-                }
-            }
+                },
+                {
+                    if (note != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            sign?.let { Icon(it, contentDescription = null, tint = noteColor, modifier = Modifier.size(IconSize.Small)) }
+                            Text(note, style = small, color = noteColor)
+                        }
+                    }
+                },
+            )
         }
         // As tall as the row, so with no room below, the menu stands over it and the name still shows.
         Box(Modifier.matchParentSize().padding(start = 16.dp)) {
             ActionMenu(open, { open = false }, actions + LineAction(t("payments.openConversation"), onSelect = onOpen))
+        }
+    }
+}
+
+/** What stands at the two ends of a line. At large text the second goes under the first, or it squeezes it away. */
+@Composable
+private fun MenuRowLine(start: @Composable (Modifier) -> Unit, end: @Composable () -> Unit) {
+    if (isLargeText()) {
+        start(Modifier)
+        end()
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            start(Modifier.weight(1f))
+            end()
         }
     }
 }

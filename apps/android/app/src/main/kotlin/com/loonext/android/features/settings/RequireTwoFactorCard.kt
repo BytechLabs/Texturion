@@ -158,6 +158,7 @@ internal fun RequireTwoFactorCard(scope: SettingsScope, company: CompanyView, on
 
     proof?.let { pending ->
         HandoverConfirmDialog(
+            graph = scope.graph,
             kind = pending.kind,
             pending = busy,
             rejected = codeRejected,

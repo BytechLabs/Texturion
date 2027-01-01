@@ -89,7 +89,9 @@ export async function listConversationViewers(
       .eq("company_id", args.companyId)
       .is("deactivated_at", null)
       // Customers can still text a closed workspace's number while it is held.
-      .is("companies.deleted_at", null),
+      .is("companies.deleted_at", null)
+      // D337: nobody of a locked one hears what customers write.
+      .is("companies.locked_at", null),
     "company members lookup",
   );
   if (members.length === 0) return [];

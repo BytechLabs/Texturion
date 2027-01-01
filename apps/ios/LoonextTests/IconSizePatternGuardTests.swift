@@ -8,6 +8,9 @@ import XCTest
 /// it; over 20 it is an illustration or a hero glyph. Both are outside the three, on
 /// purpose, and are not scanned.
 ///
+/// A symbol in a button or circle of a fixed size says so, with `inside:`, or it grows past the rim
+/// at large text.
+///
 /// P-0  the scan read source files and the tokens are in use.
 /// P-1  no file outside `IconSize.swift` sizes a symbol itself, unless named below.
 /// P-2  the exceptions are closed: an entry that no longer matches fails.
@@ -19,6 +22,8 @@ final class IconSizePatternGuardTests: XCTestCase {
         sharedFiles: ["Theme/IconSize.swift"],
         rules: [
             PatternRule(name: "symbol sized by hand", pattern: #"Image\(systemName:(?:[^()]|\([^()]*\))*\)(?:\s*\.[a-zA-Z]+\((?:[^()]|\([^()]*\))*\))*?\s*\.font\(\.(?:scaled\((?:1\d|20)(?:\.\d+)?[,)]|system\(size:\s*\d)"#),
+            // At the largest text it grows over the edge of the button it stands in.
+            PatternRule(name: "symbol that outgrows its box", pattern: #"\.font\(\.scaled\(IconSize\.\w+(?:, weight: \.\w+)?\)\)(?:\s*\.(?!frame)[a-zA-Z]+\((?:[^()]|\([^()]*\))*\))*?\s*\.frame\(width: (?:3[6-9]|[4-9]\d), height: (?:3[6-9]|[4-9]\d)"#),
         ],
         exceptions: [
             PatternException(

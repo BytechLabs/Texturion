@@ -115,6 +115,7 @@ struct OwnershipPrompt: View {
         .sheet(isPresented: sheetUp) {
             if let pending = proof {
                 HandoverProofSheet(
+                    graph: scope.graph,
                     kind: pending.kind,
                     pending: busy,
                     rejected: codeRejected,

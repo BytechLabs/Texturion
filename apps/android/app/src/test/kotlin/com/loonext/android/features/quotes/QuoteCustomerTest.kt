@@ -1,28 +1,28 @@
 package com.loonext.android.features.quotes
 
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.contacts.ContactDetailScreen
 import com.loonext.android.features.contacts.ContactMutations
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.theme.LoonextTheme
-import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -94,25 +94,16 @@ class QuoteCustomerTest {
         compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun shoot(name: String, sheet: Boolean = false) {
-        compose.waitForIdle()
-        val node = if (sheet) compose.onNode(isDialog()) else compose.onRoot()
-        val file = File("build/screenshots/evidence/$name.png").apply { parentFile?.mkdirs() }
-        file.outputStream().use {
-            node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
-
     private fun price() {
         val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
-        fields[0].performTextReplacement("1250")
-        fields[1].performTextReplacement("Rebuild the porch steps")
+        fields[0].assertIsFocused().performTextReplacement("Rebuild the porch steps")
+        fields[1].performTextReplacement("1250")
     }
 
     @Test
     fun `a customer is quoted from their page, and the conversation opens`() {
         show()
-        shoot("quote-customer-page")
+        compose.keepPicture("quote-customer-page")
         compose.onNodeWithText("New").performClick()
         compose.onNodeWithText("New quote").performClick()
         waitFor("Quote for Dana Whitfield")
@@ -120,7 +111,7 @@ class QuoteCustomerTest {
         waitFor("Put a number in")
         price()
         waitFor("1,250")
-        shoot("quote-customer-sheet", sheet = true)
+        compose.keepPicture("quote-customer-sheet")
         compose.onNodeWithText("Send for", substring = true).performClick()
         compose.waitUntil(5_000) { opened == "c9" }
 
@@ -133,17 +124,78 @@ class QuoteCustomerTest {
     }
 
     @Test
+    fun `several prices each need a name, and go out together`() {
+        show()
+        compose.onNodeWithText("New").performClick()
+        compose.onNodeWithText("New quote").performClick()
+        waitFor("Quote for Dana Whitfield")
+        price()
+        compose.onNodeWithText("Add another price").performClick()
+        compose.onNodeWithContentDescription("Name of price 1").assertIsFocused().performTextReplacement("Cedar and a new railing")
+        compose.onNodeWithContentDescription("Amount of price 2").performTextReplacement("900")
+        waitFor("Send for $900 to $1,250")
+        compose.onNodeWithText("Send for", substring = true).performClick()
+        waitFor("Give each price a name")
+
+        compose.onNodeWithText("Add another price").performClick()
+        compose.onNodeWithText("Add another price").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove price 3").performClick()
+        compose.onNodeWithContentDescription("Name of price 2").performTextReplacement("Pine steps")
+        waitFor("The prices hold for 14 days.")
+        compose.keepPicture("quote-customer-sheet-two-prices")
+        compose.onNodeWithContentDescription("Name of price 2").performTextReplacement(" Pine steps ")
+        compose.onNodeWithText("Send for", substring = true).performClick()
+        compose.waitUntil(5_000) { opened == "c9" }
+
+        val body = Json.parseToJsonElement(server.sent.first { it.startsWith("POST /v1/quotes {") }.substringAfter("quotes ")).jsonObject
+        assertEquals("90000", body.getValue("amount_cents").jsonPrimitive.content)
+        assertEquals(
+            """[{"name":"Cedar and a new railing","amount_cents":125000},{"name":"Pine steps","amount_cents":90000}]""",
+            body.getValue("options").toString(),
+        )
+    }
+
+    @Test
+    fun `taking a price away leaves the other, and one price is sent as one`() {
+        show()
+        compose.onNodeWithText("New").performClick()
+        compose.onNodeWithText("New quote").performClick()
+        waitFor("Quote for Dana Whitfield")
+        price()
+        compose.onNodeWithText("Add another price").performClick()
+        compose.onNodeWithContentDescription("Remove price 2").performClick()
+        compose.onNodeWithContentDescription("Name of price 1").assertDoesNotExist()
+        compose.onNodeWithText("Send for", substring = true).performClick()
+        compose.waitUntil(5_000) { opened == "c9" }
+        assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes {") && "\"options\":null" in it })
+    }
+
+    @Test
     fun `a price that can't be texted still opens where it waits`() {
         show(dark = true, locale = "fr-CA")
         compose.onNodeWithText("Créer").performClick()
-        compose.onNodeWithText("Faire un devis").performClick()
-        waitFor("Devis pour Dana Whitfield")
+        compose.onNodeWithText("Faire une soumission").performClick()
+        waitFor("Soumission pour Dana Whitfield")
         server.answers["POST /v1/quotes/q1/send"] =
             MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"no"}}""")
         price()
-        shoot("quote-customer-sheet-dark-fr", sheet = true)
+        compose.keepPicture("quote-customer-sheet-dark-fr")
         compose.onNodeWithText("Envoyer pour", substring = true).performClick()
         compose.waitUntil(5_000) { opened == "c9" }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.6f)
+    fun `three prices in large French still scroll to the last button`() {
+        show(locale = "fr-CA")
+        compose.onNodeWithText("Créer").performClick()
+        compose.onNodeWithText("Faire une soumission").performClick()
+        waitFor("Soumission pour Dana Whitfield")
+        price()
+        repeat(2) { compose.onNodeWithText("Ajouter un autre prix").performScrollTo().performClick() }
+        compose.keepPicture("quote-customer-sheet-three-prices-fr")
+        compose.onNodeWithText("Enregistrer le brouillon").performScrollTo().assertIsDisplayed()
+        compose.keepPicture("quote-customer-sheet-three-prices-fr-end")
     }
 
     @Test

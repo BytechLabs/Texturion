@@ -106,7 +106,7 @@ struct TaskDoneRing: View {
             if isDone {
                 Circle().fill(BrandColor.lime)
                 Image(systemName: "checkmark")
-                    .font(.scaled(IconSize.small, weight: .bold))
+                    .font(.scaled(IconSize.small, weight: .bold, inside: 22))
                     .foregroundStyle(BrandColor.onLime)
             } else {
                 Circle().strokeBorder(outline, lineWidth: 1.5)

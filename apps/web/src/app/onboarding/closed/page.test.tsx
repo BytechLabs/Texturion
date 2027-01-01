@@ -12,7 +12,7 @@ const { replace, apiFetch, writeCookie, server } = vi.hoisted(() => ({
   replace: vi.fn(),
   apiFetch: vi.fn(),
   writeCookie: vi.fn(),
-  server: { closed: [] as unknown[], memberships: [] as unknown[], invites: [] as unknown[] },
+  server: { closed: [] as unknown[], locked: [] as unknown[], memberships: [] as unknown[], invites: [] as unknown[] },
 }));
 
 vi.mock("next/navigation", () => {
@@ -58,6 +58,7 @@ function answer(path: string): unknown {
       display_name: "Jo",
       memberships: server.memberships,
       closed_workspaces: server.closed,
+      locked_workspaces: server.locked,
     };
   }
   if (path === "/v1/invites/mine") return { data: server.invites };
@@ -67,6 +68,7 @@ function answer(path: string): unknown {
 beforeEach(() => {
   vi.clearAllMocks();
   server.invites = [];
+  server.locked = [];
   apiFetch.mockImplementation(async (path: string) => answer(path));
 });
 
@@ -87,6 +89,16 @@ describe("a closed workspace", () => {
     await screen.findByRole("heading", { name: "Harbour Painting is closed" });
     expect(screen.getByText(/erased on Jan 23, 2027/)).toBeDefined();
     expect(screen.getByText(/renews on Jan 8, 2027/)).toBeDefined();
+  });
+
+  it("says that support locked one, with nothing to press for it", async () => {
+    server.locked = [{ company_id: "c-locked", name: "Cedar Plumbing" }];
+    mount([]);
+    await screen.findByRole("heading", { name: "Cedar Plumbing is locked for now" });
+    expect(screen.getByText(/finding out whose it is/)).toBeDefined();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Start a new workspace" })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("says nothing about a renewal when there won't be one", async () => {

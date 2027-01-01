@@ -99,14 +99,7 @@ export function CloseWorkspaceCard({ company }: { company: CompanyView }) {
 
       {/* #537 audit: the proof the server asks for before a business account ends.
           A sibling of the confirm dialog, so it stacks over it. */}
-      <HandoverConfirmDialog
-        kind={gate.kind}
-        pending={close.isPending || gate.requesting}
-        rejected={gate.rejected}
-        onConfirm={gate.handleConfirm}
-        onResend={gate.handleResend}
-        onCancel={gate.handleDismiss}
-      />
+      <HandoverConfirmDialog gate={gate} pending={close.isPending} />
     </div>
   );
 }

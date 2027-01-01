@@ -99,6 +99,14 @@ describe("the migration guard does not fire on privilege statements", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("passes a trigger that refuses a truncate", () => {
+    const result = guard(
+      "create trigger stays before update or delete or truncate on public.t\n" +
+        "  for each statement execute function public.no();\n",
+    );
+    expect(result).toMatchObject({ ok: true });
+  });
+
   it("passes a revoke split across lines", () => {
     const result = guard(
       "revoke\n  update,\n  delete,\n  truncate\n  on public.t\n  from public;\n",
@@ -120,6 +128,12 @@ describe("the migration guard still catches what it is for", () => {
       "a dropped table after a grant",
       "grant select on public.t to service_role;\ndrop table public.old_t;\n",
       "drops a table",
+    ],
+    [
+      "a real truncate after a trigger that refuses one",
+      "create trigger stays before delete or truncate on public.t for each statement execute function public.no();\n" +
+        "truncate table public.t;\n",
+      "truncates a table",
     ],
     [
       "an unqualified delete after a revoke",

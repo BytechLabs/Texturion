@@ -297,6 +297,9 @@ const SUITES = [
   "nobody_is_texted_without_a_yes",
   "this_was_not_me",
   "one_company_restore",
+  "support_portal",
+  "support_portal_wrong_hands",
+  "quote_options",
 ];
 
 const args = process.argv.slice(2);

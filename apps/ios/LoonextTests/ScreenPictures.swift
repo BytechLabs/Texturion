@@ -106,6 +106,8 @@ extension XCTestCase {
             window.overrideUserInterfaceStyle = style
             let host = UIHostingController(rootView: page)
             window.rootViewController = host
+            // What a sheet paints behind its content. Without it the dark ones are white.
+            host.view.backgroundColor = .systemBackground.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
             window.isHidden = false
             host.view.frame = bounds
             host.view.layoutIfNeeded()

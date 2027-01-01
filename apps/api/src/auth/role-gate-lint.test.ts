@@ -174,6 +174,12 @@ const UNGATED_WRITES: Record<string, string> = {
     "Public quote acceptance requires a single-use quote_accept credential from the customer page.",
   "POST /q/:token/decline":
     "Public quote decline requires a separate single-use quote_decline credential from the customer page.",
+  // D337: the emails about giving a workspace back.
+  "POST /recovery/:token": "the link in the email is the authorisation",
+  "POST /recovery/:token/code": "the same link, and a code of the account's own second step",
+  "POST /recovery/vouch":
+    "the workspace is locked, so nobody has a capability in it. The database asks whether the " +
+    "link was written to the person who is signed in",
   "POST /not-me/:token":
     "Public: the single-use link in an email to somebody who runs the workspace is the credential (D331).",
   "POST /widget/verify":

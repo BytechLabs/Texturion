@@ -13,7 +13,7 @@ describe(QuotePage, () => {
   it("shows the French withdrawal and removes the option to accept", () => {
     render(<QuotePage quote={{ locale: "fr-CA", withdrawn: true, status: "withdrawn" }} />);
 
-    expect(screen.getByRole("heading", { name: "L’entreprise a retiré ce devis" }).tagName).toBe("H1");
+    expect(screen.getByRole("heading", { name: "L’entreprise a retiré cette soumission" }).tagName).toBe("H1");
     expect(screen.getByRole("main").lang).toBe("fr-CA");
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -34,7 +34,7 @@ describe(QuotePage, () => {
       accept_token: "test-accept-credential",
     }} />);
 
-    const submit = screen.getByRole("button", { name: "Accepter ce devis" });
+    const submit = screen.getByRole("button", { name: "Accepter cette soumission" });
     expect(submit).toHaveProperty("disabled", true);
     fireEvent.change(screen.getByRole("textbox", { name: "Votre nom" }), {
       target: { value: "  Camille Martin  " },
@@ -51,6 +51,51 @@ describe(QuotePage, () => {
       },
     );
     await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
+  it("D282: takes a yes only once they picked a price, and says which one", async () => {
+    const fetchQuote = vi.fn(() => Promise.resolve(new Response(null, { status: 200 })));
+    vi.stubGlobal("fetch", fetchQuote);
+    render(<QuotePage quote={{
+      business_name: "Apex Painting",
+      amount_cents: 180_000,
+      options: [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }],
+      currency: "cad",
+      description: "Paint the hall",
+      status: "viewed",
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      can_accept: true,
+      accept_token: "test-accept-credential",
+    }} />);
+
+    expect(screen.getAllByRole("radio").filter((radio) => radio.getAttribute("aria-checked") === "true")).toEqual([]);
+    fireEvent.change(screen.getByRole("textbox", { name: "Your name" }), { target: { value: "Dana" } });
+    expect(screen.getByRole("button", { name: "Accept this quote" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("radio", { name: /Two coats/u }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept $2,400.00" }));
+
+    await screen.findByText("You accepted $2,400.00 for Paint the hall: Two coats");
+    expect(fetchQuote).toHaveBeenCalledExactlyOnceWith(
+      "https://api.example.test/q/test-accept-credential/accept",
+      expect.objectContaining({ body: JSON.stringify({ name: "Dana", option: 1 }) }),
+    );
+  });
+
+  it("opens again when the quote was answered in the meantime, so the receipt is what was kept", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ accepted: false, status: "accepted" }, { status: 409 }))));
+    const { container } = render(<QuotePage quote={{
+      business_name: "Apex Painting", amount_cents: 180_000, currency: "cad", description: "Paint the hall", status: "viewed",
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(), can_accept: true, accept_token: "test-accept-credential",
+      options: [{ name: "One coat", amount_cents: 180_000 }, { name: "Two coats", amount_cents: 240_000 }],
+    }} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Your name" }), { target: { value: "Dana" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Two coats/u }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept $2,400.00" }));
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(container.textContent).not.toContain("You accepted");
+    vi.unstubAllGlobals();
   });
 
   it("uses the separate decline credential and focuses the result", async () => {

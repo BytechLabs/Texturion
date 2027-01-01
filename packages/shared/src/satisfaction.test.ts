@@ -72,7 +72,7 @@ describe(poorRatingLine, () => {
   });
 });
 
-describe("#228 the panel's five states", () => {
+describe("#228 the panel's states", () => {
   it("resolves every one, in both languages", () => {
     for (const key of Object.values(SATISFACTION_COPY)) {
       for (const [language, say] of [
@@ -86,7 +86,7 @@ describe("#228 the panel's five states", () => {
   });
 
   it("names the keys both phones already say", () => {
-    // Four of the five were already being said in French on Android and iOS
+    // These were already being said in French on Android and iOS
     // while this module fed the web English. The point of the conversion was
     // to collapse that, so it is worth pinning that the names did not drift
     // into a third spelling on the way.
@@ -95,9 +95,6 @@ describe("#228 the panel's five states", () => {
       "inbox.satisfactionGapNoneAnswered",
     );
     expect(SATISFACTION_COPY.too_few).toBe("inbox.satisfactionMemberTooFew");
-    expect(SATISFACTION_COPY.per_member_off).toBe(
-      "inbox.satisfactionByMemberOff",
-    );
   });
 });
 

@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarDays } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { CalendarAttentionPanel, calendarProviderName, offersCalendarAction } from "@/components/for-you/calendar-attention-panel";
+import { calendarProviderName, offersCalendarAction } from "@/components/for-you/calendar-attention-panel";
 import { ActionNeededBadge } from "@/components/settings/warn-badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -336,24 +336,21 @@ export function CalendarConnectionsCard({
       : PROVIDERS.filter((provider) => view.data?.configured[provider]);
 
   return (
-    <div className="space-y-4">
-      <div className="divide-y divide-border-subtle">
-        {leftovers.map((disclosure) => (
-          <LeftoverRow key={disclosure.connection_id} disclosure={disclosure} />
-        ))}
-        {connections.map((connection) => (
-          <ConnectionRow
-            key={connection.id}
-            connection={connection}
-            reason={disclosures.find(({ connection_id }) => connection_id === connection.id)?.reason}
-          />
-        ))}
-        {offered.map((provider) => (
-          <ConnectRow key={provider} provider={provider} />
-        ))}
-        {children}
-      </div>
-      {connections.length > 0 && <CalendarAttentionPanel />}
+    <div className="divide-y divide-border-subtle">
+      {leftovers.map((disclosure) => (
+        <LeftoverRow key={disclosure.connection_id} disclosure={disclosure} />
+      ))}
+      {connections.map((connection) => (
+        <ConnectionRow
+          key={connection.id}
+          connection={connection}
+          reason={disclosures.find(({ connection_id }) => connection_id === connection.id)?.reason}
+        />
+      ))}
+      {offered.map((provider) => (
+        <ConnectRow key={provider} provider={provider} />
+      ))}
+      {children}
     </div>
   );
 }

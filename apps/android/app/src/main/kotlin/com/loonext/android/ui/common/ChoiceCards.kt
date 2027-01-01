@@ -77,7 +77,8 @@ fun <T> ChoiceCards(
                 RadioButton(selected = chosen, onClick = null, enabled = enabled)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(choice.label, style = MaterialTheme.typography.bodyLarge)
+                    // A dialog's own words are grey, which reads as switched off.
+                    Text(choice.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     if (choice.description != null) {
                         Text(
                             choice.description,
@@ -90,6 +91,7 @@ fun <T> ChoiceCards(
                     Text(
                         choice.trailing,
                         style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }

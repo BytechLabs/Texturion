@@ -21,7 +21,7 @@ struct MainActionButton: View {
             action()
         } label: {
             Image(systemName: systemImage)
-                .font(.scaled(IconSize.large, weight: .medium))
+                .font(.scaled(IconSize.large, weight: .medium, inside: MainAction.size))
                 .foregroundStyle(BrandColor.paper)
                 .frame(width: MainAction.size, height: MainAction.size)
                 .background(BrandColor.ink, in: Circle())
@@ -45,7 +45,7 @@ struct HeaderMainAction: View {
             action()
         } label: {
             Image(systemName: systemImage)
-                .font(.scaled(IconSize.standard, weight: .semibold))
+                .font(.scaled(IconSize.standard, weight: .semibold, inside: 44))
                 .foregroundStyle(BrandColor.paper)
                 .frame(width: 44, height: 44)
                 .background(BrandColor.ink, in: Circle())

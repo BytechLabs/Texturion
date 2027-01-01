@@ -50,21 +50,23 @@ interface SecondFactorNotice {
 
 const SECOND_FACTOR_ADDED: Record<Locale, Notice> = {
   en: {
-    subject: "An authenticator app was added to your account",
+    subject: "A second step was added to your sign-in",
     body:
-      "An authenticator app was just added to your Loonext account. From now on, " +
-      "signing in asks for a code from it.\n\n" +
+      "A passkey or an authenticator app was just added to your Loonext account. From " +
+      "now on, signing in asks for it after your password.\n\n" +
       "If this was you, there is nothing to do.\n\n" +
-      "If it was not, change your password now, then sign your other devices out.",
+      "If it was not, change your password now, then sign your other devices out. If you " +
+      "can't sign in, reply to this email.",
     path: "/settings/devices",
   },
   "fr-CA": {
-    subject: "Une application d’authentification a été ajoutée à votre compte",
+    subject: "Une deuxième étape a été ajoutée à votre connexion",
     body:
-      "Une application d’authentification vient d’être ajoutée à votre compte Loonext. " +
-      "Un code de cette application sera maintenant demandé à la connexion.\n\n" +
+      "Une clé d’accès ou une application d’authentification vient d’être ajoutée à votre " +
+      "compte Loonext. Elle sera maintenant demandée après votre mot de passe.\n\n" +
       "Si c’était vous, vous n’avez rien à faire.\n\n" +
-      "Sinon, changez votre mot de passe maintenant, puis déconnectez vos autres appareils.",
+      "Sinon, changez votre mot de passe maintenant, puis déconnectez vos autres appareils. " +
+      "Si vous n’arrivez pas à vous connecter, répondez à ce courriel.",
     path: "/settings/devices",
   },
 };

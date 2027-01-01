@@ -12055,6 +12055,20 @@ One vendor held the database, sign-in, files and live updates, with one ceiling 
 - **One setting switches everybody at once.** While `SUPABASE_URL` is Supabase's address, the server works as before and passes the new addresses on. When it is our own, everything is answered here. Nothing is written in two places, so no two copies can disagree.
 - Supabase's copy is deleted once the new places have proved themselves. Until then the vendor list says that it exists.
 
+## D282 - a quote can offer up to three prices (amends D223, D290)
+
+A painter asked for "a price" often has two or three: a repair or a new one, one coat or two. Sending three quotes left three links open at once, and nobody could tell which one stood.
+
+- **"Add another price" under the amount** turns it into named prices, three at the most. With one price there is no name to give, so the usual quote is as short to write as before. The form asks for the work first, as the customer reads it.
+- **The way out of a form about money is on its heading**, where the plus was, so it never sits among the buttons that remove a price.
+- **The customer picks.** Their page lists the prices with none chosen for them. The button says the price it accepts. A yes without a price is refused, from the page and from the crew.
+- **From then on the quote is the price they picked.** Its amount and its words are that one's ("Paint the hall: Two coats"), so the task to book, the payment and the history need to know nothing about the others. Taking the yes back puts every price on offer again.
+- **While they can still pick, the crew sees how far it goes**, "Quote for $1,800 to $2,400", and totals count the lowest. The menu behind that line starts with each price, to read out when the customer rings. A no is to all of them: "Said no to every price".
+- The text says how many there are and the lowest, so nobody is surprised by the page.
+- When the customer says yes on the phone, "They said yes" asks which price, in the conversation and on For you.
+- An app that knows only one price can still change such a quote. It then has that one price.
+- These are whole prices to pick between, not lines that add up.
+
 ## D295 - finished work is done again months later (amends D231, D242)
 
 A furnace is serviced once a year and gutters are cleaned twice, and for a small business that is the easiest work there is to sell. It has to happen at the moment the work is finished, since nobody goes back to a finished task to fill in "Repeat". That form had 21 choices, and a finished task offered it beside "Add due date" and "Assign someone".
@@ -12164,13 +12178,18 @@ A finished task said when it had been due. A customer calls about the hallway, o
 - **The daily check notices a missing copy**, not only a missing setting.
 - Stored files have no older versions. A deleted file is gone.
 
-## D306 - a passkey is offered once sign-in can ask for it (amends D125)
+## D306 - a passkey is the easier second step, on all three apps (amends D125)
 
-The website's settings offered a passkey as the second step, and the sign-in page only ever asks for a code from an authenticator app. Somebody with a passkey alone would have been left with their recovery codes.
+A code from an authenticator app is a dozen presses on the phone that also holds the app. A passkey is one touch, and nobody can be tricked into reading it out to somebody.
 
-- **No app offers one until the sign-in page, the confirmation before a risky action and our own sign-in all accept it**, on the website and both phones, in one release.
-- The phones already hide it, because the website doesn't name the apps yet. The website now does the same.
-- D125 stands: when passkeys come, they are a second step and never the password.
+- **It is a second step after the password, never the password** (D125 stands).
+- **It is asked for in both places a code is**: when signing in, and before something that can't be undone. Somebody who has a passkey is asked for that first, and one other way is offered at a time: the code, then a recovery code. Two buttons that both say "code" get mixed up, and a recovery code turns two-factor off. Only the code has a second link, straight back to the passkey, for somebody who left it by mistake.
+- **A passkey that proved nothing says so**, whether it was refused or its window was closed. A question that can't find out what somebody has says that too, and never falls back to asking for a code.
+- **The face, the fingerprint or the screen lock is always asked for.** A passkey used without one is refused.
+- **Adding or removing one asks "confirm it's you" first**, like an authenticator app (D326). A new passkey can't vouch for the next change by itself.
+- **The apps offer one of each kind per person**, a passkey and an authenticator app. A passkey moves between somebody's own devices by itself.
+- **None is offered before every app somebody may have can ask for it.** One release teaches the website and both phones to ask. A later one names the phones, and that turns the offer on everywhere at once. That release also raises `app_release_policy.minimum_version` for both phones, because an older app offers a passkey and can't ask for it.
+- **Our apps are named in one list**, `packages/shared/src/our-apps.ts`, which the website shows Google and Apple and which the server's sign-in goes by. While one of the phones isn't in it, nobody is offered a passkey. Naming the iPhone app also lets a link to a conversation, a task or a call open in the app.
 
 ## D309 - an iPhone build for testers can go out between releases (amends D50)
 
@@ -12257,6 +12276,27 @@ The Planner runs from Monday to Sunday, and the month somebody picks a day in st
 - **Both phones start every month on Monday**, whatever the phone's region is. Dates are still written the phone's way. The website's date fields are the browser's own and follow the computer.
 - On Android the month is also in the app's language when that differs from the phone's.
 
+## D283 - a job changed in somebody's calendar asks one question (amends D168)
+
+When a connected calendar and Loonext disagreed, For you listed every field of both versions, what differed, when each was seen, and up to four buttons.
+
+- **Each task is a row that says what happened in one sentence, and they are answered one at a time.** Pressed, a row opens its answers. Changed in both places: the two times are the two buttons. Removed from the calendar: "It moved" or "It's cancelled". An event we can't follow says what to change in the calendar, and its row opens the task.
+- One that stands alone is already open. After an answer the next one stays shut, so a second press can't answer that too.
+- "It's cancelled" marks the task done, and says so with Undo, the way a task ticked off there does.
+- "Not sure yet" is gone: leaving it does the same, and the task stays on the list.
+- Different names or notes are mentioned only when they differ. Times read as they do on tasks.
+- It is on For you alone. Settings keeps the connection itself.
+
+## D284 - Response time and Satisfaction show figures, not explanations
+
+Both panels on For you had a second fold called "Details" inside the first, and sentences about why something was missing: a baseline being gathered, a fortnight not yet over, scores per person being off and why.
+
+- **Opened, a panel shows everything it has: the figure, how it changed, and plain rows.** No fold inside a fold.
+- **What isn't known isn't mentioned.** With nothing to compare to, the figure stands alone. Without scores per person there are no rows for people. The old sentence sent owners to a switch in Settings that no app has.
+- Rows that say what the figure above already does are left out: half of the split by opening hours, one star score alone, the count of unanswered customers again beside each number. The slowest tenth and the number of people asked are gone.
+- Missed callers are in the list at the top of the page, so the panel no longer counts them. The owner's monthly email still does.
+- No arrow beside the change. A falling arrow reads as bad news, and here falling is good. The words say which way it went.
+
 ## D285 - A call's length is one figure in words
 
 A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
@@ -12264,6 +12304,13 @@ A finished call read "4m 32s" beside "12m", which means twelve minutes ago.
 - "58 sec", "4 min", "1 hr 20 min": seconds only under a minute, minutes from then on, always rounded down so it agrees with the clock the call showed. This replaces the seconds D38 and #570 kept under an hour.
 - The same words as the response time on For you, on every list, in the conversation, on tasks and in the Trash.
 - A call that is still going shows a clock, "4:32", on the website as on the phones.
+
+## D286 - A scheduled text's row says who, when and what
+
+- On the Scheduled list a row opens its conversation, where the text waits with everything that can be done to it: send now, change the text or the time, don't send it. The row has no Cancel of its own any more on the website and Android, as on the iPhone. Holding it, or the right mouse button, still offers it.
+- Whose clock the time was picked on ("their time, from their area code") is said where the time is picked, not again on every row.
+- A text that was stopped keeps the time it was meant for, and says what stopped it in amber under it. It no longer says "Waiting" beside "it was not sent".
+- The phones write the time as the website does: "Tomorrow 8 AM", in the reader's language.
 
 ## D287 - A settings card shows what it is set to, and opens when pressed (amends D212, D252)
 
@@ -12410,6 +12457,7 @@ The proof of D308 now also guards what would do the most harm in somebody else's
 - **The prompt has a way on for somebody without their authenticator**, on all three apps: a recovery code, which turns two-factor off and says so first. The code from the email follows.
 - **It names the address the code went to.** "The address on your account" sent people to the wrong inbox.
 - An app from before this can still ask for the code its own form wants.
+
 ## D334 - one company can be brought back from a copy of the database
 
 Somebody whose account was taken over, or closed by mistake, gets their workspace back as it was. This is everything but the support portal, so nobody can start a restore yet.
@@ -12433,3 +12481,28 @@ Somebody whose account was taken over, or closed by mistake, gets their workspac
 - **Nothing of the copy is kept.** No last snapshot is made of it. Who needs another look opens another copy. What was read of the one company goes after seven days, or after 30 when the restore was never written, and always once it shows a day more than 90 days ago. So a backup never lives longer than the legal pages say.
 - **The function has no way to the internet and no password.** It signs in with tokens that last fifteen minutes, as the owner only on a copy. The portal's key can start the state machine and nothing else, and it is switched off by itself after more than ten starts in an hour.
 - **A migration that adds a table needs a line in `restore.tables`** that says whether its rows come back, and a new rule for unique values needs one in `restore.uniques`. `supabase/tests/one_company_restore.test.sql` names what was forgotten.
+
+## D337 - support can give a workspace back
+
+Somebody whose account was taken over writes to us, and gets the workspace back as it was. Support does that at ops.loonext.com, in a program of its own.
+
+- **Two proofs out of five.** The link at the address they had, the authenticator app they had, a colleague who ran the workspace with them, the card that pays, and the business number. One proof locks the workspace, and two bring the records back.
+- **Never a code by text**, and never the address they write from alone.
+- **Every address the workspace had is told at once, and everybody else when it is locked.** Each can say no, and then nothing goes on until support settled who that was. A no from somebody who ran the workspace before isn't set aside by the person who works on the request alone: it takes somebody else in support, or a third proof with one among them that the person gave themselves. The address in use for a week when the request began counts as one from before, whatever day somebody types in, and closing a request and starting another keeps the no. They are told when it was, and the time starts over.
+- **Handing it over waits a day after the lock and its emails**, because whoever it really belongs to has to be able to object. Nobody waits who proves it with what the account had a week before the trouble: the link at the old address, and the old second step or a colleague with theirs. It is three days when they want a new address, when support wrote down every proof itself, or when an email to somebody from before can't arrive. Then support asks that person another way and writes down what they said, before anything is handed over. The answer counts for the emails from before it. That holds for the person's own old address too, and then support calls a number the workspace had before. Whom we couldn't reach has a day to call back. A no on the phone can be written down at any time. Only a person settles that one, and whoever said it gets an email, in case it was somebody else. They press a link at a new address first.
+- **A locked workspace lets nobody in.** Everybody is signed out, and keys, connected apps and calendars stop. Customers' texts and calls keep arriving, and nobody is told that it is closed. Nothing in it is erased and nothing runs out meanwhile.
+- **Whoever broke in finds out as little as possible.** The apps say that we are finding out whose workspace this is, and whom to write to.
+- **Giving it back sends a link for a new password to the address from before.** Their other sign-ins end. Whoever joined since the break-in stays switched off until the owner lets them in. It can be locked again for seven days, and closing the request after that gives the sign-in back to the address from before.
+- **Files come back too**, out of the locked storage of D312, for 90 days after they were deleted.
+- **The portal decides nothing.** It signs in to the database as `support_portal`, which reads and writes no table, and every rule is kept by a function there. The restore of D334 asks for the lock, the proofs and the objections itself.
+- **Somebody in support gets in with Cloudflare Access and then always with a passkey of their own.** Each step has a reason, which somebody types wherever it takes a judgement. It goes into a log that nobody can change for two years, and the workspace sees it in its activity log. That somebody in support looked shows there when the workspace is locked, and after three days at the latest. Locking, settling a no, bringing records back and handing over ask for the passkey again after 15 minutes.
+- **The portal shows no text, note, photo or voicemail**, and nobody can use it to act as a customer.
+- **The address somebody used to sign in with is kept for 97 days instead of a week**, as long as a copy of the database goes back. That is what they prove who they are with.
+- **The 72 hours of D331 can't be ended early by support either**, unlike D331 says. They end by themselves.
+- **Only we make links for a new passkey**, beside the database and never in the portal.
+
+## D288 - In French a quote is a soumission
+
+Crews in Quebec say "soumission", and our website already did. The apps, the texts to customers,
+the notifications and the activity log say it too, never "devis", and agree with it
+("envoyée", "retirée").

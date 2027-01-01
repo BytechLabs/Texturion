@@ -98,6 +98,37 @@ final class PasskeyEnrolmentTests: XCTestCase {
         XCTAssertNotNil(root["clientExtensionResults"])
     }
 
+    func testRequestOptionsNameTheChallengeAndThePasskeys() {
+        XCTAssertEqual(
+            Passkeys.requestOptions(
+                fromJson: #"{"challenge":"AAEC","allowCredentials":[{"id":"AAECAw","type":"public-key"}]}"#
+            ),
+            Passkeys.RequestOptions(challenge: Data([0, 1, 2]), credentialIds: [Data([0, 1, 2, 3])])
+        )
+        XCTAssertNil(Passkeys.requestOptions(fromJson: "not json"))
+        // With none named, any passkey on the phone would be offered.
+        XCTAssertNil(Passkeys.requestOptions(fromJson: #"{"challenge":"AAEC","allowCredentials":[]}"#))
+    }
+
+    func testAuthenticationResponseCarriesEveryFieldTheServerReads() throws {
+        let json = try XCTUnwrap(Passkeys.authenticationResponseJson(
+            credentialId: Data([1, 2, 3]),
+            clientDataJson: Data([4, 5, 6]),
+            authenticatorData: awkward,
+            signature: Data([7, 8])
+        ))
+        let root = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        )
+        let response = try XCTUnwrap(root["response"] as? [String: Any])
+        XCTAssertEqual(root["type"] as? String, "public-key")
+        XCTAssertEqual(root["rawId"] as? String, root["id"] as? String)
+        XCTAssertEqual(response["clientDataJSON"] as? String, "BAUG")
+        XCTAssertEqual(response["authenticatorData"] as? String, Passkeys.base64UrlEncode(awkward))
+        XCTAssertEqual(response["signature"] as? String, "Bwg")
+        XCTAssertNotNil(root["clientExtensionResults"])
+    }
+
     func testRegistrationResponseUsesUrlSafeEncodingThroughout() throws {
         let json = try XCTUnwrap(Passkeys.registrationResponseJson(
             credentialId: awkward,

@@ -247,6 +247,12 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Already a member of this company.",
             "apiRefusals.teamInviteGone": "This invite was already used or canceled.",
+            "apiRefusals.workspaceLocked":
+                "This workspace is locked while our support finds out whose it is. Nothing is sent from it.",
+            "apiRefusals.recoveryCodeWrong":
+                "That code is wrong. Try the next one.",
+            "apiRefusals.recoveryNotYours":
+                "This link belongs to somebody else. Sign in with the address we wrote to.",
             "apiRefusals.changesStopped":
                 "Somebody who runs this workspace said a change wasn’t theirs. Nobody can delete, export, close it or change the team until {until}.",
             "apiRefusals.teamInviteNoLongerValid":
@@ -327,6 +333,7 @@ enum ApiErrorStrings {
             "apiRefusals.paymentReminderFailed": "The reminder failed. Retry it in the conversation.",
             "apiRefusals.quoteDraftLocked": "This quote draft can no longer be changed.",
             "apiRefusals.quoteAcceptUnavailable": "This quote can no longer be accepted.",
+            "apiRefusals.quotePriceNeeded": "Choose which price they said yes to.",
             "apiRefusals.quoteDeclineUnavailable": "This quote can no longer be declined.",
             "apiRefusals.quoteUndoUnavailable": "This quote can no longer be reopened.",
             "apiRefusals.quoteWithdrawalUnavailable": "This quote can no longer be withdrawn.",
@@ -342,7 +349,7 @@ enum ApiErrorStrings {
             "apiRefusals.outboundLocalTextDestination":
                 "This text can only go to an eligible US or Canadian number.",
             "apiRefusals.outboundSendPaused":
-                "Texting is paused while we deal with an issue. Nothing you sent was lost.",
+                "Texting is paused while we fix a problem. Nothing you sent was lost.",
             "apiRefusals.paymentsNotSetUp":
                 "This workspace has not set up payments yet.",
             "apiRefusals.tooManyTries": "Too many tries. Wait a minute and try again.",
@@ -685,6 +692,12 @@ enum ApiErrorStrings {
             "apiRefusals.teamAlreadyMember":
                 "Cette personne est déjà membre de cet espace de travail.",
             "apiRefusals.teamInviteGone": "Cette invitation a déjà été utilisée ou annulée.",
+            "apiRefusals.workspaceLocked":
+                "Cet espace de travail est verrouillé pendant que notre équipe de soutien vérifie à qui il appartient. Rien n’en est envoyé.",
+            "apiRefusals.recoveryCodeWrong":
+                "Ce code n’est pas le bon. Essayez le prochain.",
+            "apiRefusals.recoveryNotYours":
+                "Ce lien est destiné à une autre personne. Connectez-vous avec l’adresse à laquelle nous avons écrit.",
             "apiRefusals.changesStopped":
                 "Quelqu’un qui gère cet espace de travail a signalé un changement qui n’était pas le sien. Personne ne peut supprimer, exporter, fermer l’espace ni modifier l’équipe avant le {until}.",
             "apiRefusals.teamInviteNoLongerValid":
@@ -749,25 +762,26 @@ enum ApiErrorStrings {
             "apiRefusals.numberCountryMismatch":
                 "Choisissez un numéro du pays où votre espace de travail est enregistré ({country}).",
             "apiRefusals.privateLinkRetryUnavailable": "Envoyez un nouveau lien privé à ce client.",
-            "apiRefusals.quoteTextRetry": "Le texto du devis a échoué. Réessayez dans la conversation.",
-            "apiRefusals.quoteNotFound": "Devis introuvable.",
-            "apiRefusals.quoteExpiryFuture": "Choisissez une date d’expiration future pour ce devis.",
-            "apiRefusals.quoteAlreadyAccepted": "Le client vient d'accepter le devis précédent.",
+            "apiRefusals.quoteTextRetry": "Le texto de la soumission a échoué. Réessayez dans la conversation.",
+            "apiRefusals.quoteNotFound": "Soumission introuvable.",
+            "apiRefusals.quoteExpiryFuture": "Choisissez une date d’expiration future pour cette soumission.",
+            "apiRefusals.quoteAlreadyAccepted": "Le client vient d'accepter la soumission précédente.",
             "apiRefusals.photosNoConversation": "Cette tâche n'a pas de conversation où envoyer les photos.",
             "apiRefusals.photosTextRetry": "Le texto avec les photos a échoué. Réessayez dans la conversation.",
             "apiRefusals.photosGone": "Ces photos ont déjà été supprimées.",
-            "apiRefusals.quoteReminderUnavailable": "Le client n'a pas besoin d'un rappel pour ce devis en ce moment.",
+            "apiRefusals.quoteReminderUnavailable": "Le client n'a pas besoin d'un rappel pour cette soumission en ce moment.",
             "apiRefusals.paymentNotFound": "Ce paiement est introuvable.",
             "apiRefusals.paymentCalledOff": "Ce paiement a été annulé.",
             "apiRefusals.paymentByCardNotOpen": "Le paiement par carte n'est pas encore offert. Nous terminons notre configuration avec Stripe et nous avons été avertis. Réessayez plus tard.",
             "apiRefusals.paymentByCardStays": "Un paiement par carte ne peut pas être annulé ici. Remboursez-le plutôt dans Stripe.",
             "apiRefusals.paymentReminderUnavailable": "Le client n'a pas besoin d'un rappel à ce sujet en ce moment.",
             "apiRefusals.paymentReminderFailed": "Le rappel a échoué. Réessayez dans la conversation.",
-            "apiRefusals.quoteDraftLocked": "Ce brouillon de devis ne peut plus être modifié.",
-            "apiRefusals.quoteAcceptUnavailable": "Ce devis ne peut plus être accepté.",
-            "apiRefusals.quoteDeclineUnavailable": "Ce devis ne peut plus être refusé.",
-            "apiRefusals.quoteUndoUnavailable": "Ce devis ne peut plus être rouvert.",
-            "apiRefusals.quoteWithdrawalUnavailable": "Ce devis ne peut plus être retiré.",
+            "apiRefusals.quoteDraftLocked": "Ce brouillon de soumission ne peut plus être modifié.",
+            "apiRefusals.quoteAcceptUnavailable": "Cette soumission ne peut plus être acceptée.",
+            "apiRefusals.quotePriceNeeded": "Choisissez le prix auquel le client a dit oui.",
+            "apiRefusals.quoteDeclineUnavailable": "Cette soumission ne peut plus être refusée.",
+            "apiRefusals.quoteUndoUnavailable": "Cette soumission ne peut plus être rouverte.",
+            "apiRefusals.quoteWithdrawalUnavailable": "Cette soumission ne peut plus être retirée.",
             "apiRefusals.numberNotAssigned":
                 "Choisissez un numéro géographique attribué au Canada ou aux États-Unis.",
             "apiRefusals.optOutNotActive": "Ce numéro ne figure pas dans la liste de désabonnement.",

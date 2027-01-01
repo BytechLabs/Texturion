@@ -37,8 +37,8 @@ function setup(providerStatus: number, locale: string | null) {
 
 describe("telling somebody an authenticator was added to their account", () => {
   it.each([
-    [null, "An authenticator app was added to your account"],
-    ["fr-CA", "Une application d’authentification a été ajoutée à votre compte"],
+    [null, "A second step was added to your sign-in"],
+    ["fr-CA", "Une deuxième étape a été ajoutée à votre connexion"],
   ])("writes to the account holder in their language: %s", async (locale, subject) => {
     const { env, sb, email } = setup(200, locale);
     await sendSecondFactorNotices(env);

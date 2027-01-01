@@ -112,6 +112,7 @@ describe("GET /v1/me", () => {
         },
       ],
       closed_workspaces: [],
+      locked_workspaces: [],
     });
     // Membership query is scoped to the verified sub and active rows only.
     const [membershipCall] = sb.find("GET", "/rest/v1/company_members");
@@ -884,10 +885,17 @@ describe("GET /v1/me names the workspaces that are closed", () => {
     ]);
     stubFetch(jwksRoute(auth), sb.route);
     const res = await apiRequest(app, env, await auth.token(), "/v1/me", { companyId: null });
-    const body = await res.json<{ memberships: unknown[]; closed_workspaces: unknown[] }>();
+    const body = await res.json<{
+      memberships: unknown[]; closed_workspaces: unknown[]; locked_workspaces: unknown[];
+    }>();
     // Installed apps open whatever is listed as a membership.
     expect(body.memberships).toEqual([]);
-    return body.closed_workspaces;
+    // And offer to reopen whatever is listed as closed.
+    const [listed, other] = company.locked_at
+      ? [body.locked_workspaces, body.closed_workspaces]
+      : [body.closed_workspaces, body.locked_workspaces];
+    expect(other).toEqual([]);
+    return listed;
   }
 
   it("with the day it is erased and the day its plan would renew", async () => {
@@ -909,6 +917,15 @@ describe("GET /v1/me names the workspaces that are closed", () => {
   ])("without a renewal when %s", async (_, company) => {
     await expect(closedWorkspaces(company)).resolves.toMatchObject([{ plan_renews_on: null }]);
   });
+
+  it.each([["open", { deleted_at: null }], ["closed", {}]])(
+    "apart from the ones support locked while they were %s",
+    async (_, company) => {
+      await expect(closedWorkspaces({ ...company, locked_at: EARLIER })).resolves.toEqual([
+        { company_id: COMPANY_ID, name: "Acme Plumbing" },
+      ]);
+    },
+  );
 
   it.each([
     ["its erasure is due", { purge_after: EARLIER }],

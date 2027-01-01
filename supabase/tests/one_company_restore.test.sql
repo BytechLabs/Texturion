@@ -12,6 +12,10 @@
 
 begin;
 
+-- Who may ask for a restore is in support_portal.test.sql.
+create or replace function support.why_not_run(p_run uuid) returns text
+language sql stable set search_path = '' as $$ select null::text $$;
+
 -- ---------------------------------------------------------------------------
 -- RS-1. Nothing was forgotten: each table, column and unique rule has an answer
 -- ---------------------------------------------------------------------------

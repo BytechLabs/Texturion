@@ -544,14 +544,14 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     ),
     fr: byStatus(
       {
-        sent: ({ name }) => `le devis pour ${name} a été envoyé`,
-        viewed: ({ name }) => `${name} a ouvert le devis`,
-        accepted: ({ name }) => `${name} a dit oui au devis`,
-        declined: ({ name }) => `${name} a dit non au devis`,
-        withdrawn: ({ name }) => `le devis pour ${name} a été retiré`,
-        expired: ({ name }) => `le devis pour ${name} a expiré`,
+        sent: ({ name }) => `la soumission pour ${name} a été envoyée`,
+        viewed: ({ name }) => `${name} a ouvert la soumission`,
+        accepted: ({ name }) => `${name} a dit oui à la soumission`,
+        declined: ({ name }) => `${name} a dit non à la soumission`,
+        withdrawn: ({ name }) => `la soumission pour ${name} a été retirée`,
+        expired: ({ name }) => `la soumission pour ${name} a expiré`,
       },
-      ({ name }) => `le devis pour ${name} a été modifié`,
+      ({ name }) => `la soumission pour ${name} a été modifiée`,
     ),
   },
   "attachment.quarantined": {
@@ -1103,6 +1103,44 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     kind: "team",
     en: ({ who }) => `${who} said a change wasn't theirs, so deleting, exporting and team changes stopped for 72 hours`,
     fr: ({ who }) => `${who} a signalé un changement qui n'était pas le sien, et les suppressions, les exportations et les changements d'équipe sont bloqués pendant 72 heures`,
+  },
+  // D337: what our own support did. The workspace reads it, without who of us it was.
+  "support.looked_at": {
+    kind: "team",
+    // It is written down later, so that whoever got in can't read it first.
+    en: ({ after, reader }) => {
+      const on = day(after.looked_at, reader);
+      return `${COMPANY_NAME} support opened this workspace's details${on ? ` on ${on}` : ""}`;
+    },
+    fr: ({ after, reader }) => {
+      const on = day(after.looked_at, reader);
+      return `L'équipe de soutien de ${COMPANY_NAME} a ouvert la fiche de cet espace de travail${on ? ` le ${on}` : ""}`;
+    },
+  },
+  "support.locked": {
+    kind: "team",
+    en: () => `${COMPANY_NAME} support locked this workspace`,
+    fr: () => `L'équipe de soutien de ${COMPANY_NAME} a verrouillé cet espace de travail`,
+  },
+  "support.unlocked": {
+    kind: "team",
+    en: () => `${COMPANY_NAME} support unlocked this workspace`,
+    fr: () => `L'équipe de soutien de ${COMPANY_NAME} a déverrouillé cet espace de travail`,
+  },
+  "support.restored": {
+    kind: "team",
+    en: () => `${COMPANY_NAME} support started bringing records back from a copy`,
+    fr: () => `L'équipe de soutien de ${COMPANY_NAME} a commencé à récupérer des données à partir d'une copie`,
+  },
+  "support.taken_back": {
+    kind: "team",
+    en: () => `${COMPANY_NAME} support started taking back the records it had brought back`,
+    fr: () => `L'équipe de soutien de ${COMPANY_NAME} a commencé à annuler cette récupération`,
+  },
+  "support.given_back": {
+    kind: "team",
+    en: () => `${COMPANY_NAME} support gave this workspace back to its owner`,
+    fr: () => `L'équipe de soutien de ${COMPANY_NAME} a rendu cet espace de travail à son propriétaire`,
   },
   "aup.rate_limited": {
     kind: "billing",

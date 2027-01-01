@@ -390,6 +390,11 @@ export const onboardingEn = {
   passwordUpdated: "Password updated.",
 
   // ── Two-factor at the door ────────────────────────────────────────────────
+  mfaPasskeyTitle: "Confirm it's you",
+  mfaPasskeyBody: "Your device will ask for your face, fingerprint or screen lock.",
+  mfaUsePasskey: "Use my passkey",
+  mfaPasskeyFailed: "We couldn't confirm it's you. Try again.",
+  mfaPasskeyElsewhere: "This browser can't use your passkey. Open Loonext in another browser.",
   mfaCodeTitle: "Enter your code",
   mfaRecoveryTitle: "Use a recovery code",
   mfaCodeBody: "Open your authenticator app and type the six digits it shows.",
@@ -397,6 +402,7 @@ export const onboardingEn = {
     "This turns two-factor off. Use one of the ten codes you saved when you set it up.",
   mfaRecoveryAria: "Recovery code",
   mfaUseThisCode: "Use this code",
+  mfaUseCode: "Use a code instead",
   mfaNoAuthenticator: "I don't have my authenticator",
   mfaHaveAuthenticator: "I have my authenticator",
   mfaNoFactor:
@@ -419,6 +425,8 @@ export const onboardingEn = {
 
   // ── A closed workspace ────────────────────────────────────────────────────
   tabClosed: "Closed workspace",
+  lockedTitle: "{name} is locked for now",
+  lockedFor: "Our support is finding out whose it is. Texts and calls from your customers keep arriving.",
   closedTitle: "{name} is closed",
   closedForOwner:
     "It will be erased on {date}. Until then you can reopen it and get everything back, phone numbers included.",
@@ -857,6 +865,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   passwordUpdated: "Mot de passe mis à jour.",
 
   // ── Two-factor at the door ────────────────────────────────────────────────
+  mfaPasskeyTitle: "Confirmez votre identité",
+  mfaPasskeyBody:
+    "Votre appareil vous demandera votre visage, votre empreinte ou le verrouillage de l'écran.",
+  mfaUsePasskey: "Utiliser ma clé d'accès",
+  mfaPasskeyFailed: "Nous n'avons pas pu confirmer votre identité. Réessayez.",
+  mfaPasskeyElsewhere:
+    "Ce navigateur ne peut pas utiliser votre clé d'accès. Ouvrez Loonext dans un autre navigateur.",
   mfaCodeTitle: "Entrez votre code",
   mfaRecoveryTitle: "Utiliser un code de récupération",
   mfaCodeBody:
@@ -865,6 +880,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Ceci désactive la double authentification. Utilisez un des dix codes enregistrés à son activation.",
   mfaRecoveryAria: "Code de récupération",
   mfaUseThisCode: "Utiliser ce code",
+  mfaUseCode: "Utiliser un code",
   mfaNoAuthenticator: "Je n'ai pas mon application d'authentification",
   mfaHaveAuthenticator: "J'ai mon application d'authentification",
   mfaNoFactor:
@@ -886,10 +902,12 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Le captcha n'est pas configuré dans cet environnement.",
 
   // ── Help on the front door (WCAG 3.2.6) ────────────────────────────────────
-  authHelpLink: "Contacter l'assistance",
+  authHelpLink: "Contacter le soutien",
 
   // ── A closed workspace ────────────────────────────────────────────────────
   tabClosed: "Espace de travail fermé",
+  lockedTitle: "{name} est verrouillé pour l’instant",
+  lockedFor: "Notre équipe de soutien vérifie à qui il appartient. Les textos et les appels de vos clients continuent d’arriver.",
   closedTitle: "{name} est fermé",
   closedForOwner:
     "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir et tout retrouver, y compris vos numéros de téléphone.",

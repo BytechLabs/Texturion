@@ -115,7 +115,7 @@ it("reminds a customer, and says when that has been done", () => {
   render(<MoneyOwedSection />);
   pick(/Maria/, "Send a reminder");
   expect(world.changes).toEqual([{ id: "p1", conversationId: "conv-42", action: "remind" }]);
-  expect(screen.getByText("Reminded")).toBeInstanceOf(Element);
+  expect(screen.getByText("Overdue, reminded")).toBeInstanceOf(Element);
 });
 
 const choices = () => {

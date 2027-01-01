@@ -133,7 +133,7 @@ function DropdownMenuCheckboxItem({
  * A menu holds three different kinds of thing and used to draw them all the
  * same way:
  *
- *   ACTION       does something once   Copy text, Retry send
+ *   ACTION       does something once   Copy text, Send again
  *   TOGGLE       a state you are in    Pinned, Spam, Done
  *   CHOICE       one of a set          status, assignee, theme
  *

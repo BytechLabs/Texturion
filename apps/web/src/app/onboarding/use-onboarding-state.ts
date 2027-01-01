@@ -121,7 +121,8 @@ export function useOnboardingState(): OnboardingState {
       if (registration.isError) void registration.refetch();
     },
     companyId,
-    hasClosedWorkspace: (me.data?.closed_workspaces ?? []).length > 0,
+    hasClosedWorkspace:
+      [...(me.data?.closed_workspaces ?? []), ...(me.data?.locked_workspaces ?? [])].length > 0,
     company: company.data ?? null,
     registration: registration.data ?? null,
     role,

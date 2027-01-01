@@ -49,6 +49,7 @@ beforeEach(() => {
   vi.mocked(getSendGates).mockResolvedValue({
     subscriptionActive: true,
     paused: false,
+    isLocked: false,
     aupEnforcement: "none",
     usApproved: true,
     caAllowed: true,

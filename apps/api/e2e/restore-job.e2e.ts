@@ -22,6 +22,8 @@ const COMPANY = "d3340e2e-0001-4001-8001-000000000001";
 const OWNER = "d3340e2e-0002-4002-8002-000000000002";
 // A new one each time, so that none is ever in the code.
 const once = randomUUID();
+const STAFF = "sample@support.test";
+const SESSION = "restore-job-e2e-session";
 const MIGRATION = "0_sample_of_the_restore_job.sql";
 
 let h: Harness;
@@ -41,6 +43,7 @@ const cleanup = () => {
     delete from migrations.applied where file = '${MIGRATION}';
     ${deleteCompaniesSql([COMPANY])}
     delete from auth.users where id = '${OWNER}';
+    delete from support.staff where email = '${STAFF}';
   `);
 };
 
@@ -80,6 +83,12 @@ beforeAll(async () => {
     insert into public.companies (id, name, owner_user_id, country, requested_area_code, subscription_status, plan, aup_accepted_at)
     values ('${COMPANY}', 'Sample Plumbing', '${OWNER}', 'US', '212', 'active', 'pro', now());
     insert into public.company_members (company_id, user_id, role) values ('${COMPANY}', '${OWNER}', 'owner');
+    update auth.users set created_at = now() - interval '30 days' where id = '${OWNER}';
+    update public.companies set created_at = now() - interval '30 days' where id = '${COMPANY}';
+    update public.workspace_leaders set since = now() - interval '30 days' where company_id = '${COMPANY}';
+    insert into support.staff (email) values ('${STAFF}');
+    insert into support.passkeys (id, staff_email, public_key) values ('${SESSION}', '${STAFF}', 'none');
+    insert into support.sessions (token_hash, staff_email, passkey_id) values ('${SESSION}', '${STAFF}', '${SESSION}');
     insert into public.contacts (company_id, phone_e164, name)
     values ('${COMPANY}', '+12125550101', 'Sample One'), ('${COMPANY}', '+12125550102', 'Sample Two');
   `);
@@ -93,9 +102,16 @@ afterAll(async () => {
 
 describe("the job that brings a company back", () => {
   it("reads, compares, writes what somebody approved, and takes it back", async () => {
-    const run = h.sql(`
-      select restore.start('${COMPANY}', now() - interval '2 hours', now() - interval '1 hour', now() + interval '1 hour', array['${OWNER}']::uuid[])
+    const request = h.sql(`
+      select support.ask('${SESSION}', '${COMPANY}', '${OWNER}', 'owner@restore-job.test', null, now() - interval '1 hour', 'e2e')
     `).trim();
+    for (const proof of ["card", "number"]) {
+      h.sql(`select support.record_proof('${SESSION}', '${request}', '${proof}', 'e2e')`);
+    }
+    h.sql(`select support.lock('${SESSION}', '${request}', 'e2e')`);
+    const run = h.sql(`select support.preview('${SESSION}', '${request}', now() - interval '2 hours', 'e2e')`).trim();
+    // What goes missing below counts as gone before the lock.
+    h.sql(`update restore.runs set locked_at = now() + interval '1 hour' where id = '${run}'`);
     const next = (await step({ step: "next", run, by: "e2e" })) as { do: string; back_to: string };
     expect(next.do).toBe("open");
     await step({ step: "opened", run, at: next.back_to });
@@ -106,13 +122,13 @@ describe("the job that brings a company back", () => {
     await step({ step: "ended", run });
 
     await expect(step({ step: "write", run })).rejects.toThrow("restore: nobody approved");
-    h.sql(`select restore.approve('${run}', (select counts from restore.runs where id = '${run}'))`);
+    h.sql(`select support.approve('${SESSION}', '${request}', (select counts from restore.runs where id = '${run}'), 'e2e')`);
     await expect(step({ step: "next", run, by: "e2e" })).resolves.toMatchObject({ do: "write" });
     await expect(step({ step: "write", run })).resolves.toEqual({ look_again: false });
     await step({ step: "ended", run });
     expect(names()).toBe("Sample One,Sample Two");
 
-    h.sql(`update restore.runs set undo_asked_at = now() where id = '${run}'`);
+    h.sql(`select support.take_back('${SESSION}', '${request}', 'e2e')`);
     await expect(step({ step: "next", run, by: "e2e" })).resolves.toMatchObject({ do: "take_back" });
     await step({ step: "take_back", run });
     await step({ step: "ended", run });

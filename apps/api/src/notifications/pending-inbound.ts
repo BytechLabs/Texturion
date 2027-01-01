@@ -104,6 +104,7 @@ export async function runPendingInboundNotifications(
     .eq("crew_notify_state", "pending")
     .is("deleted_at", null)
     .is("companies.deleted_at", null)
+    .is("companies.locked_at", null)
     .gte("created_at", new Date(now.getTime() - LOOKBACK_MS).toISOString())
     .lte("created_at", new Date(now.getTime() - BACKSTOP_DELAY_MS).toISOString())
     .order("created_at")

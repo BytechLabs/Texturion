@@ -12,6 +12,7 @@ import type { LeadTone } from "@/components/thread/lead-tone";
 import { onMyWayChoices, useOnMyWay } from "@/components/thread/on-my-way";
 import { isLate, owedTitle } from "@/components/thread/payment-lines";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
+import { quotePrice } from "@/components/thread/quote-prices";
 import type { Money, NextAction } from "@/components/thread/use-money";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useT } from "@/i18n/provider";
@@ -188,7 +189,7 @@ export function useWork({
       return {
         id: about,
         tone: "failed",
-        title: t(failedTitle(payment ? "request" : "quote", undelivered.failed_text), { amount: money(undelivered, t) }),
+        title: t(failedTitle(payment ? "request" : "quote", undelivered.failed_text), { amount: payment ? money(undelivered, t) : quotePrice(undelivered, t) }),
         detail: undelivered.description,
         action: undelivered.failed_text?.send_again && !canSee(undelivered.failed_text.message_id) ? moneyStep(about) : undefined,
       };
@@ -223,7 +224,7 @@ export function useWork({
     }
     const quote = quotes.find((row) => row.id === about);
     if (quote) {
-      const amount = money(quote, t);
+      const amount = quotePrice(quote, t);
       // Where it stands says whether to chase them. The work is one press away.
       if (quiet) return { id: about, quiet, tone: "plain", title: t("quotes.lineFor", { amount }), detail: lineOf(about)?.state || quote.description };
       const title = kind === "to_book" ? "thread.leadSaidYes" : (kind === "draft" ? "thread.leadNotSent" : "thread.leadNoAnswer");

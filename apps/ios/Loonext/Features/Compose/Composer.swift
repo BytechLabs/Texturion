@@ -612,7 +612,7 @@ struct ThreadComposerView: View {
                     state.mode = .text
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.scaled(IconSize.standard, weight: .medium))
+                        .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -824,7 +824,7 @@ struct ThreadComposerView: View {
                         }
                     } label: {
                         Image(systemName: "plus")
-                            .font(.scaled(IconSize.standard, weight: .medium))
+                            .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                             .foregroundStyle(BrandColor.muted500)
                             .frame(width: 44, height: 44)
                     }
@@ -853,7 +853,7 @@ struct ThreadComposerView: View {
                         attachmentSourceActions.disabled(state.files.count >= maxNoteFiles)
                     } label: {
                         Image(systemName: "paperclip")
-                            .font(.scaled(IconSize.standard, weight: .medium))
+                            .font(.scaled(IconSize.standard, weight: .medium, inside: 44))
                             .foregroundStyle(BrandColor.noteInk)
                             .frame(width: 44, height: 44)
                     }

@@ -147,9 +147,10 @@ extension Font {
         .system(size: TypeScale.scaledValue(for: size), weight: weight, design: design)
     }
 
-    /// `scaled`, for a symbol in a circle that doesn't grow with it.
-    static func scaled(_ size: CGFloat, weight: Font.Weight = .regular, upTo most: CGFloat) -> Font {
-        .system(size: min(TypeScale.scaledValue(for: size), most), weight: weight)
+    /// The same for a symbol in a circle of a fixed size. It follows the reader's setting until it would
+    /// reach the rim, then holds, or the dial pad spills over the edge of its own button.
+    static func scaled(_ size: CGFloat, weight: Font.Weight = .regular, inside circle: CGFloat) -> Font {
+        .system(size: min(TypeScale.scaledValue(for: size), max(size, circle * 0.5)), weight: weight)
     }
 
     /// A point size that has ALREADY been through the reader's setting.

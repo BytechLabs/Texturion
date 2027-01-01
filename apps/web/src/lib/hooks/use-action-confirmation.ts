@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { ApiError } from "@/lib/api/error";
 import { useRequestHandoverCode } from "@/lib/api/ownership";
 import { proveFactor } from "@/lib/supabase/prove-factor";
+import { askForPasskey } from "@/lib/supabase/second-factor";
 
 /**
  * #537 — proof of identity in front of the things that cannot be undone.
@@ -55,7 +56,7 @@ import { proveFactor } from "@/lib/supabase/prove-factor";
  *   },
  * });
  * // …and once, anywhere in the tree:
- * <HandoverConfirmDialog kind={gate.kind} rejected={gate.rejected} … />
+ * <HandoverConfirmDialog gate={gate} pending={release.isPending} />
  * ```
  */
 
@@ -120,6 +121,8 @@ export interface ActionConfirmation {
    * `rejected` like everything else here.
    */
   handleConfirm: (code: string) => void;
+  /** Answer it with this passkey instead, where a second factor is what was asked for. */
+  handlePasskey: (factorId: string) => void;
   /** Email another one. Only offered on the email path. */
   handleResend: () => void;
   /**
@@ -167,14 +170,28 @@ export function useActionConfirmation(): ActionConfirmation {
    */
   const verifyToken = useRef<object | null>(null);
 
-  /** Prove a factor in this browser, then re-run the action with nothing. */
-  async function proveFactorThenRetry(holding: Held, code: string) {
+  /**
+   * Prove a factor in this browser, then re-run the action with nothing.
+   *
+   * Proving saves the refreshed session before it resolves, so the retry's very next
+   * request already carries a token whose proof time is seconds old.
+   */
+  async function proveThenRetry(holding: Held, prove: () => Promise<boolean>) {
+    // Nothing while another proof is still being decided. A second submit would open a
+    // second challenge against a code the first one has already burned, and the
+    // person would be told their own correct digits were wrong.
+    if (verifyToken.current !== null) return;
     const token = {};
     verifyToken.current = token;
     setVerifying(true);
+    setRejected(false);
     try {
-      await proveFactor(code);
+      const proved = await prove();
       if (verifyToken.current !== token) return;
+      if (!proved) {
+        setRejected(true);
+        return;
+      }
       // NO code. The server never wanted one here — it wanted a recent proof, and
       // the session now has one. Passing the digits on would be harmless to the
       // server and confusing to read; passing them INSTEAD of doing this would be
@@ -182,7 +199,7 @@ export function useActionConfirmation(): ActionConfirmation {
       holding.retry(undefined);
     } catch {
       // One message for every failure — wrong digits, expired window, no factor,
-      // Supabase unreachable — and the SAME message a code our own API refused
+      // server unreachable — and the SAME message a code our own API refused
       // gets. Telling a wrong code apart from an expired one helps whoever is
       // guessing more than it helps the owner, who tries the next code either way.
       if (verifyToken.current === token) setRejected(true);
@@ -225,11 +242,7 @@ export function useActionConfirmation(): ActionConfirmation {
     },
 
     handleConfirm(raw) {
-      if (!held) return;
-      // Nothing while Supabase is still deciding. A second submit would open a
-      // second challenge against a code the first one has already burned, and the
-      // person would be told their own correct digits were wrong.
-      if (verifyToken.current !== null) return;
+      if (!held || verifyToken.current !== null) return;
       setRejected(false);
       // Trimmed ONCE, for every destination. `isHandoverCode` trims before it decides
       // whether to enable the button, so a code pasted out of an email with a trailing
@@ -247,11 +260,18 @@ export function useActionConfirmation(): ActionConfirmation {
         // Read off the shared map rather than naming the kind, because the same
         // decision is made on three clients and the rule drifting between them is
         // exactly how this shipped broken the first time.
-        void proveFactorThenRetry(held, code);
+        void proveThenRetry(held, async () => {
+          await proveFactor(code);
+          return true;
+        });
         return;
       }
 
       held.retry(code);
+    },
+
+    handlePasskey(factorId) {
+      if (held) void proveThenRetry(held, async () => askForPasskey(factorId));
     },
 
     handleResend() {

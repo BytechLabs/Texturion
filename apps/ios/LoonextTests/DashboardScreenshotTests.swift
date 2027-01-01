@@ -125,6 +125,9 @@ final class DashboardScreenshotTests: XCTestCase {
         try await keepPictures("for you with panels kept open", height: 1900) { _ in
             fixture.page(day, layout: self.keptOpen("unassigned", "money_owed", "recent_calls", "response_time"))
         }
+        try await keepPictures("for you with its reports open", height: 1900) { _ in
+            fixture.page(day, layout: self.keptOpen("response_time", "satisfaction"))
+        }
         try await keepPictures("for you with its lines pressed", height: 1900) { _ in
             fixture.page(day).environment(\.openPanelLines, true)
         }

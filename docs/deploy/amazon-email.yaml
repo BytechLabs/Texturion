@@ -120,6 +120,37 @@ Resources:
                   StringEquals:
                     ses:FromAddress: !Ref SenderAddress
 
+  # Its key goes into Gmail, for answering as support@ (docs/deploy/10-email-inbox.md).
+  # It can send from any address of the domain but the app's own, and nothing else.
+  GmailSender:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: loonext-gmail-sender
+      Policies:
+        - PolicyName: send-email
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ses:SendRawEmail
+                Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${Domain}"
+                Condition:
+                  StringLike:
+                    ses:FromAddress: !Sub "*@${Domain}"
+              - Effect: Deny
+                Action: ses:SendRawEmail
+                Resource: "*"
+                Condition:
+                  StringEqualsIgnoreCase:
+                    ses:FromAddress: !Ref SenderAddress
+              # "noreply"@ with quotes is the same address, written another way.
+              - Effect: Deny
+                Action: ses:SendRawEmail
+                Resource: "*"
+                Condition:
+                  StringLike:
+                    ses:FromAddress: '*"*'
+
 Outputs:
   Region:
     Description: SES_REGION

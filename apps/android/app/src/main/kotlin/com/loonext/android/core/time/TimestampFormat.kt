@@ -197,7 +197,11 @@ object TimestampFormat {
             TimestampBucket.NOW ->
                 if (isExact) time else AppStrings.translate(key, "time.now")
             TimestampBucket.MINUTES_AGO ->
-                if (isExact) time else "${shape.minutes}m"
+                if (isExact) {
+                    time
+                } else {
+                    AppStrings.translate(key, "time.minutesAgo", mapOf("count" to shape.minutes.toString()))
+                }
             TimestampBucket.TODAY -> time
             TimestampBucket.YESTERDAY ->
                 if (long) {
