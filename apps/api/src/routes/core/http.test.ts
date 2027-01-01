@@ -126,3 +126,8 @@ describe("a request body and its limit", () => {
     expect((await app.request("/raw/nothing")).status).toBe(200);
   });
 });
+
+it("reads a body with half an emoji in it as the rest of the text", async () => {
+  const res = await app.request("/json", { method: "POST", body: String.raw`{"text":"On my way \ud83d"}` });
+  await expect(res.json()).resolves.toEqual({ text: "On my way " });
+});

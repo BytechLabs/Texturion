@@ -280,6 +280,7 @@ const SUITES = [
   "connected_own_apps",
   "connected_app_counts",
   "connected_app_switches",
+  "connected_app_did_it",
   "lou_reader",
   "lou_search",
   "lou_spend",
@@ -287,6 +288,7 @@ const SUITES = [
   "email_sends",
   "alert_email_days",
   "waiting_emails",
+  "links_stay_in_their_workspace",
 ];
 
 const args = process.argv.slice(2);

@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.31.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.30.0...shared-v0.31.0) (2026-12-28)
+
+
+### Features
+
+* **api:** a locked copy of deleted files is kept for 90 days ([#1573](https://github.com/BytechLabs/Texturion/issues/1573)) ([669d868](https://github.com/BytechLabs/Texturion/commit/669d86888db5c209b3c11aa8cd9d00e54cdb959e))
+* **clients:** a code before anything is deleted for good ([#1587](https://github.com/BytechLabs/Texturion/issues/1587)) ([203f9cc](https://github.com/BytechLabs/Texturion/commit/203f9cc0389cb1500f76e83919b2732a1e41b7bd))
+* **clients:** automatic texts are off until you turn them on ([#1603](https://github.com/BytechLabs/Texturion/issues/1603)) ([51571c8](https://github.com/BytechLabs/Texturion/commit/51571c8630ac432a7d2d53f8ffb3027a26efd6bf))
+* **clients:** cancel any time, payments aren't refunded ([#1586](https://github.com/BytechLabs/Texturion/issues/1586)) ([5db8bd6](https://github.com/BytechLabs/Texturion/commit/5db8bd6cc34cf8b02d47cf8e69398a4f6429b9d4))
+* **clients:** one name for saved replies, and less to press ([a02218b](https://github.com/BytechLabs/Texturion/commit/a02218bd3eb81746a772ef5a11441e3bd177dae5))
+* **clients:** owners hear that the emergency reply went off ([#1605](https://github.com/BytechLabs/Texturion/issues/1605)) ([a2c9e7c](https://github.com/BytechLabs/Texturion/commit/a2c9e7cc88ba8dbb5c583880db9a73886858cb3d))
+* **clients:** send a late text at 8 in their morning ([791eb29](https://github.com/BytechLabs/Texturion/commit/791eb2954e2b0ce1bd5f1665b3afc3084115fa5c))
+* **clients:** settings show what is on in one line ([dd5dc8f](https://github.com/BytechLabs/Texturion/commit/dd5dc8f4d8a08c02f56a96eee0715beda2f0f449))
+* **clients:** text a customer a receipt for what they paid ([f29b247](https://github.com/BytechLabs/Texturion/commit/f29b2478e62cdab43ca9c509629f2ace14a7aa3b))
+
+
+### Bug Fixes
+
+* **clients:** a scheduled text has one name in French ([809bb53](https://github.com/BytechLabs/Texturion/commit/809bb535942206b233429b919b842c8e6f362628))
+* **clients:** new customers, calls and alerts count correctly ([e776fa9](https://github.com/BytechLabs/Texturion/commit/e776fa9eefdfd5c18786f0bf067a8fe95667abcf))
+* **clients:** no French page calls a customer a contact ([268963d](https://github.com/BytechLabs/Texturion/commit/268963d3dee0f541bfdbba0de66b8480ee77287c))
+* **clients:** settings say when your last words weren't saved ([ed0cb29](https://github.com/BytechLabs/Texturion/commit/ed0cb29e8656d7bac6248eb9d107e7f5b35121ae))
+* **clients:** the send later menu stays on the screen ([5cd7107](https://github.com/BytechLabs/Texturion/commit/5cd7107931e5cd4859fb7ab196dcfd6a2c630fc1))
+
 ## [0.30.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.29.1...shared-v0.30.0) (2026-12-28)
 
 

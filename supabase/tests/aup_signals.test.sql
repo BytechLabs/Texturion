@@ -206,13 +206,17 @@ begin
     (id, name, owner_user_id, country, requested_area_code, aup_accepted_at)
   values ('a5000000-0000-4000-8000-0000000000c9'::uuid, 'All Blocked',
           'ca000000-0000-4000-8000-00000000000a'::uuid, 'US', '415', now());
+  insert into public.phone_numbers
+    (id, company_id, number_e164, status, provisioning_key, country)
+  values ('a5000000-0000-4000-8000-0000000000b9'::uuid,
+          'a5000000-0000-4000-8000-0000000000c9'::uuid, '+14155550209', 'active', 'aup-9', 'US');
   insert into public.contacts (id, company_id, phone_e164, name)
   values ('a5000000-0000-4000-8000-0000000000e9'::uuid,
           'a5000000-0000-4000-8000-0000000000c9'::uuid, '+14155559099', 'X');
   insert into public.conversations (id, company_id, contact_id, phone_number_id)
   values ('a5000000-0000-4000-8000-0000000000f9'::uuid,
           'a5000000-0000-4000-8000-0000000000c9'::uuid,
-          'a5000000-0000-4000-8000-0000000000e9'::uuid, 'ca000000-0000-4000-8000-0000000000b1'::uuid);
+          'a5000000-0000-4000-8000-0000000000e9'::uuid, 'a5000000-0000-4000-8000-0000000000b9'::uuid);
   insert into public.messages
     (company_id, conversation_id, direction, body, status, error_code,
      sent_by_user_id, created_at)

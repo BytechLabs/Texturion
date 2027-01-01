@@ -1480,6 +1480,87 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
     );
   });
 
+  it("GET names the connected app that added or changed a contact, where no member did (D275)", async () => {
+    const CONNECTION = "c0000000-0000-4000-8000-00000000000a";
+    const OWN_APP = "0a000000-0000-4000-8000-0000000000a0";
+    const sb = stubWithRole("member");
+    sb.on("GET", "/rest/v1/contacts", () => [
+      contactRow({
+        created_by_user_id: null,
+        created_by_app_connection_id: CONNECTION,
+        updated_by_user_id: auth.subject,
+        updated_by_app_connection_id: null,
+      }),
+    ]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
+    sb.on("GET", "/rest/v1/profiles", () => [{ user_id: auth.subject, display_name: "Casey Owner" }]);
+    sb.on("GET", "/rest/v1/app_connections", () => [
+      { id: CONNECTION, registered_app: null, company_app_id: OWN_APP },
+    ]);
+    sb.on("GET", "/rest/v1/company_apps", () => [{ id: OWN_APP, name: "Dispatch" }]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${CONTACT_ID}`, {
+      companyId: COMPANY_ID,
+    });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({
+      created_by_user_id: null,
+      created_by_app_connection_id: CONNECTION,
+      created_by_name: "Dispatch",
+      // D325: a name that is an app's is said to be an app's.
+      created_by_kind: "app",
+      updated_by_name: "Casey Owner",
+      updated_by_kind: "member",
+    });
+    const [lookup] = sb.find("GET", "/rest/v1/app_connections");
+    expect(lookup.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(lookup.url.searchParams.get("id")).toBe(`in.(${CONNECTION})`);
+  });
+
+  const ADDING = "c0000000-0000-4000-8000-00000000000a";
+  const CHANGING = "c0000000-0000-4000-8000-00000000000b";
+  /** One app added the contact and another changed it last. */
+  const twoApps = (sb: ReturnType<typeof stubWithRole>) => {
+    sb.on("GET", "/rest/v1/contacts", () => [
+      contactRow({ created_by_app_connection_id: ADDING, updated_by_app_connection_id: CHANGING }),
+    ]);
+    sb.on("GET", "/rest/v1/opt_outs", () => []);
+    sb.on("GET", "/rest/v1/conversations", () => []);
+    sb.on("GET", "/rest/v1/app_connections", () => [
+      { id: CHANGING, registered_app: null, company_app_id: "0a000000-0000-4000-8000-0000000000b0" },
+      { id: ADDING, registered_app: null, company_app_id: "0a000000-0000-4000-8000-0000000000a0" },
+    ]);
+    sb.on("GET", "/rest/v1/company_apps", () => [
+      { id: "0a000000-0000-4000-8000-0000000000a0", name: "Dispatch" },
+      { id: "0a000000-0000-4000-8000-0000000000b0", name: "Intake" },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+  };
+  const BY_TWO_APPS = {
+    created_by_name: "Dispatch",
+    created_by_kind: "app",
+    updated_by_name: "Intake",
+    updated_by_kind: "app",
+  };
+
+  it("GET keeps the app that added a contact apart from the app that changed it", async () => {
+    const sb = stubWithRole("member");
+    twoApps(sb);
+    const res = await apiRequest(app, env, await auth.token(), `/v1/contacts/${CONTACT_ID}`, {
+      companyId: COMPANY_ID,
+    });
+    await expect(res.json()).resolves.toMatchObject(BY_TWO_APPS);
+  });
+
+  it("list rows keep the two apps apart too, and say each is an app", async () => {
+    const sb = stubWithRole("member");
+    twoApps(sb);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/contacts", { companyId: COMPANY_ID });
+    const body = await res.json<{ data: Record<string, unknown>[] }>();
+    expect(body.data[0]).toMatchObject(BY_TWO_APPS);
+  });
+
   it("GET returns null names for a pre-existing (actor-less) contact and never queries profiles", async () => {
     const sb = stubWithRole("member");
     // An older row: no created_by/updated_by columns recorded.
@@ -1498,6 +1579,9 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
     const body = await res.json<Record<string, unknown>>();
     expect(body.created_by_name).toBeNull();
     expect(body.updated_by_name).toBeNull();
+    // Nobody named is no kind of somebody.
+    expect(body.created_by_kind).toBeNull();
+    expect(body.updated_by_kind).toBeNull();
     // No actor ids → no profiles round-trip.
     expect(sb.find("GET", "/rest/v1/profiles")).toHaveLength(0);
   });
@@ -1670,6 +1754,7 @@ describe("#191 contact attribution (created/updated/deleted actors + names)", ()
       data: { created_by_name: string | null }[];
     }>();
     expect(body.data[0].created_by_name).toBe("Casey Owner");
+    expect(body.data[0]).toMatchObject({ created_by_kind: "member", updated_by_kind: null });
   });
 });
 

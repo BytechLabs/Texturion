@@ -79,7 +79,7 @@ import {
   unwrap,
 } from "./core/http";
 import { changeManualOptOut } from "./core/manual-opt-out";
-import { resolveActorNames } from "./core/attribution";
+import { kindOfWho, nameOfWho, resolveWhoNames } from "./core/attribution";
 import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactFileText, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
 import type { ContactFieldKind, ContactImportColumnDeclaration, ContactImportMapping, VCardPropertyDeclaration } from '@loonext/shared';
 
@@ -103,6 +103,8 @@ const CONTACT_COLUMNS =
   // code on an unrelated edit.
   "custom_fields," +
   "consent_attested_by,created_by_user_id,updated_by_user_id," +
+  // D275: the connected app that added or changed them, when no member did.
+  "created_by_app_connection_id,updated_by_app_connection_id," +
   // #292: the human's correction to the area-code inference. NULL means infer.
   "timezone," +
   // #228: this customer's own language, or NULL to follow the company's. On the
@@ -133,6 +135,8 @@ const CONTACT_LIST_COLUMNS =
   // job a list does.
   "email,business_name," +
   "consent_attested_by,created_by_user_id,updated_by_user_id," +
+  // D275: the connected app that added or changed them, when no member did.
+  "created_by_app_connection_id,updated_by_app_connection_id," +
   // #393: one timestamp per row, and the composer's recipient picker reads the
   // LIST rather than fetching each contact.
   "first_identification_sent_at," +
@@ -154,6 +158,8 @@ type ContactListRow = {
   phone_e164: string;
   created_by_user_id: string | null;
   updated_by_user_id: string | null;
+  created_by_app_connection_id?: string | null;
+  updated_by_app_connection_id?: string | null;
   contact_tags?: unknown;
 };
 
@@ -1595,12 +1601,11 @@ contactsRoutes.get("/contacts", requireCapability("conversations.read"), async (
         ? { data: [], error: null }
         : activityQuery.order("last_message_at", { ascending: false }),
       // #191 attribution: created/updated actor display names for the page.
-      resolveActorNames(
+      resolveWhoNames(
         db,
-        page.data.flatMap((row) => [
-          row.created_by_user_id,
-          row.updated_by_user_id,
-        ]),
+        companyId,
+        page.data.flatMap((row) => [row.created_by_user_id, row.updated_by_user_id]),
+        page.data.flatMap((row) => [row.created_by_app_connection_id, row.updated_by_app_connection_id]),
       ),
       // #695: the tags each row carries.
       tagsByContactIds(
@@ -1633,12 +1638,10 @@ contactsRoutes.get("/contacts", requireCapability("conversations.read"), async (
       opted_out: optedOutPhones.has(row.phone_e164),
       tags: tagsByContact.get(row.id) ?? [],
       last_activity_at: row.last_activity_at ?? lastActivityByContact.get(row.id) ?? null,
-      created_by_name: row.created_by_user_id
-        ? actorNames.get(row.created_by_user_id) ?? null
-        : null,
-      updated_by_name: row.updated_by_user_id
-        ? actorNames.get(row.updated_by_user_id) ?? null
-        : null,
+      created_by_name: nameOfWho(actorNames, row.created_by_user_id, row.created_by_app_connection_id),
+      created_by_kind: kindOfWho(row.created_by_user_id, row.created_by_app_connection_id),
+      updated_by_name: nameOfWho(actorNames, row.updated_by_user_id, row.updated_by_app_connection_id),
+      updated_by_kind: kindOfWho(row.updated_by_user_id, row.updated_by_app_connection_id),
     })),
   });
 });
@@ -2192,6 +2195,8 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
   // actor-less rows; the UI shows the attribution line only when it resolves).
   const createdBy = contact.created_by_user_id as string | null;
   const updatedBy = contact.updated_by_user_id as string | null;
+  const createdByApp = contact.created_by_app_connection_id as string | null;
+  const updatedByApp = contact.updated_by_app_connection_id as string | null;
   const [
     addressesRes,
     phonesRes,
@@ -2245,7 +2250,7 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
       .is("deleted_at", null)
       .order("merged_at", { ascending: false })
       .limit(1),
-    resolveActorNames(db, [createdBy, updatedBy]),
+    resolveWhoNames(db, companyId, [createdBy, updatedBy], [createdByApp, updatedByApp]),
     // #292/D49: what time it is where they are, resolved the same way a send
     // resolves it. The screen showing "9:00 AM their time" and the gate that
     // decides whether a send needs confirming must not be able to disagree.
@@ -2308,8 +2313,11 @@ contactsRoutes.get("/contacts/:id", requireCapability("conversations.read"), asy
     // first-time caller, which is what it is.
     conversation_count: relationship.conversation_count,
     first_conversation_at: relationship.first_conversation_at,
-    created_by_name: createdBy ? actorNames.get(createdBy) ?? null : null,
-    updated_by_name: updatedBy ? actorNames.get(updatedBy) ?? null : null,
+    created_by_name: nameOfWho(actorNames, createdBy, createdByApp),
+    // D325: wherever an app's name stands, the answer says it is an app.
+    created_by_kind: kindOfWho(createdBy, createdByApp),
+    updated_by_name: nameOfWho(actorNames, updatedBy, updatedByApp),
+    updated_by_kind: kindOfWho(updatedBy, updatedByApp),
     // #291: primary first, then oldest. An empty list is the honest answer for
     // every contact that predates this — `contacts.address` still holds their
     // one address and still works.

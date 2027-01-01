@@ -874,6 +874,7 @@ export {
   type SayReminder,
 } from "./appointment-reminders";
 export { trimTrailingCharacters } from "./trim-trailing-characters";
+export { firstOf, mendJson, parseWhole, wholeText } from "./whole-text";
 export {
   SCHEDULED_BODY_MAX,
   SCHEDULED_HOLD_REASONS,

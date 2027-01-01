@@ -9,7 +9,8 @@ const creationPaths = [
   ["contacts.ts", "async function upsertImportedContacts(", "contactNumberOwners("],
   ["contacts.ts", '"/contacts/:id/phones",', "contactNumberOwner("],
   ["compose.ts", "async function resolveComposeContact(", "contactNumberOwner("],
-  ["public-api.ts", "`${PUBLIC_API_BASE}/contacts`,\n  requireScope(\"contacts:write\")", "contactNumberOwner("],
+  ["public-api.ts", "`${PUBLIC_API_BASE}/contacts`,\n  requireKeyOrBot(\"contacts:write\"", "contactNumberOwner("],
+  ["public-api.ts", "async function botSavesContact(", "contactNumberOwner("],
 ] as const;
 
 it.each(creationPaths)("resolves primary and alternate owners in %s near %s", (file, start, resolver) => {

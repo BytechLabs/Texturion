@@ -373,7 +373,7 @@ declare
 begin
   foreach v_sig in array array[
     'public.api_record_activity(uuid, text, uuid, uuid[], text, int, timestamptz, uuid)',
-    'public.record_activity_add(uuid, text, uuid, text, uuid, text, jsonb, text, uuid, uuid, uuid, timestamptz, text, boolean)',
+    'public.record_activity_add(uuid, text, uuid, text, uuid, text, jsonb, text, uuid, uuid, uuid, timestamptz, text, boolean, uuid)',
     'public.record_activity_message(public.messages)',
     'public.record_activity_on_contact()'
   ] loop
