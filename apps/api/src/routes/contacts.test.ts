@@ -2199,6 +2199,27 @@ describe("POST /v1/contacts/import (O/A, CSV)", () => {
     expect(upsert[0].consent_at).toBeTypeOf("string");
   });
 
+  it("brings in a row whose only number is under another heading", async () => {
+    const sb = stubWithRole("admin");
+    noStandingOptOuts(sb);
+    sb.on("GET", "/rest/v1/contacts", () => []);
+    sb.on("POST", "/rest/v1/contacts", (call) =>
+      (call.body as { phone_e164: string }[]).map((row) => ({ id: CONTACT_ID, phone_e164: row.phone_e164 })));
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/contacts/import", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: importForm("Mobile,Home Phone,Name\nnone,416-555-0100,Jo\n"),
+    });
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({
+      imported: 1, skipped: 0, detail_warnings: [{ row: 2, reason: "Invalid phone: none" }],
+    });
+    expect(sb.find("POST", "/rest/v1/contacts")[0].body).toMatchObject([{ phone_e164: "+14165550100", name: "Jo" }]);
+  });
+
   it("#248: re-uploading the same file writes no consent at all the second time", async () => {
     // What "resumable" means for this importer: it is idempotent, so the cure
     // for an import that died half way is to upload the file again. That is

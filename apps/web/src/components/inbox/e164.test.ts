@@ -28,6 +28,11 @@ describe(formatNanpAsYouType, () => {
     expect(formatNanpAsYouType("(416) 555.0182")).toBe("(416) 555-0182");
   });
 
+  it("reads a number as it was copied from a chat or a web page", () => {
+    expect(formatNanpAsYouType("\u202A+1 (416) 555\u20110182\u202C")).toBe("(416) 555-0182");
+    expect(looksLikePhoneInput("tel:+14165550182")).toBe(true);
+  });
+
   it("keeps an overlong number intact for correction", () => {
     expect(formatNanpAsYouType("41655501829999")).toBe("41655501829999");
   });
