@@ -189,6 +189,9 @@ enum ShellStrings {
             "shell.aLoonextWorkspace": "a Loonext workspace",
             "shell.setUpOwnBusiness": "Set up my own business",
             "shell.workspaceClosed": "Closed",
+            "shell.lockedTitle": "{name} is locked for now",
+            "shell.lockedFor":
+                "Our support is finding out whose it is. Texts and calls from your customers keep arriving.",
             "shell.closedTitle": "{name} is closed",
             "shell.closedForOwner":
                 "It will be erased on {date}. Until then you can reopen it and get everything "
@@ -663,6 +666,9 @@ enum ShellStrings {
             "shell.aLoonextWorkspace": "un espace de travail Loonext",
             "shell.setUpOwnBusiness": "Configurer ma propre entreprise",
             "shell.workspaceClosed": "Fermé",
+            "shell.lockedTitle": "{name} est verrouillé pour l’instant",
+            "shell.lockedFor":
+                "Notre équipe de soutien vérifie à qui il appartient. Les textos et les appels de vos clients continuent d’arriver.",
             "shell.closedTitle": "{name} est fermé",
             "shell.closedForOwner":
                 "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir "

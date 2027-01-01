@@ -76,37 +76,14 @@ attacker's story is always the same, and it is a good one: *I lost my phone, I
 run this business, my customers are texting and I cannot answer them.* It is
 also exactly what a real customer says.
 
-So this is executed by the founder, by hand, and only after **two independent
-signals**. One is never enough: each is individually obtainable by somebody
-determined, and the pairing is the security.
+So somebody in support does it, in the support portal, and only after **two independent
+proofs**. One is never enough: each can be had by somebody determined, and the pairing is the
+security. `docs/SUPPORT-PORTAL.md` has the steps, the five proofs and who gives each.
 
-### Accepted signals
-
-| Signal | How it is verified | Why it is hard to fake |
-|---|---|---|
-| **Control of the account's email** | A link we send, clicked, plus a reply from the same address in the same thread | The attacker's usual starting point, so it never counts alone |
-| **Control of the payment method** | Card brand, last four, billing postcode on file, AND a Stripe micro-charge we initiate and refund | Requires access to the statement of the account that pays |
-| **Control of the business number** | We text a code to the workspace's own number and they read it back on a recorded call | Requires physical control of the line the business runs on |
-| **A colleague vouches** | An existing owner or admin of the same workspace confirms, from their own signed-in account | Requires an account we can already see is legitimate |
-
-### The procedure
-
-1. **Log the request first.** Who, which workspace, what they claim, how to
-   reach them. Before anything else — a request nobody wrote down is a request
-   nobody can review afterwards.
-2. **Collect two signals.** Record which two, and how each was verified.
-3. **Wait 24 hours** and tell the account's email address that a removal has
-   been requested. If the real owner of the account did not ask, this is the
-   message that saves them, and it only works if it goes out before the change
-   rather than after.
-4. **Remove the factor** with `api_mfa_set_recovery_codes` + the GoTrue admin
-   factor delete, never a hand-written UPDATE. The person then signs in with
-   their password and re-enrols.
-5. **Tell them it happened**, and tell the workspace owner.
-
-Twenty-four hours minimum, deliberately. Anybody who needs it faster than that
-has recovery codes available to them in advance, and the enrolment screen says
-so at the moment it matters.
+The workspace is locked while that goes on. Every address it has and had is told at once, and
+anybody can object. Handing it over waits a day, unless they prove it with what the account had
+a week before the trouble. Anybody who needs it faster has recovery codes available to them in
+advance, and the enrolment screen says so at the moment it matters.
 
 ### Never accepted
 
@@ -115,8 +92,8 @@ so at the moment it matters.
   be evidence.
 - **An email that merely looks official**, including one from a domain that
   resembles the customer's.
-- **A request to change the recovery email as part of the same request.** That
-  is the attack, written down.
+- **A new address without the wait.** Somebody may ask to sign in with another address, because
+  the old one is gone. Then they always wait the day, and the old address is told.
 - **SMS as a second factor**, then or ever. We are a texting company, so it is
   the obvious-looking option — and SMS factors fall to SIM swap while our
   users' phone numbers are the most publicly-known thing about their

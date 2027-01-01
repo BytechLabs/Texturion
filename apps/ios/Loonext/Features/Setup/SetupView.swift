@@ -38,9 +38,12 @@ struct SetupView: View {
     @Environment(\.appLocale) private var appLocale
 
     private var companyId: String? { setup.companyId ?? madeCompanyId }
+    private var hasClosedOrLocked: Bool {
+        !setup.me.closed_workspaces.isEmpty || !setup.me.locked_workspaces.isEmpty
+    }
 
     var body: some View {
-        if companyId == nil, !setup.me.closed_workspaces.isEmpty, !wantsOwnBusiness {
+        if companyId == nil, hasClosedOrLocked, !wantsOwnBusiness {
             ClosedStep(
                 setup: setup,
                 onReopen: onReopen,

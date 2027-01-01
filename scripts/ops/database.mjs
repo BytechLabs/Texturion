@@ -79,7 +79,7 @@ export const SQL = {
  * putting back on a switch of ours for connected apps (D275). Everything else is asked as
  * service_role, and a name that is not here is never asked as the owner.
  */
-export const OWNERS = Object.freeze(["app_switch_on"]);
+export const OWNERS = Object.freeze(["app_switch_on", "support_staff_link", "support_staff_leaves", "support_portal_password"]);
 
 function ask(sql, { asOwner = false } = {}) {
   const role = asOwner ? "" : "set role service_role;\n";

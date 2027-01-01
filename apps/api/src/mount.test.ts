@@ -44,6 +44,7 @@ import { sweepUncreditedConversions } from "./billing/prepay";
 import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
+import { doSupportWork } from "./auth/support-requests";
 import { deleteDueAccounts } from "./routes/account";
 import { pruneUserSessions } from "./auth/session-retention";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
@@ -540,6 +541,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runBatchFlush,
       runPendingInboundNotifications,
       runScheduledSendJob,
+      doSupportWork,
     ]);
     // #411: the auto-retry runs BEFORE the fail-out, and the order is the
     // assertion — a row this declines must be failed out in the SAME tick

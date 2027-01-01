@@ -8,7 +8,7 @@ import { makeTranslate } from "@/i18n/translate";
 import type { Translate } from "@/i18n/translate";
 
 export function publicPageLoader<T>(
-  page: "q" | "pay" | "photos" | "not-me",
+  page: "q" | "pay" | "photos" | "not-me" | "recovery",
   { throwsWhenDown = false }: { /** For a page that tells an old link from a server that didn't answer. */ throwsWhenDown?: boolean } = {},
 ) {
   return cache(async (token: string): Promise<T | null> => {

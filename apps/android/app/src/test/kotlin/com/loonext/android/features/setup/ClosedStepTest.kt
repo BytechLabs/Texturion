@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.loonext.android.core.model.ClosedWorkspace
+import com.loonext.android.core.model.LockedWorkspace
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.Membership
@@ -36,6 +37,8 @@ class ClosedStepTest {
         memberships: List<Membership> = emptyList(),
         opening: String? = null,
         failure: String? = null,
+        locked: List<LockedWorkspace> = emptyList(),
+        isClosedToo: Boolean = true,
     ) {
         val closed = ClosedWorkspace("c1", "Harbour Painting", role, "2027-01-23T18:00:00Z", renewsOn)
         val step = RootState.NeedsWorkspace(
@@ -43,7 +46,8 @@ class ClosedStepTest {
                 user_id = "u1",
                 display_name = "Jo Painter",
                 memberships = memberships,
-                closed_workspaces = listOf(closed),
+                closed_workspaces = listOfNotNull(closed.takeIf { isClosedToo }),
+                locked_workspaces = locked,
             ),
             opening = opening,
             failure = failure,
@@ -99,5 +103,21 @@ class ClosedStepTest {
     fun saysWhyItCouldNotBeReopened() {
         show(failure = "This workspace is being erased.")
         compose.onNodeWithText("This workspace is being erased.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLockedOneSaysSoAndOffersNothingToPressForIt() {
+        show(locked = listOf(LockedWorkspace("c9", "Cedar Plumbing")), isClosedToo = false)
+        compose.onNodeWithText("Cedar Plumbing is locked for now").assertIsDisplayed()
+        compose.onNodeWithText("Our support is finding out whose it is.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Reopen", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Start a new workspace").assertDoesNotExist()
+    }
+
+    @Test
+    fun aClosedOneStandsBelowALockedOne() {
+        show(locked = listOf(LockedWorkspace("c9", "Cedar Plumbing")))
+        compose.onNodeWithText("Cedar Plumbing is locked for now").assertIsDisplayed()
+        compose.onNodeWithText("Harbour Painting is closed").performScrollTo().assertIsDisplayed()
     }
 }

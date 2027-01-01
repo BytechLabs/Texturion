@@ -20,7 +20,7 @@ import { StepError, StepLoading } from "../step-shell";
 
 const WRAPPING_BUTTON = "h-auto min-h-11 w-full whitespace-normal py-2.5";
 
-/** Until a closed workspace is erased, its owner can open it again here. */
+/** Until a closed workspace is erased, its owner can open it again here. A locked one only says so. */
 export default function ClosedWorkspacePage() {
   const t = useT();
   const router = useRouter();
@@ -29,11 +29,13 @@ export default function ClosedWorkspacePage() {
   const reopen = useReopenWorkspace();
 
   const closed = me.data?.closed_workspaces ?? [];
+  const locked = me.data?.locked_workspaces ?? [];
   const active = me.data?.memberships[0];
   const hasNoWorkspace = me.isSuccess && active === undefined;
   const invites = useMyInvites(hasNoWorkspace);
 
-  const nothingClosed = me.isSuccess && closed.length === 0 && reopen.isIdle;
+  const isNothingHere = closed.length + locked.length === 0;
+  const nothingClosed = me.isSuccess && isNothingHere && reopen.isIdle;
   useEffect(() => {
     if (nothingClosed) router.replace("/for-you");
   }, [nothingClosed, router]);
@@ -46,7 +48,7 @@ export default function ClosedWorkspacePage() {
   }
 
   if (me.isError) return <StepError onRetry={() => void me.refetch()} />;
-  if (closed.length === 0 || (hasNoWorkspace && invites.isPending)) return <StepLoading />;
+  if (isNothingHere || (hasNoWorkspace && invites.isPending)) return <StepLoading />;
 
   // Reopening waits for the second sign-in step, then carries on by itself.
   if (reopen.error instanceof ApiError && reopen.error.code === "mfa_challenge_required") {
@@ -70,7 +72,13 @@ export default function ClosedWorkspacePage() {
   }
 
   return (
-    <div className="space-y-10 pt-9">
+    <div className="space-y-10 pt-9" data-help-follows>
+      {locked.map(({ company_id, name }) => (
+        <section key={company_id} className="space-y-2.5">
+          <h1 className="app-hero-line">{t("onboarding.lockedTitle", { name })}</h1>
+          <p className="text-[15px] leading-relaxed text-muted-foreground">{t("onboarding.lockedFor")}</p>
+        </section>
+      ))}
       {closed.map((workspace, index) => (
         <ClosedWorkspaceSection
           key={workspace.company_id}
@@ -100,9 +108,11 @@ export default function ClosedWorkspacePage() {
                 </Link>
               </Button>
             ))}
-            <Button asChild size="lg" variant="outline" className={WRAPPING_BUTTON}>
-              <Link href="/onboarding/name">{t("onboarding.startNewWorkspace")}</Link>
-            </Button>
+            {locked.length === 0 && (
+              <Button asChild size="lg" variant="outline" className={WRAPPING_BUTTON}>
+                <Link href="/onboarding/name">{t("onboarding.startNewWorkspace")}</Link>
+              </Button>
+            )}
           </>
         )}
       </div>

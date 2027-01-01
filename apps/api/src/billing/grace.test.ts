@@ -333,6 +333,21 @@ describe("runGraceJob — day 1/15/27/30 transitions, ledger-gated", () => {
     expect(releaseCompanyNumbers).not.toHaveBeenCalled();
   });
 
+  it("tells nobody and releases nothing while somebody asks support for the workspace (D337)", async () => {
+    const state: GraceState = { ledger: new Set(), nonReleasedNumbers: 1, campaignActive: true };
+    for (const day of [27, 30]) {
+      const harness = makeHarness([
+        endpoint("POST", /\/rest\/v1\/rpc\/api_asked_for/, () => [COMPANY_ID]), ...graceEndpoints(state),
+      ]);
+      stubFetch(harness.route);
+      // oxlint-disable-next-line no-await-in-loop -- one day after the other
+      await runGraceJob(env, daysAfterCancel(day));
+      expect(sentEmails(harness)).toHaveLength(0);
+    }
+    expect(releaseCompanyNumbers).not.toHaveBeenCalled();
+    expect(deactivateCampaign).not.toHaveBeenCalled();
+  });
+
   it("day 30 with a CA-only tenant (no campaign): releases numbers, skips deactivation", async () => {
     const state: GraceState = {
       ledger: new Set([1, 15, 27]),

@@ -46,6 +46,8 @@ interface WorldOptions {
   /** #378: file names the exports bucket lists under a prefix. */
   exportFiles?: string[];
   storageFails?: boolean;
+  /** [D337] Workspaces that somebody asks support to give back. */
+  askedFor?: string[];
   /** #371: make the erasure receipt's send fail. */
   mailFails?: boolean;
 }
@@ -71,6 +73,7 @@ function world(options: WorldOptions = {}): {
     ],
   );
   sb.on("PATCH", "/rest/v1/companies", () => []);
+  sb.on("POST", "/rest/v1/rpc/api_asked_for", () => options.askedFor ?? []);
   const steps = options.steps ?? [{ step: null, deleted: 0, done: true }];
   let index = 0;
   sb.on("POST", "/rest/v1/rpc/purge_workspace_step", () => {
@@ -222,6 +225,16 @@ describe(purgeClosedWorkspaces, () => {
     expect(deactivateCampaign).toHaveBeenCalledExactlyOnceWith(env, COMPANY_ID);
   });
 
+  it("leaves everything while somebody asks support to give the workspace back", async () => {
+    const { sb, routes } = world({ askedFor: [COMPANY_ID] });
+    stubFetch(...routes);
+
+    await expect(purgeClosedWorkspaces(env)).resolves.toMatchObject({ workspaces: 0, completed: 0 });
+    expect(releaseCompanyNumbers).not.toHaveBeenCalled();
+    expect(sb.find("POST", "/rest/v1/rpc/purge_workspace_step")).toHaveLength(0);
+    expect(sb.find("PATCH", "/rest/v1/companies")).toHaveLength(0);
+  });
+
   it("keeps the rows for tomorrow when a number can't be given up", async () => {
     vi.mocked(releaseCompanyNumbers).mockRejectedValueOnce(new Error("Telnyx 503"));
     const { sb, routes } = world();
@@ -255,6 +268,7 @@ describe(purgeClosedWorkspaces, () => {
       { id: other, stripe_customer_id: null, purge_receipt_email: null },
     ]);
     sb.on("PATCH", "/rest/v1/companies", () => []);
+    sb.on("POST", "/rest/v1/rpc/api_asked_for", () => []);
     sb.on("GET", "/rest/v1/message_attachments", () => []);
     sb.on("GET", "/rest/v1/attachments", () => []);
     sb.on("GET", "/rest/v1/voicemail_greetings", () => []);

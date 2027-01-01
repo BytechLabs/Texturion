@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { deployPostureRefusals } from "./environments/policy";
 import { inUse } from "./moving";
+import type { FilesToBringBack } from "./auth/support-requests";
 import type { RemovedFiles } from "./storage/removal";
 
 /**
@@ -68,6 +69,10 @@ const removedFilesSchema = z.custom<Queue<RemovedFiles>>(
   (value) => typeof (value as Queue | null | undefined)?.send === "function",
 );
 
+const filesBackSchema = z.custom<Queue<FilesToBringBack>>(
+  (value) => typeof (value as Queue | null | undefined)?.sendBatch === "function",
+);
+
 const workersAiSchema = z.custom<WorkersAi>(
   (value) => typeof (value as WorkersAi | null | undefined)?.run === "function",
 );
@@ -121,6 +126,8 @@ const envSchema = z.object({
    * keeps a locked copy for 90 days (src/keeper). Production deletes no file without it.
    */
   REMOVED_FILES: removedFilesSchema.optional(),
+  /** To the keeper: files of a workspace that support brought back (D337). */
+  FILES_BACK: filesBackSchema.optional(),
   /**
    * Sign-in's own way into Postgres, as `auth_server`, with query caching OFF. It can
    * run the functions in the `sign_in` schema and read no table. Unset, people sign in

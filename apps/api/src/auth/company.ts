@@ -127,6 +127,9 @@ export const COMPANY_EXEMPT_ROUTES = new Set([
   // A closed workspace refuses everybody, its owner included. The route checks that the
   // caller owns the workspace, and answers with nothing from inside it.
   "POST /v1/company/reopen",
+  // A locked workspace refuses everybody too. The route asks the database whether this
+  // person ran it with whoever wrote to us, and answers with nothing from inside it.
+  "POST /v1/recovery/vouch",
 ]);
 
 /**

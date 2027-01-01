@@ -163,14 +163,15 @@ rollback needs neither flag.
 
 ### Keeper Worker (`loonext-keeper`)
 
-It copies each deleted file into locked storage and then deletes it (D312). Deploy it before
+It copies each deleted file into locked storage and then deletes it (D312), and copies them back
+after a restore (D337). Deploy it before
 the API Worker, which hands it the files:
 
 ```bash
 pnpm --filter @loonext/api exec wrangler deploy --config wrangler.keeper.jsonc
 ```
 
-Its bucket and queue exist once per account:
+Its bucket and queues exist once per account:
 
 ```bash
 cd apps/api
@@ -178,11 +179,16 @@ npx wrangler r2 bucket create loonext-deleted-files --location enam
 npx wrangler r2 bucket lock add loonext-deleted-files kept-90-days --retention-days 90
 npx wrangler r2 bucket lifecycle add loonext-deleted-files gone-after-90-days --expire-days 90
 npx wrangler queues create loonext-removed-files --message-retention-period-secs 1209600
+npx wrangler queues create loonext-files-back --message-retention-period-secs 1209600
 ```
 
 Give the bucket no public address, and no other Worker or key access to it. The release only
 needs to read R2. Before it changes anything, it checks the rules and the address with `scripts/ops/verify-locked-files.mjs`, and the keeper checks the lock on every
 copy before it deletes the file.
+
+### Support portal (`loonext-ops`)
+
+`docs/SUPPORT-PORTAL.md` says how it is set up. Until it is, nothing deploys it.
 
 ### Web Worker (`loonext-web`) — MUST build on Linux/WSL
 

@@ -97,10 +97,11 @@ customerDocumentPageRoutes.get("/customer-document/:id", async (c) => {
   const member = unwrapOptional<{ role: MemberRole }>(
     await db
       .from("company_members")
-      .select("role")
+      .select("role,companies!inner(locked_at)")
       .eq("company_id", company)
       .eq("user_id", user)
       .is("deactivated_at", null)
+      .is("companies.locked_at", null)
       .maybeSingle(),
     "member lookup",
   );

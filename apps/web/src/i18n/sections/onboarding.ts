@@ -419,6 +419,8 @@ export const onboardingEn = {
 
   // ── A closed workspace ────────────────────────────────────────────────────
   tabClosed: "Closed workspace",
+  lockedTitle: "{name} is locked for now",
+  lockedFor: "Our support is finding out whose it is. Texts and calls from your customers keep arriving.",
   closedTitle: "{name} is closed",
   closedForOwner:
     "It will be erased on {date}. Until then you can reopen it and get everything back, phone numbers included.",
@@ -886,10 +888,12 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Le captcha n'est pas configuré dans cet environnement.",
 
   // ── Help on the front door (WCAG 3.2.6) ────────────────────────────────────
-  authHelpLink: "Contacter l'assistance",
+  authHelpLink: "Contacter le soutien",
 
   // ── A closed workspace ────────────────────────────────────────────────────
   tabClosed: "Espace de travail fermé",
+  lockedTitle: "{name} est verrouillé pour l’instant",
+  lockedFor: "Notre équipe de soutien vérifie à qui il appartient. Les textos et les appels de vos clients continuent d’arriver.",
   closedTitle: "{name} est fermé",
   closedForOwner:
     "Cet espace de travail sera effacé le {date}. D’ici là, vous pouvez le rouvrir et tout retrouver, y compris vos numéros de téléphone.",
