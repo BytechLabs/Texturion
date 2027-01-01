@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.34.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.33.0...shared-v0.34.0) (2027-01-01)
+
+
+### Features
+
+* **clients:** confirm it's you before a new password ([#1631](https://github.com/BytechLabs/Texturion/issues/1631)) ([3130ea2](https://github.com/BytechLabs/Texturion/commit/3130ea23186798b73454d867107c623c5807b657))
+* **clients:** jobs changed in a calendar, answered one at a time ([b96df3c](https://github.com/BytechLabs/Texturion/commit/b96df3c99665a62b918bab6f2d08da2b8d981469))
+* **clients:** offer three prices on a quote, the customer picks ([b882455](https://github.com/BytechLabs/Texturion/commit/b882455b06fa295a66656e63c64a751bf967d3eb))
+* **clients:** plain figures for response time and ratings ([3c6cf8b](https://github.com/BytechLabs/Texturion/commit/3c6cf8bdd5fe8139a7eb6e3a6f0ab8f699185909))
+* **clients:** stop changes from the email about them ([#1641](https://github.com/BytechLabs/Texturion/issues/1641)) ([4bb3001](https://github.com/BytechLabs/Texturion/commit/4bb30019cae9b583d318ac7f6b9e862441e141f4))
+
+
+### Bug Fixes
+
+* **clients:** a failed text says send again, and help answers in brief ([6d74f92](https://github.com/BytechLabs/Texturion/commit/6d74f92509f78f5a2c2ecf9a2d0bbb32ccf2b3d2))
+* **clients:** a quote is a soumission everywhere in French ([87a6da1](https://github.com/BytechLabs/Texturion/commit/87a6da1c421778e17146db08df85487743473d14))
+
 ## [0.33.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.32.0...shared-v0.33.0) (2027-01-01)
 
 
