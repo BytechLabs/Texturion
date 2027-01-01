@@ -62,7 +62,7 @@ describe(syncTaskReminders, () => {
         appointment_on: dueOn,
         reminders_off: false,
         conversation_id: "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a",
-        companies: { name: "Acme", locale: "fr-CA" },
+        companies: { name: "Acme", locale: "fr-CA", timezone: "America/Toronto" },
         conversations: { contact_phone_e164: "+14165550100", contacts: { name: "Jo", timezone: "America/Toronto", locale } },
       }];
     });
@@ -97,6 +97,7 @@ describe(syncTaskReminders, () => {
   async function queued(
     visit: { at?: string; on?: string },
     rules: { offset_minutes: number; body: string }[],
+    { phone = "+14165550100", timezone = "America/Toronto" }: { phone?: string; timezone?: string | null } = {},
   ) {
     const env = completeEnv();
     const sb = supabaseStub(env);
@@ -105,8 +106,8 @@ describe(syncTaskReminders, () => {
       ...dates,
       reminders_off: false,
       conversation_id: "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a",
-      companies: { name: "Acme", locale: "en" },
-      conversations: { contact_phone_e164: "+14165550100", contacts: { name: "Jo", timezone: "America/Toronto", locale: null } },
+      companies: { name: "Acme", locale: "en", timezone: "America/Toronto" },
+      conversations: { contact_phone_e164: phone, contacts: { name: "Jo", timezone, locale: null } },
     }]);
     sb.on("GET", "/rest/v1/companies", () => []);
     sb.on("GET", "/rest/v1/appointment_reminder_rules", () => rules.map((rule) => ({ ...rule, enabled: true })));
@@ -137,6 +138,19 @@ describe(syncTaskReminders, () => {
     expect(body).toContain(words);
   });
 
+  it("says the business's hour to somebody whose number is from elsewhere", async () => {
+    // 9 AM in Toronto. Their number is from Vancouver, where that is 7 AM.
+    const vancouver = { phone: "+16045550100", timezone: null };
+    const [[sent, body]] = await queued({ at: "2026-12-01T14:00:00Z" }, [dayBefore], vancouver);
+    expect(body).toContain("Tuesday at 9:00 AM");
+    // The area code still decides when it is too late, or too early, to text.
+    expect(new Date(sent).getUTCHours()).toBe(15);
+
+    const moved = { ...vancouver, timezone: "America/Vancouver" };
+    const [[, corrected]] = await queued({ at: "2026-12-01T14:00:00Z" }, [dayBefore], moved);
+    expect(corrected, "somebody said where this customer is").toContain("Tuesday at 7:00 AM");
+  });
+
   it("keeps an owner's own today and tomorrow true", async () => {
     await expect(queued({ at: "2026-12-01T12:00:00Z" }, [
       { offset_minutes: 120, body: "See you today at {job_time}!" },
@@ -150,6 +164,11 @@ describe(syncTaskReminders, () => {
   it("sends the day before on the day before when a visit has no time", async () => {
     const [[sent]] = await queued({ on: "2026-12-01" }, [dayBefore]);
     expect(sent).toBe("2026-11-30T13:00:00.000Z");
+    // Midnight in Toronto is still Sunday evening for a number from Vancouver.
+    const [[west, body]] = await queued({ on: "2026-12-01" }, [{ offset_minutes: 1440, body: "See you tomorrow." }], {
+      phone: "+16045550100", timezone: null,
+    });
+    expect([west, body]).toEqual(["2026-11-30T15:00:00.000Z", "See you tomorrow."]);
   });
 
   it.each([
@@ -165,6 +184,7 @@ describe(syncTaskReminders, () => {
       companyId: "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d",
       conversationId: "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a",
       now: new Date("2026-11-28T14:00:00Z"),
+      timeZone: "UTC",
       locale,
     });
 

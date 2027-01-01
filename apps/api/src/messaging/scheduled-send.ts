@@ -48,7 +48,7 @@
  * Deliberately a HOLD and not a cancel: the owner may well still want to send
  * it, and deciding that for them is how a message silently disappears.
  */
-import { AUTOMATIC_TEXT_KEYS, estimateSegments, resolveAutomaticTextSettings, SCHEDULED_HOLD_REASON_KEYS, SCHEDULED_HOLD_REASONS, scheduledReasonRecovers } from '@loonext/shared';
+import { AUTOMATIC_TEXT_KEYS, estimateSegments, formatNanpNumber, mergeFieldsNeeded, resolveAutomaticTextSettings, resolveLocale, SCHEDULED_HOLD_REASON_KEYS, SCHEDULED_HOLD_REASONS, scheduledReasonRecovers } from '@loonext/shared';
 import type { AutomaticTextSettings, ScheduledHoldReason } from '@loonext/shared';
 import type { PostgrestSingleResponse, SupabaseClient } from "@supabase/supabase-js";
 
@@ -60,9 +60,10 @@ import { reportHandledFailure } from "../observability/capture";
 import { ApiError } from "../http/errors";
 import { deliverPush } from "../notifications/deliver";
 import { notifyFailedText } from "../notifications/failed-text";
-import { nextSendableInstant, resolveDestinationClock } from "./destination-clock";
+import { nextSendableInstant, resolveDestinationClock, visitClock } from "./destination-clock";
 import { MMS_SEGMENTS, signedMediaUrls } from "./media";
 import type { ScheduledMediaFile } from "./media";
+import { applySendMergeFields, resolveSendMergeFields } from "./merge";
 import { SCHEDULED_DISCLOSURE_COPY } from "./scheduled-send-copy";
 import { dispatchOutbound, runPreSendGates } from "./send";
 import type { MessageRow } from "./types";
@@ -94,6 +95,8 @@ interface ScheduledRow {
   media?: ScheduledMediaFile[];
   send_at: string;
   claimed_at: string;
+  /** Who wrote it, for {my_name}. */
+  created_by?: string | null;
   inbound_watermark: string | null;
   /** #237: the job this reminds about, or null for a text a person wrote. */
   task_id: string | null;
@@ -112,7 +115,8 @@ const isTheirOwn = (row: ScheduledRow) => row.origin === "human" || row.approved
 interface Destination {
   from: string;
   to: string;
-  contactTimezone: string | null;
+  contact: { name: string | null; address: string | null; timezone: string | null; locale: string | null } | null;
+  company: { name: string; locale: string | null; timezone: string };
   newestInbound: string | null;
 }
 
@@ -200,7 +204,7 @@ async function resolveDestination(
     // #291: the thread's number, resolved at SEND time. A number
     // stamped when the text was scheduled would go stale if the crew
     // corrected it in between.
-    .select("contact_phone_e164,contacts(timezone),phone_numbers(number_e164,status)")
+    .select("contact_phone_e164,contacts(name,address,timezone,locale),phone_numbers(number_e164,status),companies(name,locale,timezone)")
     .eq("id", row.conversation_id)
     .eq("company_id", row.company_id)
     .maybeSingle();
@@ -208,7 +212,8 @@ async function resolveDestination(
 
   const conversation = data as unknown as {
     contact_phone_e164: string | null;
-    contacts: { timezone: string | null } | null;
+    contacts: Destination["contact"];
+    companies: Destination["company"];
     phone_numbers: { number_e164: string; status: string } | null;
   } | null;
 
@@ -236,7 +241,8 @@ async function resolveDestination(
   return {
     from: number.number_e164,
     to,
-    contactTimezone: conversation?.contacts?.timezone ?? null,
+    contact: conversation.contacts,
+    company: conversation.companies,
     newestInbound: (newest)?.created_at ?? null,
   };
 }
@@ -276,6 +282,30 @@ async function loadSettings(
     settings.set(company.id, resolveAutomaticTextSettings(company as Partial<AutomaticTextSettings>));
   }
   return settings;
+}
+
+/**
+ * The text as the customer gets it. Names, the visit and its hour fill in when it goes and
+ * not when it was written, so a visit that moved meanwhile is right.
+ */
+async function filledIn(db: SupabaseClient, row: ScheduledRow, destination: Destination, now: Date): Promise<string> {
+  if (mergeFieldsNeeded(row.body).size === 0) return row.body;
+  const { contact, company, from } = destination;
+  return applySendMergeFields(row.body, {
+    contactName: contact?.name,
+    contactAddress: contact?.address,
+    businessName: company.name,
+    ourNumber: formatNanpNumber(from),
+    ...(await resolveSendMergeFields(db, row.body, {
+      companyId: row.company_id,
+      conversationId: row.conversation_id,
+      jobTaskId: row.task_id ?? undefined,
+      userId: row.created_by,
+      timeZone: visitClock(contact?.timezone, company.timezone).timezone,
+      locale: resolveLocale(contact?.locale, company.locale),
+      now,
+    })),
+  }).trim();
 }
 
 /** Did the customer answer after this was written? */
@@ -706,7 +736,7 @@ export async function runScheduledSendJob(
           companyId: row.company_id,
           phoneE164: destination.to,
           atUtc: now,
-          contactTimezone: destination.contactTimezone,
+          contactTimezone: destination.contact?.timezone ?? null,
         });
         const opensAt = clock.quiet ? nextSendableInstant(clock.timezone, clock.region, now) : null;
         if (opensAt) {
@@ -736,9 +766,17 @@ export async function runScheduledSendJob(
         continue;
       }
 
+      const text = await filledIn(db, row, destination, now);
+      const files = row.media ?? [];
+      // Nothing but the day of a visit that is gone.
+      if (!text && files.length === 0) {
+        await fail(env, db, row, "job_no_longer_scheduled");
+        summary.failed += 1;
+        continue;
+      }
+
       // Signed before the text is claimed, so a storage outage leaves it waiting
       // rather than sent without its photos.
-      const files = row.media ?? [];
       const mediaUrls = await signedMediaUrls(db, files.map((file) => file.storage_path));
 
       // The intent becomes a real queued message and closes, in one statement.
@@ -749,8 +787,9 @@ export async function runScheduledSendJob(
           p_id: row.id,
           p_segments_estimate: files.length > 0
             ? MMS_SEGMENTS
-            : Math.max(1, estimateSegments(row.body).segments),
+            : Math.max(1, estimateSegments(text).segments),
           p_claimed_at: row.claimed_at,
+          ...(text !== row.body && { p_body: text }),
         }),
         "fire scheduled message",
       );
@@ -798,7 +837,7 @@ export async function runScheduledSendJob(
       const message = await dispatchOutbound(env, db, fired.message, {
         from: destination.from,
         to: destination.to,
-        text: row.body,
+        text,
         mediaUrls,
         clearance,
       });

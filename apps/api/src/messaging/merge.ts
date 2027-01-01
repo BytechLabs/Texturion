@@ -85,8 +85,8 @@ export async function resolveSendMergeFields(
     jobTaskId?: string;
     /** The member sending it, for {my_name}. */
     userId?: string | null;
-    /** The contact's timezone, so {job_day}/{job_time} read in THEIR day. */
-    timeZone?: string | null;
+    /** Whose day and hour {job_day} and {job_time} are: see visitClock. */
+    timeZone: string;
     locale?: Locale;
     now?: Date;
   },
@@ -117,7 +117,7 @@ export async function resolveSendMergeFields(
     try {
       const now = input.now ?? new Date();
       const { conversationId } = input;
-      const zone = input.timeZone ?? "UTC";
+      const zone = input.timeZone;
       const tasks = () => db.from("tasks")
         .select("appointment_at:task_appointment_at,appointment_on:task_appointment_on")
         .eq("company_id", input.companyId)

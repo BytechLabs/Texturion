@@ -222,7 +222,8 @@ function sendGateStubs(): Stub[] {
   // somebody with no contact record - and it resolves to the workspace
   // language, which is the right answer for a stranger.
   const callerLocale = stubRoute(restMatch(env, "GET", "contacts"), () => []);
-  return [gatesCompany, registrations, optOuts, callerLocale];
+  const otherNumbers = stubRoute(restMatch(env, "GET", "contact_phones"), () => []);
+  return [gatesCompany, registrations, optOuts, callerLocale, otherNumbers];
 }
 
 function telnyxStub(): Stub {
@@ -314,6 +315,29 @@ describe("sendMissedCallText — text-back + alert", () => {
     // Dispatched via Telnyx from our number to the caller.
     expect(telnyx.calls).toHaveLength(1);
     expect(telnyx.calls[0].body).toMatchObject({ from: OUR_NUMBER, to: CALLER });
+  });
+
+  it("knows a customer who calls from their other number", async () => {
+    const claim = stubRoute(rpcMatch(env, "claim_missed_call_text"), () => ({
+      message: messageRow({ status: "queued" }), conversation_id: CONVERSATION_ID, created_conversation: false,
+    }));
+    const persist = stubRoute(
+      (url, request) => request.method === "PATCH" && url.pathname === "/rest/v1/messages",
+      () => [messageRow({ telnyx_message_id: "telnyx-mctb-1" })],
+    );
+    serve(
+      mctbCompanyStub({ mctb_message: null }), numberStub(), telnyxStub(), persist,
+      // Their main number is another one, so only the list of numbers finds them.
+      stubRoute(restMatch(env, "GET", "contact_phones"), () => [{ contact_id: "dana" }]),
+      stubRoute(restMatch(env, "GET", "contacts"), ({ url }) =>
+        url.searchParams.get("id") === "eq.dana" ? [{ name: "Dana Roy", locale: "fr-CA" }] : []),
+      ...sendGateStubs(), claim, ...alertStubs(),
+    );
+
+    await run();
+
+    const { p_body } = claim.calls[0].body as { p_body: string };
+    expect(p_body).toContain("nous avons manque votre appel");
   });
 
   it.each([

@@ -4,8 +4,8 @@
  * whole crew learns a call came in and went unanswered — whether or not the
  * auto text-back is configured (`textSent` steers the copy).
  *
- * AUDIENCE mirrors the §8 inbound-message pipeline (assignee else all active
- * members; per notification_prefs), but CHANNELS are push-only — Web Push per
+ * AUDIENCE mirrors the §8 inbound-message pipeline (assignee, else or when they can't hear it
+ * everybody; per notification_prefs), but CHANNELS are push-only — Web Push per
  * push-enabled subscription + native FCM per device token. NO email (D45,
  * founder call 2026-07-17): the same miss already reaches the crew via native
  * push, web push, the bell feed, and For You, and the caller gets the auto
@@ -31,10 +31,12 @@ import {
   withFollowers,
   withoutMuted,
 } from "./conversation-prefs";
+import { contactDisplayName } from "./contact-name";
 import { deliverPush } from "./deliver";
 import type { PushDelivery } from "./deliver";
 import { MISSED_CALL_COPY } from "./missed-call-copy";
 import { findOpenMissedCallAlert, routeAfterHoursAlert } from "./on-call";
+import { whoHears } from "./reach";
 import { NOTIFICATION_SETTING_DEFAULTS } from "@loonext/shared";
 
 export interface MissedCallNotificationInput {
@@ -69,6 +71,7 @@ interface ConversationView {
   id: string;
   assigned_user_id: string | null;
   phone_number_id: string | null;
+  contact_phone_e164: string | null;
   contacts: { name: string | null; phone_e164: string };
 }
 
@@ -110,7 +113,7 @@ async function notifyCallActivity(
   const conversations = unwrapRows<ConversationView>(
     await db
       .from("conversations")
-      .select("id,assigned_user_id,phone_number_id,contacts(name,phone_e164)")
+      .select("id,assigned_user_id,phone_number_id,contact_phone_e164,contacts(name,phone_e164)")
       .eq("company_id", input.companyId)
       .eq("id", input.conversationId)
       .limit(1),
@@ -135,11 +138,9 @@ async function notifyCallActivity(
   });
   const members = viewers.map((row) => row.user_id);
   const writers = new Set(viewers.filter(canTextConversation).map(({ user_id }) => user_id));
-  const assigned =
-    conversation.assigned_user_id !== null &&
-    members.includes(conversation.assigned_user_id)
-      ? [conversation.assigned_user_id]
-      : members;
+  const assigned = await whoHears(db, {
+    companyId: input.companyId, assigneeId: conversation.assigned_user_id, viewers, emailToo: false,
+  });
   if (assigned.length === 0) return;
 
   // #244: after hours, this goes to whoever is holding the phone rather than
@@ -191,8 +192,7 @@ async function notifyCallActivity(
     (userId) => prefs.get(userId)?.push_enabled ?? NOTIFICATION_SETTING_DEFAULTS.push_enabled.value,
   );
 
-  const contactName =
-    conversation.contacts.name?.trim() || conversation.contacts.phone_e164;
+  const contactName = contactDisplayName(conversation.contacts, conversation.contact_phone_e164);
   // The web thread route is /inbox/[conversationId] (the /conversations/:id
   // shape only exists inside the service worker's legacy-push normalizer).
   const link = `${env.APP_ORIGIN}/inbox/${input.conversationId}`;

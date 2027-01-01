@@ -1401,7 +1401,7 @@ describe("handleInboundMessage — a keyword with punctuation is still the keywo
       events: stubRoute(restMatch(env, "POST", "conversation_events"), () =>
         Response.json([], { status: 201 }),
       ),
-      reminderLookup: stubRoute(restMatch(env, "GET", "scheduled_messages"), () => []),
+      reminderLookup: stubRoute(rpcMatch(env, "visit_a_yes_confirms"), () => null),
     };
   }
 

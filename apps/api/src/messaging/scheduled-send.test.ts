@@ -158,7 +158,8 @@ function harness(options: HarnessOptions = {}) {
       return [
         {
           contact_phone_e164: "+16135551000",
-          contacts: { phone_e164: "+16135551000" },
+          contacts: { name: "Dana Whitfield", address: null, timezone: null, locale: null },
+          companies: { name: "Reed Roofing", locale: "en", timezone: "America/Toronto" },
           phone_numbers: {
             number_e164: "+16135550000",
             status: options.numberStatus ?? "active",
@@ -429,6 +430,44 @@ describe("the workspace decides whether a reply holds an automatic text", () => 
 
     expect(holds).toHaveLength(1);
     quiet.mockRestore();
+  });
+});
+
+describe("names and the visit in a text that goes later", () => {
+  const template = (body: string) => scheduledRow({ body, inbound_watermark: null, created_by: OWNER });
+
+  async function goes(options: HarnessOptions) {
+    const world = harness(options);
+    const texts: string[] = [];
+    stubFetch(world.sb.route, async (url, request) => {
+      if (url.href !== "https://api.telnyx.com/v2/messages") return undefined;
+      texts.push((await request.json<{ text: string }>()).text);
+      return Response.json({ data: { id: "telnyx-scheduled-1" } });
+    });
+    const summary = await runScheduledSendJob(env, NOW);
+    return { ...world, texts, summary };
+  }
+
+  it("fill in when it goes, with the visit as it is by then, on the business's clock", async () => {
+    const said = "Hi Dana, Reed Roofing will be there Thursday at 9:00 AM.";
+    const { texts, fires } = await goes({
+      due: [template("Hi {first_name}, {business_name} will be there {job_day} at {job_time}.")],
+      task: { appointment_at: "2026-08-06T13:00:00Z", appointment_on: null },
+    });
+    expect(texts).toEqual([said]);
+    expect(fires[0], "the conversation keeps what the customer read").toMatchObject({ p_body: said });
+  });
+
+  it("leave an ordinary text exactly as it was written", async () => {
+    const { fires } = await goes({ due: [template("Still thinking about that quote?")] });
+    expect(fires[0]).not.toHaveProperty("p_body");
+  });
+
+  it("stop a text that was only about a visit that is gone", async () => {
+    const { texts, fails, summary } = await goes({ due: [template("{job_day}")], task: null });
+    expect(texts).toEqual([]);
+    expect(summary.failed).toBe(1);
+    expect(fails[0]?.p_reason).toBe(SCHEDULED_HOLD_REASONS.job_no_longer_scheduled);
   });
 });
 

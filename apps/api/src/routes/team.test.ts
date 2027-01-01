@@ -945,6 +945,8 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     sb.on("POST", "/rest/v1/company_members", (call) => [
       { ...(call.body as Record<string, unknown>), id: "m-1" },
     ]);
+    sb.on("GET", "/rest/v1/company_members", () =>
+      invite.accepted_at ? [{ id: "m-1", user_id: auth.subject, role: "admin", deactivated_at: null }] : []);
     sb.on("POST", "/rest/v1/notification_prefs", () => new Response(null, { status: 201 }));
     sb.on("PATCH", "/rest/v1/invites", (call) => {
       invite.accepted_at = (call.body as { accepted_at: string }).accepted_at;
@@ -965,7 +967,10 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
     expect(mails.length).toBeGreaterThan(0);
     const mailed = mails.length;
 
-    expect((await accept()).status).toBe(409);
+    // The first answer may have been lost on the way: they're in, so say so.
+    const again = await accept();
+    expect(again.status).toBe(200);
+    await expect(again.json()).resolves.toMatchObject({ id: "m-1", company_id: COMPANY_ID });
     expect(sb.find("POST", "/rest/v1/company_members"), "a second membership was created").toHaveLength(1);
     expect(mails, "the note was mailed again").toHaveLength(mailed);
   });
@@ -1251,6 +1256,7 @@ describe("POST /v1/invites/accept (company-exempt)", () => {
         active: 1,
         pending: 1,
       });
+      sb.on("GET", "/rest/v1/company_members", () => []);
       stubFetch(jwksRoute(auth), sb.route);
       const res = await apiRequest(
         app,
