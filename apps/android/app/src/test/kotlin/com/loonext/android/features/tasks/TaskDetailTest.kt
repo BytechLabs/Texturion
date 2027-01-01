@@ -638,6 +638,8 @@ class TaskDetailTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `finished work offers to do it again, in place of what plans open work`() {
         show(furnace, done, """"due_on":"2020-01-10","scheduled_at":"2020-01-14T18:10:00Z"""")
+        // The name follows once the team has loaded.
+        waitForText("by Sam Okafor")
         compose.onNodeWithText("Done Jan 15, 2020, ", substring = true).assertTextContains("by Sam Okafor", substring = true)
         compose.onNodeWithText("Was booked Jan 14, 2020", substring = true).assertExists()
         listOf("Due", "Repeat", "Add due date", "Book a time").forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
