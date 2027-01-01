@@ -353,7 +353,7 @@ declare
   -- of the customer is left to have changed.
   v_nobody constant text[] := array[
     'thread_inbound_message', 'thread_widget_message', 'api_thread_call', 'claim_missed_call_text',
-    'record_inbound_call_consent', 'refresh_contact_last_activity',
+    'record_inbound_call_consent', 'refresh_contact_last_activity', 'count_activity',
     'purge_contact_from_trash', 'api_finish_customer_erasure'];
   v_write constant text := '\m(update|insert\s+into|merge\s+into)\s+(only\s+)?(public\.)?contacts\M';
   v_statements int;

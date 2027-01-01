@@ -85,7 +85,18 @@ Start the state machine again with the same run.
 **Before the first one**, count the rows whose file isn't where `restore.files_of` and
 `restore.take` expect it, because one such row stops its company's restore.
 
-**Practise** every three months on a made-up company, from a start to taking it back.
+**Practise** every three months on a made-up company, from a start to taking it back, with
+`scripts/ops/practise-restore.mjs`. It makes the company, breaks it, goes through the portal's own
+functions, and refuses every company that isn't one of its own. `look` shows the numbers and what
+each table holds, so compare it before `break`, after writing and after taking it back:
+
+1. `make`, and put the small file it names in the bucket. Wait ten minutes, then `look`.
+2. `break`, which also locks it. Send the file's place to the queue `loonext-removed-files`.
+3. Start the state machine with the run that `break` names, then `look`.
+4. `old-values`, start it again and `look`: the changed customer counts as `changed` now.
+5. `approve`, start it again and `look`. Everything is there, except that it is locked, its owner
+   is signed out and no conversation waits for a reply. The file is back within an hour.
+6. `take-back`, start it again and `look`: as after `break`. Then `tidy`.
 
 ## What the numbers say
 
