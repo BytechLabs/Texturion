@@ -251,7 +251,7 @@ function ScheduledListRow({
         </p>
         {/* The reason, in the one sentence the shared module chose, so no two
             surfaces disagree about why a text did not go. */}
-        {held && <p className={cn("mt-1 text-[12px]", unasked ? "text-app-muted" : "text-app-amber")}>{holdText ?? t("tasks.scheduledWaiting")}</p>}
+        {held && <p className={cn("mt-1 text-[12px]", unasked ? "text-app-muted" : "text-warning")}>{holdText ?? t("tasks.scheduledWaiting")}</p>}
       </div>
     </li>
     </RecordContextMenu>
