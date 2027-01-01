@@ -214,6 +214,8 @@ struct ThreadComposerView: View {
     let noteOnly: Bool
     /// #315: view-only — no text box and no note box, just the reason.
     var readOnly: Bool = false
+    /// False for somebody who works alone, so a note is for themselves.
+    var hasTeammates = true
     let banner: ComposerBanner?
     let contactName: String?
     let businessName: String?
@@ -603,7 +605,7 @@ struct ThreadComposerView: View {
 
     private var noteHeading: some View {
         HStack(spacing: 8) {
-            Text(t("thread.noteHeading"))
+            Text(t(hasTeammates ? "thread.noteHeading" : "thread.noteHeadingAlone"))
                 .font(.golos(13, weight: .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !textBlocked {
@@ -805,7 +807,7 @@ struct ThreadComposerView: View {
                         Button {
                             state.mode = .note
                         } label: {
-                            Label(t("thread.noteForTheCrew"), systemImage: "note.text")
+                            Label(t(hasTeammates ? "thread.noteForTheCrew" : "thread.noteToYourself"), systemImage: "note.text")
                         }
                         Button {
                             templatePickerOpen = true

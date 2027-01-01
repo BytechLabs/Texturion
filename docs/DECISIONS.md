@@ -12608,3 +12608,14 @@ A task made from a text took the whole text as its name, so "Hi, our furnace sto
 - **The whole text stands under the name in the form and on the task, where it says more than the name.** "No hot water" isn't there twice: the task then only leads back to the text. The name is in its field, to change before the task is made.
 - **It is made by rules on the phone or in the browser, not by Lou.** It is there at once, also without a signal, costs nothing, and the same text gives the same name on the website, Android and iPhone.
 - **Somebody without a name is their number** on a task and in the task list, and "Add a name" opens ready to type.
+
+## D336 - for somebody who works alone, nothing speaks of a crew
+
+A solo electrician read "Note, only your crew sees it", could filter the inbox by "Unassigned", was offered to assign a conversation, and had tasks standing under "Unassigned" although nobody else could do them.
+
+- **Every open task of somebody who works alone is theirs**: a new one, a repeated one, and the ones nobody had. When the last colleague leaves, the open tasks nobody has go to whoever stays. The database does it, so it holds however a task is made.
+- **Nothing offers to give work away or to share**: no "Assign to", no filter by person, no name on a row, no sharing of a saved view, no "Unassigned tasks" on For you, and no alert for the whole crew in the settings.
+- **A note is "Note to yourself"**, and its box says that the customer doesn't see it. "Only you" would stop being true the day somebody joins and reads the old notes.
+- **All of it comes back with the second person**, and nothing has to be turned on. Until the names are loaded a workspace counts as a crew, so a crew's screens never move.
+- **Where one sentence can serve everybody, there is only one.** What goes to the Trash and the emergency reply no longer name a crew for anybody.
+- What is about adding people stays as it is: the Team page, the invitation in the first steps, who is on call, and asking everyone for two-factor.

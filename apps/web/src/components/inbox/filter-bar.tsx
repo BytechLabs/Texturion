@@ -26,7 +26,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { useT } from "@/i18n/provider";
 import { useCompany } from "@/lib/api/companies";
 import { useTags } from "@/lib/api/tags";
-import { useMembers } from "@/lib/api/team";
+import { useHasTeammates, useMembers } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 
@@ -359,6 +359,7 @@ function FilterPopover({
   const [open, setOpen] = useState(false);
   const tags = useTags();
   const members = useMembers();
+  const hasTeammates = useHasTeammates();
   const { userId } = useActiveCompany();
 
   const set = <K extends keyof InboxUrlFilters>(
@@ -398,44 +399,46 @@ function FilterPopover({
           <CommandInput aria-label={t("inbox.filterAction")} placeholder={t("inbox.filterByPlaceholder")} />
           <CommandList>
             <CommandEmpty>{t("inbox.filterNone")}</CommandEmpty>
-            <CommandGroup heading={t("inbox.filterGroupAssignee")}>
-              <CommandItem
-                value="assignee-none"
-                keywords={[t("inbox.shortcutUnassigned"), t("inbox.filterGroupAssignee")]}
-                onSelect={() => set("assignee", filters.assignee === "none" ? undefined : "none")}
-              >
-                {t("inbox.shortcutUnassigned")}
-                {filters.assignee === "none" && (
-                  <Check className="ml-auto size-4 text-primary" strokeWidth={1.75} />
-                )}
-              </CommandItem>
-              {assignableMembers.map((m) => {
-                const active = userFilter === m.user_id;
-                const name = m.display_name || t("inbox.teammateFallback");
-                return (
-                  <CommandItem
-                    key={m.user_id}
-                    value={`assignee-${m.user_id}`}
-                    keywords={[name, t("inbox.filterGroupAssignee")]}
-                    onSelect={() =>
-                      set("assignee", active ? undefined : m.user_id)
-                    }
-                  >
-                    <MemberAvatar name={name} memberId={m.user_id} />
-                    <span className="truncate">
-                      {name}
-                      {m.user_id === userId ? t("inbox.youSuffix") : ""}
-                    </span>
-                    {active && (
-                      <Check
-                        className="ml-auto size-4 text-primary"
-                        strokeWidth={1.75}
-                      />
-                    )}
-                  </CommandItem>
-                );
-              })}
-            </CommandGroup>
+            {hasTeammates && (
+              <CommandGroup heading={t("inbox.filterGroupAssignee")}>
+                <CommandItem
+                  value="assignee-none"
+                  keywords={[t("inbox.shortcutUnassigned"), t("inbox.filterGroupAssignee")]}
+                  onSelect={() => set("assignee", filters.assignee === "none" ? undefined : "none")}
+                >
+                  {t("inbox.shortcutUnassigned")}
+                  {filters.assignee === "none" && (
+                    <Check className="ml-auto size-4 text-primary" strokeWidth={1.75} />
+                  )}
+                </CommandItem>
+                {assignableMembers.map((m) => {
+                  const active = userFilter === m.user_id;
+                  const name = m.display_name || t("inbox.teammateFallback");
+                  return (
+                    <CommandItem
+                      key={m.user_id}
+                      value={`assignee-${m.user_id}`}
+                      keywords={[name, t("inbox.filterGroupAssignee")]}
+                      onSelect={() =>
+                        set("assignee", active ? undefined : m.user_id)
+                      }
+                    >
+                      <MemberAvatar name={name} memberId={m.user_id} />
+                      <span className="truncate">
+                        {name}
+                        {m.user_id === userId ? t("inbox.youSuffix") : ""}
+                      </span>
+                      {active && (
+                        <Check
+                          className="ml-auto size-4 text-primary"
+                          strokeWidth={1.75}
+                        />
+                      )}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            )}
             {lines.length > 1 && (
               <CommandGroup heading={t("inbox.filterGroupLine")}>
                 {lines.map((line) => {

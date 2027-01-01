@@ -64,6 +64,7 @@ struct ForYouTab: View {
     @State private var layoutOverride: DashboardLayout?
     @State private var layoutSeeded = false
     @State private var arranging = false
+    @State private var members: [Member] = []
     @State private var layoutFailed = false
 
     private var responseDays: Int { pickedDays ?? 30 }
@@ -218,7 +219,8 @@ struct ForYouTab: View {
 
     private var arrangement: PageArrangement {
         PageArrangement(
-            stored: layout, hidden: hidden, locale: appLocale, saveLayout: saveLayout, saveHidden: saveHidden
+            stored: layout, hidden: hidden, locale: appLocale, hasTeammates: members.hasTeammates,
+            saveLayout: saveLayout, saveHidden: saveHidden
         )
     }
 
@@ -255,6 +257,11 @@ struct ForYouTab: View {
             }
         )
         .sheet(isPresented: $arranging) { ArrangeSheet(page: arrangement, failed: layoutFailed) }
+        .task(id: arranging) {
+            // Kept by the lists that show who has what.
+            let kept: Page<Member>? = await graph.api.cachedGet("/v1/members", companyId: companyId)
+            members = kept?.data ?? []
+        }
     }
 
     private func content(_ forYou: ForYou) -> ForYouContent {

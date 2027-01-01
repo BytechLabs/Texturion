@@ -170,11 +170,10 @@ describe("GettingStartedCard reads only what it still needs", () => {
     setUpOwnerData(0);
 
     render("owner");
-    fireEvent.click(screen.getByRole("button", { name: "Next: Invite a teammate" }));
 
     expect(useUsage).not.toHaveBeenCalledWith({ enabled: true });
     expect(useUsage).toHaveBeenCalledWith({ enabled: false });
-    expect(document.body.innerHTML).toContain("Send your first reply<span class=\"sr-only\">, done");
+    expect(screen.getByRole("link", { name: "Invite a teammate" })).toBeInstanceOf(HTMLElement);
   });
 
   it("GS-5: with no reply yet, usage is read and the step stays open", () => {
@@ -197,7 +196,7 @@ describe("GettingStartedCard reads only what it still needs", () => {
 
     render("owner");
 
-    expect(screen.getByRole("button", { name: "Next: Invite a teammate" })).toBeInstanceOf(HTMLElement);
+    expect(screen.getByRole("link", { name: "Invite a teammate" })).toBeInstanceOf(HTMLElement);
   });
 });
 
@@ -247,6 +246,17 @@ describe("GettingStartedCard takes one line", () => {
 
     fireEvent.click(next);
     expect(screen.queryByRole("listitem")).toBeNull();
+  });
+
+  it("leads to the team page once only inviting is left, and goes away at once for somebody who works alone", () => {
+    setUpOwnerData(1);
+    render("owner");
+    expect(screen.queryByRole("button", { name: /Next/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Invite a teammate" }).getAttribute("href")).toBe("/settings/team");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss getting started" }));
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(window.localStorage.getItem("loonext:getting-started-dismissed:c-1")).toBe("1");
   });
 
   it("goes away for good from inside the list", () => {

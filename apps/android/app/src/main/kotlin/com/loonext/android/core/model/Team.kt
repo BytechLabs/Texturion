@@ -12,6 +12,14 @@ data class Member(
     val display_name: String = "",
 )
 
+/**
+ * Whether anybody else works here. Where nobody does, nothing offers to give work away, and
+ * no words speak of a crew (D336). An empty list is one that hasn't loaded, and counts as a crew,
+ * so a crew's screens never move once the names arrive.
+ */
+val List<Member>.hasTeammates: Boolean
+    get() = isEmpty() || count { it.deactivated_at == null } > 1
+
 /** The open work somebody holds: what needs a new person when they leave. */
 @Serializable
 data class MemberHoldings(

@@ -31,6 +31,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { RecordOverflowMenu } from "@/components/ui/record-menu";
 import { useT } from "@/i18n/provider";
 import { useInboxFocus } from "@/lib/inbox/navigation-focus";
+import { useHasTeammates } from "@/lib/api/team";
 import type { ContactDetail, ConversationDetail } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
@@ -112,6 +113,7 @@ export function ThreadHeader({
     ? t("thread.mutedUntil", { when: formatTimestamp(conversation.muted_until, { style: "clock", t }) })
     : t("thread.mutedBadge"));
   const { status, assigned_user_id: assignee } = conversation;
+  const hasTeammates = useHasTeammates();
   // Muting wins over following, and whoever it is assigned to hears about it anyway.
   const hears = conversation.followed && !muted && assignee !== userId;
   // What is out of the ordinary, each with its own sign. An open one has none.
@@ -130,7 +132,7 @@ export function ThreadHeader({
       label: deferralReturnLabel(snoozedUntil, "back", t),
     },
   ].filter((sign) => typeof sign === "object" && sign !== null);
-  const whose = assignee && (assignee === userId
+  const whose = hasTeammates && assignee && (assignee === userId
     ? t("thread.assignedToYou")
     : t("thread.assignedTo", { name: memberNames.get(assignee) ?? t("thread.teammate") }));
   const backButton = (

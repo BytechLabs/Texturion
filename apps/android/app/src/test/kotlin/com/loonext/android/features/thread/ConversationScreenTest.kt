@@ -1044,6 +1044,22 @@ class ConversationScreenTest {
         shoot("thread-note")
     }
 
+    @Test fun `for somebody who works alone a note is their own, and there is nobody to assign to`() {
+        val theirs = firstTexts.map { it.replace(SAM, ME).replace("Can Sam look", "Can you look") }
+        show(full(texts = theirs).copy(crew = listOf(ME to "Jordan Lee")))
+        waitFor("owed for")
+        waitUntil { !shows("Assigned to you") }
+        assertFalse(shows("Note from Jordan Lee"))
+        press("Add to message")
+        press("Note to yourself")
+        waitFor("Note, the customer doesn't see it")
+        shoot("alone-note")
+        press("More")
+        waitFor("Mute")
+        assertFalse(shows("Assign to"))
+        shoot("alone-conversation-menu")
+    }
+
     @Test fun `picture of writing a text while it is night there`() {
         // Wherever it is 11 at night while this runs, so the day the text goes out is the true one.
         val ahead = 23 - Instant.now().atZone(ZoneOffset.UTC).hour

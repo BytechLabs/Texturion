@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.worksAloneTitle": "Simpler when you work alone",
+            "whatsNew.worksAloneBody": "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team.",
             "whatsNew.shortTaskNamesTitle": "Tasks made from a text get a short name",
             "whatsNew.shortTaskNamesBody": "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
             "whatsNew.dueBeforeVisitTitle": "See when a visit comes too late",
@@ -27,10 +29,10 @@ enum WhatsNewStrings {
             "whatsNew.chaseFromForYouBody": "Press a quote with no answer to note that they said yes. A quote, a reminder or a payment request that never reached your customer says so now, and “Send again” tries once more.",
             "whatsNew.bookFromTheTaskTitle": "Book a visit without leaving the task",
             "whatsNew.bookFromTheTaskBody": "A task shows every visit still ahead. Press one to change the time or who goes. Does it take longer? Press “Add a day”: the same people and hours are filled in. Undo puts anything back.",
-            "whatsNew.crewsShareARowTitle": "A crew is one row in the Planner",
-            "whatsNew.crewsShareARowBody": "People who go to the same visits share a row, so three crews fit on one phone screen. Press their names to book a task for all of them, or to move their visits together.",
         ],
         frCA: [
+            "whatsNew.worksAloneTitle": "Plus simple quand il n’y a que vous",
+            "whatsNew.worksAloneBody": "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe.",
             "whatsNew.shortTaskNamesTitle": "Un nom court pour une tâche tirée d’un texto",
             "whatsNew.shortTaskNamesBody": "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
             "whatsNew.dueBeforeVisitTitle": "Voyez quand une visite arrive trop tard",
@@ -55,8 +57,6 @@ enum WhatsNewStrings {
             "whatsNew.chaseFromForYouBody": "Touchez un devis sans réponse pour noter un oui. Un devis, un rappel ou une demande de paiement qui n’a jamais atteint votre client le dit maintenant, et « Renvoyer » réessaie.",
             "whatsNew.bookFromTheTaskTitle": "Planifiez une visite sans quitter la tâche",
             "whatsNew.bookFromTheTaskBody": "Une tâche montre toutes les visites à venir. Touchez-en une pour changer l’heure ou qui y va. Un jour de plus? « Ajouter un jour » reprend les mêmes personnes et heures. « Annuler » remet tout.",
-            "whatsNew.crewsShareARowTitle": "Une équipe tient sur une ligne dans le Planificateur",
-            "whatsNew.crewsShareARowBody": "Les personnes qui vont aux mêmes visites partagent une ligne. Touchez leurs noms pour leur planifier une tâche à toutes, ou pour déplacer leurs visites ensemble.",
         ]
     )
 }

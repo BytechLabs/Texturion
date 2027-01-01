@@ -724,8 +724,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateCreated" to "Reply saved.",
         "settingsMore.templateSaved" to "Reply saved.",
         "settingsMore.deleteTemplateTitle" to "Delete \"{name}\"?",
-        "settingsMore.deleteTemplateBody" to
-            "It disappears for the whole team. This can't be undone.",
+        "settingsMore.deleteTemplateBody" to "This can't be undone.",
         "settingsMore.keepIt" to "Keep it",
         "settingsMore.templateDeleted" to "Saved reply deleted.",
 
@@ -1836,9 +1835,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.templateCreated" to "Réponse enregistrée.",
         "settingsMore.templateSaved" to "Réponse enregistrée.",
         "settingsMore.deleteTemplateTitle" to "Supprimer « {name} » ?",
-        "settingsMore.deleteTemplateBody" to
-            "Elle disparaît pour toute l'équipe. " +
-            "Cette action est irréversible.",
+        "settingsMore.deleteTemplateBody" to "Cette action est irréversible.",
         "settingsMore.keepIt" to "Le garder",
         "settingsMore.templateDeleted" to "Réponse enregistrée supprimée.",
 

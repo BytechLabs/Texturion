@@ -2367,7 +2367,7 @@ class IssueEvidenceScreenshotTest {
                         onCheckedChange = {},
                     )
                 }
-                if (ownsTeam) TeamNotificationsCard(previewCompany(), enabled = true, onSave = { _, _ -> })
+                if (ownsTeam) TeamNotificationsCard(previewCompany(), hasTeammates = true, enabled = true, onSave = { _, _ -> })
             }
         }
 
