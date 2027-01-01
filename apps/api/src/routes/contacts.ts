@@ -50,7 +50,7 @@ import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { resolveDestinationClock } from "../messaging/destination-clock";
 import { assertMintRateWithinLimit } from "../attachments/egress";
 import { requireCapability } from "../auth/company";
-import { requireDeletingProof, requireProofForMany } from "../auth/confirm-action";
+import { requireDeletingProof, requireProofForMany, requireSignInProof } from "../auth/confirm-action";
 import { NOTE_ONLY_MESSAGE, resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
 import { answerersByCall } from "../calls/answerers";
@@ -1710,6 +1710,8 @@ export const EXPORT_HEADER = [
  * the param route.
  */
 contactsRoutes.get("/contacts/export", requireCapability("contacts.bulk"), async (c) => {
+  const unproved = await requireSignInProof(c, "export_data");
+  if (unproved) return unproved;
   const companyId = c.get("companyId");
   const rawQ = c.req.query("q")?.trim();
   const env = getEnv(c.env);

@@ -89,6 +89,8 @@ function world(options: { role?: string; tasks?: unknown[]; company?: object } =
   const routes: FetchRoute[] = [
     jwksRoute(auth),
     authorizeRoute(env, { id: USER_ID, role }),
+    stubRoute(rpcMatch(env, "user_has_verified_mfa"), () => false).route,
+    stubRoute(rpcMatch(env, "api_missing_proof"), () => null).route,
     stubRoute(restMatch(env, "GET", "companies"), () => ({
       locale: null,
       timezone: "America/Los_Angeles",

@@ -177,7 +177,7 @@ describe("GET /export-download/:id/:number", () => {
     const response = await app.request(good, { headers: { "Accept-Language": "fr-CA" } }, env);
 
     expect(response.status).toBe(404);
-    await expect(response.text()).resolves.toContain("Ouvrez Paramètres");
+    await expect(response.text()).resolves.toContain("Mettez l’application à jour");
     const lookup = sb.find("GET", "/rest/v1/data_exports")[0].url.searchParams;
     expect(lookup.get("erasure_revoked_at")).toBe("is.null");
     expect(lookup.get("kind")).toBe("eq.workspace");

@@ -86,38 +86,21 @@ export function PaymentsCard() {
 
   const state = account.data;
 
-  async function startOnboarding() {
-    try {
-      const { url } = await onboarding.mutateAsync();
-      // A full navigation, not a new tab. Stripe's flow ends by sending them
-      // back to this page, and a tab that closes onto a stale page is how
-      // somebody concludes nothing happened.
-      window.location.href = url;
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t("payments.stripeOpenFailed"),
-      );
-    }
-  }
-
-  async function openDashboard() {
-    try {
-      const { url } = await dashboard.mutateAsync();
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : t("payments.stripeOpenFailed"),
-      );
-    }
-  }
-
   const needsOnboarding =
     state.readiness === "not_connected" ||
     state.readiness === "onboarding_incomplete";
+
+  async function openStripe() {
+    try {
+      const { url } = await (needsOnboarding ? onboarding : dashboard).mutateAsync();
+      // A full navigation, not a new tab. Setting up ends by sending them back to
+      // this page, and a browser may refuse a tab that opens after a question.
+      window.location.href = url;
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t("payments.stripeOpenFailed"));
+    }
+  }
+
   const busy = onboarding.isPending || dashboard.isPending;
   const requirementLabels = [...new Set(
     state.requirements_due.map((requirement) => requirementWords(requirement, t)),
@@ -154,9 +137,7 @@ export function PaymentsCard() {
           <Button
             type="button"
             disabled={busy}
-            onClick={() =>
-              void (needsOnboarding ? startOnboarding() : openDashboard())
-            }
+            onClick={() => void openStripe()}
             className="gap-1"
           >
             {readinessWords(state.action_key, state.action, t)}

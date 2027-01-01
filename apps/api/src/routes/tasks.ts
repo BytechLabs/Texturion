@@ -73,7 +73,7 @@ import {
   loadAiSettings,
 } from "../ai/settings";
 import { requireCapability } from "../auth/company";
-import { countAlsoDeleted, requireProofForMany } from "../auth/confirm-action";
+import { countAlsoDeleted, requireProofForMany, requireSignInProof } from "../auth/confirm-action";
 import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
 import { taskSheet } from "../workspace/tasks-export";
@@ -1831,6 +1831,8 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
  * Registered BEFORE `/tasks/:id` so "export.csv" is never read as an id.
  */
 tasksRoutes.get("/tasks/export.csv", requireCapability("contacts.bulk"), async (c) => {
+  const unproved = await requireSignInProof(c, "export_data");
+  if (unproved) return unproved;
   const companyId = c.get("companyId");
   const userId = c.get("userId");
   const env = getEnv(c.env);
