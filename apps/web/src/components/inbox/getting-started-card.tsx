@@ -199,12 +199,13 @@ function OwnerChecklist({
   const t = useT();
   const company = useCompany();
   const conversations = useConversations({});
+  // The count starts again each month, and their own first reply stays sent.
   const usage = useUsage({ enabled: !replied });
+  const firsts = useMemberFirsts(!replied && usage.data?.used_segments === 0);
   const members = useMembers();
 
   const listed = conversations.data?.pages.flatMap((page) => page.data) ?? [];
-  const replyDone = replied || (usage.data?.used_segments ?? 0) > 0 ||
-    listed.some(({ last_message: last }) => last?.direction === "outbound");
+  const replyDone = replied || (usage.data?.used_segments ?? 0) > 0 || firsts.data?.replied === true;
   useEffect(() => {
     if (replyDone && !replied) onReplied();
   }, [replyDone, replied, onReplied]);
@@ -222,10 +223,10 @@ function OwnerChecklist({
   if (
     !company.data ||
     !conversations.data ||
-    (!replied && !usage.data) ||
+    (!replyDone && (!usage.data || !firsts.data)) ||
     !members.data
   ) {
-    const isLoading = [company, conversations, usage, members].some((query) => query.isLoading);
+    const isLoading = [company, conversations, usage, firsts, members].some((query) => query.isLoading);
     return isLoading ? <ChecklistSkeleton /> : null;
   }
 

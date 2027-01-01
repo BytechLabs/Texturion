@@ -483,18 +483,21 @@ class IssueEvidenceScreenshotTest {
         gettingStarted()
     }
 
+    @Test fun `getting-started-invite light`() = shoot("getting-started-invite", dark = false) { gettingStarted(hasReplied = true) }
+    @Test fun `getting-started-invite dark`() = shoot("getting-started-invite", dark = true) { gettingStarted(hasReplied = true) }
+
     private fun openGettingStarted() {
         compose.onNodeWithText("Next: Send your first reply").performClick()
     }
 
     @Composable
-    private fun gettingStarted() = Column {
+    private fun gettingStarted(hasReplied: Boolean = false) = Column {
         GettingStartedCard(
             title = "Getting started",
             steps = ownerSteps(
                 numbers = previewCompany().numbers,
                 hasConversation = true,
-                usedSegments = 0,
+                hasReplied = hasReplied,
                 activeMemberCount = 1,
                 locale = "en",
             ),

@@ -80,7 +80,7 @@ func countActiveStartedMembers(_ members: [Member]) -> Int {
 func ownerSteps(
     numbers: [PhoneNumberSummary],
     hasConversation: Bool,
-    usedSegments: Int,
+    hasReplied: Bool,
     activeMemberCount: Int,
     locale: String? = nil
 ) -> [StartedStep] {
@@ -121,9 +121,9 @@ func ownerSteps(
         ),
         StartedStep(
             key: "reply",
-            done: usedSegments > 0,
+            done: hasReplied,
             label: AppStrings.translate(locale, "inbox.startedOwnerReplyLabel"),
-            hint: usedSegments > 0
+            hint: hasReplied
                 ? nil
                 : AppStrings.translate(locale, "inbox.startedOwnerReplyHint")
         ),
@@ -315,7 +315,7 @@ struct GettingStartedCard: View {
             dismissed = true
         } label: {
             Image(systemName: "xmark")
-                .font(.scaled(IconSize.small, weight: .medium))
+                .font(.scaled(IconSize.small, weight: .medium, inside: 44))
                 .foregroundStyle(BrandColor.muted600)
                 .frame(width: 44, height: 44)
         }
@@ -396,7 +396,7 @@ struct GettingStartedCard: View {
                 return ownerSteps(
                     numbers: company.numbers,
                     hasConversation: !(try await conversations.data.isEmpty),
-                    usedSegments: try await usage.used_segments,
+                    hasReplied: hasReplied,
                     activeMemberCount: countActiveStartedMembers(try await members.data),
                     locale: appLocale
                 )

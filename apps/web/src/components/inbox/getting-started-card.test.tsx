@@ -77,6 +77,7 @@ function setUpOwnerData(usedSegments: number) {
   useMembers.mockReturnValue({
     data: { data: [{ deactivated_at: null }] },
   });
+  useMemberFirsts.mockImplementation((isAsked) => ({ data: isAsked ? { replied: false } : undefined }));
 }
 
 beforeEach(() => {
@@ -121,14 +122,14 @@ describe("GettingStartedCard audience (#504)", () => {
     render("owner");
 
     expect(useCompany).toHaveBeenCalled();
-    expect(useMemberFirsts).not.toHaveBeenCalled();
+    expect(useMemberFirsts).not.toHaveBeenCalledWith(true);
   });
 
   it("gives an admin the setup list too", () => {
     render("admin");
 
     expect(useCompany).toHaveBeenCalled();
-    expect(useMemberFirsts).not.toHaveBeenCalled();
+    expect(useMemberFirsts).not.toHaveBeenCalledWith(true);
   });
 
   it("fails closed on a role this build has never heard of", () => {
@@ -188,11 +189,9 @@ describe("GettingStartedCard reads only what it still needs", () => {
     ).toBeNull();
   });
 
-  it("GS-6: a conversation that ends with their text counts, also when a new month has no texts yet", () => {
+  it("GS-6: their own first reply counts, also when a new month has no texts yet", () => {
     setUpOwnerData(0);
-    useConversations.mockReturnValue({
-      data: { pages: [{ data: [{ id: "conv-1", last_message: { direction: "outbound" } }] }] },
-    });
+    useMemberFirsts.mockReturnValue({ data: { replied: true } });
 
     render("owner");
 

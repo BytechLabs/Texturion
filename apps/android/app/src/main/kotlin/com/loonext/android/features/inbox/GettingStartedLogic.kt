@@ -68,7 +68,7 @@ fun hasPaidStatus(status: String?): Boolean =
 fun ownerSteps(
     numbers: List<PhoneNumberSummary>,
     hasConversation: Boolean,
-    usedSegments: Long,
+    hasReplied: Boolean,
     activeMemberCount: Int,
     locale: String,
 ): List<StartedStep> {
@@ -97,9 +97,9 @@ fun ownerSteps(
         ),
         StartedStep(
             key = "reply",
-            done = usedSegments > 0,
+            done = hasReplied,
             label = say("inbox.startedOwnerReplyLabel"),
-            hint = if (usedSegments > 0) null else say("inbox.startedOwnerReplyHint"),
+            hint = if (hasReplied) null else say("inbox.startedOwnerReplyHint"),
         ),
         StartedStep(
             key = "teammate",
