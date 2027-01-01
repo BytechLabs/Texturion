@@ -82,12 +82,38 @@ begin
   perform set_config(g, case when v_once then 'on' else 'off' end, true)
      from unnest(array['enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
   discard plans;
-  execute format('select public.%I()', p_sweep) into v_took;
+  execute format('select %s()', p_sweep::regproc) into v_took;
   perform set_config(g, 'on', true)
      from unnest(array['enable_nestloop', 'enable_hashjoin', 'enable_mergejoin', 'enable_hashagg', 'enable_sort', 'enable_material']) g;
   perform set_config('plan_cache_mode', 'auto', true);
   discard plans;
   return v_took;
+end $$;
+
+-- The helper shown to do what it says, on a delete that chooses its rows
+-- inside itself, as the sweeps once did. Chosen once it keeps to its ten;
+-- chosen for every row it takes more. If a later database stops running it the
+-- second way, this fails here and says that the sweeps' own tests hold nothing.
+create temp table careless_rows (id integer primary key) on commit drop;
+insert into careless_rows select generate_series(1, 200);
+create function pg_temp.careless_sweep() returns integer
+language plpgsql as $$
+declare
+  v_count integer;
+begin
+  delete from careless_rows gone
+   where gone.id in (select r.id from careless_rows r limit 10 for update skip locked);
+  get diagnostics v_count = row_count;
+  return v_count;
+end $$;
+do $$
+declare
+  v_once integer := pg_temp.sweeps('pg_temp.careless_sweep', 'once');
+  v_every integer := pg_temp.sweeps('pg_temp.careless_sweep', 'for every row');
+begin
+  if v_once is distinct from 10 or v_every is null or v_every <= 10 then
+    raise exception 'the helper no longer makes the database choose both ways: once took %, for every row took %', v_once, v_every;
+  end if;
 end $$;
 
 -- Does the table itself refuse this, with no grant in the way?
@@ -988,11 +1014,11 @@ begin
           case v_kind when 'long past its end' then '-2 days' else '1 hour' end,
           case v_kind when 'ended and never used' then $q$clock_timestamp() - interval '2 days', 'replaced'$q$ else 'null, null' end)
         end);
-      perform pg_temp.must(format('CG-7 one run takes one bite (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('app_tokens_sweep', v_way) = 5000);
+      perform pg_temp.must(format('CG-7 one run takes one bite (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 5000);
       perform pg_temp.must(format('CG-7 and leaves the rest (%s, chosen %s)', v_kind, v_way), pg_temp.owner_counts(
         'select (select count(*) from public.app_tokens) + (select count(*) from public.app_allow_requests)') = 1);
-      perform pg_temp.must(format('CG-7 which the next run takes (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('app_tokens_sweep', v_way) = 1);
-      perform pg_temp.must(format('CG-7 and a run with nothing to do says so (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('app_tokens_sweep', v_way) = 0);
+      perform pg_temp.must(format('CG-7 which the next run takes (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 1);
+      perform pg_temp.must(format('CG-7 and a run with nothing to do says so (%s, chosen %s)', v_kind, v_way), pg_temp.sweeps('public.app_tokens_sweep', v_way) = 0);
     end loop;
   end loop;
 
