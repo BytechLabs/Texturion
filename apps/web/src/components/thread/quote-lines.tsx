@@ -300,6 +300,7 @@ export function useQuoteLines({
     if (toBill !== null && canSend) {
       steps.push(...bill.ways({ quote_id: quote.id, conversation_id: conversationId, amount_cents: toBill, description: quote.description }));
     }
+    if (settled && canSend) steps.push(bill.putBack(quote.id));
     // It reminds them by itself, so doing it now is no longer the next step.
     if (reminder && allows("remind")) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (allows("revise")) {
@@ -339,8 +340,10 @@ export function useQuoteLines({
       }, true);
     }
     // Nobody presses "Change" next: only quoting again is a step of its own.
-    const hasNext = next > 0 || steps[0]?.id === "revise" && !open;
-    const [first, ...rest] = steps;
+    const hasNext = !settled && (next > 0 || (steps[0]?.id === "revise" && !open));
+    // Nothing is left to do about it, so the way back stands alone: "Undo their yes" beside it is another thing.
+    const offered = settled ? steps.filter(({ id }) => id === "unsettle") : steps;
+    const [first, ...rest] = offered;
     const since = [
       waiting && t("quotes.reminded"),
       booked && t("quotes.booked"),
@@ -359,7 +362,7 @@ export function useQuoteLines({
       prices: pricesOnOffer(quote, t),
       toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
-      more: hasNext ? rest : steps,
+      more: hasNext ? rest : offered,
     };
   }
 

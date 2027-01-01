@@ -369,12 +369,12 @@ func paymentLine(
         line.more.append(LineAction(id: "receipt", label: t("payments.textReceipt")) { onWrite(receipt) })
     }
     if request.can("mark_unpaid") {
-        line.more.append(LineAction(id: "unpaid", label: t("payments.notPaid")) {
+        line.more.append(LineAction(id: "unpaid", label: t(state == .cancelled ? "payments.owedAgain" : "payments.notPaid")) {
             changer.settle(request, .unpaid, locale: locale)
         })
     }
     if request.allowed_actions?.contains("cancel") ?? paymentRequestCancellable(request.facts) {
-        line.more.append(LineAction(id: "cancel", label: t("payments.cancelRequest"), isDestructive: true) {
+        line.more.append(LineAction(id: "cancel", label: t("payments.cancelRequest")) {
             changer.settle(request, .cancel, locale: locale)
         })
     }

@@ -72,6 +72,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.unbilled" to "To bill",
         "quotes.waiting" to "Waiting",
         "quotes.settle" to "Nothing left to bill",
+        "quotes.unsettle" to "Still to bill",
         "quotes.newQuote" to
             "New quote",
         "quotes.quoteFor" to "Quote for {name}",
@@ -765,7 +766,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Asking for money, said back (#224 / #607) --------------------------
         "thread.askedFor" to "Asked for {amount}.",
-        "thread.paymentCalledOff" to "Called off. You can ask again any time.",
 
         // --- The catch-up card's carrier note (#247 / #407) ---------------------
         "thread.summaryOptOutCarrier" to
@@ -830,7 +830,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentPaidGeneric" to "They paid",
         "thread.sysPaymentByHand" to "{by} recorded a {amount} payment, {how}",
         "thread.sysPaymentOwed" to "{by} noted that {amount} is owed",
-        "thread.sysPaymentReopened" to "{by} marked {amount} as not paid",
+        "thread.sysPaymentReopened" to "{by} marked {amount} as still owed",
         "thread.sysPaymentRefunded" to "{amount} went back to them",
         "thread.sysPaymentRefundedGeneric" to "The money went back to them",
         "thread.sysPaymentDisputed" to "Their bank pulled back {amount}",
@@ -941,6 +941,7 @@ object ThreadStrings : AppStrings.Section {
         "quotes.unbilled" to "À facturer",
         "quotes.waiting" to "En attente",
         "quotes.settle" to "Plus rien à facturer",
+        "quotes.unsettle" to "Encore à facturer",
         "quotes.newQuote" to
             "Faire une soumission",
         "quotes.quoteFor" to "Soumission pour {name}",
@@ -1663,7 +1664,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Asking for money, said back ---------------------------------------------------
         "thread.askedFor" to "Demande de {amount} envoyée.",
-        "thread.paymentCalledOff" to "Annulée. Vous pouvez redemander à tout moment.",
 
         // --- The catch-up card's carrier note -----------------------------------------------
         "thread.summaryOptOutCarrier" to
@@ -1725,7 +1725,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentPaidGeneric" to "Le client a payé",
         "thread.sysPaymentByHand" to "{by} a noté un paiement de {amount}, {how}",
         "thread.sysPaymentOwed" to "{by} a noté que {amount} reste à payer",
-        "thread.sysPaymentReopened" to "{by} a indiqué que {amount} n'est pas payé",
+        "thread.sysPaymentReopened" to "{by} a indiqué que {amount} sont toujours dus",
         "thread.sysPaymentRefunded" to "{amount} lui a été remboursé",
         "thread.sysPaymentRefundedGeneric" to "L'argent lui a été remboursé",
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",

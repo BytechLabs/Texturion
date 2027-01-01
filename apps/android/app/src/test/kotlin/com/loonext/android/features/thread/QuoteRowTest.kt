@@ -77,6 +77,7 @@ class QuoteRowTest {
         onAskForPayment = if (canCharge) ({ pressed += "pay" }) else null,
         onPaid = { way -> pressed += "paid $way" },
         onSettle = { pressed += "settle" },
+        onUnsettle = { pressed += "unsettle" },
         onSaidYes = { pressed += "yes" },
         onDecision = { pressed += it.name },
         onEdit = {},
@@ -173,9 +174,14 @@ class QuoteRowTest {
 
     @Test
     fun `work somebody said was settled keeps saying so`() {
-        show(finished.copy(to_bill_cents = null, settled = true))
+        show(finished.copy(to_bill_cents = null, settled = true, allowed_actions = listOf("undo_acceptance")))
         compose.onNodeWithText("$480, nothing left to bill").assertExists()
         compose.onNodeWithText("Said yes", substring = true).assertDoesNotExist()
+        more()
+        // "Undo their yes" beside the way back would be pressed for it.
+        compose.onNodeWithText("Undo their yes").assertDoesNotExist()
+        compose.onNodeWithText("Still to bill").performClick()
+        assertEquals(listOf("unsettle"), pressed)
     }
 
     @Test

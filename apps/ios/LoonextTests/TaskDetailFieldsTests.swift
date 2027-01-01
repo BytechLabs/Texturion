@@ -129,7 +129,7 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertEqual(owed?.title, "$450 owed")
         XCTAssertEqual(owed?.symbol, "hourglass")
         XCTAssertEqual(rows(try task(payment("paid"), done: true)).money?.title, "$450 paid")
-        let settled = #""settled":{"amount_cents":45000,"currency":"usd"}"#
+        let settled = #""settled":{"quote_id":"q1","amount_cents":45000,"currency":"usd"}"#
         XCTAssertEqual(rows(try task(settled, done: true)).money?.title, "$450, nothing left to bill")
     }
 

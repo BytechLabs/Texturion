@@ -1641,7 +1641,7 @@ export interface TaskDetail extends Task {
   /** Once nothing is left to bill: the last thing that was asked for it. */
   payment?: PaymentRequest | null;
   /** Or that somebody said so. */
-  settled?: { amount_cents: number; currency: string } | null;
+  settled?: { quote_id: string; amount_cents: number; currency: string } | null;
   /** Open, and done before: the last time it was. */
   last_task?: { id: string; done_at: string } | null;
   /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */

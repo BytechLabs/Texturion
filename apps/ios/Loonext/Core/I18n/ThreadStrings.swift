@@ -89,6 +89,7 @@ enum ThreadStrings {
             "quotes.unbilled": "To bill",
             "quotes.waiting": "Waiting",
             "quotes.settle": "Nothing left to bill",
+            "quotes.unsettle": "Still to bill",
             "quotes.newQuote":
                 "New quote",
             "quotes.quoteFor": "Quote for {name}",
@@ -773,7 +774,7 @@ enum ThreadStrings {
             "thread.sysPaymentPaidGeneric": "They paid",
             "thread.sysPaymentByHand": "{by} recorded a {amount} payment, {how}",
             "thread.sysPaymentOwed": "{by} noted that {amount} is owed",
-            "thread.sysPaymentReopened": "{by} marked {amount} as not paid",
+            "thread.sysPaymentReopened": "{by} marked {amount} as still owed",
             "thread.sysPaymentRefunded": "{amount} went back to them",
             "thread.sysPaymentRefundedGeneric": "The money went back to them",
             "thread.sysPaymentDisputed": "Their bank pulled back {amount}",
@@ -954,6 +955,7 @@ enum ThreadStrings {
             "quotes.unbilled": "À facturer",
             "quotes.waiting": "En attente",
             "quotes.settle": "Plus rien à facturer",
+            "quotes.unsettle": "Encore à facturer",
             "quotes.newQuote":
                 "Faire une soumission",
             "quotes.quoteFor": "Soumission pour {name}",
@@ -1670,7 +1672,7 @@ enum ThreadStrings {
             "thread.sysPaymentPaidGeneric": "Le client a payé",
             "thread.sysPaymentByHand": "{by} a noté un paiement de {amount}, {how}",
             "thread.sysPaymentOwed": "{by} a noté que {amount} reste à payer",
-            "thread.sysPaymentReopened": "{by} a indiqué que {amount} n'est pas payé",
+            "thread.sysPaymentReopened": "{by} a indiqué que {amount} sont toujours dus",
             "thread.sysPaymentRefunded": "{amount} lui a été remboursé",
             "thread.sysPaymentRefundedGeneric": "L'argent lui a été remboursé",
             "thread.sysPaymentDisputed": "Sa banque a repris {amount}",

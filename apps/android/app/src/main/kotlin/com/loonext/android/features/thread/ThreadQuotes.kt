@@ -370,6 +370,7 @@ fun threadQuotes(
             canCharge = canCharge,
             onPaid = { way -> quote.workToBill?.let { changer.paidFor(it, way) } },
             onSettle = { quote.workToBill?.let(changer::settle) },
+            onUnsettle = { changer.unsettle(quote.id) },
             onSaidYes = {
                 if (quote.options == null) {
                     answer(quote.id, "accept") { saidYes(quote.id) }
@@ -539,6 +540,7 @@ internal fun quoteLine(
     /** They paid for finished work before anybody asked: "cash" or another way. */
     onPaid: (String) -> Unit = {},
     onSettle: () -> Unit = {},
+    onUnsettle: () -> Unit = {},
     onSaidYes: () -> Unit,
     onDecision: (QuoteDecision) -> Unit,
     onEdit: () -> Unit,
@@ -547,7 +549,7 @@ internal fun quoteLine(
     val status = quote.shownStatus(now)
     val open = status == QuoteStatus.SENT || status == QuoteStatus.VIEWED
     fun allowed(action: String) = canAct && quote.allowed_actions?.contains(action) == true
-    val toBook = quote.task?.takeIf { canAct && !it.booked }
+    val toBook = quote.task?.takeIf { canAct && !it.booked && !offered }
     val toBill = quote.to_bill_cents
     val settled = status == QuoteStatus.ACCEPTED && quote.settled && toBill == null
     val booked = status == QuoteStatus.ACCEPTED && quote.task?.booked == true && !quote.task.done
@@ -558,7 +560,10 @@ internal fun quoteLine(
     val nextReminder = quote.nextReminder(now)
     val remind = LineAction(t("quotes.remind"), onSelect = onRemind).takeIf { allowed("remind") && failed == null }
 
+    // Nothing is left to do about it, so the way back stands alone: "Undo their yes" beside it is another thing.
+    val wayBack = listOf(LineAction(t("quotes.unsettle"), onSelect = onUnsettle)).takeIf { settled && canAct }
     val next = buildList {
+        if (settled) return@buildList
         toBook?.let { task -> add(LineAction(t("quotes.bookWork")) { onBook(task.id) }) }
         if (canAct && failed?.send_again == true) add(LineAction(t("thread.sendAgain")) { onSendAgain(failed.message_id) })
         // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
@@ -573,7 +578,8 @@ internal fun quoteLine(
         // Nobody presses "Change" next: only quoting again is a step of its own.
         if (allowed("revise") && !open) add(LineAction(t("quotes.quoteAgain"), onSelect = onRevise))
     }
-    val rest = buildList {
+    val rest = wayBack ?: buildList {
+        if (settled) return@buildList
         if (toBill != null && canAct) {
             addAll(paidWays(onPaid))
             add(LineAction(t("quotes.settle"), onSelect = onSettle))

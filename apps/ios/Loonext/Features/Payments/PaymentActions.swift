@@ -55,7 +55,12 @@ final class PaymentChanger {
         }
         carryOut(row.id, locale: locale) {
             try await self.send(row.id, change)
-            if case .paid = change { self.sayPaid(row.id, row.amountLabel(locale: locale), locale: locale) }
+            let amount = row.amountLabel(locale: locale)
+            switch change {
+            case .paid: self.sayPaid(row.id, amount, locale: locale)
+            case .cancel: self.sayUndoable("payments.dropped", row.id, amount, locale: locale)
+            case .unpaid, .remind, .sendAgain: break
+            }
         }
     }
 
@@ -79,12 +84,15 @@ final class PaymentChanger {
             try await quotes.settle(companyId: self.companyId, quoteId: work.quote_id, settled: true)
             AppRouter.shared.notice = Toast.undoable(
                 id: AppRouter.newNoticeId(), text: AppStrings.translate(locale, "quotes.settle"), locale: locale,
-                undo: {
-                    self.carryOut(work.id, locale: locale) {
-                        try await quotes.settle(companyId: self.companyId, quoteId: work.quote_id, settled: false)
-                    }
-                }
+                undo: { self.unsettle(work.quote_id, locale: locale) }
             )
+        }
+    }
+
+    /// There is something left to bill after all.
+    func unsettle(_ quoteId: String, locale: String?) {
+        carryOut(quoteId, locale: locale) {
+            try await QuotesApi(api: self.payments.api).settle(companyId: self.companyId, quoteId: quoteId, settled: false)
         }
     }
 
@@ -115,9 +123,13 @@ final class PaymentChanger {
     }
 
     private func sayPaid(_ id: String, _ amount: String, locale: String?) {
+        sayUndoable("payments.markedPaid", id, amount, locale: locale)
+    }
+
+    private func sayUndoable(_ key: String, _ id: String, _ amount: String, locale: String?) {
         AppRouter.shared.notice = Toast.undoable(
             id: AppRouter.newNoticeId(),
-            text: AppStrings.translate(locale, "payments.markedPaid", ["amount": amount]),
+            text: AppStrings.translate(locale, key, ["amount": amount]),
             locale: locale,
             undo: { self.carryOut(id, locale: locale) { try await self.send(id, .unpaid) } }
         )

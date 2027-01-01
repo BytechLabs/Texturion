@@ -355,6 +355,9 @@ struct TaskDetailView: View {
         } else if let payment = task.payment {
             let line = paymentLine(payment, changer: model.moneyChanger, locale: appLocale)
             actions.money = (line.main?.actions ?? []) + line.more
+        } else if let settled = task.settled {
+            let label = AppStrings.translate(appLocale, "quotes.unsettle")
+            actions.money = [LineAction(id: "unsettle", label: label) { model.moneyChanger.unsettle(settled.quote_id, locale: appLocale) }]
         }
         if !task.done, canWriteNotes {
             actions.book = { visit in
