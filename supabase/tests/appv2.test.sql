@@ -312,11 +312,13 @@ begin
   if has_upd is distinct from false then raise exception 'A9 FAILED: attachments must be append-only (no updated_at, D19)'; end if;
 
   -- One trigger tells open conversations that a note's files changed. The others
-  -- only look (D320), after the write, where nothing can be rewritten.
+  -- only look (D320), after the write, where nothing can be rewritten. One more
+  -- runs after a file is deleted for good, and removes Lou's earlier proposals.
   select count(*) into n_trig from pg_trigger
   where tgrelid='public.attachments'::regclass and not tgisinternal
     and tgname <> 'attachments_note_file_broadcast'
-    and tgfoid not in ('public.same_company()'::regprocedure, 'public.company_never_changes()'::regprocedure);
+    and tgfoid not in ('public.same_company()'::regprocedure, 'public.company_never_changes()'::regprocedure,
+                       'lou_private.proposals_leave_with_record()'::regprocedure);
   if n_trig is distinct from 0 then
     raise exception 'A9 FAILED: attachments must have no trigger that rewrites it (append-only; no moddatetime), found %', n_trig;
   end if;

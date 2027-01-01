@@ -131,6 +131,7 @@ import { portingRoutes } from "./routes/porting";
 import { registrationRoutes } from "./routes/registration";
 import { searchRoutes } from "./routes/search";
 import { sessionsRoutes } from "./routes/sessions";
+import { sweepLouProposals } from "./ai/lou-sweep";
 import { pruneAuditLog } from "./audit/retention";
 import { pruneUserSessions } from "./auth/session-retention";
 import { appAuthorizeRoutes } from "./connected-apps/oauth-authorize";
@@ -873,6 +874,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:prune-public-link-access", prunePublicLinkAccess),
     // D275: what connected apps counted, two days after its day ended.
     job("job:sweep-app-counts", sweepAppCounts),
+    // D267: what Lou proposed a month ago. It can hold a customer's words.
+    job("job:sweep-lou-proposals", sweepLouProposals),
     // #691: what has sat in the Trash 30 days, with its storage objects. Beside
     // the workspace purge because it is the same kind of promise, narrower.
     job("job:purge-trash", purgeTrash),

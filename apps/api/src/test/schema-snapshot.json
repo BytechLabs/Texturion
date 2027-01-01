@@ -663,6 +663,7 @@
     "api_lou_search_stop": [[{"name":"p_company_id","hasDefault":false}]],
     "api_lou_spend_settle": [[{"name":"p_company_id","hasDefault":false},{"name":"p_cents","hasDefault":false},{"name":"p_day","hasDefault":false}]],
     "api_lou_spend_take": [[{"name":"p_company_id","hasDefault":false},{"name":"p_cents","hasDefault":false},{"name":"p_day_limit","hasDefault":false},{"name":"p_month_limit","hasDefault":false}]],
+    "api_lou_sweep_proposals": [[]],
     "api_lou_undo": [[{"name":"p_id","hasDefault":false},{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false}]],
     "api_lou_undone": [[{"name":"p_id","hasDefault":false},{"name":"p_company_id","hasDefault":false},{"name":"p_result_status","hasDefault":false}]],
     "api_make_primary_contact_number": [[{"name":"p_company_id","hasDefault":false},{"name":"p_contact_id","hasDefault":false},{"name":"p_phone_id","hasDefault":false},{"name":"p_actor","hasDefault":true}]],
