@@ -78,4 +78,28 @@ begin
   end loop;
 end $$;
 
+-- A batch keeps to its size when a table that was nearly empty at the database's last look fills up
+-- (a_batch_keeps_to_its_size.test.sql says why).
+delete from public.quotes;
+create function pg_temp.due_quotes(p_from integer, p_to integer) returns void
+language sql as $$
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, status, sent_at, expires_at, auto_remind, next_reminder_at)
+  select c.company_id, c.id, c.contact_id, 45000, 'cad', 'Batch', 'sent', now() - interval '3 days', now() + interval '11 days', true, now() - (50 - n) * interval '1 minute'
+    from generate_series(p_from, p_to) n
+    cross join (select * from public.conversations order by created_at desc, id limit 1) c;
+$$;
+select pg_temp.due_quotes(1, 1);
+analyze public.quotes;
+select pg_temp.due_quotes(2, 41);
+do $$
+declare
+  v_claimed integer;
+begin
+  perform public.api_claim_due_quote_reminders(now(), 10, 300);
+  select count(*) into v_claimed from public.quotes where reminding_at is not null;
+  if v_claimed is distinct from 10 then
+    raise exception 'A batch of 10 quote reminders took % of 41', v_claimed;
+  end if;
+end $$;
+
 rollback;
