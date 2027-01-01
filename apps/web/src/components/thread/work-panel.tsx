@@ -17,8 +17,8 @@ import type { LeadTone } from "@/components/thread/lead-tone";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { NextStep } from "@/components/thread/next-step";
 import { MoneyLines } from "@/components/thread/use-money";
-import type { Money, NextAction } from "@/components/thread/use-money";
-import { crewLine, offerLine } from "@/components/thread/use-work";
+import type { Money, MoneyAction, NextAction } from "@/components/thread/use-money";
+import { crewLine } from "@/components/thread/use-work";
 import type { Work } from "@/components/thread/use-work";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,6 +29,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useActionsAfterClose } from "@/components/ui/record-menu";
 import { LoadError } from "@/components/ui/load-error";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
@@ -191,7 +192,7 @@ function Section({
   children,
 }: {
   title: string;
-  add?: readonly { id: string; label: string; onSelect: () => void }[];
+  add?: readonly AddAction[];
   /** While a form is open here, the way out stands where the way in was. */
   onClose?: (() => void) | null;
   children: ReactNode;
@@ -213,8 +214,11 @@ function Section({
   );
 }
 
-function AddButton({ actions }: { actions: readonly { id: string; label: string; onSelect: () => void }[] }) {
+type AddAction = Pick<MoneyAction, "label" | "onSelect"> & { id: string; afterClose?: boolean };
+
+function AddButton({ actions }: { actions: readonly AddAction[] }) {
   const t = useT();
+  const menu = useActionsAfterClose(actions);
   if (actions.length === 0) return null;
   const only = actions.length === 1 ? actions[0] : null;
   const button = (
@@ -233,8 +237,8 @@ function AddButton({ actions }: { actions: readonly { id: string; label: string;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {actions.map((action) => (
+      <DropdownMenuContent align="end" onCloseAutoFocus={(event) => { menu.closed(event); }}>
+        {menu.actions.map((action) => (
           <DropdownMenuItem key={action.id} onSelect={() => action.onSelect()}>
             {action.label}
           </DropdownMenuItem>

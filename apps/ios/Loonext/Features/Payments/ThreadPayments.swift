@@ -458,6 +458,7 @@ struct AskForPaymentSheet: View {
     @Environment(\.appLocale) private var appLocale
 
     @State private var amountText = ""
+    @FocusState private var isOnAmount: Bool
     /// Smart Defaults: the ask this feature was built for, editable in one tap.
     ///
     /// #228: seeded in `.onAppear` rather than here, because `@State` cannot
@@ -550,6 +551,7 @@ struct AskForPaymentSheet: View {
                             // The phone keyboard a number belongs on, and the
                             // one this is typed on nine times out of ten.
                             .keyboardType(.decimalPad)
+                            .focused($isOnAmount)
                     }
                     .padding(.top, 4)
 
@@ -618,6 +620,8 @@ struct AskForPaymentSheet: View {
                 )
             }
         }
+        // A price they said yes to is filled in, and the keyboard would only cover what is left to press.
+        .task { isOnAmount = agreed == nil }
         // A changed figure is a different ask. See `idempotencyKey`.
         .onChange(of: amountText) { _, _ in idempotencyKey = UUID().uuidString }
         .onChange(of: description) { _, next in

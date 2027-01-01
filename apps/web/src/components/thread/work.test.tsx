@@ -191,7 +191,8 @@ it("D338: the form stands in for the work it asks for, and a payment of its own 
   await expect(panel.findByText("Done, $1,800 to bill")).resolves.toBeInstanceOf(Element);
   fireEvent.keyDown(panel.getByRole("button", { name: "Send a quote or ask for a payment" }), { key: "Enter" });
   fireEvent.click(screen.getByRole("menuitem", { name: "New payment" }));
-  expect(panel.getByLabelText("Amount")).toHaveProperty("value", "");
+  await expect(panel.findByLabelText("Amount")).resolves.toHaveProperty("value", "");
+  await waitFor(() => expect(document.activeElement).toBe(panel.getByLabelText("Amount")));
 });
 
 it("D338: once the money is asked for, the request is the only line of that work", async () => {
@@ -331,6 +332,7 @@ it("has one button to press while a new quote is being written", async () => {
   fireEvent.keyDown(panel.getByRole("button", { name: "Send a quote or ask for a payment" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "New quote" }));
   await expect(panel.findByLabelText("The work")).resolves.toBeInstanceOf(Element);
+  await waitFor(() => expect(document.activeElement).toBe(panel.getByLabelText("The work")));
   expect(panel.queryByRole("button", { name: "Send again" })).toBeNull();
   fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for/ }), { key: "Enter" });
   await expect(screen.findByRole("menuitem", { name: "Send again" })).resolves.toBeInstanceOf(Element);

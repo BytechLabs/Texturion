@@ -321,7 +321,8 @@ function ThreadLoaded({
   /** The arrow goes back one step: to the work, when that is where this was opened. */
   const fromWork = useRef(false);
   useEffect(() => {
-    if (covers) cover.current?.focus({ preventScroll: true });
+    // A form that opened with it has the cursor already.
+    if (covers && !cover.current?.contains(document.activeElement)) cover.current?.focus({ preventScroll: true });
   }, [covers, view]);
   // Panel width starts at the default (so server + first client paint agree),
   // then adopts the stored value on mount — avoids a hydration mismatch on the
