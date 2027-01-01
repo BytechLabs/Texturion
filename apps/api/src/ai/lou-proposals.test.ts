@@ -1,22 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import snapshot from "../test/schema-snapshot.json";
 import { LouLedger } from "./lou-facts";
 import follows from "./lou-follows.json";
-import { LOU_OPERATIONS } from "./lou-operations";
+import { LOU_OPERATIONS, louRequestShape } from "./lou-operations";
+import type { LouOperation } from "./lou-operations";
 import {
   LOU_FIELD_TABLES,
   LOU_FIELDS_NOT_YET,
   LOU_FOLLOWS_AN_ANSWER,
+  LOU_ONE_THING,
+  LOU_PATCH_VALUES,
   LOU_PATH_TABLES,
   LOU_PROPOSAL_REFUSALS,
   LOU_PROPOSALS_AT_ONCE,
+  LOU_REACH,
   louChangeSize,
   louFollowOnce,
   louIsCustomerOf,
   louJoinProposals,
+  louNamedTwice,
   louPathRows,
   louResolveChange,
+  louSets,
 } from "./lou-proposals";
 import type { LouFollow } from "./lou-proposals";
 import readable from "./lou-readable.json";
@@ -506,56 +513,200 @@ describe("how much one answer reads", () => {
   });
 });
 
+/** Every field Lou may write in an operation's body, whichever way the route takes it. */
+function fieldsOf(operation: LouOperation): string[] {
+  const shape = (louRequestShape(operation).body ?? {}) as { properties?: Record<string, unknown>; anyOf?: { properties?: Record<string, unknown> }[] };
+  return [...new Set([shape, ...(shape.anyOf ?? [])].flatMap((way) => Object.keys(way.properties ?? {})))];
+}
+
 describe("two changes to one record as one request", () => {
-  const change = async (body: Record<string, unknown>, op = "PATCH /v1/tasks/:id") => {
-    const made = await resolve({ op, ids: { id: "L1.1" }, body });
+  const change = async (body: Record<string, unknown> | null, op = "PATCH /v1/tasks/:id", row = "L1.1") => {
+    const made = await resolve(body === null ? { op, ids: { id: row } } : { op, ids: { id: row }, body });
     if (!made.ok || made.proposals[0] === undefined) throw new Error("the sample change was refused");
     return made.proposals[0];
   };
+  const join = async (earlier: Record<string, unknown>, later: Record<string, unknown>) => louJoinProposals(await change(earlier), await change(later), "owner");
 
   it("what the later sets wins, what only the earlier set stays, and the route's schema reads it again", async () => {
-    const joined = louJoinProposals(await change({ title: "Change the filters", priority: "high" }), await change({ priority: "low" }), "owner");
-    expect(joined).toEqual({
-      op: "PATCH /v1/tasks/:id",
-      ids: { id: TASK_1 },
-      body: { title: "Change the filters", priority: "low" },
-      query: null,
-      press: "crew_change",
-      reaches: [],
-      leftOut: [],
-      more: false,
+    await expect(join({ title: "Change the filters", priority: "high" }, { priority: "low" })).resolves.toEqual({
+      how: "one",
+      proposal: {
+        op: "PATCH /v1/tasks/:id",
+        ids: { id: TASK_1 },
+        body: { title: "Change the filters", priority: "low" },
+        query: null,
+        press: "crew_change",
+        reaches: [],
+        leftOut: [],
+        more: false,
+      },
     });
   });
 
   it("tells the press from the one request", async () => {
-    const joined = louJoinProposals(await change({ priority: "high" }), await change({ due_at: "2026-03-12T14:00:00Z" }), "owner");
-    expect(joined).toMatchObject({ reaches: ["visit_time"] });
+    await expect(join({ priority: "high" }, { due_at: "2026-03-12T14:00:00Z" })).resolves.toMatchObject({ proposal: { reaches: ["visit_time"] } });
     // Whichever came first.
-    const other = louJoinProposals(await change({ due_at: "2026-03-12T14:00:00Z" }), await change({ priority: "high" }), "owner");
-    expect(other).toMatchObject({ body: { priority: "high", due_at: "2026-03-12T14:00:00Z" }, reaches: ["visit_time"] });
+    const other = await join({ due_at: "2026-03-12T14:00:00Z" }, { priority: "high" });
+    expect(other).toMatchObject({ proposal: { body: { priority: "high", due_at: "2026-03-12T14:00:00Z" }, reaches: ["visit_time"] } });
+    const single = await change({ priority: "high" });
+    expect(other).toMatchObject({ how: "one" });
+    expect(other.how === "one" ? other.proposal.press : single.press).not.toBe(single.press);
+  });
+
+  it("two changes that reach differently are two requests, so neither is widened or narrowed", async () => {
+    // One request with both would write the title on every later visit too.
+    await expect(join({ title: "Winter check" }, { priority: "high", scope: "future" })).resolves.toEqual({ how: "both" });
+    await expect(join({ priority: "high", scope: "future" }, { title: "Winter check" })).resolves.toEqual({ how: "both" });
+    await expect(join({ title: "Winter check", scope: "future" }, { title: "Spring check", scope: "this" })).resolves.toEqual({ how: "both" });
+    // Nothing said is "this one", and the same reach is one request that keeps it.
+    await expect(join({ title: "Winter check" }, { priority: "high", scope: "this" })).resolves.toMatchObject({ how: "one", proposal: { body: { title: "Winter check", priority: "high", scope: "this" } } });
+    await expect(join({ title: "Winter check", scope: "future" }, { priority: "high", scope: "future" })).resolves.toMatchObject({
+      how: "one",
+      proposal: { body: { title: "Winter check", priority: "high", scope: "future" } },
+    });
+    expect(LOU_REACH).toEqual({ "PATCH /v1/tasks/:id": { scope: "this" } });
+  });
+
+  it("a thing with two names is set once: the later change's name for it stands alone", async () => {
+    await expect(join({ assignee_ids: ["L2.1"], priority: "high" }, { assigned_user_id: "me" })).resolves.toMatchObject({
+      how: "one",
+      proposal: { body: { priority: "high", assigned_user_id: USER_ME } },
+    });
+    const crew = await join({ assigned_user_id: "me" }, { assignee_ids: ["L2.1"] });
+    expect(crew).toMatchObject({ how: "one", proposal: { body: { assignee_ids: [USER_1] } } });
+    // A day after a time is the day alone, which the route takes: it refuses the two together.
+    const day = await join({ due_at: "2026-03-12T14:00:00Z" }, { due_on: "2026-03-14" });
+    const time = await join({ due_on: "2026-03-14" }, { due_at: "2026-03-12T14:00:00Z" });
+    for (const [one, body] of [
+      [crew, { assignee_ids: [USER_1] }],
+      [day, { due_on: "2026-03-14" }],
+      [time, { due_at: "2026-03-12T14:00:00Z" }],
+    ] as const) {
+      expect(one.how === "one" ? one.proposal.body : null).toEqual(body);
+    }
+  });
+
+  it("one request never holds two names for one thing", async () => {
+    for (const body of [
+      { assignee_ids: ["L2.1"], assigned_user_id: "me" },
+      { due_at: "2026-03-12T14:00:00Z", due_on: "2026-03-14" },
+      { due_at: null, due_on: "2026-03-14" },
+    ]) {
+      const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body });
+      expect(made).toMatchObject({ ok: false, why: "not_valid" });
+      expect(made.ok ? [] : made.problems).toEqual([expect.stringMatching(/^\w+ and \w+ are two names for one thing\. Give one of them$/u)]);
+    }
+    const added = await resolve({ op: "POST /v1/tasks", body: { title: "One", assignee_ids: ["L2.1"], assigned_user_id: "me" } });
+    expect(added).toMatchObject({ ok: false, why: "not_valid" });
+    expect(louNamedTwice("PATCH /v1/tasks/:id", { due_at: null, title: "One" })).toBeNull();
+    expect(louNamedTwice("PATCH /v1/tasks/:id", null)).toBeNull();
+    expect(louNamedTwice("PATCH /v1/contacts/:id", { due_at: null, due_on: null })).toBeNull();
+    expect(louNamedTwice("PATCH /v1/scheduled-messages/:id", { send_at: "2026-03-12T14:00:00Z", send_now: true })).toEqual(["send_at", "send_now"]);
+    // Every name in the list is a field the operation takes.
+    for (const [op, groups] of Object.entries(LOU_ONE_THING)) {
+      const operation = LOU_OPERATIONS.find((one) => one.op === op);
+      const takes = operation === undefined ? [] : fieldsOf(operation);
+      expect(groups.flat().filter((field) => !takes.includes(field))).toEqual([]);
+    }
+  });
+
+  it("what the later change's row did not hold takes the earlier value out, and stays said", async () => {
+    const earlier = { ...(await change({ priority: "high", description: "Bring two" })), leftOut: ["contact_id"] };
+    const later = { ...(await change({ title: "Check the pump" })), leftOut: ["description"], more: true };
+    const joined = louJoinProposals(earlier, later, "owner");
+    // The card never shows a value beside "not copied" for the same field.
+    expect(joined).toMatchObject({ how: "one", proposal: { body: { priority: "high", title: "Check the pump" }, leftOut: ["contact_id", "description"], more: true } });
+    expect(joined.how === "one" ? joined.proposal.body : null).not.toHaveProperty("description");
+    // Under its other name too: the day that was not copied takes the time out.
+    const due = louJoinProposals(await change({ due_at: "2026-03-12T14:00:00Z", priority: "high" }), { ...(await change({ title: "One" })), leftOut: ["due_on"] }, "owner");
+    expect(due.how === "one" ? due.proposal.body : null).toEqual({ priority: "high", title: "One" });
   });
 
   it("a field the later change wrote is no longer left out, and one it did not write still is", async () => {
     const earlier = { ...(await change({ priority: "high" })), leftOut: ["contact_id", "description"] };
     const later = { ...(await change({ description: "Bring two" })), leftOut: ["title"], more: true };
-    expect(louJoinProposals(earlier, later, "owner")).toMatchObject({ leftOut: ["contact_id", "title"], more: true });
-    expect(louJoinProposals({ ...earlier, more: true }, { ...later, more: false }, "owner")).toMatchObject({ more: true });
-    expect(louJoinProposals(earlier, { ...later, more: false }, "owner")).toMatchObject({ more: false });
+    expect(louJoinProposals(earlier, later, "owner")).toMatchObject({ proposal: { leftOut: ["contact_id", "title"], more: true } });
+    expect(louJoinProposals({ ...earlier, more: true }, { ...later, more: false }, "owner")).toMatchObject({ proposal: { more: true } });
+    expect(louJoinProposals(earlier, { ...later, more: false }, "owner")).toMatchObject({ proposal: { more: false } });
   });
 
-  it("only a PATCH of the same route joins, and only for a role that may do it", async () => {
+  it("a field both wrote joins only where the route writes it whole", async () => {
+    const address = (street: string) => ({ address: { street } });
+    await expect(join(address("1 Sample Street"), address("2 Sample Street"))).resolves.toEqual({ how: "both" });
+    // Clearing it is whole, and so is a list of people.
+    await expect(join(address("1 Sample Street"), { address: null })).resolves.toMatchObject({ how: "one", proposal: { body: { address: null } } });
+    await expect(join({ assignee_ids: ["L2.1"] }, { assignee_ids: ["me"] })).resolves.toMatchObject({ how: "one", proposal: { body: { assignee_ids: [USER_ME] } } });
+    // Written by one of them only, it stays as it was written.
+    await expect(join(address("1 Sample Street"), { priority: "low" })).resolves.toMatchObject({ how: "one", proposal: { body: { address: { street: "1 Sample Street" }, priority: "low" } } });
+  });
+
+  it("only two PATCHes can be one request: anything else sets the whole state, and the later stands", async () => {
     const confirmed = await change({ confirmed: true }, "PUT /v1/tasks/:id/confirmation");
-    expect(louJoinProposals(confirmed, confirmed, "owner")).toBeNull();
+    expect(louJoinProposals(confirmed, confirmed, "owner")).toEqual({ how: "later" });
     const task = await change({ priority: "high" });
-    expect(louJoinProposals({ ...task, op: "PATCH /v1/contacts/:id" }, task, "owner")).toBeNull();
-    expect(louJoinProposals(task, task, "bookkeeper")).toBeNull();
-    expect(louJoinProposals({ ...task, body: null }, task, "owner")).toBeNull();
+    const gone = await change(null, "DELETE /v1/tasks/:id");
+    expect(louJoinProposals(task, gone, "owner")).toEqual({ how: "later" });
+    expect(louJoinProposals(gone, task, "owner")).toEqual({ how: "later" });
+    // Two PATCHes that cannot be one both wait: another route, a role that may not, no body.
+    expect(louJoinProposals({ ...task, op: "PATCH /v1/contacts/:id" }, task, "owner")).toEqual({ how: "both" });
+    const named = { ...task, body: { name: "Spring" } };
+    expect(louJoinProposals({ ...named, op: "PATCH /v1/contacts/:id" }, { ...named, op: "PATCH /v1/tags/:id" }, "owner")).toEqual({ how: "both" });
+    expect(louJoinProposals(task, task, "bookkeeper")).toEqual({ how: "both" });
+    expect(louJoinProposals({ ...task, body: null }, task, "owner")).toEqual({ how: "both" });
+    expect(louJoinProposals(task, { ...task, query: { all: true } }, "owner")).toEqual({ how: "both" });
   });
 
-  it("is nothing where the route would not take both together", () => {
+  it("both wait where the route would not take the two together", () => {
     // A checklist line is reworded or ticked, one at a time.
     const line = { op: "PATCH /v1/tasks/:id/checklist/:lineId", ids: { id: TASK_1, lineId: TASK_2 }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false } as const;
-    expect(louJoinProposals({ ...line, body: { text: "Bring two" } }, { ...line, body: { done: true } }, "owner")).toBeNull();
-    expect(louJoinProposals({ ...line, body: { done: false } }, { ...line, body: { done: true } }, "owner")).toMatchObject({ body: { done: true } });
+    expect(louJoinProposals({ ...line, body: { text: "Bring two" } }, { ...line, body: { done: true } }, "owner")).toEqual({ how: "both" });
+    expect(louJoinProposals({ ...line, body: { done: false } }, { ...line, body: { done: true } }, "owner")).toMatchObject({ how: "one", proposal: { body: { done: true } } });
+  });
+});
+
+describe("the state a request sets", () => {
+  const sets = (op: string, ids?: Record<string, string>) => louSets({ op, ids: ids ?? { id: TASK_1 } });
+
+  it("is the record its path names, whatever the method", () => {
+    expect(sets("PATCH /v1/tasks/:id")).toBe(sets("DELETE /v1/tasks/:id"));
+    expect(sets("PATCH /v1/tasks/:id")).not.toBe(sets("PATCH /v1/tasks/:id", { id: TASK_2 }));
+    expect(sets("PUT /v1/tasks/:id/confirmation")).not.toBe(sets("PATCH /v1/tasks/:id"));
+    expect(sets("PUT /v1/appointment-reminders", {})).toBeNull();
+  });
+
+  it("a POST adds, unless the very same path is also switched off, changed or put", () => {
+    expect(sets("POST /v1/tasks/:id/tags")).toBeNull();
+    expect(sets("POST /v1/tasks/:id/comments")).toBeNull();
+    expect(sets("POST /v1/tasks", {})).toBeNull();
+    expect(sets("POST /v1/conversations/:id/snooze")).toBe(sets("DELETE /v1/conversations/:id/snooze"));
+    // Looked at one by one: a new one here is a state two changes must not both set.
+    const states = LOU_OPERATIONS.filter((one) => one.op.startsWith("POST ") && louSets({ op: one.op, ids: { id: TASK_1 } }) !== null).map((one) => one.op);
+    expect(states).toEqual(["POST /v1/conversations/:id/snooze", "POST /v1/tasks/:id/photos/share"]);
+  });
+});
+
+describe("a PATCH field that is no column of its record", () => {
+  it("is a value written whole, a reach or one of two names, said in a list", () => {
+    const { tables } = snapshot as { tables: Record<string, { columns: string[] }> };
+    const unseen: string[] = [];
+    const looked: string[] = [];
+    for (const operation of LOU_OPERATIONS.filter((one) => one.op.startsWith("PATCH "))) {
+      const segments = (operation.op.split(" ")[1] ?? "").split("/").slice(2);
+      const last = segments.findLast((part) => part.startsWith(":"))?.slice(1) ?? "";
+      const table = LOU_PATH_TABLES[segments[0] ?? ""]?.[last];
+      // A route whose record Lou cannot name yet is not proposed at all.
+      if (table === undefined) continue;
+      looked.push(operation.op);
+      const columns = new Set(tables[table]?.columns);
+      const said = new Set([...(LOU_PATCH_VALUES[operation.op] ?? []), ...Object.keys(LOU_REACH[operation.op] ?? {}), ...(LOU_ONE_THING[operation.op] ?? []).flat()]);
+      const fields = fieldsOf(operation);
+      expect(fields.length).toBeGreaterThan(0);
+      for (const field of fields) if (!columns.has(field) && !said.has(field)) unseen.push(`${operation.op} ${field}`);
+      // And nothing is said of a field the route does not take.
+      expect([...(LOU_PATCH_VALUES[operation.op] ?? []), ...Object.keys(LOU_REACH[operation.op] ?? {})].filter((field) => !fields.includes(field))).toEqual([]);
+    }
+    expect(unseen).toEqual([]);
+    expect(looked).toHaveLength(11);
+    for (const op of [...Object.keys(LOU_PATCH_VALUES), ...Object.keys(LOU_REACH)]) expect(looked).toContain(op);
   });
 });

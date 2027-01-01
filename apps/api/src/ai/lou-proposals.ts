@@ -28,7 +28,7 @@ import type { MemberRole } from "@loonext/shared";
 
 import type { LouLedger, LouLookup } from "./lou-facts";
 import follows from "./lou-follows.json";
-import { louCheckRequest, louOperationsFor } from "./lou-operations";
+import { LOU_OPERATIONS, louCheckRequest, louOperationsFor } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 
 const LOU_FOLLOWS: Readonly<Record<string, Readonly<Record<string, string>>>> = follows;
@@ -423,6 +423,8 @@ export async function louResolveChange(
       if (!checked.ok) {
         return checked.why === "not_valid" ? { ok: false, why: "not_valid", problems: checked.problems } : { ok: false, why: "not_lous" };
       }
+      const twice = louNamedTwice(operation.op, checked.body);
+      if (twice !== null) return { ok: false, why: "not_valid", problems: [`${twice.join(" and ")} are two names for one thing. Give one of them`] };
       proposals.push({
         op: operation.op,
         ids,
@@ -501,28 +503,133 @@ export function louPathRows(op: string): Record<string, { row_of: string } | { c
 }
 
 /**
- * Two changes to one record as one request, or null where the route would not take both
- * together. Only a PATCH sets some fields and leaves the rest: what the later change sets
- * wins, and what only the earlier set stays. The one request is read by the route's schema
- * again, and its press is told from what it now holds.
+ * Fields of one operation that are two names for one thing: who a task is given to, when
+ * it is due, when a text that waits is sent. The route reads one and drops or refuses the
+ * other. So a request never holds two of them, and a later change that writes one takes
+ * the other out of the earlier change.
  */
-export function louJoinProposals(earlier: LouProposal, later: LouProposal, role: MemberRole): LouProposal | null {
-  if (!later.op.startsWith("PATCH ") || earlier.op !== later.op || !isRecord(earlier.body) || !isRecord(later.body)) return null;
+export const LOU_ONE_THING: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  "POST /v1/tasks": [
+    ["assignee_ids", "assigned_user_id"],
+    ["due_at", "due_on"],
+  ],
+  "PATCH /v1/tasks/:id": [
+    ["assignee_ids", "assigned_user_id"],
+    ["due_at", "due_on"],
+  ],
+  "PATCH /v1/scheduled-messages/:id": [["send_at", "send_now"]],
+};
+
+/**
+ * Fields of a PATCH that say how far the request reaches and are no value of the record,
+ * each with what the route takes where it is left out. Two changes are one request only
+ * where they reach the same: a title for this visit and a priority for every later one
+ * are two requests, or the title would be written on every later visit too.
+ */
+export const LOU_REACH: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "PATCH /v1/tasks/:id": { scope: "this" },
+};
+
+/**
+ * Fields of a PATCH that are no column of the record and still a value of it, written
+ * whole: kept in a table beside it, or under another name. The test beside this file
+ * fails when a PATCH gains a field that is no column and is in none of these three lists,
+ * so a field like `scope` cannot arrive unseen.
+ */
+export const LOU_PATCH_VALUES: Readonly<Record<string, readonly string[]>> = {
+  "PATCH /v1/conversations/:id": ["pinned", "spam_reviewed", "spam_suspected"],
+  "PATCH /v1/lead-sources/:id": ["archived"],
+  "PATCH /v1/messages/:id": ["done", "pinned"],
+  "PATCH /v1/tasks/:id/comments/:commentId": ["mention_user_ids"],
+  "PATCH /v1/tasks/:id": ["done", "address", "repeat"],
+};
+
+function groupsOf(op: string): readonly (readonly string[])[] {
+  return Object.hasOwn(LOU_ONE_THING, op) ? (LOU_ONE_THING[op] ?? []) : [];
+}
+
+/** Two fields of one request that are two names for one thing, or null where it holds none. */
+export function louNamedTwice(op: string, body: unknown): readonly string[] | null {
+  if (!isRecord(body)) return null;
+  return groupsOf(op).find((group) => group.filter((field) => Object.hasOwn(body, field)).length > 1) ?? null;
+}
+
+/** How far a request reaches, as words to compare: its query, and each reach field or what the route takes without it. */
+function reachOf(proposal: LouProposal): string {
+  const reach = Object.hasOwn(LOU_REACH, proposal.op) ? (LOU_REACH[proposal.op] ?? {}) : {};
+  const body = isRecord(proposal.body) ? proposal.body : {};
+  return JSON.stringify([proposal.query, Object.entries(reach).map(([field, without]) => [field, Object.hasOwn(body, field) ? body[field] : without])]);
+}
+
+/** A value a route writes whole: a word, a number, yes or no, nothing, or a list of those. */
+function isWhole(value: unknown): boolean {
+  if (Array.isArray(value)) return value.every((one) => !Array.isArray(one) && isWhole(one));
+  return value === null || typeof value !== "object";
+}
+
+/**
+ * The state a request sets, or null where it adds something. A request with ids in its
+ * path sets the state of that record, whatever its method: a change and a delete of one
+ * task are about the same thing. A POST adds (a label, a comment, a note) unless the very
+ * same path can also be deleted, changed or put: then it switches something on that the
+ * other switches off, as a snooze.
+ */
+export function louSets(proposal: Pick<LouProposal, "op" | "ids">): string | null {
+  const [method, path] = proposal.op.split(" ");
+  if (Object.keys(proposal.ids).length === 0) return null;
+  if (method === "POST" && !LOU_OPERATIONS.some((one) => one.op !== proposal.op && one.op.split(" ")[1] === path)) return null;
+  return JSON.stringify([path, proposal.ids]);
+}
+
+/** What two requests that set the same state come to. */
+export type LouJoined =
+  /** One request that holds both. */
+  | { readonly how: "one"; readonly proposal: LouProposal }
+  /** The later stands and the earlier is gone: one of them is no PATCH, so it sets the whole state. */
+  | { readonly how: "later" }
+  /** Both wait, each for its own press: they cannot be one request without saying something neither said. */
+  | { readonly how: "both" };
+
+const BOTH: LouJoined = { how: "both" };
+
+/**
+ * Two changes to one record, the earlier and the later, as what waits for the person.
+ *
+ * Only a PATCH sets some fields and leaves the rest, so only two of them can be one
+ * request, and only where that one request does exactly what the two would have done in
+ * turn:
+ * - they reach the same (`LOU_REACH`);
+ * - what the later change says about a field stands: its value, or that its row held
+ *   nothing. Either takes the earlier change's value out, under every name the thing has
+ *   (`LOU_ONE_THING`);
+ * - a field both wrote is one the route writes whole. Two addresses are not one address;
+ * - the route's schema takes the one request. Its press is told from what it now holds.
+ */
+export function louJoinProposals(earlier: LouProposal, later: LouProposal, role: MemberRole): LouJoined {
+  if (!earlier.op.startsWith("PATCH ") || !later.op.startsWith("PATCH ")) return { how: "later" };
+  const { body: before } = earlier;
+  const { body } = later;
+  if (earlier.op !== later.op || !isRecord(before) || !isRecord(body) || reachOf(earlier) !== reachOf(later)) return BOTH;
   const operation = louOperationsFor(role).find((one) => one.op === later.op);
-  if (operation === undefined) return null;
-  const checked = louCheckRequest(operation, { ...earlier.body, ...later.body }, later.query);
-  if (!checked.ok) return null;
-  // A field the later change wrote is no longer left out, whatever the earlier row held.
-  const written = new Set(Object.keys(later.body));
+  if (operation === undefined) return BOTH;
+  if (Object.keys(body).some((field) => Object.hasOwn(before, field) && !isWhole(body[field]))) return BOTH;
+  const said = [...Object.keys(body), ...later.leftOut];
+  const gone = new Set(said.flatMap((field) => [field, ...groupsOf(later.op).filter((group) => group.includes(field)).flat()]));
+  const kept = Object.fromEntries(Object.entries(before).filter(([field]) => !gone.has(field)));
+  const checked = louCheckRequest(operation, { ...kept, ...body }, later.query);
+  if (!checked.ok) return BOTH;
   return {
-    op: later.op,
-    ids: later.ids,
-    body: checked.body,
-    query: checked.query,
-    press: checked.press,
-    reaches: checked.reaches,
-    leftOut: [...new Set([...earlier.leftOut.filter((field) => !written.has(field)), ...later.leftOut])].toSorted(),
-    more: earlier.more || later.more,
+    how: "one",
+    proposal: {
+      op: later.op,
+      ids: later.ids,
+      body: checked.body,
+      query: checked.query,
+      press: checked.press,
+      reaches: checked.reaches,
+      leftOut: [...new Set([...earlier.leftOut.filter((field) => !gone.has(field)), ...later.leftOut])].toSorted(),
+      more: earlier.more || later.more,
+    },
   };
 }
 

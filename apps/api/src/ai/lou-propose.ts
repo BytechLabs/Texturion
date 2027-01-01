@@ -20,8 +20,9 @@ import {
   louIsCustomerOf,
   louJoinProposals,
   louResolveChange,
+  louSets,
 } from "./lou-proposals";
-import type { LouChange, LouFollow, LouProposal } from "./lou-proposals";
+import type { LouChange, LouFollow, LouJoined, LouProposal } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
 
@@ -40,8 +41,8 @@ interface Waiting {
   readonly proposal: LouProposal;
 }
 
-/** Two changes to one record as one request, or null where they cannot be one. */
-export type LouJoin = (earlier: LouProposal, later: LouProposal) => LouProposal | null;
+/** What two requests that set the same state come to: one request, the later alone, or both. */
+export type LouJoin = (earlier: LouProposal, later: LouProposal) => LouJoined;
 
 /** What `take` did, by change. */
 export interface LouTaken {
@@ -49,8 +50,10 @@ export interface LouTaken {
   readonly changes: readonly string[];
   /** For each, how many requests it became one with: an earlier change to the same record. */
   readonly joined: readonly number[];
-  /** For each, how many earlier requests to the same record it took the place of. */
+  /** For each, how many records it took the place of everything earlier on. */
   readonly replaced: readonly number[];
+  /** For each, how many records keep an earlier change waiting beside it, each for its own press. */
+  readonly beside: readonly number[];
   /** How many changes to a record were taken back. */
   readonly withdrawn: number;
 }
@@ -60,29 +63,52 @@ function same(one: LouProposal): string {
   return JSON.stringify([one.op, one.ids, one.body, one.query]);
 }
 
-/**
- * The record a request sets the state of, or null where it adds something. Two waiting
- * requests never set the state of one record: "high" and then "low" on one task must not
- * both wait for one press. A POST adds (a label, a comment, a note), so two of them on one
- * record both wait unless they are the same.
- */
-function aimed(one: LouProposal): string | null {
-  if (one.op.startsWith("POST ") || Object.keys(one.ids).length === 0) return null;
-  return JSON.stringify([one.op, one.ids]);
+function alone(part: Part): Waiting {
+  return { parts: [part], proposal: part.proposal };
 }
 
-/** What parts come to, in order. Where two cannot be one request, the later stands and the earlier are gone. */
-function folded(parts: readonly Part[], join: LouJoin): Waiting | null {
-  const [first, ...rest] = parts;
-  if (first === undefined) return null;
-  let kept: Part[] = [first];
-  let { proposal } = first;
-  for (const part of rest) {
-    const joined = join(proposal, part.proposal);
-    kept = joined === null ? [part] : [...kept, part];
-    proposal = joined ?? part.proposal;
+type How = "alone" | "joined" | "replaced" | "beside";
+
+/**
+ * Keep one more part among the requests that set the same state. It becomes one with the
+ * latest it can be one with. Where either sets the whole state, as a delete does, the
+ * later alone stands. Otherwise it waits beside them, for a press of its own.
+ */
+function put(among: readonly Waiting[], part: Part, join: LouJoin): { readonly now: readonly Waiting[]; readonly how: How } {
+  for (let at = among.length - 1; at >= 0; at -= 1) {
+    const before = among[at];
+    if (before === undefined) continue;
+    const joined = join(before.proposal, part.proposal);
+    if (joined.how === "later") return { now: [alone(part)], how: "replaced" };
+    if (joined.how === "one") return { now: among.with(at, { parts: [...before.parts, part], proposal: joined.proposal }), how: "joined" };
   }
-  return { parts: kept, proposal };
+  return { now: [...among, alone(part)], how: among.length === 0 ? "alone" : "beside" };
+}
+
+/** What parts that set one state come to, kept in the order they were written. */
+function folded(parts: readonly Part[], join: LouJoin): readonly Waiting[] {
+  let now: readonly Waiting[] = [];
+  for (const part of parts) ({ now } = put(now, part, join));
+  return now;
+}
+
+/**
+ * Keep one more part among everything that waits, where the requests that set the same
+ * state stand. What was written of the very same request before is dropped first, and the
+ * rest stands as it would without it.
+ */
+function placed(waiting: readonly Waiting[], part: Part, state: string, join: LouJoin): { readonly next: Waiting[]; readonly how: How } {
+  const key = same(part.proposal);
+  const where = waiting.flatMap((one, at) => (louSets(one.proposal) === state ? [at] : []));
+  const among = where.flatMap((at) => {
+    const one = waiting[at];
+    if (one === undefined) return [];
+    return one.parts.some((before) => same(before.proposal) === key) ? folded(one.parts.filter((before) => same(before.proposal) !== key), join) : [one];
+  });
+  const { now, how } = put(among, part, join);
+  const next = waiting.filter((_, at) => !where.includes(at));
+  next.splice(Math.min(where[0] ?? next.length, next.length), 0, ...now);
+  return { next, how };
 }
 
 /** What one answer proposes, in the order Lou proposed it. */
@@ -96,57 +122,61 @@ export class LouProposing {
   }
 
   /**
-   * Take changes back by name, then keep new ones, each under a name of its own. A change
-   * to a record that already has one waiting becomes one request with it, or takes its
-   * place where they cannot be one. A request that is kept already moves to the new name,
-   * so a model sent back to write its answer again proposes the same again and nothing
-   * doubles. Null, with nothing changed, when more would wait than one answer may hold.
+   * Take changes back by name, then keep new ones, each under a name of its own. What a
+   * change does to a record that already has one waiting is `put`'s to say: the two are
+   * one request, the later stands alone, or both wait. A request that is kept already
+   * moves to the new name, so a model sent back to write its answer again proposes the
+   * same again and nothing doubles. Null, with nothing changed, when more would wait than
+   * one answer may hold.
    */
-  take(made: readonly (readonly LouProposal[])[], withdraw: readonly string[] = [], join: LouJoin = () => null): LouTaken | null {
+  take(made: readonly (readonly LouProposal[])[], withdraw: readonly string[] = [], join: LouJoin = () => ({ how: "both" })): LouTaken | null {
     const gone = new Set(withdraw);
     let withdrawn = 0;
-    const next: Waiting[] = [];
+    let next: Waiting[] = [];
     for (const one of this.waiting) {
       const parts = one.parts.filter((part) => !gone.has(part.change));
       withdrawn += one.parts.length - parts.length;
-      const left = parts.length === one.parts.length ? one : folded(parts, join);
-      if (left !== null) next.push(left);
+      if (parts.length === one.parts.length) next.push(one);
+      else next.push(...folded(parts, join));
     }
     const changes: string[] = [];
     const joined: number[] = [];
     const replaced: number[] = [];
+    const beside: number[] = [];
     let { written } = this;
     for (const requests of made) {
       written += 1;
       const change = `C${written}`;
-      let joins = 0;
-      let places = 0;
+      const did: Record<How, number> = { alone: 0, joined: 0, replaced: 0, beside: 0 };
       for (const proposal of requests) {
         const key = same(proposal);
-        const at = aimed(proposal);
-        const index = next.findIndex((one) => same(one.proposal) === key || (at !== null && aimed(one.proposal) === at));
-        const before = next[index];
-        // The same request again is the same request: its parts written before are dropped and it stands under the new name.
-        const earlier = before === undefined ? [] : before.parts.filter((part) => same(part.proposal) !== key);
-        const now = folded([...earlier, { change, proposal }], join) ?? { parts: [{ change, proposal }], proposal };
-        if (now.parts.length > 1) joins += 1;
-        else if (earlier.length > 0) places += 1;
-        if (before === undefined) next.push(now);
-        else next[index] = now;
+        const part: Part = { change, proposal };
+        const state = louSets(proposal);
+        if (state === null) {
+          // It adds something. The same request again is the same request, under the new name.
+          const twin = next.findIndex((one) => same(one.proposal) === key);
+          if (twin === -1) next.push(alone(part));
+          else next[twin] = alone(part);
+          continue;
+        }
+        const kept = placed(next, part, state, join);
+        ({ next } = kept);
+        did[kept.how] += 1;
       }
       changes.push(change);
-      joined.push(joins);
-      replaced.push(places);
+      joined.push(did.joined);
+      replaced.push(did.replaced);
+      beside.push(did.beside);
     }
     if (next.length > LOU_PROPOSALS_AT_ONCE) return null;
     this.waiting = next;
     this.written = written;
-    return { changes, joined, replaced, withdrawn };
+    return { changes, joined, replaced, beside, withdrawn };
   }
 
-  /** How many waiting requests hold something a change asked for. */
-  of(change: string): number {
-    return this.waiting.filter((one) => one.parts.some((part) => part.change === change)).length;
+  /** The waiting requests that hold something a change asked for. */
+  holding(change: string): readonly LouProposal[] {
+    return this.waiting.filter((one) => one.parts.some((part) => part.change === change)).map((one) => one.proposal);
   }
 
   /** The one follow of this answer: each link read once, and no more than an answer may read. */
@@ -200,10 +230,12 @@ function pressSays(requests: readonly LouProposal[]): string {
 interface Told {
   change: string;
   requests: number;
-  press: string;
+  /** Told from the requests that wait, which can hold an earlier change too. Left out where none waits. */
+  press?: string;
   left_out?: readonly string[];
   joined?: number;
   replaced?: number;
+  waits_beside?: number;
   covers_only_the_rows_you_saw?: true;
 }
 
@@ -214,7 +246,9 @@ const LEFT_OUT_NOTE =
   " left_out names fields whose row held nothing: they are left out of that request, and the card says so. If the change is wrong without them, withdraw it.";
 const JOINED_NOTE =
   " joined counts records that already had a change waiting: the two are one request now, and where both set a field this one's value stands.";
-const REPLACED_NOTE = " replaced counts earlier changes to the same record that this one took the place of, since the two could not be one request.";
+const REPLACED_NOTE = " replaced counts records whose earlier changes this one took the place of: it sets the whole record, as a delete does, so they no longer wait.";
+const BESIDE_NOTE =
+  " waits_beside counts records that keep an earlier change waiting beside this one, since the two cannot be one request: the person presses each. Withdraw the earlier one if this one is meant in its place.";
 const MORE_NOTE = " A lookup with more rows than you were handed is covered only as far as you saw it, and the card says so.";
 
 /** The tool, for one answer: `ledger` is what Lou looked up in it, and `proposing` is where its proposals wait. */
@@ -278,14 +312,18 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
       }
       const taken = proposing.take(made, withdraw, (earlier, later) => louJoinProposals(earlier, later, role));
       if (taken === null) throw new LouToolRefusalError(`${LOU_PROPOSAL_REFUSALS.too_many} None of these changes was kept.`);
-      const proposed = made.map((requests, at): Told => {
+      const proposed = made.map((_, at): Told => {
         const change = taken.changes[at] ?? "";
-        const told: Told = { change, requests: proposing.of(change), press: pressSays(requests) };
-        const left = [...new Set(requests.flatMap((one) => one.leftOut))].toSorted();
+        // What is told is what waits: a request that holds an earlier change too has the press and the gaps of both.
+        const waits = proposing.holding(change);
+        const told: Told = { change, requests: waits.length };
+        if (waits.length > 0) told.press = pressSays(waits);
+        const left = [...new Set(waits.flatMap((one) => one.leftOut))].toSorted();
         if (left.length > 0) told.left_out = left;
         if ((taken.joined[at] ?? 0) > 0) told.joined = taken.joined[at] ?? 0;
         if ((taken.replaced[at] ?? 0) > 0) told.replaced = taken.replaced[at] ?? 0;
-        if (requests.some((one) => one.more)) told.covers_only_the_rows_you_saw = true;
+        if ((taken.beside[at] ?? 0) > 0) told.waits_beside = taken.beside[at] ?? 0;
+        if (waits.some((one) => one.more)) told.covers_only_the_rows_you_saw = true;
         return told;
       });
       return {
@@ -297,6 +335,7 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
           (proposed.some((one) => one.left_out !== undefined) ? LEFT_OUT_NOTE : "") +
           (proposed.some((one) => one.joined !== undefined) ? JOINED_NOTE : "") +
           (proposed.some((one) => one.replaced !== undefined) ? REPLACED_NOTE : "") +
+          (proposed.some((one) => one.waits_beside !== undefined) ? BESIDE_NOTE : "") +
           (proposed.some((one) => one.covers_only_the_rows_you_saw === true) ? MORE_NOTE : ""),
       };
     },
