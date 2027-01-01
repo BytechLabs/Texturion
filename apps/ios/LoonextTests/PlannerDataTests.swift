@@ -370,37 +370,10 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(change.remove, [])
     }
 
-    func testTextingTheCustomerIsOfferedForAVisitThatIsNewOrMovesWhileThereIsTime() {
-        var roof = task("roof")
-        XCTAssertNil(roof.customerToText(on: ["2026-12-25"], start: "09:01"))
-        roof.customer_text = CustomerText(customer: "Maria", on: true, from: "2026-12-24T09:00")
-        XCTAssertEqual(roof.customerToText(on: ["2026-12-25", "2026-12-24"], start: "09:01")?.customer, "Maria")
-        XCTAssertNil(roof.customerToText(on: ["2026-12-25", "2026-12-24"], start: "09:00"))
-        XCTAssertNil(roof.customerToText(on: [], start: "09:01"))
-
-        let booked = PlannerBooking(
-            id: "b", task_id: "roof", assignee_id: "ana", date: "2026-12-24", start: "10:00", end: "11:00"
-        )
-        XCTAssertNil(roof.customerToText(on: ["2026-12-24"], start: "10:00", editing: booked))
-        XCTAssertNotNil(roof.customerToText(on: ["2026-12-24"], start: "11:00", editing: booked))
-
-        // Another day of the visit they expect isn't told.
-        roof.customer_text?.next = "2026-12-24T10:00"
-        XCTAssertNil(roof.customerToText(on: ["2026-12-25"], start: "10:00"))
-        XCTAssertNotNil(roof.customerToText(on: ["2026-12-24"], start: "09:30"))
-        XCTAssertNotNil(roof.customerToText(on: ["2026-12-25"], start: "10:00", editing: booked))
-    }
-
-    func testTheCustomerIsOnlyToldWhenTheChoiceIsOn() {
-        var choice = choice("roof", ["ana"], ["2026-12-24"])
-        XCTAssertNil(makeWeek().change(for: choice).reminders)
-        XCTAssertNil(makeWeek().change(for: choice).texts)
-        for on in [false, true] {
-            choice.text = on
-            let change = makeWeek().change(for: choice)
-            XCTAssertEqual(change.reminders, [ReminderChoice(task_id: "roof", on: on)])
-            XCTAssertEqual(change.texts, on ? ["roof"] : [])
-        }
+    func testABookingAsksForTheCustomersTextAndLeavesTheirReminderAlone() {
+        let change = makeWeek().change(for: choice("roof", ["ana"], ["2026-12-24"]))
+        XCTAssertEqual(change.texts, ["roof"])
+        XCTAssertNil(change.reminders)
     }
 
     func testTheVisitsAfterThisOneChangeOnlyWhenAsked() throws {
@@ -411,15 +384,6 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(request.later, true)
         let sent = try JSONDecoder().decode(BookingChange.self, from: JSONEncoder().encode(request))
         XCTAssertEqual(sent.later, true)
-    }
-
-    func testTheMessageSaysWhenTheTextGoes() throws {
-        let now = try XCTUnwrap(parseWireTimestamp("2026-12-24T14:31:00Z"))
-        func news(_ name: String?, _ at: String) -> String? {
-            VisitText(recipient: name, send_at: at).news(locale: "en", now: now, timeZone: .gmt)
-        }
-        XCTAssertEqual(news("Maria", "2026-12-24T14:41:00+00:00"), "Maria gets a text at 2:41 PM.")
-        XCTAssertEqual(news(nil, "2026-12-25T08:00:00Z"), "The customer gets a text tomorrow at 8:00 AM.")
     }
 
     func testTheWeekShowsAChangeBeforeTheServerAnswers() {
@@ -470,16 +434,18 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(week.bookings[1].warning?.text(locale: "en"), "Needs 13 more min to drive there")
     }
 
-    func testASaveAnswersWithTheCustomersTextAndWhatUndoSendsBack() throws {
+    func testASaveAnswersWithTheTextsToAskAboutAndWhatUndoSendsBack() throws {
         let json = """
         {"week":{"today":"2026-12-24","days":[],"people":[],"tasks":[],"bookings":[],"more_tasks":false},
-         "correction":{"id":"text-1","body":"Your visit moved.","recipient":null},
-         "undo":{"save":[],"remove":["b1"],"assignees":[],"reminders":[{"task_id":"roof","on":true}],"texts":["roof"],
+         "offers":[{"id":"text-1","task_id":"roof","conversation_id":"c1","body":"Your visit moved.","recipient":null,
+           "phone_e164":"+14165550142","sends_at":null}],
+         "undo":{"save":[{"id":"b2","task_id":"gate","assignee_id":null,"date":"2026-12-24","start":"08:00","end":"09:00"}],"remove":["b1"],"assignees":[],"reminders":[{"task_id":"roof","on":true}],"texts":["roof"],
          "series":[{"id":"s1","visits":null,"assignee_ids":["ana"]}],"saved_at":"2026-12-24T17:00:00.000Z"}}
         """
         let saved = try JSONDecoder().decode(SavedBookings.self, from: Data(json.utf8))
-        XCTAssertEqual(saved.correction?.body, "Your visit moved.")
-        XCTAssertEqual(saved.correction?.queuedLine(locale: "en"), "The customer will be told about the schedule change.")
+        XCTAssertEqual(saved.offers?.map(\.body), ["Your visit moved."])
+        // What was taken off is only in what puts it back.
+        XCTAssertEqual(saved.tasks(of: BookingChange(remove: ["b2"])), ["gate"])
         let again = BookingsRequest(day: "2026-12-21", task: nil, change: saved.undo)
         XCTAssertEqual(again.reminders, [ReminderChoice(task_id: "roof", on: true)])
         XCTAssertEqual(again.texts, ["roof"])
@@ -487,7 +453,6 @@ final class PlannerDataTests: XCTestCase {
             .object(["id": .string("s1"), "visits": .null, "assignee_ids": .array([.string("ana")])]),
         ]))
         XCTAssertEqual(again.saved_at, "2026-12-24T17:00:00.000Z")
-        XCTAssertNil(saved.text)
     }
 
     func testAWarningThisVersionDoesNotKnowSaysNothing() {
@@ -525,13 +490,9 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(own["hours"], .object(["mon": .object(["open": .string("07:00"), "close": .string("15:00")])]))
     }
 
-    func testMovingADayTellsItsCustomersOrTurnsTheirTextsOff() {
+    func testMovingADayAsksForItsCustomersTexts() {
         let move = DayMove(to: "2026-12-29", visits: [], save: [], remove: ["b1"], texts: ["t1"])
-        XCTAssertEqual(move.change(textsCustomers: true), BookingChange(remove: ["b1"], texts: ["t1"]))
-        XCTAssertEqual(
-            move.change(textsCustomers: false),
-            BookingChange(remove: ["b1"], reminders: [ReminderChoice(task_id: "t1", on: false)])
-        )
+        XCTAssertEqual(move.change, BookingChange(remove: ["b1"], texts: ["t1"]))
         XCTAssertEqual(
             DayMoveAsk(from: "2026-12-28", person: "sam", giveTo: "mia").query.compactMapValues { $0 },
             ["from": "2026-12-28", "person": "sam", "give_to": "mia"]
@@ -589,11 +550,7 @@ final class PlannerDataTests: XCTestCase {
         }
         let filled = FilledWeek(people: nil, visits: [], save: bookings, texts: ["t1", "t2"], left: 0)
         let kept = filled.without(["t2"])
-        XCTAssertEqual(kept.change(textsCustomers: true), BookingChange(save: [bookings[0]], remove: [], texts: ["t1"]))
-        XCTAssertEqual(
-            kept.change(textsCustomers: false),
-            BookingChange(save: [bookings[0]], remove: [], reminders: [ReminderChoice(task_id: "t1", on: false)])
-        )
+        XCTAssertEqual(kept.change, BookingChange(save: [bookings[0]], texts: ["t1"]))
     }
 
     func testABookingCanMakeItsTaskRepeat() throws {

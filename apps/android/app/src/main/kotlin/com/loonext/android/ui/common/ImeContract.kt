@@ -3,6 +3,7 @@ package com.loonext.android.ui.common
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -132,6 +133,16 @@ fun imeCoverageViolation(
 fun Modifier.imeHost(host: String): Modifier =
     windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
         .assertAboveIme(host)
+
+/**
+ * For what is said over every screen: above the tab bar where there is one ([overTabs]), and
+ * above the keyboard while it is up. The same union as the shell's tab pager.
+ */
+@Composable
+fun Modifier.noticeHost(overTabs: Boolean): Modifier =
+    windowInsetsPadding(
+        WindowInsets.navigationBars.add(WindowInsets(bottom = if (overTabs) 80.dp else 0.dp)).union(WindowInsets.ime),
+    ).assertAboveIme("notices")
 
 /**
  * #199's debug guard: after the keyboard finishes animating in, the focused

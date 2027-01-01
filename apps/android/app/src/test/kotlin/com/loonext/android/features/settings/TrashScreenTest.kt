@@ -126,10 +126,10 @@ class TrashScreenTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a task goes by its name, and says what its customer is told once it is back`() {
+    fun `a task goes by its name, and its customer is asked about once it is back`() {
         server.answer(
             "POST /v1/trash/restore",
-            """{"kind":"task","id":"t9","correction":{"id":"s1","body":"You're booked.","recipient":"Maria"}}""",
+            """{"kind":"task","id":"t9","offers":[{"id":"s1","task_id":"t9","conversation_id":"c9","body":"You're booked.","recipient":"Maria"}]}""",
         )
         compose.keepPicture("a task in the Trash")
         press("Service the furnace")
@@ -138,7 +138,8 @@ class TrashScreenTest {
         waitToSee(hasContentDescription("by Sam Okafor", substring = true))
         compose.keepPicture("a deleted task")
         press("Restore")
-        waitFor("Restored. Maria will be told about the schedule change.")
+        waitFor("Restored")
+        assertEquals(listOf("Maria"), server.graph.textQuestion.offers.map { it.recipient })
         assertTrue(server.sent.single().contains(""""kind":"task","id":"t9""""))
         assertEquals(0, count("Service the furnace"))
     }

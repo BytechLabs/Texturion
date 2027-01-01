@@ -20,6 +20,7 @@ import {
 } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
+import { textOffer } from "../test/text-offer";
 import { ATTACHMENT_SIGNED_URL_TTL_SECONDS } from "./core/attachments";
 import { trashRoutes } from "./trash";
 
@@ -436,13 +437,13 @@ describe("#691 trash, restore, delete forever", () => {
     });
   });
 
-  it("restores a task, and says what its customer is about to be told", async () => {
-    const correction = { id: CALL_ID, body: "Your appointment is now Tue, Jan 5.", recipient: "Ann" };
-    let told: typeof correction | null = correction;
-    const sb = world("admin", { api_restore_trash: () => ({ outcome: "restored", correction: told }) });
+  it("restores a task, and offers the text its customer would get", async () => {
+    const offer = textOffer({ body: "Your appointment is now Tue, Jan 5." });
+    let offers = [offer];
+    const sb = world("admin", { api_restore_trash: () => ({ outcome: "restored", offers }) });
     const target = { kind: "task", id: MESSAGE_ID };
-    await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toEqual({ ...target, correction });
-    told = null;
+    await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toMatchObject({ ...target, offers: [{ id: offer.id, body: offer.body }] });
+    offers = [];
     await expect((await call(sb, "POST", "/trash/restore", target)).json()).resolves.toEqual(target);
     expect(sb.find("POST", "/rest/v1/audit_log")[0].body).toMatchObject({
       action: "record.restored", target_type: "task", target_id: MESSAGE_ID,

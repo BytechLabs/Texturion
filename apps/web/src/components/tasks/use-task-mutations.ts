@@ -13,7 +13,7 @@ import { keys } from "@/lib/api/keys";
 import { scheduledKeys } from "@/lib/api/scheduled-messages";
 import { useCompanyId } from "@/lib/company/provider";
 import type { Me, Message, Page, Task, TaskDetail } from "@/lib/api/types";
-import { showBookingCorrection } from "./task-correction-toast";
+import { askToText } from "./ask-to-text";
 import { taskThreadId } from "./task-format";
 
 /**
@@ -215,7 +215,7 @@ export function useTaskReschedule() {
       }
       toast.error(t("tasks.rescheduleFailed"));
     },
-    onSuccess: (task) => showBookingCorrection(task.correction),
+    onSuccess: ({ id, offers }) => askToText({ tasks: [id], offers, t }),
     onSettled: (_data, _error, input) => {
       void queryClient.invalidateQueries({ queryKey: keys.tasks.lists(companyId) });
       void queryClient.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });

@@ -4,7 +4,6 @@ import { Clock, Repeat, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
@@ -40,7 +39,6 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove }: {
   const [person, setPerson] = useState(isOnePerson ? busy[0].id : undefined);
   const [giveTo, setGiveTo] = useState<string>();
   const [to, setTo] = useState<string>();
-  const [text, setText] = useState(true);
   const { data: move, isError, isPlaceholderData, refetch } = useDayMove({ from: date, to, person: person ?? people?.[0], give_to: giveTo });
 
   const nameOf = (id: string | undefined) => week.people.find((candidate) => candidate.id === id)?.name ?? t("tasks.teammate");
@@ -75,8 +73,7 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove }: {
     const last = move.visits.at(-1)?.date ?? move.to;
     const first = move.visits.at(0)?.date ?? move.to;
     onMove({
-      save: move.save, remove: move.remove,
-      ...(text ? { texts: move.texts } : { reminders: move.texts.map((task_id) => ({ task_id, on: false })) }),
+      save: move.save, remove: move.remove, texts: move.texts,
     }, giveTo
       ? t("tasks.planGiven", { name: nameOf(giveTo) })
       : t("tasks.planMoved", { when: first === last ? formatScheduleDay(first, t.locale) : formatWallDays(first, last, t.locale) }));
@@ -160,12 +157,6 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove }: {
           </ul>
         )}
         <DialogFooter isPinned className="flex-col">
-          {move && move.texts.length > 0 && (
-            <label className="mr-auto flex min-h-9 items-center gap-2 text-sm">
-              <Checkbox checked={text} onCheckedChange={(checked) => setText(checked === true)} />
-              {t("tasks.planTextCustomers")}
-            </label>
-          )}
           <Button type="submit" size="sm" disabled={!isReady || saving}>
             {giveTo ? t("tasks.planGiveTo", { name: nameOf(giveTo) }) : t("tasks.planMove")}
           </Button>

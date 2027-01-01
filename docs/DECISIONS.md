@@ -12351,3 +12351,17 @@ Most of what somebody deletes can be put back from the Trash for 30 days. What i
 - **Sign-in refuses the change on its own.** The apps ask our server first, because their request path knows how to ask for the code, and then talk to sign-in to add one. The rule itself is one function in the database that both use.
 - **In a workspace that requires two-factor, the phones say why and wait for a press** before the email goes out. The website already did.
 - An app from before this shows the server's sentence, which says to update.
+
+## D317 - nobody is texted without a yes (amends D170, D210, D292, D300, D303)
+
+Moving a visit texted the customer ten minutes later. So did deleting, restoring or canceling one, and a move made in Google. A notice said so and could stop it, but whoever missed the notice sent a text they never chose.
+
+- **A change never texts a customer by itself.** When somebody does something else and a customer should perhaps hear of it, the text is written and held. It goes when a person has seen it and pressed Send, and at no other time. That holds for texts, emails and calls.
+- **The question is a light one.** It stands where notices stand: what happened with Undo, the text, "Send" and "Don't send". It covers no other work, has no time limit, and swiping it away sends nothing. The text can be corrected on the spot. This takes the place of the ticked boxes in the booking forms and of the notice about a text on its way.
+- **One question for one change.** Moving a day or deleting ten tasks asks once, with a tick beside each customer. A second change to the same visit leaves one text, with the latest facts. Undo takes the question away, because the customer never heard of it.
+- **What nobody answered stays easy to find.** In the conversation the text has a dashed edge and says "Nobody has sent this yet.", with Send beside it. In For you the customer "Doesn't know about the change". A move made in Google or Outlook, where nobody can be asked, is found there too.
+- **Somebody who opted out is named, not asked about.** Loonext can neither text nor call them. The question says "Ana opted out and can't be texted.", For you says "Opted out, doesn't know about the change", and in the conversation "Mark as told" takes the place of Send.
+- **It lapses by itself** when the visit has come, or after a week, and tells nobody.
+- **Four kinds have their yes already**: what a person writes, now or for later, what an owner turned on in Settings, a customer's own answer to something they pressed, and what the law or a carrier requires.
+- **The database holds the rule**, in `text_has_a_yes`. A new feature that queues a text is held until it is named there, so forgetting the rule sends nothing. `nobody_is_texted_without_a_yes.test.sql` keeps the list of everything that can queue one.
+- **What was on its way without a yes when this went live** was held as well.

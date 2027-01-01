@@ -32,13 +32,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it("deletes in one press, with Undo in the notice", async () => {
-  const correction = { id: "s-1" };
-  mutateAsync.mockResolvedValue({ correction });
+  const offers = [{ id: "s-1" }];
+  mutateAsync.mockResolvedValue({ offers });
   render(<Row task={task(null)} />);
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   await vi.waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(announceDeleted).toHaveBeenCalledWith("Task moved to Trash", [{ kind: "task", id: "a" }], correction);
+  expect(announceDeleted).toHaveBeenCalledWith("Task moved to Trash", [{ kind: "task", id: "a" }], offers);
 });
 
 it("asks which ones when the task repeats", async () => {

@@ -71,7 +71,7 @@ extension ForYouTask {
 extension ForYou {
     /// D262: everything that needs this member today, in the order to deal with it.
     func needsYou(_ clock: TaskClock) -> [NeedRow] {
-        var rows: [NeedRow] = text_alerts.map { .textAlert($0) }
+        var rows: [NeedRow] = (text_alerts + notTold).map { .textAlert($0) }
         rows += my_tasks.filter { $0.isForToday(clock) }.map { $0.isVisitToday(clock) ? .visit($0) : .work($0) }
         rows += follow_ups.map { .reminder($0) }
         for row in waiting_on_you {
@@ -88,6 +88,13 @@ extension ForYou {
             )))
         }
         return NeedsYou.inOrder(rows)
+    }
+
+    private var notTold: [ForYouTextAlert] {
+        not_told.map {
+            let contact = ContactSummary(id: "", name: $0.recipient, phone_e164: $0.phone_e164 ?? "")
+            return ForYouTextAlert(conversation_id: $0.conversation_id, kind: $0.opted_out == true ? "not_told_opted_out" : "not_told", contact: contact)
+        }
     }
 
     /// Customers waiting that the server counted and did not send: it sends twenty of each (#306).

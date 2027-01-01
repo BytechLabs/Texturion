@@ -271,7 +271,7 @@ describe("what is refused", () => {
 
 describe("every id a request can hold is one the server fills in", () => {
   const tables = new Set(Object.keys(readable));
-  const SETS = new Set(["tasks", "contacts", "conversations"]);
+  const SETS = new Set(["tasks", "contacts", "conversations", "scheduled-messages"]);
 
   /** Every field of a schema that takes an id, with the name it stands under. */
   function idFields(shape: unknown, name: string, into: Set<string>): void {

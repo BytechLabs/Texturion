@@ -51,6 +51,17 @@ describe("how many things need this member", () => {
     expect(needsYouCount(data, NOW)).toBe(64);
   });
 
+  it("says who can't be texted about a change, because they replied STOP", () => {
+    const told = { task_id: "t1", body: "Moved.", recipient: null, sends_at: null, visit: null };
+    const data = queue({
+      not_told: [
+        { ...told, id: "s1", conversation_id: "c1", phone_e164: "+14155550142" },
+        { ...told, id: "s2", conversation_id: "c2", phone_e164: "+14155550143", opted_out: true },
+      ],
+    });
+    expect(needsYou(data, NOW).map((need) => need.kind === "text_alert" && need.item.kind)).toEqual(["not_told", "not_told_opted_out"]);
+  });
+
   it("is the rows with a server that sends no totals, each thing once", () => {
     const waiting = { ...customer("c1"), assigned_user_id: "me", has_overdue_task: false, urgency: 1 };
     const data = queue({

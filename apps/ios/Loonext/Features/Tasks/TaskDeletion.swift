@@ -1,16 +1,18 @@
 import SwiftUI
 
-/// Says that tasks went to the Trash. Undo brings back everything that was on them.
+/// Says that tasks went to the Trash, and asks about the texts for their customers. Undo brings
+/// back everything that was on them.
 @MainActor
 func sayTasksDeleted(
     _ text: String,
     ids: [String],
+    offers: [TextOffer]?,
     api: ApiClient,
     companyId: String,
     locale: String?,
     onRestored: @escaping @MainActor () -> Void = {}
 ) {
-    AppRouter.shared.notice = Toast.undoable(
+    let undoable = Toast.undoable(
         id: AppRouter.newNoticeId(),
         text: text,
         locale: locale,
@@ -20,18 +22,14 @@ func sayTasksDeleted(
             do {
                 let restored = try await RecordDeletionRepository(api: api).restoreTasks(companyId: companyId, ids: ids)
                 AppRouter.shared.say(restored.notice(locale: locale, fallback: "trash.restored"))
+                AskToText.shared.changed(tasks: ids, offers: restored.offers, api: api, companyId: companyId)
             } catch {
                 AppRouter.shared.say(error.userMessage)
             }
             onRestored()
         }
     }
-}
-
-/// `said`, and then what a customer is told about their visit.
-func withCorrection(_ said: String, _ correction: BookingCorrectionNotice?, locale: String?) -> String {
-    guard let correction else { return said }
-    return "\(said). \(correction.queuedLine(locale: locale))"
+    AskToText.shared.changed(tasks: ids, offers: offers, done: undoable, api: api, companyId: companyId)
 }
 
 extension View {
@@ -53,17 +51,9 @@ private struct DeleteScopeDialog: ViewModifier {
         content.confirmationDialog(
             text("contactsTasks.deleteScopeTitle"), isPresented: $isPresented, titleVisibility: .visible
         ) {
-            Button(text("contactsTasks.deleteScopeThis")) { choose(TaskScope.this) }
-            Button(text("contactsTasks.deleteScopeFuture")) { choose(TaskScope.future) }
+            Button(text("contactsTasks.deleteScopeThis")) { onChoose(TaskScope.this) }
+            Button(text("contactsTasks.deleteScopeFuture")) { onChoose(TaskScope.future) }
             Button(text("common.cancel"), role: .cancel) {}
-        }
-    }
-
-    private func choose(_ scope: String) {
-        Task {
-            // This has to close before the customer's text can open.
-            try? await Task.sleep(for: .milliseconds(300))
-            onChoose(scope)
         }
     }
 

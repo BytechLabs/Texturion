@@ -5,7 +5,6 @@ import { assignedPlan, dispatchConflicts } from "./dispatch";
 import type { DispatchChange, DispatchDay, DispatchPlan, DispatchTask, StoredPlan, WorkerHours } from "./dispatch";
 import { publicRepeat } from "./repeat";
 import type { PublicRepeat } from "./repeat";
-import { visitTextSendAt } from "./visit-texts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -19,8 +18,6 @@ const FROM_MONDAY: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 /** A gap between two bookings shorter than this isn't offered. */
 const SHORTEST_GAP = 60 * MINUTE;
 const LONGEST_BOOKING = 12 * 60 * MINUTE;
-/** A customer isn't told about a visit starting sooner after the text than this. */
-const VISIT_TEXT_LEAD = 60 * MINUTE;
 
 export interface PlannerWarning {
   reason: "overlap" | "off" | "hours" | "travel" | "window";
@@ -240,7 +237,6 @@ function hasWorkLeft(plan: StoredPlan, day: DispatchDay, now: number): boolean {
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const warned = warnings(assignedPlan(plan), now);
   const today = wallClock(now, plan.timezone).date;
-  const textable = wallClock(visitTextSendAt(now, plan.timezone, null).getTime() + VISIT_TEXT_LEAD, plan.timezone);
   return {
     today,
     opens_on: plan.days.find((day) => day.date >= today && hasWorkLeft(plan, day, now))?.date ?? today,
@@ -272,7 +268,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
         due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
         minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
         customer_text: task.customer_text ? {
-          ...task.customer_text, from: wallTime(textable),
+          ...task.customer_text, from: wallTime(wallClock(now, plan.timezone)),
           next: task.next_visit_starts ? wallTime(wallClock(ms(task.next_visit_starts), plan.timezone)) : null,
         } : null,
       };

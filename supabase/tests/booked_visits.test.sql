@@ -15,7 +15,7 @@ declare
   v_saved jsonb := public.api_planner_save(p_company, p_owner, p_blocks, '[]', p_reminders);
 begin
   if v_saved ->> 'outcome' is distinct from 'ok' then raise exception 'Could not save the booking: %', v_saved; end if;
-  return v_saved -> 'correction';
+  return public.texts_just_offered(p_company, p_owner) -> 0;
 end;
 $$;
 
@@ -34,7 +34,7 @@ end;
 $$;
 
 create function pg_temp.news(p_task uuid) returns text language sql as $$
-  select body from public.scheduled_messages where task_id = p_task and origin = 'correction' and status = 'pending'
+  select body from public.scheduled_messages where task_id = p_task and origin = 'correction' and status = 'held'
 $$;
 
 do $$
@@ -150,7 +150,10 @@ begin
   -- The news goes out when its turn comes, whatever the reminder settings say.
   perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, monday + interval '1 hour'));
   select id into news_id from public.scheduled_messages
-    where task_id = task and origin = 'correction' and status = 'pending';
+    where task_id = task and origin = 'correction' and status = 'held';
+  outcome := public.api_fire_scheduled_message(news_id, 1);
+  if outcome ->> 'outcome' is distinct from 'gone' then raise exception 'The news went out by itself: %', outcome; end if;
+  perform public.api_send_offered_texts(company, owner_id, jsonb_build_array(jsonb_build_object('id', news_id, 'send_at', now())));
   outcome := public.api_fire_scheduled_message(news_id, 1);
   if outcome ->> 'outcome' is distinct from 'fired' then raise exception 'The news did not go out: %', outcome; end if;
   -- It went after the reminder, which one transaction's clock can't tell.
@@ -165,7 +168,7 @@ begin
     'Your appointment on ' || to_char(monday at time zone 'America/Toronto', 'FMDay, FMMonth FMDD') || ' at 10:00 AM was canceled.'
   then raise exception 'The canceled visit was described as: %', pg_temp.news(task); end if;
   update public.scheduled_messages set status = 'canceled', canceled_at = now()
-   where task_id = task and origin = 'correction' and status = 'pending';
+   where task_id = task and origin = 'correction' and status = 'held';
 
   -- A return visit starts once the first one is over, without a word to the customer.
   perform pg_temp.save(company, owner_id, pg_temp.booking(first_day, task, sam, now() - interval '20 hours')

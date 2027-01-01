@@ -128,6 +128,8 @@ const FR_CA: ScheduledDisclosureCopy = {
     author_lost_access:
       "La personne qui a programmé ceci ne peut plus texter depuis ce numéro. " +
       "Changez l'heure pour l'envoyer vous-même.",
+    needs_yes: "Personne n'a encore envoyé ce texto.",
+    needs_yes_opted_out: "Désabonné, ce texto ne peut pas partir.",
   },
 };
 

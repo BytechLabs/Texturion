@@ -156,16 +156,6 @@ func taskAddressPatchBody(_ fields: AddressFieldValues, provenance: String) -> J
 /// Unlike list/detail reads it carries NO derived done/status — decoding it
 /// into `TaskItem` would fail, so mutations decode this projection and
 /// `TaskDetail.applying` carries it into the fetched detail.
-struct BookingCorrectionNotice: Codable, Sendable, Identifiable {
-    let id: String
-    let body: String
-    let recipient: String?
-}
-
-private struct BookingCorrectionResponse: Codable, Sendable {
-    let correction: BookingCorrectionNotice?
-}
-
 struct TaskRowPatch: Codable, Sendable {
     let id: String
     let title: String
@@ -174,7 +164,8 @@ struct TaskRowPatch: Codable, Sendable {
     let due_at: String?
     var due_on: String? = nil
     var due_time_set: Bool? = nil
-    var correction: BookingCorrectionNotice? = nil
+    /// The texts this change would send.
+    var offers: [TextOffer]? = nil
     let updated_at: String
     /// #214: the raw row (`to_jsonb(v_task)`) carries the address columns for
     /// every mutation, so `TaskDetail.applying` re-reads the current address
@@ -476,16 +467,20 @@ struct TaskMutations: Sendable {
     /// Soft-delete; creator or owner/admin only (403 otherwise).
     /// #693: on a repeating task `scope` is "this" (skip this one) or "future"
     /// (end the repeat and remove the later unfinished ones).
-    @discardableResult
-    func delete(companyId: String, taskId: String, scope: String? = nil) async throws -> BookingCorrectionNotice? {
+    /// Answers with the texts for its customer.
+    func delete(companyId: String, taskId: String, scope: String? = nil) async throws -> [TextOffer] {
         let response = try await api.raw(
             "DELETE",
             "/v1/tasks/\(taskId)",
             query: ["scope": scope],
             companyId: companyId
         )
-        guard !response.isEmpty else { return nil }
-        return try JSONDecoder().decode(BookingCorrectionResponse.self, from: response).correction
+        guard !response.isEmpty else { return [] }
+        return try JSONDecoder().decode(DeletedTask.self, from: response).offers ?? []
+    }
+
+    private struct DeletedTask: Decodable {
+        let offers: [TextOffer]?
     }
 
     /// One page of a task's history and comments, newest page first (#689).
