@@ -503,6 +503,29 @@ describe("#224 asking for money", () => {
     for (const row of rows) expect(row.status).not.toBe("requested");
   });
 
+  it("leaves nobody owing when the card link can't be made (D347)", async () => {
+    const harness = buildHarness();
+    const revoke = vi.fn();
+    harness.rest.rpc("api_mint_public_link", () => "link-0001");
+    harness.rest.rpc("api_revoke_public_link", revoke);
+    stubFetch(
+      async (url) => url.pathname === "/v1/payment_links"
+        ? Response.json({ error: { message: "down" } }, { status: 500 })
+        : undefined,
+      stripeRoute([]),
+      harness.rest.route(),
+    );
+
+    const response = await harness.request(
+      `/v1/conversations/${CONVERSATION_ID}/payment-requests`,
+      post({ amount_cents: 25_000, description: "Deposit" }),
+    );
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(harness.rest.rows("payment_requests").map((row) => row.status)).toEqual(["cancelled"]);
+    expect(revoke).toHaveBeenCalledOnce();
+  });
+
   it("mints a direct charge on the connected account with no platform fee", async () => {
     const harness = buildHarness();
     const mint = vi.fn(() => "link-0001");

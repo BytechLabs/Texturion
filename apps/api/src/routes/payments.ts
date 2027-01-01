@@ -478,36 +478,44 @@ paymentRequestRoutes.post(
     );
     if (!request) throw new Error("payment request insert returned no row");
 
-    const link = await mintPublicLink(db, {
-      companyId,
-      purpose: "payment",
-      subjectType: "payment_request",
-      subjectId: request.id,
-      expiresAt: new Date(expiresAt.getTime() + PAYMENT_RECEIPT_DAYS * DAY_MS),
-      // Customers reopen this page to check whether their payment went through.
-      actorUserId: c.get("userId"),
-    });
+    let link: Awaited<ReturnType<typeof mintPublicLink>> | undefined;
+    let paymentLink: Awaited<ReturnType<typeof createStripePaymentLink>> | undefined;
+    try {
+      link = await mintPublicLink(db, {
+        companyId,
+        purpose: "payment",
+        subjectType: "payment_request",
+        subjectId: request.id,
+        expiresAt: new Date(expiresAt.getTime() + PAYMENT_RECEIPT_DAYS * DAY_MS),
+        // Customers reopen this page to check whether their payment went through.
+        actorUserId: c.get("userId"),
+      });
 
-    // Only now does anything exist at Stripe.
-    const paymentLink = await createStripePaymentLink(env, {
-      account: account.stripe_account_id,
-      amountCents: body.amount_cents,
-      currency,
-      description,
-      businessName: view.companies.name,
-      requestId: request.id,
-      companyId,
-    });
+      // Only now does anything exist at Stripe.
+      paymentLink = await createStripePaymentLink(env, {
+        account: account.stripe_account_id,
+        amountCents: body.amount_cents,
+        currency,
+        description,
+        businessName: view.companies.name,
+        requestId: request.id,
+        companyId,
+      });
 
-    await db
-      .from("payment_requests")
-      .update({
-        stripe_payment_link_id: paymentLink.id,
-        public_link_id: link.id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", request.id)
-      .eq("company_id", companyId);
+      await db
+        .from("payment_requests")
+        .update({
+          stripe_payment_link_id: paymentLink.id,
+          public_link_id: link.id,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", request.id)
+        .eq("company_id", companyId);
+    } catch (error) {
+      // No text goes out, so nothing may say that this customer owes it.
+      await cancelQuietly(env, db, companyId, request.id, paymentLink?.id ?? null, link?.id ?? null);
+      throw error;
+    }
 
     const url = `${env.APP_ORIGIN.replace(/\/$/, "")}/pay/${link.token}`;
     const text = paymentRequestSms({

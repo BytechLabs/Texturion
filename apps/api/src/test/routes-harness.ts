@@ -139,6 +139,18 @@ export function supabaseStub(env: Env): SupabaseStub {
       respond: () => ({}),
     },
     { method: "GET", matcher: "/rest/v1/email_suppressions", respond: () => [] },
+    {
+      // D347: whether an alert reaches somebody. Nobody has the app.
+      method: "GET",
+      matcher: "/rest/v1/device_push_tokens",
+      respond: ({ url }: SbCall) => url.searchParams.get("select") === "user_id" ? [] : undefined,
+    },
+    {
+      // D347: nobody is off today.
+      method: "GET",
+      matcher: "/rest/v1/member_time_off",
+      respond: ({ url }: SbCall) => url.searchParams.get("select") === "id" ? [] : undefined,
+    },
     // Nobody holds an authenticator, and one that is held was set up long ago.
     { method: "POST", matcher: "/rest/v1/rpc/user_has_verified_mfa", respond: () => false },
     { method: "POST", matcher: "/rest/v1/rpc/second_factor_timing", respond: () => "before" },
