@@ -63,7 +63,10 @@ export function MemberRow({
     // #538: an admin who picks a lesser role for themselves can't change it back.
     const asks = roleChangeNeedsConfirming(isSelf, member.role, role) ||
       (stopsAnswering(role) && (holdings.isPending || hasOpenWork(holdings.data)));
-    if (!asks) return changeRole(role);
+    if (!asks) {
+      changeRole(role);
+      return;
+    }
     setNewRole(role);
     setOpen("role");
   }

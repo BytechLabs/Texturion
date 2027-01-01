@@ -306,7 +306,8 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
     "This person's role just changed. Refresh and try again.",
     { key: "apiRefusals.teamRoleJustChanged" },
   );
-  let moved: { conversations: number; tasks: number; bookings: number } | null = null;
+  interface Moved { conversations: number; tasks: number; bookings: number }
+  let moved: Moved | null = null;
   if (stopsAnswering && body.reassign_to !== undefined) {
     const { data, error } = await db.rpc("change_role_and_hand_over", {
       p_company_id: companyId,
@@ -316,7 +317,7 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
       p_reassign_to: body.reassign_to,
     });
     if (error) throw new Error(`change_role_and_hand_over failed: ${error.message}`);
-    const { outcome, ...work } = data as { outcome: "done" | "changed" | "bad_destination" } & NonNullable<typeof moved>;
+    const { outcome, ...work } = data as { outcome: "done" | "changed" | "bad_destination" } & Moved;
     if (outcome === "changed") return justChanged();
     if (outcome === "bad_destination") return badDestination(c);
     moved = work;
