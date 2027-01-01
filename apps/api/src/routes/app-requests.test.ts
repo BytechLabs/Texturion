@@ -15,7 +15,7 @@ import { SAMPLE_BOT, SAMPLE_PERSON_APP } from "../../../../packages/shared/src/r
 import { appTokenKeyring, readAppTokenOfKind } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { EMAIL_URL, sentEmail } from "../test/email-support";
-import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
+import { buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from "../test/support";
 import type { TestAuth } from "../test/support";
 import { APP_REQUEST_REFUSALS, appRequestRoutes } from "./app-requests";
@@ -64,8 +64,8 @@ const askedByPersonApp = {
 };
 const askedByBot = { ...askedByPersonApp, client_id: SAMPLE_BOT.client_id, redirect_uri: BOT_BACK, scope: "contacts:read" };
 
-const storedForPerson = [{ registered_app: SAMPLE_PERSON_APP.id, for_person: true }];
-const storedForBot = [{ registered_app: SAMPLE_BOT.id, for_person: false }];
+const storedForPerson = [{ registered_app: SAMPLE_PERSON_APP.id, for_person: true, redirect_uri: PERSON_BACK }];
+const storedForBot = [{ registered_app: SAMPLE_BOT.id, for_person: false, redirect_uri: BOT_BACK }];
 const stands = (over: Record<string, unknown> = {}) => [
   { known: true, makes_a_connection: true, takes_a_place: true, connected_today: 0, at_work: 0, ...over },
 ];
@@ -115,18 +115,30 @@ const pressed = (over: Answers = {}): Answers => ({
   ...over,
 });
 
-function world(role: string, rpc: Answers = {}, options: { reads?: string } = {}) {
+interface People {
+  /** The language both people read. */
+  reads?: string;
+  /** The person signed in is the owner. */
+  ownerPressed?: boolean;
+  /** The person signed in has no address on file. */
+  pressedHasNoAddress?: boolean;
+}
+
+function world(role: string, rpc: Answers = {}, options: People = {}) {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, role));
   for (const [name, respond] of Object.entries(rpc)) {
     sb.on("POST", `/rest/v1/rpc/${name}`, (req) => respond(req.body as Rpc));
   }
+  const pressedAddress = options.pressedHasNoAddress ? undefined : "pressed@crew.test";
   // Who an email would go to: the owner is somebody else than the person signed in.
-  sb.on("GET", "/rest/v1/companies", () => [{ name: "Brightside  Plumbing", owner_user_id: OWNER_ID }]);
+  sb.on("GET", "/rest/v1/companies", () => [
+    { name: "Brightside  Plumbing", owner_user_id: options.ownerPressed ? auth.subject : OWNER_ID },
+  ]);
   sb.on("GET", "/rest/v1/profiles", () => (options.reads ? { locale: options.reads } : null));
   sb.on("GET", /^\/auth\/v1\/admin\/users\//, (req) => ({
     id: req.path.split("/").at(-1),
-    email: req.path.endsWith(OWNER_ID) ? "owner@crew.test" : "pressed@crew.test",
+    email: req.path.endsWith(OWNER_ID) ? "owner@crew.test" : pressedAddress,
   }));
   return sb;
 }
@@ -140,17 +152,44 @@ interface Sent {
 type Counter = { limit: ReturnType<typeof vi.fn<(asked: { key: string }) => Promise<{ success: boolean }>>> };
 const counter = (answer = true): Counter => ({ limit: vi.fn(async () => ({ success: answer })) });
 
-async function call(sb: ReturnType<typeof world>, path: string, body?: unknown, options: { env?: object; sent?: Sent[] } = {}) {
+interface CallOptions {
+  env?: object;
+  sent?: Sent[];
+  /** An address the email service fails for, and where each try for it is noted. */
+  failsFor?: string;
+  failed?: Sent[];
+}
+
+async function call(sb: ReturnType<typeof world>, path: string, body?: unknown, options: CallOptions = {}) {
   stubFetch(jwksRoute(auth), sb.route, async (url, request) => {
     if (url.href !== EMAIL_URL) return undefined;
-    options.sent?.push(await sentEmail(request));
+    const email = await sentEmail(request);
+    if (email.to.includes(options.failsFor ?? "")) {
+      options.failed?.push(email);
+      // Refused, not busy: a busy service is tried again by itself, long after this test.
+      return Response.json({ message: "sample failure" }, { status: 400 });
+    }
+    options.sent?.push(email);
     return Response.json({ MessageId: "email_1" });
   });
-  return apiRequest(app, (options.env ?? env) as typeof env, await auth.token(), `/v1/app-requests${path}`, {
-    method: "POST",
-    companyId: COMPANY_ID,
-    ...(body === undefined ? {} : { body }),
-  });
+  // The emails follow the answer. The call is over when they are, so that none arrives in another test.
+  const afterwards: Promise<unknown>[] = [];
+  const res = await app.request(
+    `/v1/app-requests${path}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await auth.token()}`,
+        "X-Company-Id": COMPANY_ID,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
+    options.env ?? env,
+    { waitUntil: (work: Promise<unknown>) => void afterwards.push(work), passThroughOnException: () => {}, props: {} },
+  );
+  await Promise.all(afterwards);
+  return res;
 }
 
 /** The steps that reached the database, but for the sign-in's own. */
@@ -201,7 +240,7 @@ describe("while nothing connects", () => {
 
 describe("POST /v1/app-requests", () => {
   it("stores what an app for one person asked, for the person signed in, and answers what the page shows", async () => {
-    const sb = world("member", { app_allow_open: () => REQUEST_ID });
+    const sb = world("admin", { app_allow_open: () => REQUEST_ID });
     const res = await call(sb, "", askedByPersonApp);
     expect(res.status).toBe(201);
     await expect(res.json()).resolves.toEqual({
@@ -228,7 +267,7 @@ describe("POST /v1/app-requests", () => {
   });
 
   it("stores every permission the app's own record holds when the app named none", async () => {
-    const sb = world("member", { app_allow_open: () => REQUEST_ID });
+    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
     const { scope: _none, ...asked } = askedByPersonApp;
     const res = await call(sb, "", asked);
     expect(res.status).toBe(201);
@@ -236,24 +275,17 @@ describe("POST /v1/app-requests", () => {
   });
 
   it("stores the return address the app sent, which need not be the first it has", async () => {
-    const sb = world("member", { app_allow_open: () => REQUEST_ID });
+    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
     const res = await call(sb, "", { ...askedByPersonApp, redirect_uri: SECOND_BACK });
     expect(res.status).toBe(201);
     expect(sentTo(sb, "app_allow_open")).toEqual([expect.objectContaining({ p_redirect_uri: SECOND_BACK })]);
   });
 
   it("reads the permissions with the one check, however many an app named that nobody holds", async () => {
-    const sb = world("member", { app_allow_open: () => REQUEST_ID });
+    const sb = world("owner", { app_allow_open: () => REQUEST_ID });
     const res = await call(sb, "", { ...askedByPersonApp, scope: `tasks:read ${"made:up ".repeat(400)}`.trim() });
     expect(res.status).toBe(201);
     expect(sentTo(sb, "app_allow_open")).toEqual([expect.objectContaining({ p_scopes: ["tasks:read"] })]);
-  });
-
-  it("stores a request that came without a state, without one", async () => {
-    const sb = world("member", { app_allow_open: () => REQUEST_ID });
-    const { state: _none, ...asked } = askedByPersonApp;
-    expect((await call(sb, "", asked)).status).toBe(201);
-    expect(sentTo(sb, "app_allow_open")).toEqual([expect.objectContaining({ p_state: null })]);
   });
 
   it("stores a bot's request for somebody who runs the workspace, as a bot's", async () => {
@@ -266,9 +298,17 @@ describe("POST /v1/app-requests", () => {
     ]);
   });
 
-  it.each(["member", "read_only", "bookkeeper"])("stores no bot's request for a %s", async (role) => {
+  // The plan gives a crew member their own apps once an owner switches that on. Until that switch exists, nobody but an admin.
+  it.each([
+    ["member", askedByPersonApp],
+    ["read_only", askedByPersonApp],
+    ["bookkeeper", askedByPersonApp],
+    ["member", askedByBot],
+    ["read_only", askedByBot],
+    ["bookkeeper", askedByBot],
+  ])("stores no request for a %s, whichever kind of app asks", async (role, asked) => {
     const sb = world(role, { app_allow_open: () => REQUEST_ID });
-    await expect(refused(await call(sb, "", askedByBot))).resolves.toEqual(refusal("ask_an_admin"));
+    await expect(refused(await call(sb, "", asked))).resolves.toEqual(refusal("ask_an_admin"));
     expect(reached(sb)).toEqual([]);
   });
 
@@ -280,6 +320,8 @@ describe("POST /v1/app-requests", () => {
     ["no way to check the code afterwards", { code_challenge: undefined }],
     ["a weaker way to check the code", { code_challenge_method: "plain" }],
     ["a state that cannot be given back as it came", { state: "two\nlines" }],
+    ["no state, which is how an app knows the answer is to its own question", { state: undefined }],
+    ["a state of nothing", { state: "" }],
     ["another kind of answer", { response_type: "token" }],
     ["another place to work at", { resource: "https://elsewhere.example/mcp" }],
   ])("stores nothing for %s, and sends the browser nowhere", async (_what, change) => {
@@ -303,7 +345,7 @@ describe("POST /v1/app-requests", () => {
 
   it("counts every open for the person, before it reads what the page handed over", async () => {
     const ten = counter();
-    const sb = world("member", { app_allow_open: () => REQUEST_ID });
+    const sb = world("admin", { app_allow_open: () => REQUEST_ID });
     await call(sb, "", askedByPersonApp, { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
     await call(sb, "", { nothing: "of ours" }, { env: { ...env, APP_COUNT_10_PER_MINUTE: ten } });
     expect(ten.limit.mock.calls.map(([one]) => one.key)).toEqual([`allow_page_opens:${auth.subject}`, `allow_page_opens:${auth.subject}`]);
@@ -361,23 +403,20 @@ describe("POST /v1/app-requests", () => {
 
 describe("POST /v1/app-requests/:id/allow", () => {
   it("lets an app for one person in: asked as stored, proved, and the browser goes to the app with a code", async () => {
-    const sb = world("member", pressed());
-    const res = await call(sb, ALLOW, { all_numbers: false, number_ids: [NUMBER_A] });
+    const sb = world("admin", pressed());
+    const res = await call(sb, ALLOW, EVERY_NUMBER);
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
-    const goTo = new URL((await res.json<{ go_to: string }>()).go_to);
-    expect(`${goTo.origin}${goTo.pathname}`).toBe(PERSON_BACK);
-    expect([...goTo.searchParams.keys()].toSorted()).toEqual(["code", "iss", "state"]);
-    expect(goTo.searchParams.get("state")).toBe(STATE);
-    expect(goTo.searchParams.get("iss")).toBe(env.API_ORIGIN);
-    const code = goTo.searchParams.get("code")!;
+    const { go_to: goTo } = await res.json<{ go_to: string }>();
+    const code = new URL(goTo).searchParams.get("code")!;
+    // The whole address, letter for letter: the app's own, then the code, the state and who answers, each once.
+    expect(goTo).toBe(`${PERSON_BACK}?${new URLSearchParams({ code, state: STATE, iss: env.API_ORIGIN }).toString()}`);
     await expect(readAppTokenOfKind(keyring, code, "code")).resolves.toMatchObject({ hash: await sha256(code) });
 
     expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "user_has_verified_mfa", "api_sign_in_proved", "app_allow"]);
     const whose = { p_request_id: REQUEST_ID, p_person_id: auth.subject };
     expect(sentTo(sb, "app_allow_read")).toEqual([whose]);
     expect(sentTo(sb, "app_allow_standing")).toEqual([{ ...whose, p_company_id: COMPANY_ID }]);
-    // An app for one person sees what that person sees: there are no numbers to choose, whatever a page sends.
     expect(sentTo(sb, "app_allow")).toEqual([
       { ...whose, p_company_id: COMPANY_ID, p_all_numbers: true, p_number_ids: [], p_code_hash: await sha256(code) },
     ]);
@@ -395,18 +434,32 @@ describe("POST /v1/app-requests/:id/allow", () => {
 
   it("lets a bot in on every number, and then names none", async () => {
     const sb = world("owner", pressed({ app_allow_read: () => storedForBot, app_allow: () => goesBack(BOT_BACK) }));
-    expect((await call(sb, ALLOW, { all_numbers: true, number_ids: [NUMBER_A] })).status).toBe(200);
+    expect((await call(sb, ALLOW, EVERY_NUMBER)).status).toBe(200);
     expect(sentTo(sb, "app_allow")).toEqual([expect.objectContaining({ p_all_numbers: true, p_number_ids: [] })]);
   });
 
-  it("does not press for a bot with some numbers and none chosen", async () => {
-    const sb = world("owner", pressed({ app_allow_read: () => storedForBot }));
-    await expect(refused(await call(sb, ALLOW, { all_numbers: false, number_ids: [] }))).resolves.toEqual(refusal("numbers"));
+  // A press says one thing. "Every number" with a list beside it is two, and the list must not be the one dropped.
+  it.each([
+    ["a bot: some numbers and none chosen", storedForBot, { all_numbers: false, number_ids: [] }],
+    ["a bot: every number and a list as well", storedForBot, { all_numbers: true, number_ids: [NUMBER_A] }],
+    ["a person's app: a list of numbers", storedForPerson, { all_numbers: false, number_ids: [NUMBER_A] }],
+    ["a person's app: some numbers and none chosen", storedForPerson, { all_numbers: false, number_ids: [] }],
+    ["a person's app: every number and a list as well", storedForPerson, { all_numbers: true, number_ids: [NUMBER_A] }],
+  ])("does not press for %s", async (_what, stored, body) => {
+    const sb = world("owner", pressed({ app_allow_read: () => stored }));
+    await expect(refused(await call(sb, ALLOW, body))).resolves.toEqual(refusal("numbers"));
     expect(reached(sb)).toEqual(["app_allow_read"]);
   });
 
-  it.each(["member", "read_only", "bookkeeper"])("does not press for a bot when a %s asks", async (role) => {
-    const sb = world(role, pressed({ app_allow_read: () => storedForBot }));
+  it.each([
+    ["member", storedForPerson],
+    ["read_only", storedForPerson],
+    ["bookkeeper", storedForPerson],
+    ["member", storedForBot],
+    ["read_only", storedForBot],
+    ["bookkeeper", storedForBot],
+  ])("does not press when a %s asks, whichever kind of app it is", async (role, stored) => {
+    const sb = world(role, pressed({ app_allow_read: () => stored }));
     await expect(refused(await call(sb, ALLOW, EVERY_NUMBER))).resolves.toEqual(refusal("ask_an_admin"));
     expect(reached(sb)).toEqual(["app_allow_read"]);
   });
@@ -430,7 +483,10 @@ describe("POST /v1/app-requests/:id/allow", () => {
 
   it.each([
     ["nothing stored for this person", () => []],
-    ["an app that has left our list since", () => [{ registered_app: "sample_gone", for_person: true }]],
+    ["an app that has left our list since", () => [{ registered_app: "sample_gone", for_person: true, redirect_uri: PERSON_BACK }]],
+    ["a return address the app holds no more", () => [{ registered_app: SAMPLE_PERSON_APP.id, for_person: true, redirect_uri: "https://sample-assistant.com/old" }]],
+    ["a return address that is another app's", () => [{ registered_app: SAMPLE_PERSON_APP.id, for_person: true, redirect_uri: BOT_BACK }]],
+    ["no return address", () => [{ registered_app: SAMPLE_PERSON_APP.id, for_person: true }]],
   ])("says the request ran out for %s", async (_what, read) => {
     const sb = world("owner", pressed({ app_allow_read: read }));
     await expect(refused(await call(sb, ALLOW, EVERY_NUMBER))).resolves.toEqual(refusal("ran_out"));
@@ -438,9 +494,9 @@ describe("POST /v1/app-requests/:id/allow", () => {
   });
 
   it.each([
-    ["a bot stored as a person's app", () => [{ registered_app: SAMPLE_BOT.id, for_person: true }], NOT_OURS],
-    ["a person's app stored as a bot", () => [{ registered_app: SAMPLE_PERSON_APP.id, for_person: false }], NOT_OURS],
-    ["a row that does not say whose", () => [{ registered_app: SAMPLE_PERSON_APP.id }], NOT_OURS],
+    ["a bot stored as a person's app", () => [{ ...storedForBot[0], for_person: true }], NOT_OURS],
+    ["a person's app stored as a bot", () => [{ ...storedForPerson[0], for_person: false }], NOT_OURS],
+    ["a row that does not say whose", () => [{ ...storedForPerson[0], for_person: undefined }], NOT_OURS],
     ["two rows", () => [...storedForPerson, ...storedForPerson], NOT_ONE_ROW],
     ["a row that is none", () => [null], NOT_ONE_ROW],
     ["a row that is text", () => ["sample"], NOT_ONE_ROW],
@@ -562,6 +618,7 @@ describe("POST /v1/app-requests/:id/allow", () => {
     ["an address that is a list of the app's own", () => goesBack([PERSON_BACK])],
     ["a state that is no text", () => goesBack(PERSON_BACK, 7)],
     ["a state that is missing", () => [{ redirect_uri: PERSON_BACK }]],
+    ["no state", () => goesBack(PERSON_BACK, null)],
     ["no row", () => []],
     ["two rows", () => [...goesBack(), ...goesBack()]],
   ])("sends the browser nowhere when the database answers %s", async (_what, answer) => {
@@ -574,49 +631,91 @@ describe("POST /v1/app-requests/:id/allow", () => {
   });
 
   it("goes back to the address that was stored, which need not be the first the app has", async () => {
-    const sb = world("owner", pressed({ app_allow: () => goesBack(SECOND_BACK) }));
-    const goTo = new URL((await (await call(sb, ALLOW, EVERY_NUMBER)).json<{ go_to: string }>()).go_to);
-    expect(`${goTo.origin}${goTo.pathname}`).toBe(SECOND_BACK);
-  });
-
-  it("goes back without a state when none was stored", async () => {
-    const sb = world("owner", pressed({ app_allow: () => goesBack(PERSON_BACK, null) }));
-    const goTo = new URL((await (await call(sb, ALLOW, EVERY_NUMBER)).json<{ go_to: string }>()).go_to);
-    expect([...goTo.searchParams.keys()].toSorted()).toEqual(["code", "iss"]);
+    const stored = [{ ...storedForPerson[0], redirect_uri: SECOND_BACK }];
+    const sb = world("owner", pressed({ app_allow_read: () => stored, app_allow: () => goesBack(SECOND_BACK) }));
+    const { go_to: goTo } = await (await call(sb, ALLOW, EVERY_NUMBER)).json<{ go_to: string }>();
+    expect(goTo.startsWith(`${SECOND_BACK}?code=`)).toBe(true);
   });
 
   describe("the email", () => {
-    it("tells the person who let their own app in, and never carries the code", async () => {
+    const botPressed = () => pressed({ app_allow_read: () => storedForBot, app_allow: () => goesBack(BOT_BACK) });
+    const byAddress = (sent: Sent[]) => Object.fromEntries(sent.map((one) => [one.to.join(","), one]));
+
+    it("tells the person who let their own app in and the owner, each in their own words, and never carries the code", async () => {
       const sent: Sent[] = [];
-      const sb = world("member", pressed());
-      const res = await call(sb, ALLOW, EVERY_NUMBER, { sent });
+      const res = await call(world("admin", pressed()), ALLOW, EVERY_NUMBER, { sent });
       const code = new URL((await res.json<{ go_to: string }>()).go_to).searchParams.get("code")!;
-      await vi.waitFor(() => expect(sent).toHaveLength(1));
-      expect(sent[0]).toMatchObject({ to: ["pressed@crew.test"], subject: "Sample Assistant is now connected to your Loonext account" });
-      expect(sent[0].text).toContain("You just let Sample Assistant see what you see in Brightside Plumbing.");
-      expect(sent[0].text).toContain(`${env.APP_ORIGIN}/settings/connections`);
-      expect(JSON.stringify(sent[0])).not.toContain(code);
+      expect(sent).toHaveLength(2);
+      const { "pressed@crew.test": theirs, "owner@crew.test": owners } = byAddress(sent);
+      expect(theirs.subject).toBe("Sample Assistant is now connected to your Loonext account");
+      expect(theirs.text).toContain("You just let Sample Assistant see what you see in Brightside Plumbing.");
+      expect(owners.subject).toBe("Sample Assistant is now connected to an account in Brightside Plumbing");
+      expect(owners.text).toContain("pressed@crew.test just let Sample Assistant see what they see in Brightside Plumbing.");
+      for (const email of sent) expect(email.text).toContain(`${env.APP_ORIGIN}/settings/connections`);
+      expect(JSON.stringify(sent)).not.toContain(code);
     });
 
-    it("tells the owner about a bot, whoever let it in", async () => {
+    it("tells the person who let a bot in and the owner the same thing", async () => {
       const sent: Sent[] = [];
-      const sb = world("admin", pressed({ app_allow_read: () => storedForBot, app_allow: () => goesBack(BOT_BACK) }));
-      await call(sb, ALLOW, EVERY_NUMBER, { sent });
-      await vi.waitFor(() => expect(sent).toHaveLength(1));
-      expect(sent[0]).toMatchObject({ to: ["owner@crew.test"], subject: "Sample Connector is now connected to Brightside Plumbing" });
-      expect(sent[0].text).toContain("If you were not expecting this, disconnect it.");
+      await call(world("admin", botPressed()), ALLOW, EVERY_NUMBER, { sent });
+      expect(sent).toHaveLength(2);
+      expect(sent.map((one) => one.to.join(",")).toSorted()).toEqual(["owner@crew.test", "pressed@crew.test"]);
+      for (const email of sent) {
+        expect(email.subject).toBe("Sample Connector is now connected to Brightside Plumbing");
+        expect(email.text).toContain("If you were not expecting this, disconnect it.");
+      }
     });
 
     it.each([
-      [storedForPerson, PERSON_BACK, "Sample Assistant est maintenant connecté à votre compte Loonext", "Si ce n’était pas vous, déconnectez-le"],
-      [storedForBot, BOT_BACK, "Sample Connector est maintenant connecté à Brightside Plumbing", "Si vous ne vous y attendiez pas, déconnectez-le."],
-    ])("says it in French to somebody who reads French", async (stored, back, subject, sentence) => {
+      ["their own app", () => pressed(), "Sample Assistant is now connected to your Loonext account"],
+      ["a bot", botPressed, "Sample Connector is now connected to Brightside Plumbing"],
+    ])("tells an owner who let %s in once, and not a second time as the owner", async (_what, answers, subject) => {
       const sent: Sent[] = [];
-      const sb = world("owner", pressed({ app_allow_read: () => stored, app_allow: () => goesBack(back) }), { reads: "fr-CA" });
-      await call(sb, ALLOW, EVERY_NUMBER, { sent });
-      await vi.waitFor(() => expect(sent).toHaveLength(1));
-      expect(sent[0].subject).toBe(subject);
-      expect(sent[0].text).toContain(sentence);
+      await call(world("owner", answers(), { ownerPressed: true }), ALLOW, EVERY_NUMBER, { sent });
+      expect(sent).toHaveLength(1);
+      expect(sent.map((one) => [one.to.join(","), one.subject])).toEqual([["pressed@crew.test", subject]]);
+    });
+
+    it.each(["pressed@crew.test", "owner@crew.test"])("still tells the other one when the email to %s fails", async (address) => {
+      const sent: Sent[] = [];
+      const failed: Sent[] = [];
+      const res = await call(world("admin", pressed()), ALLOW, EVERY_NUMBER, { sent, failed, failsFor: address });
+      expect(res.status).toBe(200);
+      expect([sent.length, failed.length]).toEqual([1, 1]);
+      expect(sent[0].to).not.toContain(address);
+      expect(failed[0].to).toEqual([address]);
+    });
+
+    it("tells the owner about a member with no address on file, without naming them", async () => {
+      const sent: Sent[] = [];
+      await call(world("admin", pressed(), { pressedHasNoAddress: true }), ALLOW, EVERY_NUMBER, { sent });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toEqual(["owner@crew.test"]);
+      expect(sent[0].text).toContain("Somebody on your team just let Sample Assistant see what they see in Brightside Plumbing.");
+    });
+
+    it("says it in French to somebody who reads French", async () => {
+      const sent: Sent[] = [];
+      await call(world("admin", pressed(), { reads: "fr-CA" }), ALLOW, EVERY_NUMBER, { sent });
+      expect(sent).toHaveLength(2);
+      await call(world("admin", botPressed(), { reads: "fr-CA" }), ALLOW, EVERY_NUMBER, { sent });
+      expect(sent).toHaveLength(4);
+      await call(world("admin", pressed(), { reads: "fr-CA", pressedHasNoAddress: true }), ALLOW, EVERY_NUMBER, { sent });
+      expect(sent).toHaveLength(5);
+      expect(new Set(sent.map((one) => `${one.to.join(",")}: ${one.subject}`))).toEqual(
+        new Set([
+          "owner@crew.test: Sample Assistant est maintenant connecté à un compte de Brightside Plumbing",
+          "owner@crew.test: Sample Connector est maintenant connecté à Brightside Plumbing",
+          "pressed@crew.test: Sample Assistant est maintenant connecté à votre compte Loonext",
+          "pressed@crew.test: Sample Connector est maintenant connecté à Brightside Plumbing",
+        ]),
+      );
+      const texts = sent.map((one) => one.text).join("\n");
+      expect(texts).toContain("Vous venez de permettre à Sample Assistant de voir ce que vous voyez dans Brightside Plumbing.");
+      expect(texts).toContain("pressed@crew.test vient de permettre à Sample Assistant de voir ce que cette personne voit dans Brightside Plumbing.");
+      expect(texts).toContain("Un membre de votre équipe vient de permettre à Sample Assistant");
+      expect(texts).toContain("Sample Connector vient d’être connecté à Brightside Plumbing.");
+      expect(texts).not.toContain("just");
     });
   });
 });
@@ -629,13 +728,13 @@ describe("POST /v1/app-requests/:id/refuse", () => {
   });
 
   it("answers the request with no, and the browser goes to the app to say so", async () => {
-    const sb = world("member", cancelled());
+    const sb = world("admin", cancelled());
     const res = await call(sb, REFUSE);
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
-    const goTo = new URL((await res.json<{ go_to: string }>()).go_to);
-    expect(`${goTo.origin}${goTo.pathname}`).toBe(PERSON_BACK);
-    expect(Object.fromEntries(goTo.searchParams)).toEqual({ error: "access_denied", state: STATE, iss: env.API_ORIGIN });
+    await expect(res.json()).resolves.toEqual({
+      go_to: `${PERSON_BACK}?${new URLSearchParams({ error: "access_denied", state: STATE, iss: env.API_ORIGIN }).toString()}`,
+    });
     // No proof is asked to say no.
     expect(reached(sb)).toEqual(["app_allow_read", "app_allow_refuse"]);
     expect(sentTo(sb, "app_allow_refuse")).toEqual([{ p_request_id: REQUEST_ID, p_person_id: auth.subject }]);

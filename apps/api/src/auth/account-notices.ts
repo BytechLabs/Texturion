@@ -272,9 +272,16 @@ export function announceAppAccess(c: Context<AppEnv>, access: AppAccess): void {
 /** The page where a connection is ended. */
 const CONNECTIONS_PATH = "/settings/connections";
 
-function appConnectedNotice(locale: Locale, workspace: string, app: string, forPerson: boolean): Notice {
+/** Who an email about a connected app is written to. */
+type AppConnectedTold =
+  | { as: "the_person_whose_app_it_is" }
+  | { as: "the_owner_of_a_member"; member: string | null }
+  | { as: "the_workspace" };
+
+function appConnectedNotice(locale: Locale, workspace: string, app: string, told: AppConnectedTold): Notice {
   const french = locale === "fr-CA";
-  if (forPerson) {
+  const path = CONNECTIONS_PATH;
+  if (told.as === "the_person_whose_app_it_is") {
     return french
       ? {
           subject: `${app} est maintenant connecté à votre compte Loonext`,
@@ -283,7 +290,7 @@ function appConnectedNotice(locale: Locale, workspace: string, app: string, forP
             "Ce qu’il veut modifier attend votre confirmation dans Loonext.\n\n" +
             "Si ce n’était pas vous, déconnectez-le, changez votre mot de passe et " +
             "déconnectez vos autres appareils.",
-          path: CONNECTIONS_PATH,
+          path,
         }
       : {
           subject: `${app} is now connected to your Loonext account`,
@@ -292,7 +299,27 @@ function appConnectedNotice(locale: Locale, workspace: string, app: string, forP
             "waits for you to confirm it in Loonext.\n\n" +
             "If this was not you, disconnect it, change your password, and sign your other " +
             "devices out.",
-          path: CONNECTIONS_PATH,
+          path,
+        };
+  }
+  if (told.as === "the_owner_of_a_member") {
+    const member = told.member ?? (french ? "Un membre de votre équipe" : "Somebody on your team");
+    return french
+      ? {
+          subject: `${app} est maintenant connecté à un compte de ${workspace}`,
+          body:
+            `${member} vient de permettre à ${app} de voir ce que cette personne voit dans ` +
+            `${workspace}. Ce qu’il veut modifier attend sa confirmation dans Loonext.\n\n` +
+            "Si vous ne vous y attendiez pas, déconnectez-le.",
+          path,
+        }
+      : {
+          subject: `${app} is now connected to an account in ${workspace}`,
+          body:
+            `${member} just let ${app} see what they see in ${workspace}. What it wants to ` +
+            "change waits for them to confirm it in Loonext.\n\n" +
+            "If you were not expecting this, disconnect it.",
+          path,
         };
   }
   return french
@@ -302,7 +329,7 @@ function appConnectedNotice(locale: Locale, workspace: string, app: string, forP
           `${app} vient d’être connecté à ${workspace}. Il peut travailler dans cet espace de ` +
           "travail jusqu’à ce que quelqu’un le déconnecte.\n\n" +
           "Si vous ne vous y attendiez pas, déconnectez-le.",
-        path: CONNECTIONS_PATH,
+        path,
       }
     : {
         subject: `${app} is now connected to ${workspace}`,
@@ -310,29 +337,36 @@ function appConnectedNotice(locale: Locale, workspace: string, app: string, forP
           `${app} was just connected to ${workspace}. It can work in this workspace until ` +
           "somebody disconnects it.\n\n" +
           "If you were not expecting this, disconnect it.",
-        path: CONNECTIONS_PATH,
+        path,
       };
 }
 
 /**
- * Tell whoever an app can now reach that it was let in (D275), every time. An
- * app for one person reaches that person's own account, so they are told; a
- * bot reaches the workspace, so its owner is, whoever pressed.
+ * Tell people that an app was let in (D275), every time: the person who
+ * pressed, and the owner when that is somebody else, whichever kind of app it
+ * is. Each is told on their own, so one email that fails does not stop the other.
  */
 export function announceAppConnected(c: Context<AppEnv>, app: { name: string; forPerson: boolean }): void {
   const env = getEnv(c.env);
   const db = getDb(env);
   const companyId = c.get("companyId");
   const userId = c.get("userId");
+  const handled = (work: Promise<unknown>) =>
+    work.catch((error: unknown) => reportHandledFailure(env, "app-connected-notice", error));
   const work = async () => {
     const company = await workspaceNamed(db, companyId);
-    const told = await accountHolder(db, app.forPerson ? userId : company.owner_user_id);
-    if (told) await send(env, told, appConnectedNotice(told.locale, company.name, app.name, app.forPerson));
+    const tell = async (told: Recipient | null, how: AppConnectedTold) => {
+      if (told) await send(env, told, appConnectedNotice(told.locale, company.name, app.name, how));
+    };
+    const pressed = await accountHolder(db, userId);
+    const toThePerson = tell(pressed, app.forPerson ? { as: "the_person_whose_app_it_is" } : { as: "the_workspace" });
+    if (company.owner_user_id === userId) return toThePerson;
+    const toTheOwner = accountHolder(db, company.owner_user_id).then((owner) =>
+      tell(owner, app.forPerson ? { as: "the_owner_of_a_member", member: pressed?.email ?? null } : { as: "the_workspace" }),
+    );
+    return Promise.all([handled(toThePerson), handled(toTheOwner)]);
   };
-  afterResponse(
-    c,
-    work().catch((error: unknown) => reportHandledFailure(env, "app-connected-notice", error)),
-  );
+  afterResponse(c, handled(work()));
 }
 
 /** Tell a member that an admin signed them out, so it does not look like a fault. */

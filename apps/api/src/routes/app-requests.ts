@@ -12,8 +12,8 @@
  * sends back.
  *
  * The press on Allow is the one place a connection is made. It asks for proof
- * that this sign-in is the person's own, for every app, and a bot for the whole
- * workspace is only an admin's to let in. The database holds both rules again,
+ * that this sign-in is the person's own, for every app, and only somebody who
+ * may manage settings lets one in. The database holds the bot's rule again,
  * and the highest numbers of how many apps one person connects; the lower
  * numbers in force are held here.
  *
@@ -44,7 +44,7 @@ export const appRequestRoutes = new Hono<AppEnv>();
 export const APP_REQUEST_REFUSALS = Object.freeze({
   /** What the page handed over is no request an app of ours could have made. */
   link: 422,
-  /** A bot for the whole workspace, and this person does not run the workspace. */
+  /** This person may not manage settings, and so lets no app in. */
   ask_an_admin: 403,
   /** The request was answered already, or its ten minutes are over. */
   ran_out: 410,
@@ -103,6 +103,13 @@ function refusedBy(c: Context<AppEnv>, step: string, error: { code?: unknown; me
   throw new Error(`${step} failed (${code})`);
 }
 
+/**
+ * Who may let an app in. The plan gives a crew member their own apps once an
+ * owner has switched that on. No such switch exists yet, so until it does an
+ * app of either kind is let in only by somebody who may manage settings.
+ */
+const mayLetAppsIn = (c: Context<AppEnv>): boolean => roleHasCapability(c.get("role"), "settings.manage");
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The one row a database function answered, or a throw. */
@@ -131,7 +138,7 @@ appRequestRoutes.post("/app-requests", async (c) => {
   if (checked.outcome !== "ask") return refuse(c, "link");
   const { app } = checked;
   const forPerson = app.kind === "person";
-  if (!forPerson && !roleHasCapability(c.get("role"), "settings.manage")) return refuse(c, "ask_an_admin");
+  if (!mayLetAppsIn(c)) return refuse(c, "ask_an_admin");
 
   const { data, error } = await getDb(env).rpc("app_allow_open", {
     p_registered_app: app.id,
@@ -169,8 +176,8 @@ interface StoredRequest {
 
 /**
  * The request as it was stored, for the person it was stored for, while it
- * can still be answered. Null when there is none, and also when its app has
- * left our list since: such an app is let in by nobody.
+ * can still be answered. Null when there is none, and also when its app or
+ * its return address has left our list since: such an app is let in by nobody.
  */
 async function storedRequest(c: Context<AppEnv>, id: string): Promise<StoredRequest | Response | null> {
   const { data, error } = await getDb(getEnv(c.env)).rpc("app_allow_read", {
@@ -185,6 +192,8 @@ async function storedRequest(c: Context<AppEnv>, id: string): Promise<StoredRequ
   if (row.for_person !== (app.kind === "person")) {
     throw new TypeError("app_allow_read answered a request this server would not have stored");
   }
+  // An address the app held when it asked and holds no more is nowhere to go back to.
+  if (!app.redirect_uris.some((own) => own === row.redirect_uri)) return null;
   return { app, forPerson: row.for_person };
 }
 
@@ -238,11 +247,11 @@ appRequestRoutes.post("/app-requests/:id/allow", async (c) => {
   const stored = await storedRequest(c, id);
   if (stored instanceof Response) return stored;
   if (!stored) return refuse(c, "ran_out");
-  if (!stored.forPerson && !roleHasCapability(c.get("role"), "settings.manage")) return refuse(c, "ask_an_admin");
-  // An app for one person sees what that person sees, so there are no numbers to choose.
-  const allNumbers = stored.forPerson || body.all_numbers;
-  const numberIds = allNumbers ? [] : [...new Set(body.number_ids)];
-  if (!allNumbers && numberIds.length === 0) return refuse(c, "numbers");
+  if (!mayLetAppsIn(c)) return refuse(c, "ask_an_admin");
+  // Every number, or a list of some, and never both: a press says one thing.
+  // An app for one person sees what that person sees, so it has no list.
+  const numberIds = [...new Set(body.number_ids)];
+  if (body.all_numbers ? numberIds.length > 0 : stored.forPerson || numberIds.length === 0) return refuse(c, "numbers");
   // Before the proof, so nobody types a code for a press that cannot be made.
   const past = await pastALimit(c, id);
   if (past instanceof Response) return past;
@@ -255,7 +264,7 @@ appRequestRoutes.post("/app-requests/:id/allow", async (c) => {
     p_request_id: id,
     p_person_id: c.get("userId"),
     p_company_id: c.get("companyId"),
-    p_all_numbers: allNumbers,
+    p_all_numbers: body.all_numbers,
     p_number_ids: numberIds,
     p_code_hash: code.hash,
   });
@@ -297,10 +306,10 @@ function backAddress(
   step: string,
   row: Record<string, unknown>,
   app: Readonly<RegisteredApp>,
-): { redirectUri: string; state: string | null } {
+): { redirectUri: string; state: string } {
   const { state } = row;
   const redirectUri = app.redirect_uris.find((own) => own === row.redirect_uri);
-  if (redirectUri === undefined || (state !== null && typeof state !== "string")) {
+  if (redirectUri === undefined || typeof state !== "string") {
     throw new TypeError(`${step} answered a row this server does not understand`);
   }
   return { redirectUri, state };

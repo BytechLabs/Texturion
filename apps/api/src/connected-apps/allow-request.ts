@@ -49,7 +49,7 @@ export type AllowRequestChecked =
       /** What the app would hold: what it asked for that an app of its kind, with its record, may hold. */
       readonly scopes: readonly string[];
       readonly codeChallenge: string;
-      readonly state: string | null;
+      readonly state: string;
     }
   | { readonly outcome: "tell_the_app"; readonly redirectUri: string; readonly state: string | null; readonly error: AllowRequestError }
   | { readonly outcome: "tell_the_person" };
@@ -74,12 +74,13 @@ export function checkAllowRequest(env: Pick<Env, "API_ORIGIN">, asked: AllowRequ
     return { outcome: "tell_the_person" };
   }
 
-  const stateSent = sent(asked, "state");
-  // A state that cannot be kept cannot be given back either, so the app is told without one.
-  if (stateSent !== undefined && !STATE.test(stateSent)) {
+  // The app's own value, which ties the answer to the browser that asked. An
+  // app that sends none cannot tell its own request from one a stranger began,
+  // so none is a refusal. One that cannot be kept cannot be given back either.
+  const state = sent(asked, "state");
+  if (state === undefined || !STATE.test(state)) {
     return { outcome: "tell_the_app", redirectUri, state: null, error: "invalid_request" };
   }
-  const state = stateSent ?? null;
   const tell = (error: AllowRequestError): AllowRequestChecked => ({ outcome: "tell_the_app", redirectUri, state, error });
 
   if (sent(asked, "response_type") !== "code") {
@@ -149,7 +150,7 @@ export function allowRequestAsChecked(checked: Extract<AllowRequestChecked, { ou
     client_id: checked.app.client_id,
     redirect_uri: checked.redirectUri,
     scope: checked.scopes.join(" "),
-    ...(checked.state === null ? {} : { state: checked.state }),
+    state: checked.state,
     code_challenge: checked.codeChallenge,
     code_challenge_method: "S256",
   };

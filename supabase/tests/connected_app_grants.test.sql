@@ -1237,6 +1237,11 @@ begin
 
   -- When it was connected never changes, so the test moves the day with the rules set aside.
   perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
+    update public.app_connections set connected_at = clock_timestamp() - interval '23 hours' where id = %L;
+    alter table public.app_connections enable trigger user$q$, v_connection));
+  perform pg_temp.must('CG-11 a connection made 23 hours ago is still one of today''s',
+    pg_temp.stands(v_second, v_crew, v_c1) = format('known same place %s %s', v_today + 1, v_work));
+  perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
     update public.app_connections set connected_at = clock_timestamp() - interval '25 hours' where id = %L;
     alter table public.app_connections enable trigger user$q$, v_connection));
   perform pg_temp.must('CG-11 a connection made more than a day ago is not one of today''s',
@@ -1262,14 +1267,27 @@ begin
     pg_temp.stands(pg_temp.opens('sample_eleven_bot', array['contacts:read'], false, v_crew, 'eleven-bot-c'), v_crew, v_c1)
       = format('known same none %s %s', v_today, v_work));
 
-  -- One with no end, so that only its disconnecting takes it out of the count.
+  -- Counted for who connected it, whoever allowed it again later.
+  select id into v_connection from public.app_connections
+   where company_id = v_c1 and registered_app = 'sample_eleven_bot' and person_id is null and disconnected_at is null;
+  perform pg_temp.owner_does(format($q$alter table public.app_connections disable trigger user;
+    update public.app_connections set granted_by = %L, granted_at = clock_timestamp() where id = %L;
+    alter table public.app_connections enable trigger user$q$, v_crew, v_connection));
+  perform pg_temp.must('CG-11 a bot allowed again by somebody else is still one of its first person''s, and none of theirs',
+    pg_temp.stands(gen_random_uuid(), v_owner, v_c1) = format('unknown same none %s %s', v_owner_today + 1, v_owner_work)
+    and pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today, v_work));
+
+  -- One with time left, so that only its disconnecting takes it out of the count.
   v_connection := pg_temp.connects('sample_eleven_d', array['contacts:read'], true, v_crew, v_c1, 'eleven-d');
-  perform pg_temp.must('CG-11 an app at work with no end holds a place',
+  perform pg_temp.must('CG-11 an app at work holds a place',
     pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work + 1));
   update public.app_connections set disconnected_at = clock_timestamp(), disconnected_by = v_crew where id = v_connection;
   perform pg_temp.must('CG-11 and none once it is disconnected, though it was still one of today''s',
     pg_temp.stands(gen_random_uuid(), v_crew, v_c1) = format('unknown same none %s %s', v_today + 1, v_work));
 
+  perform pg_temp.must('CG-11 it looks nowhere but where it says, and reads the clock each time it is asked',
+    (select p.proconfig = array['search_path=""'] and p.provolatile = 'v' and p.prosecdef
+       from pg_proc p where p.oid = 'public.app_allow_standing(uuid, uuid, uuid)'::regprocedure));
   perform pg_temp.must('CG-11 only the server may ask',
     has_function_privilege('service_role', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')
     and not has_function_privilege('authenticated', 'public.app_allow_standing(uuid, uuid, uuid)', 'execute')

@@ -128,6 +128,15 @@ describe("GET /oauth/authorize", () => {
     expect(Object.fromEntries(back.searchParams)).toEqual({ error, state: STATE, iss: API_ORIGIN });
   });
 
+  it.each([
+    ["no state", (({ state: _none, ...rest }) => rest)(asked)],
+    ["a state of nothing", { ...asked, state: "" }],
+    ["a state that cannot be given back as it came", { ...asked, state: "two\nlines" }],
+  ])("tells the app about %s, and gives none back", async (_what, query) => {
+    const back = goesTo(await open(query));
+    expect(back.href).toBe(`${PERSON_BACK}?${new URLSearchParams({ error: "invalid_request", iss: API_ORIGIN }).toString()}`);
+  });
+
   it("tells the app about a value sent twice, and gives back no state that came twice", async () => {
     const back = goesTo(await open(`${new URLSearchParams(asked).toString()}&state=another`));
     expect(`${back.origin}${back.pathname}`).toBe(PERSON_BACK);

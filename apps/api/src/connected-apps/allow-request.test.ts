@@ -66,9 +66,15 @@ describe("a request to connect that is right", () => {
     });
   });
 
-  it("takes any of the app's own return addresses, and a request without a state", () => {
-    const checked = checkAllowRequest(env, without("state", whole({ redirect_uri: BACK_WITH_A_QUERY })));
-    expect(checked).toMatchObject({ outcome: "ask", redirectUri: BACK_WITH_A_QUERY, state: null });
+  it("takes any of the app's own return addresses", () => {
+    const checked = checkAllowRequest(env, whole({ redirect_uri: BACK_WITH_A_QUERY }));
+    expect(checked).toMatchObject({ outcome: "ask", redirectUri: BACK_WITH_A_QUERY, state: "sample-state" });
+  });
+
+  it("tells the app when it sent no state, which is how it knows an answer is to its own question", () => {
+    const told = { outcome: "tell_the_app", redirectUri: PERSON_BACK, state: null, error: "invalid_request" };
+    expect(checkAllowRequest(env, without("state"))).toEqual(told);
+    expect(checkAllowRequest(env, whole({ state: "" }))).toEqual(told);
   });
 
   it("asks for all the app's record holds when it names no permission", () => {
@@ -230,7 +236,7 @@ describe("the answer on the app's return address", () => {
 
 describe("what the Allow page is handed", () => {
   it("checks to the same answer when it is handed back", () => {
-    for (const asked of [whole(), without("state"), without("scope"), bot({ scope: "contacts:read made:up" }), whole({ resource: `${API}/mcp` })]) {
+    for (const asked of [whole(), without("scope"), bot({ scope: "contacts:read made:up" }), whole({ resource: `${API}/mcp` })]) {
       const checked = checkAllowRequest(env, asked);
       if (checked.outcome !== "ask") throw new Error("the sample request is right");
       expect(checkAllowRequest(env, allowRequestAsChecked(checked))).toEqual(checked);

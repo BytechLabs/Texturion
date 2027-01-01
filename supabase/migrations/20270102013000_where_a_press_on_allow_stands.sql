@@ -9,7 +9,8 @@
 -- One row, always: `known` says whether this person can still answer this
 -- request. The counts are the same ones `app_allow` makes, by the same rules:
 -- a press for an app that is connected here already makes no new connection,
--- and takes a place only when that connection had run out.
+-- and takes a place only when that connection had run out. It reads the clock,
+-- so it is not marked as answering the same within one statement.
 
 create function public.app_allow_standing(p_request_id uuid, p_person_id uuid, p_company_id uuid)
 returns table (
@@ -20,7 +21,6 @@ returns table (
   at_work            integer
 )
 language sql
-stable
 security definer
 set search_path = ''
 as $$
