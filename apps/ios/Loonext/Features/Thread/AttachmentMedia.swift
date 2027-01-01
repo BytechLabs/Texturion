@@ -40,8 +40,10 @@ struct SignedAudioAttachment: View {
     @State private var progress: Double = 0
     @State private var mintKey = 0
     @State private var failed = false
+    @State private var isHeld = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.showFileHold) private var showFileHold
 
     /// Drives the progress bar. A half-second tick is plenty for a clip and
     /// avoids a periodic time observer (which would have to hop actors).
@@ -56,7 +58,7 @@ struct SignedAudioAttachment: View {
                     .foregroundStyle(BrandColor.olive)
             }
             .buttonStyle(.plain)
-            .disabled(player == nil && !failed)
+            .disabled(player == nil && !failed && !isHeld)
             .accessibilityLabel(
                 AppStrings.translate(
                     appLocale,
@@ -65,7 +67,11 @@ struct SignedAudioAttachment: View {
             )
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(audioRowCaption(failed: failed, locale: appLocale))
+                Text(
+                    isHeld
+                        ? AppStrings.translate(appLocale, "thread.fileOnHold")
+                        : audioRowCaption(failed: failed, locale: appLocale)
+                )
                     .font(.golos(12.5, weight: .medium))
                     .foregroundStyle(BrandColor.ink)
                 ProgressView(value: min(max(progress, 0), 1))
@@ -83,13 +89,14 @@ struct SignedAudioAttachment: View {
         .padding(.bottom, 4)
         .contentShape(Rectangle())
         .onTapGesture {
+            if isHeld { return showHold() }
             guard failed else { return }
             failed = false
             player = nil
             mintKey += 1
         }
         .task(id: "\(attachment.id)|\(mintKey)") {
-            guard player == nil, !failed else { return }
+            guard player == nil, !failed, !isHeld else { return }
             do {
                 let minted = try await mintUrl(attachment.id, "preview")
                 guard let url = URL(string: minted) else {
@@ -98,7 +105,8 @@ struct SignedAudioAttachment: View {
                 }
                 player = AVPlayer(url: url)
             } catch {
-                failed = true
+                isHeld = error.isFileOnHold
+                failed = !isHeld
             }
         }
         .onReceive(tick) { _ in
@@ -161,7 +169,15 @@ struct SignedAudioAttachment: View {
         failed = true
     }
 
+    private func showHold() {
+        showFileHold(HeldFile(id: attachment.id) {
+            isHeld = false
+            mintKey += 1
+        })
+    }
+
     private func toggle() {
+        if isHeld { return showHold() }
         guard let player, !failed else { return }
         // #272: an item that already failed to load must not flip the icon to
         // "pause". Surface the retry instead of pretending.
@@ -196,6 +212,8 @@ struct AttachmentFileChip: View {
 
     @Environment(\.appLocale) private var appLocale
     @State private var openVideo = false
+    @State private var videoIsHeld = false
+    @Environment(\.showFileHold) private var showFileHold
 
     private var kind: MediaKind { MediaKind.of(attachment.content_type) }
     private var kindLabel: String {
@@ -219,15 +237,33 @@ struct AttachmentFileChip: View {
         .frame(maxWidth: 240, alignment: .leading)
         .background(BrandColor.cream, in: RoundedRectangle(cornerRadius: 12))
         .padding(.bottom, 4)
-        .fullScreenCover(isPresented: $openVideo) {
+        .fullScreenCover(isPresented: $openVideo, onDismiss: sayIfHeld) {
             AttachmentViewer(
                 label: label,
                 contentType: attachment.content_type,
                 fileName: attachment.file_name,
-                mintOriginal: mintOriginal,
+                mintOriginal: mintVideo,
                 onDelete: onDelete
             )
         }
+    }
+
+    /// A reported video closes the player it was pressed for, and says why.
+    private func mintVideo() async throws -> String {
+        do {
+            return try await mintOriginal()
+        } catch where error.isFileOnHold {
+            videoIsHeld = true
+            openVideo = false
+            throw error
+        }
+    }
+
+    /// Once the player is gone: an alert can't come up while it closes.
+    private func sayIfHeld() {
+        guard videoIsHeld else { return }
+        videoIsHeld = false
+        showFileHold(HeldFile(id: attachment.id) { openVideo = true })
     }
 
     private var openButton: some View {

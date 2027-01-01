@@ -18,13 +18,13 @@ import {
   useAttachmentUrl,
   useReportAttachment,
 } from "@/lib/api/attachments";
-import { ApiError } from "@/lib/api/error";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { useThumbnailReveal } from "@/components/thread/attachment-image";
 
+import { HeldFile, isOnHold } from "./held-file";
 import { attachmentLabel, isImageAttachment } from './derived-attachments';
 import type { AttachmentLike } from './derived-attachments';
 
@@ -87,44 +87,6 @@ export function AttachmentItem({
   );
 }
 
-/**
- * #317: is this failure "the file is held" rather than "the mint failed"?
- *
- * `forbidden` is unambiguous on this route. A file hidden by number access
- * (#106) returns not_found on purpose — hiding its existence — so the only way
- * to get a 403 from the URL mint is a reported file.
- */
-export function heldReason(error: unknown): string | null {
-  return error instanceof ApiError && error.code === "forbidden"
-    ? error.message
-    : null;
-}
-
-/**
- * #317: the file was reported, so it is on hold for the whole workspace.
- *
- * This is NOT the generic error row. The distinction is the point: a failed
- * mint is "try again", and a hold is "somebody stopped this on purpose".
- * Offering Retry here would invite a crew member to keep tapping at a thing
- * that is working exactly as intended, and — worse — read as a glitch rather
- * than as a decision a teammate made.
- */
-function HeldRow({ label, reason }: { label: string; reason: string }) {
-  return (
-    <div className="flex items-start gap-3 rounded-lg border border-app-amber-line bg-app-amber-bg px-3 py-2.5">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-app-amber-bg text-app-amber">
-        <ShieldAlert className="size-4" strokeWidth={1.75} aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-app-amber-ink">{label}</span>
-        <span className="block text-[11px] leading-[1.5] text-app-amber-ink/80">
-          {reason}
-        </span>
-      </span>
-    </div>
-  );
-}
-
 /** Asks before a file is held for everybody. One dialog, opened from a row's menu or a photo's. */
 export function ReportFileDialog({ file, onClose }: { file: AttachmentLike | null; onClose: () => void }) {
   const t = useT();
@@ -173,8 +135,7 @@ function ImageAttachmentRow({
   );
   const label = attachmentLabel(attachment);
 
-  const imageHeld = heldReason(url.error);
-  if (imageHeld) return <HeldRow label={label} reason={imageHeld} />;
+  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={label} />;
 
   if (url.isError) {
     return (
@@ -265,8 +226,7 @@ function FileAttachmentRow({
   const url = useAttachmentUrl(attachment.id, true, "original");
   const label = attachmentLabel(attachment);
 
-  const fileHeld = heldReason(url.error);
-  if (fileHeld) return <HeldRow label={label} reason={fileHeld} />;
+  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={label} />;
 
   if (url.isError) {
     return (

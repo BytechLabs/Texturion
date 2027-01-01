@@ -38,6 +38,7 @@ struct ThreadView: View {
                     onBack: onBack
                 )
                 .id(controller.conversationId)
+                .fileHold(api: graph.api, companyId: companyId, me: me)
             } else {
                 CenteredLoading()
             }
@@ -220,6 +221,7 @@ private struct ThreadBody: View {
     @State private var messagePhone: MessagePhoneSelection?
     @State private var afterMessagePhoneDismiss: (@MainActor () -> Void)?
     @Environment(\.openURL) private var openURL
+    @Environment(\.showFileHold) private var showFileHold
     @Environment(\.appLocale) private var appLocale
     @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -1413,6 +1415,8 @@ private struct ThreadBody: View {
                 if let url = URL(string: minted) {
                     openURL(url)
                 }
+            } catch where error.isFileOnHold {
+                showFileHold(HeldFile(id: attachment.id))
             } catch {
                 controller.notifyExternally(error.userMessage)
             }

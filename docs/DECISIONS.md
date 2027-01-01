@@ -12663,3 +12663,12 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 - **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
 - **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
 - The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
+
+## D349 - a reported file says "On hold" where it was, and is released there (extends D102)
+
+D102 said that an owner or admin can release a reported file, and no app had a button for it. Somebody who reported a customer's photo by mistake had hidden it for good. In a conversation the same photo said "didn't load, retry", and a note's file was gone without a word.
+
+- **A reported file stays in its place and says "On hold"**, in the conversation and on the task, in all three apps. The list of a conversation's files still leaves it out.
+- **Pressing it says why.** An owner or admin has "Release file" there. Anybody else reads who can.
+- **It never offers to try again**, because nothing went wrong.
+- Releasing asks no second question: reporting it again is one press away.

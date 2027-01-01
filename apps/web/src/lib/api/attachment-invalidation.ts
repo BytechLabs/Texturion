@@ -81,7 +81,7 @@ export function showFileOnNote(
   );
 }
 
-/** Takes a deleted or reported file off its note in the thread. */
+/** Takes a deleted file off its note in the thread. */
 export function hideFileFromThread(
   queryClient: QueryClient,
   companyId: string,

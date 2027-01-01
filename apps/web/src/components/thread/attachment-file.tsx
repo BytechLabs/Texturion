@@ -8,6 +8,7 @@ import { mmsMediaKind } from '@loonext/shared';
 import type { MmsMediaKind } from '@loonext/shared';
 import { useT } from '@/i18n/provider';
 import type { MessageKey } from '@/i18n/provider';
+import { HeldFile, isOnHold } from "@/components/attachments/held-file";
 import { openWithFreshUrl, useAttachmentUrl } from "@/lib/api/attachments";
 import type { AttachmentSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,7 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
   const kindLabel = t(labelKey);
   const label = attachment.file_name ?? kindLabel;
 
+  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={label} />;
   if (url.isError) {
     return (
       <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2 text-muted-foreground">

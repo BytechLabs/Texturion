@@ -23,7 +23,10 @@ const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
   apiFetch: (path: string, options?: RequestOptions) => apiFetch(path, options),
 }));
-vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "co-1" }));
+vi.mock("@/lib/company/provider", () => ({
+  useCompanyId: () => "co-1",
+  useActiveCompany: () => ({ companyId: "co-1", role: "member" }),
+}));
 
 
 type Item = { id: string; variant: AttachmentVariant };
@@ -260,7 +263,7 @@ describe(AttachmentFileChip, () => {
     expect(tab.close).not.toHaveBeenCalled();
   });
 
-  it("closes the tab and shows the retry state when the re-mint is refused", async () => {
+  it("closes the tab and says the file is on hold when it was reported meanwhile", async () => {
     renderWith(<AttachmentFileChip attachment={PDF} />);
     const link = await screen.findByRole("link", { name: "Open pdf" });
     const tab = fakeTab();
@@ -273,7 +276,7 @@ describe(AttachmentFileChip, () => {
     await waitFor(() => expect(tab.close).toHaveBeenCalled());
     expect(tab.location.href).toBe("");
     await expect(
-      screen.findByRole("button", { name: "Didn't load. Retry" }),
+      screen.findByRole("button", { name: /On hold$/ }),
     ).resolves.toBeInstanceOf(Element);
   });
 });

@@ -1,6 +1,7 @@
 package com.loonext.android.features.thread
 
 import androidx.compose.foundation.layout.heightIn
+import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.LocalIndication
@@ -627,17 +628,21 @@ fun SignedAttachmentImage(
     var mintKey by remember(attachment.id) { mutableStateOf(0) }
     var autoRetried by remember(attachment.id) { mutableStateOf(false) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
+    var isHeld by remember(attachment.id) { mutableStateOf(false) }
     var open by remember(attachment.id) { mutableStateOf(false) }
+    val showHold = LocalFileHold.current
     val photo = attachment.file_name ?: t("thread.photo")
 
     LaunchedEffect(attachment.id, mintKey) {
         failed = false
+        isHeld = false
         url = try {
             mintUrl(attachment.id)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            failed = true
+        } catch (cause: Exception) {
+            isHeld = cause.isFileOnHold
+            failed = !isHeld
             null
         }
     }
@@ -652,6 +657,19 @@ fun SignedAttachmentImage(
                 mintKey++
             },
         )
+
+        isHeld -> Box(
+            modifier
+                .size(width = 220.dp, height = 140.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = { showHold(HeldFile(attachment.id) { mintKey++ }) },
+                    onLongClick = onLongPress,
+                ),
+            contentAlignment = Alignment.Center,
+        ) { FileOnHold() }
 
         url == null -> Box(
             modifier
@@ -721,6 +739,7 @@ fun AttachmentFileChip(
     val kind = mmsKindOf(attachment.content_type)
     val video = kind == MmsKind.Video
     var open by remember(attachment.id) { mutableStateOf(false) }
+    val showHold = LocalFileHold.current
     val label = attachment.file_name ?: t(kind.labelKey)
     val chipBg = if (onInk) MaterialTheme.colorScheme.surface
     else MaterialTheme.colorScheme.surfaceContainer
@@ -780,7 +799,17 @@ fun AttachmentFileChip(
             label = label,
             contentType = attachment.content_type,
             fileName = attachmentFileName(attachment),
-            mintOriginal = mintOriginal,
+            mintOriginal = {
+                try {
+                    mintOriginal()
+                } catch (cause: ApiException) {
+                    if (cause.isFileOnHold) {
+                        open = false
+                        showHold(HeldFile(attachment.id) { open = true })
+                    }
+                    throw cause
+                }
+            },
             onDelete = onDelete,
             onClose = { open = false },
         )

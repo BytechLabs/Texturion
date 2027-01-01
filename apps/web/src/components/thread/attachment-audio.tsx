@@ -3,6 +3,7 @@
 import { Download, FileMusic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { HeldFile, isOnHold } from "@/components/attachments/held-file";
 import { useT } from "@/i18n/provider";
 import { useAttachmentUrl } from "@/lib/api/attachments";
 import type { AttachmentSummary } from "@/lib/api/types";
@@ -56,6 +57,7 @@ export function AttachmentAudio({
   }, [href, src]);
   const playable = src ?? href;
 
+  if (isOnHold(url.error)) return <HeldFile id={attachment.id} name={t("thread.audioMessage")} />;
   if (url.isError) {
     return (
       <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2 text-muted-foreground">

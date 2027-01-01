@@ -361,60 +361,67 @@ fun ThreadScreen(
                         onNotice = { scope.launch { snackbar.showSnackbar(it) } },
                     )
                 } else {
-                    ThreadLoaded(
-                        graph = graph,
-                        references = references,
-                        controller = controller,
-                        repo = repo,
-                        companyId = companyId,
-                        me = me,
-                        highlightMessageId = highlightMessageId,
-                        findQuery = findQuery,
-                        incomingShare = incomingShare,
-                        onShareConsumed = onShareConsumed,
-                        onOpenSettings = onOpenSettings,
-                        onOpenContact = onOpenContact,
-                        onDialPhone = onDialPhone,
-                        onTextPhone = onTextPhone,
-                        onBack = onBack,
-                        // #189 file chips: mint a signed URL, open.
-                        onOpenAttachment = { attachment ->
-                            scope.launch {
-                                try {
-                                    // #240: handing the file to another app
-                                    // means handing over the FILE, not a
-                                    // picture of it.
-                                    //
-                                    // #289: which is exactly why it waits for
-                                    // Wi-Fi when somebody has asked it to. The
-                                    // thread above already rendered from a
-                                    // 200 KB preview; this is the 25 MB one.
-                                    openOriginal(
-                                        context = context,
-                                        wifiOnlyOriginals = wifiOnlyOriginals,
-                                        snackbar = snackbar,
-                                        locale = readerLocale,
-                                        mint = {
-                                            repo.attachmentUrl(
-                                                companyId,
-                                                attachment.id,
-                                                "original",
-                                            ).url
-                                        },
-                                    )
-                                } catch (cause: Exception) {
-                                    snackbar.showSnackbar(cause.userMessage(readerLocale))
+                    FileHoldHost(repo, companyId, me) {
+                        val showHold = LocalFileHold.current
+                        ThreadLoaded(
+                            graph = graph,
+                            references = references,
+                            controller = controller,
+                            repo = repo,
+                            companyId = companyId,
+                            me = me,
+                            highlightMessageId = highlightMessageId,
+                            findQuery = findQuery,
+                            incomingShare = incomingShare,
+                            onShareConsumed = onShareConsumed,
+                            onOpenSettings = onOpenSettings,
+                            onOpenContact = onOpenContact,
+                            onDialPhone = onDialPhone,
+                            onTextPhone = onTextPhone,
+                            onBack = onBack,
+                            // #189 file chips: mint a signed URL, open.
+                            onOpenAttachment = { attachment ->
+                                scope.launch {
+                                    try {
+                                        // #240: handing the file to another app
+                                        // means handing over the FILE, not a
+                                        // picture of it.
+                                        //
+                                        // #289: which is exactly why it waits for
+                                        // Wi-Fi when somebody has asked it to. The
+                                        // thread above already rendered from a
+                                        // 200 KB preview; this is the 25 MB one.
+                                        openOriginal(
+                                            context = context,
+                                            wifiOnlyOriginals = wifiOnlyOriginals,
+                                            snackbar = snackbar,
+                                            locale = readerLocale,
+                                            mint = {
+                                                repo.attachmentUrl(
+                                                    companyId,
+                                                    attachment.id,
+                                                    "original",
+                                                ).url
+                                            },
+                                        )
+                                    } catch (cause: Exception) {
+                                        if (cause.isFileOnHold) {
+                                            showHold(HeldFile(attachment.id) {})
+                                        } else {
+                                            snackbar.showSnackbar(cause.userMessage(readerLocale))
+                                        }
+                                    }
                                 }
-                            }
-                        },
-                        onNotice = { scope.launch { snackbar.showSnackbar(it) } },
-                        onOpenGallery = { galleryOpen = true },
-                        panels = panels,
-                        onPanels = { panels = it },
-                        onOpenCall = onOpenCall,
-                        onOpenConversation = onOpenConversation,
-                        onOpenTask = onOpenTask,
-                    )
+                            },
+                            onNotice = { scope.launch { snackbar.showSnackbar(it) } },
+                            onOpenGallery = { galleryOpen = true },
+                            panels = panels,
+                            onPanels = { panels = it },
+                            onOpenCall = onOpenCall,
+                            onOpenConversation = onOpenConversation,
+                            onOpenTask = onOpenTask,
+                        )
+                    }
                 }
         }
         // Keyboard: the #187/#199 route host pads the ime; a local imePadding

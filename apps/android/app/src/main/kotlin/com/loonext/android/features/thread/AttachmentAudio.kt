@@ -61,16 +61,20 @@ fun AttachmentAudio(
     var url by remember(attachment.id) { mutableStateOf<String?>(null) }
     var mintKey by remember(attachment.id) { mutableIntStateOf(0) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
+    var isHeld by remember(attachment.id) { mutableStateOf(false) }
+    val showHold = LocalFileHold.current
     var playing by remember(attachment.id) { mutableStateOf(false) }
     var progress by remember(attachment.id) { mutableFloatStateOf(0f) }
     val player = remember(attachment.id) { mutableStateOf<MediaPlayer?>(null) }
 
     LaunchedEffect(attachment.id, mintKey) {
         failed = false
+        isHeld = false
         url = try {
             mintUrl(attachment.id)
-        } catch (_: Exception) {
-            failed = true
+        } catch (cause: Exception) {
+            isHeld = cause.isFileOnHold
+            failed = !isHeld
             null
         }
     }
@@ -103,6 +107,10 @@ fun AttachmentAudio(
     ) {
         IconButton(
             onClick = {
+                if (isHeld) {
+                    showHold(HeldFile(attachment.id) { mintKey++ })
+                    return@IconButton
+                }
                 if (failed) {
                     mintKey++
                     return@IconButton
@@ -166,7 +174,7 @@ fun AttachmentAudio(
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f, fill = false).width(170.dp)) {
             Text(
-                audioRowCaption(failed, LocalAppLocale.current),
+                if (isHeld) t("thread.fileOnHold") else audioRowCaption(failed, LocalAppLocale.current),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,

@@ -44,7 +44,6 @@ export async function loadNoteFiles(
       .eq("owner_type", "note")
       .in("owner_id", noteIds)
       .is("deleted_at", null)
-      .is("quarantined_at", null)
       .or(`content_sha256.not.is.null,created_at.lt.${uploadedBefore}`)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),

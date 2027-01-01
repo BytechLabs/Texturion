@@ -111,10 +111,12 @@ struct TaskFileCell: View {
     @State private var attempt = 0
     @State private var url: URL?
     @State private var failed = false
+    @State private var isHeld = false
     @State private var isOpen = false
     @State private var asksDelete = false
     @State private var saver = AttachmentSaver()
     @Environment(\.openURL) private var openURL
+    @Environment(\.showFileHold) private var showFileHold
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
@@ -179,7 +181,9 @@ struct TaskFileCell: View {
 
     @ViewBuilder
     private var picture: some View {
-        if failed {
+        if isHeld {
+            FileOnHold()
+        } else if failed {
             Text(AppStrings.translate(appLocale, "thread.mediaRetry"))
                 .font(.golos(12))
                 .foregroundStyle(BrandColor.muted600)
@@ -223,15 +227,23 @@ struct TaskFileCell: View {
     }
 
     private func press() {
-        if failed { attempt += 1 } else { isOpen = true }
+        if isHeld {
+            showFileHold(HeldFile(id: item.id) { attempt += 1 })
+        } else if failed {
+            attempt += 1
+        } else {
+            isOpen = true
+        }
     }
 
     private func load() async {
         failed = false
+        isHeld = false
         do {
             url = URL(string: try await address(item.id, "preview"))
         } catch {
-            failed = !(error is CancellationError)
+            isHeld = error.isFileOnHold
+            failed = !isHeld && !(error is CancellationError)
         }
     }
 
@@ -252,6 +264,8 @@ struct TaskFileCell: View {
         Task {
             do {
                 if let url = URL(string: try await address(item.id, "original")) { openURL(url) }
+            } catch where error.isFileOnHold {
+                showFileHold(HeldFile(id: item.id))
             } catch {
                 onError(error.userMessage)
             }

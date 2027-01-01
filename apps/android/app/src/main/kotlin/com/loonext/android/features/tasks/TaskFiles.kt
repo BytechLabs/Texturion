@@ -51,8 +51,12 @@ import com.loonext.android.features.thread.AttachmentFileChip
 import com.loonext.android.features.thread.AttachmentMenu
 import com.loonext.android.features.thread.AttachmentViewer
 import com.loonext.android.features.thread.DeleteFileDialog
+import com.loonext.android.features.thread.FileOnHold
+import com.loonext.android.features.thread.HeldFile
+import com.loonext.android.features.thread.LocalFileHold
 import com.loonext.android.features.thread.SaveInWords
 import com.loonext.android.features.thread.attachmentFileName
+import com.loonext.android.features.thread.isFileOnHold
 import com.loonext.android.features.thread.rememberAttachmentSaver
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.userMessage
@@ -186,6 +190,7 @@ private fun AttachmentCell(
         PhotoCell(file, { mutations.attachmentUrl(companyId, file.id).url }, original, onDelete, modifier, about, phase, onLabel)
         return
     }
+    val showHold = LocalFileHold.current
     val saver = rememberAttachmentSaver(file.content_type, attachmentFileName(file), original)
     var menuOpen by remember(file.id) { mutableStateOf(false) }
     Column(modifier) {
@@ -199,7 +204,7 @@ private fun AttachmentCell(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (cause: Exception) {
-                        onError(cause.userMessage(locale))
+                        if (cause.isFileOnHold) showHold(HeldFile(file.id) {}) else onError(cause.userMessage(locale))
                     }
                 }
             },
@@ -229,21 +234,31 @@ private fun PhotoCell(
     val name = listOfNotNull(t("contactsTasks.photo"), label, about).joinToString(", ")
     var url by remember(file.id) { mutableStateOf<String?>(null) }
     var failed by remember(file.id) { mutableStateOf(false) }
+    var isHeld by remember(file.id) { mutableStateOf(false) }
+    val showHold = LocalFileHold.current
     var attempt by remember(file.id) { mutableIntStateOf(0) }
     var open by remember(file.id) { mutableStateOf(false) }
     LaunchedEffect(file.id, attempt) {
         failed = false
+        isHeld = false
         try {
             url = preview()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            failed = true
+        } catch (cause: Exception) {
+            isHeld = cause.isFileOnHold
+            failed = !isHeld
         }
     }
     Surface(
-        onClick = { if (failed) attempt++ else open = true },
-        enabled = failed || url != null,
+        onClick = {
+            when {
+                isHeld -> showHold(HeldFile(file.id) { attempt++ })
+                failed -> attempt++
+                else -> open = true
+            }
+        },
+        enabled = failed || isHeld || url != null,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = modifier.semantics {
@@ -259,6 +274,7 @@ private fun PhotoCell(
                 onError = { failed = url != null },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (isHeld) FileOnHold(Modifier.align(Alignment.Center))
             if (failed) {
                 Text(
                     t("thread.mediaRetry"),

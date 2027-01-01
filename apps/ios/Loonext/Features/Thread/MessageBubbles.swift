@@ -641,13 +641,28 @@ struct SignedAttachmentImage: View {
     @State private var mintKey = 0
     @State private var autoRetried = false
     @State private var failed = false
+    @State private var isHeld = false
     @State private var open = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.showFileHold) private var showFileHold
 
     var body: some View {
         Group {
-            if failed {
+            if isHeld {
+                Button {
+                    showFileHold(HeldFile(id: attachment.id) {
+                        isHeld = false
+                        mintKey += 1
+                    })
+                } label: {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(BrandColor.avatarTint)
+                        .frame(width: 220, height: 140)
+                        .overlay { FileOnHold() }
+                }
+                .buttonStyle(.plain)
+            } else if failed {
                 Text(AppStrings.translate(appLocale, "thread.photoUnavailable"))
                     .font(.golos(11))
                     .foregroundStyle(BrandColor.muted500)
@@ -700,13 +715,14 @@ struct SignedAttachmentImage: View {
             }
         }
         .task(id: "\(attachment.id)|\(mintKey)") {
-            guard url == nil, !failed else { return }
+            guard url == nil, !failed, !isHeld else { return }
             do {
                 let minted = try await mintUrl(attachment.id, "preview")
                 url = URL(string: minted)
                 if url == nil { failed = true }
             } catch {
-                failed = true
+                isHeld = error.isFileOnHold
+                failed = !isHeld
             }
         }
         .padding(.bottom, 4)

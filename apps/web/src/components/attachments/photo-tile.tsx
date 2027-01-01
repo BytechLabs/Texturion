@@ -22,7 +22,7 @@ import { attachmentFileName } from "@/lib/attachments/download";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
-import { heldReason } from "./attachment-item";
+import { HeldFile, isOnHold } from "./held-file";
 
 /**
  * One photo of the work, as a small square. The only words on it are Before or After.
@@ -51,16 +51,9 @@ export function PhotoTile({
   const [open, setOpen] = useState(false);
   const label = phase && t(WORK_PHASE_LABELS[phase]);
   const about = `${who}, ${formatTimestamp(photo.created_at, { style: "long", t })}`;
-  const held = heldReason(url.error);
   const frame = "relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border bg-muted";
 
-  if (held) {
-    return (
-      <div className={cn(frame, "border-app-amber-line bg-app-amber-bg text-app-amber")} role="img" aria-label={held} title={held}>
-        <ShieldAlert className="size-5" strokeWidth={1.75} aria-hidden />
-      </div>
-    );
-  }
+  if (isOnHold(url.error)) return <HeldFile id={photo.id} name={about} isPhoto className="w-full" />;
   if (url.isError || failed) {
     return (
       <button
