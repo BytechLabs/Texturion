@@ -662,7 +662,8 @@ class TaskDetailTest {
         compose.onNodeWithContentDescription("Mark done").performClick()
         waitForText("Done today")
         compose.onNodeWithText("by you", substring = true).assertExists()
-        compose.onNodeWithText("Sam Okafor").assertExists()
+        // "You" is known before the team has loaded.
+        waitForText("Sam Okafor")
     }
 
     @Test
