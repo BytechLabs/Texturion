@@ -126,12 +126,15 @@ export async function askForJobRating(
   // costs nothing.
   const companyRow = await db
     .from("companies")
-    .select("locale")
+    .select("name,locale,timezone")
     .eq("id", input.companyId)
     .limit(1);
+  const company = (companyRow.data ?? [])[0] as
+    | { name: string; locale: string | null; timezone: string }
+    | undefined;
   const locale = resolveLocale(
     conversation?.contacts?.locale ?? null,
-    ((companyRow.data ?? [])[0] as { locale: string | null } | undefined)?.locale ?? null,
+    company?.locale ?? null,
   );
   const { ratingAsk } = copyFor(locale);
 
@@ -140,7 +143,7 @@ export async function askForJobRating(
     conversationId: task.conversation_id,
     jobTaskId: input.taskId,
     userId: input.userId,
-    timeZone: clock.timezone,
+    timeZone: company?.timezone ?? clock.timezone,
     locale,
     now,
   });
@@ -167,7 +170,7 @@ export async function askForJobRating(
       task_id: input.taskId,
       origin: "rating",
       inbound_watermark: newestInbound[0]?.created_at ?? null,
-      body: applySendMergeFields(ratingAsk, ctx),
+      body: applySendMergeFields(ratingAsk, { ...ctx, businessName: company?.name }),
       send_at: sendAt.toISOString(),
       clock_timezone: clock.timezone,
       clock_source: clock.source,

@@ -12653,3 +12653,13 @@ A job runs over at eleven. The painter then has four more visits, each booked by
 - **A visit whose customer can't be texted says so**, so that somebody calls them. The question after it then doesn't name them again.
 - **Undo puts every visit back**, and a text nobody has sent yet goes with it.
 - It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.
+
+## D346 - a text says what it means when it goes (extends D271, amends D49 and D297)
+
+A text written for later went out as "Hi {first_name}". A visit at nine was "2:00 PM" in an ordinary text, and "7:00 AM" in a reminder to somebody in Toronto who kept a Vancouver number. An old "C" confirmed a day the customer had never heard of.
+
+- **Names and the visit fill in when a text goes, not when it is written.** A visit that moved in the meantime is right. A text that was only about a visit that is gone doesn't go, and the crew is told why.
+- **The hour of a visit in any text is the business's hour**, as everywhere in the app. Only a time zone somebody set for that customer changes it. An area code still decides when it is too late to text, and nothing else.
+- **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
+- **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
+- The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
