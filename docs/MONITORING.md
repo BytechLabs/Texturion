@@ -41,6 +41,7 @@ already do (D8). Alerts only read `environment = 'production'`.
 | `call_ended` | call Durable Object | the above plus `outcome` (`answered`, `voicemail`, `missed`), `duration_seconds` (initiation to end, ring time included), `ended_by` (the engine event that ended it, such as `inbound-hangup`, `outbound-hangup`, `alarm-janitor`) | the call first reached an ended state |
 | `call_outcome_revised` | call Durable Object | `direction`, `call_session_id`, `outcome`, `previous_outcome` | an ended call's outcome changed: a voicemail ends `missed` at the hangup and becomes `voicemail` when its recording is saved, and a hangup that proves an answer upgrades `missed` to `answered` |
 | `aup_signals` | API Worker, daily cron | the counts and ratios `api_aup_signals` returns, never content or names | once a day for each workspace that sent texts that day |
+| `ops_snapshot` | API Worker, hourly cron | `files`, `file_bytes` (everything stored), `calls_open` (no outcome yet and not ended), `calls_stuck` (past the two-hour ceiling, or ended and still without an outcome after the hourly sweep) | every hour |
 | `usage_threshold_crossed`, `overage_projected` | API Worker crons | `threshold` on the first | the existing customer warnings fired |
 | `$csp_violation` | browsers, to PostHog's CSP endpoint | PostHog's own CSP fields | a script the page policy refused on the product, or would refuse on the marketing site; sampled at 10% |
 
@@ -187,7 +188,7 @@ now. Their logic was proven on events tagged `environment = 'synthetic'` (see
 "Threshold tests").
 
 "In progress" here is what the events say. The state of record, from the
-database, is the Postgres source's (below); the two disagree only when an
+database, is `ops_snapshot` (below); the two disagree only when an
 event was lost. Webhook rejections and Telnyx spend have no tile: D147 moved
 them to Cloudflare's monitor M3 and to Telnyx's own limit and notices.
 
@@ -316,118 +317,35 @@ suppressed, so none counts as open.
 Changing an alert's threshold or config does not re-check it at once; the next
 check is the hourly one. A newly created alert is checked within a minute.
 
-### Postgres source
+### What is true right now
 
-What is true right now, rather than what happened, is in the database: which
-calls the record still shows open, and how many bytes the buckets hold. PostHog
-reads it through its own Postgres source, live, from five views in the
-`ops_metrics` schema (migration `20261108100400`), as the login
-`posthog_reader`. No job of ours reads or stores anything: a view is computed
-when PostHog queries it.
+Events say what happened. How much the files weigh, and which calls the record still shows
+open, is in the database, so the server sends both once an hour as `ops_snapshot` (the table
+at the top). PostHog has no sign-in to the database and can't reach it. The `loonext_ops`
+Postgres source did that while the database was at Supabase; its login and its views are gone
+since migration `20270102173000`.
 
-| View | Columns | Rows |
-|---|---|---|
-| `calls_in_progress` | `call_id`, `call_session_id`, `workspace_id`, `direction`, `state`, `started_at`, `answered_at`, `seconds_running` | calls with no outcome whose engine state is not ended |
-| `stuck_calls` | the above plus `reason` | `open_past_ceiling`: still open 15 minutes past the API's two-hour hang-up ceiling; `ended_without_outcome`: the engine ended it and its outcome was never written, shown from 15 minutes after the call started until the hourly stale-call sweep fills it in |
-| `storage_in_use` | `bucket_id`, `objects`, `bytes` | every Storage bucket, from `storage.objects` |
-| `storage_added_by_day` | `day`, `bucket_id`, `objects`, `bytes` | bytes added per UTC day over 90 days that are still stored (a deleted object leaves its day's total) |
-| `message_counts_by_hour` | `hour`, `direction`, `status`, `messages`, `segments` | texts per hour over 35 days, from the record |
-
-The workspace and call ids are the ones PostHog's events already carry; no
-view has a number, name, body, object path or payload.
-`supabase/tests/posthog_reader.test.sql` holds every view in the schema to
-that, and holds `posthog_reader` to `SELECT` on these views and nothing else:
-no other table in any schema, no routine, no `CREATE` or `TEMP`, read-only by
-default, at most five connections, and 30 s statements in 60 s transactions.
-The migration gives it no password; production's was set on 2026-11-07.
-
-**Connected on 2026-11-07.** The source is `loonext_ops` (PostHog id
-`01a1b823-6368-0000-6ccf-69c2d7d928bc`), a live query (`access_method:
-direct`) on the five views, as `posthog_reader.<project ref>` through the
-session pooler (`aws-0-us-east-1.pooler.supabase.com:5432`, database
-`postgres`, schema `ops_metrics`). Through PostHog,
-`select count(*) from ops_metrics.storage_in_use` answered 3.
-
-The password is 32 random bytes. It was set as a SCRAM-SHA-256 verifier rather
-than as text, because production logs every DDL statement
-(`log_statement = ddl`) and `alter role ... password '<text>'` would write it
-to the log. It lives in PostHog and, as a recovery copy, in the GitHub
-`production` environment secret `POSTHOG_READER_DB_PASSWORD`.
-
-To rotate it: set a new verifier with `alter role posthog_reader password
-'SCRAM-SHA-256$4096:...'`, then update the source's password in PostHog
-(**Data pipelines → Sources → loonext_ops**) and the GitHub secret. Through the
-API, the create call takes `payload` with `host`, `port`, `database`,
-`user`, `password`, `schema`, `verify_server_certificate: "false"` and a
-`schemas` list with `sync_type: "full_refresh"` for each view (the views have
-no primary key). An `ssh_tunnel` key, even disabled, makes it report `host`
-and `port` missing.
-
-To withdraw it: `alter role posthog_reader nologin;` (or a new password), then
-delete the source in PostHog.
-
-**Tiles on Operations from the source.** Each is SQL sent as written to the
-connection (PostHog's raw mode, `sendRawQuery`), so it is Postgres, not HogQL.
-Through the API an insight is `{"kind": "DataVisualizationNode", "source":
-{"kind": "HogQLQuery", "connectionId": "<source id>", "sendRawQuery": true,
-"query": "..."}}`.
-
-Storage in use against the 100 GB Supabase Pro includes:
+The tiles on Operations from it:
 
 ```sql
-select round(coalesce(sum(bytes), 0) / 1073741824.0, 2) as gib_in_use,
-       round(100 * coalesce(sum(bytes), 0) / (100 * 1073741824.0), 1) as percent_of_included
-from ops_metrics.storage_in_use
+select round(argMax(toFloat(properties.file_bytes), timestamp) / 1073741824, 2) as gib_in_use
+from events
+where event = 'ops_snapshot' and properties.environment = 'production' and timestamp > now() - interval 2 day
 ```
-
-Storage by bucket:
 
 ```sql
-select bucket_id, objects, round(bytes / 1073741824.0, 3) as gib
-from ops_metrics.storage_in_use
-order by bytes desc
+select toStartOfDay(timestamp) as day, round(max(toFloat(properties.file_bytes)) / 1073741824, 3) as gib
+from events
+where event = 'ops_snapshot' and properties.environment = 'production' and timestamp > now() - interval 90 day
+group by day order by day
 ```
-
-Storage added per day, 90 days:
 
 ```sql
-select day, round(sum(bytes) / 1073741824.0, 3) as gib_added, sum(objects) as objects_added
-from ops_metrics.storage_added_by_day
-group by day
-order by day
+select argMax(toInt(properties.calls_open), timestamp) as open,
+       argMax(toInt(properties.calls_stuck), timestamp) as stuck, max(timestamp) as as_of
+from events
+where event = 'ops_snapshot' and properties.environment = 'production' and timestamp > now() - interval 2 day
 ```
-
-Calls in progress now, from the record:
-
-```sql
-select call_session_id, direction, state, workspace_id, started_at,
-       round(seconds_running / 60.0, 1) as minutes_running
-from ops_metrics.calls_in_progress
-order by started_at
-```
-
-Stuck calls, from the record:
-
-```sql
-select reason, call_session_id, direction, state, workspace_id, started_at,
-       round(seconds_running / 60.0, 1) as minutes_running
-from ops_metrics.stuck_calls
-order by started_at
-```
-
-Texts per hour from the record, 48 hours:
-
-```sql
-select hour, direction, sum(messages) as messages, sum(segments) as segments
-from ops_metrics.message_counts_by_hour
-where hour > now() - interval '48 hours'
-group by hour, direction
-order by hour
-```
-
-Each ran as `posthog_reader` against the local database with the migration
-applied, on 2026-11-07, then in PostHog against production, where all six
-answered and became Operations tiles (insights 13815253, 13815255 to 13815259).
 
 ### Limits and caveats
 
@@ -437,7 +355,7 @@ answered and became Operations tiles (insights 13815253, 13815255 to 13815259).
   the rig's.
 - "In progress" and "stuck" from events rest on `call_ended` arriving. A
   capture lost on the way (PostHog unreachable for the Durable Object) shows an
-  ended call as stuck; the Postgres source's `stuck_calls` is the record. A
+  ended call as stuck; `calls_stuck` in `ops_snapshot` is the record. A
   call the Durable Object adopted from its database row, with no stored state
   of its own, sends `call_ended` and no `call_started`.
 - An issue someone resolved and that comes back is active again and counts in

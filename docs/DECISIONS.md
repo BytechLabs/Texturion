@@ -12506,3 +12506,10 @@ Somebody whose account was taken over writes to us, and gets the workspace back 
 Crews in Quebec say "soumission", and our website already did. The apps, the texts to customers,
 the notifications and the activity log say it too, never "devis", and agree with it
 ("envoyée", "retirée").
+
+## D342 - nobody outside signs in to the database, PostHog included
+
+PostHog read a few views in the database as `posthog_reader` (D146, D147). That works only when
+the database takes connections from PostHog's computers. The server now sends the numbers itself,
+once an hour, as the event `ops_snapshot`: files, their bytes, open calls and stuck calls. Totals
+only, with no id, name or number. The login and its views are gone.

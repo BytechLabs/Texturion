@@ -51,6 +51,7 @@ import { runCarrierCeilingJob } from "./billing/carrier-ceiling";
 import { runDailyCallSpendJob } from "./calls/daily-budget";
 import { retryInterruptedSends } from "./messaging/retry-interrupted";
 import { runAupSignalsJob } from "./messaging/aup-watch";
+import { sendOpsSnapshot } from "./observability/ops-snapshot";
 import { runRetentionEnforceJob } from "./workspace/retention-enforce";
 import { runRetentionNoticeJob } from "./workspace/retention-notice";
 import { notifyDueTasksJob } from "./tasks/due-notice";
@@ -810,6 +811,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:start-next-visits", startNextVisits),
     job("job:workspace-mfa-notices", sendWorkspaceMfaNotices),
     job("job:reconcile-outbound-receipts", reconcileOutboundReceipts),
+    job("job:ops-snapshot", sendOpsSnapshot),
   ],
   // Sole-prop OTP nudge (≥12h outstanding, once per submission).
   "30 * * * *": [job("job:nudge-sole-prop-otp", nudgeSoleProprietorOtp)],

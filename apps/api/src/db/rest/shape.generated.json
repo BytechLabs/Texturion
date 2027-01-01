@@ -667,6 +667,7 @@
     "api_observe_calendar_conflict_condition": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_link_id","uuid",false],["p_expected_provider_instance_id","text",false],["p_expected_app_snapshot","jsonb",false],["p_expected_provider_version","text",false],["p_provider_condition","text",false],["p_observed_provider_version","text",true],["p_refusal_code","text",true],["p_refusal_detail","text",true]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_offer_ownership": [{"args":[["p_company_id","uuid",false],["p_actor","uuid",false],["p_member_id","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_on_call_now": [{"args":[["p_company_id","uuid",false],["p_phone_number_id","uuid",false],["p_at","timestamp with time zone",true]],"set":false,"saves":false,"returns":"value","table":null}],
+    "api_ops_snapshot": [{"args":[],"set":false,"saves":false,"returns":"value","table":null}],
     "api_orphan_attachment_objects": [{"args":[["p_cutoff","timestamp with time zone",false],["p_limit","integer",false]],"set":true,"saves":false,"returns":"value","table":null}],
     "api_orphan_export_objects": [{"args":[["p_cutoff","timestamp with time zone",false],["p_limit","integer",false]],"set":true,"saves":false,"returns":"value","table":null}],
     "api_orphan_mms_media_objects": [{"args":[["p_cutoff","timestamp with time zone",false],["p_limit","integer",false]],"set":true,"saves":false,"returns":"value","table":null}],

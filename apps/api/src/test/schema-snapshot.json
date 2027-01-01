@@ -719,6 +719,7 @@
     "api_observe_calendar_conflict_condition": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false},{"name":"p_link_id","hasDefault":false},{"name":"p_expected_provider_instance_id","hasDefault":false},{"name":"p_expected_app_snapshot","hasDefault":false},{"name":"p_expected_provider_version","hasDefault":false},{"name":"p_provider_condition","hasDefault":false},{"name":"p_observed_provider_version","hasDefault":true},{"name":"p_refusal_code","hasDefault":true},{"name":"p_refusal_detail","hasDefault":true}]],
     "api_offer_ownership": [[{"name":"p_company_id","hasDefault":false},{"name":"p_actor","hasDefault":false},{"name":"p_member_id","hasDefault":false}]],
     "api_on_call_now": [[{"name":"p_company_id","hasDefault":false},{"name":"p_phone_number_id","hasDefault":false},{"name":"p_at","hasDefault":true}]],
+    "api_ops_snapshot": [[]],
     "api_orphan_attachment_objects": [[{"name":"p_cutoff","hasDefault":false},{"name":"p_limit","hasDefault":false}]],
     "api_orphan_export_objects": [[{"name":"p_cutoff","hasDefault":false},{"name":"p_limit","hasDefault":false}]],
     "api_orphan_mms_media_objects": [[{"name":"p_cutoff","hasDefault":false},{"name":"p_limit","hasDefault":false}]],
