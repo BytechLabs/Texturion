@@ -13,6 +13,8 @@ import com.loonext.android.features.tasks.TaskMutations
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -22,6 +24,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -228,6 +231,81 @@ class OutboxWorkTest {
     fun `a week without a signal does not make a note stale`() = runTest {
         outbox.keep(note().copy(createdAt = "2020-01-01T00:00:00Z"), emptyList())
         outbox.flush()
+        assertTrue(store.rows.isEmpty())
+    }
+
+    private val firstText = ComposeBody(phone_e164 = "+14165550142", phone_number_id = "n1", body = "Hi, it's Sam.")
+    private val conversation = """{"conversation":{"id":"c9","company_id":"co1","contact_id":"p9","phone_number_id":"n1",
+        "status":"open","is_spam":false,"last_message_at":"2026-12-25T12:00:00Z","created_at":"2026-12-25T12:00:00Z",
+        "updated_at":"2026-12-25T12:00:00Z"}}"""
+    private val madeTask = """{"id":"t9","company_id":"co1","title":"Order the valve","created_by_user_id":"u1","status":"open","done":false,
+        "created_at":"2026-12-25T12:00:00Z","updated_at":"2026-12-25T12:00:00Z"}"""
+
+    private suspend fun sendFirst() =
+        outbox.sendFirstText("co1", firstText, "Maria Alvarez", listOf(OutboxMediaBytes("image/jpeg", byteArrayOf(1, 2))), "k1")
+
+    private suspend fun makeTask() = outbox.createTask(
+        "co1", "Order the valve", QueuedTask(buildJsonObject { put("title", "Order the valve") }, listOf("parts")), "k2",
+    )
+
+    @Test
+    fun `a first text with no signal is kept with its photo and goes once there is one`() = runTest {
+        signal = false
+        assertNull(sendFirst())
+        assertEquals("Maria Alvarez", store.rows.single().title)
+
+        signal = true
+        answer = { MockResponse(code = 201, body = conversation) }
+        outbox.flush()
+        assertTrue(store.rows.isEmpty())
+        val sent = requests.single()
+        assertEquals("/v1/conversations" to "k1", sent.path to sent.key)
+        assertTrue("AQI=" in sent.body && "+14165550142" in sent.body)
+        assertTrue(notices.isEmpty())
+    }
+
+    @Test
+    fun `a first text that is turned down at once is not kept`() = runTest {
+        answer = { MockResponse(code = 403, body = """{"error":{"code":"forbidden","message":"No."}}""") }
+        assertTrue(runCatching { sendFirst() }.exceptionOrNull() is ApiException)
+        assertTrue(store.rows.isEmpty())
+        assertTrue(notices.isEmpty())
+    }
+
+    @Test
+    fun `one that would arrive at night waits for a yes, and sending it again is that yes`() = runTest {
+        signal = false
+        sendFirst()
+        signal = true
+        answer = { MockResponse(code = 409, body = """{"error":{"code":"quiet_hours_confirmation_required","message":"It's late."}}""") }
+        outbox.flush()
+        val kept = store.rows.single()
+        assertTrue(kept.blocked && kept.asksAboutNight)
+        assertEquals(listOf("k1"), notices.map { it.localId })
+
+        answer = { MockResponse(code = 201, body = conversation) }
+        outbox.retry("k1")
+        assertTrue("\"quiet_hours_confirmed\":true" in requests.last().body)
+        assertTrue(store.rows.isEmpty())
+    }
+
+    @Test
+    fun `a new task with no signal is made later with its new tag`() = runTest {
+        signal = false
+        assertNull(makeTask())
+        signal = true
+        answer = { MockResponse(code = 201, body = if (it.path == "/v1/tasks") madeTask else """{"labels":[]}""") }
+        outbox.flush()
+        assertEquals(listOf("/v1/tasks", "/v1/tasks/t9/tags"), requests.map { it.path })
+        assertEquals("k2", requests.first().key)
+        assertTrue(store.rows.isEmpty())
+    }
+
+    @Test
+    fun `a task made with a signal is answered at once, and its form adds the new tag`() = runTest {
+        answer = { MockResponse(code = 201, body = madeTask) }
+        assertEquals("t9", makeTask()?.id)
+        assertEquals(listOf("/v1/tasks"), requests.map { it.path })
         assertTrue(store.rows.isEmpty())
     }
 }

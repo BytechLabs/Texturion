@@ -200,6 +200,8 @@ import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.features.shell.onlyLine
 import com.loonext.android.features.shell.phoneLineName
 import com.loonext.android.features.settings.LabeledSwitchRow
+import com.loonext.android.features.thread.WaitingStarts
+import com.loonext.android.features.thread.rememberWaitingStarts
 import com.loonext.android.ui.common.ListPicker
 import com.loonext.android.ui.common.SelectAction
 import com.loonext.android.ui.common.asToggleButton
@@ -1623,6 +1625,9 @@ private fun InboxList(
     DisposableEffect(controller) { onDispose(controller::leave) }
     LaunchedEffect(controller) { controller.start() }
     LaunchedEffect(controller, phoneLineId) { controller.selectShellLine(phoneLineId) }
+    val kept = rememberWaitingStarts(graph, companyId, me.user_id, QueuedKind.FIRST_TEXT, onSent = controller::scheduleRealtimeRefresh)
+    val waiting: (@Composable () -> Unit)? =
+        if (kept.isEmpty()) null else ({ WaitingStarts(graph, kept, QueuedKind.FIRST_TEXT) })
     // #508: land on the filter another surface asked for. Keyed on the token so
     // a repeat request re-fires, and reported as consumed so it cannot re-apply
     // on the next recomposition and undo a filter the reader changed by hand.
@@ -1776,10 +1781,10 @@ private fun InboxList(
                             SkeletonList(rows = 8)
                         }
 
-                        is LoadState.Failed -> LoadError(
-                            current.message,
-                            onRetry = { controller.reload(showLoading = true) },
-                        )
+                        is LoadState.Failed -> Column {
+                            waiting?.invoke()
+                            LoadError(current.message, onRetry = { controller.reload(showLoading = true) })
+                        }
 
                         is LoadState.Ready -> RefreshBox(
                             isRefreshing = controller.refreshing,
@@ -1794,6 +1799,7 @@ private fun InboxList(
                                 outboxStatuses = outboxStatuses,
                                 meUserId = me.user_id,
                                 barHeight = barHeight,
+                                waiting = waiting,
                                 onOpen = { id ->
                                     controller.markLocallyRead(id)
                                     onOpen(id)
@@ -2095,11 +2101,19 @@ private fun ConversationListPane(
     meUserId: String,
     /** How much of the foot of the list the selection bar covers. */
     barHeight: Dp,
+    /** First texts that wait for a signal. */
+    waiting: (@Composable () -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
     val pinned = controller.pinnedRows
     val rows = controller.rows
-    val listState = rememberListFromTop(if (pinned.isEmpty()) rows.firstOrNull()?.id else "pinned")
+    val listState = rememberListFromTop(
+        when {
+            waiting != null -> "waiting"
+            pinned.isNotEmpty() -> "pinned"
+            else -> rows.firstOrNull()?.id
+        },
+    )
     LaunchedEffect(listState, controller) {
         snapshotFlow {
             val info = listState.layoutInfo
@@ -2112,7 +2126,7 @@ private fun ConversationListPane(
     }
 
     val empty = rows.isEmpty() && pinned.isEmpty()
-    if (empty) {
+    if (empty && waiting == null) {
         EmptyState(
             title = when {
                 // #508: an empty Unanswered list is the best news this
@@ -2148,6 +2162,7 @@ private fun ConversationListPane(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = maxOf(24.dp, barHeight)),
     ) {
+        if (waiting != null) item(key = "waiting") { waiting() }
         if (pinned.isNotEmpty()) {
             item(key = "pinned-header") {
                 SectionHeader(t("inbox.sectionPinned"))

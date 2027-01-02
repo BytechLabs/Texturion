@@ -21,10 +21,19 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
-/** D226: what a row in the outbox is. */
+/** D226: what a row in the outbox is. D351: FIRST_TEXT starts a conversation and TASK is a new task. */
 @Serializable
-enum class QueuedKind { TEXT, NOTE, DONE, CHECKLIST }
+enum class QueuedKind { TEXT, NOTE, DONE, CHECKLIST, FIRST_TEXT, TASK }
+
+/** A new task as the server is asked for it. */
+@Serializable
+data class QueuedTask(
+    val body: JsonObject,
+    /** Tags typed by name, which can only be added once the task exists. */
+    val newTags: List<String> = emptyList(),
+)
 
 /**
  * An outgoing message is saved before contacting the server. A refusal blocks
@@ -86,6 +95,13 @@ data class QueuedSend(
     val workPhase: String? = null,
     /** The note is on the server. [media] is the files it still waits for. */
     val savedNoteId: String? = null,
+    /** Who a first text is for, or what a new task is called. */
+    val title: String? = null,
+    /** A first text, without its photos: those are in [media]. */
+    val firstText: ComposeBody? = null,
+    /** It was turned down only because it is night where the customer is. */
+    val asksAboutNight: Boolean = false,
+    val task: QueuedTask? = null,
 )
 
 /** One queued photo: a file in this app's storage, plus what it is. */

@@ -27,6 +27,7 @@ import com.loonext.android.ui.theme.LoonextTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
 import org.junit.Assert.assertEquals
@@ -175,16 +176,18 @@ class NewTaskSheetTest {
     }
 
     @Test
-    fun `pressing Create again after no answer sends the same key`() {
+    fun `with no answer the phone keeps the task, and sends it again under the same key`() {
         show()
         server.refusal = MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
         title().performTextInput("Order a filter")
         press("Create task")
-        waitForText("Couldn't create the task. Try again.")
+        waitUntil { !open }
+        waitForText("Saved on this phone. It’s added when there’s a signal.")
         val lost = server.keys.toSet()
         server.refusal = null
-        press("Create task")
-        waitUntil { !open }
+        runBlocking {
+            assertEquals(1, server.graph.outbox.flush().sent.size)
+        }
         assertEquals(1, lost.size)
         assertTrue(lost.single().isNotEmpty())
         assertEquals(lost.single(), server.keys.last())

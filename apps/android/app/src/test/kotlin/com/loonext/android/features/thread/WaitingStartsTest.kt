@@ -1,0 +1,150 @@
+package com.loonext.android.features.thread
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.i18n.LocalAppLocale
+import com.loonext.android.features.inbox.InboxTab
+import com.loonext.android.features.shell.MainShell
+import com.loonext.android.features.shell.ShellCounts
+import com.loonext.android.features.shell.ShellTab
+import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.features.tasks.TasksTab
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.common.previewMe
+import com.loonext.android.ui.theme.LoonextTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** D351: what was started with no signal stands over the list it will be in. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WaitingStartsTest {
+    @get:Rule(order = 0)
+    val preferences = SessionPreferencesRule()
+
+    @get:Rule(order = 1)
+    internal val server = TaskTestServer(preferences)
+
+    @get:Rule(order = 2)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private fun row(id: String, kind: QueuedKind, title: String, body: String = "") = QueuedSend(
+        localId = id, companyId = "co_1", conversationId = "", body = body, createdAt = "2026-12-25T10:00:0$id" + "Z",
+        attempts = 1, lastError = "No connection.", ownerUserId = "usr_1", kind = kind, title = title,
+    )
+
+    private fun show(tab: ShellTab, rows: List<QueuedSend>, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+        runBlocking { rows.forEach { server.graph.outbox.store.put(it) } }
+        server.answer(
+            "GET /v1/tasks",
+            """{"data":[{"id":"t1","company_id":"co_1","title":"Fix the sink","done":false,"created_by_user_id":"usr_1",
+                "created_at":"2026-07-01T00:00:00Z","updated_at":"2026-07-01T00:00:00Z"}],"next_cursor":null}""",
+        )
+        server.answer(
+            "GET /v1/conversations",
+            """{"data":[{"id":"c1","company_id":"co_1","contact_id":"p1","phone_number_id":"n1","status":"open","is_spam":false,
+                "last_message_at":"2026-12-25T09:00:00Z","created_at":"2026-12-25T09:00:00Z","updated_at":"2026-12-25T09:00:00Z",
+                "last_message_preview":"Is somebody still coming today?",
+                "contact":{"id":"p1","name":"Omar Haddad","phone_e164":"+14165550101"}}],"next_cursor":null}""",
+        )
+        compose.setContent {
+            LoonextTheme(darkTheme = dark) {
+                CompositionLocalProvider(
+                    LocalAppLocale provides locale,
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                ) {
+                    MainShell(ShellCounts(), 0, tab, {}, {}, {}) { shown, modifier ->
+                        if (shown != tab) return@MainShell
+                        if (tab == ShellTab.Tasks) {
+                            TasksTab(server.graph, "co_1", previewMe(), modifier, onOpenTask = {})
+                        } else {
+                            Column(modifier) {
+                                InboxTab(
+                                    graph = server.graph, companyId = "co_1", me = previewMe(), destination = null,
+                                    onDestinationConsumed = {}, onOpenThread = { _, _, _ -> }, onOpenTask = {}, onComposeNew = {},
+                                    onOpenContact = {}, onOpenTeam = {}, phoneLineId = null, scheduledOpen = false, onCloseScheduled = {},
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        waitFor(if (tab == ShellTab.Tasks) "Fix the sink" else "Omar Haddad")
+    }
+
+    private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(text: String) = waitUntil { shows(text) }
+
+    private fun waitUntil(met: () -> Boolean) = compose.waitUntil(30_000) {
+        compose.waitForIdle()
+        met()
+    }
+
+    private fun press(text: String) = compose.onNode(hasText(text) and hasClickAction()).performClick()
+
+    private fun kept() = runBlocking { server.graph.outbox.store.all() }
+
+    private val words = "Hi Maria, it's Sam from Brightside. I can look at the leak on Tuesday morning."
+
+    @Test
+    fun `a first text stands over the inbox until it goes, and can be deleted`() {
+        show(ShellTab.Inbox, listOf(row("1", QueuedKind.FIRST_TEXT, "Maria Alvarez", words)))
+        waitFor("Waiting for a signal")
+        assertFalse(shows("Try again"))
+        compose.keepPicture("waiting-first-text")
+
+        press("Maria Alvarez")
+        press("Delete")
+        waitFor("It hasn’t been sent.")
+        press("Delete")
+        waitUntil { kept().isEmpty() && !shows("Maria Alvarez") }
+    }
+
+    @Test
+    fun `a refused one says why and offers the next step, in French with large text`() {
+        show(
+            ShellTab.Inbox,
+            listOf(
+                row("1", QueuedKind.FIRST_TEXT, "Marie-Christine Thibodeau-Lafleur", words)
+                    .copy(blocked = true, asksAboutNight = true, lastError = "Il est environ 22 h pour ce client."),
+                row("2", QueuedKind.FIRST_TEXT, "(514) 555-0142", words),
+            ),
+            dark = true, locale = "fr-CA", fontScale = 1.6f,
+        )
+        waitFor("Envoyer quand même")
+        compose.keepPicture("waiting-first-text-large")
+    }
+
+    @Test
+    fun `new tasks stand over the list, however many there are`() {
+        show(
+            ShellTab.Tasks,
+            (1..7).map { row("$it", QueuedKind.TASK, if (it == 1) "Order the shower valve" else "Basement job $it") } +
+                row("8", QueuedKind.TASK, "Quote the new boiler").copy(blocked = true, lastError = "You can't add tasks any more."),
+        )
+        waitFor("Order the shower valve")
+        assertTrue(shows("Fix the sink"))
+        compose.keepPicture("waiting-tasks")
+        assertEquals(8, kept().size)
+    }
+}
