@@ -2,7 +2,7 @@ import { companySettingDefault, hasBusinessHours, instantForWallClock, wallClock
 import type { BusinessHours, Weekday } from "@loonext/shared";
 
 import { assignedPlan, dispatchConflicts } from "./dispatch";
-import type { DispatchChange, DispatchDay, DispatchPlan, DispatchTask, StoredPlan, WorkerHours } from "./dispatch";
+import type { DispatchChange, DispatchDay, DispatchPlan, DispatchTask, OnCallShift, StoredPlan, WorkerHours } from "./dispatch";
 import { publicRepeat } from "./repeat";
 import type { PublicRepeat } from "./repeat";
 
@@ -67,8 +67,12 @@ export interface PlannerWeek {
     /**
      * By date: whether they're off, their working day, and when they're next free.
      * `rest` is a weekend nobody said they work, so it isn't offered unless asked for.
+     * `on_call` is when they are rung that day. A null `from` or `until` is a side it has no end on: since before the day,
+     * past it, or all of it.
      */
-    days: Record<string, { off: boolean; rest: boolean; start: string; end: string; free: string }>;
+    days: Record<string, {
+      off: boolean; rest: boolean; start: string; end: string; free: string; on_call: { from: string | null; until: string | null }[];
+    }>;
   }[];
   tasks: {
     id: string;
@@ -278,6 +282,46 @@ export function withOfferedTimes(plan: StoredPlan): StoredPlan {
   return { ...plan, blocks: [...plan.blocks, ...held].toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)) };
 }
 
+/** Each person's time on call, without what a later shift for the same number covers, as `on_call_shift_at` picks. */
+function timesOnCall(shifts: OnCallShift[]): Map<string, { from: number; until: number }[]> {
+  const people = new Map<string, { from: number; until: number }[]>();
+  const sorted = shifts.toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at));
+  for (const shift of sorted) {
+    let from = ms(shift.starts_at);
+    const until = ms(shift.ends_at);
+    const mine = people.get(shift.user_id) ?? [];
+    people.set(shift.user_id, mine);
+    for (const other of sorted) {
+      if (other.phone_number_id !== shift.phone_number_id || ms(other.starts_at) <= ms(shift.starts_at) || ms(other.starts_at) >= until) continue;
+      if (ms(other.starts_at) > from) mine.push({ from, until: ms(other.starts_at) });
+      from = Math.max(from, ms(other.ends_at));
+    }
+    if (from < until) mine.push({ from, until });
+  }
+  for (const [person, times] of people) {
+    const joined: { from: number; until: number }[] = [];
+    for (const time of times.toSorted((a, b) => a.from - b.from)) {
+      const last = joined.at(-1);
+      if (last && time.from <= last.until) last.until = Math.max(last.until, time.until);
+      else joined.push({ ...time });
+    }
+    people.set(person, joined);
+  }
+  return people;
+}
+
+/**
+ * When somebody is rung on a day. One that starts or ends at midnight says so, or a night that is somebody else's from
+ * midnight would read as theirs.
+ */
+function onCallOn(day: DispatchDay, times: { from: number; until: number }[] | undefined, timeZone: string) {
+  const [opens, closes] = [ms(day.start), ms(day.end)];
+  return (times ?? []).flatMap(({ from, until }) => from >= closes || until <= opens ? [] : [{
+    from: from < opens || (from === opens && until >= closes) ? null : wallClock(from, timeZone).time,
+    until: until > closes || (until === closes && from <= opens) ? null : wallClock(until, timeZone).time,
+  }]);
+}
+
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const taken = withOfferedTimes(plan);
   const offers = new Map(plan.offers?.map((offer) => [offer.task_id, offer]));
@@ -291,6 +335,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   };
   const warned = warnings(assignedPlan(plan), now);
   const held = heldTimes(plan);
+  const onCall = timesOnCall(plan.on_call ?? []);
   const mayBePicked = (block: StoredPlan["blocks"][number]): PlannerWarning | null => {
     if (done.has(block.task_id) || ms(block.ends_at) <= now) return null;
     const time = held.find((other) => other.assignee_id === block.assignee_id && other.task_id !== block.task_id &&
@@ -317,6 +362,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
           start: opens ? wallClock(ms(opens), plan.timezone).time : USUAL_START,
           end: closes ? wallClock(ms(closes), plan.timezone).time : USUAL_END,
           free: nextFree(taken, day, id, now),
+          on_call: onCallOn(day, onCall.get(id), plan.timezone),
         }];
       })),
     })),

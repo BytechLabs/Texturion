@@ -226,6 +226,49 @@ describe("the Planner week", () => {
   });
 });
 
+describe("who is on call", () => {
+  const members = [{ id: "sam", name: "Sam" }, { id: "mia", name: "Mia" }];
+  const shift = (user_id: string, starts_at: string, ends_at: string, phone_number_id: string | null = null) => ({ user_id, starts_at, ends_at, phone_number_id });
+  const onCall = (...on_call: ReturnType<typeof shift>[]) => {
+    const week = plannerWeek({ ...plan([], [], members), on_call }, MORNING);
+    return Object.fromEntries(week.people.map(({ id, days }) => [id, Object.fromEntries(
+      Object.entries(days).flatMap(([date, { on_call: times }]) => times.length > 0 ? [[date, times.map(({ from, until }) => `${from} ${until}`)]] : []),
+    )]));
+  };
+
+  it("says when a night starts, and when it ends the next morning", () => {
+    expect(onCall(shift("sam", "2026-12-22T02:00:00Z", "2026-12-22T16:00:00Z"))).toEqual({ sam: { "2026-12-21": ["18:00 null"], "2026-12-22": ["null 08:00"] }, mia: {} });
+  });
+
+  it("says each day of a longer one, and when it ends", () => {
+    expect(onCall(shift("sam", "2026-12-20T17:00:00Z", "2026-12-23T01:00:00Z"))).toEqual({
+      sam: { "2026-12-21": ["null null"], "2026-12-22": ["null 17:00"] }, mia: {},
+    });
+  });
+
+  it("says midnight where one hands over to another, and not for a whole day", () => {
+    expect(onCall(
+      shift("sam", "2026-12-22T02:00:00Z", "2026-12-22T08:00:00Z"), shift("mia", "2026-12-22T08:00:00Z", "2026-12-22T16:00:00Z"),
+    )).toEqual({ sam: { "2026-12-21": ["18:00 00:00"] }, mia: { "2026-12-22": ["00:00 08:00"] } });
+    expect(onCall(shift("sam", "2026-12-21T08:00:00Z", "2026-12-23T08:00:00Z"))).toEqual({
+      sam: { "2026-12-21": ["null null"], "2026-12-22": ["null null"] }, mia: {},
+    });
+  });
+
+  it("takes off what somebody else covers", () => {
+    expect(onCall(
+      shift("sam", "2026-12-21T16:00:00Z", "2026-12-23T08:00:00Z"), shift("mia", "2026-12-22T01:00:00Z", "2026-12-22T21:00:00Z"),
+    )).toEqual({ sam: { "2026-12-21": ["08:00 17:00"], "2026-12-22": ["13:00 00:00"] }, mia: { "2026-12-21": ["17:00 null"], "2026-12-22": ["null 13:00"] } });
+  });
+
+  it("keeps somebody on call for the other numbers, and says two shifts that meet once", () => {
+    expect(onCall(
+      shift("sam", "2026-12-21T16:00:00Z", "2026-12-21T20:00:00Z"), shift("mia", "2026-12-21T18:00:00Z", "2026-12-21T19:00:00Z", "office"),
+      shift("sam", "2026-12-21T20:00:00Z", "2026-12-21T22:00:00Z", "office"),
+    )).toEqual({ sam: { "2026-12-21": ["08:00 14:00"] }, mia: { "2026-12-21": ["10:00 11:00"] } });
+  });
+});
+
 describe("a visit nobody is going to yet", () => {
   const visit = block("open", "a", "2026-12-22T16:00:00Z", "2026-12-22T18:00:00Z");
   const stored: StoredPlan = {

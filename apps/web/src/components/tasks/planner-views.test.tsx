@@ -76,6 +76,20 @@ describe("a day on a phone", () => {
     expect(container.querySelectorAll("li .app-hatch")).toHaveLength(1);
   });
 
+  it("says who is on call, also on a day they never work", () => {
+    const night = (date: string, on_call: { from: string | null; until: string | null }[]) => ({ ...week.people[2].days[date], on_call });
+    const ali = { ...week.people[2], days: { ...week.people[2].days, [TUE]: night(TUE, [{ from: "18:00", until: null }]), [SAT]: night(SAT, [{ from: null, until: null }]) } };
+    const rota = { ...week, people: [week.people[0], week.people[1], ali] };
+    const { rerender } = render(<DayList week={rota} date={TUE} {...actions()} onDate={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Ali/ }).textContent).toMatch(/Ali.*On call from 6\sPM$/);
+    expect(screen.queryByText("Nothing booked")).toBeNull();
+    rerender(<DayList week={rota} date={SAT} {...actions()} onDate={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Ali/ }).textContent).toMatch(/Not working\nOn call$/);
+    screen.getByText("Not working: Sam, Mia");
+    rerender(<WeekGrid week={rota} {...actions()} onDropTask={vi.fn()} onMove={vi.fn()} />);
+    expect(screen.getAllByText(/^On call/).map((note) => note.closest("td")?.cellIndex)).toEqual([2, 6]);
+  });
+
   it("books somebody from their name, moves what they have, and changes a day off from the day off", () => {
     const { onBook, onMoveDay, onTimeOff, ...rest } = actions();
     render(<DayList week={week} date={TUE} {...{ onBook, onMoveDay, onTimeOff }} {...rest} onDate={vi.fn()} />);

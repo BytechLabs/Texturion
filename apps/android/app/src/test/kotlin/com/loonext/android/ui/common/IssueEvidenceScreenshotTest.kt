@@ -1704,8 +1704,8 @@ class IssueEvidenceScreenshotTest {
             val day = it.name.take(3).lowercase()
             if (it == shut || it in closed) "\"$day\":null" else "\"$day\":{\"open\":\"08:00\",\"close\":\"17:00\"}"
         }
-        fun week(free: String = "08:00", off: (java.time.LocalDate) -> Boolean) = days.joinToString(",", "{", "}") {
-            "\"$it\":{\"off\":${off(it)},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"${if (it == today) free else "08:00"}\"}"
+        fun week(free: String = "08:00", onCall: String = "", off: (java.time.LocalDate) -> Boolean) = days.joinToString(",", "{", "}") {
+            "\"$it\":{\"off\":${off(it)},\"start\":\"08:00\",\"end\":\"17:00\",\"free\":\"${if (it == today) free else "08:00"}\",\"on_call\":[${if (it == today) onCall else ""}]}"
         }
         val open = week { it.dayOfWeek == shut }
         val lee = week { it.dayOfWeek == shut || it in today..today.plusDays(2) }
@@ -1713,8 +1713,8 @@ class IssueEvidenceScreenshotTest {
             {"today":"$today","days":[${days.joinToString(",") { "\"$it\"" }}],"more_tasks":false,
               "people":[
                 {"id":"usr_1","name":"Dana Brightside","hours":${hours()},"own_hours":false,"days":$open},
-                {"id":"usr_2","name":"Sam Rivera","hours":${hours()},"own_hours":false,"days":${week("10:00") { it.dayOfWeek == shut }}},
-                {"id":"usr_3","name":"Priya Nair","hours":${hours()},"own_hours":false,"days":$open},
+                {"id":"usr_2","name":"Sam Rivera","hours":${hours()},"own_hours":false,"days":${week("10:00", """{"from":"18:00"}""") { it.dayOfWeek == shut }}},
+                {"id":"usr_3","name":"Priya Nair","hours":${hours()},"own_hours":false,"days":${week(onCall = """{"until":"08:00"}""") { it.dayOfWeek == shut }}},
                 {"id":"usr_4","name":"Lee Brennan","hours":${hours()},"own_hours":true,"days":$lee,
                   "time_off":[{"id":"o1","from":"$today","to":"${today.plusDays(2)}"},{"id":"o2","from":"${today.plusDays(20)}","to":"${today.plusDays(20)}"}]},
                 {"id":"usr_5","name":"Ada Moss","hours":${hours(today.dayOfWeek)},"own_hours":true,"days":${week { it.dayOfWeek == shut || it.dayOfWeek == today.dayOfWeek }}}

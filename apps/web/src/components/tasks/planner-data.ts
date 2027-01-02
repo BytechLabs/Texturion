@@ -9,7 +9,7 @@ import { keys } from "@/lib/api/keys";
 import { sendEach } from "@/lib/api/send-each";
 import type { BusinessHours, TaskRepeat, TextOffer } from "@/lib/api/types";
 import { useActiveCompany } from "@/lib/company/provider";
-import { formatScheduleDay, formatWallTimes } from "@/lib/format/time";
+import { formatScheduleDay, formatWallTime, formatWallTimes } from "@/lib/format/time";
 
 import { askToText } from "./ask-to-text";
 import { mondayOf, shiftDay } from "./day-keys";
@@ -64,7 +64,11 @@ export interface PlannerPerson {
   /** Days they are away, from today or the first day loaded on. */
   time_off: TimeOff[];
   /** `rest` is a weekend nobody said they work. */
-  days: Record<string, { off: boolean; rest?: boolean; start: string; end: string; free: string }>;
+  days: Record<string, {
+    off: boolean; rest?: boolean; start: string; end: string; free: string;
+    /** When they are on call that day: no `from` is from its start on, no `until` is to its end or past it. An older server doesn't say. */
+    on_call?: { from: string | null; until: string | null }[];
+  }>;
 }
 
 export interface PlannerTask {
@@ -427,15 +431,29 @@ export function awayOn(person: PlannerPerson, date: string): TimeOff | undefined
 }
 
 /**
+ * "On call from 6 PM", or null. A line for each time of a day with several. `besideDayBefore` leaves out the morning a
+ * night ends on, where the day it started stands next to it.
+ */
+export function onCallWords(person: PlannerPerson, date: string, t: Translate, besideDayBefore = false): string | null {
+  const times = person.days[date]?.on_call?.filter(({ from, until }) => !(besideDayBefore && !from && until && until <= "12:00")) ?? [];
+  if (times.length === 0) return null;
+  return times.map(({ from, until }) => {
+    if (from && until) return t("tasks.planOnCallTimes", { times: formatWallTimes(from, until, t.locale) });
+    if (from) return t("tasks.planOnCallFrom", { time: formatWallTime(from, t.locale) });
+    return until ? t("tasks.planOnCallUntil", { time: formatWallTime(until, t.locale) }) : t("tasks.planOnCall");
+  }).join("\n");
+}
+
+/**
  * People whose days here are exactly the same share a row, so a crew on one task is
- * said once. Somebody who is free or away has their own. The apps do the same, and
+ * said once. Somebody who is free, away or on call has their own. The apps do the same, and
  * `vectors/planner-rows.json` holds the cases.
  */
 export function rowsOf(week: PlannerWeek, dates: string[]): PlannerPerson[][] {
   const rows = new Map<string, PlannerPerson[]>();
   for (const person of week.people) {
     const visits = week.bookings.filter((booking) => booking.assignee_id === person.id && dates.includes(booking.date));
-    const isOwn = visits.length === 0 || dates.some((date) => awayOn(person, date));
+    const isOwn = visits.length === 0 || dates.some((date) => awayOn(person, date) !== undefined || (person.days[date]?.on_call ?? []).length > 0);
     const key = isOwn ? person.id : JSON.stringify([
       dates.map((date) => person.days[date]?.off ?? false),
       visits.map(({ task_id, date, start, end, warning }) =>

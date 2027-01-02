@@ -54,7 +54,7 @@ class PlannerDataTest {
         val rows: List<List<String>>,
     ) {
         @Serializable
-        data class Who(val id: String, val away: List<String>? = null)
+        data class Who(val id: String, val away: List<String>? = null, val on_call: String? = null)
 
         @Serializable
         data class Visit(
@@ -90,14 +90,14 @@ class PlannerDataTest {
     @Test
     fun `people whose days are the same share a row, on every client`() {
         val cases = Json.decodeFromString<List<RowCase>>(vectors("planner-rows"))
-        assertEquals(8, cases.size)
+        assertEquals(9, cases.size)
         for (case in cases) {
             val week = PlannerWeek(
                 today = case.dates[0],
                 days = case.dates,
-                people = case.people.map { (id, away) ->
+                people = case.people.map { (id, away, onCall) ->
                     PlannerPerson(
-                        id, id, days = case.dates.associateWith { free },
+                        id, id, days = case.dates.associateWith { if (it == onCall) free.copy(on_call = listOf(OnCallTime(from = "18:00"))) else free },
                         time_off = listOfNotNull(away?.let { TimeOff("off", it[0], it[1]) }),
                     )
                 },
@@ -108,6 +108,18 @@ class PlannerDataTest {
             )
             assertEquals(case.name, case.rows, week.rows(case.dates).map { row -> row.map { it.id } })
         }
+    }
+
+    @Test
+    fun `somebody on call has it said with the hour it starts or ends`() {
+        fun words(locale: String, vararg times: OnCallTime) =
+            sam.copy(days = mapOf("2026-12-22" to free.copy(off = true, on_call = times.toList()))).onCallWords("2026-12-22", locale)?.replace('\u00A0', ' ')
+        assertEquals("On call from 6 PM", words("en", OnCallTime(from = "18:00")))
+        assertEquals("On call until 5:30 PM", words("en", OnCallTime(until = "17:30")))
+        assertEquals("On call", words("en", OnCallTime()))
+        assertEquals("On call 8 AM – 12 PM\nOn call from 6 PM", words("en", OnCallTime("08:00", "12:00"), OnCallTime(from = "18:00")))
+        assertEquals("De garde dès 18 h", words("fr-CA", OnCallTime(from = "18:00")))
+        assertEquals(null, words("en"))
     }
 
     @Test

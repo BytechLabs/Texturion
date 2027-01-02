@@ -15,7 +15,7 @@ import type { RecordAction, RecordSubAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
-import { areAllOff, awayOn, bookedOn, namesOf, needsLook, pastDue, pickedText, rowsOf, tasksOffered, tasksToBook, visitOf, warningText } from "./planner-data";
+import { areAllOff, awayOn, bookedOn, namesOf, needsLook, onCallWords, pastDue, pickedText, rowsOf, tasksOffered, tasksToBook, visitOf, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWarning, PlannerWeek, TimeOff } from "./planner-data";
 import { useTaskClock } from "./task-clock";
 
@@ -93,7 +93,7 @@ function RowNames({ people, note, actions, menuSide, className }: {
             </>
           )} />
         </span>
-        {note && <span className="block text-[13px] font-normal text-app-muted">{note}</span>}
+        {note && <span className="block whitespace-pre-line text-[13px] font-normal text-app-muted">{note}</span>}
       </span>
     </>
   );
@@ -310,6 +310,7 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
                 const off = person && awayOn(person, date);
                 const isOffStart = off && (index === 0 || off.from === date);
                 const cell = `${personId}:${date}`;
+                const onCall = person && onCallWords(person, date, t, index > 0);
                 const day = formatWallDay(date, t.locale);
                 const label = person
                   ? t("tasks.planBookOn", { name: namesOf(people, t), day })
@@ -340,6 +341,7 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
                     <div className="pointer-events-none relative space-y-1 pb-5 *:pointer-events-auto">
                       {isOffStart && <AwayBand person={person} off={off} shownUntil={days.at(-1) ?? date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
                         className="text-xs" />}
+                      {onCall && <p className={cn("w-fit whitespace-pre-line rounded-md px-1.5 py-1 text-xs text-app-muted", person.days[date]?.off && "bg-app-inset")}>{onCall}</p>}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
                         return task && <BookingCard key={booking.id} booking={booking} late={pastDue(week, booking)} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen}
@@ -395,7 +397,7 @@ export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
   const isAlone = week.people.length === 1;
   /** Somebody who never works this weekday, with nothing booked, is only a name at the end. */
   const isIdle = (person: PlannerPerson) => !isAlone && (person.days[date]?.off ?? false) &&
-    !awayOn(person, date) && bookingsOn(week, person.id, date).length === 0;
+    !awayOn(person, date) && !onCallWords(person, date, t) && bookingsOn(week, person.id, date).length === 0;
   const idle = week.people.filter(isIdle);
   const canPlan = canBook || idle.some(canSetOff);
   const cards = (bookings: PlannerBooking[], isUnderOff = false) => bookings.map((booking) => {
@@ -423,10 +425,14 @@ export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
           const [person] = people;
           const bookings = bookingsOn(week, person.id, date);
           const off = awayOn(person, date);
+          const isFree = bookings.length === 0 && !off;
+          const onCall = onCallWords(person, date, t);
+          const isRest = isFree && (person.days[date]?.off ?? false);
+          const nothing = isFree ? t("tasks.planNothing") : undefined;
           return (
             <li key={person.id}>
               <RowNames people={people} className="min-h-12 gap-3 px-4 py-2"
-                note={bookings.length === 0 && !off ? t("tasks.planNothing") : undefined}
+                note={onCall ? [isRest && t("tasks.planNeverWorks"), onCall].filter(Boolean).join("\n") : nothing}
                 actions={actionsFor(people, canMove(week, person.id, date) ? [date] : [], date)} />
               {(off !== undefined || bookings.length > 0) && (
                 <div className="space-y-2 px-4 pb-4">

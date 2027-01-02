@@ -449,12 +449,16 @@ enum A11yFixtureData {
         for day in days {
             working[day] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         }
+        var tonight = working
+        tonight[today] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30", "on_call": [["from": "18:00"]]] as [String: Any]
+        var lastNight = working
+        lastNight[today] = ["off": false, "start": "08:30", "end": "16:30", "free": "08:30", "on_call": [["until": "08:00"]]] as [String: Any]
         var away = working
         away[today] = ["off": true, "start": "08:30", "end": "16:30", "free": "08:30"] as [String: Any]
         let crew: [[String: Any]] = [
-            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": working,
+            ["id": "u1", "name": "Sam Rivera", "hours": hours, "own_hours": true, "days": tonight,
              "time_off": [["id": "off-1", "from": days[8], "to": days[10]]]],
-            ["id": "u2", "name": "Dana Whitcomb", "hours": hours, "own_hours": false, "days": working],
+            ["id": "u2", "name": "Dana Whitcomb", "hours": hours, "own_hours": false, "days": lastNight],
             ["id": "u3", "name": "Lee Brennan", "hours": hours, "own_hours": true, "days": away,
              "time_off": [["id": "off-2", "from": today, "to": PlannerClock.shift(today, by: 2)]]],
             ["id": "u4", "name": "Ada Moss", "hours": hours, "own_hours": true, "days": away],

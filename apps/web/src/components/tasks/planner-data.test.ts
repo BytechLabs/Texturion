@@ -4,7 +4,7 @@ import { makeTranslate } from "@/i18n/translate";
 
 import nextFree from "../../../../../packages/shared/vectors/planner-free.json";
 import cases from "../../../../../packages/shared/vectors/planner-rows.json";
-import { addMinutes, bookedMessage, changeFor, clashOf, hasWork, minutesBetween, nextWorkingDay, rowsOf, timesInPlan, usualTimes, visitOf, visitsLeft, withDaysOf, withVisits } from "./planner-data";
+import { addMinutes, bookedMessage, changeFor, clashOf, hasWork, minutesBetween, nextWorkingDay, onCallWords, rowsOf, timesInPlan, usualTimes, visitOf, visitsLeft, withDaysOf, withVisits } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -71,11 +71,40 @@ describe("what a booking starts with", () => {
 
 describe("who shares a row", () => {
   it.each(cases)("$name", ({ dates, people, visits, rows }) => {
-    const crew = people.map(({ id, away }: { id: string; away?: string[] }) =>
-      ({ ...person(id), time_off: away ? [{ id: "off", from: away[0], to: away[1] }] : [] }));
+    const crew = people.map(({ id, away, on_call }: { id: string; away?: string[]; on_call?: string }) =>
+      ({ ...person(id, on_call ? { [on_call]: { off: false, start: "08:00", end: "17:00", free: "08:00", on_call: [{ from: "18:00", until: null }] } } : {}), time_off: away ? [{ id: "off", from: away[0], to: away[1] }] : [] }));
     const booked = visits.map(({ who, task: task_id, warning, ...at }: { who: string; task: string; warning?: { reason: string }; date: string; start: string; end: string }, index) =>
       booking(`b${index}`, { assignee_id: who, task_id, ...at, warning: warning ? { reason: "hours" } : null }));
     expect(rowsOf({ ...week(booked, crew), days: dates }, dates).map((row) => row.map(({ id }) => id))).toEqual(rows);
+  });
+});
+
+describe("when somebody is on call", () => {
+  const words = (locale: "en" | "fr-CA", ...on_call: { from: string | null; until: string | null }[]) => onCallWords(
+    person("sam", { "2026-12-22": { off: true, start: "08:00", end: "17:00", free: "08:00", on_call } }), "2026-12-22", makeTranslate(locale),
+  )?.replaceAll(/[\u00A0\u202F\u2009]/g, " ") ?? null;
+
+  it("says when it starts or ends that day", () => {
+    expect(words("en", { from: "18:00", until: null })).toBe("On call from 6 PM");
+    expect(words("en", { from: null, until: "17:30" })).toBe("On call until 5:30 PM");
+    expect(words("en", { from: null, until: null })).toBe("On call");
+    expect(words("en", { from: "08:00", until: "12:00" }, { from: "18:00", until: null })).toBe("On call 8 AM – 12 PM\nOn call from 6 PM");
+    expect(words("fr-CA", { from: "18:00", until: null })).toBe("De garde dès 18 h");
+    expect(words("fr-CA", { from: null, until: "08:00" })).toBe("De garde jusqu'à 8 h");
+  });
+
+  it("leaves out the end of a night where the day before stands beside it", () => {
+    const sam = person("sam", { "2026-12-22": {
+      off: false, start: "08:00", end: "17:00", free: "08:00", on_call: [{ from: null, until: "08:00" }, { from: "18:00", until: null }],
+    } });
+    const said = (besideDayBefore: boolean) => onCallWords(sam, "2026-12-22", makeTranslate("en"), besideDayBefore)?.replaceAll("\u00A0", " ");
+    expect(said(false)).toBe("On call until 8 AM\nOn call from 6 PM");
+    expect(said(true)).toBe("On call from 6 PM");
+  });
+
+  it("says nothing on a day they aren't, or for a server that doesn't say", () => {
+    expect(words("en")).toBeNull();
+    expect(onCallWords(person("sam"), "2026-12-22", makeTranslate("en"))).toBeNull();
   });
 });
 

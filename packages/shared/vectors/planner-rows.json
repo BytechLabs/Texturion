@@ -63,6 +63,17 @@
     "rows": [["ana", "cy"], ["ben"]]
   },
   {
+    "name": "somebody on call has their own row, and another day of it doesn't matter",
+    "dates": ["2026-12-28"],
+    "people": [{ "id": "ana" }, { "id": "ben", "on_call": "2026-12-28" }, { "id": "cy", "on_call": "2026-12-29" }],
+    "visits": [
+      { "who": "ana", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "ben", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" },
+      { "who": "cy", "task": "garage", "date": "2026-12-28", "start": "08:00", "end": "12:00" }
+    ],
+    "rows": [["ana", "cy"], ["ben"]]
+  },
+  {
     "name": "a week is the same only when every day of it is",
     "dates": ["2026-12-28", "2026-12-29"],
     "people": [{ "id": "ana" }, { "id": "ben" }, { "id": "cy" }],

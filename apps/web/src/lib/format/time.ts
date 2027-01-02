@@ -7,8 +7,8 @@ import type { Locale } from "@loonext/shared";
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 
-/** "9 h 30" is one time, so it never breaks over two lines. */
-const unbroken = (text: string) => text.replaceAll(/(?<=\d) h(?: (?=\d))?/g, (joint) => joint.replaceAll(" ", "\u{A0}"));
+/** "9 h 30" is one time, so it never breaks over two lines. On the hour the browser writes "09 h", and with minutes "9 h 30". */
+const unbroken = (text: string) => text.replaceAll(/(?<!\d)0(?=\d h)/g, "").replaceAll(/(?<=\d) h(?: (?=\d))?/g, (joint) => joint.replaceAll(" ", "\u{A0}"));
 
 type Moment = Parameters<Intl.DateTimeFormat["formatRange"]>[0];
 
@@ -451,6 +451,12 @@ export function formatWallTimes(start: string, end: string, locale: string): str
   // A range over two days prints both dates, so an overnight one is joined by hand.
   if (until !== at(end)) return `${formatter.format(at(start))} – ${formatter.format(until)}`;
   return formatter.formatRange(at(start), until);
+}
+
+/** "6 PM" or "5:30 PM", "18 h". It never breaks inside. */
+export function formatWallTime(time: string, locale: string): string {
+  return getFormatter(locale, "UTC", { hour: "numeric", ...(!time.endsWith(":00") && { minute: "2-digit" }) }).format(new Date(`2000-01-01T${time}:00Z`))
+    .replaceAll(/\s/g, "\u00A0");
 }
 
 export function formatScheduleDay(date: string, locale: string): string {
