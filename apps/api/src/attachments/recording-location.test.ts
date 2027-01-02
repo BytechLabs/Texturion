@@ -10,7 +10,7 @@ describe("a video doesn't say where it was made (D343)", () => {
     "blanks the place beside the recording and the one a drone writes every second (%o)",
     (options) => {
       const { bytes, picture, pictureBytes } = videoWithPlace(options);
-      const length = bytes.length;
+      const { length } = bytes;
       expect(timesPlaced(bytes)).toBe(13);
 
       expect(stripLocation(bytes, "video/mp4")).toBe(true);
@@ -101,7 +101,7 @@ describe("a video doesn't say where it was made (D343)", () => {
     for (let i = 0; i < many; i += 1) file.set(greedy, 20 + i * greedy.length);
     const started = performance.now();
     stripLocation(file, "video/mp4");
-    expect(performance.now() - started).toBeLessThan(1_500);
+    expect(performance.now() - started).toBeLessThan(1500);
     expect(timesPlaced(file)).toBe(0);
   });
 

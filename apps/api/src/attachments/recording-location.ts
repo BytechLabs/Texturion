@@ -157,7 +157,7 @@ function stretchesOf(file: File, whole: readonly Box[]): [number, number][] | nu
   starts.sort((a, b) => a - b);
   let next = 0;
   return kept
-    .sort((a, b) => a[0] - b[0])
+    .toSorted((a, b) => a[0] - b[0])
     .map(([from, to]) => {
       while (next < starts.length && starts[next] <= from) next += 1;
       return [from, to ?? starts[next] ?? file.bytes.length];
