@@ -46,7 +46,7 @@ import { LOU_SAID_CHARS, LOU_SAID_TURNS, louAnswer, louProblem, louZone } from "
 import type { LouAnswer, LouAnswerOutcome, LouAsker } from "../ai/lou-answer";
 import { louScreenWords } from "../ai/lou-facts";
 import { LOU_PRESS_SET_MOST, LOU_SAYS_WHY, louDismiss, louPressOne, louPressSet, louUndo } from "../ai/lou-press";
-import type { LouPressing, LouSent, LouTook } from "../ai/lou-press";
+import type { LouPressing, LouSent, LouStands, LouTook } from "../ai/lou-press";
 import { louReaderFor, LouUnavailableError } from "../ai/lou-reader";
 import { requireCapability } from "../auth/company";
 import { loadConnectAccount } from "../billing/connect";
@@ -228,6 +228,26 @@ function didOf(answer: unknown, names: readonly string[]): number | null {
   return typeof at === "number" && Number.isInteger(at) && at >= 0 ? at : null;
 }
 
+/**
+ * How many of the things a request adds stand in the list an answer holds, each under what
+ * names it, with its words, and not as what it must not be. Nothing where no list stands there.
+ */
+function standOf(answer: unknown, stands: LouStands): number | null {
+  const list = standsAt(answer, stands.at);
+  if (!Array.isArray(list)) return null;
+  const there = new Map<string, Record<string, unknown>>();
+  for (const one of list as unknown[]) {
+    if (typeof one !== "object" || one === null || Array.isArray(one)) return null;
+    const by = (one as Record<string, unknown>)[stands.by];
+    if (typeof by !== "string") return null;
+    there.set(by.toLowerCase(), one as Record<string, unknown>);
+  }
+  return stands.each.filter((asked) => {
+    const found = there.get(asked.by);
+    return found !== undefined && found[stands.same] === asked.same && found[stands.not] === false;
+  }).length;
+}
+
 /** A yes read whole, or undefined where it is too long or cannot be read. */
 async function yesOf(response: Response): Promise<unknown> {
   try {
@@ -257,7 +277,7 @@ function sendAs(c: Context<AppEnv>): (request: LouSent) => Promise<LouTook> {
   } catch {
     // No execution context where a test calls the app directly.
   }
-  return async function send({ method, path, body, key, went, many }) {
+  return async function send({ method, path, body, key, went, many, stands }) {
     // No way to send is not a yes, and neither is a press that brought no sign-in.
     if (serve === null || !headers.has("Authorization")) throw new Error("lou: nothing to send through");
     const sent = new Headers(headers);
@@ -270,10 +290,11 @@ function sendAs(c: Context<AppEnv>): (request: LouSent) => Promise<LouTook> {
     let became: string | null = null;
     let why = false;
     let did: number | null = null;
-    if (response.status >= 200 && response.status <= 299 && (went !== null || many !== undefined)) {
+    if (response.status >= 200 && response.status <= 299 && (went !== null || many !== undefined || stands !== undefined)) {
       const answer = await yesOf(response);
       if (went !== null) ({ became, why } = becameOf(answer, went));
       if (many !== undefined) did = didOf(answer, many.at);
+      if (stands !== undefined) did = standOf(answer, stands);
     } else if (response.status >= 400) {
       try {
         const refusal: unknown = JSON.parse((await response.text()).slice(0, REFUSAL_CHARS));
@@ -285,7 +306,7 @@ function sendAs(c: Context<AppEnv>): (request: LouSent) => Promise<LouTook> {
     } else {
       await response.body?.cancel().catch(() => {});
     }
-    return many === undefined ? { status: response.status, code, became, why } : { status: response.status, code, became, why, did };
+    return many === undefined && stands === undefined ? { status: response.status, code, became, why } : { status: response.status, code, became, why, did };
   };
 }
 

@@ -915,6 +915,16 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who }) => `${who} disconnected an app`,
     fr: ({ who }) => `${who} a déconnecté une application`,
   },
+  "app_connection.paused": {
+    kind: "settings",
+    en: ({ who }) => `${who} paused a connected app`,
+    fr: ({ who }) => `${who} a mis en pause une application connectée`,
+  },
+  "app_connection.turned_on": {
+    kind: "settings",
+    en: ({ who }) => `${who} turned a paused app back on`,
+    fr: ({ who }) => `${who} a réactivé une application en pause`,
+  },
   "app_connection.refresh_sent_twice": {
     kind: "settings",
     en: ({ who }) => `${who} refused a request that a connected app sent twice`,

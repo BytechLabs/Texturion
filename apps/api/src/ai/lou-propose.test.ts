@@ -5,7 +5,7 @@ import { LouToolRefusalError } from "./lou-loop";
 import { LOU_UNDO_WORDS } from "./lou-operations";
 import { LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
-import { LOU_CHANGES_AT_ONCE, LOU_NOT_TO_THEM, LOU_WHY_NOT, LOU_WHYS_MOST, louFollowWith, louProposeTool, LouProposing, louWhySentence } from "./lou-propose";
+import { LOU_CHANGES_AT_ONCE, LOU_NOT_TO_THEM, LOU_RULED_OUT, LOU_WHY_NOT, LOU_WHYS_MOST, louFollowWith, louProposeTool, LouProposing, louWhySentence } from "./lou-propose";
 import type { LouQuery, LouReader } from "./lou-reader";
 
 /** Sample ids, each plainly made up. */
@@ -629,6 +629,65 @@ describe("which record a row points at", () => {
   });
 });
 
+describe("adding to a checklist, at the propose tool", () => {
+  const LINES = "POST /v1/tasks/:id/checklist";
+  const add = (items: unknown, id = "L1.1", more: Record<string, unknown> = {}) => ({ op: LINES, ids: { id }, body: { items, ...more } });
+  const AN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+  type Kept = { body: { items: { id: string; text: string }[] } };
+
+  it("keeps the items Lou wrote, each with an id the server made, for a press of its own that is not set back", async () => {
+    const { proposing, run } = setUp();
+    const told = (await run({ changes: [add([{ text: "Shut the valve" }, { text: " Check the pump " }])] })) as { proposed: unknown[] };
+    // No Undo is promised: the server sets back only a change to a record, and this adds to one.
+    expect(told.proposed).toEqual([{ change: "C1", requests: 1, press: "one press for all of these" }]);
+    const [kept] = proposing.proposals as unknown as Kept[];
+    expect(proposing.proposals).toMatchObject([{ op: LINES, ids: { id: TASK(1) }, query: null, press: "crew_change", reaches: [], leftOut: [] }]);
+    // The words are kept as the route keeps them, and nothing but an id is added to them.
+    expect(kept?.body.items.map((item) => item.text)).toEqual(["Shut the valve", "Check the pump"]);
+    expect(Object.keys(kept?.body ?? {})).toEqual(["items"]);
+    for (const item of kept?.body.items ?? []) {
+      expect(Object.keys(item).toSorted()).toEqual(["id", "text"]);
+      expect(item.id).toMatch(AN_ID);
+    }
+  });
+
+  it("is one request when Lou asks for the same items again, and another for another task", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [add([{ text: "Shut the valve" }])] });
+    const [first] = proposing.proposals;
+    await run({ changes: [add([{ text: "Shut the valve" }])] });
+    expect(proposing.proposals).toEqual([first]);
+    await run({ changes: [add([{ text: "Shut the valve" }], "L1.2")] });
+    expect(proposing.proposals).toHaveLength(2);
+    const ids = (proposing.proposals as unknown as Kept[]).map((one) => one.body.items[0]?.id);
+    expect(new Set(ids).size).toBe(2);
+    // Other items for the same task wait beside the first, each for its own press.
+    await run({ changes: [add([{ text: "Check the pump" }])] });
+    expect(proposing.proposals).toHaveLength(3);
+  });
+
+  it.each([
+    ["an id of its own", [{ id: "bbbbbbbb-0000-4000-8000-000000000001", text: "Shut the valve" }], {}],
+    ["a tick", [{ text: "Shut the valve", done: true }], {}],
+    ["where they go", [{ text: "Shut the valve" }], { at: 0 }],
+  ])("keeps nothing where Lou writes %s", async (_what, items, more) => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [add(items, "L1.1", more)] })).rejects.toBeInstanceOf(LouToolRefusalError);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("keeps nothing for an item with no words, more than the route takes, or no items at all, and says which field", async () => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [add([{ text: "   " }])] })).rejects.toThrow(/body\.items\.0\.text/u);
+    await expect(run({ changes: [add([])] })).rejects.toThrow(/body\.items/u);
+    await expect(run({ changes: [add(Array.from({ length: 51 }, (_, at) => ({ text: `Item ${at}` })))] })).rejects.toThrow(/body\.items/u);
+    await expect(run({ changes: [{ op: LINES, ids: { id: "L1.1" }, body: {} }] })).rejects.toThrow(/body\.items/u);
+    // What Lou is told of a field the server makes is never the reason: it names only Lou's own.
+    await expect(run({ changes: [add([{ text: "   " }])] })).rejects.not.toThrow(/\.id\b/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+});
+
 describe("what is only ever done to somebody else, at the propose tool", () => {
   const OFF = { op: "DELETE /v1/members/:id", ids: { id: "L2.1" } };
   const on = (more: Record<string, unknown> = {}) => ({ lou_whose: USER_1, lou_left: false, lou_stays: "member", ...more });
@@ -806,25 +865,36 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
       ["stays", "person"],
       ["someone_elses", "change"],
       ["not_shown", "change"],
+      ["unclear_state", "change"],
+      ["not_accepted", "record"],
+      ["still_owed", "record"],
+      ["by_card", "record"],
+      ["called_off", "record"],
+      ["would_remove", "record"],
     ]);
     const all: { about: string; words: readonly [string, string] }[] = [];
     for (const reason of Object.values(LOU_WHY_NOT)) {
       if (reason.about === "change") all.push({ about: reason.about, words: reason.words });
       else for (const words of Object.values<readonly [string, string]>(reason.of)) all.push({ about: reason.about, words });
     }
-    expect(all).toHaveLength(8);
+    expect(all).toHaveLength(14);
+    // What is said of a record is worded for the change it stops too.
+    expect(Object.keys(LOU_WHY_NOT.not_accepted.of)).toEqual(["POST /v1/quotes/:id/settled"]);
+    for (const why of ["still_owed", "by_card", "called_off", "would_remove"] as const) expect(Object.keys(LOU_WHY_NOT[why].of), why).toEqual(["POST /v1/payment-requests/:id/unpaid"]);
     // What is said of a person is worded for each change it stops, and each of those has a card.
     expect(Object.keys(LOU_WHY_NOT.already_left.of)).toEqual(["DELETE /v1/members/:id", "POST /v1/planner/time-off"]);
     expect(Object.keys(LOU_WHY_NOT.stays.of)).toEqual(["DELETE /v1/members/:id"]);
     for (const { about, words } of all) {
       const [english, french] = words;
       for (const one of [english, french]) {
-        // The server's own words: no mark, no dash, nobody's name, and the one thing to fill in is who.
+        // The server's own words: no mark, no dash, nobody's name, and the one thing to fill in is who or what.
+        const named = about === "record" ? "{what}" : "{who}";
         expect(one).toMatch(/\.$/u);
-        expect(one.replace("{who}", "")).not.toMatch(/[{}[\]$—–·]|Loonext|Lou\b|undefined|null/u);
-        // One about a person opens with them. One about a change follows its title and a colon.
-        expect(one).toMatch(about === "person" ? /^\{who\} [a-zé]/u : /^[a-zI]/u);
-        expect(one.split("{who}")).toHaveLength(about === "person" ? 2 : 1);
+        expect(one.replace(named, "")).not.toMatch(/[{}[\]$—–·]|Loonext|Lou\b|undefined|null/u);
+        // One about a person or a record opens with them. One about a change follows its title and a colon.
+        expect(one).toMatch(about === "change" ? /^[a-zI]/u : /^\{(?:who|what)\} [a-zé]/u);
+        expect(one.startsWith(`${named} `)).toBe(about !== "change");
+        expect(one.split(named)).toHaveLength(about === "change" ? 1 : 2);
       }
       expect(french).not.toBe(english);
     }
@@ -928,5 +998,96 @@ describe("time off at the propose tool", () => {
     );
     expect(proposing.proposals).toEqual([]);
     expect([...ledger.whys]).toEqual([[1, "Remove time off: only an owner or an admin can do this for somebody else."]]);
+  });
+});
+
+describe("what a record's own state rules out, at the propose tool", () => {
+  const QUOTE = "99999999-0000-4000-8000-000000000001";
+  const PAYMENT = "99999999-0000-4000-8000-000000000002";
+  const SETTLE = { op: "POST /v1/quotes/:id/settled", ids: { id: "L7.1" }, body: { settled: true } };
+  const OWED = { op: "POST /v1/payment-requests/:id/unpaid", ids: { id: "L8.1" } };
+  const paid = { lou_status: "paid", lou_paid_at: "2026-03-01 10:00:00+00", lou_paid_by: "cash", lou_refunded_at: null, lou_disputed_at: null, lou_cancelled_by: null, lou_quote_id: null, lou_message_id: TAG(7), lou_reminded_at: null };
+  /** What a card would call each by. */
+  const named = { lou_part: null, who: "Sam Example", currency: "cad", about: "New drain", at: "2026-03-02T15:00:00Z", lou_from: [CONTACT(1)] };
+  const asked = (state: Record<string, unknown> | null, changes: unknown[], locale: "en" | "fr" = "en", isNamed = true) => {
+    const selects: LouQuery[] = [];
+    const usual = reader();
+    const reads: LouReader = {
+      read(query) {
+        selects.push(query);
+        if (query.text.includes(' as "lou_status"')) return Promise.resolve(state === null ? [] : [{ lou_id: query.values[0], ...state }]);
+        if (!isNamed) return usual.read(query);
+        if (query.text.includes('from "quotes" as r')) return Promise.resolve([{ ...named, lou_id: QUOTE, amount: 12_000 }]);
+        if (query.text.includes('from "payment_requests" as r')) return Promise.resolve([{ ...named, lou_id: PAYMENT, amount: 8000 }]);
+        return usual.read(query);
+      },
+    };
+    const proposing = new LouProposing();
+    const ledger = ledgerOf(2);
+    if (locale === "fr") Object.assign(ledger.showing, { locale: "fr" });
+    ledger.record("query", { table: "quotes", columns: ["status"] }, { rows: [{ status: "accepted" }], more: false, ids: [QUOTE] });
+    ledger.record("query", { table: "payment_requests", columns: ["status"] }, { rows: [{ status: "paid" }], more: false, ids: [PAYMENT] });
+    const told = louProposeTool(ledger, proposing).run({ changes }, { role: "owner", userId: USER_ME, reader: reads });
+    return { proposing, told, selects, ledger };
+  };
+  const states = (selects: LouQuery[]) => selects.filter((one) => one.text.includes(' as "lou_status"')).map((one) => one.values);
+
+  it("keeps a change the record's state allows, and reads that state as the person", async () => {
+    const settle = asked({ lou_status: "accepted" }, [SETTLE]);
+    await expect(settle.told).resolves.toMatchObject({ proposed: [{ change: "C1", requests: 1 }] });
+    expect(settle.proposing.proposals).toMatchObject([{ op: SETTLE.op, ids: { id: QUOTE }, body: { settled: true } }]);
+    expect(states(settle.selects)).toEqual([[QUOTE]]);
+    const owed = asked(paid, [OWED]);
+    await expect(owed.told).resolves.toMatchObject({ proposed: [{ change: "C1", requests: 1 }] });
+    expect(states(owed.selects)).toEqual([[PAYMENT]]);
+    expect([...owed.ledger.whys]).toEqual([]);
+  });
+
+  it.each([
+    ["a quote nobody accepted", { lou_status: "sent" }, SETTLE, "not_accepted", "Quote of $120.00 for Sam Example (New drain, Monday, March 2, 2026 at 10:00 a.m.) has not been accepted, and only an accepted quote has anything left to bill."],
+    ["money that is owed as it is", { ...paid, lou_status: "requested", lou_paid_at: null, lou_paid_by: null }, OWED, "still_owed", "Payment request of $80.00 to Sam Example (New drain, Monday, March 2, 2026 at 10:00 a.m.) is still waiting to be paid, so there is nothing to change."],
+    ["a payment by card", { ...paid, lou_paid_by: "card" }, OWED, "by_card", "Payment request of $80.00 to Sam Example (New drain, Monday, March 2, 2026 at 10:00 a.m.) was paid by card, and a card payment can't be undone here. It is refunded from Stripe."],
+    ["a payment called off with nobody's name on it", { ...paid, lou_status: "cancelled", lou_paid_at: null, lou_paid_by: null }, OWED, "called_off", "Payment request of $80.00 to Sam Example (New drain, Monday, March 2, 2026 at 10:00 a.m.) was called off, and that can't be taken back."],
+    [
+      "a payment only written down for a quote",
+      { ...paid, lou_quote_id: QUOTE, lou_message_id: null },
+      OWED,
+      "would_remove",
+      "Payment request of $80.00 to Sam Example (New drain, Monday, March 2, 2026 at 10:00 a.m.) is for a quote, and no text of it is kept here. Making it owed again may remove it, so that one is yours to do in the app.",
+    ],
+    ["a record that cannot be read", null, OWED, "unclear_state", "Mark money as still owed: I couldn't tell what this would do to the record as it stands, so this one is yours to do in the app."],
+  ] as const)("keeps nothing for %s, tells Lou why in fixed words, and keeps a sentence for the person that names the record", async (_what, state, change, why, sentence) => {
+    const { proposing, told, ledger } = asked(state, [ASSIGN, change]);
+    await expect(told).rejects.toBeInstanceOf(LouToolRefusalError);
+    await expect(told).rejects.toThrow(`Change 2: ${LOU_RULED_OUT[why]} None of these changes was kept. To tell the person why, write [[why W1]] on a line of its own, and no sentence of your own about it.`);
+    // Lou is told a number: the record's name and its customer are only in the sentence the server shows.
+    await expect(told).rejects.not.toThrow(/Sam|Example|drain|\$/u);
+    expect(proposing.proposals).toEqual([]);
+    expect([...ledger.whys]).toEqual([[1, sentence]]);
+  });
+
+  it("says it in French, where a quote and a payment request are each called by a feminine name", async () => {
+    const quote = asked({ lou_status: "sent" }, [SETTLE], "fr");
+    await expect(quote.told).rejects.toBeInstanceOf(LouToolRefusalError);
+    const [[, said] = [0, ""]] = [...quote.ledger.whys];
+    expect(said).toMatch(/^Soumission de 120,00 \$ pour Sam Example \(.*\) n'a pas été acceptée, et seule une soumission acceptée a quelque chose à facturer\.$/u);
+    const payment = asked({ ...paid, lou_paid_by: "card" }, [OWED], "fr");
+    await expect(payment.told).rejects.toBeInstanceOf(LouToolRefusalError);
+    const [[, paidSaid] = [0, ""]] = [...payment.ledger.whys];
+    expect(paidSaid).toMatch(/^Demande de paiement de 80,00 \$ à Sam Example \(.*\) a été payée par carte, et un paiement par carte ne s'annule pas ici\. Il se rembourse dans Stripe\.$/u);
+  });
+
+  it("hands no mark where the server cannot name the record the reason is about", async () => {
+    const unnamed = asked({ lou_status: "sent" }, [SETTLE], "en", false);
+    await expect(unnamed.told).rejects.toThrow(/None of these changes was kept\.$/u);
+    expect([...unnamed.ledger.whys]).toEqual([]);
+    expect(unnamed.proposing.proposals).toEqual([]);
+  });
+
+  it("has words for Lou and a sentence for the person for every reason", () => {
+    for (const why of Object.keys(LOU_RULED_OUT)) {
+      expect(Object.hasOwn(LOU_WHY_NOT, why), why).toBe(true);
+      expect(LOU_RULED_OUT[why as keyof typeof LOU_RULED_OUT]).toMatch(/^[A-Z].*\.$/u);
+    }
   });
 });

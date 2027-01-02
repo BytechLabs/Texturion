@@ -258,7 +258,7 @@ calls. PostHog has no sign-in to the database.
 
 ## 6. No personal data
 
-`alert_email_days`, `app_release_policy`, `app_switches`, `company_modules`, `conversation_reads`,
+`alert_email_days`, `app_proofs_spent`, `app_release_policy`, `app_switches`, `company_modules`, `conversation_reads`,
 `conversation_tags`, `delete_counts`, `sign_in_proofs`, `not_me_links`, `workspace_leaders`, `account_deletions`, `feature_flags`, `feature_flag_overrides`, `grace_notices`,
 `high_priority_push_budget`, `high_priority_push_days`,
 `inbound_notification_days`, `live_updates_taken`, `message_mentions`,
@@ -278,7 +278,9 @@ short-lived by construction — a row is spent on first use and dead after ten
 minutes either way — so there is nothing to retain and nothing an export would
 usefully contain. `sign_in_proofs` (D308) holds one for each sign-in, with when the right
 code was given; a row goes a day after its code ran out, at that person's next
-code. `delete_counts` holds how many things one person deleted in the last hour and the
+code. `app_proofs_spent` (D275) holds, for one person, when they last turned a connected app
+back on, so the code they gave for it is used once; the row is written over the next time
+and goes with the account. `delete_counts` holds how many things one person deleted in the last hour and the
 last day, as numbers. `not_me_links` (D331) holds the hash of a link in an email about a big
 change for 30 days, `workspace_leaders` since when somebody runs a workspace, and `account_deletions` who
 asked for their account to be deleted, until it is.

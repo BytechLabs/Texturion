@@ -3545,6 +3545,122 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("adds items to a task's checklist, and says done only when each of them is on the list", async () => {
+      const LISTED = "d31c0a11-0033-4033-8033-000000000033";
+      const list = () => JSON.parse(h.sql(`copy (select checklist from public.tasks where id = '${LISTED}') to stdout;`).trim() || "[]") as { id: string; text: string; done: boolean }[];
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** Lou looks the task up, proposes the items and says so. What it writes of each item is its words. */
+      const asks = async (items: unknown[]) => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: LISTED }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: "POST /v1/tasks/:id/checklist", ids: { id: "L1.1" }, body: { items } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[proposed]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Add these to the checklist." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        return { answer, told: told.join("\n") };
+      };
+      h.sql(`insert into public.tasks (id, company_id, title, created_by_user_id) values ('${LISTED}', '${OURS}', 'Service the boiler', '${OWNER_ID}');`);
+      try {
+        const asked = await asks([{ text: "Shut the valve" }, { text: " Check the pump " }]);
+        expect(asked.answer.waiting.cards).toHaveLength(1);
+        const [card] = asked.answer.waiting.cards;
+        expect(card?.card).toMatchObject({
+          title: "Add to a checklist",
+          about: { text: "Service the boiler" },
+          lines: [{ label: "Items", now: [{ text: "Shut the valve" }, { text: "Check the pump" }], words: true }],
+          notes: ["On a task that repeats, the later ones get these items too."],
+          written: "Written by Lou",
+          press: "crew_change",
+        });
+        // Nothing Lou was told, and nothing on the card, holds an id of an item.
+        expect(JSON.stringify(card?.card)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}/u);
+        expect(asked.told).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}/u);
+        expect(list()).toEqual([]);
+
+        // Asked for again before anybody pressed: the first card stops waiting, and one waits.
+        const again = await asks([{ text: "Shut the valve" }, { text: "Check the pump" }]);
+        expect(again.answer.waiting.cards).toHaveLength(1);
+        const [second] = again.answer.waiting.cards;
+        expect(h.sql(`copy (select status from lou_private.proposals where id = '${card?.id}') to stdout;`).trim()).toBe("dismissed");
+        await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.not.toMatchObject({ json: { outcome: "done" } });
+        expect(list()).toEqual([]);
+
+        await expect(through(`sets/${second?.set}/press`, OWNER_ID, { proposals: [second?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(list().map((item) => [item.text, item.done])).toEqual([
+          ["Shut the valve", false],
+          ["Check the pump", false],
+        ]);
+
+        // The card that was pressed is not pressed a second time.
+        await expect(through(`sets/${second?.set}/press`, OWNER_ID, { proposals: [second?.id] })).resolves.not.toMatchObject({ json: { outcome: "done" } });
+        expect(list()).toHaveLength(2);
+
+        // Somebody ticks one and rewords the other. Asked for once more, each is a new item: the database adds no id
+        // twice, so with the first ids the press would have added nothing and the list would hold no "Shut the valve".
+        const [valve, pump] = list();
+        const put = (items: unknown[]) => h.sql(`update public.tasks set checklist = '${JSON.stringify(items)}'::jsonb where id = '${LISTED}';`);
+        put([{ ...valve, text: "Order a new valve" }, { ...pump, done: true }]);
+        const third = await asks([{ text: "Check the pump" }, { text: "Shut the valve" }]);
+        const [more] = third.answer.waiting.cards;
+        expect(more?.card).toMatchObject({ lines: [{ label: "Items", now: [{ text: "Check the pump" }, { text: "Shut the valve" }] }] });
+        await expect(through(`sets/${more?.set}/press`, OWNER_ID, { proposals: [more?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(list().map((item) => [item.text, item.done])).toEqual([
+          ["Order a new valve", false],
+          ["Check the pump", true],
+          ["Check the pump", false],
+          ["Shut the valve", false],
+        ]);
+        expect(new Set(list().map((item) => item.id)).size).toBe(4);
+
+        // Done is read off the list the app answers with. Between the card and the press somebody else adds the same
+        // items and ticks one: this press adds nothing, and does not say done.
+        const itemsOf = (keptAs: string | undefined) =>
+          (JSON.parse(h.sql(`copy (select body from lou_private.proposals where id = '${keptAs}') to stdout;`).trim().replaceAll(String.raw`\\`, "\\")) as { items: { id: string; text: string }[] }).items;
+        const late = await asks([{ text: "Rinse" }, { text: "Dry" }]);
+        const [waits] = late.answer.waiting.cards;
+        const [rinse, dry] = itemsOf(waits?.id);
+        const before = list();
+        put([...before, { id: rinse?.id, text: "Rinse", done: true }, { id: dry?.id, text: "Dry it all", done: false }]);
+        const pressed = await through(`sets/${waits?.set}/press`, OWNER_ID, { proposals: [waits?.id] });
+        // Nothing changed, and it says so, in no words about a text.
+        expect(pressed.json).toEqual({ outcome: "stopped", results: [{ id: waits?.id, outcome: "refused", code: "none_done", undo: false }], waiting: [] });
+        expect(list().map((item) => [item.text, item.done])).toEqual([...before.map((item) => [item.text, item.done]), ["Rinse", true], ["Dry it all", false]]);
+
+        // Where one of two was added and the other was there ticked, it is neither done nor "nothing changed".
+        const half = await asks([{ text: "Wipe" }, { text: "Sweep" }]);
+        const [halved] = half.answer.waiting.cards;
+        const [wipe] = itemsOf(halved?.id);
+        put([...list(), { id: wipe?.id, text: "Wipe", done: true }]);
+        const partly = await through(`sets/${halved?.set}/press`, OWNER_ID, { proposals: [halved?.id] });
+        expect(partly.json).toEqual({ outcome: "stopped", results: [{ id: halved?.id, outcome: "failed", code: null, undo: false }], waiting: [] });
+        expect(list().slice(-2).map((item) => [item.text, item.done])).toEqual([["Wipe", true], ["Sweep", false]]);
+
+        // A tick, an id or a place of Lou's own is refused, and nothing waits.
+        for (const items of [[{ text: "Rinse", done: true }], [{ id: LISTED, text: "Rinse" }]]) {
+          const refused = await asks(items);
+          expect(refused.answer.waiting.cards, JSON.stringify(items)).toEqual([]);
+        }
+        expect(list()).toHaveLength(8);
+      } finally {
+        h.sql(`
+          delete from lou_private.proposals where company_id = '${OURS}';
+          delete from public.tasks where id = '${LISTED}';
+        `);
+      }
+    });
+
     it("says which way it goes where nothing is left to bill, and that the pay link works again where money is owed after all", async () => {
       const SETTLED = "POST /v1/quotes/:id/settled";
       const UNPAID = "POST /v1/payment-requests/:id/unpaid";
@@ -3588,6 +3704,132 @@ describe("what a card is told, on the real database", () => {
           delete from public.quotes where id = '${TAKEN}';
           update public.payment_requests set status = 'requested', cancelled_at = null, cancelled_by = null where id = '${PAYMENT}';
           delete from public.conversation_events where company_id = '${OURS}' and type = 'payment_requested' and (payload ->> 'payment_request_id') = '${PAYMENT}';
+        `);
+      }
+    });
+
+    it("has no card for a change the record's state rules out, and says of which record", async () => {
+      const SETTLED = "POST /v1/quotes/:id/settled";
+      const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+      const OFFER = id(91);
+      const MONEY = id(92);
+      const customer = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** One answer in which Lou looks the record up, proposes the change and points at whatever the server has to say. */
+      const asks = async (table: "quotes" | "payment_requests", record: string, op: string, body?: unknown) => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}'; delete from lou_private.proposals where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table, columns: ["status"], where: [{ column: "id", op: "=", value: record }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op, ids: { id: "L1.1" }, ...(body === undefined ? {} : { body }) }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[why W1]]", toolCalls: [], usage, costCents: 0.2 },
+          // Where there was no reason to point at, the answer is checked and written once more.
+          { model: LOU_DEFAULT_MODELS.first, text: "[[proposed]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Sort the money out." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        return { answer, told: told.join("\n") };
+      };
+      /** The payment anew, as it is asked for, and then as the test wants it. */
+      const money = (set = "", more = "") => {
+        h.sql(`
+          delete from public.payment_requests where id = '${MONEY}';
+          insert into public.payment_requests (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by${more === "" ? "" : ", quote_id"})
+          values ('${MONEY}', '${OURS}', '${OPEN_TALK}', '${customer}', 8000, 'usd', 'Second visit', now() + interval '14 days', '${OWNER_ID}'${more === "" ? "" : `, '${more}'`});
+        `);
+        if (set !== "") h.sql(`update public.payment_requests set ${set} where id = '${MONEY}';`);
+      };
+      const moneyIs = () => h.sql(`copy (select status || ' ' || coalesce(paid_by, '') from public.payment_requests where id = '${MONEY}') to stdout;`).trim();
+      const settledAt = () => h.sql(`copy (select coalesce(settled_at::text, '') from public.quotes where id = '${OFFER}') to stdout;`).trim();
+      const none = async (asked: Awaited<ReturnType<typeof asks>>, words: string, sentence: RegExp) => {
+        expect(asked.told).toContain(`Change 1: ${words} None of these changes was kept. To tell the person why, write [[why W1]]`);
+        expect(asked.answer.parts[0]).toMatchObject({ kind: "server" });
+        expect((asked.answer.parts[0] as { text: string }).text).toMatch(sentence);
+        expect(asked.answer.waiting.cards).toEqual([]);
+      };
+      const PAYMENT_NAME = String.raw`Payment request of \$80\.00 to Sample Customer One \(Second visit, [^)]+\)`;
+      try {
+        h.sql(`
+          insert into public.quotes (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by)
+          values ('${OFFER}', '${OURS}', '${OPEN_TALK}', '${customer}', 12000, 'cad', 'New drain', now() + interval '14 days', '${OWNER_ID}');
+          update public.quotes set status = 'sent', sent_at = now() where id = '${OFFER}';
+        `);
+        // A quote the customer has not accepted: the app would answer "no such quote", so there is no card, and the person reads why.
+        await none(
+          await asks("quotes", OFFER, SETTLED, { settled: true }),
+          "That quote has not been accepted, and only an accepted quote has anything left to bill.",
+          /^Quote of \$120\.00 for Sample Customer One \(New drain, [^)]+\) has not been accepted, and only an accepted quote has anything left to bill\.$/u,
+        );
+        // Once it is accepted there is one. If the acceptance is taken back before the press, the press sends nothing.
+        h.sql(`update public.quotes set status = 'accepted', decided_at = now() where id = '${OFFER}';`);
+        const accepted = await asks("quotes", OFFER, SETTLED, { settled: true });
+        expect(accepted.answer.waiting.cards).toHaveLength(1);
+        const [settle] = accepted.answer.waiting.cards;
+        h.sql(`update public.quotes set status = 'sent', decided_at = null where id = '${OFFER}';`);
+        await expect(through(`proposals/${settle?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(settledAt()).toBe("");
+
+        // Money that is owed as it is: nothing to change.
+        money();
+        await none(await asks("payment_requests", MONEY, UNPAID), "That money is owed as it is, so there is nothing to do.", new RegExp(`^${PAYMENT_NAME} is still waiting to be paid, so there is nothing to change\\.$`, "u"));
+        // Paid by card: the app refuses to take that back.
+        money("status = 'paid', paid_at = now(), paid_by = 'card'");
+        await none(
+          await asks("payment_requests", MONEY, UNPAID),
+          "That was paid by card, and a card payment is not taken back here.",
+          new RegExp(`^${PAYMENT_NAME} was paid by card, and a card payment can't be undone here\\. It is refunded from Stripe\\.$`, "u"),
+        );
+        expect(moneyIs()).toBe("paid card");
+        // Called off with nobody's name on it: the app does not take such a one back.
+        money("status = 'cancelled', cancelled_at = now()");
+        await none(await asks("payment_requests", MONEY, UNPAID), "That payment was called off, and that cannot be taken back.", new RegExp(`^${PAYMENT_NAME} was called off, and that can't be taken back\\.$`, "u"));
+        // For a quote, paid in cash, and no text of it kept: the app may remove it, and the card could not say so.
+        money("status = 'paid', paid_at = now(), paid_by = 'cash'", OFFER);
+        await none(
+          await asks("payment_requests", MONEY, UNPAID),
+          "That payment is for a quote and no text of it is kept, so this may remove it. It is theirs to do in the app.",
+          new RegExp(`^${PAYMENT_NAME} is for a quote, and no text of it is kept here\\. Making it owed again may remove it, so that one is yours to do in the app\\.$`, "u"),
+        );
+        expect(moneyIs()).toBe("paid cash");
+        // Why: pressed in the app itself, that payment is gone. The quote says by itself what is left to bill.
+        await expect(through(`../payment-requests/${MONEY}/unpaid`, OWNER_ID)).resolves.toMatchObject({ status: 200 });
+        expect(moneyIs()).toBe("");
+        // And a payment by card, which the app refuses.
+        money("status = 'paid', paid_at = now(), paid_by = 'card'");
+        await expect(through(`../payment-requests/${MONEY}/unpaid`, OWNER_ID)).resolves.toMatchObject({ status: 409 });
+        // A quote nobody accepted is "no such quote" to it.
+        await expect(through(`../quotes/${OFFER}/settled`, OWNER_ID, { settled: true })).resolves.toMatchObject({ status: 404 });
+
+        // Paid in cash and written down for no quote: the app takes it back, so there is a card, and the press does it.
+        money("status = 'paid', paid_at = now(), paid_by = 'cash'");
+        const cash = await asks("payment_requests", MONEY, UNPAID);
+        expect(cash.answer.waiting.cards).toHaveLength(1);
+        expect(cash.answer.waiting.cards[0]?.card).toMatchObject({ title: "Mark money as still owed", press: "customer_or_money" });
+        await expect(through(`proposals/${cash.answer.waiting.cards[0]?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(moneyIs()).toBe("requested");
+
+        // A card made while somebody had called it off is not pressed once the record says another thing.
+        money(`status = 'cancelled', cancelled_at = now(), cancelled_by = '${OWNER_ID}'`);
+        const dropped = await asks("payment_requests", MONEY, UNPAID);
+        expect(dropped.answer.waiting.cards).toHaveLength(1);
+        h.sql(`update public.payment_requests set cancelled_by = null where id = '${MONEY}';`);
+        await expect(through(`proposals/${dropped.answer.waiting.cards[0]?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(moneyIs()).toBe("cancelled");
+      } finally {
+        h.sql(`
+          delete from lou_private.proposals where company_id = '${OURS}';
+          delete from public.conversation_events where company_id = '${OURS}' and type in ('payment_requested', 'payment_paid') and (payload ->> 'payment_request_id') = '${MONEY}';
+          delete from public.payment_requests where id = '${MONEY}';
+          delete from public.quotes where id = '${OFFER}';
         `);
       }
     });

@@ -21,8 +21,8 @@ import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { louOperation } from "./lou-operations";
-import { LOU_NEVER_ONESELF, LOU_ONE_THING, LOU_STILL_ON_THE_TEAM, louFieldTable, louPathTables } from "./lou-proposals";
-import type { LouProposal } from "./lou-proposals";
+import { LOU_NEVER_ONESELF, LOU_ONE_THING, LOU_ONLY_WHILE, LOU_STILL_ON_THE_TEAM, louFieldTable, louPathTables } from "./lou-proposals";
+import type { LouProposal, LouRuledOut } from "./lou-proposals";
 import { LOU_READABLE } from "./lou-query";
 import { louName, louSql } from "./lou-reader";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
@@ -651,6 +651,43 @@ export async function louNotToThem(proposals: readonly LouProposal[], reader: Lo
     const held = { ...(isRecord(proposal.body) ? proposal.body : {}), ...(isRecord(proposal.query) ? proposal.query : {}) };
     const also = never.notAlso === undefined ? undefined : held[never.notAlso];
     if (typeof also === "string" && also.toLowerCase() === whose.toLowerCase()) return found("same_person");
+  }
+  return null;
+}
+
+/** What was found of a change that its record, as it stands, rules out: why, which request, and the record. */
+export interface LouRuledOutFound {
+  readonly why: LouRuledOut;
+  readonly proposal: LouProposal;
+  /** The record a card would call it by. Null where the request names none. */
+  readonly what: string | null;
+}
+
+/**
+ * Whether the record of any of these, as it stands, rules the change out or would make
+ * something else of it than its card says: the first found, or null. Read as the person,
+ * one read for each such change, before it is proposed and again before a press sends
+ * anything. A record that cannot be read whole is not one the change is known to fit.
+ */
+export async function louRuledOut(proposals: readonly LouProposal[], reader: LouReader): Promise<LouRuledOutFound | null> {
+  for (const proposal of proposals) {
+    const only = own(LOU_ONLY_WHILE, proposal.op);
+    if (only === undefined) continue;
+    const id = proposal.ids[only.param];
+    const found = (why: LouRuledOut): LouRuledOutFound => ({ why, proposal, what: id ?? null });
+    if (id === undefined) return found("unclear_state");
+    let list = louSql`r.id::text as lou_id`;
+    for (const column of only.reads) list = louSql`${list}, r.${louName(column)}::text as ${louName(`lou_${column}`)}`;
+    const [row] = await reader.read(louSql`select ${list} from ${louName(only.table)} as r where r.id = ${id}::uuid limit 1`);
+    if (row === undefined) return found("unclear_state");
+    const held: Record<string, string | null> = {};
+    for (const column of only.reads) {
+      const value = Object.hasOwn(row, `lou_${column}`) ? row[`lou_${column}`] : undefined;
+      if (value !== null && typeof value !== "string") return found("unclear_state");
+      held[column] = value;
+    }
+    const why = only.rules(held);
+    if (why !== null) return found(why);
   }
   return null;
 }

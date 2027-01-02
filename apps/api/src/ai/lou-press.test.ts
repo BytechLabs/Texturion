@@ -12,7 +12,7 @@ import type { MemberRole } from "../context";
 import type { getDb } from "../db";
 import { louProposable } from "./lou-card";
 import { louCheckRequest } from "./lou-operations";
-import { LOU_BACK_UNDER, LOU_NOT_DONE, LOU_PRESS_SET_MOST, LOU_PRESS_STATUS, LOU_SAYS_HOW_IT_WENT, LOU_SAYS_HOW_MANY, louDismiss, louKeptEnd, louPressOne, louPressSet, louSentFor, louUndo } from "./lou-press";
+import { LOU_BACK_UNDER, LOU_NONE_DONE, LOU_NOT_DONE, LOU_PRESS_SET_MOST, LOU_PRESS_STATUS, LOU_SAYS_HOW_IT_WENT, LOU_SAYS_HOW_MANY, LOU_SAYS_WHAT_STANDS, louDismiss, louKeptEnd, louPressOne, louPressSet, louSentFor, louUndo } from "./lou-press";
 import type { LouPressing, LouSent, LouTook } from "./lou-press";
 import { LOU_ONE_THING } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
@@ -776,6 +776,67 @@ describe("a press for a text", () => {
   });
 });
 
+describe("a press that adds items to a task's checklist", () => {
+  const LINES = "POST /v1/tasks/:id/checklist";
+  const VALVE = "AAAAAAAA-1111-8111-8111-000000000001";
+  const PUMP = "aaaaaaaa-1111-8111-8111-000000000002";
+  const TASK = id(1);
+  const adding = (items: unknown[] = [{ id: VALVE, text: " Shut the valve " }, { id: PUMP, text: "Check the pump" }]): LouProposal =>
+    ({ op: LINES, ids: { id: TASK }, body: { items }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false });
+  const answered = async (took: LouTook) => {
+    const p = await pressing([adding([{ id: VALVE.toLowerCase(), text: "Shut the valve" }, { id: PUMP, text: "Check the pump" }])], { role: "owner" });
+    p.as = {
+      ...p.as,
+      send(request) {
+        p.sent.push(request);
+        return Promise.resolve(took);
+      },
+    };
+    return p;
+  };
+
+  it("asks what stands in the list the route answers with: each item under its id, with its words, not ticked", () => {
+    expect(LOU_SAYS_WHAT_STANDS).toEqual({ [LINES]: { at: ["checklist"], of: "items", by: "id", same: "text", not: "done" } });
+    expect(louSentFor(adding(), kept(1))?.stands).toEqual({
+      at: ["checklist"],
+      by: "id",
+      same: "text",
+      not: "done",
+      // As the database keeps an id, and as the route keeps words.
+      each: [{ by: VALVE.toLowerCase(), same: "Shut the valve" }, { by: PUMP, same: "Check the pump" }],
+    });
+    // A request that does not say what it adds, or an item with no id or no words, is not sent at all.
+    for (const items of [[], [{ id: PUMP }], [{ text: "Check the pump" }], [{ id: 5, text: "Check the pump" }], ["Check the pump"]]) {
+      expect(louSentFor(adding(items), kept(1)), JSON.stringify(items)).toBeNull();
+    }
+    expect(louSentFor({ ...adding(), body: null }, kept(1))).toBeNull();
+    expect(louSentFor({ ...adding(), body: { items: "Check the pump" } }, kept(1))).toBeNull();
+  });
+
+  it("is done only when every item it adds stands there as it was asked for", async () => {
+    const all = await answered({ status: 200, code: null, did: 2 });
+    await expect(louPressOne(kept(1), all.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(all.sent[0]).toMatchObject({ method: "POST", path: `/v1/tasks/${TASK}/checklist`, stands: { each: [{ by: VALVE.toLowerCase() }, { by: PUMP }] } });
+    expect([all.status(1), all.result(1)]).toEqual(["done", 200]);
+    // One of two stands: something was added, and it is not what the card said. Nobody is told done, or that nothing happened.
+    const some = await answered({ status: 200, code: null, did: 1 });
+    await expect(louPressOne(kept(1), some.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+    expect([some.status(1), some.result(1)]).toEqual(["refused", null]);
+    // None stands as asked: each was there already as something else, so nothing was added, and that is said.
+    const none = await answered({ status: 200, code: null, did: 0 });
+    await expect(louPressOne(kept(1), none.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: LOU_NONE_DONE, undo: false });
+    expect([none.status(1), none.result(1)]).toEqual(["refused", LOU_PRESS_STATUS.notDone]);
+    // A yes that holds no list, or a number that cannot be, is not called either.
+    for (const did of [undefined, null, 3, -1, 1.5, "2"]) {
+      const p = await answered({ status: 200, code: null, did: did as number });
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+    }
+    // A refusal is a refusal, whatever stands beside it.
+    const full = await answered({ status: 409, code: "conflict", did: 2 });
+    await expect(louPressOne(kept(1), full.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: "conflict", undo: false });
+  });
+});
+
 describe("a press for several conversations to go to the Trash", () => {
   const several = (ids: string[] = [TALK, TALK_TOO]): LouProposal => {
     const operation = louProposable("owner").find((one) => one.op === "POST /v1/conversations/delete");
@@ -809,9 +870,10 @@ describe("a press for several conversations to go to the Trash", () => {
     const some = await answered({ status: 200, code: null, did: 1 });
     await expect(louPressOne(kept(1), some.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
     expect([some.status(1), some.result(1)]).toEqual(["refused", null]);
-    // None went: nothing changed, and that is said.
+    // None went: nothing changed, and that is said, in no words about a text.
     const none = await answered({ status: 200, code: null, did: 0 });
-    await expect(louPressOne(kept(1), none.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: LOU_NOT_DONE, undo: false });
+    await expect(louPressOne(kept(1), none.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: LOU_NONE_DONE, undo: false });
+    expect(LOU_NONE_DONE).not.toBe(LOU_NOT_DONE);
     expect([none.status(1), none.result(1)]).toEqual(["refused", LOU_PRESS_STATUS.notDone]);
   });
 

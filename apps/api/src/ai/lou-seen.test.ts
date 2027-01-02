@@ -6,7 +6,7 @@ import { louShown } from "./lou-facts";
 import { louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
-import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louSee, louUnclearCrew } from "./lou-seen";
+import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louRuledOut, louSee, louUnclearCrew } from "./lou-seen";
 
 const showing = { timezone: "America/Toronto", locale: "en" as const };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -937,5 +937,66 @@ describe("the mark of what was read for a card", () => {
     expect(seen.map((one) => one.mark.length)).toEqual([64, 64, 64]);
     expect(seen[0]?.mark).toBe(seen[2]?.mark);
     expect(seen[1]?.mark).not.toBe(seen[0]?.mark);
+  });
+});
+
+describe("what a record, as it stands, rules out", () => {
+  const SETTLED = "POST /v1/quotes/:id/settled";
+  const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+  const settled = (quote: string) => proposal(SETTLED, { id: quote }, { settled: true });
+  const readingOf = (held: Record<string, LouRow | undefined>) => {
+    const asked: LouQuery[] = [];
+    const reader: LouReader = {
+      read: (query) => {
+        asked.push(query);
+        const found = held[String(query.values[0])];
+        return Promise.resolve(found === undefined ? [] : [found]);
+      },
+    };
+    return { asked, reader };
+  };
+
+  it("reads the record as the person, once for each such change, and says which request and which record", async () => {
+    const { asked, reader } = readingOf({ [id(90)]: { lou_id: id(90), lou_status: "accepted" }, [id(91)]: { lou_id: id(91), lou_status: "sent" } });
+    await expect(louRuledOut([settled(id(90))], reader)).resolves.toBeNull();
+    expect(asked.map((query) => [query.text, query.values])).toEqual([['select r.id::text as lou_id, r."status"::text as "lou_status" from "quotes" as r where r.id = $1::uuid limit 1', [id(90)]]]);
+    const second = settled(id(91));
+    await expect(louRuledOut([settled(id(90)), second, settled(id(90))], reader)).resolves.toEqual({ why: "not_accepted", proposal: second, what: id(91) });
+    // The first that is ruled out ends it: nothing more is read.
+    expect(asked).toHaveLength(3);
+    // Any other change reads nothing.
+    asked.length = 0;
+    await expect(louRuledOut([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "Fix the gate" }), proposal("POST /v1/quotes/:id/send", { id: id(91) })], reader)).resolves.toBeNull();
+    expect(asked).toEqual([]);
+    // One that is asked of nothing does not end the asking for those after it.
+    await expect(louRuledOut([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "Fix the gate" }), second], reader)).resolves.toMatchObject({ why: "not_accepted", what: id(91) });
+  });
+
+  it("reads every column the rule asks for, and takes money owed again only as the rule says", async () => {
+    const row = { lou_id: id(40), lou_status: "paid", lou_paid_at: "2027-03-01 10:00:00+00", lou_paid_by: "cash", lou_refunded_at: null, lou_disputed_at: null, lou_cancelled_by: null, lou_quote_id: null, lou_message_id: id(70), lou_reminded_at: null };
+    const unpaid = proposal(UNPAID, { id: id(40) });
+    const { asked, reader } = readingOf({ [id(40)]: row });
+    await expect(louRuledOut([unpaid], reader)).resolves.toBeNull();
+    for (const column of ["status", "paid_at", "paid_by", "refunded_at", "disputed_at", "cancelled_by", "quote_id", "message_id", "reminded_at"]) {
+      expect(asked[0]?.text, column).toContain(`r."${column}"::text as "lou_${column}"`);
+    }
+    expect(asked[0]?.text).toContain('from "payment_requests" as r where r.id = $1::uuid limit 1');
+    await expect(louRuledOut([unpaid], readingOf({ [id(40)]: { ...row, lou_paid_by: "card" } }).reader)).resolves.toEqual({ why: "by_card", proposal: unpaid, what: id(40) });
+    await expect(louRuledOut([unpaid], readingOf({ [id(40)]: { ...row, lou_quote_id: id(90), lou_message_id: null } }).reader)).resolves.toMatchObject({ why: "would_remove" });
+  });
+
+  it("does not take a record it could not read whole for one the change fits", async () => {
+    const accepted = { lou_id: id(90), lou_status: "accepted" };
+    // No such record, or none the person may open.
+    await expect(louRuledOut([settled(id(90))], readingOf({}).reader)).resolves.toEqual({ why: "unclear_state", proposal: settled(id(90)), what: id(90) });
+    // A column that did not come back, or holds what is no text.
+    for (const row of [{ lou_id: id(90) }, { ...accepted, lou_status: undefined }, { ...accepted, lou_status: true }, { ...accepted, lou_status: 1 }, { ...accepted, lou_status: ["accepted"] }]) {
+      await expect(louRuledOut([settled(id(90))], readingOf({ [id(90)]: row }).reader), JSON.stringify(row)).resolves.toMatchObject({ why: "unclear_state" });
+    }
+    // A request that names no record reads nothing.
+    const { asked, reader } = readingOf({ [id(90)]: accepted });
+    await expect(louRuledOut([proposal(SETTLED, {}, { settled: true })], reader)).resolves.toMatchObject({ why: "unclear_state", what: null });
+    await expect(louRuledOut([proposal(SETTLED, { quote: id(90) }, { settled: true })], reader)).resolves.toMatchObject({ why: "unclear_state", what: null });
+    expect(asked).toEqual([]);
   });
 });
