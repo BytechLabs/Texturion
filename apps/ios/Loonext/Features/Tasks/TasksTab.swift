@@ -40,7 +40,7 @@ struct TasksTab: View {
     @State private var exportedCsv: ExportedCsv?
 
     @State private var newTask: NewTaskContext?
-    @State private var plannerOpen = false
+    @State private var planner: PlannerOpening?
     @State private var menu: TaskMenuController?
 
     @State private var notice: ThreadNotice?
@@ -77,8 +77,14 @@ struct TasksTab: View {
                 // It is still being set while this runs.
                 Task { @MainActor in AppRouter.shared.openTasksFor = nil }
             }
-            .fullScreenCover(isPresented: $plannerOpen) {
-                Planner(graph: graph, companyId: companyId, me: me) { AppRouter.shared.openTaskId = $0 }
+            .onReceive(AppRouter.shared.$linksOpened.dropFirst()) { _ in planner = nil }
+            .onReceive(AppRouter.shared.$openPlanner) { opening in
+                guard let opening else { return }
+                planner = opening
+                Task { @MainActor in AppRouter.shared.openPlanner = nil }
+            }
+            .fullScreenCover(item: $planner) { opening in
+                Planner(graph: graph, companyId: companyId, me: me, startOn: opening.day) { AppRouter.shared.openTaskId = $0 }
             }
             .sheet(item: $assigning) { row in
                 TaskAssigneesSheet(
@@ -119,7 +125,7 @@ struct TasksTab: View {
             VStack(alignment: .leading, spacing: 10) {
                 TasksHeader(
                     isPicking: selection != nil,
-                    onPlanner: { plannerOpen = true },
+                    onPlanner: { planner = PlannerOpening() },
                     onSelect: forWriters { selection = selection ?? [] },
                     onExport: MemberRole.has(role, Capability.contactsBulk) ? exportCsv : nil,
                     isExporting: exporting,

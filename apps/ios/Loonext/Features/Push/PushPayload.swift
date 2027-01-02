@@ -294,10 +294,13 @@ enum PushRoute: Equatable, Sendable {
     /// A task with no thread behind it: its own page carries the same panel.
     case task(taskId: String)
     case tasks
+    case myTasks
+    case planner(day: String?)
     case calls(sessionId: String?, transferId: String? = nil)
     case callback(number: String, companyId: String, userId: String)
     case settings(section: SettingsSection?)
     case inbox
+    case myInbox(line: String?)
     case forYou
 }
 
@@ -326,6 +329,9 @@ func pushSettingsSection(_ slug: String?) -> SettingsSection? {
     }
 }
 
+/// Only what is assigned to the reader, for a notice about several at once.
+private func isMine(_ url: String) -> Bool { queryParam(url: url, name: "assignee") == "me" }
+
 /// Parse a push or universal link into a route. A missing or invalid URL
 /// leaves the current screen in place. A link whose id is not one of ours
 /// opens the list that record would be in.
@@ -346,12 +352,19 @@ func parsePushRoute(url: String?) -> PushRoute? {
         )
     }
     if segments.first == "inbox" || segments.first == "conversations" {
-        return .inbox
+        return isMine(normalized) ? .myInbox(line: linkedId(url: normalized, name: "line")) : .inbox
+    }
+    if segments == ["tasks", "planner"] {
+        // A day that doesn't exist would come back as another one.
+        let day = queryParam(url: normalized, name: "day")
+        return .planner(day: day.flatMap { PlannerClock.key(PlannerClock.day($0)) == $0 ? $0 : nil })
     }
     if segments.first == "tasks" {
-        // Planner and saved views have no screen of their own to land on.
+        // Saved views have no screen of their own to land on.
         let fromPath = segments.count >= 2 ? segments[1] : nil
-        guard let taskId = linkedId(url: normalized, name: "task") ?? linkedId(fromPath) else { return .tasks }
+        guard let taskId = linkedId(url: normalized, name: "task") ?? linkedId(fromPath) else {
+            return isMine(normalized) ? .myTasks : .tasks
+        }
         return .task(taskId: taskId)
     }
     if segments.first == "calls" {

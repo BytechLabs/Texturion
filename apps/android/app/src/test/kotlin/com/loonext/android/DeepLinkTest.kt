@@ -13,6 +13,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 import java.net.URI
+import java.time.LocalDate
 
 /**
  * Where a notification tap lands. Every push the server sends resolves through
@@ -37,6 +38,8 @@ class DeepLinkTest {
         val sessionId: String? = null,
         val transferId: String? = null,
         val section: String? = null,
+        val day: String? = null,
+        val line: String? = null,
     )
 
     @Test
@@ -55,6 +58,10 @@ class DeepLinkTest {
             val url = requireNotNull(parsePush(mapOf("url" to vector.url)).url) { vector.url }
             val expected = when (vector.route) {
                 "inbox" -> DeepLink.Inbox
+                "myInbox" -> DeepLink.MyInbox(vector.line)
+                "tasks" -> DeepLink.Tasks
+                "myTasks" -> DeepLink.MyTasks
+                "planner" -> DeepLink.Planner(vector.day?.let(LocalDate::parse))
                 "thread" -> DeepLink.Thread(
                     requireNotNull(vector.conversationId), vector.taskId, vector.messageId,
                 )
@@ -70,6 +77,9 @@ class DeepLinkTest {
                 callParam = queryParam(url, "call"),
                 messageParam = queryParam(url, "message"),
                 transferParam = queryParam(url, "transfer"),
+                assigneeParam = queryParam(url, "assignee"),
+                dayParam = queryParam(url, "day"),
+                lineParam = queryParam(url, "line"),
             )
             assertEquals(vector.url, expected, actual)
         }
@@ -111,7 +121,6 @@ class DeepLinkTest {
     fun `every tasks page lands on the list`() {
         // An old link such as /tasks?view=calendar has no more to its path than /tasks.
         assertEquals(DeepLink.Tasks, deepLinkFor(listOf("tasks")))
-        assertEquals(DeepLink.Tasks, deepLinkFor(listOf("tasks", "planner")))
     }
 
     @Test

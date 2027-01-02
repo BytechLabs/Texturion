@@ -209,6 +209,9 @@ export async function notifyAssigned(
     contactName,
   );
   if (!alert) return;
+  // A phone shows one number at a time, so it also hears which one. The website shows them all.
+  const line = conversationId === null && alert.nativeKind === "conversation_assigned"
+    ? await newestLine(db, input.companyId, input.assigneeUserId) : null;
 
   const failures: unknown[] = [];
   await deliverPush(env, db, {
@@ -231,7 +234,7 @@ export async function notifyAssigned(
       kind: alert.nativeKind,
       title: alert.title(locale),
       body: alert.body(locale),
-      url: alert.url,
+      url: line ? `${alert.url}&line=${line}` : alert.url,
     }),
     collapseKey: alert.collapseKey,
     failures,
@@ -243,6 +246,16 @@ export async function notifyAssigned(
       `assignment alert: ${failures.length} delivery step(s) failed for ${alert.collapseKey}`,
     );
   }
+}
+
+/** The number of the conversation that came to this person last. */
+async function newestLine(db: SupabaseClient, companyId: string, userId: string): Promise<string | null> {
+  const rows = unwrapRows<{ phone_number_id: string | null }>(
+    await db.from("conversations").select("phone_number_id").eq("company_id", companyId)
+      .eq("assigned_user_id", userId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(1),
+    "number of the newest conversation",
+  );
+  return rows[0]?.phone_number_id ?? null;
 }
 
 /**
@@ -300,7 +313,7 @@ export function assignmentAlert(
       // is that it does not enumerate the selection. "Open your inbox" is the
       // only next step there is, and the link already performs it.
       body: (locale) => THREAD_PUSH_COPY[locale].assignBulkBody,
-      url: `${env.APP_ORIGIN}/inbox`,
+      url: `${env.APP_ORIGIN}/inbox?assignee=me`,
       nativeKind: "conversation_assigned",
       // Our own sentence and a count — no customer content to withhold.
       written: "us",
@@ -316,7 +329,7 @@ export function assignmentAlert(
     return {
       title: (locale) => THREAD_PUSH_COPY[locale].assignTasksTitle(actor(locale), input.count),
       body: (locale) => THREAD_PUSH_COPY[locale].assignTasksBody,
-      url: `${env.APP_ORIGIN}/tasks`,
+      url: `${env.APP_ORIGIN}/tasks?assignee=me`,
       nativeKind: "task_assigned",
       written: "us",
       withheld: (locale) => ({ body: THREAD_PUSH_COPY[locale].assignTasksBody }),
@@ -331,7 +344,7 @@ export function assignmentAlert(
     return {
       title: (locale) => THREAD_PUSH_COPY[locale].takeOverTitle(leaverName),
       body,
-      url: `${env.APP_ORIGIN}/${tasks > 0 ? "tasks" : "inbox"}`,
+      url: `${env.APP_ORIGIN}/${tasks > 0 ? "tasks" : "inbox"}?assignee=me`,
       nativeKind: tasks > 0 ? "task_assigned" : "conversation_assigned",
       written: "us",
       withheld: (locale) => ({ body: body(locale) }),

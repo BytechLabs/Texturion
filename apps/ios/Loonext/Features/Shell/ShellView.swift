@@ -345,6 +345,12 @@ struct ShellView: View {
             path.removeAll()
             tab = .tasks
         }
+        .onReceive(router.$openPlanner) { opening in
+            guard opening != nil else { return }
+            activeSheet = nil
+            path.removeAll()
+            tab = .tasks
+        }
         // The viewed thread (#165) is always the TOP route when it is a thread —
         // the Android `routeStack.lastOrNull() as Thread` twin. Global surfaces
         // (inbound toast, foreground push banners) stay quiet for it.
@@ -722,6 +728,12 @@ struct ShellView: View {
         }
     }
 
+    private func openInbox(_ filter: InboxDestination.Filter) {
+        // For You counts its own from 1, and the inbox only asks whether it is another one.
+        AppRouter.shared.inboxDestination = InboxDestination(filter: filter, token: -AppRouter.shared.linksOpened)
+        AppRouter.shared.openInbox = true
+    }
+
     private func selectPhoneLine(_ id: String?) {
         rememberedLineId = id
         UserDefaults.standard.set(id, forKey: linePreferenceKey)
@@ -1091,6 +1103,7 @@ struct ShellView: View {
     private func wireSessionDevice() async {
         PushCoordinator.shared.activate(api: graph.api)
         PushHooks.router = { route in
+            AppRouter.shared.linksOpened += 1
             switch route {
             case .thread(let conversationId, let taskId, let messageId):
                 AppRouter.shared.pendingHighlightMessageId = messageId
@@ -1102,6 +1115,16 @@ struct ShellView: View {
                 activeSheet = nil
                 path.removeAll()
                 tab = .tasks
+            case .myTasks:
+                AppRouter.shared.openTasksFor = .me
+            case .planner(let day):
+                // It covers the screen, and can't come up while a sheet is still going down.
+                let waits = activeSheet != nil
+                activeSheet = nil
+                Task { @MainActor in
+                    if waits { try? await Task.sleep(for: .milliseconds(600)) }
+                    AppRouter.shared.openPlanner = PlannerOpening(day: day)
+                }
             case .calls(let sessionId, let transferId):
                 AppRouter.shared.openCalls = true
                 if let sessionId {
@@ -1123,7 +1146,10 @@ struct ShellView: View {
                     AppRouter.shared.openSettings = true
                 }
             case .inbox:
-                AppRouter.shared.openInbox = true
+                openInbox(.open)
+            case .myInbox(let line):
+                if let line, hydratedMe.company?.numbers.contains(where: { $0.id == line }) == true { selectPhoneLine(line) }
+                openInbox(.mine)
             case .forYou:
                 AppRouter.shared.openForYou = true
             }

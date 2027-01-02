@@ -8,8 +8,8 @@ struct Planner: View {
     let onTask: @MainActor (String) -> Void
 
     @State private var date: String
-    /// The first answer says which day to open on.
-    @State private var hasOpened = false
+    /// The first answer says which day to open on, unless a notice did.
+    @State private var hasOpened: Bool
     @State private var week: PlannerWeek?
     @State private var failure: String?
     /// It is the week the phone kept, or a newer one couldn't be read.
@@ -32,12 +32,13 @@ struct Planner: View {
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
 
-    init(graph: AppGraph, companyId: String, me: Me, onTask: @escaping @MainActor (String) -> Void) {
+    init(graph: AppGraph, companyId: String, me: Me, startOn: String? = nil, onTask: @escaping @MainActor (String) -> Void) {
         self.graph = graph
         self.companyId = companyId
         self.me = me
         self.onTask = onTask
-        _date = State(initialValue: Self.today(me))
+        _date = State(initialValue: startOn ?? Self.today(me))
+        _hasOpened = State(initialValue: startOn != nil)
     }
 
     private static func today(_ me: Me) -> String {
