@@ -434,8 +434,12 @@ begin
   if sign_in.add_factor(v_user, s, v_half, 'half', 'x', 4) ->> 'outcome' is distinct from 'ok' then
     raise exception 'SI-16 FAILED: a second one could not be started';
   end if;
+  perform public.api_mfa_set_recovery_codes(v_user, array['left over']);
   if sign_in.remove_factor(v_user, s, v_old) ->> 'outcome' is distinct from 'ok' then
     raise exception 'SI-16 FAILED: its own code did not remove it';
+  end if;
+  if public.api_mfa_recovery_remaining(v_user) is distinct from 0 then
+    raise exception 'SI-16 FAILED: a recovery code outlived turning two-factor off';
   end if;
   if exists (select 1 from auth.mfa_factors where id = v_half) then
     raise exception 'SI-16 FAILED: a setup outlived turning two-factor off';
