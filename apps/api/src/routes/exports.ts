@@ -199,6 +199,7 @@ exportsRoutes.post(
       throw new ApiError(
         "validation_failed",
         "The end of the period is before its start.",
+        { key: "apiRefusals.periodEndsBeforeStart" },
       );
     }
 

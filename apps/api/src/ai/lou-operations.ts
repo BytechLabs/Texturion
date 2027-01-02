@@ -102,6 +102,7 @@ import {
   declineSchema as quotesDeclineSchema,
   editDraftSchema as quotesEditDraftSchema,
   remindersSchema as quotesRemindersSchema,
+  settledSchema as quotesSettledSchema,
 } from "../routes/quotes";
 import {
   createSchema as savedViewsCreateSchema,
@@ -316,7 +317,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
   row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
-  row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Mark a payment request as not paid after all.", null),
+  row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Money is still owed after all: take back a payment marked by hand, or a request somebody called off.", null),
   row("POST /v1/payment-requests/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder to pay.", null),
   row("POST /v1/conversations/:id/payment-requests", "customer_or_money", "conversations.send", "Ask a customer for a payment by text.", paymentsCreateSchema),
   row("POST /v1/payment-requests/:id/cancel", "customer_or_money", "conversations.send", "Cancel a payment request.", null),
@@ -333,6 +334,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes/:id/send", "customer_or_money", "conversations.send", "Text a quote to the customer.", null),
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
   row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
+  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that finished work has nothing more to be paid for, or take that back.", quotesSettledSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
   row("POST /v1/scheduled-messages/send", "customer_or_money", "conversations.send", "Send the texts a change to a task offered.", scheduledMessagesSendSchema),
   row("POST /v1/scheduled-messages/drop", "customer_or_money", "conversations.send", "Don't send the texts a change to a task offered.", scheduledMessagesDropSchema),

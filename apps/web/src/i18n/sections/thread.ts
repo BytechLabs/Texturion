@@ -70,6 +70,7 @@ export const threadEn = {
   photoDidntLoadRetry: "Photo didn't load. Retry",
   photo: "Photo",
   loadingAttachment: "Loading attachment…",
+  videoCantPlay: "This video doesn't play here. Download it to watch it.",
   downloadAttachment: "Download",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
@@ -290,12 +291,12 @@ export const threadEn = {
   noteSaveAgain: "Save again",
   noteFilesGone: "Add its photos and files again.",
   unsavedNoteDeleted: "Note deleted.",
-  noteFilesAllFailed:
+  noteFilesGoneAfterSave:
     "Your note was saved, but its files didn't upload. Add them again from " +
     "the note's menu.",
-  noteFilesSomeFailed:
-    "Your note was saved, but {failed} of {total} files didn't upload. Add " +
-    "them again from the note's menu.",
+  noteFilesFailed: "A file didn't upload. Open its note to try again.",
+  uploading: "Uploading…",
+  didntUpload: "Didn't upload",
   editNote: "Edit note",
   changeNoteFiles: "Add or remove files",
   noteFilesTitle: "Files on this note",
@@ -541,6 +542,7 @@ export const threadEn = {
   leadPaid: "{amount} paid",
   leadDisputed: "Disputed {amount}",
   leadSaidYes: "Said yes to {amount}",
+  leadToBill: "Done, {amount} to bill",
   leadSaidNo: "Said no to {amount}",
   leadWithdrawn: "Quote for {amount}, withdrawn",
   leadExpired: "Quote for {amount}, expired",
@@ -645,7 +647,7 @@ export const threadEn = {
   sysPaymentPaidGeneric: "They paid",
   sysPaymentByHand: "{by} recorded a {amount} payment, {how}",
   sysPaymentOwed: "{by} noted that {amount} is owed",
-  sysPaymentReopened: "{by} marked {amount} as not paid",
+  sysPaymentReopened: "{by} marked {amount} as still owed",
   sysPaymentCancelled: "{by} called off the {amount} request",
   sysPaymentCancelledGeneric: "{by} called off the request",
   sysPaymentRefunded: "{amount} went back to them",
@@ -830,9 +832,9 @@ export const threadEn = {
   attachmentTooMany: "You can attach up to {count} files here.",
   attachmentEmpty: "That file is empty.",
   attachmentTooBig: "That file is over {megabytes} MB. Try a smaller one.",
+  attachmentVideoTooBig: "That video is too long. Keep it to about 10 seconds.",
   attachmentTypeBlocked:
-    "That file type isn't allowed. Images, PDFs, and documents only.",
-  attachmentUploadFailed: "That file didn't upload. Try again.",
+    "That file type isn't allowed. Photos, videos, PDFs, and documents only.",
 } as const;
 
 /**
@@ -886,6 +888,7 @@ export const threadFr: Translated<typeof threadEn> = {
   photoDidntLoadRetry: "La photo ne s'est pas chargée. Réessayer",
   photo: "Photo",
   loadingAttachment: "Chargement de la pièce jointe…",
+  videoCantPlay: "Cette vidéo ne se lit pas ici. Téléchargez-la pour la regarder.",
   downloadAttachment: "Télécharger",
   zoomIn: "Agrandir",
   zoomOut: "Réduire",
@@ -1100,12 +1103,12 @@ export const threadFr: Translated<typeof threadEn> = {
   noteSaveAgain: "Enregistrer de nouveau",
   noteFilesGone: "Ajoutez de nouveau ses photos et fichiers.",
   unsavedNoteDeleted: "Note supprimée.",
-  noteFilesAllFailed:
+  noteFilesGoneAfterSave:
     "Votre note est enregistrée, mais ses fichiers n'ont pas été " +
     "téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
-  noteFilesSomeFailed:
-    "Votre note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
-    "pas été téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
+  noteFilesFailed: "Un fichier n'a pas été téléversé. Ouvrez sa note pour réessayer.",
+  uploading: "Téléversement…",
+  didntUpload: "Non téléversé",
   editNote: "Modifier la note",
   changeNoteFiles: "Ajouter ou retirer des fichiers",
   noteFilesTitle: "Fichiers de cette note",
@@ -1357,6 +1360,7 @@ export const threadFr: Translated<typeof threadEn> = {
   leadPaid: "{amount} payés",
   leadDisputed: "{amount} contestés",
   leadSaidYes: "A dit oui à {amount}",
+  leadToBill: "Terminé, {amount} à facturer",
   leadSaidNo: "A dit non à {amount}",
   leadWithdrawn: "Soumission de {amount}, retirée",
   leadExpired: "Soumission de {amount}, expirée",
@@ -1365,7 +1369,7 @@ export const threadFr: Translated<typeof threadEn> = {
   leadRequestFailed: "Demande de {amount}, non\u00A0livrée",
   leadNoAnswer: "Soumission de {amount}, sans réponse",
   leadQuoteReminderFailed: "Soumission de {amount}, rappel non\u00A0livré",
-  leadOwedReminderFailed: "{amount} à payer, rappel non\u00A0livré",
+  leadOwedReminderFailed: "{amount} dus, rappel non\u00A0livré",
   leadOwedDay: "{amount} dus depuis 1 jour",
   leadOwedDays: "{amount} dus depuis {days} jours",
   leadAndMore: "{what}, et {count} de plus",
@@ -1434,7 +1438,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysPaymentPaidGeneric: "Le client a payé",
   sysPaymentByHand: "{by} a noté un paiement de {amount}, {how}",
   sysPaymentOwed: "{by} a noté que {amount} reste à payer",
-  sysPaymentReopened: "{by} a indiqué que {amount} n'est pas payé",
+  sysPaymentReopened: "{by} a indiqué que {amount} sont toujours dus",
   sysPaymentCancelled: "{by} a annulé la demande de {amount}",
   sysPaymentCancelledGeneric: "{by} a annulé la demande",
   sysPaymentRefunded: "{amount} lui a été remboursé",
@@ -1599,7 +1603,7 @@ export const threadFr: Translated<typeof threadEn> = {
   attachmentTooMany: "Vous pouvez joindre jusqu'à {count} fichiers ici.",
   attachmentEmpty: "Ce fichier est vide.",
   attachmentTooBig: "Ce fichier dépasse {megabytes} Mo. Essayez-en un plus petit.",
+  attachmentVideoTooBig: "Cette vidéo est trop longue. Tenez-vous à environ 10 secondes.",
   attachmentTypeBlocked:
-    "Ce type de fichier n'est pas autorisé. Images, PDF et documents seulement.",
-  attachmentUploadFailed: "Ce fichier n'a pas été téléversé. Réessayez.",
+    "Ce type de fichier n'est pas autorisé. Photos, vidéos, PDF et documents seulement.",
 };

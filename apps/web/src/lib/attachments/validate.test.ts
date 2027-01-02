@@ -229,6 +229,17 @@ describe("#262 — the picker and the gate offer only what the bucket stores", (
     expect(ATTACHMENT_ACCEPT).toContain("image/heic");
   });
 
+  it("takes a video, and asks for a shorter one when it is too big (D343)", () => {
+    for (const type of ["video/mp4", "video/quicktime", "video/3gpp"]) {
+      expect(ATTACHMENT_ACCEPT).toContain(type);
+      expect(validateAttachment({ name: "pump", type, size: 2000 })).toEqual({ ok: true });
+    }
+    expect(isAllowedAttachmentType("video/x-msvideo")).toBe(false);
+    expect(
+      validateAttachment({ name: "pump.mp4", type: "video/mp4", size: MAX_ATTACHMENT_BYTES + 1 }),
+    ).toMatchObject({ reason: "That video is too long. Keep it to about 10 seconds." });
+  });
+
   it("still offers the document types", () => {
     expect(ATTACHMENT_ACCEPT).toContain("application/pdf");
     expect(ATTACHMENT_ACCEPT).toContain(".docx");

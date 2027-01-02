@@ -209,6 +209,32 @@ describe("a request that is nobody's", () => {
     await expect(response.json()).resolves.toEqual(refusal);
   });
 
+  it("is answered what the place says of itself, where the place says something, and only when it is nobody", async () => {
+    const said = 'Bearer resource_metadata="https://api.sample-loonext.com/sample"';
+    const app = new Hono<AppEnv>()
+      .use(appTokenAuth("mcp", { challenge: () => said }))
+      .get("/thing", (c) => c.json({ in: true }));
+    const asked = async (endpoints: StubEndpoint[], authorization?: string) => {
+      stubFetch(makeHarness(endpoints).route);
+      const sent = authorization ?? `Bearer ${(await mintAppToken(keyring, "access")).token}`;
+      return app.request("http://localhost/thing", { headers: { Authorization: sent } }, env);
+    };
+    const nobody = await asked([], "");
+    expect(nobody.status).toBe(401);
+    expect(nobody.headers.get("WWW-Authenticate")).toBe(said);
+    const unknown = await asked([endpoint("POST", HOLDER, () => [])]);
+    expect(unknown.headers.get("WWW-Authenticate")).toBe(said);
+    const paused = await asked([endpoint("POST", HOLDER, () => [{ ...personRow, scopes: [], paused: true }])]);
+    expect(paused.status).toBe(403);
+    expect(paused.headers.get("WWW-Authenticate")).toBeNull();
+    const known = await asked([
+      endpoint("POST", HOLDER, () => [personRow]),
+      endpoint("POST", AUTHORIZE, () => ({ member: { role: "member", member_id: MEMBER } })),
+    ]);
+    expect(known.status).toBe(200);
+    expect(known.headers.get("WWW-Authenticate")).toBeNull();
+  });
+
   it("is never read from the address of the request", async () => {
     const { token } = await mintAppToken(keyring, "access");
     const { response, harness } = await ask([endpoint("POST", HOLDER, () => [botRow])], {

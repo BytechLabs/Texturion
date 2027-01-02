@@ -79,10 +79,11 @@ actor ApiClient {
             let data = try await raw("GET", path, query: query, companyId: companyId)
             return try Self.decode(path, await withSavedTicks(data, query))
         }
+        let asked = await offlineReads.mark(scope.key)
         do {
             let data = try await raw("GET", path, query: query, companyId: companyId, expectedUserId: scope.userId)
             let response: T = try Self.decode(path, await withSavedTicks(data, query))
-            await offlineReads.write(data, for: scope.key, onDisk: scope.onDisk) { [sessionStore, userId = scope.userId] in
+            await offlineReads.write(data, for: scope.key, onDisk: scope.onDisk, asked: asked) { [sessionStore, userId = scope.userId] in
                 sessionStore.current()?.userId == userId
             }
             guard sessionStore.current()?.userId == scope.userId else { throw CancellationError() }
@@ -110,6 +111,59 @@ actor ApiClient {
               let data = await offlineReads.read(scope.key, onDisk: scope.onDisk),
               sessionStore.current()?.userId == scope.userId else { return nil }
         return try? Self.decode(path, await withSavedTicks(data, query))
+    }
+
+    /// Whether this opens with no signal.
+    func isKept(_ path: ApiPath, companyId: String) async -> Bool {
+        guard let offlineReads, let scope = cacheScope(path, [:], companyId, allowMemory: false) else { return false }
+        return await offlineReads.has(scope.key)
+    }
+
+    /// Changes when what the phone kept is gone, or may be old.
+    func keptForgotten() async -> StoreCache.Forgotten { await offlineReads?.forgotten ?? .init() }
+
+    func forgetContacts(before time: Date, in companyId: String, except needed: Set<String>) async {
+        let keys = needed.compactMap { cacheScope("/v1/contacts/\($0)", [:], companyId, allowMemory: false)?.key }
+        await offlineReads?.forgetContacts(before: time, except: keys)
+    }
+
+    /// What the phone keeps is for somebody who `sees` these numbers in this role. When one of them is
+    /// gone, all of it goes. Returns whether it did. This is asked each time the numbers are read, because
+    /// the word that they changed doesn't reach a phone in a pocket.
+    func keepOnly(for companyId: String, sees: [String]) async -> Bool {
+        guard let offlineReads, let userId = sessionStore.current()?.userId else { return false }
+        let key = "sees \(userId) \(companyId)"
+        if await offlineReads.isLocked(key) { return false }
+        let before = await offlineReads.read(key).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let isLess = !Set(before.split(separator: ",").map(String.init)).isSubset(of: sees)
+        if isLess { await offlineReads.clear() }
+        await offlineReads.write(Data(sees.joined(separator: ",").utf8), for: key) { [sessionStore] in
+            sessionStore.current()?.userId == userId
+        }
+        return isLess
+    }
+
+    /// Reads a changed customer again where the phone keeps them. Nil is several at once. A customer who
+    /// is gone is also in their tasks and visits, so then everything goes, and this returns true.
+    func renewKeptContact(companyId: String, contactId: String?) async -> Bool {
+        guard let offlineReads else { return false }
+        guard let contactId else {
+            await offlineReads.forgetContacts()
+            return true
+        }
+        let path: ApiPath = "/v1/contacts/\(contactId)"
+        guard let scope = cacheScope(path, [:], companyId, allowMemory: false),
+              let used = await offlineReads.doubt(scope.key) else { return false }
+        do {
+            let _: Contact = try await get(path, companyId: companyId, useOfflineFallback: false)
+            await offlineReads.setUsed(scope.key, used)
+        } catch let failure as ApiError where [403, 404, 410].contains(failure.httpStatus) {
+            await offlineReads.clear()
+            return true
+        } catch {
+            return false
+        }
+        return false
     }
 
     private func withSavedTicks(_ data: Data, _ query: [String: String?]) async -> Data {
@@ -200,15 +254,19 @@ actor ApiClient {
         idempotencyKey: String? = nil,
         expectedUserId: String? = nil
     ) async throws -> Data {
+        let isPlannerChange = method != "GET" && path.description.hasPrefix("/v1/planner")
         var provedCodes: Set<String> = []
         var sender = expectedUserId
         while true {
             do {
-                return try await send(
+                let answer = try await send(
                     method, path, query: query, body: body, companyId: companyId,
                     idempotencyKey: idempotencyKey, expectedUserId: sender
                 )
+                if isPlannerChange { await offlineReads?.forgetPlanner() }
+                return answer
             } catch let refusal as ApiError {
+                if isPlannerChange, refusal.code == ApiErrorCode.network { await offlineReads?.doubtPlanner() }
                 // An authenticator set up during this sign-in is followed by the emailed code.
                 // The same proof is never asked for twice.
                 guard let action = refusal.prove, let companyId, let askForProof,

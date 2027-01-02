@@ -11,7 +11,7 @@ import { useCanDeleteFile } from "@/lib/hooks/use-records-delete";
 
 import { AttachmentItem, ReportFileDialog } from "./attachment-item";
 import { DeleteFileDialog } from "./delete-file-dialog";
-import { taskAttachmentView } from "./derived-attachments";
+import { isPictureAttachment, taskAttachmentView } from "./derived-attachments";
 import { PhotoTile } from "./photo-tile";
 
 /**
@@ -71,10 +71,11 @@ export function TaskAttachments({
     );
   }
 
+  const isPicture = (file: TaskAttachmentItem) => file.kind === "image" || isPictureAttachment(file);
   // Oldest visit first, so the before sits ahead of the after.
   const listed = groupJobPhotos(items).flatMap(({ items: files, ...visit }) => files.map((file) => ({ file, visit })));
-  const photos = listed.filter(({ file }) => file.kind === "image");
-  const files = listed.filter(({ file }) => file.kind !== "image");
+  const photos = listed.filter(({ file }) => isPicture(file));
+  const files = listed.filter(({ file }) => !isPicture(file));
 
   return (
     <>

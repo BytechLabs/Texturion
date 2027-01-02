@@ -171,13 +171,6 @@ final class WorkPhaseTests: XCTestCase {
                 "this label has drifted: \(label)"
             )
         }
-        let collapsed = shared
-            .split(whereSeparator: { $0.isWhitespace })
-            .joined(separator: " ")
-        let hint = WorkPhase.hint
-            .split(whereSeparator: { $0.isWhitespace })
-            .joined(separator: " ")
-        XCTAssertTrue(collapsed.contains(hint), "the hint has drifted: \(hint)")
     }
 
     func testTheSharedModuleStillKnowsOnlyTheseTwoPhases() throws {

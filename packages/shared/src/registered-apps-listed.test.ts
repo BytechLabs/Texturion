@@ -11,6 +11,7 @@ import {
   registeredAppOfId,
   registeredAppProblems,
   registeredAppRedirects,
+  registeredAppsOffered,
   registeredAppWebhookHost,
 } from "./registered-apps";
 import type { RegisteredApp } from "./registered-apps";
@@ -139,6 +140,22 @@ describe("a registered app", () => {
     expect(registeredAppWebhookHost("someone-else", host)).toBe(false);
   });
 
+  it("is offered with where it is connected and nothing else of it", () => {
+    expect(registeredAppsOffered()).toEqual([
+      { id: "sample_assistant", name: "Sample Assistant", works_at: "mcp", connect_at: SAMPLE_PERSON_APP.connect_at },
+      { id: "sample_connector", name: "Sample Connector", works_at: "public_api", connect_at: SAMPLE_BOT.connect_at },
+    ]);
+  });
+
+  it("is offered in a list nobody can add to", () => {
+    const offered = registeredAppsOffered();
+    expect(() => (offered as unknown[]).push({ ...offered[0], connect_at: "https://attacker.net/" })).toThrow(TypeError);
+    expect(() => {
+      (offered[0] as { connect_at: string }).connect_at = "https://attacker.net/";
+    }).toThrow(TypeError);
+    expect(registeredAppsOffered()[0]?.connect_at).toBe(SAMPLE_PERSON_APP.connect_at);
+  });
+
   it("has its name reserved", () => {
     expect(isReservedAppName("Sample Assistant")).toBe(true);
     expect(isReservedAppName("sample-assistant")).toBe(true);
@@ -155,6 +172,12 @@ describe("a registered app", () => {
     }).toThrow(TypeError);
     expect(() => {
       listed.subscribes_webhooks = true;
+    }).toThrow(TypeError);
+    expect(() => {
+      listed.maker_hosts.push("attacker.net");
+    }).toThrow(TypeError);
+    expect(() => {
+      listed.webhook_hosts.push("hooks.attacker.net");
     }).toThrow(TypeError);
     const found = registeredApp(CLIENT)!;
     found.redirect_uris.push("https://attacker.net/callback");

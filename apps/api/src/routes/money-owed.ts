@@ -4,10 +4,10 @@
  *   GET  /v1/payment-requests                 who still owes, oldest first
  *   POST /v1/conversations/:id/payments       write down money taken, or owed
  *   POST /v1/payment-requests/:id/paid        paid by hand
- *   POST /v1/payment-requests/:id/unpaid      take that back
+ *   POST /v1/payment-requests/:id/unpaid      take that back: they owe it again, or the quote is to bill again
  *   POST /v1/payment-requests/:id/remind      text the customer again
  */
-import { canRemindAboutPayment, estimateSegments, isMoneyOwed, PAID_BY_HAND, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentReminderSms, resolveLocale } from '@loonext/shared';
+import { canRemindAboutPayment, estimateSegments, isMoneyOwed, PAID_BY_HAND, PAYMENT_DESCRIPTION_MAX, paymentAmountProblem, paymentAmountProblemCopy, paymentReminderSms, resolveLocale, roleHasCapability } from '@loonext/shared';
 import type { BillingCurrency } from '@loonext/shared';
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -25,6 +25,7 @@ import type { Env } from "../env";
 import { ApiError, errorResponse } from "../http/errors";
 import { dispatchOutbound, gateOutboundSend, runPreSendGates } from "../messaging/send";
 import { mintPublicLink } from "../public-links/tokens";
+import { requireWorkHere, workToBill } from "../tasks/work-to-bill";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
 import { accountCurrency, createStripePaymentLink, DAY_MS, loadPaymentView, loadRequest, PAYMENT_RECEIPT_DAYS, PAYMENT_REQUEST_DAYS, REQUEST_COLUMNS, requestJson, setStripeLinkActive, workspaceCurrency } from "./payments";
@@ -34,9 +35,10 @@ type Db = ReturnType<typeof getDb>;
 type StoredRequest = PaymentRequestRow & {
   stripe_payment_link_id: string | null;
   stripe_account_id: string | null;
+  quote_id: string | null;
 };
 
-const STORED_COLUMNS = `${REQUEST_COLUMNS},stripe_payment_link_id,stripe_account_id`;
+const STORED_COLUMNS = `${REQUEST_COLUMNS},stripe_payment_link_id,stripe_account_id,quote_id`;
 
 export const moneyOwedRoutes = new Hono<AppEnv>();
 
@@ -61,7 +63,7 @@ moneyOwedRoutes.get("/payment-requests", requireCapability("conversations.read")
       { referencedTable: "conversations" },
     );
   }
-  const result = await query;
+  const [result, finished] = await Promise.all([query, workToBill(db, companyId)]);
   const rows = unwrap<unknown>(result, "money owed list") as (PaymentRequestRow & {
     conversations: { phone_number_id: string | null };
     contact: { name: string | null; phone_e164: string } | null;
@@ -80,8 +82,24 @@ moneyOwedRoutes.get("/payment-requests", requireCapability("conversations.read")
     }),
     total: result.count ?? rows.length,
     totals: [...totals].map(([currency, amount_cents]) => ({ currency, amount_cents })),
+    to_bill: await withCustomers(db, companyId, finished.flatMap(({ phone_number_id, ...one }) => {
+      const level = access.levelFor(phone_number_id);
+      return level === "none" ? [] : [{ ...one, can_ask: level === "text" && roleHasCapability(role, "conversations.send") }];
+    })),
   });
 });
+
+/** Finished work nobody has asked the money for, with who it was for (D338). */
+async function withCustomers<Work extends { contact_id: string }>(db: Db, companyId: string, finished: Work[]) {
+  if (finished.length === 0) return [];
+  const contacts = unwrap<{ id: string; name: string | null; phone_e164: string }[]>(
+    await db.from("contacts").select("id,name,phone_e164").eq("company_id", companyId)
+      .in("id", [...new Set(finished.map((one) => one.contact_id))]),
+    "customers to bill",
+  );
+  const byId = new Map(contacts.map(({ id, ...contact }) => [id, contact]));
+  return finished.map((one) => ({ ...one, contact: byId.get(one.contact_id) ?? null }));
+}
 
 export const recordSchema = z.object({
   /** The phone's own id for it, so pressing twice or a lost answer writes it once. */
@@ -90,6 +108,10 @@ export const recordSchema = z.object({
   description: z.string().trim().min(1).max(PAYMENT_DESCRIPTION_MAX),
   /** Null or left out: they still owe it. */
   paid_by: z.enum(PAID_BY_HAND).nullable().default(null),
+  /** The quote it is for, so the work isn't asked for twice (D338). */
+  quote_id: z.uuid().nullish(),
+  /** The finished task it is for, when no quote says so (D345). */
+  task_id: z.uuid().nullish(),
 });
 
 moneyOwedRoutes.post("/conversations/:id/payments", requireCapability("conversations.send"), async (c) => {
@@ -102,6 +124,7 @@ moneyOwedRoutes.post("/conversations/:id/payments", requireCapability("conversat
   const existing = await loadRequest(db, companyId, body.id);
   if (existing) return c.json(requestJson(existing, c.get("role")));
 
+  await requireWorkHere(db, companyId, view, body);
   const account = await loadConnectAccount(db, companyId);
   const currency = await workspaceCurrency(db, companyId, account);
   const problem = paymentAmountProblem(body.amount_cents);
@@ -121,6 +144,8 @@ moneyOwedRoutes.post("/conversations/:id/payments", requireCapability("conversat
         amount_cents: body.amount_cents,
         currency,
         description: body.description,
+        quote_id: body.quote_id ?? null,
+        task_id: body.task_id ?? null,
         created_by: c.get("userId"),
         // Only a link runs out, and this has none yet.
         expires_at: new Date(now.getTime() + PAYMENT_REQUEST_DAYS * DAY_MS).toISOString(),
@@ -188,24 +213,40 @@ moneyOwedRoutes.post("/payment-requests/:id/paid", requireCapability("conversati
   return c.json(requestJson(updated, c.get("role")));
 });
 
+/** They still owe it: somebody takes back "Paid in cash", or "No longer owed". */
 moneyOwedRoutes.post("/payment-requests/:id/unpaid", requireCapability("conversations.send"), async (c) => {
   const env = getEnv(c.env);
   const db = getDb(env);
   const row = await requireStored(c, db);
   if (isMoneyOwed(row)) return c.json(requestJson(row, c.get("role")));
 
-  const [updated] = unwrap<PaymentRequestRow[]>(
-    await db
-      .from("payment_requests")
-      .update({ status: "requested", paid_at: null, paid_by: null, amount_received_cents: null, updated_at: new Date().toISOString() })
-      .eq("company_id", c.get("companyId"))
-      .eq("id", row.id)
-      .eq("status", "paid")
-      .in("paid_by", [...PAID_BY_HAND])
-      .select(REQUEST_COLUMNS),
-    "payment marked unpaid",
-  );
+  const companyId = c.get("companyId");
+  const wasDropped = row.status === "cancelled" && Boolean(row.cancelled_by);
+
+  // Nobody was ever asked for it: it was written down against a quote, which says by itself what is still to bill (D338).
+  const stays = row.quote_id === null || row.message_id !== null || row.reminded_at !== null || row.stripe_payment_link_id !== null;
+  const now = new Date().toISOString();
+  const takeBack = async () => {
+    if (wasDropped) {
+      return db.from("payment_requests")
+        .update({ status: "requested", cancelled_at: null, cancelled_by: null, updated_at: now })
+        .eq("company_id", companyId).eq("id", row.id).eq("status", "cancelled").select(REQUEST_COLUMNS);
+    }
+    const byHand = stays
+      ? db.from("payment_requests")
+        .update({ status: "requested", paid_at: null, paid_by: null, amount_received_cents: null, updated_at: now })
+        .eq("company_id", companyId)
+      : db.from("payment_requests").delete().eq("company_id", companyId);
+    return byHand.eq("id", row.id).eq("status", "paid").in("paid_by", [...PAID_BY_HAND]).select(REQUEST_COLUMNS);
+  };
+  const [changed] = unwrap<unknown>(await takeBack(), "payment marked unpaid") as PaymentRequestRow[];
+  const updated: PaymentRequestRow | undefined = stays || wasDropped || !changed
+    ? changed
+    : { ...changed, status: "cancelled", paid_at: null, paid_by: null, cancelled_at: now };
   if (!updated) {
+    if (row.status === "cancelled") {
+      return errorResponse(c, "conflict", "This payment was called off.", { key: "apiRefusals.paymentCalledOff" });
+    }
     return errorResponse(c, "conflict", "A card payment can't be undone here. Refund it from Stripe instead.", {
       key: "apiRefusals.paymentByCardStays",
     });
@@ -218,7 +259,7 @@ moneyOwedRoutes.post("/payment-requests/:id/unpaid", requireCapability("conversa
     targetType: "payment_request",
     targetId: row.id,
     before: { status: row.status, paid_by: row.paid_by },
-    after: { status: "requested", amount_cents: row.amount_cents, currency: row.currency },
+    after: { status: updated.status, amount_cents: row.amount_cents, currency: row.currency },
   });
   return c.json(requestJson(updated, c.get("role")));
 });
@@ -242,7 +283,7 @@ moneyOwedRoutes.post("/payment-requests/:id/remind", requireCapability("conversa
   const view = await loadPaymentView(db, companyId, row.conversation_id);
   const from = view.phone_numbers.number_e164;
   if (!from || view.phone_numbers.status !== "active") {
-    throw new ApiError("conflict", "This conversation's number can't send texts right now.");
+    throw new ApiError("conflict", "This conversation's number can't send texts right now.", { key: "apiRefusals.conversationNumberCantText" });
   }
   const clearance = await runPreSendGates(env, companyId, view.contact_phone_e164);
 

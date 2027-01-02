@@ -11,6 +11,7 @@ import {
   registeredAppOfId,
   registeredAppProblems,
   registeredAppRedirects,
+  registeredAppsOffered,
   registeredAppWebhookHost,
 } from "./registered-apps";
 import { SAMPLE_BOT, SAMPLE_PERSON_APP } from "./registered-apps-sample";
@@ -51,6 +52,10 @@ describe("a broken list of registered apps", () => {
     for (const id of [SAMPLE_PERSON_APP.id, SAMPLE_BOT.id, "greedy_assistant"]) {
       expect(registeredAppOfId(id), id).toBeNull();
     }
+  });
+
+  it("offers nobody, the sound entries included", () => {
+    expect(registeredAppsOffered()).toEqual([]);
   });
 
   it("still reserves the names it can read", () => {

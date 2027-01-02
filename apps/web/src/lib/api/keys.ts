@@ -90,6 +90,8 @@ export const keys = {
     [companyId, "webhook-endpoints"] as const,
   webhookDeliveries: (companyId: string, endpointId: string) =>
     [companyId, "webhook-endpoints", endpointId, "deliveries"] as const,
+  /** D275: the apps connected to the workspace, as this person is shown them. */
+  appConnections: (companyId: string) => [companyId, "app-connections"] as const,
   templates: (companyId: string) => [companyId, "templates"] as const,
   /**
    * #274: the picker's use-sorted list and the settings alphabetical one
@@ -277,6 +279,7 @@ export const keys = {
   },
 
   payments: {
+    all: (companyId: string) => [companyId, "payments"] as const,
     owed: (companyId: string) => [companyId, "payments", "owed"] as const,
     requests: (companyId: string, conversationId: string) =>
       [companyId, "payments", "requests", conversationId] as const,
@@ -329,5 +332,12 @@ export function taskMetadataInvalidationKeys(
     keys.tasks.lists(companyId),
     keys.tasks.plannerWeeks(companyId),
     keys.forYou(companyId),
+    // Work that is done asks for its money (D338).
+    ...moneyLeftKeys(companyId),
   ];
+}
+
+/** What is still to be asked for, which a finished task and a payment both change (D338). */
+export function moneyLeftKeys(companyId: string): readonly (readonly unknown[])[] {
+  return [keys.quotes.all(companyId), keys.payments.all(companyId)];
 }

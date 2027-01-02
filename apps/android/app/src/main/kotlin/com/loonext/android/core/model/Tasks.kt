@@ -1,5 +1,6 @@
 package com.loonext.android.core.model
 
+import com.loonext.android.features.payments.PaymentRequest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import com.loonext.android.core.i18n.AppStrings
@@ -282,6 +283,8 @@ data class TaskFeedFile(
     val content_type: String? = null,
     val size_bytes: Long? = null,
     val created_at: String,
+    /** A smaller picture stands in for it: for a video, one still of it. */
+    val has_preview: Boolean = false,
 )
 
 /**
@@ -345,6 +348,8 @@ data class TaskAttachmentItem(
     val added_by_user_id: String? = null,
     /** Who added the file itself: they may delete it. Null for a customer's own media. */
     val uploaded_by_user_id: String? = null,
+    /** A smaller picture stands in for it: for a video, one still of it. */
+    val has_preview: Boolean = false,
     /** Set while a reported file is on hold (D349). */
     val quarantined_at: String? = null,
 ) : JobPhotoLike {
@@ -369,6 +374,19 @@ data class TaskVisit(
     /** Empty when nobody is going yet. */
     val assignee_ids: List<String> = emptyList(),
 )
+
+/** What is left to ask for about a finished task, and where the form for it opens. */
+@Serializable
+data class TaskToBill(
+    val quote_id: String,
+    val conversation_id: String,
+    val amount_cents: Int = 0,
+    val currency: String = "usd",
+    val description: String = "",
+)
+
+@Serializable
+data class TaskSettled(val quote_id: String, val amount_cents: Int = 0, val currency: String = "usd")
 
 @Serializable
 data class NextTask(
@@ -431,6 +449,14 @@ data class TaskDetail(
     val visits: List<TaskVisit> = emptyList(),
     /** Finished, and it comes back: the next one nobody has done. */
     val next_task: NextTask? = null,
+    /** Finished, and nobody has asked for this much of what they agreed to (D338). */
+    val to_bill: TaskToBill? = null,
+    /** Once nothing is left to bill: the last thing that was asked for it. */
+    val payment: PaymentRequest? = null,
+    /** Or that somebody said so. */
+    val settled: TaskSettled? = null,
+    /** Or that nobody quoted or asked for it: the conversation where its money can be asked for (D345). */
+    val ask_in: String? = null,
     /** Open, and done before: the last time it was. */
     val last_task: LastTask? = null,
     /** On the day of the visit. Null when there is nothing to say, and withheld at 'none'. */

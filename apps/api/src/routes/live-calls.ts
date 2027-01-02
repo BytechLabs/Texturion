@@ -129,7 +129,7 @@ async function requireLiveCall(
     return errorResponse(c, "not_found", "No such call.");
   }
   if (call.outcome !== null || !call.answered_at) {
-    return errorResponse(c, "conflict", "This call isn't live.");
+    return errorResponse(c, "conflict", "This call isn't live.", { key: "apiRefusals.callNotLive" });
   }
   if (!call.customer_call_control_id || !call.phone_number_id) {
     return errorResponse(c, "conflict", "This call can't be controlled.");
@@ -603,7 +603,7 @@ liveCallsRoutes.post(
     const companyId = c.get("companyId");
     const senderUserId = c.get("userId");
     if (body.target_user_id === senderUserId) {
-      return errorResponse(c, "conflict", "Choose a teammate to take the call.");
+      return errorResponse(c, "conflict", "Choose a teammate to take the call.", { key: "apiRefusals.transferPickTeammate" });
     }
 
     const target = await eligibleTarget(
@@ -617,6 +617,7 @@ liveCallsRoutes.post(
         c,
         "conflict",
         "That teammate can't take calls on this number.",
+        { key: "apiRefusals.transferTeammateCant" },
       );
     }
 
@@ -641,13 +642,13 @@ liveCallsRoutes.post(
         .allowedActions(stateMachines.callMachine, state, c.get("role"))
         .includes("transfer");
       if (!mayTransfer) {
-        return errorResponse(c, "conflict", "The call just ended.");
+        return errorResponse(c, "conflict", "The call just ended.", { key: "apiRefusals.callJustEnded" });
       }
       if (!registered) {
         if (reason === "leg_limit") {
-          return errorResponse(c, "conflict", "This call has reached its transfer limit.");
+          return errorResponse(c, "conflict", "This call has reached its transfer limit.", { key: "apiRefusals.transferLimit" });
         }
-        return errorResponse(c, "conflict", "A transfer or consult is already running.");
+        return errorResponse(c, "conflict", "A transfer or consult is already running.", { key: "apiRefusals.transferRunning" });
       }
     }
 
@@ -687,7 +688,7 @@ liveCallsRoutes.post(
         transfer: { id: transferId, senderUserId },
       });
     } else if (!issued) {
-      return errorResponse(c, "conflict", "The call just ended.");
+      return errorResponse(c, "conflict", "The call just ended.", { key: "apiRefusals.callJustEnded" });
     }
     return c.json({ status: "transferring" }, 202);
   },
@@ -777,11 +778,12 @@ liveCallsRoutes.post(
         c,
         "conflict",
         "A consult for this call is already running.",
+        { key: "apiRefusals.transferRunning" },
       );
     }
 
     if (body.target_user_id === senderUserId) {
-      return errorResponse(c, "conflict", "Choose a teammate to consult with.");
+      return errorResponse(c, "conflict", "Choose a teammate to consult with.", { key: "apiRefusals.consultPickTeammate" });
     }
 
     const [target, sender] = await Promise.all([
@@ -803,6 +805,7 @@ liveCallsRoutes.post(
         c,
         "conflict",
         "That teammate can't take calls on this number.",
+        { key: "apiRefusals.transferTeammateCant" },
       );
     }
     if (!sender) {
@@ -822,11 +825,11 @@ liveCallsRoutes.post(
         senderUserId,
       });
       if (state !== "answered") {
-        return errorResponse(c, "conflict", "The call just ended.");
+        return errorResponse(c, "conflict", "The call just ended.", { key: "apiRefusals.callJustEnded" });
       }
       if (!registered) {
-        if (reason === "leg_limit") return errorResponse(c, "conflict", "This call has reached its transfer limit.");
-        return errorResponse(c, "conflict", "A transfer or consult is already running.");
+        if (reason === "leg_limit") return errorResponse(c, "conflict", "This call has reached its transfer limit.", { key: "apiRefusals.transferLimit" });
+        return errorResponse(c, "conflict", "A transfer or consult is already running.", { key: "apiRefusals.transferRunning" });
       }
     }
 
@@ -856,7 +859,7 @@ liveCallsRoutes.post(
     }
     if (!senderCcid || (!targetCcid && !consultStub)) {
       await closeSetup();
-      return errorResponse(c, "conflict", "Couldn't start the consult.");
+      return errorResponse(c, "conflict", "Couldn't start the consult.", { key: "apiRefusals.consultFailed" });
     }
     if (consultStub) {
       if (!targetCcid) {
@@ -926,6 +929,7 @@ liveCallsRoutes.post(
         c,
         "conflict",
         "The consult isn't connected yet.",
+        { key: "apiRefusals.consultNotConnected" },
       );
     }
 
@@ -934,7 +938,7 @@ liveCallsRoutes.post(
       userId: c.get("userId"), senderCcid: senderLeg.call_control_id, targetCcid: targetLeg.call_control_id,
     }) ?? "legacy";
     if (completion === "unavailable") {
-      return errorResponse(c, "conflict", "The consult isn't connected yet.");
+      return errorResponse(c, "conflict", "The consult isn't connected yet.", { key: "apiRefusals.consultNotConnected" });
     }
 
     if (completion === "legacy") {
@@ -1074,7 +1078,7 @@ liveCallsRoutes.post(
     const target = await eligibleTarget(db, companyId, call.phone_number_id, userId);
     if (!target) {
       // Requester ineligibility is a REQUEST property → 409 (§8.3).
-      return errorResponse(c, "conflict", "Your device can't take calls yet.");
+      return errorResponse(c, "conflict", "Your device can't take calls yet.", { key: "apiRefusals.deviceCantTakeCalls" });
     }
 
     // The DO owns sequencing/state. The #168 ledger 409 gate is GONE — the DO's

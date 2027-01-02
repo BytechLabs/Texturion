@@ -14,7 +14,6 @@ import { useUploadNoteFiles } from "@/lib/api/attachments";
 import { useAddTaskComment, useUploadCommentFiles } from "@/lib/api/task-activity";
 import { useCreateTaskNote } from "@/lib/api/tasks";
 import { isFilePaste } from "@/lib/attachments/clipboard";
-import type { StagedUploadResult } from "@/lib/attachments/upload-chain";
 import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS_PER_OWNER } from "@/lib/attachments/validate";
 import { loadDraft, saveDraft } from "@/lib/messaging/composer-drafts";
 
@@ -41,7 +40,7 @@ export function TaskNoteComposer({
       taskId={taskId}
       maxLength={NOTE_MAX_LENGTH}
       onPost={(body) => create.mutateAsync({ taskId, body })}
-      onUpload={(noteId, files) => upload.mutateAsync({ noteId, files })}
+      onUpload={upload}
       onPosted={onPosted}
     />
   );
@@ -61,7 +60,7 @@ export function TaskCommentComposer({
       taskId={taskId}
       maxLength={COMMENT_MAX_LENGTH}
       onPost={(body) => add.mutateAsync({ body })}
-      onUpload={(commentId, files) => upload.mutateAsync({ commentId, files })}
+      onUpload={upload}
       onPosted={onPosted}
     />
   );
@@ -79,7 +78,7 @@ function Composer({
   taskId: string;
   maxLength: number;
   onPost: (body: string) => Promise<{ id: string }>;
-  onUpload: (id: string, files: File[]) => Promise<StagedUploadResult>;
+  onUpload: (id: string, files: File[]) => Promise<void>;
   onPosted: (id: string) => void;
 }) {
   const t = useT();
@@ -87,8 +86,6 @@ function Composer({
   const [body, setBody] = useState(() => loadDraft(draft));
   useEffect(() => saveDraft(draft, body), [draft, body]);
   const [posting, setPosting] = useState(false);
-  /** The note that went without these files, so posting again adds them to it. */
-  const [noteMissingFiles, setNoteMissingFiles] = useState<string | null>(null);
   const stage = useStagedFiles();
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -100,14 +97,13 @@ function Composer({
     if (posting || empty) return;
     const words = body.trim();
     const draftFiles = stage.files;
-    const unfinished = words === "" ? noteMissingFiles : null;
     setPosting(true);
     setBody("");
     stage.clear();
 
     let noteId: string;
     try {
-      noteId = unfinished ?? (await onPost(words)).id;
+      noteId = (await onPost(words)).id;
     } catch {
       // Saved as well as shown: the task may be closed by now.
       saveDraft(draft, body);
@@ -118,29 +114,16 @@ function Composer({
     } finally {
       setPosting(false);
     }
-    setNoteMissingFiles(null);
     onPosted(noteId);
     ref.current?.focus();
 
-    if (draftFiles.length === 0) return;
-    const { failed } = await onUpload(noteId, draftFiles.map((staged) => staged.file));
-    if (failed.length === 0) return;
-    stage.admit(failed.map(({ file }) => file));
-    setNoteMissingFiles(noteId);
-    toast.error(
-      failed.length === 1 ? t("tasks.noteFileFailed") : t("tasks.noteFilesFailed", { count: failed.length }),
-    );
-  };
-
-  const removeFile = (id: string) => {
-    stage.remove(id);
-    if (stage.files.length === 1) setNoteMissingFiles(null);
+    if (draftFiles.length > 0) void onUpload(noteId, draftFiles.map((staged) => staged.file));
   };
 
   return (
     <div className="relative shrink-0 border-t border-app-line bg-app-paper px-5 py-3" {...drop.handlers}>
       <DropOverlay active={drop.active} />
-      <StagedFileChips files={stage.files} onRemove={removeFile} className="pb-2" />
+      <StagedFileChips files={stage.files} onRemove={(id) => stage.remove(id)} className="pb-2" />
       <div className="flex items-end gap-2">
         <Button
           type="button"

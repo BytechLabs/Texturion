@@ -160,6 +160,7 @@ describe("error envelope (SPEC §7)", () => {
         error: {
           code: "service_unavailable",
           message: "The phone network is busy right now. Try that again in a moment.",
+          message_key: "apiRefusals.phoneNetworkBusy",
         },
       });
     },

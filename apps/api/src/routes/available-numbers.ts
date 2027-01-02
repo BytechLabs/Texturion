@@ -92,6 +92,7 @@ availableNumbersRoutes.get("/", async (c) => {
         c,
         "rate_limited",
         "Too many number searches. Wait a minute and try again.",
+        { key: "apiRefusals.tooManyNumberSearches" },
       );
     }
   }
@@ -123,6 +124,7 @@ availableNumbersRoutes.get("/", async (c) => {
         c,
         "service_unavailable",
         "The phone network is busy right now. Try that again in a moment.",
+        { key: "apiRefusals.phoneNetworkBusy" },
       );
     }
   }

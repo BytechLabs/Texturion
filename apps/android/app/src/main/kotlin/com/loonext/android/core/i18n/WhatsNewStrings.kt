@@ -3,12 +3,18 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.dayWithNoSignalTitle" to "Your day opens with no signal",
+        "whatsNew.dayWithNoSignalBody" to "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
+        "whatsNew.workToBillTitle" to "Finished work asks for its money",
+        "whatsNew.workToBillBody" to "When work for a customer is done, its task has Ask for payment. If they said yes to a quote, the amount is filled in, and the conversation and For you say how much is left to bill.",
         "whatsNew.newCustomerQuestionsTitle" to "New customers tell you what you need to know",
         "whatsNew.newCustomerQuestionsBody" to "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
         "whatsNew.customerPicksTitle" to "Let your customer pick the time",
         "whatsNew.customerPicksBody" to "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
         "whatsNew.startWithNoSignalTitle" to "No signal? Keep working",
         "whatsNew.startWithNoSignalBody" to "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list.",
+        "whatsNew.videoInNotesTitle" to "Put a short video in a note",
+        "whatsNew.videoInNotesBody" to "Show the crew a leak, or let them hear the pump. Record about a minute from the paperclip of a note, or pick a video you have. Only your crew sees it.",
         "whatsNew.textsToSeveralTitle" to "See who else got a text",
         "whatsNew.textsToSeveralBody" to "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
         "whatsNew.runningLateTitle" to "Running late? Move the rest of your day",
@@ -21,21 +27,21 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.dueBeforeVisitBody" to "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
         "whatsNew.changesShowRightAwayTitle" to "See a colleague’s changes right away",
         "whatsNew.changesShowRightAwayBody" to "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
-        "whatsNew.bothKeepTheirWordsTitle" to "Write notes at the same time",
-        "whatsNew.bothKeepTheirWordsBody" to "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
-        "whatsNew.numberAnswersAtAGlanceTitle" to "See how each number answers",
-        "whatsNew.numberAnswersAtAGlanceBody" to "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
-        "whatsNew.thisWasNotMeTitle" to "“This wasn’t me” stops big changes",
-        "whatsNew.thisWasNotMeBody" to "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.dayWithNoSignalTitle" to "Votre journée, même sans réseau",
+        "whatsNew.dayWithNoSignalBody" to "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
+        "whatsNew.workToBillTitle" to "Le travail terminé réclame son paiement",
+        "whatsNew.workToBillBody" to "Quand le travail pour un client est terminé, sa tâche offre Demander le paiement. S’il a accepté une soumission, le montant est inscrit, et la conversation et Pour vous disent le reste à facturer.",
         "whatsNew.newCustomerQuestionsTitle" to "Vos nouveaux clients vous disent l’essentiel",
         "whatsNew.newCustomerQuestionsBody" to "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
         "whatsNew.customerPicksTitle" to "Laissez votre client choisir l’heure",
         "whatsNew.customerPicksBody" to "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
         "whatsNew.startWithNoSignalTitle" to "Pas de réseau ? Continuez",
         "whatsNew.startWithNoSignalBody" to "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste.",
+        "whatsNew.videoInNotesTitle" to "Mettez une courte vidéo dans une note",
+        "whatsNew.videoInNotesBody" to "Montrez une fuite à l’équipe, ou faites-lui entendre la pompe. Filmez environ une minute avec le trombone d’une note, ou choisissez une vidéo que vous avez. Seule votre équipe la voit.",
         "whatsNew.textsToSeveralTitle" to "Voyez qui d’autre a reçu un texto",
         "whatsNew.textsToSeveralBody" to "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
         "whatsNew.runningLateTitle" to "En retard ? Repoussez le reste de la journée",
@@ -48,11 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.dueBeforeVisitBody" to "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
         "whatsNew.changesShowRightAwayTitle" to "Voyez tout de suite les changements d’un collègue",
         "whatsNew.changesShowRightAwayBody" to "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
-        "whatsNew.bothKeepTheirWordsTitle" to "Écrivez des notes en même temps",
-        "whatsNew.bothKeepTheirWordsBody" to "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
-        "whatsNew.numberAnswersAtAGlanceTitle" to "Voyez comment chaque numéro répond",
-        "whatsNew.numberAnswersAtAGlanceBody" to "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
-        "whatsNew.thisWasNotMeTitle" to "« Ce n’était pas moi » bloque les gros changements",
-        "whatsNew.thisWasNotMeBody" to "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
     )
 }

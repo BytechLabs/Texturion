@@ -49,7 +49,7 @@ shared inbox, and a shared inbox that forgets is not one.
 | Name, email | The crew member's own profile and sign-in | Account | Contact info | Personal info |
 | Phone numbers | The business's number and every customer number it texts | App functionality | Contact info | Personal info → Phone number |
 | Message content | Every text sent and received, and internal notes | App functionality | User content → Other | Messages → Other in-app messages |
-| Photos and files | MMS pictures and files attached to notes and jobs | App functionality | User content → Photos or videos | Photos and videos, Files and docs |
+| Photos and files | MMS pictures, and photos, videos and files attached to notes and jobs | App functionality | User content → Photos or videos | Photos and videos, Files and docs |
 | Voice recordings | Voicemail audio, stored in our bucket | App functionality | User content → Audio data | Audio → Voice or sound recordings |
 | Call history | Who called, when, how it ended, duration | App functionality | Usage data | Personal info |
 | Contacts | Customer records the business keeps: name, phone, address, notes | App functionality | Contacts | Personal info, Contacts |
@@ -87,7 +87,7 @@ Contacts is the one Play requires a written justification for; it is in
 
 | Key | String |
 |---|---|
-| `NSMicrophoneUsageDescription` | "Loonext uses the microphone for phone calls, to write down the wrap-up you speak after one, and to record your voicemail greeting in your own voice." |
+| `NSMicrophoneUsageDescription` | "Loonext uses the microphone for phone calls, to write down the wrap-up you speak after one, to record your voicemail greeting in your own voice, and for the sound of a video you record for a note." |
 | `NSLocationWhenInUseUsageDescription` | "Loonext shows where you are on the job map so you can see which jobs are nearby." |
 | `NSContactsUsageDescription` | "Loonext shows your phone's contacts alongside your crew's, so you can text someone without adding them first. Your contacts stay on your phone." |
 | `NSFaceIDUsageDescription` | "Loonext uses Face ID to keep customer conversations locked when you hand your phone to someone else." |
@@ -113,6 +113,7 @@ policy under **"What stays on your phone"** rather than only here.
 |---|---|---|
 | The Supabase session | iOS Keychain (this-device-only); Android app-private DataStore | Yes, by definition |
 | Render cache: recent conversations, contacts, list rows | Android `storeCache` (memory) | Yes |
+| What opens with no signal: lists and conversations somebody looked at, and their own visits of today and tomorrow with the task, its notes, the customer and the Planner's week (D352) | Encrypted files, 5 MB at most: Android `OfflineReadCache`, iOS `StoreCache`, with the key in the phone's key store | Yes. Also when a line or a role was taken away, as soon as the app is connected again. A deleted customer's page goes at once while the app is open, otherwise the next time the day is read; a task or conversation that names them can stay up to two weeks. What nobody opened for two weeks goes the next time the app is used |
 | Per-workspace unread counts | Android `NotificationsReadState`; iOS `NotificationsReadState` | Yes |
 | Offline outbox: message text + attached photo bytes | Android DataStore + `filesDir/outbox-media`; iOS `Application Support/Outbox`, left out of device backups | Yes, rows and photo files |
 | Texts and notes typed but not sent (iPhone) | iOS `Application Support/ComposerDrafts`, left out of device backups | Yes |
@@ -158,6 +159,14 @@ Both are the same routine: `apps/api/src/attachments/location.ts`. It never resi
 file, so JPEG, PNG, WebP and HEIC are all handled by one TIFF walk without any
 container rewriting. Known gaps, recorded rather than assumed away: a position
 written only into a vendor-private MakerNote, and any format outside the allow-list.
+
+**A video's goes too (D343).** `apps/api/src/attachments/recording-location.ts` blanks
+everything in an MP4, QuickTime or 3GP that isn't its picture or sound, and keeps the
+file's length: also a dashcam's stretches that no list names. It goes by what the file
+holds, and runs at the same two doors and on what goes out to a customer. Known gaps: a
+file whose boxes can't be read, one that keeps its lists compressed or doesn't say where
+each piece starts (its stretches between picture and sound stay), and a position inside
+the picture itself.
 
 Stated for customers in the privacy policy under "What stays on your phone".
 

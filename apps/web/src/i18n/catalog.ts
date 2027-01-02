@@ -67,6 +67,7 @@ import { calendarFeedEn, calendarFeedFr } from "./sections/calendarFeed";
 import { domainEn, domainFr } from "./sections/domain";
 import { trashEn, trashFr } from "./sections/trash";
 import { tryEn, tryFr } from "./sections/try";
+import { connectEn, connectFr } from "./sections/connect";
 import { notMeEn, notMeFr } from "./sections/notMe";
 import { recoveryEn, recoveryFr } from "./sections/recovery";
 import { quotesEn, quotesFr } from "./sections/quotes";
@@ -104,6 +105,8 @@ const paymentsEn = {
   byOther: "Another way",
   markedPaid: "{amount} marked as paid.",
   notPaid: "Mark not paid",
+  dropped: "{amount} is no longer owed.",
+  owedAgain: "Still owed",
   textReceipt: "Text a receipt",
   openConversation: "Open the conversation",
   owes: "{amount} owed",
@@ -259,7 +262,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   amountTooLarge: "Le plus gros paiement que nous pouvons prendre par texto est de {amount}.",
   amountNotWhole: "Entrez un montant en dollars et en cents.",
   settingsTitle: "Encaisser les paiements",
-  askAction: "Demander un paiement",
+  askAction: "Demander le paiement",
   recordAction: "Nouveau paiement",
   workDone: "Travaux effectués",
   alreadyPaid: "Déjà payé",
@@ -276,9 +279,11 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   byOther: "Autre moyen",
   markedPaid: "{amount}, c'est payé.",
   notPaid: "Marquer non payé",
+  dropped: "{amount} ne sont plus dus.",
+  owedAgain: "Toujours dû",
   textReceipt: "Envoyer un reçu",
   openConversation: "Ouvrir la conversation",
-  owes: "{amount} à payer",
+  owes: "{amount} dus",
   forDay: "En retard, 1 jour",
   forDays: "En retard, {days} jours",
   lateReminded: "En retard, rappel envoyé",
@@ -429,6 +434,7 @@ export const EN = {
   whatsNew: whatsNewEn,
   domain: domainEn,
   trash: trashEn,
+  connect: connectEn,
   notMe: notMeEn,
   recovery: recoveryEn,
   quotes: quotesEn,
@@ -466,6 +472,7 @@ export const FR_CA: Catalog = {
   whatsNew: whatsNewFr,
   domain: domainFr,
   trash: trashFr,
+  connect: connectFr,
   notMe: notMeFr,
   recovery: recoveryFr,
   quotes: quotesFr,

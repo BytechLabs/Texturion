@@ -137,13 +137,9 @@ export function paymentEventDescription(event: ConversationEvent): string | null
 /**
  * The five `conversation_event_type` labels this timeline narrates.
  *
- * NOT the same set as `PAYMENT_EVENT_TYPES` in `lib/realtime/events.ts`, and
- * the difference is the point rather than an oversight: that one is the THREE
- * the database broadcasts, this is the FIVE the timeline reads. Broadcasting is
- * about what arrives without a fetch; narrating is about what the transcript
- * says once it has been fetched. `payment_requested` needs no broadcast because
- * the request IS an outbound text and `message.created` already carried it —
- * but the audit row is still there, and a row nobody narrates is the A3 defect.
+ * `PAYMENT_EVENT_TYPES` in `lib/realtime/events.ts` is what the database
+ * broadcasts, this is what the timeline reads. A row nobody narrates is the A3
+ * defect.
  *
  * `satisfies` pins every member to a label the server can actually write:
  * `ConversationEventType` is held to the SQL enum in both directions by

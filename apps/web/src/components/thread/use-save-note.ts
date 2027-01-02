@@ -12,7 +12,7 @@ import { resolveMentions } from "./mentions";
 export function useSaveNote(conversationId: string): (text: UnansweredText) => Promise<boolean> {
   const t = useT();
   const { mutateAsync: createNote } = useCreateNote(conversationId);
-  const { mutateAsync: uploadFiles } = useUploadNoteFiles();
+  const uploadFiles = useUploadNoteFiles();
 
   return useCallback(async ({ key, body, note }) => {
     if (!note) return false;
@@ -31,17 +31,9 @@ export function useSaveNote(conversationId: string): (text: UnansweredText) => P
     } catch {
       return false;
     }
-    if (note.fileCount === 0) return true;
-
-    const { failed } = files.length > 0
-      ? await uploadFiles({ noteId: saved.id, files: [...files] })
-      : { failed: { length: note.fileCount } };
-    if (failed.length > 0) {
-      // The note is saved, and its menu is where files are added again.
-      toast.error(failed.length === note.fileCount
-        ? t("thread.noteFilesAllFailed")
-        : t("thread.noteFilesSomeFailed", { failed: failed.length, total: note.fileCount }));
-    }
+    if (files.length > 0) void uploadFiles(saved.id, files);
+    // The page was loaded again meanwhile, and a file doesn't outlive that.
+    else if (note.fileCount > 0) toast.error(t("thread.noteFilesGoneAfterSave"));
     return true;
   }, [createNote, t, uploadFiles]);
 }

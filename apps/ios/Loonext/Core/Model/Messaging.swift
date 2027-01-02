@@ -199,6 +199,8 @@ struct AttachmentSummary: Codable, Sendable {
     var file_name: String? = nil
     /// Who added a note's file: they may delete it.
     var uploaded_by_user_id: String? = nil
+    /// A smaller picture stands in for it: for a video, one still of it.
+    var has_preview: Bool? = nil
     /// Set while a reported file is on hold (D349).
     var quarantined_at: String? = nil
 }

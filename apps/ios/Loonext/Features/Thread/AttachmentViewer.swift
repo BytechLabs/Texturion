@@ -70,7 +70,11 @@ struct AttachmentViewer: View {
                         original: original, zoom: $zoom
                     ) { failed = true }
                 } else if !failed {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    still
+                    ProgressView()
+                        .padding(14)
+                        .background(BrandColor.paper.opacity(0.9), in: Circle())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if failed {
                     Button(text("thread.mediaRetry")) { attempt += 1 }
@@ -166,6 +170,17 @@ struct AttachmentViewer: View {
         .accessibilityLabel(text(key))
     }
 
+    /// What a video shows until it plays.
+    @ViewBuilder
+    private var still: some View {
+        if let previewImage {
+            previewImage.resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let preview {
+            AsyncImage(url: preview) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
     private func text(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 }
 
@@ -253,7 +268,11 @@ private struct AttachmentVideo: View {
                 ProgressView()
             }
         }
-        .task(id: url) { player = AVPlayer(url: url) }
+        .task(id: url) {
+            player = AVPlayer(url: url)
+            // Opening it was the press on play.
+            player?.play()
+        }
         .onDisappear {
             player?.pause()
             if audioPrepared {

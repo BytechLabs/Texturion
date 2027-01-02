@@ -11,7 +11,7 @@ import { PhoneLineMenu } from "./phone-line";
 const SCHEDULED_HREF = "/inbox/scheduled";
 
 const TABS = [
-  { href: "/inbox", label: "shell.navInbox" },
+  { href: "/inbox", label: "shell.navInboxTab" },
   { href: "/calls", label: "shell.navCalls" },
   { href: SCHEDULED_HREF, label: "shell.navScheduled" },
 ] as const;
@@ -42,7 +42,7 @@ export function ConversationsNavigation() {
             href={href}
             aria-current={href === current ? "page" : undefined}
             className={cn(
-              "tap-target flex h-9 min-w-0 items-center rounded-md px-1.5 text-[13px] min-[375px]:px-2 sm:px-3 font-medium",
+              "tap-target flex h-9 min-w-0 items-center rounded-md px-1.5 text-[13px] min-[375px]:px-2 font-medium",
               href === current
                 ? "bg-primary text-primary-foreground"
                 : "text-app-muted hover:bg-app-line-soft",

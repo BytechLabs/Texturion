@@ -13,6 +13,7 @@ import {
   sendFailureMessageKey,
 } from "@loonext/shared";
 
+import { NoteUploads } from "@/components/attachments/note-uploads";
 import { CallButton } from "@/components/calls/call-button";
 import { ReferenceText } from "@/components/tasks/reference-text";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
@@ -31,7 +32,7 @@ import { cn } from "@/lib/utils";
 
 import { AttachmentAudio } from "./attachment-audio";
 import { AttachmentFileChip } from "./attachment-file";
-import { AttachmentImage } from "./attachment-image";
+import { AttachmentImage, AttachmentVideoStill } from "./attachment-image";
 import { isDone } from "./done";
 import { MessageActions, MessageMenuScope, taskOf } from "./message-actions";
 import { MessagePhoneText } from "./message-phone-actions";
@@ -158,7 +159,7 @@ function OthersLine({ others, replyGoesTo, onSelectPhone }: {
   return (
     <p className="flex gap-1.5 px-1 text-[13px] text-app-muted">
       <Users className="mt-[3px] size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-      <span>
+      <span className="min-w-0 wrap-anywhere">
         {before}
         {pieces.map(({ before: joined, name, person }) => <Fragment key={person?.phone_e164 ?? "rest"}>{joined}{piece(name, person)}</Fragment>)}
         {after}{stop}{replyGoesTo !== null && ` ${t("thread.onlyCustomerGetsReply", { name: replyGoesTo })}`}
@@ -168,7 +169,7 @@ function OthersLine({ others, replyGoesTo, onSelectPhone }: {
 }
 
 /**
- * What came with a message: photos as thumbnails, then clips that play in
+ * What came with a message: photos and videos as thumbnails, then clips that play in
  * place, then every other file as a chip (#189).
  */
 function MessageMedia({
@@ -187,7 +188,8 @@ function MessageMedia({
   const files: AttachmentSummary[] = [];
   for (const attachment of message.attachments ?? []) {
     const kind = mmsMediaKind(attachment.content_type);
-    (kind === "image" ? photos : (kind === "audio" ? clips : files)).push(attachment);
+    const isPicture = kind === "image" || (kind === "video" && attachment.has_preview === true);
+    (isPicture ? photos : (kind === "audio" ? clips : files)).push(attachment);
   }
   const photoName = (photo: AttachmentSummary) => {
     if (message.direction === "note") return photo.file_name ?? t("thread.photo");
@@ -204,9 +206,13 @@ function MessageMedia({
     >
       {photos.length > 0 && (
         <div className={cn("flex max-w-full flex-wrap gap-1.5", outbound && "justify-end")}>
-          {photos.map((photo) => (
-            <AttachmentImage key={photo.id} attachment={photo} alt={photoName(photo)} />
-          ))}
+          {photos.map((photo) =>
+            mmsMediaKind(photo.content_type) === "video" ? (
+              <AttachmentVideoStill key={photo.id} attachment={photo} label={t("thread.mediaVideo")} />
+            ) : (
+              <AttachmentImage key={photo.id} attachment={photo} alt={photoName(photo)} />
+            ),
+          )}
         </div>
       )}
       {clips.map((clip) => (
@@ -396,10 +402,11 @@ function MessageBubbleView({
             )}
             {/* Inside the card, so an internal photo never looks like one the customer got. */}
             {note && attachments.length > 0 && (
-              <div className={cn(hasBody && "mt-2")}>
+              <div className="mt-2">
                 <MessageMedia message={message} author={author} contactName={contactName} />
               </div>
             )}
+            {note && <NoteUploads noteId={message.id} />}
           </div>
         )}
         {reaction && (

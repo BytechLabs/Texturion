@@ -25,6 +25,7 @@ export type LeadKind =
   | "undelivered"
   | "picked"
   | "to_book"
+  | "to_bill"
   | "owed"
   | "overdue"
   | "note"
@@ -65,6 +66,8 @@ export interface LeadFacts {
     status: string;
     /** They said yes, and the work has no day and no times offered for it. */
     to_book: boolean;
+    /** The work is done, and nobody asked for all of its money (D338). */
+    to_bill: boolean;
     can_send: boolean;
     can_remind: boolean;
     /** The text with it never arrived. */
@@ -113,6 +116,7 @@ export function conversationLead(facts: LeadFacts): Lead | null {
     ["undelivered", facts.payments.find((payment) => payment.undelivered) ?? facts.quotes.find((quote) => quote.undelivered)],
     ["picked", offered(true)],
     ["to_book", facts.quotes.find((quote) => quote.to_book)],
+    ["to_bill", facts.quotes.find((quote) => quote.to_bill)],
     ["owed", facts.payments.find((payment) => payment.late)],
     ["overdue", facts.tasks.find((task) => task.overdue)],
     ["note", news],

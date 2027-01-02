@@ -2593,6 +2593,7 @@ conversationsRoutes.post(
       throw new ApiError(
         "validation_failed",
         "Pick a time in the future to bring this back.",
+        { key: "apiRefusals.snoozeInTheFuture" },
       );
     }
     if (until.getTime() - now > SNOOZE_MAX_DAYS * 86_400_000) {
@@ -2601,6 +2602,7 @@ conversationsRoutes.post(
       throw new ApiError(
         "validation_failed",
         `Snoozing is limited to ${SNOOZE_MAX_DAYS} days out.`,
+        { key: "apiRefusals.snoozeLimit", vars: { days: String(SNOOZE_MAX_DAYS) } },
       );
     }
 
@@ -2824,12 +2826,13 @@ conversationsRoutes.put(
     } else {
       const at = Date.parse(body.until);
       if (at <= Date.now()) {
-        throw new ApiError("validation_failed", "Pick a time in the future to mute until.");
+        throw new ApiError("validation_failed", "Pick a time in the future to mute until.", { key: "apiRefusals.muteInTheFuture" });
       }
       if (at - Date.now() > MUTE_MAX_DAYS * 86_400_000) {
         throw new ApiError(
           "validation_failed",
           `Muting is limited to ${MUTE_MAX_DAYS} days out. Choose until I unmute instead.`,
+          { key: "apiRefusals.muteLimit", vars: { days: String(MUTE_MAX_DAYS) } },
         );
       }
       until = new Date(at).toISOString();
@@ -3102,7 +3105,7 @@ conversationsRoutes.post(
     }), "resolve opt-out hint");
     if (outcome === "not_found") throw new ApiError("not_found", "No such conversation.");
     if (outcome !== "resolved") {
-      throw new ApiError("conflict", "The opt-out request changed. Review the latest message.");
+      throw new ApiError("conflict", "The opt-out request changed. Review the latest message.", { key: "apiRefusals.optOutChanged" });
     }
     await recordAuditFromRequest(db, c, {
       companyId,
@@ -3185,6 +3188,7 @@ conversationsRoutes.post(
               "far more than any crew files by hand, so something is probably " +
               "creating them automatically. Merge the duplicates in Settings, " +
               "under Saved replies and tags.",
+            { key: "apiRefusals.tagLimit", vars: { limit: String(TAGS_PER_WORKSPACE) } },
           );
         }
         return errorResponse(
@@ -3192,6 +3196,7 @@ conversationsRoutes.post(
           "forbidden",
           "Your workspace keeps a set list of tags. Pick an existing one, or " +
             "ask an owner or admin to add this.",
+          { key: "apiRefusals.tagListIsSet" },
         );
       }
       if (!rows[0]) {

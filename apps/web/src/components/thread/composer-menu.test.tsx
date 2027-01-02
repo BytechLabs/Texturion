@@ -50,7 +50,7 @@ async function openMenu(name: string) {
 }
 
 it("keeps what a text and a note can carry under one plus, and the text while a note is written", async () => {
-  showComposer({ moneyActions: [{ id: "quote", label: "New quote", icon: ReceiptText, onSelect: vi.fn() }] });
+  showComposer({ moneyActions: [{ id: "quote", label: "New quote", icon: ReceiptText, afterClose: true, onSelect: vi.fn() }] });
   expect(screen.queryByText("New quote")).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Ready to review" } });
 

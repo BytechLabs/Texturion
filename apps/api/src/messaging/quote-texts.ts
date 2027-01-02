@@ -54,7 +54,7 @@ export async function loadQuoteSendView(
   if (!view) throw new ApiError("not_found", "no such conversation");
   const fromNumber = view.phone_numbers.number_e164;
   if (!fromNumber || view.phone_numbers.status !== "active") {
-    throw new ApiError("conflict", "this conversation's number can't send texts right now");
+    throw new ApiError("conflict", "This conversation's number can't send texts right now.", { key: "apiRefusals.conversationNumberCantText" });
   }
   return { view, fromNumber };
 }

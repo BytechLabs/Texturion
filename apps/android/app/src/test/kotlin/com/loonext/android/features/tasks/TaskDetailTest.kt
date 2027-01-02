@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -91,6 +92,7 @@ class TaskDetailTest {
                             taskId = "t1",
                             onBack = { opened += "back" },
                             onOpenConversation = { id, message -> opened += "conversation $id $message" },
+                            onAskForPayment = { id, about -> opened += "ask $id ${about.quoteId ?: "${about.taskId} ${about.description}"}" },
                             onOpenContact = { opened += "customer $it" },
                             onOpenTask = { opened += "task $it" },
                             modifier = Modifier.weight(1f),
@@ -761,6 +763,165 @@ class TaskDetailTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `finished work nobody quoted can be asked for too`() {
+        account(ready = true)
+        show(furnace, done, """"ask_in":"c1"""")
+        waitForText("Ask for payment")
+        compose.onNodeWithText("Do this again").assertDoesNotExist()
+        compose.keepPicture("task-ask-for-work")
+        press("Ask for payment")
+        assertEquals(listOf("ask c1 t1 Fix the sink"), opened)
+        press("More")
+        press("Do this again")
+        waitForText("Every year")
+    }
+
+    @Test fun `a payment for finished work is written down where no cards are taken`() {
+        account(ready = false)
+        show(furnace, done, """"ask_in":"c1"""")
+        waitForText("New payment")
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
+    }
+
+    private val toBill = """"to_bill":{"quote_id":"q1","conversation_id":"c1","amount_cents":45000,"currency":"usd","description":"Fix the sink"}"""
+
+    private fun account(ready: Boolean) = server.answer(
+        "GET /v1/payments/account",
+        if (ready) """{"connected":true,"readiness":"ready","currency":"usd","charges_enabled":true}""" else """{"connected":false,"readiness":"not_connected"}""",
+    )
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `finished work they said yes to says what is left to bill, and asks for it`() {
+        account(ready = true)
+        show(furnace, done, toBill)
+        waitForText("$450 to bill")
+        waitForText("Ask for payment")
+        compose.keepPicture("task-to-bill")
+        press("Ask for payment")
+        assertEquals(listOf("ask c1 q1"), opened)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `what they paid in cash is written down from the task, and taken back`() {
+        account(ready = true)
+        server.answer("POST /v1/conversations/c1/payments", """{"id":"pr1","status":"paid","amount_cents":45000,"currency":"usd","description":"Fix the sink"}""")
+        show(furnace, done, toBill)
+        press("$450 to bill")
+        waitForText("Nothing left to bill")
+        compose.keepPicture("task-to-bill-menu")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done)
+        press("Paid in cash")
+        waitForSent()
+        val sent = server.sent.single()
+        assertTrue(sent, sent.startsWith("POST /v1/conversations/c1/payments") && """"amount_cents":45000""" in sent)
+        assertTrue(sent, """"quote_id":"q1"""" in sent && """"paid_by":"cash"""" in sent && """"description":"Fix the sink"""" in sent)
+        compose.waitUntil(10_000) { compose.waitForIdle(); compose.onAllNodes(hasText("$450 to bill")).fetchSemanticsNodes().isEmpty() }
+        compose.keepPicture("task-paid")
+
+        val written = sent.substringAfter(""""id":"""").substringBefore('"')
+        server.answer("POST /v1/payment-requests/$written/unpaid", """{"id":"pr1","status":"withdrawn","amount_cents":45000,"currency":"usd"}""")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, toBill)
+        press("Undo")
+        waitForText("$450 to bill")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `once it was asked for, the same line says that they owe it, and then that they paid`() {
+        fun payment(status: String, more: String) =
+            """"payment":{"id":"p1","conversation_id":"c1","status":"$status","amount_cents":45000,"currency":"usd","description":"Fix the sink","created_at":"${Instant.now()}",$more}"""
+        server.answer("POST /v1/payment-requests/p1/paid", """{"id":"p1","status":"paid","amount_cents":45000,"currency":"usd"}""")
+        show(furnace, done, payment("requested", """"allowed_actions":["mark_paid","cancel"]"""))
+        waitForText("$450 owed")
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
+        compose.keepPicture("task-owed")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, payment("paid", """"paid_by":"cash","paid_at":"${Instant.now()}","allowed_actions":["mark_unpaid"]"""))
+        press("$450 owed")
+        press("Paid in cash")
+        waitForSent()
+        assertEquals("""POST /v1/payment-requests/p1/paid {"paid_by":"cash"}""", server.sent.single())
+        waitForText("$450 paid")
+        compose.keepPicture("task-was-paid")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `work with nothing left to bill goes on saying so`() {
+        show(furnace, done, """"settled":{"quote_id":"q1","amount_cents":45000,"currency":"usd"}""")
+        waitForText("$450, nothing left to bill")
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
+        compose.keepPicture("task-settled")
+        server.answer("POST /v1/quotes/q1/settled", """{"id":"q1","status":"accepted","amount_cents":45000,"currency":"usd"}""")
+        press("$450, nothing left to bill")
+        compose.keepPicture("task-settled-menu")
+        press("Still to bill")
+        waitForSent()
+        assertEquals("""POST /v1/quotes/q1/settled {"settled":false}""", server.sent.single())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `money that was called off stays on the task as no longer owed`() {
+        fun payment(status: String, actions: String) =
+            """"payment":{"id":"p1","conversation_id":"c1","status":"$status","amount_cents":45000,"currency":"usd","created_at":"2026-07-01T12:00:00Z","allowed_actions":[$actions]}"""
+        server.answer("POST /v1/payment-requests/p1/cancel", """{"id":"p1","status":"cancelled","amount_cents":45000,"currency":"usd"}""")
+        show(furnace, done, payment("requested", """"mark_paid","remind","cancel""""))
+        waitForText("$450 owed for")
+        compose.keepPicture("task-owed-late")
+        server.answer("POST /v1/payment-requests/p1/unpaid", """{"id":"p1","status":"requested","amount_cents":45000,"currency":"usd"}""")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, payment("cancelled", """"mark_unpaid""""))
+        compose.onNode(hasText("$450 owed for", substring = true) and hasClickAction()).performClick()
+        press("No longer owed")
+        waitForText("No longer owed, $450")
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
+        compose.onNodeWithText("$450 is no longer owed.").assertExists()
+        compose.keepPicture("task-dropped")
+        server.task = TaskTestServer.task("Fix the sink", furnace, done, payment("requested", """"mark_paid","remind","cancel""""))
+        press("Undo")
+        waitForText("$450 owed for")
+        assertTrue(server.sent.last(), server.sent.last().startsWith("POST /v1/payment-requests/p1/unpaid"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `money that was called off can be owed again later`() {
+        server.answer("POST /v1/payment-requests/p1/unpaid", """{"id":"p1","status":"requested","amount_cents":45000,"currency":"usd"}""")
+        show(furnace, done, """"payment":{"id":"p1","conversation_id":"c1","status":"cancelled","amount_cents":45000,"currency":"usd","created_at":"2026-07-01T12:00:00Z","allowed_actions":["mark_unpaid"]}""")
+        press("No longer owed, $450")
+        compose.keepPicture("task-dropped-menu")
+        press("Still owed")
+        waitForSent()
+        assertTrue(server.sent.single(), server.sent.single().startsWith("POST /v1/payment-requests/p1/unpaid"))
+    }
+
+    @Test
+    fun `work billed another way is let go from the task, and brought back`() {
+        account(ready = true)
+        server.answer("POST /v1/quotes/q1/settled", """{"id":"q1","status":"accepted","amount_cents":45000,"currency":"usd"}""")
+        show(furnace, done, toBill)
+        waitForText("$450 to bill")
+        press("$450 to bill")
+        waitForText("Nothing left to bill")
+        press("Nothing left to bill")
+        waitForSent()
+        waitForText("Undo")
+        press("Undo")
+        waitForSent(2)
+        assertEquals(listOf("true", "false"), server.sent.map { it.substringAfterLast(':').trimEnd('}') })
+    }
+
+    @Test
+    fun `without cards what they paid is written down`() {
+        account(ready = false)
+        show(furnace, done, toBill)
+        waitForText("New payment")
+        compose.onNodeWithText("Ask for payment").assertDoesNotExist()
+    }
+
+    @Test
     fun `whoever finished it is named once, and somebody else it was given to as well`() {
         show(furnace, done)
         waitForText("by Sam Okafor")
@@ -1058,6 +1219,36 @@ class TaskDetailTest {
             ),
             server.sent.toList(),
         )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a video stands between the photos without its name, and opens even when its still is lost`() {
+        val still = pictureOnDisk()
+        server.answer("GET /v1/attachments/f1/url", """{"url":"$still","expires_at":"$opensUntil"}""")
+        show(
+            """"attachments":[
+                {"id":"f1","source":"note","kind":"image","note_id":"n1","work_phase":"before","created_at":"2026-12-20T15:00:00Z"},
+                {"id":"v1","source":"note","kind":"file","note_id":"n1","work_phase":"before","has_preview":true,
+                 "file_name":"VID_20261220_150000.mp4","content_type":"video/mp4","created_at":"2026-12-20T15:00:01Z"},
+                {"id":"d1","source":"note","kind":"file","note_id":"n1",
+                 "file_name":"quote.pdf","content_type":"application/pdf","created_at":"2026-12-20T15:00:02Z"}
+            ]""",
+            waitFor = "Photos and files",
+        )
+        waitForText("quote.pdf")
+        compose.keepPicture("task-with-a-video")
+        assertTrue(!shows("VID_20261220_150000.mp4"))
+        compose.onNode(hasContentDescription("Video, Before", substring = true)).performClick()
+        waitUntil { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun pictureOnDisk(): String {
+        val file = java.io.File.createTempFile("still", ".png").apply { deleteOnExit() }
+        val bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.rgb(120, 140, 110))
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return file.toURI().toString()
     }
 
     @Test

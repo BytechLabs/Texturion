@@ -35,8 +35,7 @@ export function EditNoteDialog({ note, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !edit.isPending) onClose(); }}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-md"
-        onInteractOutside={(event) => { if (words !== note.body) event.preventDefault(); }}>
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("thread.editNote")}</DialogTitle>
         </DialogHeader>

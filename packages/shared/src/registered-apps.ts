@@ -111,6 +111,16 @@ const appSchema = once(() =>
     /** May subscribe webhooks through the API, and only to these hosts. */
     subscribes_webhooks: z.boolean(),
     webhook_hosts: z.array(z.string()).max(5),
+    /**
+     * The names that are the maker's own. Every address of the entry is at one
+     * of them or under one, so a reviewer reads one line to know whose app it is.
+     */
+    maker_hosts: z.array(z.string()).min(1).max(3),
+    /**
+     * The maker's page where somebody starts connecting it, which is how the
+     * Connections page offers it. Null for an app that is not offered there.
+     */
+    connect_at: z.string().max(300).nullable(),
     /** We looked at it before it went on this list. */
     reviewed: z.boolean(),
   }),
@@ -137,8 +147,20 @@ function entryProblems(app: RegisteredApp): string[] {
     if (app.works_at !== "public_api") say("is a bot for the company and works only at the public API");
   }
 
+  if (new Set(app.maker_hosts).size !== app.maker_hosts.length) say("names a host of its maker twice");
+  for (const host of app.maker_hosts) {
+    if (!publicHost(host)) say(`names a host of its maker that is not a name on the public internet: ${host.slice(0, 60)}`);
+  }
+  // At one of the maker's names or under one. A name that only ends like one, or stands beside it, is somebody else's.
+  const atItsMakers = (host: string) =>
+    app.maker_hosts.some((maker) => publicHost(maker) && (host === maker || host.endsWith(`.${maker}`)));
+  const elsewhere = (host: string | undefined) => {
+    if (host !== undefined && !atItsMakers(host)) say(`has an address at ${host.slice(0, 60)}, which is not its maker's`);
+  };
+
   if (app.proves_itself_by === "client_id_document") {
     const url = exactUrl(app.client_id);
+    elsewhere(url?.hostname);
     if (!url || !publicHost(url.hostname) || url.search !== "" || url.pathname === "/") {
       say("needs a client id that is the exact https address of its document");
     }
@@ -149,8 +171,17 @@ function entryProblems(app: RegisteredApp): string[] {
   if (new Set(app.redirect_uris).size !== app.redirect_uris.length) say("lists a redirect address twice");
   for (const uri of app.redirect_uris) {
     const url = exactUrl(uri);
+    elsewhere(url?.hostname);
     if (!url || !publicHost(url.hostname)) {
       say(`has a redirect address that is not an exact https address on the public internet: ${uri.slice(0, 60)}`);
+    }
+  }
+
+  if (app.connect_at !== null) {
+    // A person presses this with our name over it. No question mark either: it could carry a second address.
+    const url = exactUrl(app.connect_at);
+    if (!url || !publicHost(url.hostname) || url.search !== "" || !atItsMakers(url.hostname)) {
+      say("offers a place to connect that is not an exact https address of its maker");
     }
   }
 
@@ -169,6 +200,7 @@ function entryProblems(app: RegisteredApp): string[] {
   }
   if (new Set(app.webhook_hosts).size !== app.webhook_hosts.length) say("lists a webhook host twice");
   for (const host of app.webhook_hosts) {
+    elsewhere(host);
     if (!webhookHost(host)) say(`has a webhook host that is not the exact name of one machine of its maker: ${host.slice(0, 60)}`);
   }
   return problems;
@@ -212,6 +244,7 @@ export const REGISTERED_APPS: readonly Readonly<RegisteredApp>[] = Object.freeze
             redirect_uris: Object.freeze(app.redirect_uris) as string[],
             largest_scopes: Object.freeze(app.largest_scopes) as string[],
             webhook_hosts: Object.freeze(app.webhook_hosts) as string[],
+            maker_hosts: Object.freeze(app.maker_hosts) as string[],
           }
         : app,
     ) as RegisteredApp,
@@ -247,6 +280,29 @@ function theOneWith(field: "client_id" | "id", value: unknown): RegisteredApp | 
   // The whole list has to be sound for a name or id to be unique in it.
   if (registeredAppProblems(REGISTERED_APPS).length > 0) return null;
   return parsed.data;
+}
+
+/** What the Connections page needs of an app it offers. */
+export interface OfferedApp {
+  id: string;
+  name: string;
+  /** Where its tokens work, which is also how it is connected: by our address, or from the app. */
+  works_at: RegisteredApp["works_at"];
+  connect_at: string;
+}
+
+/**
+ * The apps somebody can start connecting from the Connections page, in the
+ * list's order. Nobody when the list has a problem anywhere, as for every
+ * other lookup here.
+ */
+export function registeredAppsOffered(): readonly Readonly<OfferedApp>[] {
+  if (registeredAppProblems(REGISTERED_APPS).length > 0) return Object.freeze([]);
+  return Object.freeze(
+    REGISTERED_APPS.flatMap(({ id, name, works_at, connect_at }) =>
+      connect_at === null ? [] : [Object.freeze({ id, name, works_at, connect_at })],
+    ),
+  );
 }
 
 /**

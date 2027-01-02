@@ -146,6 +146,7 @@ import com.loonext.android.features.compose.rememberAttachmentPicker
 import com.loonext.android.features.compose.rememberComposerState
 import com.loonext.android.features.compose.selectComposerBanner
 import com.loonext.android.features.compose.stageNoteFiles
+import com.loonext.android.features.compose.prepareNoteFiles
 import com.loonext.android.features.compose.usSendApproved
 import com.loonext.android.features.compose.usSuspended
 import com.loonext.android.features.compose.usTextingOff
@@ -166,6 +167,7 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.accentMark
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -209,6 +211,9 @@ fun ThreadScreen(
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
+    /** The work whose money was asked for elsewhere: its form opens, once (D338, D345). */
+    askFor: PaymentPrefill? = null,
+    onAsked: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val openTrash = LocalOpenTrash.current
@@ -375,6 +380,8 @@ fun ThreadScreen(
                             findQuery = findQuery,
                             incomingShare = incomingShare,
                             onShareConsumed = onShareConsumed,
+                            askFor = askFor,
+                            onAsked = onAsked,
                             onOpenSettings = onOpenSettings,
                             onOpenContact = onOpenContact,
                             onDialPhone = onDialPhone,
@@ -473,6 +480,9 @@ private fun ThreadLoaded(
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
+    /** The work whose money was asked for elsewhere: its form opens, once (D338, D345). */
+    askFor: PaymentPrefill? = null,
+    onAsked: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -778,15 +788,20 @@ private fun ThreadLoaded(
     var addingFilesTo by rememberSaveable { mutableStateOf<String?>(null) }
     val noteIsFull = t("thread.attachLimitNote")
     val photoReadFailed = t("thread.photoReadFailed")
+    val preparingVideo = t("thread.videoPreparing")
     val filePicker = rememberAttachmentPicker(
         mimeTypes = arrayOf("*/*"),
         onCameraError = { onNotice(photoReadFailed) },
+        forNote = true,
         onPick = { uris ->
             addingFilesTo?.let { noteId ->
-                val alreadyOnNote = controller.messages.find { it.id == noteId }?.attachments?.size ?: 0
-                val staged = stageNoteFiles(context, uris, alreadyOnNote, locale)
-                staged.problems.forEach(onNotice)
-                controller.addFiles(noteId, staged.files)
+                graph.appScope.launch(Dispatchers.Main.immediate) {
+                    val (ready, problems) = prepareNoteFiles(context, uris, locale, { if (it) onNotice(preparingVideo) })
+                    val alreadyOnNote = controller.messages.find { it.id == noteId }?.attachments?.size ?: 0
+                    val staged = stageNoteFiles(context, ready, alreadyOnNote, locale)
+                    (problems + staged.problems).forEach(onNotice)
+                    controller.addFiles(noteId, staged.files)
+                }
             }
         },
     )
@@ -800,7 +815,7 @@ private fun ThreadLoaded(
             timezone = controller.company?.timezone,
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
-            onChanged = controller::booked,
+            onChanged = controller::workChanged,
             onOffered = controller::offered,
         )
     }
@@ -864,6 +879,8 @@ private fun ThreadLoaded(
             onPanels(emptyList())
             writeToThem(it)
         }) else null,
+        askFor = askFor,
+        onAsked = onAsked,
     )
     val work = rememberThreadWork(
         controller = controller,

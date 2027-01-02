@@ -45,9 +45,6 @@ struct WorkPhaseRow: View {
                     onChange(on ? nil : phase)
                 }
             }
-            Text(AppStrings.translate(appLocale, WorkPhase.hintKey))
-                .font(.golos(11.5))
-                .foregroundStyle(BrandColor.muted600)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)

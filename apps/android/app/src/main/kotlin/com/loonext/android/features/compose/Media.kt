@@ -185,6 +185,10 @@ fun isAllowedImageType(contentType: String): Boolean =
     contentType.trim().lowercase(Locale.US) in ALLOWED_IMAGE_TYPES
 
 private val ALLOWED_NOTE_FILE_TYPES = setOf(
+    // D343: the videos the API and the Storage bucket take.
+    "video/mp4",
+    "video/quicktime",
+    "video/3gpp",
     "application/pdf",
     "text/plain",
     "text/csv",

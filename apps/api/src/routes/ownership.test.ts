@@ -247,7 +247,7 @@ describe("POST /v1/company/ownership/backup", () => {
     );
     expect(res.status).toBe(422);
     expect((await res.json<{ error: { message: string } }>()).error.message).toContain(
-      "not a backup",
+      "your own backup",
     );
   });
 

@@ -40,14 +40,30 @@ export const ALLOWED_IMAGE_TYPES: readonly string[] = [
   "image/heif",
 ];
 
+/**
+ * Video types the `attachments` bucket accepts (D343): what a phone or a camera
+ * records. The phones turn theirs into MP4 before they send it, because a QuickTime
+ * file from an iPhone doesn't play everywhere.
+ */
+export const ALLOWED_VIDEO_TYPES: readonly string[] = [
+  "video/mp4",
+  "video/quicktime",
+  "video/3gpp",
+];
+
+/** True for a video type the bucket will actually store. */
+export function isAllowedVideoType(contentType: string): boolean {
+  return ALLOWED_VIDEO_TYPES.includes(contentType.trim().toLowerCase());
+}
+
 /** True for an image type the bucket will actually store. */
 export function isAllowedImageType(contentType: string): boolean {
   return ALLOWED_IMAGE_TYPES.includes(contentType.trim().toLowerCase());
 }
 
 /**
- * The `accept` attribute for a file picker: the exact image types plus the
- * document types, never a bare `image/*`.
+ * The `accept` attribute for a file picker: the exact image and video types plus
+ * the document types, never a bare `image/*`.
  *
  * Not a security control — the API is — but a picker that offers a TIFF is a
  * picker that walks the user into a rejection, which is the half of #262 the
@@ -56,5 +72,5 @@ export function isAllowedImageType(contentType: string): boolean {
 export function attachmentAcceptList(
   documentTypes: readonly string[],
 ): string[] {
-  return [...ALLOWED_IMAGE_TYPES, ...documentTypes];
+  return [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES, ...documentTypes];
 }

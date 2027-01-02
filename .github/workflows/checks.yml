@@ -168,8 +168,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Apply migrations from zero
-        run: node scripts/plain-postgres.mjs
+      # And in the order a live database runs them: an older number can come after newer ones are live.
+      - name: Apply migrations from zero, and in the live order
+        run: node scripts/plain-postgres.mjs --live-order
 
       - name: The server's copy of the keys and functions is up to date
         run: node scripts/generate-db-shape.mjs --check

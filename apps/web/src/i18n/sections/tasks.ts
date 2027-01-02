@@ -320,6 +320,7 @@ export const tasksEn = {
   sourcePhotoOnly: "A photo",
   /** #718: names where a task came from; shown only when there is a source. */
   linkFromText: "From a text from {name}",
+  linkFromOurText: "From your text to {name}",
   linkFromTextUnnamed: "From a text",
   linkFromCall: "From a call with {name}",
   linkNote: "Mentioned in a note",
@@ -335,16 +336,14 @@ export const tasksEn = {
   attachments: "Photos and files",
   addedPhoto: "Added a photo",
   addedPhotos: "Added {count} photos",
+  addedVideo: "Added a video",
+  addedVideos: "Added {count} videos",
   addedFile: "Added a file",
   addedFiles: "Added {count} files",
   activity: "Activity",
   attachFilesAria: "Attach files to this note",
   notePlaceholder: "Add a note",
   notePost: "Post",
-  noteFileFailed:
-    "Your note is posted, but a file didn't upload. Send it again.",
-  noteFilesFailed:
-    "Your note is posted, but {count} files didn't upload. Send them again.",
   address: "Address",
   addrFromMessage: "From the message",
   addrFromContact: "From the contact",
@@ -866,6 +865,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   sourceMessageAria: "Message d'origine",
   sourcePhotoOnly: "Une photo",
   linkFromText: "À partir d'un texto de {name}",
+  linkFromOurText: "À partir de votre texto à {name}",
   linkFromTextUnnamed: "À partir d'un texto",
   linkFromCall: "À partir d'un appel avec {name}",
   linkNote: "Mentionnée dans une note",
@@ -879,18 +879,14 @@ export const tasksFr: Translated<typeof tasksEn> = {
   attachments: "Photos et fichiers",
   addedPhoto: "A ajouté une photo",
   addedPhotos: "A ajouté {count} photos",
+  addedVideo: "A ajouté une vidéo",
+  addedVideos: "A ajouté {count} vidéos",
   addedFile: "A ajouté un fichier",
   addedFiles: "A ajouté {count} fichiers",
   activity: "Activité",
   attachFilesAria: "Joindre des fichiers à cette note",
   notePlaceholder: "Ajouter une note",
   notePost: "Publier",
-  noteFileFailed:
-    "Votre note est publiée, mais un fichier n'a pas été téléversé. " +
-    "Envoyez-le de nouveau.",
-  noteFilesFailed:
-    "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. " +
-    "Envoyez-les de nouveau.",
   address: "Adresse",
   addrFromMessage: "D'après le message",
   addrFromContact: "D'après le client",

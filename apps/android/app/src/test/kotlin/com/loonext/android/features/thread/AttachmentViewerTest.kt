@@ -116,6 +116,42 @@ class AttachmentViewerTest {
         compose.onNodeWithContentDescription("Delete file").assertDoesNotExist()
     }
 
+    @Test
+    fun aNotesVideoShowsItsStillAndPlaysWhenPressed() {
+        val asked = mutableListOf<String>()
+        val still = photoFixture()
+        compose.setContent {
+            LoonextTheme {
+                Surface {
+                    MessageBubble(
+                        message = Message(
+                            id = "m1",
+                            conversation_id = "c1",
+                            direction = MessageDirection.NOTE,
+                            body = "The noise comes from the pump.",
+                            created_at = "2026-07-15T13:54:00Z",
+                            attachments = listOf(
+                                AttachmentSummary("clip", "video/mp4", 9_000_000, "pump.mp4", has_preview = true),
+                            ),
+                        ),
+                        authorName = "Sam Rivera",
+                        onPress = {},
+                        onRetry = {},
+                        mintAttachmentUrl = { asked += "still"; still },
+                        mintOriginalAttachmentUrl = { asked += "video"; still },
+                        onOpenAttachment = {},
+                    )
+                }
+            }
+        }
+        compose.waitUntil(timeoutMillis = 5_000) { asked.isNotEmpty() }
+        assertEquals("the video waits for a press", listOf("still"), asked)
+
+        compose.onNodeWithContentDescription("Video").performClick()
+        compose.onNode(isDialog()).assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 5_000) { "video" in asked }
+    }
+
     private fun showFiles(direction: String, deleted: MutableList<String>) {
         val photoSource = photoFixture()
         compose.setContent {

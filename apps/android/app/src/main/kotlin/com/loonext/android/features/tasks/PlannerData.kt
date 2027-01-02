@@ -322,12 +322,13 @@ internal class PlannerApi(
     /** This one is in every answer, booked or not. */
     private val task: String? = null,
 ) {
+    private fun query(monday: LocalDate) =
+        mapOf("day" to monday.toString(), "days" to LOADED_DAYS.toString(), "task" to task)
 
-    suspend fun week(monday: LocalDate): PlannerWeek = api.get(
-        "/v1/planner",
-        mapOf("day" to monday.toString(), "days" to LOADED_DAYS.toString(), "task" to task),
-        companyId,
-    )
+    suspend fun week(monday: LocalDate): PlannerWeek = api.get("/v1/planner", query(monday), companyId, onlyFresh = true)
+
+    /** The week as the phone last read it (D352). */
+    suspend fun keptWeek(monday: LocalDate): PlannerWeek? = api.kept("/v1/planner", query(monday), companyId)
 
     suspend fun save(monday: LocalDate, change: BookingChange): SavedBookings = api.put(
         "/v1/planner/bookings",

@@ -36,6 +36,7 @@ import com.loonext.android.core.update.InstallUpdateWhenAway
 import com.loonext.android.core.update.PlayUpdates
 import com.loonext.android.core.update.UpdateRepository
 import com.loonext.android.features.compose.ComposerDrafts
+import com.loonext.android.features.compose.discardAllCaptures
 import com.loonext.android.features.contacts.MultipartClient
 import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.features.tasks.TextQuestion
@@ -206,6 +207,7 @@ class AppGraph(
     val contactsRepo = ContactsRepository(api)
     val notificationsRepo = NotificationsRepository(api)
     val searchRepo = SearchRepository(api)
+    internal val myDay = com.loonext.android.features.tasks.MyDay(api)
     val outbox: OutboxCoordinator = OutboxCoordinator(
         store = Outbox(app),
         repository = MessagingRepository(api),
@@ -314,6 +316,7 @@ class AppGraph(
         runCatching { OutboxWork.cancel(app) }
         runCatching { ComposerDrafts(app).clearAll() }
         runCatching { outbox.store.clear() }
+        runCatching { discardAllCaptures(app) }
         runCatching { NotificationManagerCompat.from(app).cancelAll() }
         runCatching { pushRegistrar.forget() }
     }

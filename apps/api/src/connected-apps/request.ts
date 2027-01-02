@@ -47,8 +47,10 @@ export function carriesAppToken(header: string | undefined): boolean {
  *
  * `audience` is fixed where this is mounted and is never read from the
  * request. Every "nobody" gets the same answer, whatever the reason.
+ * `challenge` is what that answer's `WWW-Authenticate` says, for a place
+ * whose apps find their way to the Allow page from it.
  */
-export function appTokenAuth(audience: AppAudience) {
+export function appTokenAuth(audience: AppAudience, options: { challenge?: (c: Context<AppEnv>) => string } = {}) {
   return defineMiddleware<AppEnv>(async (c, next) => {
     if (audience === "public_api") c.header(PUBLIC_API_VERSION_HEADER, PUBLIC_API_VERSION);
 
@@ -73,7 +75,8 @@ export function appTokenAuth(audience: AppAudience) {
     // A string that only looks like a token is anybody's to send, as often
     // as they like, and says nothing about an app: no line for it.
     if (answer.answer !== "nobody" || answer.why !== "not_ours") console.warn(refusalLine(c, answer));
-    if (answer.answer === "nobody") c.header("WWW-Authenticate", "Bearer");
+    // A place that says where its tokens come from says so here, and only to nobody.
+    if (answer.answer === "nobody") c.header("WWW-Authenticate", options.challenge?.(c) ?? "Bearer");
     if (answer.answer === "off") c.header("Retry-After", String(APP_OFF_RETRY_AFTER_SECONDS));
     if (answer.answer === "too_many") c.header("Retry-After", String(answer.retryAfterSeconds));
     const [code, message] = REFUSALS[answer.answer];

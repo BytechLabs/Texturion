@@ -47,7 +47,11 @@ import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.TaskAttachmentItem
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.features.compose.MmsKind
+import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.thread.AttachmentFileChip
+import com.loonext.android.features.thread.PlaySign
+import com.loonext.android.features.thread.isVideoWithStill
 import com.loonext.android.features.thread.AttachmentMenu
 import com.loonext.android.features.thread.AttachmentViewer
 import com.loonext.android.features.thread.DeleteFileDialog
@@ -92,7 +96,7 @@ internal fun TaskFiles(
         TaskSectionHeading(t("contactsTasks.attachments"), Modifier.padding(horizontal = TASK_SIDE))
         // Oldest visit first, so the before sits ahead of the after.
         val listed = groupJobPhotos(task.attachments).flatMap { visit -> visit.items.map { it to visit } }
-        val (photos, files) = listed.partition { (item, _) -> item.kind == "image" }
+        val (photos, files) = listed.partition { (item, _) -> item.isPicture }
         Column(
             Modifier.padding(horizontal = TASK_SIDE).padding(bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(PHOTO_GAP),
@@ -150,14 +154,13 @@ internal fun AttachmentRow(
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(items, key = { it.id }) { item ->
-            val isPhoto = item.kind == "image"
             AttachmentCell(
                 item,
                 mutations,
                 companyId,
                 onDelete = null,
                 onError = onError,
-                modifier = if (isPhoto) Modifier.size(96.dp) else Modifier.widthIn(max = 260.dp),
+                modifier = if (item.isPicture) Modifier.size(96.dp) else Modifier.widthIn(max = 260.dp),
             )
         }
     }
@@ -185,7 +188,7 @@ private fun AttachmentCell(
     // #240: a file that is opened or saved is the file itself, not the small picture shown here.
     val original: suspend () -> String = { mutations.attachmentUrl(companyId, file.id, "original").url }
 
-    if (item.kind == "image") {
+    if (item.isPicture) {
         PhotoCell(file, { mutations.attachmentUrl(companyId, file.id).url }, original, onDelete, modifier, about, phase, onLabel)
         return
     }
@@ -231,7 +234,8 @@ private fun PhotoCell(
 ) {
     val locale = LocalAppLocale.current
     val label = phase?.let { WorkPhase.label(it, locale) }
-    val name = listOfNotNull(t("contactsTasks.photo"), label, about).joinToString(", ")
+    val video = mmsKindOf(file.content_type) == MmsKind.Video
+    val name = listOfNotNull(t(if (video) "thread.mmsKindVideo" else "contactsTasks.photo"), label, about).joinToString(", ")
     var url by remember(file.id) { mutableStateOf<String?>(null) }
     var failed by remember(file.id) { mutableStateOf(false) }
     val holds = LocalFileHolds.current
@@ -246,7 +250,9 @@ private fun PhotoCell(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (cause: Exception) {
-            if (cause.isFileOnHold) holds.set(file, true) else failed = true
+            if (cause.isFileOnHold) holds.set(file, true)
+            // A video plays without its still.
+            else failed = !video
         }
     }
     if (isHeld) {
@@ -255,7 +261,7 @@ private fun PhotoCell(
     }
     Surface(
         onClick = { if (failed) attempt++ else open = true },
-        enabled = failed || url != null,
+        enabled = failed || video || url != null,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = modifier.semantics {
@@ -268,7 +274,7 @@ private fun PhotoCell(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onError = { failed = url != null },
+                onError = { failed = url != null && !video },
                 modifier = Modifier.fillMaxSize(),
             )
             if (failed) {
@@ -280,6 +286,7 @@ private fun PhotoCell(
                     modifier = Modifier.align(Alignment.Center).padding(4.dp),
                 )
             }
+            if (video) PlaySign(36.dp, Modifier.align(Alignment.Center))
             if (label != null) {
                 Text(
                     label,
@@ -321,10 +328,15 @@ private fun PhaseChoices(phase: String?, onLabel: (String?) -> Unit) {
     }
 }
 
+/** A video with a still stands between the photos. */
+private val TaskAttachmentItem.isPicture: Boolean
+    get() = kind == "image" || isVideoWithStill(content_type, has_preview)
+
 private fun TaskAttachmentItem.summary() = AttachmentSummary(
     id = id,
     content_type = content_type ?: "application/octet-stream",
     size_bytes = size_bytes,
     file_name = file_name,
+    has_preview = has_preview,
     quarantined_at = quarantined_at,
 )

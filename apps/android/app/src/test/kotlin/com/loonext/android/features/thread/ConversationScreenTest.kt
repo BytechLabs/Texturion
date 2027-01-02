@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +39,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.scheduled.ScheduledSend
@@ -159,6 +163,8 @@ class ConversationScreenTest {
         val quotes: List<String> = emptyList(),
         val tasks: List<String> = emptyList(),
         val detail: String = "",
+        /** The work finished last that nobody asked the money for. */
+        val done: String = "null",
         val contact: String = "",
         val name: String? = "Maria Alvarez",
         val blocked: Boolean = false,
@@ -195,7 +201,7 @@ class ConversationScreenTest {
         server.answer("$route/messages?only=notes", page(given.texts.filter { "\"direction\":\"note\"" in it }))
         server.answer("$route/events", page(given.events))
         server.answer("$route/tasks", """{"data":[${given.tasks.joinToString(",")}]}""")
-        server.answer("$route/payment-requests", """{"payment_requests":[${given.payments.joinToString(",")}]}""")
+        server.answer("$route/payment-requests", """{"payment_requests":[${given.payments.joinToString(",")}],"work_done":${given.done}}""")
         server.answer("GET /v1/quotes", page(given.quotes))
         val pictures = (1..given.photos).map { n ->
             """{"id":"p$n","source":"message","kind":"image","file_name":"photo-$n.png","content_type":"image/png","size_bytes":48000,
@@ -215,8 +221,9 @@ class ConversationScreenTest {
         if (given.blocked) server.answer("GET /v1/blocked-senders", """{"data":[{"id":"b1","phone_e164":"+14155560111","created_at":"${at(1, "09:00")}"}]}""")
     }
 
-    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f, askFor: PaymentPrefill? = null) {
         serve(given)
+        var asks by mutableStateOf(askFor)
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
                 CompositionLocalProvider(
@@ -236,6 +243,8 @@ class ConversationScreenTest {
                             onOpenCall = { opened += "call $it" },
                             onOpenContact = { opened += "contact $it" },
                             onOpenConversation = { opened += "conversation $it" },
+                            askFor = asks,
+                            onAsked = { asks = null },
                         )
                         TaskNoticeHost(server.graph, "co_1", onOpenTask = {}, Modifier.wrapContentHeight(Alignment.Bottom))
                     }
@@ -470,6 +479,126 @@ class ConversationScreenTest {
         press("Undo")
         waitFor("Quote for $1,850")
         assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/undo-acceptance") })
+    }
+
+    private fun finished(cents: Int? = 185_000) =
+        quote("accepted", """{"id":"t1","booked":true,"done":true}""").replaceFirst("{", """{"to_bill_cents":$cents,"decided_at":"${at(2, "12:00")}",""")
+
+    @Test fun `finished work they said yes to asks for its money, with the amount filled in`() {
+        server.answer("POST /v1/conversations/c1/payment-requests", owed())
+        show(Given(firstTexts, happened, quotes = listOf(finished())))
+        waitFor("Ask for payment")
+        assertTrue("says what is left to bill", shows("Done, $1,850 to bill"))
+        shoot("thread-to-bill")
+        press("Ask for payment")
+        waitFor("They will receive")
+        shoot("thread-to-bill-form")
+        serve(Given(firstTexts, happened, payments = listOf(owed(days = 0, cents = 185_000, about = "Replace the water heater")), quotes = listOf(finished(null))))
+        press("Ask for $1,850")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/conversations/c1/payment-requests") } }
+        val sent = server.sent.first { it.startsWith("POST /v1/conversations/c1/payment-requests") }
+        assertTrue(sent, """"amount_cents":185000,"description":"Replace the water heater","quote_id":"q1"""" in sent)
+        waitUntil { !shows("to bill") }
+        press("$1,850 owed")
+        waitFor("What happened")
+        shoot("thread-asked")
+    }
+
+    @Test fun `finished work billed another way is let go from its menu, and brought back`() {
+        server.answer("POST /v1/quotes/q1/settled", finished(null))
+        show(Given(firstTexts, happened, quotes = listOf(finished())))
+        press("Done, $1,850 to bill")
+        waitFor("What happened")
+        press("Done, $1,850 to bill")
+        waitFor("Nothing left to bill")
+        shoot("thread-to-bill-menu")
+        val settled = finished(null).replaceFirst("{", """{"settled":true,""").replace(""""allowed_actions":[]""", """"allowed_actions":["undo_acceptance"]""")
+        server.answer("GET /v1/quotes", """{"data":[$settled],"next_cursor":null}""")
+        press("Nothing left to bill")
+        waitFor("Undo")
+        waitFor("$1,850, nothing left to bill")
+        shoot("thread-nothing-left")
+        server.answer("GET /v1/quotes", """{"data":[${finished()}],"next_cursor":null}""")
+        press("Undo")
+        waitFor("Done, $1,850 to bill")
+        assertEquals(listOf("true", "false"), server.sent.filter { "settled" in it }.map { it.substringAfterLast(':').trimEnd('}') })
+    }
+
+    @Test fun `cash for finished work is written down from the same menu, and taken back`() {
+        val paid = owed(days = 0, cents = 185_000, about = "Replace the water heater").replace("\"requested\"", "\"paid\",\"paid_at\":\"${from(-0.1)}\"")
+            .replace(""""mark_paid","remind","cancel"""", """"mark_unpaid"""")
+        server.answer("POST /v1/conversations/c1/payments", paid)
+        show(Given(firstTexts, happened, quotes = listOf(finished())))
+        press("Done, $1,850 to bill")
+        waitFor("What happened")
+        press("Done, $1,850 to bill")
+        waitFor("Paid in cash")
+        server.answer("GET /v1/quotes", """{"data":[${finished(null)}],"next_cursor":null}""")
+        server.answer("GET /v1/conversations/c1/payment-requests", """{"payment_requests":[$paid]}""")
+        press("Paid in cash")
+        waitFor("Undo")
+        waitFor("$1,850 paid")
+        shoot("thread-paid")
+        val sent = server.sent.first { it.startsWith("POST /v1/conversations/c1/payments") }
+        assertTrue(sent, """"paid_by":"cash"""" in sent && """"quote_id":"q1"""" in sent)
+        waitUntil { !shows("to bill") }
+
+        val written = sent.substringAfter(""""id":"""").substringBefore('"')
+        server.answer("POST /v1/payment-requests/$written/unpaid", paid)
+        server.answer("GET /v1/quotes", """{"data":[${finished()}],"next_cursor":null}""")
+        press("Undo")
+        waitFor("Done, $1,850 to bill")
+    }
+
+    @Test fun `asked for from another screen, the form opens filled in, once`() {
+        show(Given(firstTexts, happened, quotes = listOf(finished())), askFor = PaymentPrefill("Water heater", quoteId = "q1"))
+        waitFor("They will receive")
+        assertFalse("the form stands in for it", shows("to bill"))
+        press("Cancel")
+        waitFor("Done, $1,850 to bill")
+        press("Back")
+        waitFor("Ask for payment")
+        assertFalse("it was closed, and stays closed", shows("They will receive"))
+    }
+
+    @Test fun `asked for from another screen after somebody else asked, it only says where it stands`() {
+        show(Given(firstTexts, happened, payments = listOf(owed()), quotes = listOf(finished(null))), askFor = PaymentPrefill("Water heater", quoteId = "q1"))
+        waitFor("owed")
+        assertFalse(shows("They will receive"))
+    }
+
+    private val amount get() = compose.onNode(hasText("Amount in USD") and hasSetTextAction())
+
+    private fun askedFor(): String {
+        amount.performTextInput("180")
+        server.answer("POST /v1/conversations/c1/payment-requests", "{}")
+        press("Ask for $180")
+        compose.waitUntil(30_000) {
+            compose.waitForIdle()
+            server.sent.any { "payment-requests" in it }
+        }
+        return server.sent.first { "payment-requests" in it }
+    }
+
+    @Test fun `work nobody quoted is named in the form, and its price is left to them`() {
+        show(Given(firstTexts, happened, quotes = listOf(finished())), askFor = PaymentPrefill("Fix the sink", taskId = "t9"))
+        waitFor("Fix the sink")
+        amount.assertIsFocused()
+        assertFalse("the amount of another job would be typed into it", shows("$1,850 to bill"))
+        shoot("thread-ask-for-work")
+        assertTrue(askedFor().endsWith("""{"amount_cents":18000,"description":"Fix the sink","task_id":"t9"}"""))
+    }
+
+    @Test fun `a new payment starts with the work finished last, and other words make it for something else`() {
+        show(Given(firstTexts, happened, done = """{"task_id":"t9","title":"Replace the blower motor"}"""))
+        waitFor("Sounds good")
+        pressName()
+        press("Send a quote or ask for a payment")
+        press("New payment")
+        waitFor("Replace the blower motor")
+        amount.assertIsFocused()
+        compose.onNode(hasText("What for") and hasSetTextAction()).performTextReplacement("Deposit for the furnace")
+        assertTrue(askedFor().endsWith("""{"amount_cents":18000,"description":"Deposit for the furnace"}"""))
     }
 
     private val heaters = listOf("Repair the one you have" to 48_000, "New 50 gallon tank" to 185_000, "Tankless heater" to 395_000)
@@ -783,9 +912,9 @@ class ConversationScreenTest {
         waitFor("Nobody has sent this yet.")
         compose.onAllNodes(hasText("Send") and hasClickAction()).onFirst().performClick()
         waitFor("That text wasn’t sent. Try again.")
-        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
         // Once the waiting texts have been read again.
         waitUntil { compose.onAllNodes(hasText("Don't send") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
         press("Don't send")
         waitUntil { !shows("Nobody has sent this yet.") && shows("Undo") }
         shoot("thread-after-dont-send")
@@ -875,12 +1004,13 @@ class ConversationScreenTest {
         press("Send a quote or ask for a payment")
         press("New payment")
         waitFor("Already paid")
-        compose.onNode(hasText("Amount in USD") and hasSetTextAction()).performTextInput("200")
+        compose.onNode(hasText("Amount in USD") and hasSetTextAction()).assertIsFocused().performTextInput("200")
         waitFor("Ask for $200")
         shoot("thread-new-payment")
         compose.onNode(hasText("Send again")).assertDoesNotExist()
-        press("Quote for $1,250")
-        waitFor("Send again")
+        assertFalse(shows("Quote for $1,250"))
+        press("Cancel")
+        waitFor("Quote for $1,250")
     }
 
     @Test fun `a receipt for what they paid goes in the box to read first`() {

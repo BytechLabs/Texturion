@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "../http/errors";
+import { timesPlaced, videoWithPlace } from "../test/recording-fixtures";
 import {
   decodeOutboundMedia,
   MAX_OUTBOUND_MEDIA_BYTES,
@@ -232,6 +233,15 @@ describe("decodeOutboundMedia — #35/#189 byte sniffing", () => {
       ]);
       expect(error.code).toBe("validation_failed");
     }
+  });
+
+  it("sends a video without the place it was made (D343)", () => {
+    const { bytes } = videoWithPlace();
+    const [sent] = decodeOutboundMedia([
+      { content_type: "video/mp4", base64: btoa(String.fromCharCode(...bytes)) },
+    ]);
+    expect(sent.bytes).toHaveLength(bytes.length);
+    expect(timesPlaced(sent.bytes)).toBe(0);
   });
 
   it("rejects an ISO container declared as an image", () => {

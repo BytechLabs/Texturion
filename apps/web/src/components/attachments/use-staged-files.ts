@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useT } from "@/i18n/provider";
 import { partitionAttachmentFiles } from "@/lib/attachments/validate";
 
 import type { StagedFile } from "./staged-file-chips";
@@ -18,6 +19,7 @@ import type { StagedFile } from "./staged-file-chips";
  * clear-immediately/restore-on-error idiom as the composer's text draft.
  */
 export function useStagedFiles() {
+  const t = useT();
   const [files, setFiles] = useState<StagedFile[]>([]);
   // Mirror for `admit` so its identity stays stable while reading fresh state
   // (toasting inside a setState updater would double-fire under StrictMode).
@@ -28,6 +30,7 @@ export function useStagedFiles() {
     const { accepted, rejected } = partitionAttachmentFiles(
       Array.from(incoming),
       filesRef.current.length,
+      t,
     );
     for (const reason of new Set(rejected.map((r) => r.reason))) {
       toast.error(reason);
@@ -38,7 +41,7 @@ export function useStagedFiles() {
         ...accepted.map((file) => ({ id: crypto.randomUUID(), file })),
       ]);
     }
-  }, []);
+  }, [t]);
 
   const remove = useCallback((id: string) => {
     setFiles((current) => current.filter((staged) => staged.id !== id));

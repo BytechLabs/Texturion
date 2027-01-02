@@ -17,3 +17,14 @@ it("shows a photo, and its name when this browser can't show it", () => {
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByRole("button", { name: "Remove IMG_2041.heic" })).toBeInstanceOf(Element);
 });
+
+it("shows a video, and its name when this browser can't show it", () => {
+  const files = [{ id: "video", file: new File(["x"], "pump.mov", { type: "video/quicktime" }) }];
+  const { container } = render(<StagedFileChips files={files} onRemove={vi.fn()} onMarkUp={vi.fn()} />);
+  expect(screen.getByRole("img", { name: "pump.mov" })).toBeInstanceOf(Element);
+  expect(screen.queryByRole("button", { name: /Draw on/ })).toBeNull();
+
+  fireEvent.error(container.querySelector("video")!);
+  expect(screen.getByText("pump.mov")).toBeInstanceOf(Element);
+  expect(container.querySelector("video")).toBeNull();
+});

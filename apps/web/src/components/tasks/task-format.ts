@@ -128,10 +128,11 @@ export function taskSourceLink(
     return { kind: "note", label: t("tasks.linkNote"), href };
   }
   const name = task.contact?.name?.trim();
+  const isOurs = (task.source_message?.direction ?? task.source?.direction) === "outbound";
   return {
     kind: "text",
     label: name
-      ? t("tasks.linkFromText", { name })
+      ? t(isOurs ? "tasks.linkFromOurText" : "tasks.linkFromText", { name })
       : t("tasks.linkFromTextUnnamed"),
     href,
   };

@@ -65,8 +65,14 @@ object ThreadStrings : AppStrings.Section {
         "quotes.bookWork" to "Book the work",
         "quotes.lineFor" to "Quote for {amount}",
         "quotes.booked" to "Booked",
+        "quotes.settledAt" to "{amount}, nothing left to bill",
         "quotes.sendQuote" to "Send quote",
         "quotes.askForPayment" to "Ask for payment",
+        "quotes.toBill" to "{amount} to bill",
+        "quotes.unbilled" to "To bill",
+        "quotes.waiting" to "Waiting",
+        "quotes.settle" to "Nothing left to bill",
+        "quotes.unsettle" to "Still to bill",
         "quotes.newQuote" to
             "New quote",
         "quotes.quoteFor" to "Quote for {name}",
@@ -402,6 +408,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadPaid" to "{amount} paid",
         "thread.leadDisputed" to "Disputed {amount}",
         "thread.leadSaidYes" to "Said yes to {amount}",
+        "thread.leadToBill" to "Done, {amount} to bill",
         "thread.leadSaidNo" to "Said no to {amount}",
         "thread.leadWithdrawn" to "Quote for {amount}, withdrawn",
         "thread.leadExpired" to "Quote for {amount}, expired",
@@ -452,7 +459,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.addToMessage" to "Add to message",
         "thread.attachFiles" to "Attach files",
         "thread.takePhoto" to "Take photo",
+        "thread.recordVideo" to "Record video",
+        "thread.playVideo" to "Play video",
+        "thread.drawOnPhoto" to "Draw on the photo",
+        "thread.videoPreparing" to "Preparing video…",
+        "thread.videoReadFailed" to "Couldn't read that video. Try attaching it again.",
+        "thread.videoTooLong" to "That video is too long. Keep it to about a minute.",
         "thread.photoLibrary" to "Photo library",
+        "thread.photosAndVideos" to "Photos and videos",
         "thread.shareToThread" to "Share to a conversation",
         "thread.noShareThreads" to "No conversations you can text match this search.",
         "thread.attachFilesToNote" to "Attach files to this note",
@@ -655,7 +669,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.fileSizeReadFailed" to
             "Couldn't read that file's size. Try picking it again.",
         "thread.fileTypeBlocked" to
-            "That file type isn't allowed. Images, PDFs, and documents only.",
+            "That file type isn't allowed. Photos, videos, PDFs, and documents only.",
         "thread.fileSizeLimit" to "Files can be up to 25 MB each.",
 
         // --- Merge fields (#274) ------------------------------------------------
@@ -759,7 +773,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Asking for money, said back (#224 / #607) --------------------------
         "thread.askedFor" to "Asked for {amount}.",
-        "thread.paymentCalledOff" to "Called off. You can ask again any time.",
 
         // --- The catch-up card's carrier note (#247 / #407) ---------------------
         "thread.summaryOptOutCarrier" to
@@ -824,7 +837,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentPaidGeneric" to "They paid",
         "thread.sysPaymentByHand" to "{by} recorded a {amount} payment, {how}",
         "thread.sysPaymentOwed" to "{by} noted that {amount} is owed",
-        "thread.sysPaymentReopened" to "{by} marked {amount} as not paid",
+        "thread.sysPaymentReopened" to "{by} marked {amount} as still owed",
         "thread.sysPaymentRefunded" to "{amount} went back to them",
         "thread.sysPaymentRefundedGeneric" to "The money went back to them",
         "thread.sysPaymentDisputed" to "Their bank pulled back {amount}",
@@ -928,8 +941,14 @@ object ThreadStrings : AppStrings.Section {
         "quotes.bookWork" to "Planifier le travail",
         "quotes.lineFor" to "Soumission de {amount}",
         "quotes.booked" to "Planifié",
+        "quotes.settledAt" to "{amount}, plus rien à facturer",
         "quotes.sendQuote" to "Envoyer la soumission",
         "quotes.askForPayment" to "Demander le paiement",
+        "quotes.toBill" to "{amount} à facturer",
+        "quotes.unbilled" to "À facturer",
+        "quotes.waiting" to "En attente",
+        "quotes.settle" to "Plus rien à facturer",
+        "quotes.unsettle" to "Encore à facturer",
         "quotes.newQuote" to
             "Faire une soumission",
         "quotes.quoteFor" to "Soumission pour {name}",
@@ -1267,6 +1286,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadPaid" to "{amount} payés",
         "thread.leadDisputed" to "{amount} contestés",
         "thread.leadSaidYes" to "A dit oui à {amount}",
+        "thread.leadToBill" to "Terminé, {amount} à facturer",
         "thread.leadSaidNo" to "A dit non à {amount}",
         "thread.leadWithdrawn" to "Soumission de {amount}, retirée",
         "thread.leadExpired" to "Soumission de {amount}, expirée",
@@ -1275,7 +1295,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadRequestFailed" to "Demande de {amount}, non\u00A0livrée",
         "thread.leadNoAnswer" to "Soumission de {amount}, sans réponse",
         "thread.leadQuoteReminderFailed" to "Soumission de {amount}, rappel non\u00A0livré",
-        "thread.leadOwedReminderFailed" to "{amount} à payer, rappel non\u00A0livré",
+        "thread.leadOwedReminderFailed" to "{amount} dus, rappel non\u00A0livré",
         "thread.leadOwedDay" to "{amount} dus depuis 1 jour",
         "thread.leadOwedDays" to "{amount} dus depuis {days} jours",
         "thread.leadAndMore" to "{what}, et {count} de plus",
@@ -1317,7 +1337,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.addToMessage" to "Ajouter au message",
         "thread.attachFiles" to "Joindre des fichiers",
         "thread.takePhoto" to "Prendre une photo",
+        "thread.recordVideo" to "Filmer une vidéo",
+        "thread.playVideo" to "Lire la vidéo",
+        "thread.drawOnPhoto" to "Dessiner sur la photo",
+        "thread.videoPreparing" to "Préparation de la vidéo…",
+        "thread.videoReadFailed" to "Impossible de lire cette vidéo. Joignez-la de nouveau.",
+        "thread.videoTooLong" to "Cette vidéo est trop longue. Tenez-vous à environ une minute.",
         "thread.photoLibrary" to "Photothèque",
+        "thread.photosAndVideos" to "Photos et vidéos",
         "thread.shareToThread" to "Partager dans une conversation",
         "thread.noShareThreads" to "Aucune conversation où vous pouvez envoyer des textos ne correspond à cette recherche.",
         "thread.attachFilesToNote" to "Joindre des fichiers à cette note",
@@ -1540,7 +1567,7 @@ object ThreadStrings : AppStrings.Section {
             "Impossible de lire la taille de ce fichier. Choisissez-le de nouveau.",
         // Web's `attachmentTypeBlocked`, character for character.
         "thread.fileTypeBlocked" to
-            "Ce type de fichier n'est pas autorisé. Images, PDF et documents seulement.",
+            "Ce type de fichier n'est pas autorisé. Photos, vidéos, PDF et documents seulement.",
         "thread.fileSizeLimit" to "Les fichiers peuvent atteindre 25 Mo chacun.",
 
         // --- Merge fields ---------------------------------------------------------
@@ -1651,7 +1678,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Asking for money, said back ---------------------------------------------------
         "thread.askedFor" to "Demande de {amount} envoyée.",
-        "thread.paymentCalledOff" to "Annulée. Vous pouvez redemander à tout moment.",
 
         // --- The catch-up card's carrier note -----------------------------------------------
         "thread.summaryOptOutCarrier" to
@@ -1713,7 +1739,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentPaidGeneric" to "Le client a payé",
         "thread.sysPaymentByHand" to "{by} a noté un paiement de {amount}, {how}",
         "thread.sysPaymentOwed" to "{by} a noté que {amount} reste à payer",
-        "thread.sysPaymentReopened" to "{by} a indiqué que {amount} n'est pas payé",
+        "thread.sysPaymentReopened" to "{by} a indiqué que {amount} sont toujours dus",
         "thread.sysPaymentRefunded" to "{amount} lui a été remboursé",
         "thread.sysPaymentRefundedGeneric" to "L'argent lui a été remboursé",
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",

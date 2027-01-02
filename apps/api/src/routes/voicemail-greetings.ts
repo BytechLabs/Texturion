@@ -250,7 +250,8 @@ voicemailGreetingsRoutes.post(
     if (durationMs > MAX_DURATION_MS) {
       throw new ApiError(
         "validation_failed",
-        "That greeting is longer than two minutes. A caller waiting to leave a message will hang up first.",
+        "That greeting is longer than two minutes. A caller will hang up before it ends.",
+        { key: "apiRefusals.greetingTooLong" },
       );
     }
 
@@ -321,6 +322,7 @@ voicemailGreetingsRoutes.post(
         throw new ApiError(
           "validation_failed",
           `You already have a greeting called "${name}".`,
+          { key: "apiRefusals.greetingExists", vars: { name } },
         );
       }
       if (error.code === GREETING_LIMIT_CODE) throw greetingLimitReached();
@@ -381,6 +383,7 @@ voicemailGreetingsRoutes.post(
         c,
         "service_unavailable",
         "Calling is paused while we fix a problem. You can still record a greeting in the app.",
+        { key: "apiRefusals.greetingCallPaused" },
       );
     }
 
@@ -392,6 +395,7 @@ voicemailGreetingsRoutes.post(
         c,
         "validation_failed",
         "Enter a valid US or Canada number for us to call.",
+        { key: "apiRefusals.greetingNumberInvalid" },
       );
     }
 
@@ -433,6 +437,7 @@ voicemailGreetingsRoutes.post(
       throw new ApiError(
         "validation_failed",
         `You already have a greeting called "${body.name}".`,
+        { key: "apiRefusals.greetingExists", vars: { name: body.name } },
       );
     }
 
@@ -478,6 +483,7 @@ voicemailGreetingsRoutes.post(
         c,
         "conflict",
         "You have no active number to call from yet.",
+        { key: "apiRefusals.noNumberToCallFrom" },
       );
     }
 
@@ -518,6 +524,7 @@ voicemailGreetingsRoutes.post(
         c,
         "service_unavailable",
         "We couldn't start the call just now. Try again in a moment.",
+        { key: "apiRefusals.callCouldntStart" },
       );
     }
 
@@ -554,6 +561,7 @@ voicemailGreetingsRoutes.post(
           c,
           "conflict",
           "We couldn't ring that number. Check it and try again.",
+          { key: "apiRefusals.numberCouldntRing" },
         );
       }
       throw error instanceof Error

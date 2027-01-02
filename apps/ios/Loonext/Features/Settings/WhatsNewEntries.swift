@@ -3,6 +3,16 @@
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
         date: "2027-01-02",
+        title: "whatsNew.dayWithNoSignalTitle",
+        body: "whatsNew.dayWithNoSignalBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.workToBillTitle",
+        body: "whatsNew.workToBillBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-02",
         title: "whatsNew.newCustomerQuestionsTitle",
         body: "whatsNew.newCustomerQuestionsBody"
     ),
@@ -15,6 +25,11 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2027-01-02",
         title: "whatsNew.startWithNoSignalTitle",
         body: "whatsNew.startWithNoSignalBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.videoInNotesTitle",
+        body: "whatsNew.videoInNotesBody"
     ),
     WhatsNewEntry(
         date: "2027-01-01",
@@ -45,20 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2027-01-01",
         title: "whatsNew.changesShowRightAwayTitle",
         body: "whatsNew.changesShowRightAwayBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.bothKeepTheirWordsTitle",
-        body: "whatsNew.bothKeepTheirWordsBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.numberAnswersAtAGlanceTitle",
-        body: "whatsNew.numberAnswersAtAGlanceBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.thisWasNotMeTitle",
-        body: "whatsNew.thisWasNotMeBody"
     ),
 ]

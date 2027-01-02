@@ -158,6 +158,7 @@ apiKeysRoutes.post("/api-keys", requireCapability("settings.manage"), async (c) 
         c,
         "conflict",
         `A workspace may have at most ${API_KEY_CAP} active API keys.`,
+        { key: "apiRefusals.apiKeyLimit", vars: { limit: String(API_KEY_CAP) } },
       );
     }
     throw new Error(`api key create failed: ${error.message}`);
