@@ -7,12 +7,12 @@ final class SettingsGroupsTests: XCTestCase {
     /// Copied from SETTINGS_GROUPS in packages/shared/src/settings-groups.ts,
     /// the source of truth. Change that file first, then this table.
     private let shared: [(id: String, sections: [String])] = [
-        ("workspace", ["workspace", "team", "ai"]),
+        ("workspace", ["workspace", "team", "ai", "webhooks"]),
         ("messages", ["hours", "templates"]),
         ("phone", ["numbers", "calling", "blockedNumbers"]),
         ("billing", ["usage", "billing", "payments"]),
         ("you", ["notifications", "account", "devices"]),
-        ("developers", ["webhooks", "apiKeys"]),
+        ("developers", ["apiKeys"]),
         ("support", ["history", "help", "whatsNew"]),
     ]
 

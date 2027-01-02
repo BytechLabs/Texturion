@@ -20,7 +20,9 @@ export const SETTINGS_GROUPS: readonly {
   id: SettingsGroupId;
   sections: readonly SettingsSectionId[];
 }[] = [
-  { id: "workspace", sections: ["workspace", "team", "ai"] },
+  // D353: Connections is the business's, with the apps it has let in. What
+  // only a developer uses stays under Developers.
+  { id: "workspace", sections: ["workspace", "team", "ai", "webhooks"] },
   // Hours, the away reply and automatic texts share the "hours" section id.
   { id: "messages", sections: ["hours", "templates"] },
   { id: "phone", sections: ["numbers", "calling", "blockedNumbers"] },
@@ -28,7 +30,7 @@ export const SETTINGS_GROUPS: readonly {
   // before the groups: the first section of a group is where its role lands.
   { id: "billing", sections: ["usage", "billing", "payments"] },
   { id: "you", sections: ["notifications", "account", "devices"] },
-  { id: "developers", sections: ["webhooks", "apiKeys"] },
+  { id: "developers", sections: ["apiKeys"] },
   { id: "support", sections: ["history", "help", "whatsNew"] },
 ];
 

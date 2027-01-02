@@ -14,12 +14,12 @@ class SettingsGroupsTest {
      * the source of truth. Change that file first, then this table.
      */
     private val shared = listOf(
-        "workspace" to listOf("workspace", "team", "ai"),
+        "workspace" to listOf("workspace", "team", "ai", "webhooks"),
         "messages" to listOf("hours", "templates"),
         "phone" to listOf("numbers", "calling", "blockedNumbers"),
         "billing" to listOf("usage", "billing", "payments"),
         "you" to listOf("notifications", "account", "devices"),
-        "developers" to listOf("webhooks", "apiKeys"),
+        "developers" to listOf("apiKeys"),
         "support" to listOf("history", "help", "whatsNew"),
     )
 

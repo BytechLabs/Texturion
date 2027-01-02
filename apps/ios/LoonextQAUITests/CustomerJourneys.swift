@@ -146,8 +146,8 @@ final class CustomerJourneys: XCTestCase {
         try waitFor(button("settings-section-workspace"))
         shot("Settings index \(suffix)")
 
-        for section in ["workspace", "team", "ai", "hours", "automaticTexts", "templates", "numbers", "calling",
-                        "usage", "billing", "payments", "notifications", "account", "devices", "webhooks", "apiKeys",
+        for section in ["workspace", "team", "ai", "webhooks", "hours", "automaticTexts", "templates", "numbers",
+                        "calling", "usage", "billing", "payments", "notifications", "account", "devices", "apiKeys",
                         "help", "whatsNew"] {
             try reveal(button("settings-section-\(section)")).tap()
             let back = try waitFor(app.navigationBars.buttons.firstMatch)

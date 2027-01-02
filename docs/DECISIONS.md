@@ -12818,6 +12818,15 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
 
+## D353 - Connections sits with the business in Settings (amends D275)
+
+Connections was filed under Developers, beside API keys, because the only thing on it was an address that a developer sets up. It is where an owner looks for what is connected to the business, and with connected apps (D275) it holds the apps that were let into the workspace too. That is the business's, like Team, and nobody looks for it under a heading that says it is for somebody else.
+
+- **One page, not two.** Whatever is connected to the workspace is on Connections: the apps that were let in and the addresses it sends to. A second row in Settings would make people guess which one holds what they are looking for.
+- **It sits under "Your business", after Lou, on the website and both phones.** Developers keeps API keys.
+- **"Add a connection" stays the page's way to add anything.** As in the plan's drawings, it comes first and opens the list of what can be added, each saying how it is connected. Until there is more than an address to add, it opens the address form as before.
+- **Taking an app off asks first and is final.** It stops working right away, and it comes back only by letting it in again. There is no Undo, because a take-back would hand an app its access again without anybody pressing Allow.
+
 ## D352 - your day opens on the phone with no signal (extends D226)
 
 A phone showed with no signal only what somebody had opened before. The visit at nine is usually opened for the first time in the customer's driveway or basement, and then the address, the gate code and the customer's number were not there.
