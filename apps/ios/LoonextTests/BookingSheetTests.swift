@@ -198,6 +198,25 @@ final class BookingSheetTests: XCTestCase {
                 week: week, from: "2026-12-28", load: { _, _ in filled }, loadWeek: { _ in week }, onBook: { _, _ in }, skipped: ["t2"]
             )
         }
+        // A customer picked Tuesday at 8, when nobody is free. It gets another time by hand.
+        var answered = week
+        answered.tasks[2] = PlannerTask(
+            id: "t3", title: "Paint hallway", due: nil, done: false, booked: false, minutes: 120, assignee_ids: [],
+            offer: OfferedDay(
+                picked_at: "2026-12-29T08:00:00Z", picked: PickedVisit(date: "2026-12-29", start: "08:00", end: "10:00")
+            ),
+            customer_text: CustomerText(customer: "Rita Moreau")
+        )
+        let noon = BookingChoice(taskId: "t3", assigneeIds: [], dates: ["2026-12-29"], times: BookingTimes(start: "12:00", end: "14:00"))
+        for (name, chosen) in [("has no room", [:]), ("goes to another time", ["t3": ChosenVisit(choice: noon, looked: answered)])] {
+            try await keepPictures("book everything, what a customer picked \(name)", height: 844) { _ in
+                FillWeekSheet(
+                    week: answered, from: "2026-12-28", load: { _, _ in filled }, loadWeek: { _ in answered }, onBook: { _, _ in },
+                    chosen: chosen
+                )
+                .environment(\.workspaceZone, .gmt)
+            }
+        }
         for (name, times) in [("before it is booked", tuesday), ("into one that is about to be booked", early)] {
             try await keepPictures("change a visit \(name)", height: 844) { _ in
                 BookingSheet(
@@ -241,6 +260,31 @@ final class BookingSheetTests: XCTestCase {
                 onBook: { _, _ in nil }, onRemove: { _, _ in nil }, onOpenTask: { _ in },
                 offers: noOffers, onOffered: { _ in }
             )
+        }
+        // A time that is out with another customer.
+        var offered = week
+        offered.held = [HeldTime(task_id: "t9", assignee_id: "Sam", date: day, start: "08:00", end: "10:00", customer: "Rita Moreau")]
+        let warning = PlannerWarning(reason: "offered", customer: "Rita Moreau")
+        offered.bookings.append(PlannerBooking(
+            id: "b2", task_id: "t1", assignee_id: "Sam", date: day, start: "09:00", end: "12:00", warning: warning
+        ))
+        try await keepPictures("book a visit also offered to somebody", height: 844) { [offered] _ in
+            BookingSheet(
+                week: offered, start: BookingStart(taskId: "t2", date: day), loadWeek: { _ in offered },
+                onBook: { _, _ in nil }, onRemove: { _, _ in nil }, onOpenTask: { _ in },
+                offers: noOffers, onOffered: { _ in }
+            )
+        }
+        try await keepPictures("a visit also offered to somebody", height: 300) { [offered] _ in
+            VStack {
+                PlannerDayCard(
+                    week: offered, date: day, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
+                    onTimeOff: { _ in }, onOpen: { _ in }
+                )
+                Spacer()
+            }
+            .padding(18)
+            .background(BrandColor.canvas)
         }
         try await keepPictures("move a day after the due date", height: 844) { _ in
             MoveDaySheet(
@@ -474,6 +518,38 @@ final class BookingSheetTests: XCTestCase {
             .padding(18)
             .background(BrandColor.canvas)
             .dynamicTypeSize(.accessibility2)
+        }
+    }
+
+    func testATaskWhoseCustomerIsPickingATimeStandsBelowTheOthers() async throws {
+        let today = TaskClock(in: .gmt).today
+        func task(_ id: String, _ title: String, offer: OfferedDay? = nil) -> PlannerTask {
+            PlannerTask(id: id, title: title, due: nil, done: false, booked: false, minutes: nil, assignee_ids: [], offer: offer, customer_text: offer == nil ? nil : CustomerText(customer: "Rita Moreau"))
+        }
+        let heater = task("t1", "Swap the water heater", offer: OfferedDay())
+        let tap = task("t2", "Mend the fence", offer: OfferedDay(
+            picked_at: "\(PlannerClock.shift(today, by: 1))T13:00:00Z",
+            picked: PickedVisit(date: PlannerClock.shift(today, by: 1), start: "13:00", end: "15:00")
+        ))
+        func week(_ tasks: [PlannerTask]) -> PlannerWeek {
+            PlannerWeek(
+                today: today, days: (0 ..< 14).map { PlannerClock.shift(today, by: $0) }, people: [], tasks: tasks, bookings: [],
+                more_tasks: false
+            )
+        }
+        let both = week([heater, tap, task("t3", "Paint the porch"), task("t4", "Clean the gutters")])
+        XCTAssertEqual(both.toBook.map(\.id), ["t2", "t3", "t4"])
+        XCTAssertEqual(both.offered.map(\.id), ["t1"])
+        for (name, week) in [("with others to book", both), ("with nothing to book", week([heater])), ("one has answered", week([tap]))] {
+            try await keepPictures("customers picking a time, \(name)", height: 500) { _ in
+                VStack {
+                    ToBookLine(week: week, onBookAll: {}, onPick: { _ in }, isOpen: true)
+                    Spacer()
+                }
+                .padding(18)
+                .background(BrandColor.canvas)
+                .environment(\.workspaceZone, .gmt)
+            }
         }
     }
 

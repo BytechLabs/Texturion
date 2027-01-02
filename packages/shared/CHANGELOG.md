@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.38.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.37.0...shared-v0.38.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** confirm it's you with a passkey ([#1736](https://github.com/BytechLabs/Texturion/issues/1736)) ([63655c7](https://github.com/BytechLabs/Texturion/commit/63655c7c2ba579eabe1b50b8c6a4ed35dee33031))
+* **clients:** leave a visit where it is when a day moves ([#1713](https://github.com/BytechLabs/Texturion/issues/1713)) ([ba3515a](https://github.com/BytechLabs/Texturion/commit/ba3515a6f69de9b8683634f582cf5f6d48d77c85))
+
+
+### Bug Fixes
+
+* **clients:** business details are checked before they're sent ([#1725](https://github.com/BytechLabs/Texturion/issues/1725)) ([233d898](https://github.com/BytechLabs/Texturion/commit/233d898b397108dd622c0f480994a12a529bea1b))
+
 ## [0.37.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.36.0...shared-v0.37.0) (2027-01-02)
 
 

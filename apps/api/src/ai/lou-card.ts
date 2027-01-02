@@ -27,7 +27,7 @@ import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { LOU_SERVER_SETS, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, louFieldTable, louIsCustomerOf, louPathTables } from "./lou-proposals";
+import { LOU_ONE_THING, LOU_UNSEEN, louFieldTable, louIsCustomerOf, louPathTables, louSeenAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 
 type Pair = readonly [string, string];
@@ -44,7 +44,7 @@ interface CardWords {
   readonly valuesOf: Readonly<Record<string, Pairs>>;
   readonly reaches: Readonly<Record<LouReach, Pair>>;
   /** What a record is called where its name is made of others: "Text to {who}". */
-  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor" | "daysThrough" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper" | "leftCrew", Pair>>;
+  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor" | "daysThrough" | "onCall" | "timesThrough" | "onlyFor" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper" | "leftCrew", Pair>>;
   readonly says: Readonly<Record<"yes" | "no" | "nothing" | "nobody" | "lous" | "leftOut" | "more" | "hidden", Pair>>;
   /** What else a change does that its lines do not say, by operation, in the app's own words for it. */
   readonly also: Pairs;
@@ -70,7 +70,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * - `choice`: one of a written list, each with its own name.
  * - `yes_no`, `number`, `amount`, `time`, `day`: written by the server.
  */
-export type LouCardKind = "words" | "record" | "records" | "choice" | "yes_no" | "number" | "amount" | "time" | "day";
+export type LouCardKind = "words" | "word_list" | "record" | "records" | "choice" | "yes_no" | "number" | "amount" | "time" | "day";
 
 /** The alternatives a JSON Schema node names, or null where it names none. */
 function eitherOf(shape: Record<string, unknown>): unknown[] | null {
@@ -98,6 +98,17 @@ function bare(shape: unknown): Record<string, unknown> | null {
 
 const isId = (shape: Record<string, unknown>): boolean => shape.type === "string" && shape.format === "uuid";
 
+/** What each entry of a list of words holds them under. */
+const LIST_WORDS = "text";
+
+/** An entry that is its words and nothing else Lou could write: all of it can be shown as those words. */
+function isWordsOnly(shape: unknown): boolean {
+  const node = bare(shape);
+  if (node === null || node.type !== "object" || !isRecord(node.properties)) return false;
+  const inner = bare(node.properties[LIST_WORDS]);
+  return Object.keys(node.properties).length === 1 && inner?.type === "string" && inner.format === undefined && !Array.isArray(inner.enum);
+}
+
 /** The choices a schema node allows, as the words a request would hold. Null where it is no list of choices. */
 function choices(shape: Record<string, unknown>): string[] | null {
   if (Array.isArray(shape.enum)) return shape.enum.map(String);
@@ -115,7 +126,10 @@ function kindOf(op: string, field: string, shape: unknown): LouCardKind | null {
   if (node === null) return null;
   const table = louFieldTable(field, op);
   if (isId(node)) return table === undefined ? null : "record";
-  if (node.type === "array") return table !== undefined && isRecord(node.items) && isId(node.items) ? "records" : null;
+  if (node.type === "array") {
+    if (isWordsOnly(node.items)) return "word_list";
+    return table !== undefined && isRecord(node.items) && isId(node.items) ? "records" : null;
+  }
   const listed = choices(node);
   if (listed !== null) {
     // Yes alone, or no alone, is still yes or no. Any other list needs a name for every choice.
@@ -207,7 +221,7 @@ function fieldsOf(operation: LouOperation): LouCardFields {
   let offered = Object.hasOwn(LOU_CARD_WORDS.operations, operation.op) && !LOU_SENDS_THE_SERVERS_WORDS.includes(operation.op);
   const path = louPathTables(operation.op);
   // The first id is what the card is about. Each one after it is a line, and needs a word.
-  if (path.some((one, at) => one.table === null || (at > 0 && !Object.hasOwn(LOU_CARD_WORDS.ids, one.name)))) offered = false;
+  if (path.some((one, at) => (one.table === null && one.held === null) || (at > 0 && !Object.hasOwn(LOU_CARD_WORDS.ids, one.name)))) offered = false;
   for (const part of [shape.body, shape.query]) {
     const ways = variants(part);
     for (const way of ways) {
@@ -396,12 +410,6 @@ class NoCardError extends Error {
   }
 }
 
-/**
- * A character nobody can see, or one that turns the words around it: whatever a screen is
- * told to leave out, a character that only directs the ones beside it, a control character,
- * a line or paragraph separator, a blank braille cell.
- */
-const UNSEEN = /\r\n|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
 const BEFORE_A_JOINER = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*$/u;
 const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
 
@@ -412,8 +420,8 @@ const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
  * picture in colour.
  */
 export function louMarked(text: string): string {
-  return text.replaceAll(UNSEEN, (one: string, at: number) => {
-    if (one === "\n" || one === "\r\n" || one === "\t" || one === "\uFE0F") return one;
+  return text.replaceAll(LOU_UNSEEN, (one: string, at: number) => {
+    if (one === "\n" || one === "\t" || one === "\uFE0F" || (one === "\r" && text[at + 1] === "\n")) return one;
     if (one === "\u200D" && BEFORE_A_JOINER.test(text.slice(0, at)) && AFTER_A_JOINER.test(text.slice(at + 1))) return one;
     return `[U+${(one.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`;
   });
@@ -425,7 +433,7 @@ export function louMarked(text: string): string {
  * alike are one name to a person, whatever the bytes say.
  */
 export function louReadsAs(name: string): string {
-  return name.normalize("NFKC").replaceAll(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").replaceAll(/\s+/gu, " ").trim().toLowerCase();
+  return louSeenAs(name).toLowerCase();
 }
 
 const isCurrency = (one: unknown): one is string => typeof one === "string" && /^[a-z]{3}$/iu.test(one);
@@ -476,6 +484,15 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
   const written = (field: string, kind: LouCardKind, value: unknown, currency: () => string): LouCardValue[] => {
     const table = louFieldTable(field, proposal.op);
     const empty = [plain((table === "profiles" ? says.nobody : says.nothing)[at])];
+    if (kind === "word_list") {
+      // Each entry's words, in the order written. An entry with none, or a list of none, is no card.
+      if (!Array.isArray(value) || value.length === 0) throw new NoCardError();
+      return value.map((entry: unknown) => {
+        const text = isRecord(entry) ? entry[LIST_WORDS] : undefined;
+        if (typeof text !== "string" || text.trim() === "") throw new NoCardError();
+        return plain(readable(text));
+      });
+    }
     if (value === null || value === undefined) return empty;
     if (kind === "record") return [named(value, table)];
     if (kind === "records") {
@@ -555,14 +572,15 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     const lines: LouCardLine[] = rest.map((one) => {
       const label = own(LOU_CARD_WORDS.ids, one.name)?.[at];
       if (label === undefined) throw new NoCardError();
-      return { label, now: [named(proposal.ids[one.name], one.table)], was: null, words: false, kept: false };
+      // An entry of a list is of no table: it is one of that list's, and read as such beside another of them.
+      return { label, now: [named(proposal.ids[one.name], one.held === null ? one.table : `${one.held.table}.${one.held.column}`)], was: null, words: false, kept: false };
     });
     const held = [...said(proposal.op, "body", body), ...said(proposal.op, "query", proposal.query)];
     for (const [field, value] of held) {
       const kind = fields.shown.get(field);
       const label = labelPair(proposal.op, field)?.[at];
       if (kind === undefined || label === undefined) throw new NoCardError();
-      lines.push({ label, now: written(field, kind, value, nowIn), was: wasOf(field), words: kind === "words" && typeof value === "string" && value !== "", kept: false });
+      lines.push({ label, now: written(field, kind, value, nowIn), was: wasOf(field), words: kind === "word_list" || (kind === "words" && typeof value === "string" && value !== ""), kept: false });
     }
     for (const field of own(LOU_ALWAYS_SAID, proposal.op) ?? []) {
       if (held.some(([name]) => name === field)) continue;
@@ -582,6 +600,11 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     const notes: string[] = [];
     const also = own(LOU_CARD_WORDS.also, proposal.op)?.[at];
     if (also !== undefined) notes.push(also);
+    // What comes with one field of a change, said only where the request sets that field.
+    for (const [field] of held) {
+      const withIt = own(LOU_CARD_WORDS.also, `${proposal.op} ${field}`)?.[at];
+      if (withIt !== undefined) notes.push(withIt);
+    }
     if (proposal.leftOut.length > 0) {
       const labels = proposal.leftOut.map((field) => {
         const label = labelPair(proposal.op, field)?.[at];

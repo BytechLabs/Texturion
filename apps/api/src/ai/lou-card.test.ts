@@ -6,6 +6,7 @@ import type { LouNames, LouSeen } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_OPERATIONS, LOU_REACHES, louCheckRequest, louOperation, louRequestShape } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
+import { louSeenAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 
 /** Sample ids, each plainly made up. */
@@ -141,13 +142,10 @@ describe("what a card can show", () => {
       "PUT /v1/planner/bookings",
       "PUT /v1/planner/hours",
       "POST /v1/scheduled-messages/:id/restore",
-      "POST /v1/tasks/:id/checklist",
-      "PATCH /v1/tasks/:id/checklist/:lineId",
-      "DELETE /v1/tasks/:id/checklist/:lineId",
       "POST /v1/trash/restore",
     ];
-    // What moved over with D324 and still waits for its card: a record Lou cannot name yet (a view, a shift, a
-    // member, an invitation, a notification), or a field with no word. A PUT that may leave a field out waits
+    // What moved over with D324 and still waits for its card: a record Lou cannot name yet (a view, an
+    // invitation, a notification), or a field with no word. A PUT that may leave a field out waits
     // until the server fills in what is stored, whatever words it has.
     const moved = [
       "POST /v1/calendar/attention/:id/resolve",
@@ -156,8 +154,6 @@ describe("what a card can show", () => {
       "DELETE /v1/invites/:id",
       "PUT /v1/notification-prefs",
       "POST /v1/notifications/:id/read",
-      "POST /v1/on-call",
-      "DELETE /v1/on-call/:id",
       "POST /v1/saved-views",
       "PATCH /v1/saved-views/:id",
       "DELETE /v1/saved-views/:id",
@@ -181,8 +177,8 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 40);
-    expect(louProposable("owner")).toHaveLength(76);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 35);
+    expect(louProposable("owner")).toHaveLength(81);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
@@ -473,6 +469,112 @@ describe("a card", () => {
     ]);
   });
 
+  it("shows each new checklist item in its own words, and says they are Lou's", () => {
+    const LINES = "POST /v1/tasks/:id/checklist";
+    const item = (n: number, text: string) => ({ id: `bbbbbbbb-0000-8000-8000-00000000000${n}`, text });
+    const card = (items: unknown, showing = EN) => louCard(proposal(LINES, { id: TASK_1 }, { items }), SEEN, showing);
+    expect(card([item(1, "Shut the valve"), item(2, "Check the pump")])).toEqual({
+      title: "Add to a checklist",
+      about: t("Change the filters"),
+      lines: [{ label: "Items", now: [t("Shut the valve"), t("Check the pump")], was: null, words: true, kept: false }],
+      hears: [],
+      notes: ["On a task that repeats, the later ones get these items too."],
+      written: "Written by Lou",
+      press: "crew_change",
+    });
+    expect(card([item(1, "Fermer la vanne")], FR)).toMatchObject({
+      title: "Ajouter à une liste de contrôle",
+      lines: [{ label: "Éléments", now: [t("Fermer la vanne")] }],
+      notes: ["Pour une tâche qui se répète, les suivantes reçoivent aussi ces éléments."],
+    });
+    // The same words twice are two items, and each is shown.
+    expect(card([item(1, "Rinse"), item(2, "Rinse")])?.lines[0]?.now).toEqual([t("Rinse"), t("Rinse")]);
+    // No id is on the card, and what cannot be seen in an item's words is shown by its code.
+    expect(JSON.stringify(card([item(1, "Shut the valve")]))).not.toMatch(AN_ID);
+    const unseen = card([item(1, "Shut\u202E the valve")]);
+    expect(unseen?.lines[0]?.now).toEqual([t("Shut[U+202E] the valve")]);
+    expect(unseen?.notes).toHaveLength(2);
+    // A list of none, an item with no words, and anything that is no list of items are no card.
+    for (const items of [[], [{ id: item(1, "").id, text: "  " }], [item(1, "Rinse"), "Rinse"], [{ id: item(1, "").id }], "Rinse", null, [{ id: item(1, "").id, text: 5 }]]) {
+      expect(card(items), JSON.stringify(items)).toBeNull();
+    }
+    expect(louCardFields(operationOf(LINES))).toMatchObject({ offered: true, unshown: [] });
+    expect(louCardFields(operationOf(LINES)).shown.get("items")).toBe("word_list");
+    // A list whose entries hold more than their words is not one: nothing of an entry may go unshown.
+    const more = { ...operationOf("PATCH /v1/tasks/:id"), op: LINES, body: z.object({ items: z.array(z.object({ text: z.string(), note: z.string() })) }) };
+    expect(louCardFields(more).shown.has("items")).toBe(false);
+    const choice = { ...operationOf("PATCH /v1/tasks/:id"), op: LINES, body: z.object({ items: z.array(z.object({ text: z.enum(["a", "b"]) })) }) };
+    expect(louCardFields(choice).shown.has("items")).toBe(false);
+  });
+
+  it("shows one checklist item by its own words as the list holds them, with what the change sets", () => {
+    const CHANGE = "PATCH /v1/tasks/:id/checklist/:lineId";
+    const OFF = "DELETE /v1/tasks/:id/checklist/:lineId";
+    const LINE_1 = "bbbbbbbb-0000-8000-8000-0000000000a1";
+    const names: LouNames = {
+      get(id) {
+        if (id === TASK_1) return { name: "Change the filters", which: "#7", quoted: false };
+        return id === LINE_1 ? { name: "Shut the valve", which: null, quoted: true } : undefined;
+      },
+    };
+    const seen: LouSeen = { names, before: null, currency: null };
+    const item = { label: "Item", now: [t("Shut the valve", null, true)], was: null, words: false, kept: false };
+    const card = (op: string, body: unknown, showing = EN, seenAs = seen) => louCard(proposal(op, { id: TASK_1, lineId: LINE_1 }, body), seenAs, showing);
+    // A tick and its taking back stand under one title, and the line says which.
+    expect(card(CHANGE, { done: true })).toEqual({
+      title: "Change a checklist item",
+      about: t("Change the filters", "#7"),
+      lines: [item, { label: "Done", now: [t("Yes")], was: null, words: false, kept: false }],
+      hears: [],
+      notes: [],
+      written: null,
+      press: "crew_change",
+    });
+    expect(card(CHANGE, { done: false })?.lines[1]?.now).toEqual([t("No")]);
+    // New words are Lou's, beside the item's own, and on a task that repeats they reach further: the card says so.
+    expect(card(CHANGE, { text: "Shut both valves" })).toEqual({
+      title: "Change a checklist item",
+      about: t("Change the filters", "#7"),
+      lines: [item, { label: "New words", now: [t("Shut both valves")], was: null, words: true, kept: false }],
+      hears: [],
+      notes: ["On a task that repeats, the later ones get the new words too."],
+      written: "Written by Lou",
+      press: "crew_change",
+    });
+    expect(card(OFF, null)).toEqual({
+      title: "Remove a checklist item",
+      about: t("Change the filters", "#7"),
+      lines: [item],
+      hears: [],
+      notes: ["On a task that repeats, the item comes off the later ones too."],
+      written: null,
+      press: "crew_change",
+    });
+    expect(card(CHANGE, { done: true }, FR)).toMatchObject({
+      title: "Modifier un élément de liste de contrôle",
+      lines: [{ label: "Élément" }, { label: "Fait", now: [t("Oui")] }],
+      notes: [],
+    });
+    expect(card(CHANGE, { text: "Fermer les deux vannes" }, FR)).toMatchObject({
+      lines: [{ label: "Élément" }, { label: "Nouveau texte" }],
+      notes: ["Pour une tâche qui se répète, les suivantes reçoivent aussi le nouveau texte."],
+    });
+    expect(card(OFF, null, FR)).toMatchObject({ title: "Retirer un élément de liste de contrôle", notes: ["Pour une tâche qui se répète, l'élément est aussi retiré des suivantes."] });
+    // No id is on the card.
+    for (const made of [card(CHANGE, { done: true }), card(OFF, null)]) expect(JSON.stringify(made)).not.toMatch(AN_ID);
+    // An item that was not read has no name, and then there is no card: not for the words Lou wrote either.
+    const gone: LouSeen = { ...seen, names: called(new Map([[TASK_1, "Change the filters"]])) };
+    for (const [op, body] of [[CHANGE, { done: true }], [CHANGE, { text: "Shut both valves" }], [OFF, null]] as const) expect(card(op, body, EN, gone), op).toBeNull();
+    // What cannot be seen in an item's words is shown by its code, and the card says that it holds such.
+    const unseen = card(OFF, null, EN, { ...seen, names: { get: (id) => (id === LINE_1 ? { name: "Shut\u202E the valve", which: null, quoted: true } : names.get(id)) } });
+    expect(unseen?.lines[0]?.now).toEqual([t("Shut[U+202E] the valve", null, true)]);
+    expect(unseen?.notes).toHaveLength(2);
+    // A field the route does not take, or a value of another kind, is no card.
+    for (const body of [{ done: "true" }, { done: 1 }, { text: 5 }, { note: "Rinse" }, { done: true, at: 2 }]) expect(card(CHANGE, body), JSON.stringify(body)).toBeNull();
+    for (const op of [CHANGE, OFF]) expect(louCardFields(operationOf(op))).toMatchObject({ offered: true, unshown: [] });
+    expect(louCardFields(operationOf(CHANGE)).shown).toEqual(new Map([["text", "words"], ["done", "yes_no"]]));
+  });
+
   it("says that the customer's link to pay works again where money is owed after all", () => {
     const UNPAID = "POST /v1/payment-requests/:id/unpaid";
     const REQUEST_1 = "bbbbbbbb-0000-4000-8000-0000000000c1";
@@ -580,7 +682,12 @@ describe("a card", () => {
     // A character that only directs the ones beside it is read as nothing: the marks round a note over a word, a soft hyphen.
     expect(louReadsAs("\uFFF9Spring\uFFFA\uFFFB")).toBe("spring");
     expect(louReadsAs("Spr\u00ADing")).toBe("spring");
-    for (const twin of ["Spring ", "spring", "Spr\u200Bing", "Spring\uFE0F", "S\u0070ring  ", "\uFF33pring", "\uFFF9Spring", "Spring\uFFFB"]) {
+    // So is a control character and a blank braille cell, and one hidden between a letter and its accent changes nothing.
+    expect(louReadsAs("Spring\u2800\u0007\u0085")).toBe("spring");
+    expect(louReadsAs("Zoe\u034F\u0308")).toBe("zo\u00EB");
+    // A tab and a line break stand between two words, as a space does.
+    expect(louReadsAs("Avery\tStone\r\nand\nSons")).toBe("avery stone and sons");
+    for (const twin of ["Spring ", "spring", "Spr\u200Bing", "Spring\uFE0F", "S\u0070ring  ", "\uFF33pring", "\uFFF9Spring", "Spring\uFFFB", "Spring\u2800", "Spr\u0007ing", "Spring\u009F"]) {
       expect(louCard(merge, { ...SEEN, names: called(new Map([...NAMES, [TAG_2, twin]])) }, EN), JSON.stringify(twin)).toBeNull();
     }
     expect(louCard(merge, { ...SEEN, names: called(new Map([...NAMES, [TAG_2, "Spring 2"]])) }, EN)).not.toBeNull();
@@ -623,6 +730,23 @@ describe("a card", () => {
     expect(quoted?.notes).toHaveLength(1);
     // A value that is no record has nothing beside it.
     expect(louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: "One" }), SEEN, EN)?.lines[0]?.now).toStrictEqual([{ text: "One", which: null, quoted: false }]);
+  });
+
+  it("compares words without every character it writes as a code", () => {
+    // Every character there is, one at a time between two letters: one a card writes as its code is one nobody sees,
+    // so it tells no two names apart.
+    const kept: string[] = [];
+    for (let code = 0; code <= 0x10_FF_FF; code += 1) {
+      const one = code >= 0xD8_00 && code <= 0xDF_FF ? "" : String.fromCodePoint(code);
+      if (louMarked(`a${one}b`) !== `a${one}b` && louSeenAs(`a${one}b`) !== "ab") kept.push(code.toString(16));
+    }
+    expect(kept).toEqual([]);
+    // It is one list for both.
+    expect(louMarked("a\u2800b\u0001c")).toBe("a[U+2800]b[U+0001]c");
+    expect(louSeenAs("a\u2800b\u0001c")).toBe("abc");
+    // A line break of two characters stays one, and the first of them alone is written as its code.
+    expect(louMarked("one\r\ntwo\rthree")).toBe("one\r\ntwo[U+000D]three");
+    expect(louSeenAs("one\r\ntwo\rthree")).toBe("one twothree");
   });
 
   it("writes a character nobody can see as its code, and says so", () => {
@@ -790,7 +914,69 @@ describe("taking somebody off the team", () => {
       for (const field of fields) expect(shown.shown.has(field), `${op} ${field}`).toBe(true);
     }
     // What else a change does is said only for an operation there is.
-    for (const op of Object.keys(LOU_CARD_WORDS.also)) expect(louOperation(op), op).toBeDefined();
+    // What comes with one field of a change is said for a field its card shows.
+    const withA = Object.keys(LOU_CARD_WORDS.also).map((key) => key.split(" "));
+    for (const [method = "", route = ""] of withA) expect(louOperation(`${method} ${route}`), `${method} ${route}`).toBeDefined();
+    const ofAField = withA.filter((parts) => parts.length > 2).map(([method = "", route = "", field = ""]) => [`${method} ${route}`, field] as const);
+    expect(ofAField).toEqual([["PATCH /v1/tasks/:id/checklist/:lineId", "text"]]);
+    for (const [op, field] of ofAField) expect(louCardFields(operationOf(op)).shown.has(field), `${op} ${field}`).toBe(true);
+  });
+});
+
+describe("on call", () => {
+  const PUT = "POST /v1/on-call";
+  const OFF = "DELETE /v1/on-call/:id";
+  const SHIFT_1 = "aaaaaaaa-0000-4000-8000-0000000000c1";
+  const names: LouNames = {
+    get(id) {
+      if (id === USER_2) return { name: "Robin Diaz", which: "Admin", quoted: false };
+      if (id === SHIFT_1) return { name: "Robin Diaz on call", which: "Friday to Monday", quoted: false };
+      return undefined;
+    },
+  };
+  const seen = { names, before: null, currency: null };
+  const body = { user_id: USER_2, starts_at: "2026-03-13T22:00:00Z", ends_at: "2026-03-16T12:00:00Z" };
+  const line = (label: string, text: string, which: string | null = null) => ({ label, now: [t(text, which)], was: null, words: false, kept: false });
+
+  it("says who is put on call, from when and until when, in the workspace's own time", () => {
+    expect(louCard(proposal(PUT, {}, body, { press: "careful" }), seen, EN)).toEqual({
+      title: "Put somebody on call",
+      about: null,
+      lines: [line("Who", "Robin Diaz", "Admin"), line("From", "Friday, March 13, 2026 at 6:00 p.m."), line("Until", "Monday, March 16, 2026 at 8:00 a.m.")],
+      hears: [],
+      // What the app says where somebody is chosen hangs on two settings Lou does not read, so the card says only what holds under each of them.
+      notes: ["After hours, calls may ring only the person on call, depending on your settings."],
+      written: null,
+      press: "careful",
+    });
+    expect(louCard(proposal(PUT, {}, body, { press: "careful" }), seen, FR)).toMatchObject({
+      title: "Mettre quelqu'un de garde",
+      lines: [{ label: "Qui" }, { label: "À partir de" }, { label: "Jusqu'à" }],
+      notes: ["En dehors des heures, les appels peuvent faire sonner seulement le téléphone de la personne de garde, selon vos réglages."],
+    });
+    // No name for who it is, or a field the app never sends with it, is no card.
+    expect(louCard(proposal(PUT, {}, { ...body, user_id: USER_1 }, { press: "careful" }), seen, EN)).toBeNull();
+    expect(louCard(proposal(PUT, {}, { ...body, phone_number_id: null }, { press: "careful" }), seen, EN)).toBeNull();
+    expect(louCardFields(operationOf(PUT))).toMatchObject({ offered: true, unshown: [] });
+    expect([...louCardFields(operationOf(PUT)).shown]).toEqual([
+      ["user_id", "record"],
+      ["starts_at", "time"],
+      ["ends_at", "time"],
+    ]);
+  });
+
+  it("says whose shift is removed and when it runs", () => {
+    expect(louCard(proposal(OFF, { id: SHIFT_1 }, null, { press: "careful" }), seen, EN)).toEqual({
+      title: "Remove an on-call shift",
+      about: t("Robin Diaz on call", "Friday to Monday"),
+      lines: [],
+      hears: [],
+      notes: [],
+      written: null,
+      press: "careful",
+    });
+    expect(louCard(proposal(OFF, { id: SHIFT_1 }, null, { press: "careful" }), seen, FR)).toMatchObject({ title: "Retirer un quart de garde" });
+    expect(louCard(proposal(OFF, { id: TASK_1 }, null, { press: "careful" }), seen, EN)).toBeNull();
   });
 });
 

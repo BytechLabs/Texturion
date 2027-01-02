@@ -23,18 +23,19 @@ vi.mock(import("@loonext/shared"), async (original) => ({
   ...(await original()),
   offersPasskeys: () => phones.canAsk,
 }));
-const { turnOff, prove, mfa, askForPasskey } = vi.hoisted(() => ({
+const { turnOff, prove, mfa, askForPasskey, issue } = vi.hoisted(() => ({
   turnOff: vi.fn<() => Promise<void>>(),
   prove: vi.fn(),
   mfa: { listFactors: vi.fn(), enroll: vi.fn(), unenroll: vi.fn() },
   askForPasskey: vi.fn(),
+  issue: vi.fn(),
 }));
 
 vi.mock("@/lib/api/mfa", () => ({
-  useMfa: () => ({ isPending: false, data: state, refetch: vi.fn() }),
+  useMfa: () => ({ isPending: false, data: state, refetch: () => Promise.resolve({ isSuccess: true, data: state }) }),
   useProveBeforeChange: () => prove,
   useTurnOffTwoFactor: () => ({ mutateAsync: turnOff }),
-  useIssueRecoveryCodes: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useIssueRecoveryCodes: () => ({ isPending: false, mutateAsync: issue }),
 }));
 
 vi.mock("@/lib/supabase/browser", () => ({
@@ -185,6 +186,29 @@ describe("passkeys (#473)", () => {
     await waitFor(() => expect(mfa.unenroll).toHaveBeenCalledWith({ factorId: "new" }));
     expect(prove.mock.invocationCallOrder[0]).toBeLessThan(mfa.enroll.mock.invocationCallOrder[0]);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    { left: 4, issued: 0 },
+    { left: 0, issued: 1 },
+  ])("keeps the recovery codes somebody has when a passkey is added: $left left", async ({ left, issued }) => {
+    state = {
+      factors: [{ id: "f1", type: "totp", name: null, created_at: null }],
+      enrolled: true,
+      recovery_codes_remaining: left,
+      aal: "aal2",
+    };
+    issue.mockReset().mockResolvedValue({ codes: ["AAAAA-BBBBB"] });
+    mfa.listFactors.mockResolvedValue({ data: { all: [] }, error: null });
+    mfa.enroll.mockResolvedValue({ data: { id: "new" }, error: null });
+    askForPasskey.mockResolvedValue(true);
+    withWebAuthn(() => {
+      render();
+      fireEvent.click(screen.getByRole("button", { name: "Add a passkey" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Add a passkey" })).toBeNull());
+    expect(issue).toHaveBeenCalledTimes(issued);
+    expect(screen.queryAllByText("AAAAA-BBBBB")).toHaveLength(issued);
   });
 
   it("names a passkey as what is on, rather than saying authenticator app", () => {

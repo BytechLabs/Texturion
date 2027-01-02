@@ -421,8 +421,14 @@ const ASSISTANT: AppConnection = {
   expires_at: new Date(Date.now() + 90 * 24 * 3_600_000).toISOString().replace("Z", "+00:00"),
   last_used_at: null,
   state: "on",
+  paused_by: null,
+  can_pause: true,
+  can_turn_on: false,
   can_disconnect: true,
 };
+/** As the server lists one that was paused: by somebody who runs the workspace, or by us. */
+const APP_PAUSED = { state: "paused", paused_by: "admin", can_pause: false, can_turn_on: true } as const;
+const APP_STOPPED = { state: "paused_by_us", paused_by: "us", can_pause: false } as const;
 const ZAP: AppConnection = {
   ...ASSISTANT,
   id: "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e02",
@@ -461,6 +467,7 @@ const cards = () =>
 const comesBefore = (first: Element, second: Element) =>
   (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 const disconnectOf = (app: AppConnection) => `POST /v1/app-connections/${app.id}/disconnect`;
+const changeOf = (app: AppConnection, what: "pause" | "turn-on") => `POST /v1/app-connections/${app.id}/${what}`;
 
 const OFFERED_ASSISTANT: OfferedApp = {
   id: "sample_assistant",
@@ -704,8 +711,8 @@ describe("connected apps on the page", () => {
   it("has a sign of its own for each state that is not the ordinary one", async () => {
     showApps([
       ASSISTANT,
-      { ...ASSISTANT, id: SAMS.id, app: { name: "Paused One", kind: "person" }, state: "paused" },
-      { ...ASSISTANT, id: SOMEBODYS.id, app: { name: "Stopped One", kind: "person" }, state: "paused_by_us" },
+      { ...ASSISTANT, id: SAMS.id, app: { name: "Paused One", kind: "person" }, ...APP_PAUSED },
+      { ...ASSISTANT, id: SOMEBODYS.id, app: { name: "Stopped One", kind: "person" }, ...APP_STOPPED },
       { ...ASSISTANT, id: ZAP.id, app: { name: "Old One", kind: "person" }, state: "ran_out" },
     ]);
     const first = await screen.findByRole("button", { name: /Sample Assistant/ });
@@ -935,7 +942,7 @@ describe("what Add a connection opens", () => {
 });
 
 describe("a connected app that was opened", () => {
-  it("says what it can do in the Allow page's words, and offers only Disconnect", async () => {
+  it("says what it can do in the Allow page's words, and offers Pause and Disconnect as plain rows", async () => {
     showApps([ASSISTANT]);
     await press(/Sample Assistant/);
     const dialog = await screen.findByRole("dialog");
@@ -943,7 +950,9 @@ describe("a connected app that was opened", () => {
       "See texts",
       "Draft texts and changes for you to confirm",
     ]);
-    await expect(choices()).resolves.toEqual(["Disconnect"]);
+    await expect(choices()).resolves.toEqual(["Pause", "Disconnect"]);
+    // Neither is a button with a border or a fill: what the page has one of is "Add a connection".
+    expect(dialog.querySelectorAll('[data-slot="button"]:not([data-slot="dialog-close"])')).toHaveLength(0);
     expect(within(dialog).queryByText(/Works for/)).toBeNull();
     expect(sent()).toEqual([]);
   });
@@ -1035,7 +1044,7 @@ describe("a connected app that was opened", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("We can't list here what this app can do.")).toBeDefined();
     expect(dialog.querySelectorAll("li")).toHaveLength(0);
-    await expect(choices()).resolves.toEqual(["Disconnect"]);
+    await expect(choices()).resolves.toEqual(["Pause", "Disconnect"]);
   });
 
   it("still says which numbers a bot uses when it has a permission with no words here", async () => {
@@ -1047,22 +1056,81 @@ describe("a connected app that was opened", () => {
   });
 
   it("says neither of those about an app somebody paused", async () => {
-    showApps([{ ...ASSISTANT, state: "paused" }]);
+    showApps([{ ...ASSISTANT, ...APP_PAUSED }]);
     await press(/Sample Assistant/);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Paused")).toBeDefined();
     expect(dialog.textContent).not.toContain("can't do any of this");
   });
 
+  it("offers to turn a paused one back on, under its sign, and not to pause it", async () => {
+    showApps([{ ...ASSISTANT, ...APP_PAUSED }]);
+    await press(/Sample Assistant/);
+    const dialog = await screen.findByRole("dialog");
+    await expect(choices()).resolves.toEqual(["Turn back on", "Disconnect"]);
+    const turnOn = within(dialog).getByRole("button", { name: "Turn back on" });
+    expect(comesBefore(within(dialog).getByText("Paused"), turnOn)).toBe(true);
+    expect(comesBefore(turnOn, within(dialog).getByText("See texts"))).toBe(true);
+    // Nothing more is said about a pause this person can lift.
+    expect(dialog.querySelectorAll("p")).toHaveLength(0);
+  });
+
+  it("says whose pause it is where the person looking cannot lift it, and offers only Disconnect", async () => {
+    showApps([
+      { ...ASSISTANT, ...APP_PAUSED, can_turn_on: false },
+      { ...SAMS, state: "paused", paused_by: "person", can_pause: true, can_turn_on: false },
+    ]);
+    await press(/Sample Assistant/);
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("An owner or admin paused this app. Ask them to turn it back on.")).toBeDefined();
+    await expect(choices()).resolves.toEqual(["Disconnect"]);
+    await press("Close");
+    await press(/The crew's/);
+    await press(/Sam Carter/);
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Sam Carter paused this app. Only they can turn it back on.")).toBeDefined();
+    // Which names them, so the line under the title does not name them again.
+    expect(within(dialog).queryByText(/Works for/)).toBeNull();
+    await expect(choices()).resolves.toEqual(["Disconnect"]);
+  });
+
+  it("says a teammate paused it where the name is missing, and nothing where the pause is neither of those", async () => {
+    showApps([
+      { ...SOMEBODYS, state: "paused", paused_by: "person", can_pause: true, can_turn_on: false },
+      { ...ZAP, ...APP_PAUSED, can_turn_on: false },
+    ]);
+    await press(/The crew's/);
+    await press(/Sample Notes/);
+    expect(within(await screen.findByRole("dialog")).getByText("A teammate paused this app. Only they can turn it back on.")).toBeDefined();
+    await press("Close");
+    await press(/Sample Zaps/);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Paused")).toBeDefined();
+    expect(dialog.querySelectorAll("p")).toHaveLength(0);
+  });
+
+  it("offers neither for one that ran out, paused or not: it is put right from the app", async () => {
+    showApps([
+      { ...ASSISTANT, state: "ran_out" },
+      { ...ZAP, state: "ran_out", paused_by: "admin", can_pause: false, can_turn_on: true },
+    ]);
+    await press(/Sample Assistant/);
+    await expect(choices()).resolves.toEqual(["Disconnect"]);
+    await press("Close");
+    await press(/Sample Zaps/);
+    await expect(choices()).resolves.toEqual(["Disconnect"]);
+  });
+
   it("says what a stop of ours and a run-out mean, with the sign the row has", async () => {
     showApps([
-      { ...ASSISTANT, state: "paused_by_us" },
+      { ...ASSISTANT, ...APP_STOPPED },
       { ...ZAP, state: "ran_out" },
     ]);
     await press(/Sample Assistant/);
     let dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Loonext stopped this app. Until that changes, it can't do any of this.")).toBeDefined();
     expect(warningsIn(dialog)).toBe(1);
+    await expect(choices()).resolves.toEqual(["Disconnect"]);
     await press("Close");
     await press(/Sample Zaps/);
     dialog = await screen.findByRole("dialog");
@@ -1072,9 +1140,93 @@ describe("a connected app that was opened", () => {
   });
 
   it("offers nothing to press for one the server would not disconnect", async () => {
-    showApps([{ ...ZAP, app: { name: "Our Own Helper", kind: "own" }, can_disconnect: false }]);
+    showApps([{ ...ZAP, app: { name: "Our Own Helper", kind: "own" }, can_pause: false, can_disconnect: false }]);
     await press(/Our Own Helper/);
     await expect(choices()).resolves.toEqual([]);
+  });
+});
+
+describe("pausing and turning back on", () => {
+  it("pauses that app at once and no other, and then offers to turn it back on", async () => {
+    answers[changeOf(ZAP, "pause")] = null;
+    showApps([ASSISTANT, ZAP]);
+    await press(/Sample Zaps/);
+    answers["GET /v1/app-connections"] = { connections: [ASSISTANT, { ...ZAP, ...APP_PAUSED }] };
+    await press("Pause");
+    await waitFor(() => expect(choices()).resolves.toEqual(["Turn back on", "Disconnect"]));
+    expect(sent()).toEqual([{ route: changeOf(ZAP, "pause"), body: undefined }]);
+    expect(within(await screen.findByRole("dialog")).getByText("Paused")).toBeDefined();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("turns that app back on and no other, and then offers to pause it", async () => {
+    answers[changeOf(ZAP, "turn-on")] = null;
+    showApps([{ ...ASSISTANT, ...APP_PAUSED }, { ...ZAP, ...APP_PAUSED }]);
+    await press(/Sample Zaps/);
+    answers["GET /v1/app-connections"] = { connections: [{ ...ASSISTANT, ...APP_PAUSED }, ZAP] };
+    await press("Turn back on");
+    await waitFor(() => expect(choices()).resolves.toEqual(["Pause", "Disconnect"]));
+    expect(sent()).toEqual([{ route: changeOf(ZAP, "turn-on"), body: undefined }]);
+    expect(within(await screen.findByRole("dialog")).queryByText("Paused")).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("changes a crew member's app by the connection, never by the person", async () => {
+    answers[changeOf(SAMS, "pause")] = null;
+    showApps([SAMS, SOMEBODYS]);
+    await press(/The crew's/);
+    await press(/Sam Carter/);
+    await press("Pause");
+    await waitFor(() => expect(sent()).toEqual([{ route: changeOf(SAMS, "pause"), body: undefined }]));
+    expect(changeOf(SAMS, "pause")).not.toContain(SAMS.person?.id);
+  });
+
+  it.each(["pause", "turn-on"] as const)("says that somebody disconnected it first on a %s, closes, and reads the list again", async (what) => {
+    const app = what === "pause" ? ZAP : { ...ZAP, ...APP_PAUSED };
+    answers[changeOf(ZAP, what)] = parseErrorBody(404, { refused: "gone" });
+    showApps([app]);
+    await press(/Sample Zaps/);
+    answers["GET /v1/app-connections"] = { connections: [] };
+    await press(what === "pause" ? "Pause" : "Turn back on");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("That app is already disconnected."));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Sample Zaps/ })).toBeNull());
+  });
+
+  it("says when the workspace can turn an app back on again, once it made too many changes this hour", async () => {
+    answers[changeOf(ZAP, "turn-on")] = parseErrorBody(429, { refused: "too_many_changes" });
+    showApps([{ ...ZAP, ...APP_PAUSED }]);
+    await press(/Sample Zaps/);
+    await press("Turn back on");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toMatch(
+      /^Too many apps were connected or turned back on this hour\. Try again after \d{1,2}:00 [AP]M\.$/,
+    );
+    await expect(choices()).resolves.toEqual(["Turn back on", "Disconnect"]);
+  });
+
+  it("says the server's own sentence where it has one: while changes are stopped, or when the proof was not given", async () => {
+    answers[changeOf(ZAP, "turn-on")] = new ApiError("conflict", "A sample sentence of the server.", 409);
+    showApps([{ ...ZAP, ...APP_PAUSED }]);
+    await press(/Sample Zaps/);
+    await press("Turn back on");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("A sample sentence of the server."));
+    await expect(choices()).resolves.toEqual(["Turn back on", "Disconnect"]);
+  });
+
+  it.each([
+    ["the server is busy", parseErrorBody(503, { refused: "busy" })],
+    ["the pause is ours", parseErrorBody(409, { refused: "ours" })],
+    ["the pause is somebody else's", parseErrorBody(403, { refused: "not_yours" })],
+    ["nothing comes back", new TypeError("Failed to fetch")],
+  ])("stays open to try again when %s", async (_why, failure) => {
+    answers[changeOf(ZAP, "turn-on")] = failure;
+    showApps([{ ...ZAP, ...APP_PAUSED }]);
+    await press(/Sample Zaps/);
+    await press("Turn back on");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("That didn't go through. Try again."));
+    await expect(choices()).resolves.toEqual(["Turn back on", "Disconnect"]);
   });
 });
 

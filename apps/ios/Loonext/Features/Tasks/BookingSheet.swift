@@ -110,7 +110,8 @@ struct BookingSheet: View {
         typedTimes ?? plannedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
     }
     private var plannedTimes: BookingTimes? {
-        start.planned.map { week.timesInPlan($0, who: start.assigneeIds, people: people, dates: dates, booking: start.booking) }
+        let booking = start.booking ?? task?.agreed
+        return start.planned.map { week.timesInPlan($0, who: start.assigneeIds, people: people, dates: dates, booking: booking) }
     }
     private var alreadyRepeats: Bool { task?.repeats == true }
     private var opensTask: Bool { onOpenTask != nil }
@@ -279,7 +280,7 @@ struct BookingSheet: View {
         let typed = search.trimmingCharacters(in: .whitespacesAndNewlines)
         let unfinished = week.tasks.filter { !$0.done }
         // What has a day already comes up when it is searched for.
-        let waiting = week.toBook
+        let waiting = week.toBook + week.offered
         let choices = typed.isEmpty
             ? (waiting.isEmpty ? unfinished : waiting)
             : (waiting + unfinished.filter { $0.booked && !$0.goesOn }).filter { $0.title.localizedStandardContains(typed) }
@@ -404,7 +405,7 @@ struct BookingSheet: View {
                 }
             }
             ZoneLine(zone: workspaceZone)
-            if let clash = clash?.text(locale: appLocale) {
+            if let clash = clash?.text(locale: appLocale, clock: TaskClock(in: workspaceZone)) {
                 PlannerWarningRow(text: clash)
                     .foregroundStyle(BrandColor.ink)
             }

@@ -89,6 +89,21 @@ insert into public.task_comments (company_id, task_id, author_user_id, body)
 values ('10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-000000000072',
         '10000000-0000-4000-8000-000000000001', 'a comment on the closed line''s task');
 
+-- Who is on call. In workspace A: a shift that is running, one still to come, one
+-- for the closed line only, and one that is over. In workspace B: one running.
+insert into public.on_call_shifts (id, company_id, user_id, phone_number_id, starts_at, ends_at)
+values ('10000000-0000-4000-8000-0000000000c1', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null, now() - interval '1 hour', now() + interval '8 hours'),
+       ('10000000-0000-4000-8000-0000000000c2', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null, now() + interval '1 day', now() + interval '2 days'),
+       ('10000000-0000-4000-8000-0000000000c3', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-0000000000f2',
+        now() + interval '3 days', now() + interval '4 days'),
+       ('10000000-0000-4000-8000-0000000000c4', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null, now() - interval '2 days', now() - interval '1 hour'),
+       ('10000000-0000-4000-8000-0000000000c5', '10000000-0000-4000-8000-0000000000b1',
+        '10000000-0000-4000-8000-000000000001', null, now() - interval '1 hour', now() + interval '8 hours');
+
 -- A key for this run, and a way to sign a pass with it the way the server does.
 insert into lou_private.pass_keys (key) values (decode(repeat('5a', 32), 'hex'));
 
@@ -343,8 +358,8 @@ end $$;
 -- What the app keeps from a plain member is not Lou's either: who is kept off
 -- which line, a teammate's private note and sign-in state, what a provider
 -- answered, and what a line the person may not see was last used for. For the
--- crew list, the numbers and the ratings the whole of what Lou reads is written
--- down here.
+-- crew list, the numbers, the ratings and the payments the whole of what Lou
+-- reads is written down here.
 do $$
 declare
   bad text;
@@ -373,6 +388,8 @@ begin
     select * from (values
       ('company_members', 'company_id, created_at, deactivated_at, id, role, user_id'),
       ('job_ratings', 'answered_at, asked_at, company_id, contact_id, conversation_id, created_at, id, score, task_id'),
+      ('on_call_shifts', 'company_id, ends_at, id, phone_number_id, starts_at, user_id'),
+      ('payment_requests', 'amount_cents, amount_received_cents, amount_refunded_cents, cancelled_at, cancelled_by, company_id, contact_id, conversation_id, created_at, created_by, currency, description, disputed_at, expires_at, id, message_id, paid_at, paid_by, quote_id, refunded_at, reminded_at, status, updated_at'),
       ('phone_numbers', 'company_id, country, created_at, id, label, number_e164, status, timezone')
     ) as l(relname, cols)
   loop
@@ -939,6 +956,60 @@ begin
   );
   if missing is not null then
     raise exception 'LR-15: nothing asks whether the row behind % can be seen', missing;
+  end if;
+end $$;
+
+-- ===========================================================================
+-- LR-16. Who is on call. The crew is sent every shift that is running or still
+--        to come, so those are read, whichever numbers are closed to the
+--        person asking. A shift that is over is sent to nobody, and is not
+--        read, also when it is asked for by its id. No other workspace's.
+-- ===========================================================================
+do $$
+declare
+  pass record;
+  got text;
+  n bigint;
+begin
+  for pass in
+    select * from (values
+      ('none', '[]'),
+      ('f2', '["10000000-0000-4000-8000-0000000000f2"]')
+    ) as p(label, hidden)
+  loop
+    perform set_config('lou.pass', pg_temp.lou_pass_for('10000000-0000-4000-8000-0000000000a1', pass.hidden), true);
+    set local role lou_reader;
+    select string_agg(right(id::text, 2), ',' order by id) into got from public.on_call_shifts;
+    select count(*) into n from public.on_call_shifts
+    where id in ('10000000-0000-4000-8000-0000000000c4', '10000000-0000-4000-8000-0000000000c5');
+    reset role;
+    if got is distinct from 'c1,c2,c3' then
+      raise exception 'LR-16: with % hidden lou_reader read the shifts (%), and should read c1, c2 and c3', pass.label, got;
+    end if;
+    if n is distinct from 0 then
+      raise exception 'LR-16: lou_reader read % shift(s) that are over or another workspace''s, asked for by id', n;
+    end if;
+  end loop;
+
+  -- The number a shift is for is read through the numbers table, so a closed one has no name to give.
+  perform set_config(
+    'lou.pass',
+    pg_temp.lou_pass_for('10000000-0000-4000-8000-0000000000a1', '["10000000-0000-4000-8000-0000000000f2"]'),
+    true
+  );
+  set local role lou_reader;
+  select count(*) into n
+  from public.on_call_shifts s
+  join public.phone_numbers p on p.id = s.phone_number_id;
+  reset role;
+  if n is distinct from 0 then
+    raise exception 'LR-16: lou_reader read the closed number of % shift(s)', n;
+  end if;
+
+  -- Who wrote a shift down is not Lou's to read.
+  if has_column_privilege('lou_reader', 'public.on_call_shifts', 'created_by', 'SELECT')
+     or has_column_privilege('lou_reader', 'public.on_call_shifts', 'created_at', 'SELECT') then
+    raise exception 'LR-16: lou_reader reads who wrote a shift down, or when';
   end if;
 end $$;
 

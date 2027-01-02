@@ -266,7 +266,7 @@ mfaRoutes.post("/mfa/recover", async (c) => {
     p_hash: await hash(env, body.code),
   });
   if (error) throw new Error(`recovery code consume failed: ${error.message}`);
-  const result = data as { outcome: string; remaining?: number };
+  const result = data as { outcome: string };
 
   if (result.outcome === "locked") {
     return errorResponse(
@@ -303,7 +303,8 @@ mfaRoutes.post("/mfa/recover", async (c) => {
 
   return c.json({
     removed_factors: removed,
-    recovery_codes_remaining: (result.remaining ?? 0),
+    // They end with the last second step.
+    recovery_codes_remaining: 0,
   });
 });
 

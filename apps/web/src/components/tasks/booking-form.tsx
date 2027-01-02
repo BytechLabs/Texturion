@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { BookingDaysGrid } from "./booking-days-grid";
 import { AddButton } from "./field-row";
 import { OfferTimes } from "./offer-times";
-import { addMinutes, areAllOff, clashOf, hasWork, minutesBetween, nextWorkingDay, tasksToBook, timesInPlan, useBookingDays, usualTimes, visitOf, visitsLeft, withVisits, workingDayAfter } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, hasWork, minutesBetween, nextWorkingDay, tasksOffered, tasksToBook, timesInPlan, useBookingDays, usualTimes, visitOf, visitsLeft, withVisits, workingDayAfter } from "./planner-data";
 import type { BookingChoice, FilledVisit, PlannerBooking, PlannerWarning, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { useZoneElsewhere } from "./task-clock";
@@ -104,7 +104,7 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
   const several = adding || likelyPeople(week, start).length > 1;
 
   /** The ones still to book, late first. What has a day already comes up when it is searched for. */
-  const choices = [...tasksToBook(week), ...week.tasks.filter(({ booked, goes_on, done }) => booked && !goes_on && !done)].map((candidate) => {
+  const choices = [...tasksToBook(week), ...tasksOffered(week), ...week.tasks.filter(({ booked, goes_on, done }) => booked && !goes_on && !done)].map((candidate) => {
     const next = candidate.booked && week.bookings.find((booking) => booking.task_id === candidate.id && booking.date >= week.today);
     return {
       value: candidate.id, label: candidate.title, isOnlyFound: candidate.booked && !candidate.goes_on,
@@ -112,8 +112,9 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
     };
   });
   const task = week.tasks.find((candidate) => candidate.id === taskId);
+  const agreed = task?.offer?.picked ? { task_id: task.id, ...task.offer.picked } : undefined;
   const times = typedTimes ?? (planned
-    ? timesInPlan(week, { ...planned, assigneeIds: start.assigneeIds ?? [], booking: editing }, people, dates)
+    ? timesInPlan(week, { ...planned, assigneeIds: start.assigneeIds ?? [], booking: editing ?? agreed }, people, dates)
     : usualTimes(week, task, people[0], dates));
   const chosen = week.people.filter((person) => people.includes(person.id));
   /** What can be added to this visit. The task's own page adds a day itself. */

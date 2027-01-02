@@ -1,19 +1,31 @@
 /**
- * The connected apps somebody is shown, and the press that disconnects one (D275).
+ * The connected apps somebody is shown, and the presses that pause one, turn
+ * it back on and disconnect it (D275).
  *
  *   GET  /v1/app-connections                   the list
+ *   POST /v1/app-connections/:id/pause
+ *   POST /v1/app-connections/:id/turn-on
  *   POST /v1/app-connections/:id/disconnect
  *
- * The database holds every rule: who is shown which connection, who may end
+ * The database holds every rule: who is shown which connection, who may change
  * it, and what stands in the way. The list carries its answer for each row, so
  * the screen offers what a press would do, and the press asks the same step
  * again under its lock. This server keeps no copy of the rules. It names the
  * app, says whose it is, and turns the database's one word into an answer. A
  * word it does not know is our own fault and is thrown.
  *
- * A disconnect takes away, so it asks for no proof and is taken while changes
- * are stopped (D331). It is not taken back: the app is connected again by a
- * new press on Allow.
+ * A pause and a disconnect take away, so they ask for no proof and are taken
+ * while changes are stopped (D331). A disconnect is not taken back: the app is
+ * connected again by a new press on Allow.
+ *
+ * Turning back on gives back, so it asks what a press on Allow asks: proof
+ * that nothing else used, a workspace that takes changes, and room in the
+ * workspace's count of changes that take proof. The database asks for all
+ * three in its own step, and says which one is missing.
+ *
+ * Who is pressing is the person this sign-in belongs to, and where is the
+ * workspace the sign-in is in. Nothing in the address, the body or a header
+ * names either.
  *
  * Somebody sees the apps that work for them. Whoever runs the workspace sees
  * every app connected to it. Nobody is told whether a connection exists that
@@ -27,22 +39,31 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
+import { signInProofRefusal } from "../auth/confirm-action";
+import { refusedWhileStopped } from "../auth/not-me";
 import { APP_TOKENS_BUSY_RETRY_AFTER_SECONDS } from "../connected-apps/oauth-token";
 import { appTokenKeyring } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { secondsLeftInTheHour } from "./app-requests";
 import { resolveActorNames } from "./core/attribution";
 import { pathUuid } from "./core/http";
 
 export const appConnectionRoutes = new Hono<AppEnv>();
 
-/** Why a disconnect did not happen, and the status it is told with. The page has a sentence for each. */
+/** Why a change did not happen, and the status it is told with. The page has a sentence for each. */
 export const APP_CONNECTION_REFUSALS = Object.freeze({
   /** No such connection, it has ended, or it is not this person's to see. */
   gone: 404,
-  /** A workspace's own app ends when it is removed, on its own page. */
+  /** A workspace's own app is paused and ended on its own page. */
   own_app: 409,
+  /** We paused it, and nobody in the workspace turns it back on. */
+  ours: 409,
+  /** Somebody else paused it, and it is theirs to turn back on. */
+  not_yours: 403,
+  /** This workspace made as many changes that take proof as one may in an hour. */
+  too_many_changes: 429,
   /** The database could not take the turn in time. Nothing happened. */
   busy: 503,
 } as const);
@@ -50,15 +71,32 @@ export type AppConnectionRefusal = keyof typeof APP_CONNECTION_REFUSALS;
 
 function refuse(c: Context<AppEnv>, refusal: AppConnectionRefusal): Response {
   if (refusal === "busy") c.header("Retry-After", String(APP_TOKENS_BUSY_RETRY_AFTER_SECONDS));
+  if (refusal === "too_many_changes") c.header("Retry-After", String(secondsLeftInTheHour()));
   return c.json({ refused: refusal }, APP_CONNECTION_REFUSALS[refusal]);
 }
 
 /**
- * What the database says stands in the way of a disconnect (`app_connection_stop`):
- * nothing, or why not. The list says one of these for every row.
+ * What the database says stands in the way of one change (`app_connection_stop`):
+ * nothing, that it is so already, or why not. The list says one of these for
+ * every row and every change.
  */
-const stands = z.enum(["go", "gone", "own_app"]);
-/** What the disconnect itself answers: that it is done, or why not. */
+const standsForPause = z.enum(["go", "done", "gone", "own_app"]);
+const standsForTurnOn = z.enum(["go", "done", "gone", "own_app", "ours", "not_yours"]);
+const standsForDisconnect = z.enum(["go", "gone", "own_app"]);
+
+/** What each step itself answers: that it is done, or why not. */
+const paused = z.enum(["done", "gone", "own_app"]);
+const turnedOn = z.enum([
+  "done",
+  "gone",
+  "own_app",
+  "ours",
+  "not_yours",
+  "changes_stopped",
+  "too_many_changes",
+  "authenticator",
+  "email",
+]);
 const ended = z.enum(["done", "gone", "own_app"]);
 
 /** One row of `app_connections_seen`, and nothing else. */
@@ -76,8 +114,11 @@ const seenRow = z.strictObject({
   ran_out: z.boolean(),
   paused: z.boolean(),
   paused_by_us: z.boolean(),
+  paused_by_person: z.boolean(),
   last_used_at: z.string().nullable(),
-  disconnect: stands,
+  pause: standsForPause,
+  turn_on: standsForTurnOn,
+  disconnect: standsForDisconnect,
 });
 type SeenRow = z.infer<typeof seenRow>;
 
@@ -115,6 +156,24 @@ function stateOf(row: SeenRow): "ran_out" | "paused_by_us" | "paused" | "on" {
   return row.paused ? "paused" : "on";
 }
 
+/**
+ * Whose pause it is: ours, the person's the app works for, or somebody's who
+ * runs the workspace. A row that is paused by two of them, or by somebody and
+ * not paused, is one the database never answers.
+ */
+function pausedBy(row: SeenRow): "us" | "person" | "admin" | null {
+  const isPaused = row.paused;
+  if ((row.paused_by_us || row.paused_by_person) && !isPaused) {
+    throw new TypeError("app_connections_seen answered a row this server does not understand");
+  }
+  if (row.paused_by_us && row.paused_by_person) {
+    throw new TypeError("app_connections_seen answered a row this server does not understand");
+  }
+  if (!isPaused) return null;
+  if (row.paused_by_us) return "us";
+  return row.paused_by_person ? "person" : "admin";
+}
+
 appConnectionRoutes.get("/app-connections", async (c) => {
   const env = getEnv(c.env);
   if (!appTokenKeyring(env)) return c.notFound();
@@ -145,11 +204,59 @@ appConnectionRoutes.get("/app-connections", async (c) => {
         expires_at: row.expires_at,
         last_used_at: row.last_used_at,
         state: stateOf(row),
+        paused_by: pausedBy(row),
         // Only a plain "go" is a yes.
+        can_pause: row.pause === "go",
+        can_turn_on: row.turn_on === "go",
         can_disconnect: row.disconnect === "go",
       };
     }),
   });
+});
+
+appConnectionRoutes.post("/app-connections/:id/pause", async (c) => {
+  const env = getEnv(c.env);
+  if (!appTokenKeyring(env)) return c.notFound();
+  const id = pathUuid(c, "id");
+  const step = "app_connection_pause";
+  const { data, error } = await getDb(env).rpc(step, {
+    p_connection_id: id,
+    p_person_id: c.get("userId"),
+    p_company_id: c.get("companyId"),
+  });
+  if (error) {
+    if (BUSY.has(error.code)) return refuse(c, "busy");
+    throw failed(step, error);
+  }
+  const said = paused.safeParse(data);
+  if (!said.success) throw new TypeError(`${step} answered a word this server does not understand`);
+  return said.data === "done" ? c.body(null, 204) : refuse(c, said.data);
+});
+
+appConnectionRoutes.post("/app-connections/:id/turn-on", async (c) => {
+  const env = getEnv(c.env);
+  if (!appTokenKeyring(env)) return c.notFound();
+  const id = pathUuid(c, "id");
+  const step = "app_connection_turn_on";
+  const { data, error } = await getDb(env).rpc(step, {
+    p_connection_id: id,
+    p_person_id: c.get("userId"),
+    p_company_id: c.get("companyId"),
+    p_session_id: c.get("sessionId") ?? null,
+  });
+  if (error) {
+    if (BUSY.has(error.code)) return refuse(c, "busy");
+    throw failed(step, error);
+  }
+  const said = turnedOn.safeParse(data);
+  if (!said.success) throw new TypeError(`${step} answered a word this server does not understand`);
+  const word = said.data;
+  if (word === "done") return c.body(null, 204);
+  if (word === "authenticator" || word === "email") return signInProofRefusal(c, "connect_app", word);
+  // The answer every change gets while changes are stopped, which says until
+  // when. When it is over in the moment between, the press can be made again.
+  if (word === "changes_stopped") return (await refusedWhileStopped(c)) ?? refuse(c, "busy");
+  return refuse(c, word);
 });
 
 appConnectionRoutes.post("/app-connections/:id/disconnect", async (c) => {
