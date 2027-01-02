@@ -608,7 +608,7 @@ describe("failure handling (§4.3)", () => {
     expect(emails).toHaveLength(1);
     expect(emails[0].to).toContain("owner@acme.example");
     expect(emails[0].subject).toContain("still setting up");
-    expect(emails[0].text).toContain("You don't need to do anything");
+    expect(emails[0].text).toContain("you don't need to do anything");
 
     // A later failure does NOT email again.
     const stored = rest.rows("phone_numbers")[0] as unknown as PhoneNumberRow;

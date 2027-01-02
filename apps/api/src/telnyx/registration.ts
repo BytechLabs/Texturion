@@ -9,6 +9,8 @@ import {
   registrationReinstatedWhilePausedCopy,
   registrationRejectedCopy,
   registrationSuspendedCopy,
+  submissionsNearlyUsedCopy,
+  submissionsUsedCopy,
   usTextingApprovedWhilePausedCopy,
   usTextingLiveCopy,
 } from "./emails";
@@ -17,10 +19,10 @@ import type { BrandDraft, CampaignDraft } from './wizard';
 import { capture } from "../analytics/posthog";
 import { hasLiveSubscription } from "../billing/plans";
 import type { LocalSubscriptionStatus } from "../billing/plans";
-import { billingRecipients } from "../billing/recipients";
 import { owesUsRegistration } from "../billing/registration-draft";
 import { getDb } from "../db";
-import { sendEmail } from "../email/send";
+import { emailTeam } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import { captureException, opsNotice } from "../observability/capture";
 import { pushNumberNotice } from "../notifications/number-notice";
 import { pushRegistrationApproved } from "../notifications/registration-approved";
@@ -454,11 +456,10 @@ async function sendOperationalEmail(
   env: Env,
   db: SupabaseClient,
   companyId: string,
-  copy: { subject: string; text: string; html: string },
+  write: WriteEmail,
 ): Promise<void> {
   try {
-    const to = await billingRecipients(env, companyId, db, "numbers.manage");
-    if (to.length > 0) await sendEmail(env, { to, ...copy });
+    await emailTeam(env, db, companyId, "numbers.manage", write);
   } catch (error) {
     // Emails are best-effort side effects of an already-applied transition;
     // an email outage must not wedge the state machine.
@@ -616,7 +617,6 @@ async function applyTransition(
       registrationSuspendedCopy(
         company.name,
         (patch.rejection_reason as string) ?? "",
-        env,
       ),
     );
     await pushNumberNotice(env, db, { companyId: company.id, kind: "registrationSuspended" });
@@ -711,68 +711,6 @@ export class CampaignSubmissionCapError extends Error {
   }
 }
 
-/** Minimal local copy builder (same shape/tone as telnyx/emails.ts). */
-function capEmailCopy(
-  subject: string,
-  text: string,
-): { subject: string; text: string; html: string } {
-  const escaped = text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-  return {
-    subject,
-    text,
-    html: `<p>${escaped.replaceAll("\n\n", "</p><p>").replaceAll("\n", "<br>")}</p>`,
-  };
-}
-
-/** #40 alert-BEFORE-the-cap: sent when exactly one budget unit remains. */
-function campaignCapApproachingCopy(
-  companyName: string,
-  cause: CampaignSubmitCause,
-  env: Env,
-): { subject: string; text: string; html: string } {
-  if (cause === "reactivation") {
-    return capEmailCopy(
-      "Heads up: one texting reactivation left",
-      `Hi,\n\nWe've resubmitted ${companyName}'s texting registration to US ` +
-        `carriers as part of reactivating your account. Heads up: your plan ` +
-        `includes one more automatic reactivation after this one. If you ` +
-        `need more, contact support and we'll sort it out together.\n\n` +
-        `Track it: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-    );
-  }
-  return capEmailCopy(
-    "Heads up: one carrier-review submission left",
-    `Hi,\n\n${companyName}'s texting registration is with US carrier review ` +
-      `again. Heads up: your registration fee includes one more automatic ` +
-      `resubmission after this one. If carriers reject it again after that, ` +
-      `we'll pause and finish it with you through support (no extra charges ` +
-      `without your say-so).\n\n` +
-      `Track it: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
-
-/** #40 terminal state: submissions paused, contact support — no silent spend. */
-function campaignCapReachedCopy(
-  companyName: string,
-  cause: CampaignSubmitCause,
-  env: Env,
-): { subject: string; text: string; html: string } {
-  const what =
-    cause === "reactivation"
-      ? "reactivations of your texting registration"
-      : "carrier-review submissions for your texting registration";
-  return capEmailCopy(
-    "Your US texting registration needs our help",
-    `Hi,\n\n${companyName} has used all of its included ${what}, so we've ` +
-      `paused automatic resubmissions. Nothing further will be charged. ` +
-      `Please contact support and we'll get US texting finished together.\n\n` +
-      `Details: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
-
 /**
  * One-shot "budget exhausted" owner notification (#40): stamp FIRST (the §11
  * idempotency pattern — the route, the checkout webhook, and the sweeper can
@@ -802,7 +740,7 @@ async function notifyCampaignCapReached(
     env,
     db,
     company.id,
-    campaignCapReachedCopy(company.name, cause, env),
+    submissionsUsedCopy(company.name),
   );
 }
 
@@ -859,7 +797,7 @@ async function consumeCampaignSubmissionBudget(
       env,
       db,
       company.id,
-      campaignCapApproachingCopy(company.name, cause, env),
+      submissionsNearlyUsedCopy(company.name, cause, env),
     );
   }
 }

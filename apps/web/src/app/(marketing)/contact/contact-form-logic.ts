@@ -12,6 +12,7 @@
  */
 import { contactEn } from "@/i18n/marketing/contact";
 import type { ContactCopy } from "@/i18n/marketing/contact";
+import type { MarketingLocale } from "@/i18n/marketing/footer";
 import { SUPPORT_EMAIL } from "@/lib/marketing/business";
 
 /** Minimum message length the server enforces (contactBodySchema, min(10)). */
@@ -163,6 +164,8 @@ export interface ContactSubmitConfig {
   copy?: ContactCopy;
   /** Base API origin, e.g. publicEnv.NEXT_PUBLIC_API_URL. */
   apiBaseUrl: string;
+  /** The page's language, which our answer is in too. */
+  locale: MarketingLocale;
   turnstileToken?: string;
   /** Injectable fetch for tests; defaults to the global. */
   fetchImpl?: typeof fetch;
@@ -189,7 +192,10 @@ export async function submitContact(
     response = await fetchImpl(contactEndpoint(config.apiBaseUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildContactRequestBody(values, config.turnstileToken)),
+      body: JSON.stringify({
+        ...buildContactRequestBody(values, config.turnstileToken),
+        locale: config.locale,
+      }),
       signal: config.signal,
     });
   } catch {

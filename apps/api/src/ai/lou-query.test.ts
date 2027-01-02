@@ -9,6 +9,7 @@ import {
   LOU_QUERY_CONDITIONS,
   LOU_QUERY_ROWS,
   LOU_READABLE,
+  LOU_SINCE_PAID,
   LOU_TABLE_WORDS,
   louQuerySql,
   louQueryTool,
@@ -134,13 +135,38 @@ describe("the select Lou's query tool writes", () => {
 
   it("never reads an amount without its currency", () => {
     expect(louQuerySql({ table: "payment_requests", columns: ["description", "amount_cents"] }).query.text).toBe(
-      'select "description", "amount_cents", "currency", "status" from "payment_requests" limit $1',
+      'select "description", "amount_cents", "currency", "status", "amount_refunded_cents", "refunded_at", "disputed_at" from "payment_requests" limit $1',
     );
     // An amount is read with how its record stands, so that it is never shown as money that came in.
     // Asked for already, each is read once. And a table with no amounts is read as asked.
     expect(louQuerySql({ table: "quotes", columns: ["currency", "amount_cents"] }).query.text).toBe('select "currency", "amount_cents", "status" from "quotes" limit $1');
     expect(louQuerySql({ table: "quotes", columns: ["status", "currency", "amount_cents"] }).query.text).toBe('select "status", "currency", "amount_cents" from "quotes" limit $1');
     expect(louQuerySql({ table: "tasks", columns: ["title"] }).query.text).toBe('select "title" from "tasks" limit $1');
+  });
+
+  it("reads what happened to money since it came in beside anything of its record", () => {
+    // Whatever is asked of a payment request: how it stands, what it is for. The amount that went back comes with its currency.
+    const stands = louQuerySql({ table: "payment_requests", columns: ["status"] });
+    expect(stands.query.text).toBe('select "status", "amount_refunded_cents", "currency", "refunded_at", "disputed_at" from "payment_requests" limit $1');
+    expect(stands.since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(stands.sinceIn).toEqual(["currency"]);
+    // One that was asked for is the asker's, and a currency asked for or read with an amount is nobody's extra.
+    const asked = louQuerySql({ table: "payment_requests", columns: ["refunded_at", "amount_cents"] });
+    expect(asked.query.text).toBe('select "refunded_at", "amount_cents", "currency", "status", "amount_refunded_cents", "disputed_at" from "payment_requests" limit $1');
+    expect(asked.since).toEqual(["amount_refunded_cents", "disputed_at"]);
+    expect(asked.sinceIn).toEqual([]);
+    const late = louQuerySql({ table: "payment_requests", columns: ["status", "disputed_at", "currency"] });
+    expect(late.query.text).toBe('select "status", "disputed_at", "currency", "amount_refunded_cents", "refunded_at" from "payment_requests" limit $1');
+    expect(late.since).toEqual(["amount_refunded_cents", "refunded_at"]);
+    expect(late.sinceIn).toEqual([]);
+    // The list is the three columns that say so, and today only a payment request has them.
+    expect(LOU_SINCE_PAID).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(Object.keys(LOU_READABLE).filter((table) => LOU_SINCE_PAID.some((column) => Object.hasOwn(LOU_READABLE[table] ?? {}, column)))).toEqual(["payment_requests"]);
+    for (const column of LOU_SINCE_PAID) expect(LOU_READABLE.payment_requests).toHaveProperty(column);
+    // A count reads no rows, and a table without them is read as asked.
+    expect(louQuerySql({ table: "payment_requests", count: true })).toMatchObject({ since: [], sinceIn: [] });
+    expect(louQuerySql({ table: "payment_requests", count_by: "status" })).toMatchObject({ since: [], sinceIn: [] });
+    expect(louQuerySql({ table: "quotes", columns: ["status"] })).toMatchObject({ since: [], sinceIn: [] });
   });
 
   it("counts, and counts by a column", () => {
@@ -321,6 +347,46 @@ describe("Lou's query tool", () => {
     // A count is of no one row.
     expect(louQuerySql({ table: "tasks", count: true }, "UTC", true).query.text).toBe('select count(*)::int as count from "tasks"');
     expect(louQuerySql({ table: "tasks", count_by: "priority" }, "UTC", true).query.text).not.toContain("lou_own_id");
+  });
+
+  it("hands on what happened to money since only where a row read holds it", async () => {
+    const nothing = { amount_refunded_cents: null, refunded_at: null, disputed_at: null };
+    // Nearly always nothing happened: the rows go back as they were asked for.
+    const quiet = answering([
+      { status: "paid", ...nothing, currency: "cad" },
+      { status: "requested", ...nothing, currency: "cad" },
+    ]);
+    await expect(louQueryTool.run({ table: "payment_requests", columns: ["status"] }, quiet)).resolves.toEqual({ rows: [{ status: "paid" }, { status: "requested" }], more: false });
+    // One row that holds one keeps that column in every row, so that all rows of a lookup read alike. No amount, no currency.
+    const disputed = answering([
+      { status: "paid", ...nothing, currency: "cad" },
+      { status: "paid", ...nothing, disputed_at: "2027-03-02T15:00:00.000Z", currency: "cad" },
+    ]);
+    await expect(louQueryTool.run({ table: "payment_requests", columns: ["status"] }, disputed)).resolves.toEqual({
+      rows: [
+        { status: "paid", disputed_at: null },
+        { status: "paid", disputed_at: "2027-03-02T15:00:00.000Z" },
+      ],
+      more: false,
+    });
+    // An amount that went back goes on with its currency, and with when.
+    const refunded = answering([{ status: "paid", ...nothing, amount_refunded_cents: 0, refunded_at: "2027-03-01T15:00:00.000Z", currency: "cad" }]);
+    await expect(louQueryTool.run({ table: "payment_requests", columns: ["status"] }, refunded)).resolves.toEqual({
+      rows: [{ status: "paid", amount_refunded_cents: 0, refunded_at: "2027-03-01T15:00:00.000Z", currency: "cad" }],
+      more: false,
+    });
+    // A row past the ones handed on decides nothing.
+    const past = answering([
+      { status: "paid", ...nothing, currency: "cad" },
+      { status: "paid", ...nothing, disputed_at: "2027-03-02T15:00:00.000Z", currency: "cad" },
+    ]);
+    await expect(louQueryTool.run({ table: "payment_requests", columns: ["status"], limit: 1 }, past)).resolves.toEqual({ rows: [{ status: "paid" }], more: true });
+    // What was asked for stays, whatever it holds, and so does a currency that was asked for or belongs to an amount asked for.
+    const asked = answering([{ refunded_at: null, amount_cents: 500, currency: "cad", status: "paid", amount_refunded_cents: null, disputed_at: null }]);
+    await expect(louQueryTool.run({ table: "payment_requests", columns: ["refunded_at", "amount_cents"] }, asked)).resolves.toEqual({
+      rows: [{ refunded_at: null, amount_cents: 500, currency: "cad", status: "paid" }],
+      more: false,
+    });
   });
 
   it("gives the rows asked for and says when there are more", async () => {

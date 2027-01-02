@@ -132,6 +132,17 @@ language sql as $$
   select exists (select 1 from public.app_token_holder(pg_temp.hash_of(p_word), 'public_api'))
 $$;
 
+-- The steps that make an app, give it more, replace its token and rename it are run by the
+-- presses of 20270102193000 and no longer by the server. This suite tries those four steps
+-- themselves, so for this transaction only the server is given them back. That the server does
+-- not hold them, and what the presses ask, is tried in connected_app_changes (CC-11).
+grant execute on function
+  public.company_app_create(uuid, uuid, text, text[], boolean, uuid[], timestamptz, text, text),
+  public.company_app_change(uuid, uuid, uuid, text[], boolean, uuid[], timestamptz),
+  public.company_app_token_replace(uuid, uuid, uuid, text, text),
+  public.company_app_rename(uuid, uuid, uuid, text)
+  to service_role;
+
 set local role service_role;
 
 -- ===========================================================================

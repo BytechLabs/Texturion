@@ -19,8 +19,8 @@ const FOOTER_COPY = {
   },
   "fr-CA": {
     service: "Ce message de service concerne votre compte Loonext.",
-    textReply: "Répondez à ce courriel ou écrivez à",
-    htmlReply: "Répondez à ce courriel ou écrivez à",
+    textReply: "Répondez pour joindre une personne, ou écrivez à",
+    htmlReply: "Répondez pour joindre une personne, ou écrivez à",
     tagline: "Loonext, textos professionnels à tarif fixe.",
   },
 };
@@ -46,9 +46,16 @@ export function escapeHtml(value: string): string {
  * wraps it in the branded layout for a full email.
  */
 export function toHtml(text: string): string {
-  return `<p>${escapeHtml(text)
+  return `<p>${keepTogether(escapeHtml(text))
     .replaceAll("\n\n", "</p><p>")
     .replaceAll("\n", "<br>")}</p>`;
+}
+
+/** A phone number, a count with its word, and French punctuation never break over two lines. */
+function keepTogether(text: string): string {
+  return text
+    .replaceAll(/(\(\d{3}\)|\d) (?=\d{3}-|\p{L})/gu, "$1\u00A0")
+    .replaceAll(/ (?=[:?!](?:\s|$))/g, "\u00A0");
 }
 
 /** The one email font stack (system fonts — no web fonts in email). */
@@ -77,7 +84,7 @@ export { SUPPORT_EMAIL } from "@loonext/shared";
  * "reply to this email" with nothing around it, which is the reader least able
  * to go looking for another route.
  */
-export function emailTextFooter(locale: Locale = "en"): string {
+export function emailTextFooter(locale: Locale): string {
   const { service, textReply, tagline } = FOOTER_COPY[locale];
   return (
     `\n\n---\n` +
@@ -98,7 +105,7 @@ export function emailTextFooter(locale: Locale = "en"): string {
  * and trustworthy, with no marketing chrome and no unsubscribe (not required).
  * `bodyHtml` is already escaped/structured by its builder; this only frames it.
  */
-export function emailLayout(bodyHtml: string, locale: Locale = "en"): string {
+export function emailLayout(bodyHtml: string, locale: Locale): string {
   const { service, htmlReply, tagline } = FOOTER_COPY[locale];
   return [
     `<!DOCTYPE html>`,
@@ -112,11 +119,11 @@ export function emailLayout(bodyHtml: string, locale: Locale = "en"): string {
     `<tr><td align="center" style="padding:24px 12px;">`,
     `<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background-color:#FDFDF9;border:1px solid #E8E8E0;border-radius:12px;">`,
     // Wordmark header: Golos Text SemiBold when available, second o olive (#206).
-    `<tr><td style="padding:28px 32px 4px 32px;font-family:'Golos Text',${EMAIL_FONT};">`,
+    `<tr><td style="padding:28px 32px 8px 32px;font-family:'Golos Text',${EMAIL_FONT};">`,
     `<span style="font-size:20px;font-weight:600;letter-spacing:-0.02em;color:#191B14;">Lo<span style="color:#66801F;">o</span>next</span>`,
     `</td></tr>`,
     // Body copy.
-    `<tr><td style="padding:4px 32px 8px 32px;font-family:${EMAIL_FONT};font-size:16px;line-height:1.6;color:#191B14;">`,
+    `<tr><td style="padding:8px 32px 16px 32px;font-family:${EMAIL_FONT};font-size:16px;line-height:1.6;color:#191B14;">`,
     bodyHtml,
     `</td></tr>`,
     // Quiet footer.
@@ -177,6 +184,15 @@ export function linkifyUrls(escapedHtml: string): string {
  * (paragraph body via {@link toHtml}, URLs linkified, framed by {@link
  * emailLayout}). Callers pass the SAME text as the multipart text/plain part.
  */
-export function renderEmailHtml(text: string, locale?: Locale): string {
-  return emailLayout(linkifyUrls(toHtml(text)), locale);
+export function renderEmailHtml(text: string, locale: Locale): string {
+  const paragraphs = text.split("\n\n");
+  const presses = paragraphs.filter((line) => PRESS.test(line));
+  const html = paragraphs.map((line) => {
+    const press = presses.length === 1 ? PRESS.exec(line) : null;
+    return press ? emailButton(press[1], press[2]) : linkifyUrls(toHtml(line));
+  });
+  return emailLayout(html.join(""), locale);
 }
+
+/** "Open your inbox: https://…" alone in its paragraph. It is the button, when it is the only one. */
+const PRESS = /^([^\n:]{2,44}?) ?: (https?:\/\/\S+)$/;

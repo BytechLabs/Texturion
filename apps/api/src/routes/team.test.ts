@@ -2114,7 +2114,7 @@ describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
     expect(mail.subject).toContain("has left");
     // Says what actually happened to the work, so the owner knows whether
     // anything needs picking up.
-    expect(mail.text).toContain("unassigned");
-    expect(mail.text).toContain("Nobody is booked for 2 of their upcoming visit(s) yet");
+    expect(mail.text).toContain("For the team to pick up");
+    expect(mail.text).toContain("Nobody is going to 2 coming visits any more.");
   });
 });

@@ -110,7 +110,8 @@ supportRoutes.post("/support", async (c) => {
     // The same for everybody who reports the same thing, so one search finds them all.
     subject: body.about ? `Problem: ${body.about.replaceAll("_", " ")}` : `Message from ${workspace}`,
     text,
-    html: emailLayout(toHtml(text)),
+    html: emailLayout(toHtml(text), "en"),
+    locale: "en",
     orThrow: true,
   });
   return c.json({ reply_to: email }, 201);
