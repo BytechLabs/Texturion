@@ -22,6 +22,7 @@ struct FillWeekSheet: View {
     @State private var failure: String?
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.dismiss) private var dismiss
 
     private var filled: FilledWeek? { loaded?.with(chosen) }
@@ -187,7 +188,7 @@ struct FillWeekSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 PlannerSheetHeading(title: text("contactsTasks.planNoRoom"))
                 ForEach(left) { task in
-                    Button { changing = BookingStart(taskId: task.id) } label: {
+                    Button { findRoom(task) } label: {
                         OpensRow {
                             Text(task.title)
                                 .font(.golos(15, weight: .medium))
@@ -218,7 +219,10 @@ struct FillWeekSheet: View {
                     .font(.golos(13))
                     .monospacedDigit()
             }
-            if let warning = warning(visit)?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
+            if job.contains(where: \.assignee_ids.isEmpty) { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
+            if let warning = warning(visit)?.text(locale: appLocale, clock: TaskClock(in: workspaceZone)) {
+                PlannerWarningRow(text: warning)
+            }
         }
         .id(visit.task_id)
     }
@@ -235,6 +239,14 @@ struct FillWeekSheet: View {
         if visit.carried == true { return nil }
         guard let own = chosen[visit.task_id] else { return week.pastDue(visit.task_id, on: visit.date) }
         return own.looked.with(besides(visit.task_id)).clash(of: own.choice)
+    }
+
+    /// What a customer picked stays on its day, when that day is here.
+    private func findRoom(_ task: PlannerTask) {
+        let picked = task.offer?.picked.flatMap { week.days.contains($0.date) ? $0 : nil }
+        changing = BookingStart(taskId: task.id, planned: picked.map {
+            PlannedTime(dates: [$0.date], times: BookingTimes(start: $0.start, end: $0.end))
+        })
     }
 
     private func change(_ job: [FilledVisit]) {
@@ -273,10 +285,10 @@ struct FillWeekSheet: View {
         let time = TimestampFormat.clockRange(
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
-        if week.people.count == 1 { return time }
+        if week.people.count == 1 || visit.assignee_ids.isEmpty { return time }
         // A line ends between two names and not inside one.
         let names = visit.assignee_ids.map { name($0).replacingOccurrences(of: " ", with: "\u{00A0}") }
-        return "\(time), \(names.isEmpty ? text("contactsTasks.planNobody") : listed(names, locale: appLocale))"
+        return "\(time), \(listed(names, locale: appLocale))"
     }
 
     private func toggle(_ task: String) {

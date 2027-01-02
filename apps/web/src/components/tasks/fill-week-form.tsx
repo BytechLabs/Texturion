@@ -16,7 +16,7 @@ import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import { shiftDay, WEEK_DAYS } from "./day-keys";
 import { changeFor, clashOf, pastDue, tasksToBook, useFilledWeek, visitRuns, withVisits } from "./planner-data";
-import type { BookingChange, BookingChoice, FilledVisit, PlannerWarning, PlannerWeek } from "./planner-data";
+import type { BookingChange, BookingChoice, FilledVisit, PlannerTask, PlannerWarning, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { upperFirst } from "./task-when";
 import { showVisit, VisitRow } from "./visit-row";
@@ -79,9 +79,9 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
   const sharing = people ?? filled?.people ?? [];
   const names = new Intl.ListFormat(t.locale);
   // A line ends between two names and not inside one.
-  const who = (ids: string[]) => (ids.length > 0 ? names.format(ids.map((id) => nameOf(id).replaceAll(" ", "\u00A0"))) : t("tasks.planNobody"));
+  const who = (ids: string[]) => names.format(ids.map((id) => nameOf(id).replaceAll(" ", "\u00A0")));
   const said = ({ start, end, assignee_ids }: FilledVisit) =>
-    [formatWallTimes(start, end, t.locale), ...(week.people.length > 1 ? [who(assignee_ids)] : [])];
+    [formatWallTimes(start, end, t.locale), ...(week.people.length > 1 && assignee_ids.length > 0 ? [who(assignee_ids)] : [])];
   const weekday = (date: string) => formatShortWeekday(date, t.locale);
   const runLines = (job: FilledVisit[]) => visitRuns(job).map(({ visit, runs }) =>
     [upperFirst(names.format(runs.map((run) => [...new Set(run)].map(weekday).join(" – ")))), ...said(visit)].join(", "));
@@ -99,6 +99,12 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
     setChanging({ taskId: task_id, assigneeIds: assignee_ids, planned: { dates: job.map(({ date }) => date), start, end } });
   }
 
+  /** What a customer picked stays on its day, when that day is here. */
+  function findRoom({ id, offer }: PlannerTask) {
+    const picked = offer?.picked && week.days.includes(offer.picked.date) ? offer.picked : null;
+    setChanging({ taskId: id, from, planned: picked && { dates: [picked.date], start: picked.start, end: picked.end } });
+  }
+
   const row = (job: Job, lines: string[]) => {
     const [{ task_id: taskId, title }] = job;
     const warning = warningOf(taskId, job);
@@ -108,6 +114,7 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
         onOpen={visitRuns(job).length === 1 ? () => change(job) : undefined}>
         <span className="block break-words text-sm font-medium">{title}</span>
         {lines.map((line) => <span key={line} className="block text-[13px] text-app-muted tabular-nums">{line}</span>)}
+        {job.some(({ assignee_ids }) => assignee_ids.length === 0) && <WarningLine />}
         {warning && <WarningLine warning={warning} />}
       </VisitRow>
     );
@@ -199,7 +206,7 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
                     <ul className="space-y-1.5">
                       {noRoom.map((task) => (
                         <li key={task.id}>
-                          <button type="button" id={`visit-${task.id}`} onClick={() => setChanging({ taskId: task.id, from, planned: null })}
+                          <button type="button" id={`visit-${task.id}`} onClick={() => findRoom(task)}
                             className="flex w-full items-center gap-2 rounded-md bg-app-inset px-3 py-2.5 text-left text-app-ink hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                             <span className="min-w-0 flex-1">
                               <span className="block break-words text-sm font-medium">{task.title}</span>
