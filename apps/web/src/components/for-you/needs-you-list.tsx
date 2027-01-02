@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { Avatar, Row, SeeAll, ShowAll, Sign, TickRow } from "@/components/for-you/row";
 import { MyTaskRow } from "@/components/for-you/task-rows";
 import { useTaskClock } from "@/components/tasks/task-clock";
-import { answerDay } from "@/components/thread/payment-lines";
 import { offerLine } from "@/components/thread/use-work";
 import { EmptyState } from "@/components/ui/empty-state";
 import { undoableToast } from "@/components/ui/optimistic-undo";
@@ -22,7 +21,7 @@ import type { VisitOffer } from "@/lib/api/visit-offers";
 import type { NeedRow } from "@/lib/for-you/needs-you";
 import { firstName } from "@/lib/format/first-name";
 import { contactDisplayName } from "@/lib/format/phone";
-import { formatTimestamp } from "@/lib/format/time";
+import { formatShortDay, formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
 import { useIsXl } from "@/lib/use-is-xl";
 
@@ -55,7 +54,7 @@ function DisputeRow({ item }: { item: ForYouDispute }) {
       href={`/inbox/${item.conversation_id}`}
       lead={<Sign icon={TriangleAlert} tone="check" />}
       title={contactDisplayName(item.contact, t)}
-      detail={t("inbox.forYouDispute", { date: answerDay(item.answer_by, locale) })}
+      detail={t("inbox.forYouDispute", { date: formatShortDay(item.answer_by, locale) })}
       tone="check"
     />
   );

@@ -21,7 +21,7 @@ import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
 import { failedTitle } from "@/lib/failed-text";
-import { browserTimezone, getFormatter } from "@/lib/format/time";
+import { formatShortDay } from "@/lib/format/time";
 import { useNow } from "@/lib/use-now";
 
 const DAY_MS = 86_400_000;
@@ -198,13 +198,7 @@ export function leadState({ state, dispute }: PaymentRequest): string {
 export function disputeNote(dispute: NonNullable<PaymentRequest["dispute"]>, t: Translate): string {
   if (dispute.outcome) return t(dispute.outcome === "won" ? "payments.disputeWon" : "payments.disputeLost");
   if (!dispute.answer_by) return t("payments.disputeDeciding");
-  return t("payments.disputeAnswerBy", { date: answerDay(dispute.answer_by, t.locale) });
-}
-
-/** "Jan 11". It is never more than a few weeks away, so the year goes without saying. */
-export function answerDay(by: string, locale: string): string {
-  const day = getFormatter(locale, browserTimezone(), { month: "short", day: "numeric" });
-  return day.format(new Date(by)).replaceAll(" ", "\u00A0");
+  return t("payments.disputeAnswerBy", { date: formatShortDay(dispute.answer_by, t.locale) });
 }
 
 /** What the title leaves out: how it was paid, that they were reminded. */
