@@ -11,7 +11,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -103,7 +102,6 @@ fun QuoteCustomerSheet(
 
     AppSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         closesOnTouch = !busy && prices.all { it.name.isBlank() && it.amount.isBlank() } && work.isBlank(),
     ) {
         LaunchedEffect(Unit) { workField.requestFocus() }

@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +55,7 @@ import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.parseInstant
 import com.loonext.android.features.tasks.taskClock
 import com.loonext.android.features.tasks.visitWhen
+import com.loonext.android.ui.common.rememberClockState
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RowDivider
@@ -345,7 +345,7 @@ private fun MovedSchedulePicker(due: String?, zone: ZoneId, onDismiss: () -> Uni
             dismissButton = { SecondaryButton(onClick = onDismiss) { Text(t("common.cancel")) } },
         ) { DatePicker(state = dates) }
     } else {
-        val time = rememberTimePickerState(initialHour = starting.hour, initialMinute = starting.minute)
+        val time = rememberClockState(starting.toLocalTime())
         val local = LocalDateTime.of(chosen, LocalTime.of(time.hour, time.minute))
         val offsets = zone.rules.getValidOffsets(local)
         ConfirmDialog(

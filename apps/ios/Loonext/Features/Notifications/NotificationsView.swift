@@ -101,12 +101,14 @@ struct NotificationsView: View {
 
     private var feed: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
+            BesideOrUnder(lineSpacing: 10) {
                 Text(AppStrings.translate(appLocale, "inbox.notificationsHeading"))
                     .font(.display(24))
                     .kerning(-0.2)
                     .foregroundStyle(BrandColor.ink)
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button(AppStrings.translate(appLocale, "inbox.notifReadAll")) { model.markAllRead() }
                     .buttonStyle(.secondary)
                     .controlSize(.small)

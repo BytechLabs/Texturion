@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,10 +78,7 @@ internal fun DueSheet(
     }
     fun draft() = calendar.selectedDateMillis?.let { TaskDue(utcDay(it), time) }
 
-    AppSheet(
-        onDismissRequest = { close(draft()) },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    AppSheet(onDismissRequest = { close(draft()) }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
                 t("contactsTasks.dueDate"),
