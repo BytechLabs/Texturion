@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from "react";
 import { CopyablePhoneNumber, useCopyPhoneNumber } from "@/components/ui/copyable-phone-number";
 import {
   Select,
@@ -49,6 +49,7 @@ function optionLabel(option: SimpleSelectOption | undefined) {
  * consequences each use `ChoiceCards`.
  */
 export function SimpleSelect({
+  ref,
   value,
   onValueChange,
   options,
@@ -64,6 +65,7 @@ export function SimpleSelect({
   wraps = false,
   copyButton = true,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   value: string;
   onValueChange: (value: string) => void;
   options: readonly SimpleSelectOption[];
@@ -102,6 +104,7 @@ export function SimpleSelect({
       disabled={disabled}
     >
       <SelectTrigger
+        ref={ref}
         id={id}
         size={size}
         aria-label={ariaLabel}

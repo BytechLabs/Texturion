@@ -159,7 +159,7 @@ export default function PortTimingPage() {
     >
       <div className="space-y-6">
         <div className="space-y-2">
-          <Label htmlFor="foc-date">
+          <Label htmlFor="foc-date" className="block">
             {t("onboarding.portFocDateLabel")}{" "}
             <span className="font-normal text-muted-foreground">
               {t("onboarding.optional")}

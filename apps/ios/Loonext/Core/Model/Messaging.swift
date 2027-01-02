@@ -134,6 +134,8 @@ struct ConversationSnippet: Codable, Sendable {
     var failed: Bool?
     /// The app sent it by itself, so nobody on the crew has answered.
     var automated: Bool?
+    /// The colleague who texted, empty without a name. Nil when it was the reader, the customer or the app.
+    var sent_by_name: String?
 }
 
 /// GET /v1/conversations row (api_list_conversations RPC).

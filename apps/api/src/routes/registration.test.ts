@@ -301,6 +301,14 @@ describe("PUT /v1/registration", () => {
     expect(harness.telnyx.callsTo("POST", /\/v2\/10dlc\/brand$/)).toHaveLength(1);
   });
 
+  it("saves nothing carriers would turn down, and says which detail it is", async () => {
+    const harness = buildHarness();
+    const res = await harness.request("/v1/registration", jsonInit("PUT", { brand: { ...BRAND_BODY, postalCode: "1000" } }));
+    expect(res.status).toBe(422);
+    await expect(res.json()).resolves.toMatchObject({ error: { message_key: "apiRefusals.registrationZip" } });
+    expect(harness.rest.rows("messaging_registrations")).toEqual([]);
+  });
+
   it("upserts brand + campaign drafts (EIN branch)", async () => {
     const harness = buildHarness();
     const res = await harness.request(

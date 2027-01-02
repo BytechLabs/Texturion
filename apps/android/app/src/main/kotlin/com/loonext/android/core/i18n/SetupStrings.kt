@@ -86,19 +86,19 @@ object SetupStrings : AppStrings.Section {
         "setup.joiningTeam" to
             "Vous rejoignez une équipe ? Ouvrez le lien de votre invitation.",
 
-        "setup.moveCarrierTitle" to "Votre compte chez l'opérateur actuel",
-        "setup.moveBillingPhone" to "Numéro de téléphone de facturation (s'il est différent)",
+        "setup.moveCarrierTitle" to "Votre compte chez le fournisseur actuel",
+        "setup.moveBillingPhone" to "Téléphone de facturation (s'il est différent)",
         "setup.moveCarrierMissing" to
             "Remplissez le titulaire du compte, la personne autorisée et le numéro de compte.",
-        "setup.movePinMissing" to "Entrez le NIP de transfert fourni par votre opérateur actuel.",
+        "setup.movePinMissing" to "Entrez le NIP de transfert fourni par votre fournisseur actuel.",
         "setup.moveAddressTitle" to "Adresse de service au dossier",
         "setup.moveAddressNote" to
-            "L'adresse que votre opérateur a pour ce numéro. Copiez-la de votre dernière facture.",
+            "L'adresse que votre fournisseur a pour ce numéro. Copiez-la de votre dernière facture.",
         "setup.moveSuite" to "Bureau / unité (facultatif)",
         "setup.moveAddressMissing" to "Remplissez ces champs : rue, ville, {region} et {postal}.",
         "setup.moveTimingTitle" to "Quand le transfert doit-il avoir lieu ?",
         "setup.moveTimingNote" to
-            "Sans date, le transfert se fait dès que votre opérateur confirme.",
+            "Sans date, le transfert se fait dès que votre fournisseur confirme.",
         "setup.moveDate" to "Date de transfert souhaitée (facultatif)",
         "setup.moveNote" to
             "Après le paiement, nous vous demanderons un formulaire signé et une facture récente.",
@@ -117,7 +117,7 @@ object SetupStrings : AppStrings.Section {
         "setup.registrationFee" to "Inscription aux États-Unis, une seule fois",
         "setup.dueToday" to "À payer aujourd'hui, avant taxes",
         "setup.usTextingStarts" to
-            "Les textos vers les numéros américains commencent dès que les opérateurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
+            "Les textos vers les numéros américains commencent dès que les fournisseurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
         "setup.startsWhenMoved" to
             "Votre numéro continue de fonctionner chez votre fournisseur actuel jusqu'au transfert, généralement de quelques jours ouvrables à environ deux semaines.",
         "setup.pay" to "Continuer vers le paiement",

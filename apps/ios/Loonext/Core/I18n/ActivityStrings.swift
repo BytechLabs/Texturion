@@ -226,7 +226,7 @@ enum ActivityStrings {
             "activity.referenced": "Mention",
             "activity.optedOutStop": "Désabonnement par texto avec STOP",
             "activity.optedOutManual": "Désabonnement par un collègue",
-            "activity.optedOutCarrier": "Désabonnement par l’opérateur",
+            "activity.optedOutCarrier": "Désabonnement par le fournisseur",
             "activity.optedOutImport": "Désabonnement par une liste importée",
             "activity.optedOut": "Désabonnement",
             "activity.optedIn": "Réabonnement",

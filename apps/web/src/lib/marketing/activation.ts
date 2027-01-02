@@ -107,7 +107,7 @@ export const RETIRED_ACTIVATION_CLAIM = "live in minutes";
  */
 export const ACTIVATION_CLAIM_FR =
   "configuré aujourd'hui. La réception des textos fonctionne tout de suite, " +
-  "et l'envoi aux clients américains s'active dès que les opérateurs vous " +
+  "et l'envoi aux clients américains s'active dès que les fournisseurs vous " +
   "approuvent, environ une semaine";
 
 /** The short claim, for `metadata.description`. The French pages open on the Canadian story. */

@@ -61,7 +61,7 @@
   --border-subtle: #efefef; /* stone-100 */
   --accent: #d8f5ac; /* stone-100 */
   --accent-foreground: #3f3f3f;
-  --destructive: oklch(0.577 0.245 27.325); /* red-600 */
+  --destructive: #a95937; /* the app's own, and 4.5:1 as text on the ground */
   --border: #e8e8e8; /* stone-200 */
   --input: #e8e8e8;
   /* Outline of an empty checkbox, radio or switch. One grey for both themes: it
@@ -115,7 +115,7 @@
   --border-subtle: #252525; /* stone-800 — interior rules on dark */
   --accent: #3e3e3e;
   --accent-foreground: #bdee6b;
-  --destructive: oklch(0.637 0.237 25.331); /* red-500 */
+  --destructive: #d98466;
   --border: #2e2e2e; /* stone-800 */
   --input: #2e2e2e;
   --ring: #f0f0f0;

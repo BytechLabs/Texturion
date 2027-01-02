@@ -1,9 +1,17 @@
-import { isUsCaDestination, LOCALES, trimTrailingCharacters } from "@loonext/shared";
+import {
+  isUsCaDestination,
+  LOCALES,
+  registrationPhone,
+  registrationPostalCode,
+  registrationTaxId,
+  trimTrailingCharacters,
+} from "@loonext/shared";
 import { regionNames } from "@loonext/shared/area-codes";
 import { normalizePlaceSearch } from "@loonext/shared/city-npas";
 import { z } from "zod";
 
 import type { Env } from "../env";
+import { ApiError } from "../http/errors";
 import type { TenDlcUseCase } from "@loonext/shared";
 
 /**
@@ -46,12 +54,6 @@ export const TCR_VERTICALS = [
 
 const nonEmpty = (max: number) => z.string().trim().min(1).max(max);
 
-/** Loose contact-phone shape (brand contact line, not an SMS destination). */
-const contactPhone = z
-  .string()
-  .trim()
-  .regex(/^\+?[0-9()\-. ]{10,20}$/, "must be a phone number");
-
 /**
  * Optional website (G7: optional on every path). A blank string is treated as
  * absent (the web form omits it, but an empty string from any client coerces
@@ -68,12 +70,12 @@ const brandCommonShape = {
   displayName: nonEmpty(255),
   /** Brand contact email + phone (required by the Telnyx brand payload). */
   email: z.email().max(320),
-  phone: contactPhone,
+  phone: nonEmpty(40),
   vertical: z.enum(TCR_VERTICALS).default("PROFESSIONAL"),
   street: nonEmpty(255),
   city: nonEmpty(100),
-  state: nonEmpty(20),
-  postalCode: nonEmpty(10),
+  state: nonEmpty(40),
+  postalCode: nonEmpty(20),
   country: z.enum(["US", "CA"]),
 };
 
@@ -86,10 +88,7 @@ const brandCommonShape = {
 export const standardBrandSchema = z.strictObject({
   ...brandCommonShape,
   companyName: nonEmpty(255),
-  ein: z
-    .string()
-    .trim()
-    .regex(/^[0-9A-Za-z][0-9A-Za-z-]{7,14}$/, "must be an EIN or BN"),
+  ein: nonEmpty(40),
   website: optionalWebsite,
 });
 
@@ -107,7 +106,7 @@ export const soleProprietorBrandSchema = z.strictObject({
 }).transform(({ ein: _legacyEin, ...draft }) => draft);
 
 /** "Texas" → "TX". Carriers take the postal code, people type the name. */
-function regionCode(country: "US" | "CA", typed: string): string {
+export function regionCode(country: "US" | "CA", typed: string): string | null {
   const wanted = normalizePlaceSearch(typed);
   for (const locale of LOCALES) {
     const found = Object.entries(regionNames(country, locale)).find(
@@ -115,12 +114,69 @@ function regionCode(country: "US" | "CA", typed: string): string {
     );
     if (found) return found[0];
   }
-  return typed;
+  return null;
+}
+
+/** The most any text of a brand may hold at the carriers' registry. */
+const REGISTRY_TEXT_MAX = 100;
+
+function fitted(text: string): string {
+  return text.slice(0, REGISTRY_TEXT_MAX).trim();
+}
+
+/**
+ * Written the way the registry takes it. What can't be read stays as typed:
+ * saving refuses it ({@link refuseWrongBrandDetails}), and a draft saved
+ * before that check still goes out.
+ */
+function tidied<T extends z.infer<typeof standardBrandSchema> | z.infer<typeof soleProprietorBrandSchema>>(
+  draft: T,
+): T {
+  const { website, ...rest } = draft;
+  return {
+    ...rest,
+    displayName: fitted(draft.displayName),
+    phone: registrationPhone(draft.phone) ?? draft.phone,
+    street: fitted(draft.street),
+    city: fitted(draft.city),
+    state: regionCode(draft.country, draft.state) ?? draft.state,
+    postalCode: registrationPostalCode(draft.country, draft.postalCode) ?? draft.postalCode,
+    ...("ein" in draft
+      ? {
+          companyName: fitted(draft.companyName),
+          ein: registrationTaxId(draft.country, draft.ein) ?? draft.ein,
+        }
+      : {}),
+    // Optional for the carriers, so a longer address is left out.
+    ...(website && website.length <= REGISTRY_TEXT_MAX ? { website } : {}),
+  } as T;
 }
 
 export const brandDraftSchema = z
   .union([standardBrandSchema, soleProprietorBrandSchema])
-  .transform((draft) => ({ ...draft, state: regionCode(draft.country, draft.state) }));
+  .transform((draft) => tidied(draft));
+
+/** Said at once, where the carriers would say it days after the fee was paid. */
+export function refuseWrongBrandDetails(draft: BrandDraft): void {
+  const { country } = draft;
+  const refuse = (key: string, message: string): never => {
+    throw new ApiError("validation_failed", message, { key: `apiRefusals.${key}` });
+  };
+  if ("ein" in draft && registrationTaxId(country, draft.ein) === null) {
+    if (country === "US") refuse("registrationEin", "Enter the 9 digits of your EIN.");
+    refuse("registrationBusinessNumber", "Enter the 9 digits of your CRA business number.");
+  }
+  if (registrationPhone(draft.phone) === null) {
+    refuse("registrationPhone", "Enter a 10-digit US or Canadian phone number.");
+  }
+  if (regionCode(country, draft.state) === null) {
+    refuse("registrationRegion", "Enter the state or province by its name or its two letters.");
+  }
+  if (registrationPostalCode(country, draft.postalCode) === null) {
+    if (country === "US") refuse("registrationZip", "Enter a ZIP code with 5 digits.");
+    refuse("registrationPostalCode", "Enter a postal code like A1A 1A1.");
+  }
+}
 
 export type BrandDraft = z.infer<typeof brandDraftSchema>;
 

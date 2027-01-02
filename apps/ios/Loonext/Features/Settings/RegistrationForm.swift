@@ -27,10 +27,14 @@ private let kindsOfWork: [(kind: String, labelKey: String)] = [
     ("GAMBLING", "settingsMore.verticalGambling"),
 ]
 
-private let contactPhonePattern = #"^\+?[0-9()\-. ]{10,20}$"#
 private let emailPattern = #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#
-private let einPattern = "^[0-9A-Za-z][0-9A-Za-z-]{7,14}$"
 private let websitePattern = #"^https?://[^\s/.]+\.[^\s/]{2,}"#
+
+// What carriers take, as in packages/shared/src/registration-details.ts. The server writes it their way.
+private let usTaxIdPattern = "^[0-9]{9}$"
+private let canadianTaxIdPattern = "^[0-9A-Z]{8,15}$"
+private let zipCodePattern = "^[0-9]{5}([0-9]{4})?$"
+private let canadianPostalCodePattern = "^[A-CEGHJ-NPR-TVXY][0-9][A-Z][0-9][A-Z][0-9]$"
 
 /// The form's fields, named as the server and the rejection advice name them.
 enum RegistrationField: String {
@@ -90,7 +94,7 @@ struct RegistrationValues: Equatable {
                 guard let field = RegistrationField(rawValue: name), let text = value.stringValue,
                       !text.isBlank
                 else { continue }
-                typed[field] = text
+                typed[field] = field == .phone || field == .mobilePhone ? formatPhone(text) : text
             }
         }
     }
@@ -117,58 +121,64 @@ struct RegistrationValues: Equatable {
 
     // MARK: - What is wrong
 
-    /// The first thing that would be refused, in the order the fields are drawn.
-    func problem(_ shape: RegistrationShape, locale: String) -> RegistrationProblem? {
-        if shape.hasBusinessPart, let found = businessProblem(shape, locale) { return found }
-        return shape.hasTextingPart ? textingProblem(locale) : nil
+    /// What would be refused, one thing for each field, in the order the fields are drawn.
+    func problems(_ shape: RegistrationShape, locale: String) -> [RegistrationProblem] {
+        (shape.hasBusinessPart ? businessProblems(shape, locale) : [])
+            + (shape.hasTextingPart ? textingProblems(locale) : [])
     }
 
-    private func businessProblem(_ shape: RegistrationShape, _ locale: String) -> RegistrationProblem? {
-        if let found = shape.hasTaxId ? taxIdProblem(shape, locale) : onePersonProblem(locale) { return found }
-        if !matches(.email, emailPattern) || trimmed(.email).count > 320 {
-            return say(.email, "settingsMore.enterContactEmail", locale)
-        }
-        let needed: [(RegistrationField, String, Int)] = [
-            (.displayName, "settingsMore.fieldKnownName", 255),
-            (.street, "settingsMore.fieldStreet", 255),
-            (.city, "settingsMore.fieldCity", 100),
-            (.state, shape.isUs ? "settingsMore.fieldState" : "settingsMore.fieldProvince", 20),
-            (.postalCode, shape.isUs ? "settingsMore.fieldZip" : "settingsMore.fieldPostal", 10),
-        ]
-        for (field, nameKey, max) in needed {
-            if let found = missing(field, nameKey, max, locale) { return found }
-        }
+    private func businessProblems(_ shape: RegistrationShape, _ locale: String) -> [RegistrationProblem] {
+        let isEmailRight = matches(.email, emailPattern) && trimmed(.email).count <= 320
+        let isPostalCodeRight = isPlain(.postalCode, shape.isUs ? zipCodePattern : canadianPostalCodePattern)
+        let postalCodeKey = shape.isUs ? "apiRefusals.registrationZip" : "apiRefusals.registrationPostalCode"
         let address = webAddress
         let isWebsiteRight = address.isEmpty
             || (address.count <= 255 && address.range(of: websitePattern, options: .regularExpression) != nil)
-        return isWebsiteRight ? nil : say(.website, "settingsMore.enterWebsite", locale)
+        return (shape.hasTaxId ? taxIdProblems(shape, locale) : onePersonProblems(locale)) + [
+            isEmailRight ? nil : say(.email, "settingsMore.enterContactEmail", locale),
+            missing(.displayName, "settingsMore.fieldKnownName", 255, locale),
+            missing(.street, "settingsMore.fieldStreet", 255, locale),
+            missing(.city, "settingsMore.fieldCity", 100, locale),
+            missing(.state, shape.isUs ? "settingsMore.fieldState" : "settingsMore.fieldProvince", 40, locale),
+            isPostalCodeRight ? nil : say(.postalCode, postalCodeKey, locale),
+            isWebsiteRight ? nil : say(.website, "settingsMore.enterWebsite", locale),
+        ].compactMap { $0 }
     }
 
-    private func taxIdProblem(_ shape: RegistrationShape, _ locale: String) -> RegistrationProblem? {
-        if let found = missing(.companyName, "settingsMore.fieldLegalName", 255, locale) { return found }
-        if !matches(.ein, einPattern) {
-            return say(.ein, shape.isUs ? "settingsMore.enterEin" : "settingsMore.enterCra", locale)
-        }
-        return matches(.phone, contactPhonePattern) ? nil : say(.phone, "settingsMore.enterContactPhone", locale)
+    private func taxIdProblems(_ shape: RegistrationShape, _ locale: String) -> [RegistrationProblem] {
+        let isTaxIdRight = isPlain(.ein, shape.isUs ? usTaxIdPattern : canadianTaxIdPattern)
+        let taxIdKey = shape.isUs ? "apiRefusals.registrationEin" : "apiRefusals.registrationBusinessNumber"
+        let isPhoneRight = normalizeNanpInput(self[.phone]) != nil
+        return [
+            missing(.companyName, "settingsMore.fieldLegalName", 255, locale),
+            isTaxIdRight ? nil : say(.ein, taxIdKey, locale),
+            isPhoneRight ? nil : say(.phone, "apiRefusals.registrationPhone", locale),
+        ].compactMap { $0 }
     }
 
-    private func onePersonProblem(_ locale: String) -> RegistrationProblem? {
-        if let found = missing(.firstName, "settingsMore.fieldFirstName", 100, locale) { return found }
-        if let found = missing(.lastName, "settingsMore.fieldLastName", 100, locale) { return found }
+    private func onePersonProblems(_ locale: String) -> [RegistrationProblem] {
         let isMobileRight = normalizeNanpInput(self[.mobilePhone]) != nil
-        return isMobileRight ? nil : say(.mobilePhone, "settingsMore.enterMobileForCode", locale)
+        return [
+            missing(.firstName, "settingsMore.fieldFirstName", 100, locale),
+            missing(.lastName, "settingsMore.fieldLastName", 100, locale),
+            isMobileRight ? nil : say(.mobilePhone, "apiRefusals.registrationPhone", locale),
+        ].compactMap { $0 }
     }
 
-    private func textingProblem(_ locale: String) -> RegistrationProblem? {
-        let consent = trimmed(.messageFlow).count
-        if consent < 40 { return say(.messageFlow, "settingsMore.optInTooShort", locale) }
-        if consent > 2048 { return say(.messageFlow, "settingsMore.optInTooLong", locale) }
-        for sample in [RegistrationField.sample1, .sample2] {
-            let length = trimmed(sample).count
-            if length < 20 { return say(sample, "settingsMore.sampleTooShort", locale) }
-            if length > 1024 { return say(sample, "settingsMore.sampleTooLong", locale) }
-        }
-        return nil
+    private func textingProblems(_ locale: String) -> [RegistrationProblem] {
+        [
+            wrongLength(.messageFlow, 40, 2048, "settingsMore.optInTooShort", "settingsMore.optInTooLong", locale),
+            wrongLength(.sample1, 20, 1024, "settingsMore.sampleTooShort", "settingsMore.sampleTooLong", locale),
+            wrongLength(.sample2, 20, 1024, "settingsMore.sampleTooShort", "settingsMore.sampleTooLong", locale),
+        ].compactMap { $0 }
+    }
+
+    private func wrongLength(
+        _ field: RegistrationField, _ min: Int, _ max: Int, _ shortKey: String, _ longKey: String, _ locale: String
+    ) -> RegistrationProblem? {
+        let length = trimmed(field).count
+        if length < min { return say(field, shortKey, locale) }
+        return length > max ? say(field, longKey, locale) : nil
     }
 
     private func missing(
@@ -184,6 +194,12 @@ struct RegistrationValues: Equatable {
 
     private func matches(_ field: RegistrationField, _ pattern: String) -> Bool {
         trimmed(field).range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// Without the spaces and dashes people put in.
+    private func isPlain(_ field: RegistrationField, _ pattern: String) -> Bool {
+        let plain = self[field].uppercased().filter { !$0.isWhitespace && !"-‐‑‒–—―".contains($0) }
+        return plain.range(of: pattern, options: .regularExpression) != nil
     }
 
     private func say(
@@ -237,7 +253,7 @@ struct RegistrationForm: View {
     @State private var hasTaxId: Bool
     @State private var isOpen: Bool
     @State private var changesTexts = false
-    @State private var problem: RegistrationProblem?
+    @State private var problems: [RegistrationProblem] = []
     @State private var saving = false
     @State private var error: String?
 
@@ -383,7 +399,7 @@ struct RegistrationForm: View {
                 label: question,
                 onSelect: {
                     hasTaxId = $0
-                    problem = nil
+                    problems = []
                 }
             )
             .disabled(saving)
@@ -443,7 +459,7 @@ struct RegistrationForm: View {
             set: { next in
                 guard next != values[field] else { return }
                 values[field] = next
-                if problem?.field == field { problem = nil }
+                problems.removeAll { $0.field == field }
             }
         )
         let keepsTypedCase = keyboard == .emailAddress || keyboard == .URL
@@ -458,7 +474,7 @@ struct RegistrationForm: View {
                 .disabled(saving)
                 .padding(.vertical, isLong ? 12 : 0)
                 .fieldBox(label)
-            if problem?.field == field { InlineError(problem?.message) }
+            if let problem = problems.first(where: { $0.field == field }) { InlineError(problem.message) }
         }
     }
 
@@ -482,9 +498,11 @@ struct RegistrationForm: View {
     }
 
     private func submit() {
-        problem = values.problem(shape, locale: appLocale)
-        if let problem {
-            Task { await moveCursor(to: problem.field) }
+        problems = values.problems(shape, locale: appLocale)
+        if let first = problems.first {
+            // Words behind "Change" can't be mended until they are open.
+            if problems.contains(where: { RegistrationField.texting.contains($0.field) }) { changesTexts = true }
+            Task { await moveCursor(to: first.field) }
             return
         }
         saving = true

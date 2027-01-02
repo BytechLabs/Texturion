@@ -12943,6 +12943,25 @@ A plumber texts a quote. Before the customer reads it, their phone may fetch the
 - A job whose days differ in their hours or people is booked as it was or left out, because one form can't show it. It has no arrow.
 - The form doesn't ask about repeating here. That is a question for one task, and it is asked where a task is booked alone.
 
+## D360 - business details are checked before carriers see them
+
+A new business pays, and then gives the details US carriers register it under. We sent whatever was typed: a phone number with brackets, a ZIP code with four digits, a tax number with letters in the wrong place. The registry refused it where only our staff could see, and the owner waited for an approval that was never coming.
+
+- **How somebody writes it is our work, what is missing is theirs.** Spaces, brackets and dashes, "RT0001" behind a Canadian number and the last four digits of a ZIP code are tidied by the server and never mentioned. The same rules tidy what was saved before, and a number that moves to us from another carrier.
+- **What can't be right is refused at once, under its field, in the reader's language.** The website and both apps check with the same rules as the server (`packages/shared/src/registration-details.ts`).
+- **One press marks everything that is wrong**, with the cursor in the first field. Mending one field leaves the others marked. Nobody presses the same button three times to hear about three things.
+- **Nothing is sent until the last step is done, so until then somebody can go back.** The last step shows the business's name to carriers in full, and that is where a typing mistake is seen.
+- **One sentence for one fault.** A phone number that is too short says that it needs 10 digits, wherever it is typed.
+- In French a carrier is a "fournisseur", the number customers text is the "numéro d'affaires", and the tax number is the "numéro d'entreprise de l'ARC", because one word stood for two of them. A company's legal name is its "dénomination sociale", so that "nom légal" is only ever a person's.
+
+## D359 - a row names the colleague who texted last
+
+In a crew "You: On my way" stood in front of a text Sam had sent. Dana read that they had answered, or wondered when they did.
+
+- **"You" is the reader.** Another person's text has their first name, "Sam: On my way", in the inbox and on For you. The customer's own name keeps its room, so the last name stays out. A colleague without a name is "Teammate". The app's own texts keep "Automatic:".
+- **Notes stay as they are.** Their sign says that the crew wrote it, and a name beside it would be a second thing to read.
+- **Both lists read the line from one place**, `conversation_previews` in the database. For you had its own way: somebody who wrote after hours stood there as "You: Thanks, we are closed", as if the reader had answered. It shows what the customer wrote now, as the inbox does.
+
 ## D355 - a visit can stay, or go somewhere else, when its day moves (amends D218, D246, D354)
 
 "Move day" took everything along. Rain stops the fence and not the kitchen, and somebody who is sick can hand over two

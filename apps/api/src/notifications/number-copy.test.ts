@@ -87,7 +87,7 @@ describe("the number-notice copy", () => {
     );
     expect(fr.graceBody).toBe("Ouvrez Loonext pour garder votre numéro.");
     expect(fr.numberReleasedTitle).toBe(
-      "Votre numéro d'entreprise Loonext a été libéré",
+      "Votre numéro d'affaires Loonext a été libéré",
     );
     expect(fr.numberReleasedBody).toBe(
       "Ouvrez Loonext pour voir ce que ça veut dire et ce que vous pouvez encore faire.",
