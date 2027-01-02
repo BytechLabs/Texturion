@@ -1,21 +1,22 @@
 "use client";
 
-import { firstNeeds, NEEDS_SHOWN } from "@loonext/shared";
-import { BellRing, CalendarClock, Check, MessageCircleDashed, MessageCircleOff, MessageCircleWarning, PhoneMissed, Voicemail } from "lucide-react";
+import { firstNeeds, formatMoney, NEEDS_SHOWN } from "@loonext/shared";
+import { BellRing, CalendarClock, Check, MessageCircleDashed, MessageCircleOff, MessageCircleWarning, PhoneMissed, TriangleAlert, Voicemail } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Avatar, Row, SeeAll, ShowAll, Sign, TickRow } from "@/components/for-you/row";
 import { MyTaskRow } from "@/components/for-you/task-rows";
 import { useTaskClock } from "@/components/tasks/task-clock";
+import { answerDay } from "@/components/thread/payment-lines";
 import { offerLine } from "@/components/thread/use-work";
 import { EmptyState } from "@/components/ui/empty-state";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { Timestamp } from "@/components/ui/timestamp";
-import { useT } from "@/i18n/provider";
+import { useLocale, useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useFinishReminder } from "@/lib/api/for-you";
-import type { ForYouCovering, ForYouFollowUp, ForYouTextAlert, ForYouTriageConversation, ForYouWaiting } from "@/lib/api/types";
+import type { ForYouCovering, ForYouDispute, ForYouFollowUp, ForYouTextAlert, ForYouTriageConversation, ForYouWaiting } from "@/lib/api/types";
 import { useVisitOffers } from "@/lib/api/visit-offers";
 import type { VisitOffer } from "@/lib/api/visit-offers";
 import type { NeedRow } from "@/lib/for-you/needs-you";
@@ -43,6 +44,20 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
       title={contactDisplayName(item.contact, t)}
       detail={t(detail)}
       tone={tone}
+    />
+  );
+}
+
+function DisputeRow({ item }: { item: ForYouDispute }) {
+  const { locale, t } = useLocale();
+  const amount = formatMoney(item.amount_cents, item.currency, item.currency, locale);
+  return (
+    <Row
+      href={`/inbox/${item.conversation_id}`}
+      lead={<Sign icon={TriangleAlert} tone="check" />}
+      title={contactDisplayName(item.contact, t)}
+      detail={t("inbox.forYouDispute", { amount, date: answerDay(item.answer_by, locale) })}
+      tone="check"
     />
   );
 }
@@ -140,7 +155,7 @@ function ReminderRow({ item }: { item: ForYouFollowUp }) {
 function NeedLine({ need, offers }: { need: NeedRow; offers: ReadonlyMap<string, VisitOffer> }) {
   switch (need.kind) {
     case "text_alert": {
-      return <TextAlertRow item={need.item} />;
+      return "answer_by" in need.item ? <DisputeRow item={need.item} /> : <TextAlertRow item={need.item} />;
     }
     case "visit":
     case "task": {

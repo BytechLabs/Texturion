@@ -19,6 +19,8 @@
  *          covering        conversations of somebody who is off today that need an
  *                          answer, by the same rule, with that person's name (D350).
  *          unread          always []. Installed phone apps still read the key.
+ *          disputes        card payments their bank took back that wait for an answer in
+ *                          Stripe, for whoever can give it (D365)
  *          not_told        customers whose visit changed after they were told
  *                          about it, with the text nobody has sent (D317).
  *
@@ -32,6 +34,7 @@
  *        opening the thread, and `missed_call` when a call nobody has returned
  *        is the last thing between them.
  */
+import { roleHasCapability } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -146,6 +149,33 @@ async function withPreviews<T extends Queue>(
   };
 }
 
+/** Soonest first: the money is gone if nobody answers in time. */
+async function disputesToAnswer(db: ReturnType<typeof getDb>, companyId: string, hidden: string[] | null, lineId?: string) {
+  let query = db
+    .from("payment_requests")
+    .select("conversation_id,amount_cents,currency,dispute_answer_by,contact:contacts!contact_id(id,name,phone_e164),conversations!inner(phone_number_id)")
+    .eq("company_id", companyId)
+    .eq("status", "paid")
+    .gt("dispute_answer_by", new Date().toISOString())
+    .is("conversations.deleted_at", null)
+    .is("conversations.purged_at", null)
+    .order("dispute_answer_by", { ascending: true })
+    .limit(SECTION_LIMIT);
+  if (lineId) query = query.eq("conversations.phone_number_id", lineId);
+  if (hidden?.length) {
+    query = query.or(`phone_number_id.is.null,phone_number_id.not.in.(${hidden.join(",")})`, { referencedTable: "conversations" });
+  }
+  const rows = unwrap<unknown>(await query, "disputes to answer") as {
+    conversation_id: string;
+    amount_cents: number;
+    currency: string;
+    dispute_answer_by: string;
+    contact: { id: string; name: string | null; phone_e164: string } | null;
+  }[];
+  return rows.flatMap(({ conversation_id, amount_cents, currency, dispute_answer_by: answer_by, contact }) =>
+    contact ? [{ conversation_id, amount_cents, currency, answer_by, contact }] : []);
+}
+
 forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) => {
   const lineId = parseWith(lineQuery, c.req.query("phone_number_id"));
   const db = getDb(getEnv(c.env));
@@ -166,7 +196,7 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
     role,
   });
 
-  const [read, untold, crew] = await Promise.all([
+  const [read, disputes, untold, crew] = await Promise.all([
     db.rpc(lineId ? "api_for_you_by_line" : "api_for_you", {
       p_company_id: c.get("companyId"),
       p_user_id: c.get("userId"),
@@ -175,6 +205,7 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
       p_hidden_number_ids: access.hiddenNumberIds,
       ...(lineId ? { p_phone_number_id: lineId } : {}),
     }),
+    roleHasCapability(role, "billing.manage") ? disputesToAnswer(db, c.get("companyId"), access.hiddenNumberIds, lineId) : [],
     db.rpc("customers_not_told", {
       p_company_id: c.get("companyId"),
       p_user_id: c.get("userId"),
@@ -197,5 +228,5 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
   const [previewed, not_told] = await Promise.all([
     withPreviews(db, c.get("companyId"), c.get("userId"), queue), textOffers(db, c.get("companyId"), notTold),
   ]);
-  return c.json({ ...previewed, not_told, has_teammates: hasTeammates });
+  return c.json({ ...previewed, disputes, not_told, has_teammates: hasTeammates });
 });

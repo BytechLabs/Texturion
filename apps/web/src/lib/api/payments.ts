@@ -248,10 +248,8 @@ export function useMoneyOwed() {
         data: OwedPayment[];
         total: number;
         totals: { currency: BillingCurrency; amount_cents: number }[];
-        /** Absent from an older server, like the next. */
+        /** Absent from an older server. */
         to_bill?: WorkToBill[];
-        /** Disputes to answer, for whoever can (D365). */
-        to_answer?: OwedPayment[];
       }>("/v1/payment-requests", { companyId }),
     staleTime: 5 * 60_000,
   });

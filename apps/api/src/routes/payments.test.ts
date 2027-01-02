@@ -1077,30 +1077,6 @@ describe("what customers owe (D259)", () => {
     });
   });
 
-  it("lists the disputes to answer, apart from what is owed, for whoever can answer them (D365)", async () => {
-    const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-    const taken = { status: "paid", paid_at: "2026-07-02T00:00:00Z", disputed_at: "2026-08-01T00:00:00Z" };
-    const soonest = inDays(2);
-    const requests = [
-      owed(),
-      owed({ ...taken, id: "55555555-0000-4000-8000-000000000229", dispute_answer_by: inDays(9) }),
-      owed({ ...taken, id: "55555555-0000-4000-8000-000000000230", dispute_answer_by: soonest }),
-      owed({ ...taken, id: "55555555-0000-4000-8000-000000000231", dispute_answer_by: inDays(-1) }),
-    ];
-    const read = async (role: "owner" | "member") => {
-      const harness = buildHarness({ requests: structuredClone(requests), role });
-      harness.rest.rpc("member_number_levels", () => []);
-      const response = await harness.request("/v1/payment-requests");
-      return response.json<{ data: { id: string }[]; to_answer: { id: string; contact: unknown }[]; totals: unknown }>();
-    };
-    const owner = await read("owner");
-    expect(owner.to_answer.map((row) => row.id.slice(-3))).toEqual(["230", "229"]);
-    expect(owner.to_answer[0]).toMatchObject({ contact: { name: "Maria" }, dispute: { answer_by: soonest } });
-    expect(owner.data.map((row) => row.id.slice(-3))).toEqual(["228"]);
-    expect(owner.totals).toEqual([{ currency: "usd", amount_cents: 45_000 }]);
-    expect((await read("member")).to_answer).toEqual([]);
-  });
-
   it("marks one paid by hand, stops the link and says how in the thread", async () => {
     const harness = buildHarness({ requests: [owed()], role: "member" });
     harness.rest.rpc("member_number_levels", () => []);

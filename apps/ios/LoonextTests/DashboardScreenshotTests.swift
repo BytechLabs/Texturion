@@ -148,6 +148,12 @@ final class DashboardScreenshotTests: XCTestCase {
          "waiting_on_you":[{"conversation_id":"c2","status":"open","last_message_at":"\(fixture.ago(90))",
           "contact":{"id":"p2","name":"Leo Martin","phone_e164":"+14155560155"}}]}
         """
+        let disputed = """
+        {"disputes":[{"conversation_id":"c1","amount_cents":45000,"currency":"usd","answer_by":"\(fixture.ago(-9 * 24 * 60))",
+          "contact":{"id":"p1","name":"Maria Alvarez","phone_e164":"+14155560111"}}],
+         "waiting_on_you":[{"conversation_id":"c2","status":"open","last_message_at":"\(fixture.ago(90))",
+          "contact":{"id":"p2","name":"Leo Martin","phone_e164":"+14155560155"}}]}
+        """
         func off(_ customer: String, _ teammate: String) -> String {
             """
             {"covering":[{"conversation_id":"c1","status":"open","last_message_at":"\(fixture.ago(25))",
@@ -159,6 +165,8 @@ final class DashboardScreenshotTests: XCTestCase {
         for (name, json, locale, width) in [
             ("with somebody not told", untold, "en", CGFloat(390)),
             ("with somebody not told in French", untold, MessageLocale.frCA, 320),
+            ("with a dispute to answer", disputed, "en", 390),
+            ("with a dispute to answer in French", disputed, MessageLocale.frCA, 320),
             ("with somebody off", off("Omar Haddad", "Sam Rivera"), "en", 390),
             (
                 "with somebody off in French",

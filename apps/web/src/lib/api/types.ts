@@ -2843,6 +2843,15 @@ export interface ForYouWaiting {
   missed_call?: ForYouMissedCall | null;
 }
 
+/** A card payment their bank took back, and until when Stripe takes an answer (D365). */
+export interface ForYouDispute {
+  conversation_id: string;
+  amount_cents: number;
+  currency: BillingCurrency;
+  answer_by: string;
+  contact: ForYouTextAlert["contact"];
+}
+
 export interface ForYouTextAlert {
   conversation_id: string;
   /** `not_told`: their visit changed, and nobody has sent the text about it (D317). */
@@ -2971,6 +2980,8 @@ export interface ForYou {
    */
   follow_ups?: ForYouFollowUp[];
   text_alerts?: ForYouTextAlert[];
+  /** Only for somebody who can answer them. Absent from an older Worker. */
+  disputes?: ForYouDispute[];
   /** Unsent texts for customers who still believe what they were told before. */
   not_told?: TextOffer[];
   waiting_on_you: ForYouWaiting[];

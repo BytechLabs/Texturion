@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.SmsFailed
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Voicemail
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,15 +22,20 @@ import androidx.compose.ui.Modifier
 import com.loonext.android.core.dashboard.NeedsYou
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.ForYouDispute
 import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTextAlert
 import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.inbox.messagePreview
+import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.features.settings.billingCurrencyOrNull
+import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.VisitOffer
 import com.loonext.android.features.tasks.offerLine
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.features.thread.answerDay
 import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.EmptyStateSize
@@ -77,6 +83,8 @@ internal fun NeedsYouList(
                 if (index > 0) RowDivider()
                 when (need) {
                     is NeedRow.TextAlert -> TextAlertRow(need.item) { onOpenConversation(need.id) }
+
+                    is NeedRow.Dispute -> DisputeRow(need.item) { onOpenConversation(need.id) }
 
                     is NeedRow.Work -> TaskQueueRow(need.item, onClick = { onOpenTask(need.id) }, onDone = onTaskDone?.let { { it(need.item) } })
 
@@ -158,6 +166,19 @@ private fun WaitingRow(
             picked != null -> ({ RowSign(Icons.Outlined.EditCalendar) })
             else -> null
         },
+        onOpen = onOpen,
+    )
+}
+
+@Composable
+private fun DisputeRow(dispute: ForYouDispute, onOpen: () -> Unit) {
+    val amount = formatMoney(dispute.amount_cents, billingCurrencyOrNull(dispute.currency) ?: BillingCurrency.USD, locale = LocalAppLocale.current)
+    PersonRow(
+        name = dispute.contact.name,
+        phone = dispute.contact.phone_e164,
+        detail = plain(t("inbox.forYouDispute", "amount" to amount, "date" to answerDay(dispute.answer_by).orEmpty())),
+        detailColor = warningInk(),
+        sign = { RowSign(Icons.Outlined.WarningAmber, warningInk()) },
         onOpen = onOpen,
     )
 }

@@ -47,12 +47,11 @@ import com.loonext.android.core.model.ForYouCovering
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.core.model.ForYouDispute
 import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.payments.PaymentChanger
-import com.loonext.android.features.payments.PaymentContact
-import com.loonext.android.features.payments.PaymentDispute
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuotesRepository
@@ -67,7 +66,6 @@ import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -383,6 +381,18 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a dispute is on top, with until when to answer`() {
+        val day = fullDay()
+        val by = ZonedDateTime.now().plusDays(9)
+        val maria = ContactSummary("p9", "Maria Alvarez", "+14155560111")
+        open(day.copy(forYou = day.forYou.copy(disputes = listOf(ForYouDispute("c9", 45_000, "usd", by.toInstant().toString(), maria)))))
+        val said = TimestampFormat.shortDate(by.toLocalDate(), "en").replace(' ', '\u00A0')
+        shoot("for-you-dispute")
+        compose.onNodeWithText("Answer by $said: $450 disputed").performClick()
+        assertEquals("conversation c9", pressed.last())
+    }
+
+    @Test
     fun `a missed call in the list is left out of the recent calls`() {
         val shown = { day: ForYouContent -> day.callsToShow().map { it.call.id } }
         assertEquals(listOf("k1", "k2", "k3", "k4"), shown(fullDay()))
@@ -546,26 +556,6 @@ class ForYouPageTest {
         assertGone("Send a reminder")
         press("Send again")
         waitForSent("POST /v1/messages/m1/retry")
-    }
-
-    @Test
-    fun `a dispute to answer is the first thing under money, with until when`() {
-        val day = fullDay()
-        val owed = day.moneyOwed!!
-        val by = Instant.now().plus(Duration.ofDays(9))
-        val taken = owed.data.first().copy(
-            id = "r9", conversation_id = "c-r9", contact = PaymentContact("Priya Natarajan", "+14155560122"),
-            dispute = PaymentDispute(answer_by = by.toString()), allowed_actions = listOf("answer_dispute"),
-        )
-        open(day.copy(moneyOwed = owed.copy(to_answer = listOf(taken))))
-        scrollTo("Money you're owed")
-        compose.onNodeWithText("1 disputed", substring = true).assertExists()
-        press("Money you're owed")
-        val said = TimestampFormat.shortDate(by.atZone(ZoneId.systemDefault()).toLocalDate(), "en").replace(' ', '\u00A0')
-        scrollTo("Answer by $said")
-        compose.keepPicture("for you, a dispute to answer")
-        press("Answer by $said")
-        assertEquals(listOf("conversation c-r9"), pressed)
     }
 
     @Test

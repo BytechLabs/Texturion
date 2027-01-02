@@ -6,6 +6,7 @@ import { taskWhen } from "@/components/tasks/task-when";
 import type {
   ForYou,
   ForYouCovering,
+  ForYouDispute,
   ForYouFollowUp,
   ForYouTask,
   ForYouTextAlert,
@@ -15,7 +16,7 @@ import type {
 
 /** One row of the list at the top of For you. */
 export type NeedRow =
-  | { kind: "text_alert"; id: string; item: ForYouTextAlert }
+  | { kind: "text_alert"; id: string; item: ForYouTextAlert | ForYouDispute }
   | { kind: "visit" | "task"; id: string; at?: string | null; item: ForYouTask }
   | { kind: "reminder"; id: string; item: ForYouFollowUp }
   | {
@@ -59,7 +60,8 @@ function waiting(item: ForYouWaiting | ForYouTriageConversation | ForYouCovering
 /** D262: everything that needs this member today, in the order to deal with it. */
 export function needsYou(data: ForYou, clock: TaskClock): NeedRow[] {
   return needsInOrder<NeedRow>([
-    ...[...data.text_alerts ?? [], ...notTold(data)].map((item) => ({ kind: "text_alert" as const, id: item.conversation_id, item })),
+    // First, because it has a day after which the money is gone.
+    ...[...data.disputes ?? [], ...data.text_alerts ?? [], ...notTold(data)].map((item) => ({ kind: "text_alert" as const, id: item.conversation_id, item })),
     ...data.my_tasks
       .filter((task) => isForToday(task, clock))
       .map((item) => ({
@@ -88,9 +90,9 @@ export function needsYouCount(data: ForYou, clock: TaskClock): number {
   // The totals don't know about these. One whose customer is there for something else is one thing.
   const counted = new Set([...data.text_alerts ?? [], ...data.follow_ups ?? [], ...data.waiting_on_you, ...data.triage?.conversations ?? []]
     .map(({ conversation_id }) => conversation_id));
-  const untold = new Set(notTold(data).flatMap(({ conversation_id: id }) => (counted.has(id) ? [] : [id]))).size;
+  const uncounted = new Set([...data.disputes ?? [], ...notTold(data)].flatMap(({ conversation_id: id }) => (counted.has(id) ? [] : [id]))).size;
   const covered = (totals.covering ?? 0) - (data.covering ?? []).filter(({ conversation_id: id }) => counted.has(id)).length;
-  return Math.max(0, totals.distinct_work - totals.my_tasks - totals.triage_tasks + today) + untold + Math.max(0, covered);
+  return Math.max(0, totals.distinct_work - totals.my_tasks - totals.triage_tasks + today) + uncounted + Math.max(0, covered);
 }
 
 /** Customers waiting that the server counted and did not send. */

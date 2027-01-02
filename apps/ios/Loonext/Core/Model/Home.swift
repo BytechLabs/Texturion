@@ -337,6 +337,15 @@ struct ResponseTimeReport: Codable, Sendable {
     var split_row_limit: Int = 0
 }
 
+/// A card payment their bank took back, and until when Stripe takes an answer (D365).
+struct ForYouDispute: Codable, Sendable {
+    let conversation_id: String
+    let amount_cents: Int
+    let currency: String
+    let answer_by: String
+    let contact: ContactSummary
+}
+
 /// `not_told`: their visit changed, and nobody has sent the text about it (D317).
 struct ForYouTextAlert: Codable, Sendable, Identifiable {
     let conversation_id: String
@@ -358,6 +367,8 @@ struct ForYou: Codable, Sendable {
     /// costs nobody a compile error.
     @Default<DefaultEmptyList<ForYouFollowUp>> var follow_ups: [ForYouFollowUp] = []
     @Default<DefaultEmptyList<ForYouTextAlert>> var text_alerts: [ForYouTextAlert] = []
+    /// Only for somebody who can answer them, soonest first.
+    @Default<DefaultEmptyList<ForYouDispute>> var disputes: [ForYouDispute] = []
     /// Texts about a change that wait for somebody to send them.
     @Default<DefaultEmptyList<TextOffer>> var not_told: [TextOffer] = []
     @Default<DefaultEmptyList<ForYouWaiting>> var waiting_on_you: [ForYouWaiting]

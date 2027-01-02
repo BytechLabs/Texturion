@@ -12988,7 +12988,7 @@ A customer can tell their bank that they don't know a card payment. The bank tak
 
 - **The payment says until when to answer, and leads the conversation until then.** "Open Stripe" stands beside it for whoever looks after billing, because the answer is given there. We still don't answer for anybody (D133).
 - **"Export texts and calls" is in its menu.** What was agreed and sent is what a bank wants to see, and it is already here.
-- **It is first under "Money you're owed" on For you**, with the day, for whoever can answer it. A deadline that only shows inside one conversation is missed. It isn't added to what is owed.
+- **It is at the top of For you**, with the day, for whoever can answer it. A deadline that only shows inside one conversation is missed. It isn't under "Money you're owed", because the customer doesn't owe it and the business may keep it.
 - **Once it is answered, it says that the bank decides.** There is nothing to press then, so it no longer leads, and an hourglass takes the place of the triangle.
 - **Won, it is a paid payment again**: "$450 paid", and under it "You won the dispute". Lost, it says "$450 lost". Both are a line in the conversation and tell whoever hears about payments.
 - **A dispute is always shown**, however long ago the payment was. Most start weeks later, when a payment that was settled had already left the list.

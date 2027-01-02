@@ -1,7 +1,7 @@
 /**
  * What customers owe, and money that didn't come through the link (D259).
  *
- *   GET  /v1/payment-requests                 who still owes, oldest first, and disputes to answer
+ *   GET  /v1/payment-requests                 who still owes, oldest first
  *   POST /v1/conversations/:id/payments       write down money taken, or owed
  *   POST /v1/payment-requests/:id/paid        paid by hand
  *   POST /v1/payment-requests/:id/unpaid      take that back: they owe it again, or the quote is to bill again
@@ -38,11 +38,6 @@ type StoredRequest = PaymentRequestRow & {
   quote_id: string | null;
 };
 
-type OwedRow = PaymentRequestRow & {
-  conversations: { phone_number_id: string | null };
-  contact: { name: string | null; phone_e164: string } | null;
-};
-
 const STORED_COLUMNS = `${REQUEST_COLUMNS},stripe_payment_link_id,stripe_account_id,quote_id`;
 
 export const moneyOwedRoutes = new Hono<AppEnv>();
@@ -53,46 +48,40 @@ moneyOwedRoutes.get("/payment-requests", requireCapability("conversations.read")
   const role = c.get("role");
   const access = await resolveNumberAccess(db, { companyId, userId: c.get("userId"), role });
 
-  const withCustomer = () => {
-    const query = db
-      .from("payment_requests")
-      .select(`${REQUEST_COLUMNS},conversations!inner(phone_number_id),contact:contacts!contact_id(name,phone_e164)`, { count: "exact" })
-      .eq("company_id", companyId)
-      .is("conversations.deleted_at", null)
-      .is("conversations.purged_at", null)
-      .limit(1000);
-    return access.hiddenNumberIds?.length
-      ? query.or(
-          `phone_number_id.is.null,phone_number_id.not.in.(${access.hiddenNumberIds.join(",")})`,
-          { referencedTable: "conversations" },
-        )
-      : query;
-  };
-  const [result, toAnswer, finished] = await Promise.all([
-    withCustomer().in("status", ["requested", "expired"]).order("created_at", { ascending: true }),
-    // Only whoever can answer one in Stripe has anything to do (D365).
-    roleHasCapability(role, "billing.manage")
-      ? withCustomer().eq("status", "paid").gt("dispute_answer_by", new Date().toISOString()).order("dispute_answer_by", { ascending: true })
-      : null,
-    workToBill(db, companyId),
-  ]);
-  const rows = unwrap<unknown>(result, "money owed list") as OwedRow[];
-  const disputed = toAnswer ? (unwrap<unknown>(toAnswer, "disputes to answer") as OwedRow[]) : [];
-  const withWays = ({ conversations, ...row }: OwedRow) => {
-    const json = requestJson(row, role);
-    return access.levelFor(conversations.phone_number_id) === "text" ? json : { ...json, allowed_actions: [] };
-  };
+  let query = db
+    .from("payment_requests")
+    .select(`${REQUEST_COLUMNS},conversations!inner(phone_number_id),contact:contacts!contact_id(name,phone_e164)`, { count: "exact" })
+    .eq("company_id", companyId)
+    .in("status", ["requested", "expired"])
+    .is("conversations.deleted_at", null)
+    .is("conversations.purged_at", null)
+    .order("created_at", { ascending: true })
+    .limit(1000);
+  if (access.hiddenNumberIds?.length) {
+    query = query.or(
+      `phone_number_id.is.null,phone_number_id.not.in.(${access.hiddenNumberIds.join(",")})`,
+      { referencedTable: "conversations" },
+    );
+  }
+  const [result, finished] = await Promise.all([query, workToBill(db, companyId)]);
+  const rows = unwrap<unknown>(result, "money owed list") as (PaymentRequestRow & {
+    conversations: { phone_number_id: string | null };
+    contact: { name: string | null; phone_e164: string } | null;
+  })[];
 
   const totals = new Map<BillingCurrency, number>();
   for (const row of rows) {
     totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.amount_cents);
   }
   return c.json({
-    data: rows.map(withWays),
+    data: rows.map(({ conversations, ...row }) => {
+      const json = requestJson(row, role);
+      return access.levelFor(conversations.phone_number_id) === "text"
+        ? json
+        : { ...json, allowed_actions: [] };
+    }),
     total: result.count ?? rows.length,
     totals: [...totals].map(([currency, amount_cents]) => ({ currency, amount_cents })),
-    /** Soonest first. Not in the totals: nobody owes it, and the business may keep it. */
-    to_answer: disputed.map(withWays),
     to_bill: await withCustomers(db, companyId, finished.flatMap(({ phone_number_id, ...one }) => {
       const level = access.levelFor(phone_number_id);
       return level === "none" ? [] : [{ ...one, can_ask: level === "text" && roleHasCapability(role, "conversations.send") }];

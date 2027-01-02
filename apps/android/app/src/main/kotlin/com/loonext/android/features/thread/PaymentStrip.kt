@@ -56,7 +56,7 @@ internal fun leadState(row: PaymentRequest): String =
 /** Until when to answer, or how it ended. */
 @Composable
 internal fun disputeNote(dispute: PaymentDispute): String {
-    val by = answerDay(dispute)
+    val by = answerDay(dispute.answer_by)
     return when {
         dispute.outcome != null -> t(if (dispute.outcome == "won") "payments.disputeWon" else "payments.disputeLost")
         by == null -> t("payments.disputeDeciding")
@@ -66,7 +66,7 @@ internal fun disputeNote(dispute: PaymentDispute): String {
 
 /** "Jan 11". It is never more than a few weeks away, so the year goes without saying. */
 @Composable
-internal fun answerDay(dispute: PaymentDispute): String? = parseServerTime(dispute.answer_by)?.let {
+internal fun answerDay(by: String?): String? = parseServerTime(by)?.let {
     TimestampFormat.shortDate(it.atZone(ZoneId.systemDefault()).toLocalDate(), LocalAppLocale.current).replace(' ', '\u00A0')
 }
 

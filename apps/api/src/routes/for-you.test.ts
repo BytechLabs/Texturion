@@ -132,6 +132,7 @@ function forYouStub(
   previews: Preview[] = [],
   crew: string[] = [USER_ID],
   notTold: StoredOffer[] = [],
+  disputes: unknown[] = [],
 ): SupabaseStub {
   const sb = supabaseStub(env);
   sb.on(
@@ -142,6 +143,7 @@ function forYouStub(
   // #106: the route resolves number_access for members ([] = unrestricted).
   sb.on("POST", "/rest/v1/rpc/member_number_levels", () => numberAccess);
   sb.on("POST", "/rest/v1/rpc/customers_not_told", () => notTold);
+  sb.on("GET", "/rest/v1/payment_requests", () => disputes);
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => payload);
   sb.on("POST", "/rest/v1/rpc/api_for_you_by_line", () => payload);
   sb.on("GET", "/rest/v1/company_members", () => crew.map((id) => ({ user_id: id })));
@@ -168,6 +170,23 @@ describe("GET /v1/for-you", () => {
     };
     await expect(ask("")).resolves.toEqual(["Ana", "Marc"]);
     await expect(ask(`?phone_number_id=${line}`)).resolves.toEqual(["Ana"]);
+  });
+
+  it("lists the disputes to answer for whoever can, on lines they may see (D365)", async () => {
+    const contact = { id: "k1", name: "Maria", phone_e164: "+14155550142" };
+    const taken = { conversation_id: "c1", amount_cents: 45_000, currency: "usd", dispute_answer_by: "2031-01-11T09:00:00Z", contact };
+    const ask = async (role: MemberRole) => {
+      const sb = forYouStub(role, MEMBER_PAYLOAD, [], [], [USER_ID], [], [{ ...taken, conversations: { phone_number_id: null } }]);
+      stubFetch(jwksRoute(auth), sb.route);
+      const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", { companyId: COMPANY_ID });
+      return { disputes: (await res.json<{ disputes: unknown[] }>()).disputes, asked: sb.find("GET", "/rest/v1/payment_requests") };
+    };
+    const owner = await ask("owner");
+    expect(owner.disputes).toEqual([{ conversation_id: "c1", amount_cents: 45_000, currency: "usd", answer_by: taken.dispute_answer_by, contact }]);
+    expect(owner.asked[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    const member = await ask("member");
+    expect(member.disputes).toEqual([]);
+    expect(member.asked).toHaveLength(0);
   });
 
   it("passes the selected line and the member's number access to the scoped queue", async () => {
@@ -391,7 +410,7 @@ describe("GET /v1/for-you", () => {
     const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", {
       companyId: COMPANY_ID,
     });
-    await expect(res.json()).resolves.toEqual({ ...empty, not_told: [], has_teammates: false });
+    await expect(res.json()).resolves.toEqual({ ...empty, disputes: [], not_told: [], has_teammates: false });
     expect(sb.find("GET", "/rest/v1/conversations")).toHaveLength(0);
   });
 

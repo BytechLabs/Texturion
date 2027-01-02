@@ -9,7 +9,7 @@ import type { BillingCurrency } from "@loonext/shared";
 import { firstMenuRows, MenuRow, MenuRowSign, undeliveredFirst } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
 import { Section } from "@/components/for-you/section";
-import { answerDay, isLate, paidWays } from "@/components/thread/payment-lines";
+import { isLate, paidWays } from "@/components/thread/payment-lines";
 import type { LineAction } from "@/components/thread/use-money";
 import { useBillWork, useCanCharge } from "@/components/thread/to-bill";
 import { usePaymentActions } from "@/components/thread/use-payment-actions";
@@ -27,8 +27,7 @@ const DAY_MS = 86_400_000;
 /**
  * Who still owes money, with what to do about it: they paid, or they need a
  * reminder (D259). Finished work nobody asked the money for stands above it,
- * because the customer doesn't know yet (D338). A dispute to answer is first: its
- * money is gone if nobody does in time (D365). Absent when everybody has paid.
+ * because the customer doesn't know yet (D338). Absent when everybody has paid.
  */
 export function MoneyOwedSection() {
   const { locale, t } = useLocale();
@@ -45,8 +44,7 @@ export function MoneyOwedSection() {
   const toBill = owed.data?.to_bill ?? [];
   const canCharge = useCanCharge(canSend && toBill.length > 0);
   const payments = undeliveredFirst(owed.data?.data ?? []);
-  const toAnswer = owed.data?.to_answer ?? [];
-  const all = [...toAnswer, ...payments.filter((row) => row.failed_text), ...toBill, ...payments.filter((row) => !row.failed_text)];
+  const all = [...payments.filter((row) => row.failed_text), ...toBill, ...payments.filter((row) => !row.failed_text)];
   const rows = showAll ? all : firstMenuRows(all);
   if (rows.length === 0) return null;
 
@@ -64,9 +62,8 @@ export function MoneyOwedSection() {
   return (
     <Section
       label={t("payments.owedTitle")}
-      figure={total || undefined}
+      figure={total}
       alert={[
-        toAnswer.length > 0 && t("inbox.forYouDisputed", { count: toAnswer.length }),
         toBill.length > 0 && t("inbox.forYouToBill", { count: toBill.length }),
         late > 0 && t("inbox.forYouLate", { count: late }),
       ].filter(Boolean).join(", ") || null}
@@ -84,21 +81,6 @@ export function MoneyOwedSection() {
               note={<MenuRowSign says="unbilled" />}
               busy={bill.busyId === row.quote_id}
               actions={row.can_ask ? waysToBill(row) : []}
-            />
-          );
-        }
-        const answerBy = row.dispute?.answer_by;
-        if (answerBy) {
-          return (
-            <MenuRow
-              key={row.id}
-              conversationId={row.conversation_id}
-              title={contactDisplayName(row.contact, t)}
-              detail={t("payments.stateDisputed")}
-              amount={formatMoney(row.amount_cents, row.currency, row.currency, locale)}
-              note={<span className="font-medium text-warning">{t("payments.answerBy", { date: answerDay(answerBy, locale) })}</span>}
-              busy={false}
-              actions={[]}
             />
           );
         }

@@ -364,15 +364,15 @@ func disputeNote(_ dispute: PaymentDispute, locale: String?) -> String {
     if let outcome = dispute.outcome {
         return AppStrings.translate(locale, outcome == "won" ? "payments.disputeWon" : "payments.disputeLost")
     }
-    guard let day = answerDay(dispute, locale: locale) else {
+    guard let day = answerDay(dispute.answer_by, locale: locale) else {
         return AppStrings.translate(locale, "payments.disputeDeciding")
     }
     return AppStrings.translate(locale, "payments.disputeAnswerBy", ["date": day])
 }
 
 /// "Jan 11". It is never more than a few weeks away, so the year goes without saying.
-func answerDay(_ dispute: PaymentDispute, locale: String?) -> String? {
-    parseWireTimestamp(dispute.answer_by).map {
+func answerDay(_ by: String?, locale: String?) -> String? {
+    parseWireTimestamp(by).map {
         TimestampFormat.shortDate($0, locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 }

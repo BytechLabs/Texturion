@@ -171,8 +171,8 @@ event about a dispute writes a `payment_disputed` line, and stamps `disputed_at`
 and the day until when Stripe takes an answer. While that day is ahead, the payment
 leads the conversation: "Answer in Stripe by Aug 21" with "Open Stripe" beside it,
 and "Export texts and calls" in its menu, because what was said and sent is what a
-bank asks for. It is also first under "Money you're owed" on For you. Both are for
-whoever looks after billing. Once the business has answered, it says that the bank
+bank asks for. It is also at the top of For you. Both are for whoever looks
+after billing. Once the business has answered, it says that the bank
 decides.
 
 **How it ended is said too.** `payment_dispute_won` or `payment_dispute_lost` goes

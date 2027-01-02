@@ -6,6 +6,8 @@ import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.ForYouWaiting
 import com.loonext.android.core.model.TeammateVisit
+import com.loonext.android.core.model.ContactSummary
+import com.loonext.android.core.model.ForYouDispute
 import com.loonext.android.core.model.TextOffer
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -54,6 +56,15 @@ class NeedRowsTest {
         assertEquals("not_told" to "Ana Whitfield", alert.kind to alert.contact.name)
         val stopped = day.copy(not_told = listOf(untold.copy(opted_out = true))).needsYou(now)[1] as NeedRow.TextAlert
         assertEquals("not_told_opted_out", stopped.item.kind)
+    }
+
+    @Test
+    fun `a dispute to answer is first, and its conversation is there once`() {
+        val day = fullDay(now).forYou
+        val taken = ForYouDispute("c1", 45_000, "usd", at(29), ContactSummary("p1", "Jake Thompson", "+14155560144"))
+        val needs = day.copy(disputes = listOf(taken)).needsYou(now)
+        assertEquals(NeedRow.Dispute(taken), needs.first())
+        assertEquals(day.needsYou(now).size, needs.size)
     }
 
     @Test
