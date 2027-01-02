@@ -104,7 +104,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <span className="text-[13px] text-app-muted-2">{label}</span>
-      <span className="text-[13px] tabular-nums text-app-ink">{value}</span>
+      <span className="shrink-0 text-[13px] tabular-nums text-app-ink">{value}</span>
     </div>
   );
 }

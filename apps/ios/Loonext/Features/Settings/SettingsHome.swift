@@ -534,6 +534,7 @@ struct SettingsHome: View {
                         scope: scope,
                         company: company,
                         onRefreshCompany: refreshCompany,
+                        onCompanyUpdated: onCompanyUpdated,
                         onOpenPlans: { path.append(SettingsSection.billing) }
                     )
                 case .numbers:

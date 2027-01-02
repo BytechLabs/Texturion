@@ -520,6 +520,8 @@ fun ShellContent(
     onOpenContacts: () -> Unit,
     /** #503: the waiting-room card's route into a settings section. */
     onOpenSettings: (SettingsSection) -> Unit,
+    /** Goes up when Settings closes: what was changed there shows on the screen under it. */
+    settingsClosed: Int = 0,
     onOpenLeadSources: () -> Unit,
     onOpenCalls: () -> Unit,
     /** #734: a call row's Details action, by the call's carrier session id. */
@@ -599,6 +601,7 @@ fun ShellContent(
             // two callbacks rather than one.
             onOpenContacts = onOpenContacts,
             onOpenSettings = onOpenSettings,
+            settingsClosed = settingsClosed,
             onOpenLeadSources = onOpenLeadSources,
         )
 

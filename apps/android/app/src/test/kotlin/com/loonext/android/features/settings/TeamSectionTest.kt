@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -403,6 +405,30 @@ class TeamSectionTest {
         show()
         press("Hand over this workspace")
         compose.onNodeWithText("Send the offer").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the owner shows results for each person, and a refusal puts the switch back`() {
+        show()
+        val results = compose.onNode(isToggleable() and hasText("Show results for each person"))
+        results.assertIsOff().performClick()
+        waitToSend()
+        assertEquals("""PATCH /v1/company {"response_stats_per_member":true}""", server.sent.single())
+        compose.waitUntil(10_000) { compose.waitForIdle(); messages.isNotEmpty() }
+        results.assertIsOff()
+    }
+
+    @Test
+    fun `a crew of one has nobody to compare, and only the owner decides`() {
+        team(person("m1", "Dana", "owner", userId = viewer.user_id), person("m3", "Alex", "member", gone = "2026-06-01T00:00:00Z"))
+        show()
+        assertTrue(!isShown("Show results for each person"))
+    }
+
+    @Test
+    fun `an admin is not offered the results of each person`() {
+        show(role = "admin")
+        assertTrue(!isShown("Show results for each person"))
     }
 
     @Test

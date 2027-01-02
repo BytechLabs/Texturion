@@ -1293,6 +1293,10 @@ private let settingsMoreIosTwoFactorEn: [String: String] = [
     "settingsMore.graceNoneWarning":
         "Anyone without it is locked out until they set it up.",
     "settingsMore.graceNoneYou": "You don't have it yet.",
+    "settingsMore.teamResultsBody":
+        "In For you, everyone on the team sees how fast each person answers new customers, "
+        + "and how customers rate them.",
+    "settingsMore.teamResultsTitle": "Show results for each person",
     "settingsMore.requireTwoFactor": "Require two-factor for everyone",
     "settingsMore.requireTwoFactorBody":
         "We email everyone the deadline and how to set it up. After that, nobody "
@@ -1369,6 +1373,10 @@ private let settingsMoreIosTwoFactorFr: [String: String] = [
     "settingsMore.graceNoneWarning":
         "Toute personne qui ne l'a pas est bloquée jusqu'à ce qu'elle la configure.",
     "settingsMore.graceNoneYou": "Vous ne l'avez pas encore.",
+    "settingsMore.teamResultsBody":
+        "Dans Pour vous, toute l'équipe voit en combien de temps chaque personne répond "
+        + "aux nouveaux clients, et les notes qu'elle reçoit.",
+    "settingsMore.teamResultsTitle": "Afficher les résultats de chaque personne",
     "settingsMore.requireTwoFactor": "Exiger la double authentification pour tout le monde",
     "settingsMore.requireTwoFactorBody":
         "Nous envoyons à tout le monde la date limite et la marche à suivre par "

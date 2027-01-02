@@ -864,7 +864,9 @@ struct A11ySettingsSurface: View {
             }
         case .team:
             if let company {
-                TeamSectionView(scope: scope, company: company, onRefreshCompany: {}, onOpenPlans: {})
+                TeamSectionView(
+                    scope: scope, company: company, onRefreshCompany: {}, onCompanyUpdated: { self.company = $0 }, onOpenPlans: {}
+                )
             }
         case .calling:
             if let loaded = company {

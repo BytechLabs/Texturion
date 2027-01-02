@@ -71,6 +71,7 @@ export function tryCompany(locale: Locale): CompanyView {
     first_message_identification: false,
     quiet_hours_confirm_enabled: true,
     tags_locked: false,
+    response_stats_per_member: false,
     voicemail_greeting: null,
     call_screening: "flag",
     cnam_display_name: null,

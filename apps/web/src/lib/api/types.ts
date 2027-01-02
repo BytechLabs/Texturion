@@ -604,6 +604,8 @@ export interface CompanyView {
    * for. Attaching an existing tag is never restricted.
    */
   tags_locked: boolean;
+  /** D377: whether For you names each person's reply time and rating. */
+  response_stats_per_member: boolean;
   /** #393: the EXACT suffix such a message will carry, or null when the setting
    *  is off (or the company name is blank). Render and METER this string —
    *  never compose it here, or the count can drift from what is billed. */

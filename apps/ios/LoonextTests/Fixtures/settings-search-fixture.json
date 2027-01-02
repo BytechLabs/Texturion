@@ -296,6 +296,29 @@
    ]
   },
   {
+   "id": "team:team-results",
+   "section": "team",
+   "anchor": "team-results",
+   "page": null,
+   "en": [
+    "Show results for each person",
+    "reply times by person",
+    "response times",
+    "ratings by person",
+    "team results",
+    "performance",
+    "leaderboard"
+   ],
+   "fr": [
+    "Afficher les résultats de chaque personne",
+    "délais de réponse par personne",
+    "temps de réponse",
+    "notes par personne",
+    "résultats de l'équipe",
+    "rendement"
+   ]
+  },
+  {
    "id": "team:require-two-factor",
    "section": "team",
    "anchor": "require-two-factor",
@@ -2724,6 +2747,14 @@
    "visible": "member",
    "ids": [
     "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "response times",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "team:team-results"
    ]
   }
  ]

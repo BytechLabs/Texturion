@@ -415,7 +415,7 @@ export const inboxEn = {
      feeding this card while both phones already said them in French, plus
      the poor-rating line, which no client had converted. */
   satisfactionGapNoneAnswered: "Nobody has answered yet.",
-  satisfactionMemberTooFew: "Too few answers to average yet",
+  satisfactionMemberTooFew: "Too few answers",
   satisfactionGapNoneAsked:
     "Nobody was asked in this time. Customers are asked a few hours after a" +
     " task is marked done.",
@@ -425,7 +425,7 @@ export const inboxEn = {
   satisfactionLoadFailed: "Could not load your ratings.",
   satisfactionArcUp: "Up from {previous} in the {days} days before",
   satisfactionArcDown: "Down from {previous} in the {days} days before",
-  satisfactionGapTooFew: "{copy}, {answered} of {minimum}",
+  satisfactionGapTooFew: "Too few answers to average yet, {answered} of {minimum}",
   satisfactionSame: "About the same as the {days} days before",
   satisfactionRingAria: "{score} out of 5, from {count} answers",
   satisfactionOutOfFive: "out of 5, from {count} answers",
@@ -870,7 +870,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   // --- Satisfaction ----------------------------------------------------------
   satisfactionTitle: "Satisfaction",
   satisfactionGapNoneAnswered: "Personne n'a encore répondu.",
-  satisfactionMemberTooFew: "Trop peu de réponses pour faire une moyenne",
+  satisfactionMemberTooFew: "Trop peu de réponses",
   satisfactionGapNoneAsked:
     "Personne n'a été interrogé durant cette période. Les clients le sont " +
     "quelques heures après qu'une tâche est terminée.",
@@ -880,7 +880,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   satisfactionLoadFailed: "Impossible de charger vos évaluations.",
   satisfactionArcUp: "En hausse par rapport à {previous} au cours des {days} jours précédents",
   satisfactionArcDown: "En baisse par rapport à {previous} au cours des {days} jours précédents",
-  satisfactionGapTooFew: "{copy}, {answered} sur {minimum}",
+  satisfactionGapTooFew: "Trop peu de réponses pour faire une moyenne, {answered} sur {minimum}",
   satisfactionSame: "À peu près comme les {days} jours précédents",
   satisfactionRingAria: "{score} sur 5, à partir de {count} réponses",
   satisfactionOutOfFive: "sur 5, à partir de {count} réponses",

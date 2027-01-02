@@ -175,6 +175,8 @@ export interface CompanyPatch extends Partial<AutomaticTextSettings> {
   quiet_hours_confirm_enabled?: boolean;
   /** #298 (O/A): restrict tag CREATION to the set that already exists. */
   tags_locked?: boolean;
+  /** D377, owner only: name each person's reply time and rating in For you. */
+  response_stats_per_member?: boolean;
   /** D43 Calls v2 (O/A): voicemail greeting (null = spoken default),
    *  screening routing, CNAM display name (<=15 alnum+space; #193: null =
    *  default to the company name, never "no listing"), inbound caller-name
@@ -213,6 +215,10 @@ export function useUpdateCompany() {
         void queryClient.invalidateQueries({ queryKey: keys.voicemailGreetings(companyId) });
       }
       void queryClient.invalidateQueries({ queryKey: keys.settingChoices(companyId) });
+      if ("response_stats_per_member" in patch) {
+        void queryClient.invalidateQueries({ queryKey: keys.responseTimes(companyId) });
+        void queryClient.invalidateQueries({ queryKey: keys.satisfactions(companyId) });
+      }
       if (updated.name !== undefined) {
         // The sidebar company block reads /v1/me.
         void queryClient.invalidateQueries({ queryKey: keys.me });

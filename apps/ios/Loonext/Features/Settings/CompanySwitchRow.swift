@@ -52,7 +52,7 @@ struct CompanySwitchCard<Content: View>: View {
     let label: String
     var supporting: String?
     /// What goes out while it is on, on the card's one line until it is opened.
-    let summary: String
+    var summary: String?
     /// What needs somebody, given where the switch stands now.
     var notice: ((Bool) -> AnyView)?
     let onCompanyUpdated: @MainActor (CompanyView) -> Void

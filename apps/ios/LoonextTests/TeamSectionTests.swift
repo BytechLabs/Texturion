@@ -219,7 +219,8 @@ final class TeamSectionTests: XCTestCase {
             ) { server in
                 page {
                     TeamSectionView(
-                        scope: scope(server, role: role), company: company, onRefreshCompany: {}, onOpenPlans: {}
+                        scope: scope(server, role: role), company: company, onRefreshCompany: {}, onCompanyUpdated: { _ in },
+                        onOpenPlans: {}
                     )
                 }
             }

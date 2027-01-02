@@ -9,8 +9,9 @@ import TeamSettingsPage from "./page";
 // `vi.mock` is hoisted above every `const` in this file, so the spies have to
 // be created inside `vi.hoisted` — a plain `const` above the mock is still a
 // temporal-dead-zone reference by the time the factory runs.
-const { createInvite, resendInvite, revokeInvite, updateInvite, updateRole, writeText, invites, company, members, session, newcomer } = vi.hoisted(
+const { updateCompany, createInvite, resendInvite, revokeInvite, updateInvite, updateRole, writeText, invites, company, members, session, newcomer } = vi.hoisted(
   () => ({
+    updateCompany: vi.fn(),
     createInvite: vi.fn(),
     resendInvite: vi.fn(),
     revokeInvite: vi.fn(),
@@ -20,7 +21,7 @@ const { createInvite, resendInvite, revokeInvite, updateInvite, updateRole, writ
     // Mutable so a test can put a pending invite in the list; the default is
     // the empty workspace every other assertion here wants.
     invites: { rows: [] as Record<string, unknown>[] },
-    company: { plan: "pro", seat_limit: 10, mfa_required_at: null },
+    company: { plan: "pro", seat_limit: 10, mfa_required_at: null, response_stats_per_member: false },
     members: { rows: [] as Record<string, unknown>[] },
     session: { role: "owner", userId: "u1" },
     newcomer: { numbers: [] as Record<string, unknown>[] },
@@ -68,6 +69,8 @@ vi.mock("@/lib/api/companies", () => ({
     data: company,
     refetch: vi.fn(),
   }),
+  useUpdateCompany: () => ({ isPending: false, mutate: updateCompany }),
+  useSettingChoices: () => ({ data: { data: [] } }),
 }));
 vi.mock("@/lib/company/provider", () => ({
   useActiveCompany: () => session,
@@ -125,6 +128,41 @@ const byEmail = (address: string) => {
   press("Invite by email");
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: address } });
 };
+
+// D377
+describe("results for each person", () => {
+  const name = "Show results for each person";
+  beforeEach(() => {
+    company.response_stats_per_member = false;
+    updateCompany.mockReset();
+  });
+
+  it("is the owner's switch, and says that everybody sees them", () => {
+    members.rows = [OWNER, JO];
+    render(<TeamSettingsPage />);
+    expect(screen.getByText(/^In For you, everyone on the team sees/)).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("switch", { name }));
+    expect(updateCompany.mock.calls[0]?.[0]).toEqual({ response_stats_per_member: true });
+  });
+
+  it("isn't offered to an admin, or to a crew of one unless it is on", () => {
+    members.rows = [OWNER, JO];
+    session.role = "admin";
+    const { unmount } = render(<TeamSettingsPage />);
+    expect(screen.queryByRole("switch", { name })).toBeNull();
+    unmount();
+
+    session.role = "owner";
+    members.rows = [OWNER, { ...JO, deactivated_at: "2026-06-01T00:00:00Z" }];
+    const alone = render(<TeamSettingsPage />);
+    expect(screen.queryByRole("switch", { name })).toBeNull();
+    alone.unmount();
+
+    company.response_stats_per_member = true;
+    render(<TeamSettingsPage />);
+    expect(screen.getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true");
+  });
+});
 
 describe("a team with no seats left", () => {
   beforeEach(() => {

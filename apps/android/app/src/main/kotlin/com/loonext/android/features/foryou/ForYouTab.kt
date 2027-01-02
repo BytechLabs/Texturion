@@ -115,6 +115,8 @@ fun ForYouTab(
     onOpenTasks: (assignee: String) -> Unit,
     /** Opens another workspace, once an invite to it was accepted here. */
     onSwitchWorkspace: (companyId: String) -> Unit,
+    /** Goes up when Settings closes: what was changed there shows here. */
+    settingsClosed: Int = 0,
 ) {
     var refreshKey by remember { mutableStateOf(0) }
     val lines = availableLines(me.company?.numbers.orEmpty())
@@ -300,6 +302,8 @@ fun ForYouTab(
     LaunchedEffect(companyId) {
         graph.textQuestion.answered.collect { refreshKey++ }
     }
+    val settingsClosedBefore = remember { settingsClosed }
+    LaunchedEffect(settingsClosed) { if (settingsClosed != settingsClosedBefore) refreshKey++ }
     // #215: heal a frame missed while backgrounded/blurred by revalidating on
     // return to the foreground.
     ResyncOnResume(companyId) { refreshKey++ }

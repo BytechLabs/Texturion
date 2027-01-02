@@ -25,7 +25,10 @@ import androidx.compose.ui.unit.Density
 import com.loonext.android.core.model.LeadSourceCount
 import com.loonext.android.core.model.PipelineReport
 import com.loonext.android.core.model.PipelineReportResponse
+import com.loonext.android.core.model.ResponseTimeMember
 import com.loonext.android.core.model.ResponseTimeReport
+import com.loonext.android.core.model.ResponseTimeSide
+import com.loonext.android.core.model.SatisfactionMember
 import com.loonext.android.core.model.SatisfactionReport
 import com.loonext.android.core.model.LeadSourceReport
 import com.loonext.android.features.foryou.LeadSourcesCard
@@ -298,6 +301,12 @@ class DashboardScreenshotTest {
                             unanswered = 2,
                             median_seconds = 372.0,
                             p90_seconds = 1840.0,
+                            business_hours = ResponseTimeSide(leads = 3, answered = 2, median_seconds = 240.0),
+                            after_hours = ResponseTimeSide(leads = 1),
+                            by_member = listOf(
+                                ResponseTimeMember("u1", name = "Dana Sample", answered = 1, median_seconds = 240.0),
+                                ResponseTimeMember("u2", name = "Jo Painter", answered = 1, median_seconds = 1500.0),
+                            ),
                         ),
                         days = 30,
                         onWindow = {},
@@ -330,6 +339,10 @@ class DashboardScreenshotTest {
                             distribution = mapOf("5" to 3, "4" to 2),
                             poor = 0,
                             minimum_sample = 3,
+                            by_member = listOf(
+                                SatisfactionMember("u1", "Dana Sample", answered = 4, average = 4.8),
+                                SatisfactionMember("u2", "Jo Painter", answered = 1),
+                            ),
                         ),
                         days = 30,
                         onWindow = {},

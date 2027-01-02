@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "resultsForEachPerson",
+      "date": "2027-01-02",
+      "href": "/settings/team",
+      "en": {
+        "title": "Reply times for each person",
+        "body": "An owner can turn on Show results for each person in Settings, Team. Everyone then sees in For you how fast each person answers new customers, and how customers rate them."
+      },
+      "fr": {
+        "title": "Les délais de réponse de chacun",
+        "body": "Un propriétaire peut activer Afficher les résultats de chaque personne dans Paramètres, Équipe. Tout le monde voit alors en combien de temps chacun répond aux nouveaux clients, et ses notes."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",

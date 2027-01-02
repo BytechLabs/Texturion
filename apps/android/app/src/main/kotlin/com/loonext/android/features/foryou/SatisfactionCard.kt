@@ -3,7 +3,9 @@ package com.loonext.android.features.foryou
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -241,6 +243,7 @@ private fun SatisfactionRows(report: SatisfactionReport) {
                 report.distribution[score.toString()].toString(),
             )
         }
+        if (stars.isNotEmpty() && members.isNotEmpty()) Spacer(Modifier.height(8.dp))
         members.forEach { member ->
             SatisfactionDetailRow(
                 member.name ?: t("inbox.satisfactionMemberFallback"),

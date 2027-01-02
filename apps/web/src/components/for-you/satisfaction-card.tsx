@@ -78,7 +78,6 @@ export function satisfactionGap(
   if (report.asked === 0) return t(SATISFACTION_COPY.none_asked);
   if (report.answered === 0) return t(SATISFACTION_COPY.none_answered);
   return t("inbox.satisfactionGapTooFew", {
-    copy: t(SATISFACTION_COPY.too_few),
     answered: report.answered,
     minimum: report.minimum_sample,
   });
@@ -88,7 +87,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <span className="text-[13px] text-app-muted-2">{label}</span>
-      <span className="text-[13px] tabular-nums text-app-ink">{value}</span>
+      <span className="shrink-0 text-[13px] tabular-nums text-app-ink">{value}</span>
     </div>
   );
 }
@@ -238,13 +237,15 @@ function Rows({ report, t }: { report: SatisfactionReport; t: Translate }) {
           value={String(report.distribution[String(score)])}
         />
       ))}
-      {members.map((member) => (
-        <Row
-          key={member.user_id}
-          label={member.name ?? t("inbox.satisfactionMemberFallback")}
-          value={member.average === null ? t(SATISFACTION_COPY.too_few) : formatSatisfaction(member.average, t.locale)}
-        />
-      ))}
+      <div className={cn(stars.length > 0 && members.length > 0 && "pt-2")}>
+        {members.map((member) => (
+          <Row
+            key={member.user_id}
+            label={member.name ?? t("inbox.satisfactionMemberFallback")}
+            value={member.average === null ? t(SATISFACTION_COPY.too_few) : formatSatisfaction(member.average, t.locale)}
+          />
+        ))}
+      </div>
       {report.truncated && (
         <p className="pt-1 text-[12px] text-app-muted-2">
           {t("inbox.satisfactionTruncated", { count: report.row_limit })}

@@ -13071,3 +13071,12 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+
+## D377 - an owner can show reply times and ratings for each person
+
+- The server could name each person's reply time and rating since the two cards in For you were made, but no app had the
+  switch, so nobody could turn it on. It stands in Settings, Team: "Show results for each person".
+- **Off until an owner turns it on**, and only the owner can. In some crews such numbers help, in others they hurt.
+  One switch for both cards, because it is one decision: to look at people, or at the business.
+- **Everybody sees them, not only the owner**, and the switch says so before it is pressed. Nobody is measured unseen.
+- A crew of one isn't offered it. If it is on already, it stays there to turn off.

@@ -383,7 +383,7 @@ enum InboxStrings {
             "inbox.satisfactionPoorOne": "1 task needed a call back",
             "inbox.satisfactionPoorMany": "{count} tasks needed a call back",
             "inbox.satisfactionOpenJob": "Open task",
-            "inbox.satisfactionMemberTooFew": "Too few answers to average yet",
+            "inbox.satisfactionMemberTooFew": "Too few answers",
             "inbox.satisfactionPoorHint":
                 "Opens the inbox to follow up with unhappy customers",
             "inbox.satisfactionTruncated": "Showing the most recent {count} ratings.",
@@ -762,8 +762,7 @@ enum InboxStrings {
             "inbox.satisfactionPoorOne": "1 tâche a nécessité un rappel",
             "inbox.satisfactionPoorMany": "{count} tâches ont nécessité un rappel",
             "inbox.satisfactionOpenJob": "Ouvrir la tâche",
-            "inbox.satisfactionMemberTooFew":
-                "Trop peu de réponses pour faire une moyenne",
+            "inbox.satisfactionMemberTooFew": "Trop peu de réponses",
             "inbox.satisfactionPoorHint":
                 "Ouvre la boîte de réception pour faire un suivi auprès des "
                 + "clients insatisfaits",

@@ -195,7 +195,7 @@ is not a leaderboard, and the opt-in is the control.
 
 `null` rather than `[]` is deliberate — "the owner has not opted in" and "nobody
 has answered anything" are different facts. Neither has rows on the panel
-(D284). The setting is on the server only: no app shows a switch for it yet.
+(D284). The owner's switch is in Settings, Team (D377).
 
 ## Exactness, and the one cap
 

@@ -84,8 +84,10 @@ struct TeamSectionView: View {
     let scope: SettingsScope
     let company: CompanyView
     let onRefreshCompany: @MainActor () -> Void
+    let onCompanyUpdated: @MainActor (CompanyView) -> Void
     let onOpenPlans: @MainActor () -> Void
 
+    @Environment(\.appLocale) private var appLocale
     @State private var state: LoadState<TeamData> = .loading
     @State private var refreshKey = 0
 
@@ -112,6 +114,19 @@ struct TeamSectionView: View {
                     onOpenPlans: onOpenPlans
                 )
                 if !isChangingHands { ownershipCard(data) }
+                if scope.role == MemberRole.owner, !isOnOwn(data) || company.response_stats_per_member {
+                    CompanySwitchCard(
+                        anchor: "team-results",
+                        scope: scope,
+                        settingKey: "response_stats_per_member",
+                        saved: company.response_stats_per_member,
+                        onByDefault: false,
+                        label: AppStrings.translate(appLocale, "settingsMore.teamResultsTitle"),
+                        supporting: AppStrings.translate(appLocale, "settingsMore.teamResultsBody"),
+                        onCompanyUpdated: onCompanyUpdated,
+                        content: { _ in EmptyView() }
+                    )
+                }
                 if scope.role == MemberRole.owner {
                     RequireTwoFactorCard(scope: scope, company: company, onChanged: onRefreshCompany)
                 }
@@ -145,6 +160,11 @@ struct TeamSectionView: View {
                 state = .failed(error.userMessage)
             }
         }
+    }
+
+    /// D377: a crew of one has nobody to compare.
+    private func isOnOwn(_ data: TeamData) -> Bool {
+        data.members.count { $0.deactivated_at == nil } < 2
     }
 
     /// Shown to everybody, a plain member included: a colleague is often the first to

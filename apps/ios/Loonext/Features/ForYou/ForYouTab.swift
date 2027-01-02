@@ -18,6 +18,8 @@ struct ForYouTab: View {
     let onOpenNotifications: @MainActor () -> Void
     /// Opens another workspace, once an invite to it was accepted here.
     let onSwitchWorkspace: @MainActor (String) -> Void
+    /// Goes up when Settings closes: what was changed there shows here.
+    var settingsClosed = 0
 
     @Environment(\.appLocale) private var appLocale
     @State private var state: LoadState<ForYou> = .loading
@@ -201,6 +203,7 @@ struct ForYouTab: View {
         // backgrounded (a new unread, a task change) shows on return.
         .resyncOnForeground { refreshKey += 1 }
         .onChange(of: AskToText.shared.answers) { refreshKey += 1 }
+        .onChange(of: settingsClosed) { refreshKey += 1 }
     }
 
     private var header: ForYouHeader {
