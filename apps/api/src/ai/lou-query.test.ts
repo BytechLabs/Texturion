@@ -72,7 +72,7 @@ describe("what Lou can read", () => {
 
   it("is told to the model without the workspace column, in a few thousand characters", () => {
     const text = louSchemaText();
-    expect(text).toContain("tasks (tasks: work to do");
+    expect(text).toContain("tasks (work to do");
     expect(text).toContain("status one of new|open|waiting|closed");
     expect(text).not.toContain("company_id");
     expect(text.length).toBeLessThan(16_000);

@@ -21,8 +21,8 @@ import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { louOperation } from "./lou-operations";
-import { LOU_ONE_THING, louFieldTable, louPathTables } from "./lou-proposals";
-import type { LouProposal } from "./lou-proposals";
+import { LOU_NEVER_ONESELF, LOU_ONE_THING, LOU_ONLY_WHILE, LOU_STILL_ON_THE_TEAM, louFieldTable, louHeldEntries, louPathTables } from "./lou-proposals";
+import type { LouHeldPart, LouProposal, LouRuledOut } from "./lou-proposals";
 import { LOU_READABLE } from "./lou-query";
 import { louName, louSql } from "./lou-reader";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
@@ -83,6 +83,11 @@ interface Calling {
    * JSON. Not there where everything read is the row's own.
    */
   readonly from?: LouQuery;
+  /**
+   * Whose name the record is called by, where that is somebody of the crew: their id. Two of
+   * the crew who read alike cannot be told apart by it, and such a record has no name.
+   */
+  readonly crew?: LouQuery;
   readonly name: (row: LouRow, said: Said) => string | null;
   readonly which: (row: LouRow, said: Said) => string | null;
   /** The name is somebody's own words, cut short, where the record has words: what the server says of one that has none is the server's. */
@@ -105,7 +110,7 @@ const listed = (...parts: readonly (string | null)[]): string | null => {
 };
 
 /** A name made with a customer in it: "Text to Avery Stone". Nothing where the customer has no name to give. */
-function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith"): Calling["name"] {
+function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor" | "onCall"): Calling["name"] {
   return function named(row, said) {
     const who = words(row.who);
     if (who === null) return null;
@@ -124,6 +129,33 @@ function ownWords(empty: (row: LouRow) => "noWords" | "noWordsNote" | "noWordsCo
     const body = words(row.name);
     return body === null ? LOU_CARD_WORDS.names[empty(row)][said.at] : clipped(body);
   };
+}
+
+/** The days of the row, first to last, as the person reads a day. One day is said once. */
+function days(row: LouRow, said: Said): string | null {
+  const [first, last] = [words(row.first), words(row.last)];
+  if (first === null || last === null) return null;
+  const shown = (day: string): string => louShown(day, said.showing);
+  return first === last ? shown(first) : filled(LOU_CARD_WORDS.names.daysThrough[said.at], { first: shown(first), last: shown(last) });
+}
+
+/** The stretch of time of the row, from its start to its end, as the person reads times. */
+function stretch(row: LouRow, said: Said): string | null {
+  const [first, last] = [words(row.first), words(row.last)];
+  if (first === null || last === null) return null;
+  return filled(LOU_CARD_WORDS.names.timesThrough[said.at], { first: louShown(first, said.showing), last: louShown(last, said.showing) });
+}
+
+/**
+ * When a shift runs, and the one number it is for where it is for one only. A shift for a
+ * number the person cannot read has nothing that says which it is, so it has no name.
+ */
+function shift(row: LouRow, said: Said): string | null {
+  const when = stretch(row, said);
+  if (when === null || typeof row.one !== "boolean") return null;
+  if (!row.one) return when;
+  const line = words(row.line);
+  return line === null ? null : listed(when, filled(LOU_CARD_WORDS.names.onlyFor[said.at], { line }));
 }
 
 /** Who wrote it and when. */
@@ -168,27 +200,85 @@ function crewReadsAs(row: LouRow, said: Said): string | null {
 /**
  * The people of the crew that a card cannot tell from somebody else: another of the crew
  * reads the same, in their name and in what says which. Read as the person, in one read.
+ * Each is there twice: by their own id, and by the id of their row on the team.
  */
 export async function louUnclearCrew(reader: LouReader, showing: LouShowing): Promise<Set<string>> {
   const said: Said = { showing, at: AT[showing.locale] };
-  const rows = await reader.read(louSql`select r.user_id::text as lou_id, ${LOU_CREW_READ} from ${louName("profiles")} as r`);
+  const rows = await reader.read(
+    louSql`select r.user_id::text as lou_id, (select m.id::text from company_members as m where m.user_id = r.user_id limit 1) as lou_row, ${LOU_CREW_READ} from ${louName("profiles")} as r`,
+  );
   const reads = new Map<string, Set<string>>();
+  const onTheTeam = new Map<string, string>();
   for (const row of rows) {
     const as = crewReadsAs(row, said);
     if (typeof row.lou_id !== "string" || as === null) continue;
     reads.set(as, (reads.get(as) ?? new Set<string>()).add(row.lou_id));
+    if (typeof row.lou_row === "string") onTheTeam.set(row.lou_id, row.lou_row);
   }
   const unclear = new Set<string>();
   for (const alike of reads.values()) {
-    if (alike.size > 1) for (const id of alike) unclear.add(id);
+    if (alike.size <= 1) continue;
+    for (const id of alike) {
+      unclear.add(id);
+      const theirs = onTheTeam.get(id);
+      if (theirs !== undefined) unclear.add(theirs);
+    }
   }
   return unclear;
 }
 
-/** The people of the crew these requests name themselves, in their path, body and query. */
+/** The tables somebody of the crew is named in: as a person, and as their row on the team. */
+const CREW_TABLES = ["profiles", "company_members"] as const;
+
+/** The people of the crew these requests name themselves, in their path, body and query: by their own id, or by their row on the team. */
 export function louCrewNamed(proposals: readonly LouProposal[]): Set<string> {
   const people = new Set<string>();
-  for (const proposal of proposals) for (const id of namedBy(proposal, null).get("profiles") ?? []) people.add(id);
+  for (const proposal of proposals) {
+    const named = namedBy(proposal, null);
+    for (const table of CREW_TABLES) for (const id of named.get(table) ?? []) people.add(id);
+  }
+  return people;
+}
+
+/**
+ * Whether any of these is for somebody who is off the team, where the app refuses it once
+ * they are: the first found, or null. Read as the person, once for each person named.
+ * Whoever cannot be read cannot be told from somebody who has left.
+ */
+export async function louOffTheTeam(proposals: readonly LouProposal[], reader: LouReader): Promise<LouNotToThemFound<"unreadable" | "already_left"> | null> {
+  const read = new Map<string, boolean | null>();
+  for (const proposal of proposals) {
+    const field = own(LOU_STILL_ON_THE_TEAM, proposal.op);
+    if (field === undefined) continue;
+    const who: unknown = isRecord(proposal.body) ? proposal.body[field] : undefined;
+    if (typeof who !== "string") return { why: "unreadable", proposal, who: null };
+    if (!read.has(who)) {
+      const rows = await reader.read(louSql`select (r.deactivated_at is not null) as lou_left from ${louName("company_members")} as r where r.user_id = ${who}::uuid limit 1`);
+      const left = rows[0]?.lou_left;
+      read.set(who, typeof left === "boolean" ? left : null);
+    }
+    const left = read.get(who) ?? null;
+    if (left === null) return { why: "unreadable", proposal, who };
+    if (left) return { why: "already_left", proposal, who };
+  }
+  return null;
+}
+
+/**
+ * The people of the crew behind the records these requests name: whose time off it is.
+ * Such a record is called by that person, so where they read like another of the crew the
+ * card could not say whose it is. Read as the person, one read for each such table, and
+ * nothing is read where no request names such a record.
+ */
+export async function louCrewBehind(proposals: readonly LouProposal[], reader: LouReader): Promise<Set<string>> {
+  const people = new Set<string>();
+  const named = gathered(proposals.map((proposal) => namedBy(proposal, null)));
+  for (const [table, ids] of named) {
+    const calling = own(LOU_CALLED, table);
+    if (calling?.crew === undefined || ids.size === 0) continue;
+    const rows = await reader.read(louSql`select ${calling.crew}::text as lou_crew from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`);
+    for (const row of rows) if (typeof row.lou_crew === "string") people.add(row.lou_crew);
+  }
   return people;
 }
 
@@ -211,6 +301,14 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     name: withWho("callWith"),
     which: at,
   },
+  // A row on the team is called as the person whose it is.
+  company_members: {
+    key: "id",
+    read: louSql`${member(louSql`r.user_id`)} as name, r.role::text as role, (r.deactivated_at is not null) as gone`,
+    from: louSql`jsonb_build_array(r.user_id)`,
+    name: plain,
+    which: crewWhich,
+  },
   contact_addresses: { key: "id", read: louSql`r.address as name`, name: plain, which: none },
   contact_phones: { key: "id", read: louSql`r.phone_e164 as name`, name: plain, which: none },
   contacts: {
@@ -228,6 +326,16 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     which: (row, said) => listed(words(row.line), at(row, said)),
   },
   lead_sources: { key: "id", read: louSql`r.name as name`, name: plain, which: none },
+  // Time off is called by whose it is, and its days say which.
+  member_time_off: {
+    key: "id",
+    read: louSql`${member(louSql`r.user_id`)} as who, r.starts_on::text as first, r.ends_on::text as last`,
+    from: louSql`jsonb_build_array(r.user_id)`,
+    crew: louSql`r.user_id`,
+    // Whose it is alone does not say which of their times off it is: without its days it has no name.
+    name: (row, said) => (days(row, said) === null ? null : withWho("timeOffFor")(row, said)),
+    which: days,
+  },
   messages: {
     key: "id",
     read: louSql`r.body as name, r.direction as direction, ${time(louSql`r.created_at`)} as at, (case when r.direction = 'inbound' then ${customerIn(louSql`r.conversation_id`)} else ${member(louSql`r.sent_by_user_id`)} end) as by`,
@@ -235,6 +343,16 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     name: ownWords((row) => (row.direction === "note" ? "noWordsNote" : "noWords")),
     which: byAndAt,
     quoted: true,
+  },
+  // A shift is called by who is on call, and when it runs says which.
+  on_call_shifts: {
+    key: "id",
+    read: louSql`${member(louSql`r.user_id`)} as who, ${time(louSql`r.starts_at`)} as first, ${time(louSql`r.ends_at`)} as last, (r.phone_number_id is not null) as one, (select coalesce(nullif(btrim(n.label), ''), n.number_e164) from phone_numbers as n where n.id = r.phone_number_id limit 1) as line`,
+    from: louSql`jsonb_build_array(r.user_id, r.phone_number_id)`,
+    crew: louSql`r.user_id`,
+    // Who is on call alone does not say which of their shifts it is: without its times it has no name.
+    name: (row, said) => (shift(row, said) === null ? null : withWho("onCall")(row, said)),
+    which: shift,
   },
   payment_requests: {
     key: "id",
@@ -453,6 +571,19 @@ function partsOf(proposal: LouProposal): Map<string, string> {
   return whose;
 }
 
+/**
+ * The entry of a list that a proposal's path names: an item of a task's checklist. It is no
+ * row, so it is read in the list its record holds. Null where the path names none.
+ */
+function entryNamed(proposal: LouProposal): { readonly part: LouHeldPart; readonly holder: string; readonly id: string } | null {
+  for (const one of louPathTables(proposal.op)) {
+    const holder = one.held === null ? undefined : proposal.ids[one.held.under];
+    const id = proposal.ids[one.name];
+    if (one.held !== null && holder !== undefined && id !== undefined) return { part: one.held, holder, id };
+  }
+  return null;
+}
+
 /** Each set of ids with those of every other proposal, so that a table is read once. */
 function gathered(all: readonly Map<string, Set<string>>[]): Map<string, Set<string>> {
   const whole = new Map<string, Set<string>>();
@@ -484,6 +615,12 @@ export interface LouSaw extends LouSeen {
    * a customer or a colleague wrote.
    */
   readonly outside: readonly (string | null)[] | null;
+  /**
+   * For a change to one entry of a list a record holds: all that entry holds, with nothing
+   * for an entry that is not there. Null for every other change. For the server alone, to
+   * tell whether the entry is still what it was when a press began.
+   */
+  readonly part: { readonly entry: Readonly<Record<string, unknown>> | null } | null;
 }
 
 /**
@@ -515,6 +652,92 @@ export interface LouSeeing {
   readonly currency: string | null;
   /** Who is pressing, where somebody is. What they wrote themselves is not something that came in from others. */
   readonly by?: string;
+}
+
+/** Why a change that is only ever done to somebody else is not done to the one it names. */
+export type LouNotToThem =
+  /** Whose row it is could not be read, so they cannot be told from the person asking. */
+  | "unreadable"
+  /** It is the person asking or pressing. */
+  | "ones_own"
+  /** They have left already: it is not done twice. */
+  | "already_left"
+  /** It is never done to them, as the app itself refuses. */
+  | "stays"
+  /** It names that same person again for what cannot be theirs. */
+  | "same_person";
+
+/** What was found of a change that is not to be done to the one it names: why, which request, and the record that names them. */
+export interface LouNotToThemFound<Why extends LouNotToThem = LouNotToThem> {
+  readonly why: Why;
+  readonly proposal: LouProposal;
+  /** The record a card would call them by: their row on the team, or the person. Null where the request names none. */
+  readonly who: string | null;
+}
+
+/**
+ * Whether any of these is not to be done to the one it names, where it is only ever done
+ * to somebody else: the first found, or null. Read as the person, one read for each such
+ * change, before it is proposed and again before a press sends anything.
+ */
+export async function louNotToThem(proposals: readonly LouProposal[], reader: LouReader, by: string): Promise<LouNotToThemFound | null> {
+  for (const proposal of proposals) {
+    const never = own(LOU_NEVER_ONESELF, proposal.op);
+    if (never === undefined) continue;
+    const id = proposal.ids[never.param];
+    const found = (why: LouNotToThem): LouNotToThemFound => ({ why, proposal, who: id ?? null });
+    if (id === undefined) return found("unreadable");
+    const rows = await reader.read(
+      louSql`select r.${louName(never.user)}::text as lou_whose, (r.${louName(never.left)} is not null) as lou_left, r.${louName(never.stays.column)}::text as lou_stays from ${louName(never.table)} as r where r.id = ${id}::uuid limit 1`,
+    );
+    const [row] = rows;
+    const whose = row?.lou_whose;
+    if (row === undefined || typeof whose !== "string" || typeof row.lou_left !== "boolean" || typeof row.lou_stays !== "string") return found("unreadable");
+    if (whose.toLowerCase() === by.toLowerCase()) return found("ones_own");
+    if (row.lou_left) return found("already_left");
+    if (row.lou_stays === never.stays.is) return found("stays");
+    const held = { ...(isRecord(proposal.body) ? proposal.body : {}), ...(isRecord(proposal.query) ? proposal.query : {}) };
+    const also = never.notAlso === undefined ? undefined : held[never.notAlso];
+    if (typeof also === "string" && also.toLowerCase() === whose.toLowerCase()) return found("same_person");
+  }
+  return null;
+}
+
+/** What was found of a change that its record, as it stands, rules out: why, which request, and the record. */
+export interface LouRuledOutFound {
+  readonly why: LouRuledOut;
+  readonly proposal: LouProposal;
+  /** The record a card would call it by. Null where the request names none. */
+  readonly what: string | null;
+}
+
+/**
+ * Whether the record of any of these, as it stands, rules the change out or would make
+ * something else of it than its card says: the first found, or null. Read as the person,
+ * one read for each such change, before it is proposed and again before a press sends
+ * anything. A record that cannot be read whole is not one the change is known to fit.
+ */
+export async function louRuledOut(proposals: readonly LouProposal[], reader: LouReader): Promise<LouRuledOutFound | null> {
+  for (const proposal of proposals) {
+    const only = own(LOU_ONLY_WHILE, proposal.op);
+    if (only === undefined) continue;
+    const id = proposal.ids[only.param];
+    const found = (why: LouRuledOut): LouRuledOutFound => ({ why, proposal, what: id ?? null });
+    if (id === undefined) return found("unclear_state");
+    let list = louSql`r.id::text as lou_id`;
+    for (const column of only.reads) list = louSql`${list}, r.${louName(column)}::text as ${louName(`lou_${column}`)}`;
+    const [row] = await reader.read(louSql`select ${list} from ${louName(only.table)} as r where r.id = ${id}::uuid limit 1`);
+    if (row === undefined) return found("unclear_state");
+    const held: Record<string, string | null> = {};
+    for (const column of only.reads) {
+      const value = Object.hasOwn(row, `lou_${column}`) ? row[`lou_${column}`] : undefined;
+      if (value !== null && typeof value !== "string") return found("unclear_state");
+      held[column] = value;
+    }
+    const why = only.rules(held);
+    if (why !== null) return found(why);
+  }
+  return null;
 }
 
 /**
@@ -585,7 +808,8 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     if (calling === undefined) continue;
     const part = own(LOU_PART_OF, table);
     const whose = part === undefined ? louSql`null::text` : louSql`r.${louName(part.by)}::text`;
-    const columns = calling.from === undefined ? calling.read : louSql`${calling.read}, ${calling.from} as lou_from`;
+    const others = calling.from === undefined ? calling.read : louSql`${calling.read}, ${calling.from} as lou_from`;
+    const columns = calling.crew === undefined ? others : louSql`${others}, ${calling.crew}::text as lou_crew`;
     const rows = await reader.read(
       louSql`select r.${louName(calling.key)}::text as lou_id, ${whose} as lou_part, ${columns} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
     );
@@ -601,9 +825,38 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     }
   }
 
+  // The list each entry named is in, as the person reads it now, one read a list.
+  const entries = proposals.map((proposal) => (LOU_CARD_NOT_YET.includes(proposal.op) ? null : entryNamed(proposal)));
+  const lists = new Map<string, unknown>();
+  const listsWanted = new Map<string, { part: LouHeldPart; holders: Set<string> }>();
+  for (const entry of entries) {
+    if (entry === null) continue;
+    const key = `${entry.part.table} ${entry.part.column}`;
+    const of = listsWanted.get(key) ?? { part: entry.part, holders: new Set<string>() };
+    of.holders.add(entry.holder);
+    listsWanted.set(key, of);
+  }
+  for (const [key, { part, holders }] of listsWanted) {
+    const rows = await reader.read(
+      louSql`select r.id::text as lou_id, to_jsonb(r.${louName(part.column)})::text as lou_held from ${louName(part.table)} as r where r.id = any(${[...holders]}::uuid[])`,
+    );
+    for (const row of rows) {
+      if (typeof row.lou_id !== "string" || typeof row.lou_held !== "string") continue;
+      try {
+        lists.set(`${key} ${row.lou_id}`, JSON.parse(row.lou_held) as unknown);
+      } catch {
+        // A list that cannot be read holds no entry to name.
+      }
+    }
+  }
+
   // Somebody of the crew that reads like another has no name here: the card could not say which of them is meant.
-  if ((gathered(named).get("profiles")?.size ?? 0) > 0) {
-    for (const id of await louUnclearCrew(reader, showing)) called.delete(`profiles ${id}`);
+  // The same for a record that is called by somebody of the crew.
+  const byCrew = [...read].filter(([, row]) => typeof row.lou_crew === "string");
+  if (byCrew.length > 0 || CREW_TABLES.some((table) => (gathered(named).get(table)?.size ?? 0) > 0)) {
+    const unclear = await louUnclearCrew(reader, showing);
+    for (const id of unclear) for (const table of CREW_TABLES) called.delete(`${table} ${id}`);
+    for (const [key, row] of byCrew) if (unclear.has(String(row.lou_crew))) called.delete(key);
   }
 
   const seen = proposals.map(async (proposal, index): Promise<LouSaw> => {
@@ -625,6 +878,17 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
         names.set(id, one.called);
       }
     }
+    // An entry is called by its own words as the list holds them, and all it holds is in the mark: ticked, reworded
+    // or gone, the card is no longer what is there. Only a proposal that names one has this in its mark.
+    const entry = entries[index] ?? null;
+    let part: { part?: Readonly<Record<string, unknown>> | null } = {};
+    if (entry !== null) {
+      const held = louHeldEntries(lists.get(`${entry.part.table} ${entry.part.column} ${entry.holder}`), entry.part)?.filter((one) => one.id === entry.id) ?? [];
+      const [found] = held.length === 1 ? held : [];
+      const name = oneLine(found?.words ?? "");
+      if (name !== "") names.set(entry.id, { name, which: null, quoted: true });
+      part = { part: found?.entry ?? null };
+    }
     const lookup: LouNames = { get: (id) => names.get(id) };
     const before = befores[index] ?? null;
     rows.sort(([one], [other]) => (one < other ? -1 : 1));
@@ -632,7 +896,7 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     const takes = takenIn(proposal);
     const took = takes === null ? {} : { takes: takes.ids.map((id) => taken.get(`${takes.takes.table} ${id}`) ?? null) };
     const cameIn = takes === null ? null : takes.ids.map((id) => outside.get(`${takes.takes.table} ${id}`) ?? null);
-    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency, ...took }), from, outside: cameIn };
+    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency, ...took, ...part }), from, outside: cameIn, part: entry === null ? null : { entry: part.part ?? null } };
   });
   return Promise.all(seen);
 }

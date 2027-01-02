@@ -3,6 +3,10 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.passkeysTitle": "Confirm it’s you with a touch",
+            "whatsNew.passkeysBody": "Turn on two-factor authentication with a passkey, and your face, fingerprint or screen lock replaces the six-digit code. It works on the website and in the apps.",
+            "whatsNew.partOfADayTitle": "Move only part of a day",
+            "whatsNew.partOfADayBody": "In Move day, take the tick off a visit that can stay. Press one to give it a day, time or person of its own. You see it all before anything is saved, and one Undo takes it back.",
             "whatsNew.changeBeforeBookingTitle": "Plan the week your way",
             "whatsNew.changeBeforeBookingBody": "Press a visit in Book all to give it another day, time or person before anything is booked. The new time fits beside the others.",
             "whatsNew.dayWithNoSignalTitle": "Your day opens with no signal",
@@ -23,12 +27,12 @@ enum WhatsNewStrings {
             "whatsNew.runningLateBody": "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
             "whatsNew.worksAloneTitle": "Simpler when you work alone",
             "whatsNew.worksAloneBody": "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team.",
-            "whatsNew.shortTaskNamesTitle": "Tasks made from a text get a short name",
-            "whatsNew.shortTaskNamesBody": "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
-            "whatsNew.dueBeforeVisitTitle": "See when a visit comes too late",
-            "whatsNew.dueBeforeVisitBody": "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
         ],
         frCA: [
+            "whatsNew.passkeysTitle": "Confirmez votre identité d’un geste",
+            "whatsNew.passkeysBody": "Activez la double authentification avec une clé d’accès : votre visage, votre empreinte ou le verrouillage de l’écran remplace le code à six chiffres. Elle marche sur le site et dans les apps.",
+            "whatsNew.partOfADayTitle": "Déplacez une partie de la journée",
+            "whatsNew.partOfADayBody": "Dans Déplacer la journée, décochez une visite qui peut rester. Touchez-en une pour lui donner un autre jour, une autre heure ou une autre personne. Vous voyez tout avant d’enregistrer.",
             "whatsNew.changeBeforeBookingTitle": "Planifiez la semaine à votre façon",
             "whatsNew.changeBeforeBookingBody": "Touchez une visite dans Tout planifier pour changer le jour, l’heure ou la personne avant de planifier. La nouvelle heure tient compte des autres visites.",
             "whatsNew.dayWithNoSignalTitle": "Votre journée, même sans réseau",
@@ -49,10 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.runningLateBody": "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
             "whatsNew.worksAloneTitle": "Plus simple quand il n’y a que vous",
             "whatsNew.worksAloneBody": "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe.",
-            "whatsNew.shortTaskNamesTitle": "Un nom court pour une tâche tirée d’un texto",
-            "whatsNew.shortTaskNamesBody": "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
-            "whatsNew.dueBeforeVisitTitle": "Voyez quand une visite arrive trop tard",
-            "whatsNew.dueBeforeVisitBody": "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
         ]
     )
 }

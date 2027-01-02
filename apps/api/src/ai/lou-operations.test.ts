@@ -29,11 +29,13 @@ import {
   LOU_KEPT_OUT_WHY,
   LOU_NEVER,
   LOU_NO_ACTION,
+  LOU_NOT_SET_BACK,
   LOU_NOT_YET,
   LOU_OPERATIONS,
   LOU_PERSON_ONLY,
   LOU_PLACES,
   LOU_REACHES,
+  LOU_SERVER_SETS,
   LOU_SETTINGS_AUTOMATIC_TEXTS,
   LOU_SETTINGS_PAGES,
   LOU_THEIRS_SHOWN,
@@ -47,6 +49,7 @@ import {
   louPressFor,
   louReaches,
   louRequestShape,
+  louServerSet,
   louTheirsNumber,
   louWhere,
   louWhereSentence,
@@ -362,7 +365,7 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     }
     // Only the page where the whole page is the setting, and no place at all only where no app has one.
     expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting?.endsWith(":*")).map((thing) => thing.setting)).toEqual(["ai:*"]);
-    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/attachments/:id/release"]);
+    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on", "POST /v1/attachments/:id/release"]);
     // The places the security review named, each on its own page.
     const at = (op: string): string | null => {
       const thing = louKeptOut(op);
@@ -534,7 +537,9 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
   it("knows an Undo only for a change that sets fields of a record and stays inside the crew", () => {
     const may = LOU_OPERATIONS.filter((row) => louMayBeSetBack(row)).map((row) => row.op);
     expect(may.length).toBeGreaterThan(3);
-    for (const row of LOU_OPERATIONS) expect(louMayBeSetBack(row), row.op).toBe(row.press === "crew_change" && row.op.startsWith("PATCH "));
+    // An item of a checklist is no record of its own: what it held is not kept, so it has no way back.
+    expect(LOU_NOT_SET_BACK).toEqual(["PATCH /v1/tasks/:id/checklist/:lineId"]);
+    for (const row of LOU_OPERATIONS) expect(louMayBeSetBack(row), row.op).toBe(row.press === "crew_change" && row.op.startsWith("PATCH ") && !LOU_NOT_SET_BACK.includes(row.op));
     // A setting is changed with a press of its own and has no Undo, and neither has what is added, marked or taken away.
     expect(louMayBeSetBack({ op: "PATCH /v1/templates/:id", press: "careful" })).toBe(false);
     expect(louMayBeSetBack({ op: "PATCH /v1/tasks/:id", press: "customer_or_money" })).toBe(false);
@@ -1176,6 +1181,219 @@ describe("a request Lou wrote is read by the route's own schema first", () => {
         const read = louCheckRequest(row, body, body);
         expect(read.ok, row.op).toBeTypeOf("boolean");
       }
+    }
+  });
+});
+
+describe("what a route asks for that is not the change, the server writes", () => {
+  const ADD = "POST /v1/planner/time-off";
+  const GONE = "DELETE /v1/planner/time-off/:id";
+  const WHO = "dddddddd-0000-4000-8000-000000000002";
+  const days = { assignee_id: WHO, from: "2026-03-12", to: "2026-03-14" };
+  const TODAY = "2026-03-10";
+  const LINES = "POST /v1/tasks/:id/checklist";
+
+  it("is listed here, so that a field only joins it on purpose", () => {
+    expect(Object.entries(LOU_SERVER_SETS).map(([op, sets]) => [op, sets.in, [...sets.names]])).toEqual([
+      [LINES, "body", ["id", "done"]],
+      [ADD, "body", ["day", "days", "task", "undo"]],
+      [GONE, "query", ["day", "days", "task", "undo"]],
+    ]);
+    // Each names fields its route's own schema has, and an operation of the list.
+    for (const [op, sets] of Object.entries(LOU_SERVER_SETS)) {
+      const schema = sets.in === "body" ? rowOf(op).body : rowOf(op).query;
+      // The fields may stand further in, as those of each entry of a list do.
+      const known = new Set<string>();
+      const walk = (node: unknown): void => {
+        if (Array.isArray(node)) for (const inner of node) walk(inner);
+        else if (typeof node === "object" && node !== null) {
+          for (const [key, inner] of Object.entries(node)) {
+            if (key === "properties" && typeof inner === "object" && inner !== null) for (const name of Object.keys(inner)) known.add(name);
+            walk(inner);
+          }
+        }
+      };
+      walk(z.toJSONSchema(schema ?? z.object({}), { io: "input", unrepresentable: "any" }));
+      for (const name of sets.names) expect([...known], `${op} ${name}`).toContain(name);
+    }
+  });
+
+  it("tells the model of none of them", () => {
+    expect(Object.keys(louRequestShape(rowOf(ADD)).body?.properties ?? {})).toEqual(["assignee_id", "from", "to"]);
+    expect(louRequestShape(rowOf(ADD)).body?.required).toEqual(["assignee_id", "from", "to"]);
+    expect(Object.keys(louRequestShape(rowOf(GONE)).query?.properties ?? {})).toEqual([]);
+  });
+
+  it("writes the week the answer shows and that it is no Undo, so that the crew is told", async () => {
+    await expect(louServerSet(rowOf(ADD), days, null, TODAY)).resolves.toEqual({ body: { ...days, day: "2026-03-12", days: 7, undo: false }, query: null });
+    await expect(louServerSet(rowOf(GONE), null, {}, TODAY)).resolves.toEqual({ body: null, query: { day: TODAY, days: 7, undo: "false" } });
+    // No query written at all is the same.
+    await expect(louServerSet(rowOf(GONE), null, null, TODAY)).resolves.toEqual({ body: null, query: { day: TODAY, days: 7, undo: "false" } });
+    // Any other operation is as it was written.
+    await expect(louServerSet(rowOf("PATCH /v1/tasks/:id"), { title: "Fix the gate" }, null, TODAY)).resolves.toEqual({ body: { title: "Fix the gate" }, query: null });
+  });
+
+  it.each(["day", "days", "task", "undo"])("is not Lou's to write: %s", async (name) => {
+    await expect(louServerSet(rowOf(ADD), { ...days, [name]: name === "undo" ? true : "2026-03-01" }, null, TODAY)).resolves.toBeNull();
+    await expect(louServerSet(rowOf(GONE), null, { [name]: "true" }, TODAY)).resolves.toBeNull();
+    // Written as the server would write it is still Lou writing it.
+    await expect(louServerSet(rowOf(ADD), { ...days, ...(await LOU_SERVER_SETS[ADD]?.sets(days, TODAY, {}, undefined)) }, null, TODAY)).resolves.toBeNull();
+  });
+
+  it("takes a request only with them as the server writes them", () => {
+    const body = { ...days, day: "2026-03-12", days: 7, undo: false };
+    expect(louCheckRequest(rowOf(ADD), body)).toEqual({ ok: true, body, query: null, press: "crew_change", reaches: [] });
+    const query = { day: TODAY, days: 7, undo: "false" };
+    expect(louCheckRequest(rowOf(GONE), null, query)).toEqual({ ok: true, body: null, query, press: "crew_change", reaches: [] });
+    // The query string says the days as text: it is the same request.
+    expect(louCheckRequest(rowOf(GONE), null, { ...query, days: "7" })).toMatchObject({ ok: true, query });
+  });
+
+  it.each([
+    ["the app's own Undo, which tells nobody", { undo: true }, { undo: "true" }],
+    ["another week", { day: "2026-04-01" }, { day: "not a day" }],
+    ["more days", { days: 14 }, { days: 14 }],
+    ["one task's week", { task: "aaaaaaaa-0000-4000-8000-000000000001" }, { task: "aaaaaaaa-0000-4000-8000-000000000001" }],
+  ])("refuses a kept request that asks for %s", (_what, inBody, inQuery) => {
+    const fields = ["day", "days", "task", "undo"];
+    expect(louCheckRequest(rowOf(ADD), { ...days, day: "2026-03-12", days: 7, undo: false, ...inBody })).toMatchObject({ ok: false, why: expect.stringMatching(/^not_(lous|valid)$/u) });
+    expect(louCheckRequest(rowOf(GONE), null, { day: TODAY, days: 7, undo: "false", ...inQuery })).toMatchObject({ ok: false, why: expect.stringMatching(/^not_(lous|valid)$/u) });
+    expect(louCheckRequest(rowOf(ADD), { ...days, day: "2026-03-12", days: 7, undo: true })).toEqual({ ok: false, why: "not_lous", fields });
+    expect(louCheckRequest(rowOf(GONE), null, { day: TODAY, days: 7, undo: "true" })).toEqual({ ok: false, why: "not_lous", fields });
+  });
+
+  it("refuses a request that leaves the week out where the route would fill one in", () => {
+    // Without a day the route's own schema refuses it.
+    expect(louCheckRequest(rowOf(ADD), days)).toMatchObject({ ok: false, why: "not_valid" });
+    expect(louCheckRequest(rowOf(GONE), null, {})).toMatchObject({ ok: false, why: "not_valid" });
+  });
+});
+
+describe("the ids of new checklist items, which the server makes", () => {
+  const LINES = "POST /v1/tasks/:id/checklist";
+  const TASK = "aaaaaaaa-0000-4000-8000-000000000001";
+  const OTHER = "aaaaaaaa-0000-4000-8000-000000000002";
+  const TODAY = "2026-03-10";
+  const AN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+  const made = async (items: unknown, task = TASK, list?: unknown) =>
+    (await louServerSet(rowOf(LINES), { items }, null, TODAY, { id: task }, list === undefined ? undefined : () => Promise.resolve(list)))?.body as { items: { id: string; text: string }[] };
+
+  it("tells the model only of each item's words", () => {
+    const shape = louRequestShape(rowOf(LINES)).body as { properties: { items: { items: { properties: object; required: string[] } } }; required: string[] };
+    expect(Object.keys(shape.properties)).toEqual(["items"]);
+    expect(shape.required).toEqual(["items"]);
+    expect(Object.keys(shape.properties.items.items.properties)).toEqual(["text"]);
+    expect(shape.properties.items.items.required).toEqual(["text"]);
+  });
+
+  it("gives each item an id the route takes, a different one for the same words twice", async () => {
+    const { items } = await made([{ text: "Shut the valve" }, { text: "Check the pump" }, { text: "Shut the valve" }]);
+    expect(items.map((item) => item.text)).toEqual(["Shut the valve", "Check the pump", "Shut the valve"]);
+    for (const item of items) expect(item.id).toMatch(AN_ID);
+    expect(new Set(items.map((item) => item.id)).size).toBe(3);
+    expect(louCheckRequest(rowOf(LINES), { items })).toEqual({ ok: true, body: { items }, query: null, press: "crew_change", reaches: [] });
+  });
+
+  it("makes the same ids for the same words on the same task, so that the same ask is the same request", async () => {
+    const first = await made([{ text: "Shut the valve" }, { text: "Check the pump" }]);
+    await expect(made([{ text: "Shut the valve" }, { text: "Check the pump" }])).resolves.toEqual(first);
+    // Spaces around the words are not part of them: the route cuts them off.
+    const spaced = await made([{ text: "  Shut the valve " }]);
+    expect(spaced.items[0]?.id).toBe(first.items[0]?.id);
+    // Where an item stands in the request does not change which item it is.
+    const turned = await made([{ text: "Check the pump" }, { text: "Shut the valve" }]);
+    expect(turned.items.map((item) => item.id)).toEqual([first.items[1]?.id, first.items[0]?.id]);
+    // Another task's items are others, and so are other words.
+    const elsewhere = await made([{ text: "Shut the valve" }], OTHER);
+    expect(elsewhere.items[0]?.id).not.toBe(first.items[0]?.id);
+    const others = await made([{ text: "Shut the valves" }]);
+    expect(others.items[0]?.id).not.toBe(first.items[0]?.id);
+  });
+
+  it("makes a new id for an item the list holds already, whatever became of the first", async () => {
+    const asked = [{ text: "Shut the valve" }, { text: "Check the pump" }];
+    const first = await made(asked);
+    const [valve, pump] = first.items.map((item) => item.id);
+    // The list is read as the person, of the task the request names, and nothing else is.
+    const read: unknown[] = [];
+    await louServerSet(rowOf(LINES), { items: asked }, null, TODAY, { id: TASK }, (at, id) => {
+      read.push([at, id]);
+      return Promise.resolve([]);
+    });
+    expect(read).toEqual([[{ table: "tasks", param: "id", column: "checklist" }, TASK]]);
+    // Nothing on the list, or a list that could not be read: the ids are the first ones.
+    for (const list of [[], null, "[]", { items: [] }, [{ text: "Shut the valve" }], [valve]]) {
+      await expect(made(asked, TASK, list), JSON.stringify(list)).resolves.toEqual(first);
+    }
+    // The first is there, as it was added, ticked or reworded: the database would add none of those again.
+    for (const there of [{ id: valve, text: "Shut the valve", done: false }, { id: valve, text: "Shut the valve", done: true }, { id: valve?.toUpperCase(), text: "Order a new valve", done: false }]) {
+      const next = await made(asked, TASK, [there]);
+      expect(next.items[0]?.id, JSON.stringify(there)).not.toBe(valve);
+      expect(next.items[0]?.id).toMatch(AN_ID);
+      // The other item is not on the list, and is the one it was.
+      expect(next.items[1]?.id).toBe(pump);
+      // Asked for again while the list is as it is, the request is the same.
+      await expect(made(asked, TASK, [there])).resolves.toEqual(next);
+      // And once that one is there too, the next is another again.
+      const third = await made(asked, TASK, [there, { id: next.items[0]?.id, text: "Shut the valve", done: false }]);
+      expect(new Set([valve, next.items[0]?.id, third.items[0]?.id]).size).toBe(3);
+    }
+    // The same words twice stay two items, each new where its first is there.
+    const twice = await made([{ text: "Rinse" }, { text: "Rinse" }]);
+    const after = await made([{ text: "Rinse" }, { text: "Rinse" }], TASK, twice.items.map((item) => ({ ...item, done: true })));
+    expect(new Set([...twice.items, ...after.items].map((item) => item.id)).size).toBe(4);
+    for (const item of after.items) expect(louCheckRequest(rowOf(LINES), { items: [item] })).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["an id", [{ id: "bbbbbbbb-0000-4000-8000-000000000001", text: "Shut the valve" }]],
+    ["a tick", [{ text: "Shut the valve", done: true }]],
+    ["a tick that says no", [{ text: "Check the pump" }, { text: "Shut the valve", done: false }]],
+  ])("is not Lou's to write: %s", async (_what, items) => {
+    await expect(louServerSet(rowOf(LINES), { items }, null, TODAY, { id: TASK })).resolves.toBeNull();
+  });
+
+  it("leaves what is no list of items as it was written, for the route's own schema to refuse", async () => {
+    await expect(louServerSet(rowOf(LINES), {}, null, TODAY, { id: TASK })).resolves.toEqual({ body: {}, query: null });
+    await expect(louServerSet(rowOf(LINES), { items: "Shut the valve" }, null, TODAY, { id: TASK })).resolves.toEqual({ body: { items: "Shut the valve" }, query: null });
+    const odd = await made(["Shut the valve", { text: 5 }]);
+    expect(odd.items).toEqual(["Shut the valve", { text: 5 }]);
+    expect(louCheckRequest(rowOf(LINES), odd)).toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("refuses a kept request whose items are not as the server makes them", async () => {
+    const { items } = await made([{ text: "Shut the valve" }, { text: "Check the pump" }]);
+    const fields = ["id", "done"];
+    const [first, second] = items;
+    // Where the items go is not Lou's to say: new ones go at the end.
+    expect(louCheckRequest(rowOf(LINES), { items, at: 0 })).toEqual({ ok: false, why: "not_lous", fields: ["at"] });
+    expect(louCheckRequest(rowOf(LINES), { items: [{ ...first, done: true }, second] })).toEqual({ ok: false, why: "not_lous", fields });
+    expect(louCheckRequest(rowOf(LINES), { items: [{ ...first, done: false }, second] })).toEqual({ ok: false, why: "not_lous", fields });
+    expect(louCheckRequest(rowOf(LINES), { items: [first, { ...second, id: first?.id }] })).toEqual({ ok: false, why: "not_lous", fields });
+    expect(louCheckRequest(rowOf(LINES), { items: [{ text: "Shut the valve" }] })).toMatchObject({ ok: false, why: "not_valid" });
+    expect(louCheckRequest(rowOf(LINES), { items: [] })).toMatchObject({ ok: false, why: "not_valid" });
+  });
+});
+
+describe("Lou's word lists", () => {
+  it("name nothing twice: of two lines with one name JSON keeps the later and says nothing", () => {
+    for (const file of ["lou-card-words.json", "lou-names.json"]) {
+      const text = readFileSync(join(import.meta.dirname, file), "utf8");
+      // The lists are written one name to a line, a list inside a list two spaces further in.
+      const open: Set<string>[] = [];
+      const twice: string[] = [];
+      for (const line of text.split("\n")) {
+        const depth = (line.length - line.trimStart().length) / 2;
+        const name = /^\s*"((?:[^"\\]|\\.)*)":/u.exec(line)?.[1];
+        if (name === undefined) continue;
+        open.length = depth;
+        const here = open[depth - 1] ?? new Set<string>();
+        open[depth - 1] = here;
+        if (here.has(name)) twice.push(`${file}: ${name}`);
+        here.add(name);
+      }
+      expect(twice).toEqual([]);
+      expect(open.length).toBeGreaterThan(0);
     }
   });
 });

@@ -446,7 +446,9 @@ class IssueEvidenceScreenshotTest {
         return listOf(
             row("1", "Dana Whitcomb", "Can you come by Tuesday morning?", 0, unread = true),
             row("2", "Sam Ortiz", "The faucet is leaking again.", 1, unread = true, by = "usr_1"),
-            row("3", "Priya Raman", "Sounds good, see you then.", 3, by = "usr_2"),
+            row("3", "Priya Raman", "Parts are in, see you at 2.", 3, by = "usr_3").let {
+                it.copy(last_message = it.last_message?.copy(direction = "outbound", sent_by_name = "Sam Okafor"))
+            },
             row("4", null, "Do you do gutters?", 5, unread = true),
             row("5", "Birch Lane Property Group", "The quote looks fine. When could you start on the third floor?", 26, by = "usr_1"),
             row("6", "Marcus Bell", "Please stop texting me.", 50).copy(opted_out = true),
@@ -1666,7 +1668,7 @@ class IssueEvidenceScreenshotTest {
 
     private fun openBookAll() {
         compose.onNodeWithText("Book all").performClick()
-        waitForText("No room in these two weeks")
+        waitForText("No room")
     }
 
     private fun openNewBooking() {
@@ -1745,11 +1747,11 @@ class IssueEvidenceScreenshotTest {
     private fun plannerMoveJson(person: String?): String {
         val to = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2)
         val visits = listOf(
-            "" to """{"task_id":"t6","title":"Hang the gutters at Cypress Ave","date":"$to","start":"08:00","end":"12:00","assignee_ids":[]}""",
-            "usr_1" to """{"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]}""",
-            "usr_1" to """{"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","was":{"start":"10:30","end":"11:00"},"assignee_ids":["usr_1"]}""",
-            "usr_2" to """{"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}""",
-            "usr_4" to """{"task_id":"t8","title":"Fix the laundry drain","date":"$to","start":"13:00","end":"15:00","assignee_ids":["usr_4"],"warning":{"reason":"off"}}""",
+            "" to """{"ids":["b5"],"task_id":"t6","title":"Hang the gutters at Cypress Ave","date":"$to","start":"08:00","end":"12:00","assignee_ids":[]}""",
+            "usr_1" to """{"ids":["b1"],"task_id":"t2","title":"Inspect sink leak","date":"$to","start":"09:00","end":"11:00","assignee_ids":["usr_1"]}""",
+            "usr_1" to """{"ids":["b2"],"task_id":"t3","title":"Call back about the permit","date":"$to","start":"11:00","end":"11:30","was":{"start":"10:30","end":"11:00"},"assignee_ids":["usr_1"]}""",
+            "usr_2" to """{"ids":["b4"],"task_id":"t5","title":"Clean the café kitchen","date":"$to","start":"13:00","end":"16:00","assignee_ids":["usr_2"]}""",
+            "usr_4" to """{"ids":["b6"],"task_id":"t8","title":"Fix the laundry drain","date":"$to","start":"13:00","end":"15:00","assignee_ids":["usr_4"],"warning":{"reason":"off"}}""",
         ).filter { (whose, _) -> person == null || whose == person }.joinToString(",") { it.second }
         return """
             {"to":"$to","visits":[$visits],

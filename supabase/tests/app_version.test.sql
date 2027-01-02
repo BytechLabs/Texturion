@@ -71,23 +71,31 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- The policy table ships inert.
+-- The website is never told to update, and a phone that is told why and where.
 -- ---------------------------------------------------------------------------
 
 do $$
 declare
   v_rows int;
-  v_set  int;
+  v_bad  text;
 begin
-  select count(*), count(minimum_version) into v_rows, v_set
-    from public.app_release_policy;
-
+  select count(*) into v_rows from public.app_release_policy;
   if v_rows is distinct from 3 then
     raise exception 'expected one policy row per platform, found %', v_rows;
   end if;
-  -- The mechanism exists and demands nothing until somebody decides otherwise.
-  if v_set is distinct from 0 then
-    raise exception 'migration must ship with every floor NULL, found % set', v_set;
+
+  -- The website is always the newest one, so a floor there could only lock people out.
+  if exists (select 1 from public.app_release_policy
+              where platform = 'web' and minimum_version is not null) then
+    raise exception 'the website must never have a floor';
+  end if;
+
+  select string_agg(platform, ', ') into v_bad
+    from public.app_release_policy
+   where minimum_version is not null
+     and (message is null or update_url is null);
+  if v_bad is not null then
+    raise exception 'a floor without a reason or a place to update: %', v_bad;
   end if;
 end $$;
 

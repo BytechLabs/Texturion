@@ -159,6 +159,8 @@ data class ConversationSnippet(
     val failed: Boolean = false,
     /** The app sent it by itself, so nobody on the crew has answered. */
     val automated: Boolean = false,
+    /** The colleague who texted, empty without a name. Null when it was the reader, the customer or the app. */
+    val sent_by_name: String? = null,
 )
 
 /** The answer to PUT or DELETE on a thread's mute or follow (#694). */

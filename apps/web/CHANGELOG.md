@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.47.0](https://github.com/BytechLabs/Texturion/compare/web-v0.46.0...web-v0.47.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** confirm it's you with a passkey ([#1736](https://github.com/BytechLabs/Texturion/issues/1736)) ([63655c7](https://github.com/BytechLabs/Texturion/commit/63655c7c2ba579eabe1b50b8c6a4ed35dee33031))
+* **clients:** leave a visit where it is when a day moves ([#1713](https://github.com/BytechLabs/Texturion/issues/1713)) ([ba3515a](https://github.com/BytechLabs/Texturion/commit/ba3515a6f69de9b8683634f582cf5f6d48d77c85))
+
+
+### Bug Fixes
+
+* **clients:** a new payment starts with the work finished last ([#1719](https://github.com/BytechLabs/Texturion/issues/1719)) ([1449430](https://github.com/BytechLabs/Texturion/commit/1449430acf4460c01ebcf1d0c70258976110802e))
+* **clients:** business details are checked before they're sent ([#1725](https://github.com/BytechLabs/Texturion/issues/1725)) ([233d898](https://github.com/BytechLabs/Texturion/commit/233d898b397108dd622c0f480994a12a529bea1b))
+* **clients:** the inbox names the colleague who sent the last text ([#1724](https://github.com/BytechLabs/Texturion/issues/1724)) ([84e4d8a](https://github.com/BytechLabs/Texturion/commit/84e4d8a535d44c2b56855f3cc50a19e37fdf3d72))
+* **web:** the tabs and list names fit the narrowest phones in French ([#1728](https://github.com/BytechLabs/Texturion/issues/1728)) ([4f44837](https://github.com/BytechLabs/Texturion/commit/4f448375ae7d60efd2fdaf473c43c223ef42d176))
+
+## [0.46.0](https://github.com/BytechLabs/Texturion/compare/web-v0.45.0...web-v0.46.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a short video in a note ([#1696](https://github.com/BytechLabs/Texturion/issues/1696)) ([8d6d489](https://github.com/BytechLabs/Texturion/commit/8d6d489b30f34b34a3f5dabbdea4d5f0921b941d))
+* **clients:** ask for payment from any finished task ([40f4630](https://github.com/BytechLabs/Texturion/commit/40f4630aa48011e05088417066d641675f7df9ac))
+* **clients:** change a visit before everything is booked ([#1703](https://github.com/BytechLabs/Texturion/issues/1703)) ([3920b38](https://github.com/BytechLabs/Texturion/commit/3920b38bede3ccd05bfa21f9132bf57bf68a5881))
+* **clients:** finished work that was quoted asks for its money ([476d635](https://github.com/BytechLabs/Texturion/commit/476d6351cdcd0490352efa52ab551922a7a7c1d0))
+* **clients:** your day opens on the phone with no signal ([#1693](https://github.com/BytechLabs/Texturion/issues/1693)) ([fa36013](https://github.com/BytechLabs/Texturion/commit/fa36013c7f21b374a82c76cd52e78c0c857008fb))
+
+
+### Bug Fixes
+
+* **clients:** a new quote or payment opens with the cursor in it ([8eecaef](https://github.com/BytechLabs/Texturion/commit/8eecaeffa8b1148725490fc587bddff239133248))
+* **clients:** connections sits with your business in settings ([#1700](https://github.com/BytechLabs/Texturion/issues/1700)) ([ceb7229](https://github.com/BytechLabs/Texturion/commit/ceb7229f75cc2902abebdb3b8308abc42fcb1b49))
+* **clients:** money that is no longer owed can come back ([5b004a6](https://github.com/BytechLabs/Texturion/commit/5b004a6a4a99a3a044b9b36769a18f02dfa8ca48))
+* **clients:** names and typed words stay whole ([#1710](https://github.com/BytechLabs/Texturion/issues/1710)) ([3bef3ba](https://github.com/BytechLabs/Texturion/commit/3bef3ba0f3da8c7259785aa8b2d009f1b120b10d))
+* **clients:** refusals say what to do in French too ([#1712](https://github.com/BytechLabs/Texturion/issues/1712)) ([39a1411](https://github.com/BytechLabs/Texturion/commit/39a14110aa342e91418dfccd7a695d36fda20622))
+* **clients:** running late is in the conversation too ([ffac907](https://github.com/BytechLabs/Texturion/commit/ffac9077d631f253bc3cb20eb012235f2625d269))
+* **clients:** running late works while you are on the road ([9dcaf52](https://github.com/BytechLabs/Texturion/commit/9dcaf5244c4f1abe78c3ba09fc2a29dc02eb965f))
+* **clients:** tell a customer who still expects the old time ([7c53056](https://github.com/BytechLabs/Texturion/commit/7c53056c74d6b50fcc0b35b3196d4edf53188b1a))
+* **web:** a customer's page names the business that sent it ([#1720](https://github.com/BytechLabs/Texturion/issues/1720)) ([424c4ae](https://github.com/BytechLabs/Texturion/commit/424c4aeaedbd3eef16c77419b357e507af3e1945))
+* **web:** a long name doesn't push times out of sight ([#1706](https://github.com/BytechLabs/Texturion/issues/1706)) ([17e1aec](https://github.com/BytechLabs/Texturion/commit/17e1aecf852a59b1c625efbaaf747ceb5b13d03d))
+* **web:** a press beside a form keeps what was typed ([#1705](https://github.com/BytechLabs/Texturion/issues/1705)) ([3f76763](https://github.com/BytechLabs/Texturion/commit/3f767630fe77ca73436b5019b3c0ad558bfcd8ac))
+* **web:** long words and French labels stay in their place ([#1716](https://github.com/BytechLabs/Texturion/issues/1716)) ([2bd20c4](https://github.com/BytechLabs/Texturion/commit/2bd20c4d986779bf35567aa0a7fcbc5d5696a8d0))
+* **web:** the sample does everything a task and a chat offer ([#1702](https://github.com/BytechLabs/Texturion/issues/1702)) ([f6cfa82](https://github.com/BytechLabs/Texturion/commit/f6cfa82cff04e9a6f212d7837353dbe41f25de2d))
+
 ## [0.45.0](https://github.com/BytechLabs/Texturion/compare/web-v0.44.0...web-v0.45.0) (2027-01-02)
 
 

@@ -60,6 +60,10 @@ begin
     -- a function, so the Worker never says who is told, and cannot read the addresses
     -- (20270102170000_who_is_told_is_written_with_the_press.sql; connected_app_grants.test.sql CG-14).
     and c.relname <> 'app_connection_notices'
+    -- When somebody last spent a proof on turning an app back on (D275): written and read by
+    -- that step alone, so the Worker can never make a used proof count again
+    -- (20270102184500_a_connected_app_is_paused_and_turned_back_on.sql; connected_app_changes.test.sql CC-1).
+    and c.relname <> 'app_proofs_spent'
     and not (
       has_table_privilege('service_role', c.oid, 'SELECT')
       and has_table_privilege('service_role', c.oid, 'INSERT')

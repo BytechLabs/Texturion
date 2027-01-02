@@ -378,22 +378,25 @@ struct AwayBand: View {
     }
 }
 
-/// What is waiting for a day, one line until it is pressed. Not there when nothing waits.
+/// What is waiting for a day, one line until it is pressed, with the customers who are picking one below it.
+/// Not there when nothing waits.
 struct ToBookLine: View {
     let week: PlannerWeek
     let onBookAll: @MainActor () -> Void
     let onPick: @MainActor (PlannerTask) -> Void
 
-    @State private var isOpen = false
+    @State var isOpen = false
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let waiting = week.toBook
-        if !waiting.isEmpty {
+        let offered = week.offered
+        if !waiting.isEmpty || !offered.isEmpty {
             PaperCard {
-                line(waiting)
+                line(waiting, offered: offered.count)
                 if isOpen {
-                    ForEach(waiting) { task in
+                    ForEach(waiting + offered) { task in
                         RowDivider()
                         row(task)
                     }
@@ -415,28 +418,34 @@ struct ToBookLine: View {
     }
 
     @ViewBuilder
-    private func sign(isLate: Bool) -> some View {
+    private func sign(_ name: String, isLate: Bool) -> some View {
         if isLate {
             Image(systemName: "exclamationmark.triangle")
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.overdueAmber)
                 .accessibilityLabel(text("contactsTasks.planNeedsLook"))
         } else {
-            Image(systemName: "checklist")
+            Image(systemName: name)
                 .font(.scaled(IconSize.standard))
                 .foregroundStyle(BrandColor.muted600)
                 .accessibilityHidden(true)
         }
     }
 
-    private func line(_ waiting: [PlannerTask]) -> some View {
+    private func words(waiting: Int, offered: Int) -> String {
+        let (one, many) = waiting > 0
+            ? ("contactsTasks.planWaitingOne", "contactsTasks.planWaitingMany")
+            : ("contactsTasks.planPickingOne", "contactsTasks.planPickingMany")
+        let count = waiting > 0 ? waiting : offered
+        return count == 1 ? text(one) : text(many, ["count": String(count)])
+    }
+
+    private func line(_ waiting: [PlannerTask], offered: Int) -> some View {
         BesideOrUnder(lineSpacing: 0) {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: 12) {
-                    sign(isLate: waiting.contains { $0.isOverdue(on: week.today) })
-                    Text(waiting.count == 1
-                        ? text("contactsTasks.planWaitingOne")
-                        : text("contactsTasks.planWaitingMany", ["count": String(waiting.count)]))
+                    sign(waiting.isEmpty ? "hourglass" : "checklist", isLate: waiting.contains { $0.offer != nil || $0.isOverdue(on: week.today) })
+                    Text(words(waiting: waiting.count, offered: offered))
                         .font(.golos(15, weight: .semibold))
                         .foregroundStyle(BrandColor.ink)
                         .multilineTextAlignment(.leading)
@@ -447,11 +456,15 @@ struct ToBookLine: View {
                         .accessibilityHidden(true)
                     Spacer(minLength: 0)
                 }
+                .padding(.vertical, 10)
                 .frame(minHeight: 56)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            bookButton(waiting)
+            if !waiting.isEmpty {
+                bookButton(waiting)
+                    .padding(.bottom, textSize.isAccessibilitySize ? 10 : 0)
+            }
         }
         .padding(.leading, 15)
         .padding(.trailing, 10)
@@ -459,7 +472,7 @@ struct ToBookLine: View {
 
     private func bookButton(_ waiting: [PlannerTask]) -> some View {
         Button(text(waiting.count == 1 ? "contactsTasks.planBook" : "contactsTasks.planBookAll")) {
-            if waiting.count == 1, !waiting[0].goesOn { onPick(waiting[0]) } else { onBookAll() }
+            if waiting.count == 1, !waiting[0].goesOn, waiting[0].offer == nil { onPick(waiting[0]) } else { onBookAll() }
         }
         .buttonStyle(.secondary)
         .controlSize(.small)
@@ -492,17 +505,31 @@ struct ToBookLine: View {
     }
 }
 
-/// The day a task is due, with the triangle once that has passed.
+/// The day a task is due, with the triangle once that has passed. Or what its customer has to do with the day.
 struct TaskDueLine: View {
     let task: PlannerTask
     let today: String
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
 
     var body: some View {
         let isLate = task.isOverdue(on: today)
-        if let date = isLate ? task.due : task.last_day ?? task.due {
-            HStack(spacing: 5) {
+        if let offer = task.offer {
+            // Theirs until they answer, then it is somebody's turn here.
+            let hasPicked = offer.picked_at != nil
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: hasPicked ? "exclamationmark.triangle" : "hourglass")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+                Text(VisitOffer.line(
+                    pickedAt: offer.picked_at, name: task.customer_text?.customer, clock: TaskClock(in: workspaceZone), locale: appLocale
+                ))
+                    .font(.golos(13))
+            }
+            .foregroundStyle(hasPicked ? BrandColor.overdueAmber : BrandColor.muted600)
+        } else if let date = isLate ? task.due : task.last_day ?? task.due {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
                 if isLate {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.scaled(IconSize.small))

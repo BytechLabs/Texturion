@@ -314,7 +314,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/notifications/:id/read", "crew_change", "workspace.access", "Mark one of this person's notifications as read.", notificationsMarkOneReadSchema),
   // What was read cannot be made unread again, so it is pressed by itself, like marking all of them.
   row("POST /v1/notifications/mark-read", "careful", "workspace.access", "Mark this person's notifications up to now as read.", notificationsMarkReadSchema),
-  row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
+  // The app puts somebody on call for every number at once, and shows a shift as that. One for a single number is not Lou's to write.
+  row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call from one time to another.", onCallShiftSchema, null, { withheld: ["phone_number_id"] }),
   row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
   row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Money is still owed after all: take back a payment marked by hand, or a request somebody called off.", null),
@@ -334,7 +335,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes/:id/send", "customer_or_money", "conversations.send", "Text a quote to the customer.", null),
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
   row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
-  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that finished work has nothing more to be paid for, or take that back.", quotesSettledSchema),
+  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that an accepted quote has nothing more to be billed, or take that back.", quotesSettledSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
   row("POST /v1/scheduled-messages/send", "customer_or_money", "conversations.send", "Send the texts a change to a task offered.", scheduledMessagesSendSchema),
   row("POST /v1/scheduled-messages/drop", "customer_or_money", "conversations.send", "Don't send the texts a change to a task offered.", scheduledMessagesDropSchema),
@@ -352,9 +353,9 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/tasks/:id/comments", "crew_change", "conversations.note", "Comment on a task.", taskActivityCommentSchema),
   row("PATCH /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Change your own comment on a task.", taskActivityCommentSchema),
   row("DELETE /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Delete your own comment on a task.", null),
-  row("POST /v1/tasks/:id/checklist", "crew_change", "conversations.note", "Add a line to a task's checklist.", taskChecklistAddSchema),
-  row("PATCH /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Tick, untick, reword or move a checklist line.", taskChecklistChangeSchema),
-  row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove a checklist line.", null),
+  row("POST /v1/tasks/:id/checklist", "crew_change", "conversations.note", "Add items to the end of a task's checklist, each with its words.", taskChecklistAddSchema, null, { withheld: ["at"] }),
+  row("PATCH /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Tick, untick or reword one item of a task's checklist, named by its words.", taskChecklistChangeSchema),
+  row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove one item of a task's checklist, named by its words.", null),
   row("POST /v1/tasks/:id/links", "crew_change", "conversations.note", "Link a task to another task.", taskReferencesLinkSchema),
   row("DELETE /v1/tasks/:id/links/:otherId", "crew_change", "conversations.note", "Unlink two tasks.", null),
   row("POST /v1/tasks", "crew_change", "conversations.note", "Make a task.", tasksCreateSchema, null, {
@@ -617,6 +618,7 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
   theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
   // No app has a list of connected apps yet, so Lou names no place. Anybody may disconnect an app that works for them.
   theirs("keys_and_apps", "Disconnecting a connected app", null, ["POST /v1/app-connections/:id/disconnect"]),
+  theirs("keys_and_apps", "Pausing a connected app, or turning it back on", null, ["POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on"]),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
@@ -791,6 +793,7 @@ export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
   "API keys": ["API keys", "Les clés API"],
   "Letting another app connect": ["Letting another app connect", "Autoriser une autre application à se connecter"],
   "Disconnecting a connected app": ["Disconnecting a connected app", "Déconnecter une application connectée"],
+  "Pausing a connected app, or turning it back on": ["Pausing a connected app, or turning it back on", "Mettre en pause une application connectée, ou la réactiver"],
   "Connecting a calendar, or taking one off": ["Connecting a calendar, or taking one off", "Connecter un calendrier, ou en retirer un"],
   "The link that shows their visits in a calendar app": ["The link that shows your visits in a calendar app", "Le lien qui affiche vos visites dans une application de calendrier"],
   "The key of the website's Text us button": ["The key of the website's Text us button", "La clé du bouton de textos de votre site web"],
@@ -891,13 +894,20 @@ export function louKeptOut(op: string): LouKeptOutThing | undefined {
 }
 
 /**
+ * Changes that set fields of something that is no record of its own: an item of a task's
+ * checklist is an entry of a list the task holds. What such an entry held is not kept for
+ * a way back, so there is no Undo, and Lou is not told of one.
+ */
+export const LOU_NOT_SET_BACK: readonly string[] = ["PATCH /v1/tasks/:id/checklist/:lineId"];
+
+/**
  * Whether a change of this kind can have an Undo at all: only one that sets fields of a
  * record and stays inside the crew, because its way back is the same fields set to what
  * they held. Whether one change has it is decided at the press, from what was read then.
  * Marking read, following, a note, a comment, a tag and a link have none.
  */
 export function louMayBeSetBack(operation: Pick<LouOperation, "op" | "press">): boolean {
-  return operation.press === "crew_change" && operation.op.startsWith("PATCH ");
+  return operation.press === "crew_change" && operation.op.startsWith("PATCH ") && !LOU_NOT_SET_BACK.includes(operation.op);
 }
 
 /** What Lou is told of such a change. It promises nothing: the Undo is there after the press or it is not. */
@@ -984,8 +994,9 @@ export function louRequestShape(operation: LouOperation): {
   body: Record<string, unknown> | null;
   query: Record<string, unknown> | null;
 } {
-  const left = new Set([...LOU_PERSON_ONLY, ...operation.withheld]);
-  return { body: shapeOf(operation.body, left), query: shapeOf(operation.query, left) };
+  const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
+  const left = (part: "body" | "query") => new Set([...LOU_PERSON_ONLY, ...operation.withheld, ...(sets?.in === part ? sets.names : [])]);
+  return { body: shapeOf(operation.body, left("body")), query: shapeOf(operation.query, left("query")) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1055,6 +1066,153 @@ function withoutPersonsWord(value: unknown): unknown {
       .filter(([key]) => !LOU_PERSON_ONLY.includes(key))
       .map(([key, inner]) => [key, withoutPersonsWord(inner)]),
   );
+}
+
+const A_DAY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** One column of one record a request names in its path. Every part is the server's own. */
+export interface LouHeldAt {
+  readonly table: string;
+  readonly param: string;
+  readonly column: string;
+}
+
+/** What a record holds there now, read as the person, or nothing where it cannot be read. */
+export type LouHeld = (at: LouHeldAt, id: string) => Promise<unknown>;
+
+/**
+ * Fields a route asks for that are not the change itself: which week of the planner its
+ * answer shows, and whether it is the app's own Undo, which tells nobody. The server
+ * writes each. Lou is not told of them and may not write them, and a card does not show
+ * them.
+ */
+export interface LouServerSets {
+  /** The part of the request they stand in. */
+  readonly in: "body" | "query";
+  readonly names: readonly string[];
+  /** Whether Lou wrote one of them further in than the part itself, where the server writes there. */
+  readonly wrote?: (rest: Readonly<Record<string, unknown>>) => boolean;
+  /**
+   * What the server reads first of the record the request names, as the person: the table,
+   * the part of the path that holds its id, and the column. Whatever it holds is handed to
+   * `sets`, and nothing is where it could not be read.
+   */
+  readonly holds?: LouHeldAt;
+  /**
+   * What the server writes, from the rest of that part, the day it is where the workspace
+   * is, the records the request names, and what `holds` read.
+   */
+  readonly sets: (rest: Readonly<Record<string, unknown>>, today: string, ids: Readonly<Record<string, string>>, held: unknown) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  /**
+   * Whether that part of a request holds them exactly as the server may have written
+   * them. Nothing is kept, and no press sends anything, where it does not.
+   */
+  readonly fits: (held: Readonly<Record<string, unknown>>) => boolean;
+}
+
+/** The week a planner route answers with: seven days from one day, and about no one task. It changes nothing. */
+const WEEK = ["day", "days", "task"] as const;
+
+/**
+ * The id of a new checklist item. The app's clients make one so that the same item sent
+ * twice is added once. The server makes Lou's from the task, the words, how often those
+ * words came before in the request, and how many ids made this way the list already
+ * holds. So the same items asked for again while the list is as it was are the same
+ * request, one pressed twice adds nothing twice, and an item asked for once more after it
+ * was added is a new one, whatever became of the first.
+ */
+async function itemId(task: string, words: string, nth: number, again: number): Promise<string> {
+  const hashed = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`lou checklist item\n${task}\n${nth}\n${again}\n${words}`)));
+  const bytes = hashed.slice(0, 16);
+  // The two places that say what kind of id it is: one made from a name, by whoever made it.
+  bytes[6] = ((bytes[6] ?? 0) & 0x0F) | 0x80;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3F) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const AN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+/** As many ids as are tried for one item: a list holds fifty, so one past that is free. */
+const ITEM_IDS_TRIED = 64;
+
+/** The ids a checklist holds now, as it was read. None where it was not read as a list. */
+function idsOn(list: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (!Array.isArray(list)) return ids;
+  for (const item of list as unknown[]) if (isRecord(item) && typeof item.id === "string") ids.add(item.id.toLowerCase());
+  return ids;
+}
+
+export const LOU_SERVER_SETS: Readonly<Record<string, LouServerSets>> = {
+  // A new item is its words. Its id is the server's, and it is never added ticked.
+  "POST /v1/tasks/:id/checklist": {
+    in: "body",
+    names: ["id", "done"],
+    wrote: (rest) => Array.isArray(rest.items) && rest.items.some((item) => isRecord(item) && ("id" in item || "done" in item)),
+    holds: { table: "tasks", param: "id", column: "checklist" },
+    sets: async (rest, _today, ids, held) => {
+      if (!Array.isArray(rest.items)) return {};
+      // An id the list holds already is not made again, ticked, reworded or as it was: the database adds no id twice.
+      const taken = idsOn(held);
+      const came = new Map<string, number>();
+      const items: unknown[] = [];
+      for (const item of rest.items as unknown[]) {
+        if (!isRecord(item) || typeof item.text !== "string") {
+          items.push(item);
+          continue;
+        }
+        const words = item.text.trim();
+        const nth = came.get(words) ?? 0;
+        came.set(words, nth + 1);
+        let id = "";
+        for (let again = 0; again < ITEM_IDS_TRIED; again += 1) {
+          id = await itemId(ids.id ?? "", words, nth, again);
+          if (!taken.has(id)) break;
+        }
+        items.push({ ...item, id });
+      }
+      return { items };
+    },
+    fits: (held) =>
+      Array.isArray(held.items) &&
+      held.items.every((item) => isRecord(item) && typeof item.id === "string" && AN_ID.test(item.id) && !("done" in item)) &&
+      new Set(held.items.map((item) => (isRecord(item) ? item.id : null))).size === held.items.length,
+  },
+  // The answer shows the week the time off begins in. The crew is told, as for a change a person makes.
+  "POST /v1/planner/time-off": {
+    in: "body",
+    names: [...WEEK, "undo"],
+    sets: (rest) => ({ day: rest.from, days: 7, undo: false }),
+    fits: (held) => typeof held.from === "string" && held.day === held.from && held.days === 7 && held.undo === false && !("task" in held),
+  },
+  "DELETE /v1/planner/time-off/:id": {
+    in: "query",
+    names: [...WEEK, "undo"],
+    sets: (_rest, today) => ({ day: today, days: 7, undo: "false" }),
+    fits: (held) => typeof held.day === "string" && A_DAY.test(held.day) && held.days === 7 && held.undo === "false" && !("task" in held),
+  },
+};
+
+/** The request with what the server writes itself, or null where Lou wrote one of those fields. */
+export async function louServerSet(
+  operation: LouOperation,
+  body: unknown,
+  query: unknown,
+  today: string,
+  ids: Readonly<Record<string, string>> = {},
+  read?: LouHeld,
+): Promise<{ readonly body: unknown; readonly query: unknown } | null> {
+  const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
+  if (sets === undefined) return { body, query };
+  const part = sets.in === "body" ? body : query;
+  if (part !== null && part !== undefined && !isRecord(part)) return { body, query };
+  const rest = part ?? {};
+  if (sets.names.some((name) => name in rest) || sets.wrote?.(rest) === true) return null;
+  const record = sets.holds === undefined ? undefined : ids[sets.holds.param];
+  const held = sets.holds === undefined || record === undefined || read === undefined ? undefined : await read(sets.holds, record);
+  const filled = { ...rest, ...(await sets.sets(rest, today, ids, held)) };
+  return sets.in === "body" ? { body: filled, query } : { body, query: filled };
 }
 
 /**
@@ -1145,6 +1303,12 @@ export function louCheckRequest(operation: LouOperation, body: unknown, query: u
         ...(readQuery.success ? [] : problemsOf("query", readQuery.error)),
       ],
     };
+  }
+  // What the server writes itself is there as it writes it, or the request is not Lou's.
+  const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
+  if (sets !== undefined) {
+    const held: unknown = sets.in === "body" ? readBody.data : readQuery.data;
+    if (!isRecord(held) || !sets.fits(held)) return { ok: false, why: "not_lous", fields: [...sets.names] };
   }
   // A field the schema fills in or drops must not change what a person is asked to press.
   const ways = new Set([...louReaches(operation, body ?? {}), ...louReaches(operation, readBody.data ?? {})]);

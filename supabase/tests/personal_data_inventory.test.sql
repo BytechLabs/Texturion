@@ -190,6 +190,8 @@ declare
     -- D275: our own off switches for connected apps. An app's id, a time, the
     -- database sign-in that pressed it and our own reason; nobody's data.
     'app_switches',
+    -- D275: when one person last turned a connected app back on. A user id and a time.
+    'app_proofs_spent',
     'company_modules', 'conversation_reads',
     'conversation_tags', 'delete_counts', 'sign_in_proofs', 'not_me_links', 'workspace_leaders',
     'former_sign_in_emails', 'account_deletions', 'feature_flags', 'feature_flag_overrides',

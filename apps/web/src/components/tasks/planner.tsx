@@ -167,7 +167,7 @@ export function Planner() {
       {week && (
         <div data-planner className="space-y-4">
           {canBook && <ToBookLine week={week} onBookAll={() => setFilling(true)}
-            onPick={(task) => setForm({ taskId: task.id, from: date < today ? today : date })} />}
+            onPick={(task) => (task.offer ? openTask(task.id) : setForm({ taskId: task.id, from: date < today ? today : date }))} />}
           <div className="hidden lg:block">
             <WeekGrid week={week} {...actions} onDropTask={dropTask} onMove={move} />
           </div>
@@ -184,12 +184,10 @@ export function Planner() {
           save(change, message);
           setFilling(false);
         }} />}
-      <Dialog open={moving !== null && week !== undefined} onOpenChange={(open) => { if (!open) setMoving(null); }}>
-        {moving && week && <MoveDayForm week={week} {...moving} saving={saving} onMove={(change, message) => {
-          save(change, message);
-          setMoving(null);
-        }} />}
-      </Dialog>
+      {moving && week && <MoveDayForm week={week} {...moving} saving={saving} onClose={() => setMoving(null)} onMove={(change, message) => {
+        save(change, message);
+        setMoving(null);
+      }} />}
       {late && <RunningLateDialog people={late} onClose={() => setLate(null)} />}
       <Dialog open={offFor !== null && week !== undefined} onOpenChange={(open) => { if (!open) setOffFor(null); }}>
         {offFor && week && <TimeOffForm week={week} people={week.people.filter(canSetOff)}

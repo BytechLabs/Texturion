@@ -66,7 +66,7 @@ describe("booking everything that waits", () => {
     apiFetch.mockResolvedValue({ ...filled, visits: [...visits, ...filled.visits], save: [...save, ...filled.save] });
     const onBook = open();
     const section = await screen.findByRole("region", { name: /^Dec 7\s–\s11, same as the week before$/ });
-    const lines = [...section.querySelectorAll("li span span")].map((line) => line.textContent.replaceAll(/\s/gu, " "));
+    const lines = [...section.querySelectorAll("li div > span")].map((line) => line.textContent.replaceAll(/\s/gu, " "));
     expect(lines).toStrictEqual(["Paint the house", "Mon – Tue, 8 AM – 4 PM, Mia and Sam", "Wed and Fri, 8 AM – 4 PM, Sam"]);
     expect(button("Book 6 visits").isConnected).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: /Paint the house/ }));
@@ -188,10 +188,24 @@ describe("booking everything that waits", () => {
       fireEvent.click(await screen.findByRole("button", { name: /^sink/ }));
       fireEvent.click(day("Wednesday, December 9"));
       fireEvent.click(button("Use this time"));
-      expect(plain(await inList("Wednesday, December 9"))).toContain("8 – 10 AM, Nobody yet");
-      expect(screen.queryByText("No room in these two weeks")).toBeNull();
+      expect(plain(await inList("Wednesday, December 9"))).toContain("8 – 10 AMNobody yet");
+      expect(screen.queryByText("No room")).toBeNull();
       fireEvent.click(button("Book 2 visits"));
       expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ texts: ["sink"] }), "2 visits booked.");
+    });
+
+    it("keeps what a customer picked on its day, and says which time that was once it is another", async () => {
+      apiFetch.mockResolvedValue({ ...filled, visits: [filled.visits[0]], save: [filled.save[0]], texts: [] });
+      const picked = { picked_at: "2026-12-09T13:00:00Z", picked: { date: "2026-12-09", start: "13:00", end: "15:00" } };
+      const [paint, sink] = planner.tasks;
+      open({ ...planner, tasks: [paint, { ...sink, offer: picked, customer_text: { customer: "Priya" } }] });
+      fireEvent.click(await screen.findByRole("button", { name: /^sink/ }));
+      expect(screen.queryByText(/^Priya picked/)).toBeNull();
+      fireEvent.click(day("Thursday, December 10"));
+      expect(screen.getByText(/^Priya picked/).textContent).toContain("1\u00A0PM");
+      fireEvent.click(button("Use this time"));
+      const moved = await screen.findByRole("region", { name: "Thursday, December 10" });
+      expect(plain(moved)).toMatch(/1 – 3 PMNobody yetPriya picked/);
     });
 
     it("books a job whose days differ as it is", async () => {
@@ -207,8 +221,8 @@ describe("booking everything that waits", () => {
   it("names what has no room, with nothing to tick", async () => {
     apiFetch.mockResolvedValue({ ...filled, visits: [filled.visits[0]] });
     open();
-    await screen.findByText("No room in these two weeks");
-    expect(screen.getByRole("region", { name: "No room in these two weeks" }).textContent).toContain("sink");
+    await screen.findByText("No room");
+    expect(screen.getByRole("region", { name: "No room" }).textContent).toContain("sink");
     expect(screen.queryByRole("checkbox", { name: /sink/ })).toBeNull();
   });
 

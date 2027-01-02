@@ -32,10 +32,10 @@ import { louCard, louCardRefusal, louProposable } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_REACHES, louCheckRequest, louMayBeSetBack } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, LOU_REACH, louKeptAs } from "./lou-proposals";
+import { LOU_ONE_THING, LOU_REACH, louIsOver, louKeptAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouReader } from "./lou-reader";
-import { louSee, louStable } from "./lou-seen";
+import { louNotToThem, louRuledOut, louSee, louStable } from "./lou-seen";
 import type { LouSaw } from "./lou-seen";
 
 type Db = ReturnType<typeof getDb>;
@@ -59,6 +59,22 @@ export interface LouSent {
    * answer, and how many this request asks for. Not there where a yes is the whole answer.
    */
   readonly many?: { readonly at: readonly string[]; readonly asked: number };
+  /**
+   * For a route whose yes holds the whole list it changed (`LOU_SAYS_WHAT_STANDS`): where that
+   * list stands in the answer, and each thing of this request as it has to stand there. Not
+   * there where a yes is the whole answer.
+   */
+  readonly stands?: LouStands;
+}
+
+/**
+ * Where an answer holds the list, and each thing asked for: what names it there, and what it
+ * has to hold under each of these names. `holds` is null for one that must not be there.
+ */
+export interface LouStands {
+  readonly at: readonly string[];
+  readonly by: string;
+  readonly each: readonly { readonly by: string; readonly holds: Readonly<Record<string, string | boolean>> | null }[];
 }
 
 /** What the app's route answered, as much of it as is kept. */
@@ -79,7 +95,9 @@ export interface LouTook {
   readonly why?: boolean;
   /**
    * For a request that asked how many (`LouSent.many`): the number the route's yes holds there,
-   * or how many things a list there holds. Null where nothing was asked or neither stands there.
+   * or how many things a list there holds. For one that asked what stands (`LouSent.stands`): how
+   * many of the things it adds stand in the list there as they were asked for. Null where
+   * nothing was asked or neither stands there.
    */
   readonly did?: number | null;
 }
@@ -170,14 +188,41 @@ export const LOU_SAYS_HOW_MANY: Readonly<Record<string, { readonly at: readonly 
   "POST /v1/conversations/delete": { at: ["deleted"], of: "ids" },
 };
 
+/**
+ * The routes that change a list and answer the whole list, where a yes does not mean the
+ * thing was done: the database adds no id twice, so one that is there already under that
+ * id stays as it is, ticked or reworded as it may be, and taking off what is not there is
+ * a yes too. `at` is where the list stands in the answer and `by` what names a thing there.
+ * `adds`: `of` is the list in the request, `same` what has to read the same and `not` what
+ * it must not be. `sets`: the path id that names the thing, which has to hold what the
+ * request sets. `gone`: the path id of a thing that must not be there any more. Done is
+ * only where every thing asked for stands there so.
+ */
+export interface LouSaysWhatStands {
+  readonly at: readonly string[];
+  readonly by: string;
+  readonly adds?: { readonly of: string; readonly same: string; readonly not: string };
+  readonly sets?: string;
+  readonly gone?: string;
+}
+
+export const LOU_SAYS_WHAT_STANDS: Readonly<Record<string, LouSaysWhatStands>> = {
+  "POST /v1/tasks/:id/checklist": { at: ["checklist"], by: "id", adds: { of: "items", same: "text", not: "done" } },
+  "PATCH /v1/tasks/:id/checklist/:lineId": { at: ["checklist"], by: "id", sets: "lineId" },
+  "DELETE /v1/tasks/:id/checklist/:lineId": { at: ["checklist"], by: "id", gone: "lineId" },
+};
+
 /** The name, beside the word, of why the thing did not happen. */
 export const LOU_SAYS_WHY = "error_code";
 
 /** The words there that mean it did not happen. */
 const DID_NOT_HAPPEN: ReadonlySet<string> = new Set(["failed"]);
 
-/** The kind a screen is told where the route took the request and the thing itself did not happen. */
+/** The kind a screen is told where the route took the request and the thing itself did not happen: a text that did not go. */
 export const LOU_NOT_DONE = "not_done";
+
+/** The kind a screen is told where the route took the request and did none of the things it asked for. Nothing changed. */
+export const LOU_NONE_DONE = "none_done";
 
 /** How a kept proposal stands, for whatever shows one later. `unknown`: it may have happened, and nobody can tell. */
 export type LouKeptEnd = "waiting" | "done" | "undone" | "dismissed" | "refused" | "unknown";
@@ -268,6 +313,40 @@ function alike(one: unknown, other: unknown): boolean {
   }
 }
 
+/**
+ * Each thing a request asks of a list, as it has to stand in the list the route answers with.
+ * Null where the request does not say it whole: then it is not sent at all.
+ */
+function eachOf(standing: LouSaysWhatStands, proposal: LouProposal): LouStands["each"] | null {
+  if (standing.adds !== undefined) {
+    // Each thing it adds, as the request holds it. One that does not say what names it or its words is not sent.
+    const { of, same, not } = standing.adds;
+    const adds = isRecord(proposal.body) && Object.hasOwn(proposal.body, of) ? proposal.body[of] : null;
+    if (!Array.isArray(adds) || adds.length === 0) return null;
+    const each: { by: string; holds: Record<string, string | boolean> }[] = [];
+    for (const one of adds as unknown[]) {
+      const by = isRecord(one) ? one[standing.by] : undefined;
+      const words = isRecord(one) ? one[same] : undefined;
+      if (typeof by !== "string" || typeof words !== "string") return null;
+      // Words are kept without the spaces around them, as the route reads them.
+      each.push({ by: by.toLowerCase(), holds: { [same]: words.trim(), [not]: false } });
+    }
+    return each;
+  }
+  // The one thing its path names: not there any more, or holding what the request sets.
+  const by = proposal.ids[standing.gone ?? standing.sets ?? ""];
+  if (typeof by !== "string") return null;
+  if (standing.gone !== undefined) return [{ by: by.toLowerCase(), holds: null }];
+  const sets = isRecord(proposal.body) ? Object.entries(proposal.body) : [];
+  if (sets.length === 0) return null;
+  const due: Record<string, string | boolean> = {};
+  for (const [field, value] of sets) {
+    if (typeof value !== "string" && typeof value !== "boolean") return null;
+    due[field] = typeof value === "string" ? value.trim() : value;
+  }
+  return [{ by: by.toLowerCase(), holds: due }];
+}
+
 /** The request as the route is sent it, or null where the kept row does not fill the route's path exactly. */
 export function louSentFor(proposal: LouProposal, key: string | null): LouSent | null {
   const [method, route, ...more] = proposal.op.split(" ");
@@ -289,6 +368,11 @@ export function louSentFor(proposal: LouProposal, key: string | null): LouSent |
   const asked = search.toString();
   const went = Object.hasOwn(LOU_SAYS_HOW_IT_WENT, proposal.op) ? (LOU_SAYS_HOW_IT_WENT[proposal.op] ?? null) : null;
   const request: LouSent = { method, path: asked === "" ? path : `${path}?${asked}`, body: proposal.body, key, went };
+  const standing = Object.hasOwn(LOU_SAYS_WHAT_STANDS, proposal.op) ? LOU_SAYS_WHAT_STANDS[proposal.op] : undefined;
+  if (standing !== undefined) {
+    const each = eachOf(standing, proposal);
+    return each === null ? null : { ...request, stands: { at: standing.at, by: standing.by, each } };
+  }
   const counted = Object.hasOwn(LOU_SAYS_HOW_MANY, proposal.op) ? LOU_SAYS_HOW_MANY[proposal.op] : undefined;
   if (counted === undefined) return request;
   // How many it asks for is read off the request, each thing once, as the route counts them.
@@ -297,11 +381,14 @@ export function louSentFor(proposal: LouProposal, key: string | null): LouSent |
   return { ...request, many: { at: counted.at, asked: new Set(list).size } };
 }
 
+/** What was read beside a change's mark when the press began: what had come in, and the entry of a list it names. */
+type Beside = Pick<LouSaw, "outside" | "part">;
+
 /**
  * Whether every one of these still stands as its card said, for this person, today.
  * Null when all do. All of them are read before anything runs.
  */
-async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map<string, LouSaw["outside"]>): Promise<"changed" | "not_allowed" | null> {
+async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map<string, Beside>): Promise<"changed" | "not_allowed" | null> {
   const theirs = new Map(louProposable(pressing.role).map((operation): [string, LouOperation] => [operation.op, operation]));
   for (const one of kept) {
     const operation = theirs.get(one.proposal.op);
@@ -316,7 +403,14 @@ async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map
     if (check.press !== one.proposal.press || !alike(check.reaches, one.proposal.reaches)) return "changed";
     if (!alike(check.body, one.proposal.body) || !alike(check.query, one.proposal.query)) return "changed";
     if (louSentFor(one.proposal, one.id) === null) return "changed";
+    // What was to come when its card was made and is over now is not run: a card can wait for a day.
+    if (louIsOver(one.proposal.op, one.proposal.body, pressing.showing) !== null) return "changed";
   }
+  // What is only ever done to somebody else is never run on the person's own row, on somebody who has left
+  // or on whoever it is never done to, whatever was kept.
+  if ((await louNotToThem(kept.map((one) => one.proposal), pressing.reader, pressing.userId)) !== null) return "changed";
+  // What the record, as it stands now, rules out or would turn into something else is not run on the strength of its card.
+  if ((await louRuledOut(kept.map((one) => one.proposal), pressing.reader)) !== null) return "changed";
   const seen = await louSee(
     kept.map((one) => one.proposal),
     { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency(), by: pressing.userId },
@@ -326,7 +420,7 @@ async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map
     if (saw === undefined || saw.mark !== one.saw) return "changed";
     if (louCard(one.proposal, saw, pressing.showing) === null) return "changed";
     // The mark is the card's, so this is what had come in from outside when the card was made.
-    cameIn?.set(one.id, saw.outside);
+    cameIn?.set(one.id, { outside: saw.outside, part: saw.part });
   }
   return null;
 }
@@ -459,13 +553,15 @@ async function sent(request: LouSent, pressing: LouPressing): Promise<Ended> {
   if (!Number.isInteger(status) || status < 100 || status > 599) return { how: "unknown", status: null, code: null };
   if (status >= 400 && status <= 499) return { how: "refused", status, code: typeof took.code === "string" && CODE.test(took.code) ? took.code : null };
   if (status < 200 || status > 299) return { how: "unknown", status, code: null };
-  if (request.many !== undefined) {
-    // The route took it and says how many it did. A number that is none, or more than was asked for, says nothing.
+  const asked = request.many?.asked ?? request.stands?.each.length;
+  if (asked !== undefined) {
+    // The route took it and says how many it did, or holds the list they were added to. A number that is none, or
+    // more than was asked for, says nothing.
     const { did } = took;
-    if (typeof did !== "number" || !Number.isInteger(did) || did < 0 || did > request.many.asked) return { how: "unknown", status: null, code: null };
+    if (typeof did !== "number" || !Number.isInteger(did) || did < 0 || did > asked) return { how: "unknown", status: null, code: null };
     // None of them: nothing changed. Some of them: something did, and it is not what the card said.
-    if (did === 0) return { how: "refused", status: LOU_PRESS_STATUS.notDone, code: LOU_NOT_DONE };
-    if (did < request.many.asked) return { how: "unknown", status: null, code: null };
+    if (did === 0) return { how: "refused", status: LOU_PRESS_STATUS.notDone, code: LOU_NONE_DONE };
+    if (did < asked) return { how: "unknown", status: null, code: null };
   }
   if (request.went === null) return { how: "done", status, code: null };
   // The route took it. Whether the thing itself happened is a word in its answer. Where no word
@@ -528,7 +624,7 @@ interface Ran {
  * sets must hold what its card said, or what that earlier change put there.
  * Null where it stands. `unread` where it could not be read: then it is not run.
  */
-async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouPressing, cameIn: ReadonlyMap<string, LouSaw["outside"]>): Promise<"changed" | "unread" | null> {
+async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouPressing, cameIn: ReadonlyMap<string, Beside>): Promise<"changed" | "unread" | null> {
   let saw: LouSaw | undefined;
   try {
     [saw] = await louSee([one.proposal], { reader: pressing.reader, showing: pressing.showing, currency, by: pressing.userId });
@@ -543,7 +639,17 @@ async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouP
   if (![...named].some((id) => ran.touched.has(id))) return "changed";
   // An earlier change of this press wrote a note, and that moved the mark: fine. A customer's text, a call or a
   // failed text that came while the set ran is none of its own doing, and this change would take it in unseen.
-  if (!alike(saw.outside, cameIn.get(one.id) ?? null)) return "changed";
+  const beside = cameIn.get(one.id);
+  if (!alike(saw.outside, beside?.outside ?? null)) return "changed";
+  // An entry of a list is held by a record that an earlier change of this press may well have touched. The entry
+  // itself has to hold what it held when the press began, or what an earlier change of this press to that same
+  // entry put there. Taken off, or not read when the press began, it is not what the card showed.
+  if (saw.part !== null) {
+    const began = beside?.part?.entry ?? null;
+    const put = ran.left.get(recordOf(one.proposal));
+    const due = began === null ? null : { ...began, ...Object.fromEntries(put ?? []) };
+    if (louStable(saw.part.entry) !== louStable(due)) return "changed";
+  }
   // A change that sets no field of a record of its own holds nothing to compare.
   const was = one.before ?? {};
   const now = saw.before ?? {};
@@ -575,7 +681,7 @@ async function run(rows: unknown, pressing: LouPressing): Promise<LouPressedSet>
   const kept = (handed as Kept[]).toSorted((one, other) => one.place - other.place);
 
   let why: "changed" | "not_allowed" | null;
-  const cameIn = new Map<string, LouSaw["outside"]>();
+  const cameIn = new Map<string, Beside>();
   try {
     why = await stands(kept, pressing, cameIn);
   } catch (error) {

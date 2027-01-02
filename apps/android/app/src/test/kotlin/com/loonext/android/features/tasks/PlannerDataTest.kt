@@ -153,6 +153,13 @@ class PlannerDataTest {
         }
         assertEquals("10:30" to "11:30", week.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU)))
         assertEquals("08:00" to "09:00", week.timesInPlan(planned, listOf("sam"), listOf("sam"), listOf(FRI)))
+        // One that is booked keeps the time it has, unless somebody is busy then and another time is free.
+        val moves = PlannerBooking("m1", "faucet", "dana", WED, "14:00", "15:30")
+        assertEquals("14:00" to "15:30", week.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
+        val busy = week.copy(bookings = listOf(PlannerBooking("m2", "paint", "sam", THU, "15:00", "16:00")))
+        assertEquals("10:30" to "11:30", busy.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
+        val full = busy.copy(bookings = listOf(PlannerBooking("m2", "paint", "sam", THU, "08:00", "16:00")))
+        assertEquals("14:00" to "15:30", full.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
     }
 
     @Test
@@ -188,6 +195,38 @@ class PlannerDataTest {
         assertEquals(null, clash(due = "2026-12-22"))
         assertEquals(null, clash(due = THU, repeats = true))
         assertEquals(null, warningText(PlannerWarning("something new"), "en"))
+    }
+
+    @Test
+    fun `a visit says whose time it may become while a customer is choosing`() {
+        val out = week.copy(held = listOf(HeldTime("fence", "sam", THU, "15:00", "16:00", "Maria")))
+        fun clash(start: String, end: String, by: String = "sam", task: String = "paint") =
+            out.clashOf(BookingChoice(task, listOf(by), listOf(THU), start, end))
+        assertEquals(PlannerWarning("offered", customer = "Maria"), clash("15:30", "17:00"))
+        assertEquals(null, clash("16:00", "17:00"))
+        assertEquals(null, clash("15:30", "17:00", by = "dana"))
+        // Their own visit, at one of the times they were offered.
+        assertEquals(null, clash("15:00", "16:00", task = "fence"))
+        assertEquals("overlap", clash("13:30", "15:30")?.reason)
+        assertEquals("Also offered to Maria", warningText(PlannerWarning("offered", customer = "Maria"), "en"))
+        assertEquals("Aussi proposée à un client", warningText(PlannerWarning("offered"), "fr-CA"))
+    }
+
+    @Test
+    fun `a visit says which time the customer picked when it goes to another one`() {
+        val answered = paint.copy(offer = OfferedDay("2026-12-24T14:00:00Z", PickedVisit(THU, "14:00", "15:00")), customer_text = CustomerText("Maria"))
+        val waiting = week.copy(tasks = listOf(answered, faucet))
+        fun clash(start: String, end: String, dates: List<String> = listOf(THU)) =
+            waiting.clashOf(BookingChoice("paint", listOf("sam"), dates, start, end))
+        val says = PlannerWarning("picked", pickedAt = "2026-12-24T14:00:00Z", customer = "Maria")
+        assertEquals(null, clash("14:00", "16:00"))
+        assertEquals(says, clash("15:00", "16:00"))
+        assertEquals(says, clash("14:00", "15:00", listOf(THU, FRI)))
+        // Who is busy comes first: nobody can go then.
+        assertEquals("overlap", clash("13:30", "15:00")?.reason)
+        // Another day, or somebody else, keeps the time they agreed to.
+        val planned = PlannedTime(listOf(THU), "14:00", "15:00")
+        assertEquals("14:00" to "15:00", waiting.timesInPlan(planned, emptyList(), listOf("sam"), listOf(FRI), answered.agreed))
     }
 
     @Test

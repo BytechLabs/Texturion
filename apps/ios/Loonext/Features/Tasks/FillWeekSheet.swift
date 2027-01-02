@@ -13,7 +13,7 @@ struct FillWeekSheet: View {
     @State private var ask = FillAsk()
     @State private var answered: FillAsk?
     @State private var loaded: FilledWeek?
-    @State private var skipped: Set<String> = []
+    @State var skipped: Set<String> = []
     /// What somebody changed, by task.
     @State var chosen: [String: ChosenVisit] = [:]
     @State private var changing: BookingStart?
@@ -22,6 +22,7 @@ struct FillWeekSheet: View {
     @State private var failure: String?
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.dismiss) private var dismiss
 
     private var filled: FilledWeek? { loaded?.with(chosen) }
@@ -187,8 +188,8 @@ struct FillWeekSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 PlannerSheetHeading(title: text("contactsTasks.planNoRoom"))
                 ForEach(left) { task in
-                    Button { changing = BookingStart(taskId: task.id) } label: {
-                        opens {
+                    Button { findRoom(task) } label: {
+                        OpensRow {
                             Text(task.title)
                                 .font(.golos(15, weight: .medium))
                                 .foregroundStyle(BrandColor.ink)
@@ -205,63 +206,25 @@ struct FillWeekSheet: View {
 
     private func row(_ job: [FilledVisit], lines: [String]) -> some View {
         let visit = job[0]
-        return HStack(spacing: 0) {
-            tick(visit)
-            // The days of one job can differ in their hours or people. Those are booked as they are, or left out.
-            if job.alike.count == 1 {
-                Button { change(job) } label: { opens { words(visit, lines) } }
-                    .buttonStyle(.plain)
-            } else {
-                VStack(alignment: .leading, spacing: 2) { words(visit, lines) }
-                    .multilineTextAlignment(.leading)
-                    .padding(.vertical, 10)
-                    .padding(.trailing, 14)
-                Spacer(minLength: 0)
+        // The days of one job can differ in their hours or people. Those are booked as they are, or left out.
+        var onOpen: (@MainActor () -> Void)?
+        if job.alike.count == 1 { onOpen = { change(job) } }
+        return VisitRow(
+            title: visit.title, isOn: !skipped.contains(visit.task_id), onToggle: { toggle(visit.task_id) }, onOpen: onOpen
+        ) {
+            Text(visit.title)
+                .font(.golos(15, weight: .medium))
+            ForEach(lines, id: \.self) { line in
+                Text(line)
+                    .font(.golos(13))
+                    .monospacedDigit()
+            }
+            if job.contains(where: \.assignee_ids.isEmpty) { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
+            if let warning = warning(visit)?.text(locale: appLocale, clock: TaskClock(in: workspaceZone)) {
+                PlannerWarningRow(text: warning)
             }
         }
-        .foregroundStyle(BrandColor.ink)
-        .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .id(visit.task_id)
-    }
-
-    @ViewBuilder
-    private func words(_ visit: FilledVisit, _ lines: [String]) -> some View {
-        Text(visit.title)
-            .font(.golos(15, weight: .medium))
-        ForEach(lines, id: \.self) { line in
-            Text(line)
-                .font(.golos(13))
-                .monospacedDigit()
-        }
-        if let warning = warning(visit)?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
-    }
-
-    /// Words that open something, with the arrow that says so.
-    private func opens<Words: View>(@ViewBuilder _ words: () -> Words) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) { words() }
-                .multilineTextAlignment(.leading)
-                .padding(.vertical, 10)
-            Spacer(minLength: 0)
-            RowChevron()
-        }
-        .padding(.trailing, 14)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-    }
-
-    private func tick(_ visit: FilledVisit) -> some View {
-        let isBooked = !skipped.contains(visit.task_id)
-        return Button { toggle(visit.task_id) } label: {
-            Image(systemName: isBooked ? "checkmark.square.fill" : "square")
-                .font(.scaled(IconSize.large))
-                .foregroundStyle(isBooked ? BrandColor.ink : BrandColor.muted600)
-                .frame(minWidth: 48, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(visit.title)
-        .accessibilityAddTraits(isBooked ? [.isToggle, .isSelected] : .isToggle)
     }
 
     // MARK: - Changing one before it is booked
@@ -276,6 +239,14 @@ struct FillWeekSheet: View {
         if visit.carried == true { return nil }
         guard let own = chosen[visit.task_id] else { return week.pastDue(visit.task_id, on: visit.date) }
         return own.looked.with(besides(visit.task_id)).clash(of: own.choice)
+    }
+
+    /// What a customer picked stays on its day, when that day is here.
+    private func findRoom(_ task: PlannerTask) {
+        let picked = task.offer?.picked.flatMap { week.days.contains($0.date) ? $0 : nil }
+        changing = BookingStart(taskId: task.id, planned: picked.map {
+            PlannedTime(dates: [$0.date], times: BookingTimes(start: $0.start, end: $0.end))
+        })
     }
 
     private func change(_ job: [FilledVisit]) {
@@ -314,13 +285,13 @@ struct FillWeekSheet: View {
         let time = TimestampFormat.clockRange(
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
-        if week.people.count == 1 { return time }
-        let names = visit.assignee_ids.map(name)
-        return "\(time), \(names.isEmpty ? text("contactsTasks.planNobody") : listed(names, locale: appLocale))"
+        if week.people.count == 1 || visit.assignee_ids.isEmpty { return time }
+        // A line ends between two names and not inside one.
+        let names = visit.assignee_ids.map { name($0).replacingOccurrences(of: " ", with: "\u{00A0}") }
+        return "\(time), \(listed(names, locale: appLocale))"
     }
 
     private func toggle(_ task: String) {
-        Haptics.tap()
         if skipped.contains(task) { skipped.remove(task) } else { skipped.insert(task) }
     }
 

@@ -97,6 +97,23 @@ export function TwoFactorRow({
     setStep({ kind: "codes", codes });
   }
 
+  /**
+   * Codes only after the new kind works, and before anything else: without them, a lost
+   * phone is a lost account. Somebody who has some already keeps them, because a new set
+   * would quietly end the one they saved.
+   */
+  async function finishEnrolment() {
+    const now = await mfa.refetch();
+    if (now.isSuccess && now.data.recovery_codes_remaining > 0) {
+      setChoosing(false);
+      setStep({ kind: "idle" });
+      toast.success(t("settingsMore.tfaBothOn"));
+      return;
+    }
+    const { codes } = await issueCodes.mutateAsync();
+    showCodes(codes);
+  }
+
   async function beginEnrolment() {
     setBusy(true);
     setError(null);
@@ -145,10 +162,7 @@ export function TwoFactorRow({
         await removeUnfinishedFactors();
         return;
       }
-      // Codes only after it works, and before anything else: without them, a lost
-      // phone is a lost account.
-      const { codes } = await issueCodes.mutateAsync();
-      showCodes(codes);
+      await finishEnrolment();
     } catch (error_) {
       setError(error_ instanceof ApiError ? error_.message : t("settingsMore.tfaPasskeyFailed"));
     } finally {
@@ -173,12 +187,8 @@ export function TwoFactorRow({
       });
       if (verifyError) throw verifyError;
 
-      // Codes are issued only after the factor is verified — a set handed out
-      // before the app is proven working would be recovery for a lock that
-      // was never fitted.
-      const { codes } = await issueCodes.mutateAsync();
+      await finishEnrolment();
       setCode("");
-      showCodes(codes);
     } catch (error_) {
       setError(
         error_ instanceof ApiError

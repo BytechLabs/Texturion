@@ -100,7 +100,7 @@ export function ListShownPicker<Queue extends string>({
           <button
             type="button"
             aria-label={`${name}: ${label}`}
-            className="-ml-1.5 flex min-h-9 min-w-0 items-center gap-1.5 rounded-app-ctrl px-1.5 text-xl font-semibold tracking-tight text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-app-hover"
+            className="-ml-1.5 flex min-h-9 min-w-0 items-center gap-1.5 rounded-app-ctrl px-1.5 text-xl max-[339px]:text-lg font-semibold tracking-tight text-app-ink transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-app-hover"
             onPointerEnter={() => setReaching(true)}
             onPointerLeave={() => setReaching(false)}
             onFocus={() => setReaching(true)}

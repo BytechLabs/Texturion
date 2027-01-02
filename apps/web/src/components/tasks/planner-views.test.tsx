@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlannerPerson, PlannerWeek } from "./planner-data";
 import { DayList, ToBookLine, WeekGrid, WeekNav } from "./planner-views";
 
+vi.mock("./task-clock", () => ({ useTaskClock: () => ({ now: new Date("2026-12-07T17:00:00Z"), timeZone: "UTC" }) }));
+
 const DAYS = Array.from({ length: 14 }, (_, index) => `2026-12-${String(7 + index).padStart(2, "0")}`);
 const [MON, TUE, WED] = DAYS;
 const SAT = "2026-12-12";
@@ -248,6 +250,26 @@ describe("what waits for a day", () => {
     render(<ToBookLine week={{ ...week, tasks: [{ ...goes, last_day: WED }] }} onPick={vi.fn()} onBookAll={onBookAll} />);
     fireEvent.click(screen.getByRole("button", { name: "1 task to book" }));
     expect(screen.getByText("Booked until Wed, Dec 9").isConnected).toBe(true);
+  });
+
+  it("counts what a customer picked, keeps the ones who are still picking below, and opens the task itself", () => {
+    const onPick = vi.fn();
+    const heater = task("heater", "Replace the heater", { booked: false, due: "2026-12-04", offer: { picked_at: null, picked: null }, customer_text: { customer: "Maria Alvarez" } });
+    const tap = task("tap", "Fix the tap", { booked: false, offer: { picked_at: "2026-12-10T13:00:00Z", picked: { date: "2026-12-10", start: "13:00", end: "15:00" } } });
+    const both = { ...week, tasks: [heater, tap, ...week.tasks] };
+    const { rerender } = render(<ToBookLine week={both} onPick={onPick} onBookAll={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Needs a look 3 tasks to book" }));
+    const rows = screen.getAllByRole("listitem").map((row) => row.textContent.replaceAll(/\s/gu, " "));
+    expect(rows).toStrictEqual(["Fix the tapThey picked Thu 1 PM", "Fix the sink", "Patch the roof", "Replace the heaterMaria Alvarez is picking a time"]);
+    fireEvent.click(screen.getByRole("button", { name: /Replace the heater/ }));
+    expect(onPick).toHaveBeenCalledWith(heater);
+    rerender(<ToBookLine week={{ ...week, tasks: [heater] }} onPick={onPick} onBookAll={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "1 customer is picking a time" }).isConnected).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Book/ })).toBeNull();
+    const onBookAll = vi.fn();
+    rerender(<ToBookLine week={{ ...week, tasks: [tap] }} onPick={onPick} onBookAll={onBookAll} />);
+    fireEvent.click(screen.getByRole("button", { name: "Book" }));
+    expect(onBookAll).toHaveBeenCalledOnce();
   });
 
   it("books a single one directly, and isn't there with none", () => {

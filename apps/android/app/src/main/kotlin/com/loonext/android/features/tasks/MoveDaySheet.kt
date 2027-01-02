@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.SpeakerNotesOff
@@ -48,7 +49,10 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
 
-/** Moves everything on one day, or gives one person's day to somebody else. Shows where each visit lands first. */
+/**
+ * Moves everything on one day, or gives one person's day to somebody else. Shows where each visit lands first.
+ * Any of them can stay, or go somewhere else.
+ */
 @Composable
 internal fun MoveDaySheet(
     opened: PlannerWeek,
@@ -73,6 +77,14 @@ internal fun MoveDaySheet(
     var answer by remember { mutableStateOf<Pair<DayMoveAsk, DayMove>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    /** What somebody chose instead for a visit, by its first booking. */
+    var chosen by remember { mutableStateOf(emptyMap<String, Chosen>()) }
+    var changing by remember { mutableStateOf<List<PlannerBooking>?>(null) }
+    /** The visit that was changed last. */
+    var changed by remember { mutableStateOf<String?>(null) }
+    /** "Use this time" stood where "Move" stands. */
+    val second = remember { SecondTap() }
+    val scroll = rememberScrollState()
     LaunchedEffect(ask, attempt) {
         error = null
         try {
@@ -91,17 +103,103 @@ internal fun MoveDaySheet(
     val move = answer?.second
     val going = ask.giveTo ?: ask.person
     // Nobody is named on a visit when only those chosen above go to it.
-    fun namesOn(visit: MovedVisit): List<String> =
-        if (opened.people.size == 1 || visit.assignee_ids.all { if (going == null) it in people else it == going }) emptyList()
-        else visit.assignee_ids.map(::nameOf)
-    val isReady = move != null && error == null && answer?.first == ask && move.save.size + move.remove.size > 0
+    fun namesOn(ids: List<String>): List<String> =
+        if (opened.people.size == 1 || ids.all { if (going == null) it in people else it == going }) emptyList()
+        // A line ends between two names and not inside one.
+        else ids.map { nameOf(it).replace(' ', '\u00A0') }
 
-    fun message(of: DayMove): String {
-        ask.giveTo?.let { return AppStrings.translate(locale, "contactsTasks.planGiven", mapOf("name" to nameOf(it))) }
-        val first = LocalDate.parse(of.visits.firstOrNull()?.date ?: of.to)
-        val last = LocalDate.parse(of.visits.lastOrNull()?.date ?: of.to)
-        val days = if (first == last) TimestampFormat.weekdayDate(first, false, locale) else TimestampFormat.dayRange(first, last, locale)
-        return AppStrings.translate(locale, "contactsTasks.planMoved", mapOf("when" to days))
+    // In the order of the day, which stays the same whatever is pressed.
+    val whose = ask.person?.let(::listOf) ?: people
+    val crews = bookings.map(opened::visitOf).distinct()
+        .filter { crew -> whose.isEmpty() || crew.any { it.assignee_id in whose } }
+        .sortedBy { it.first().start }
+    fun isKept(crew: List<PlannerBooking>) = crew.first().id in ask.keep
+
+    fun placeOf(crew: List<PlannerBooking>): MovedVisit? {
+        val booking = crew.first()
+        val own = chosen[booking.id]?.visits?.first() ?: return move?.visits?.firstOrNull { booking.id in it.ids }
+        val was = VisitTimes(booking.start, booking.end).takeIf { own.start != booking.start || own.end != booking.end }
+        return MovedVisit(own.task_id, own.title, own.date, own.start, own.end, own.assignee_ids, was = was)
+    }
+
+    val moving = crews.filterNot(::isKept).mapNotNull { crew -> placeOf(crew)?.let { crew to it } }
+
+    /** What moves beside this visit, and the week without the places the others leave. */
+    fun without(days: PlannerWeek, crew: List<PlannerBooking>): Pair<PlannerWeek, List<FilledVisit>> {
+        val others = moving.filter { (other) -> other != crew }
+        val gone = others.flatMap { (other) -> other.map { it.id } }.toSet()
+        return days.copy(bookings = days.bookings.filter { it.id !in gone }) to
+            others.map { (_, visit) -> FilledVisit(visit.task_id, visit.title, visit.date, visit.start, visit.end, visit.assignee_ids) }
+    }
+
+    fun warningOf(crew: List<PlannerBooking>, visit: MovedVisit): PlannerWarning? {
+        val own = chosen[crew.first().id] ?: return visit.warning ?: opened.pastDue(visit.task_id, visit.date)
+        val (days, others) = without(own.looked, crew)
+        return days.withVisits(others).clashOf(own.choice, crew)
+    }
+
+    /** What was worked out, with what somebody chose instead. */
+    fun change(of: DayMove): BookingChange {
+        val mine = moving.mapNotNull { (crew) -> chosen[crew.first().id]?.let { crew to it.looked.changeFor(it.choice, crew) } }
+        val replaced = mine.flatMap { (crew) -> crew.map { it.id } }.toSet()
+        return BookingChange(
+            save = of.save.filter { it.id !in replaced } + mine.flatMap { (_, change) -> change.save },
+            remove = of.remove.filter { it !in replaced } + mine.flatMap { (_, change) -> change.remove },
+            texts = (of.texts + mine.map { (crew) -> crew.first().task_id }).distinct(),
+        )
+    }
+
+    val change = move?.let(::change)?.takeIf { error == null && answer?.first == ask && it.save.size + it.remove.size > 0 }
+
+    /** Nobody gave one of them to somebody else again. */
+    val givesAll = moving.all { (crew, visit) -> crew.first().id !in chosen || ask.giveTo in visit.assignee_ids }
+
+    fun message(): String {
+        ask.giveTo?.let {
+            return if (givesAll) AppStrings.translate(locale, "contactsTasks.planGiven", mapOf("name" to nameOf(it)))
+            else AppStrings.translate(locale, "common.saved")
+        }
+        val days = moving.map { (_, visit) -> LocalDate.parse(visit.date) }.sorted()
+        val (first, last) = days.first() to days.last()
+        val said = if (first == last) TimestampFormat.weekdayDate(first, false, locale) else TimestampFormat.dayRange(first, last, locale)
+        return AppStrings.translate(locale, "contactsTasks.planMoved", mapOf("when" to said))
+    }
+
+    changing?.let { crew ->
+        val booking = crew.first()
+        val visit = placeOf(crew)?.takeUnless { isKept(crew) }
+        val booked = crew.mapNotNull { it.assignee_id }
+        val (days, others) = without(opened, crew)
+        BookingSheet(
+            opened = days,
+            offers = null,
+            start = BookingStart(
+                taskId = booking.task_id,
+                assigneeIds = visit?.assignee_ids ?: booked,
+                booking = booking,
+                planned = PlannedTime(listOf(visit?.date ?: date), visit?.start ?: booking.start, visit?.end ?: booking.end, visit?.warning),
+            ),
+            from = null,
+            busy = false,
+            error = null,
+            loadWeek = loadWeek,
+            onDismiss = { changing = null },
+            onBook = { choice, looked ->
+                second.expect()
+                // Put back where it is, it stays.
+                val isThere = choice.dates == listOf(date) && choice.start == booking.start && choice.end == booking.end &&
+                    choice.assigneeIds.toSet() == booked.toSet()
+                if (!isThere) chosen = chosen + (booking.id to Chosen(choice, looked))
+                ask = ask.copy(keep = if (isThere) (ask.keep + booking.id).distinct() else ask.keep - booking.id)
+                changed = booking.id
+                changing = null
+            },
+            onRemove = { _, _ -> },
+            onOffered = {},
+            onOpenTask = null,
+            besides = others,
+        )
+        return
     }
 
     val day = TimestampFormat.fullDay(LocalDate.parse(date), locale)
@@ -112,6 +210,7 @@ internal fun MoveDaySheet(
             else -> t("contactsTasks.planMoveVisits")
         },
         onDismiss,
+        scroll = scroll,
         subtitle = listOfNotNull(
             // A line ends between two names and not inside one.
             onIt.joinToString(", ") { nameOf(it.id).replace(' ', '\u00A0') }.takeIf { onePerson == null },
@@ -119,11 +218,18 @@ internal fun MoveDaySheet(
         ).joinToString("\n").takeIf { people.isNotEmpty() },
         footer = {
             Button(
-                onClick = { move?.let { onMove(it.change(), message(it)) } },
-                enabled = isReady && !busy,
+                onClick = { change?.takeUnless { second.isIt() }?.let { onMove(it, message()) } },
+                enabled = change != null && !busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
-                Text(ask.giveTo?.let { t("contactsTasks.planGiveTo", "name" to nameOf(it)) } ?: t("contactsTasks.planMove"))
+                val giveTo = ask.giveTo
+                Text(
+                    when {
+                        giveTo == null -> t("contactsTasks.planMove")
+                        givesAll -> t("contactsTasks.planGiveTo", "name" to nameOf(giveTo))
+                        else -> t("common.save")
+                    },
+                )
             }
         },
     ) {
@@ -137,7 +243,11 @@ internal fun MoveDaySheet(
                         listOf(SelectOption<String?>(null, t("contactsTasks.planEverybody"))) + onIt.map { SelectOption(it.id, nameOf(it.id)) },
                         chosen = ask.person,
                         Modifier.weight(1f),
-                    ) { ask = ask.copy(person = it, giveTo = null) }
+                    ) {
+                        // Nothing chosen so far is about somebody else's visits.
+                        ask = ask.copy(person = it, giveTo = null, keep = emptyList())
+                        chosen = emptyMap()
+                    }
                 }
                 if (mover != null) {
                     Choices(
@@ -145,7 +255,10 @@ internal fun MoveDaySheet(
                         (listOf(mover) + opened.people.map { it.id }.filter { it != mover }).map { SelectOption(it, nameOf(it)) },
                         chosen = going,
                         Modifier.weight(1f),
-                    ) { ask = ask.copy(giveTo = it.takeIf { id -> id != mover }) }
+                    ) {
+                        ask = ask.copy(giveTo = it.takeIf { id -> id != mover })
+                        chosen = emptyMap()
+                    }
                 }
             }
         }
@@ -155,24 +268,46 @@ internal fun MoveDaySheet(
             dates = listOfNotNull(ask.to ?: move?.to),
             isOpen = { it >= opened.today && (it != date || ask.giveTo != null) && move?.full?.contains(it) != true },
         ) { ask = ask.copy(to = it) }
+        // What is still being worked out keeps its place, and a visit that is over by now has none.
+        val rows = crews.map { it to placeOf(it) }.filter { (crew, visit) -> visit != null || isKept(crew) || answer?.first != ask }
+        // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
+        fun isElsewhere(visit: MovedVisit) = visit.date != (ask.to ?: move?.to) || visit.date !in opened.days
+        fun dayName(of: String) = TimestampFormat.weekdayDate(LocalDate.parse(of), false, locale)
         when {
             error != null -> LoadError(error, onRetry = { attempt++ }, variant = LoadErrorVariant.Inline)
             move == null -> SkeletonList(rows = bookings.size)
-            move.visits.isEmpty() -> Text(
+            rows.isEmpty() -> Text(
                 t("contactsTasks.planMoveNone"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                val byDay = move.visits.map { it.copy(warning = it.warning ?: opened.pastDue(it.task_id, it.date)) }.groupBy { it.date }
-                for ((day, visits) in byDay) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
-                        if (byDay.keys != setOf(move.to) || day !in opened.days) SheetHeading(TimestampFormat.weekdayDate(LocalDate.parse(day), false, locale).replaceFirstChar(Char::titlecase))
-                        // The ones to look at come first: another time, then something wrong or nobody going.
-                        for (visit in visits.sortedWith(compareBy({ it.was == null }, { it.warning == null && it.assignee_ids.isNotEmpty() }))) {
-                            val repeats = opened.task(visit.task_id)?.repeats == true
-                            MovedVisitCard(visit, namesOn(visit), repeats)
+            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((crew, visit) in rows) {
+                    val (id, task, _, _, begins, ends) = crew.first()
+                    val title = visit?.title ?: opened.task(task)?.title.orEmpty()
+                    val stays = isKept(crew)
+                    VisitRow(
+                        title,
+                        isOn = !stays,
+                        onToggle = { isOn: Boolean -> ask = ask.copy(keep = if (isOn) ask.keep - id else ask.keep + id) }.takeIf { rows.size > 1 },
+                        onOpen = { changing = crew },
+                        isShown = id == changed,
+                    ) {
+                        if (visit != null && !stays) {
+                            WhereItLands(
+                                visit.copy(warning = warningOf(crew, visit)),
+                                namesOn(visit.assignee_ids),
+                                repeats = opened.task(task)?.repeats == true,
+                                day = dayName(visit.date).takeIf { isElsewhere(visit) },
+                            )
+                        } else {
+                            val time = TimestampFormat.timeRange(LocalTime.parse(begins), LocalTime.parse(ends), locale)
+                            val names = namesOn(crew.mapNotNull { it.assignee_id })
+                            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (!stays) time else (listOf(t("contactsTasks.planStays", "when" to time)) + names).joinToString(", "),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 }
@@ -189,48 +324,58 @@ private fun <T> Choices(label: String, options: List<SelectOption<T>>, chosen: T
     }
 }
 
-/** Where one visit lands, before it is saved: the new time, and the one it had when that has to change. */
-@OptIn(ExperimentalLayoutApi::class)
+/** One visit of a list that can only be read. */
 @Composable
-internal fun MovedVisitCard(visit: MovedVisit, names: List<String>, repeats: Boolean = false) {
-    val locale = LocalAppLocale.current
-    fun range(start: String, end: String) = TimestampFormat.timeRange(LocalTime.parse(start), LocalTime.parse(end), locale)
-    val was = visit.was
-    val quiet = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-    val small = MaterialTheme.typography.bodySmall
+internal fun MovedVisitCard(visit: MovedVisit, names: List<String>) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(range(visit.start, visit.end)) }
-                            if (was == null) names.forEach { append(", $it") }
-                        },
-                        style = small,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (repeats) {
-                        Icon(Icons.Outlined.Repeat, contentDescription = t("contactsTasks.repeats"), modifier = Modifier.size(IconSize.Small))
-                    }
-                }
-                if (was != null) Text(t("contactsTasks.planWas", "time" to range(was.start, was.end)), style = small, color = quiet)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { WhereItLands(visit, names) }
+    }
+}
+
+/** Where one visit lands, before it is saved: the new time, and the one it had when that has to change. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhereItLands(
+    visit: MovedVisit,
+    names: List<String>,
+    repeats: Boolean = false,
+    /** Said where the day isn't plain. */
+    day: String? = null,
+) {
+    val locale = LocalAppLocale.current
+    fun range(start: String, end: String) = TimestampFormat.timeRange(LocalTime.parse(start), LocalTime.parse(end), locale)
+    val was = visit.was
+    val quiet = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+    val small = MaterialTheme.typography.bodySmall
+    Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(listOfNotNull(day?.replaceFirstChar(Char::titlecase), range(visit.start, visit.end)).joinToString(", ")) }
+                    if (was == null) names.forEach { append(", $it") }
+                },
+                style = small,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (repeats) {
+                Icon(Icons.Outlined.Repeat, contentDescription = t("contactsTasks.repeats"), modifier = Modifier.size(IconSize.Small))
             }
-            if (was != null && names.isNotEmpty()) Text(names.joinToString(", "), style = small)
-            if (visit.assignee_ids.isEmpty()) WarningLine(t("contactsTasks.planNobody"))
-            visit.warning?.let { WarningRow(it) }
-            if (visit.untold) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(Icons.Outlined.SpeakerNotesOff, contentDescription = null, modifier = Modifier.size(IconSize.Small))
-                    Text(t("contactsTasks.planLateUntold", "name" to (visit.customer ?: t("contactsTasks.planTheCustomer"))), style = small)
-                }
-            }
+        }
+        if (was != null) Text(t("contactsTasks.planWas", "time" to range(was.start, was.end)), style = small, color = quiet)
+    }
+    if (was != null && names.isNotEmpty()) Text(names.joinToString(", "), style = small)
+    if (visit.assignee_ids.isEmpty()) WarningLine(t("contactsTasks.planNobody"))
+    visit.warning?.let { WarningRow(it) }
+    if (visit.untold) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(Icons.Outlined.SpeakerNotesOff, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+            Text(t("contactsTasks.planLateUntold", "name" to (visit.customer ?: t("contactsTasks.planTheCustomer"))), style = small)
         }
     }
 }

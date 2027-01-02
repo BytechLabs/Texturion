@@ -30,7 +30,7 @@ plugins {
 val loonextVersionCode = providers.gradleProperty("loonextVersionCode")
     .orNull?.toIntOrNull() ?: 1
 val loonextVersionName = providers.gradleProperty("loonextVersionName")
-    .orNull ?: "0.39.0" // x-release-please-version
+    .orNull ?: "0.41.0" // x-release-please-version
 
 /**
  * D146: the PostHog project key, public like the Supabase key below but passed
@@ -102,6 +102,7 @@ fun buildConfigString(value: String): String {
 android {
     namespace = "com.loonext.android"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.loonext.android"

@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.38.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.37.0...shared-v0.38.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** confirm it's you with a passkey ([#1736](https://github.com/BytechLabs/Texturion/issues/1736)) ([63655c7](https://github.com/BytechLabs/Texturion/commit/63655c7c2ba579eabe1b50b8c6a4ed35dee33031))
+* **clients:** leave a visit where it is when a day moves ([#1713](https://github.com/BytechLabs/Texturion/issues/1713)) ([ba3515a](https://github.com/BytechLabs/Texturion/commit/ba3515a6f69de9b8683634f582cf5f6d48d77c85))
+
+
+### Bug Fixes
+
+* **clients:** business details are checked before they're sent ([#1725](https://github.com/BytechLabs/Texturion/issues/1725)) ([233d898](https://github.com/BytechLabs/Texturion/commit/233d898b397108dd622c0f480994a12a529bea1b))
+
+## [0.37.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.36.0...shared-v0.37.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a short video in a note ([#1696](https://github.com/BytechLabs/Texturion/issues/1696)) ([8d6d489](https://github.com/BytechLabs/Texturion/commit/8d6d489b30f34b34a3f5dabbdea4d5f0921b941d))
+* **clients:** ask for payment from any finished task ([40f4630](https://github.com/BytechLabs/Texturion/commit/40f4630aa48011e05088417066d641675f7df9ac))
+* **clients:** change a visit before everything is booked ([#1703](https://github.com/BytechLabs/Texturion/issues/1703)) ([3920b38](https://github.com/BytechLabs/Texturion/commit/3920b38bede3ccd05bfa21f9132bf57bf68a5881))
+* **clients:** finished work that was quoted asks for its money ([476d635](https://github.com/BytechLabs/Texturion/commit/476d6351cdcd0490352efa52ab551922a7a7c1d0))
+* **clients:** your day opens on the phone with no signal ([#1693](https://github.com/BytechLabs/Texturion/issues/1693)) ([fa36013](https://github.com/BytechLabs/Texturion/commit/fa36013c7f21b374a82c76cd52e78c0c857008fb))
+
+
+### Bug Fixes
+
+* **clients:** connections sits with your business in settings ([#1700](https://github.com/BytechLabs/Texturion/issues/1700)) ([ceb7229](https://github.com/BytechLabs/Texturion/commit/ceb7229f75cc2902abebdb3b8308abc42fcb1b49))
+* **clients:** money that is no longer owed can come back ([5b004a6](https://github.com/BytechLabs/Texturion/commit/5b004a6a4a99a3a044b9b36769a18f02dfa8ca48))
+* **clients:** running late works while you are on the road ([9dcaf52](https://github.com/BytechLabs/Texturion/commit/9dcaf5244c4f1abe78c3ba09fc2a29dc02eb965f))
+
 ## [0.36.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.35.0...shared-v0.36.0) (2027-01-02)
 
 

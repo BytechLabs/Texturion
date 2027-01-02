@@ -145,7 +145,6 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.loonext.android.core.contacts.ImportNames
 import com.loonext.android.features.settings.PillTone
 import com.loonext.android.features.settings.StatusPill
@@ -1512,8 +1511,6 @@ internal fun CreateContactSheet(
 
     AppSheet(
         onDismissRequest = onDismiss,
-        // Half open, the buttons would be under the edge of the screen.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         closesOnTouch = phone == prefillPhone && name == prefillName && address.isEmpty() && notes.isEmpty(),
     ) {
         // Keyboard: AppSheet's pinned contentWindowInsets already ime-pad the
@@ -1661,11 +1658,7 @@ private fun ImportSheet(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    AppSheet(
-        onDismissRequest = onDismiss,
-        // Half open, the footer would be under the edge of the screen.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = footer != null),
-    ) {
+    AppSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()

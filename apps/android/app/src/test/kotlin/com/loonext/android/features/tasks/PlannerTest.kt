@@ -60,8 +60,10 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
@@ -114,6 +116,7 @@ class PlannerTest {
         .let { monday -> (0L until 14).map { monday.plusDays(it).toString() } }
     private val open = PlannerDay(off = false, start = "08:00", end = "17:00", free = "08:00")
     private val booked = PlannerBooking("b1", "sink", "sam", today, "13:00", "15:00")
+    private val picking = PlannerTask("heater", "Replace the water heater", offer = OfferedDay(), customer_text = CustomerText("Maria Alvarez"))
 
     @Volatile private var week = PlannerWeek(
         today = today,
@@ -137,7 +140,7 @@ class PlannerTest {
     private val moveAsks = CopyOnWriteArrayList<Map<String, String?>>()
     @Volatile private var move = DayMove(
         to = days.last(),
-        visits = listOf(MovedVisit("sink", "Inspect sink leak", days.last(), "13:00", "15:00", listOf("sam"))),
+        visits = listOf(MovedVisit("sink", "Inspect sink leak", days.last(), "13:00", "15:00", listOf("sam"), ids = listOf("b1"))),
         save = listOf(booked.copy(date = days.last())),
         texts = listOf("sink"),
     )
@@ -202,8 +205,10 @@ class PlannerTest {
                 MockResponse(body = json.encodeToString(laterWeek?.takeIf { it.days.first() == day } ?: week))
             }
             "GET /v1/planner/move" -> {
-                moveAsks += listOf("to", "person", "give_to").associateWith { request.url.queryParameter(it) }
-                MockResponse(body = json.encodeToString(move))
+                moveAsks += listOf("to", "person", "give_to", "keep").associateWith { request.url.queryParameter(it) }
+                val keep = request.url.queryParameter("keep").orEmpty().split(",").toSet()
+                val answer = move.copy(visits = move.visits.filter { visit -> visit.ids.none { it in keep } }, save = move.save.filter { it.id !in keep })
+                MockResponse(body = json.encodeToString(answer))
             }
             "GET /v1/planner/late" -> {
                 lateAsks += "${request.url.queryParameter("person")} ${request.url.queryParameter("by")}"
@@ -267,7 +272,7 @@ class PlannerTest {
         server.close()
     }
 
-    private fun show(role: String = MemberRole.OWNER, me: String = "dana", timezone: String = "UTC") {
+    private fun show(role: String = MemberRole.OWNER, me: String = "dana", timezone: String = "UTC", waitsFor: String = "to book") {
         compose.setContent {
             LoonextTheme {
                 CompositionLocalProvider(LocalWorkspaceZone provides ZoneId.of(timezone)) {
@@ -276,15 +281,17 @@ class PlannerTest {
                 }
             }
         }
-        waitFor(if (role == MemberRole.READ_ONLY) "Inspect sink leak" else "to book")
+        waitFor(if (role == MemberRole.READ_ONLY) "Inspect sink leak" else waitsFor)
     }
 
     private fun inSheet(text: String) =
         compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet")))
 
     private fun pickDay(day: String) =
-        compose.onNode(hasContentDescription(TimestampFormat.fullDay(LocalDate.parse(day), "en"), substring = true) and hasClickAction())
-            .performScrollTo().performClick()
+        compose.onNode(
+            hasContentDescription(TimestampFormat.fullDay(LocalDate.parse(day), "en"), substring = true) and hasClickAction() and
+                hasAnyAncestor(hasTestTag("planner-sheet")),
+        ).performScrollTo().performClick()
 
     /** Opens what waits, and the task in it. */
     private fun openPaint() {
@@ -500,7 +507,9 @@ class PlannerTest {
             },
         )
         val garage = crews.keys.first()
-        val visit = MovedVisit(garage.id, garage.title, days[10], "08:00", "16:00", crews.getValue(garage))
+        val visit = MovedVisit(
+            garage.id, garage.title, days[10], "08:00", "16:00", crews.getValue(garage), ids = crews.getValue(garage).map { "$it $today" },
+        )
         move = move.copy(to = days[10], visits = listOf(visit), full = taken - today)
         show()
         shoot("planner crews", compose.onRoot())
@@ -578,17 +587,82 @@ class PlannerTest {
 
     @Test
     fun `a visit says its day when it goes to another than the one marked`() {
-        fun heading(date: String) = hasText(TimestampFormat.weekdayDate(LocalDate.parse(date), false, "en")) and hasAnyAncestor(isDialog())
+        fun day(date: String) =
+            hasText(TimestampFormat.weekdayDate(LocalDate.parse(date), false, "en") + ", 1 – 3 PM", substring = true) and hasAnyAncestor(isDialog())
         show()
         compose.onNodeWithText("Move day").performClick()
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Move").assertIsEnabled() }.isSuccess }
-        compose.onNode(heading(days.last())).assertDoesNotExist()
+        compose.onNode(day(days.last())).assertDoesNotExist()
         // A day with work already has a dot, and says so aloud.
         compose.onNodeWithContentDescription(TimestampFormat.fullDay(LocalDate.parse(today), "en") + ", already booked").assertExists()
         closeSheet()
         move = move.copy(visits = move.visits.map { it.copy(date = days[12]) })
         compose.onNodeWithText("Move day").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(heading(days[12])).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(day(days[12])).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Rain: the fence and the deck go, the kitchen stays, and one customer is only home later in the week. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `one visit stays, another goes to a day of its own, and the rest of the day moves`() {
+        val next = days[7]
+        val onTheDay = listOf(
+            PlannerBooking("m1", "fence", "sam", today, "08:00", "12:00"),
+            PlannerBooking("m2", "deck", "dana", today, "08:00", "16:00"),
+            PlannerBooking("m3", "faucet", "sam", today, "12:30", "14:00"),
+            PlannerBooking("m4", "gate", "sam", today, "14:30", "16:30"),
+        )
+        val titles = mapOf(
+            "fence" to "Mend the fence", "deck" to "Stain the back deck", "faucet" to "Swap the kitchen faucet", "gate" to "Hang the garden gate",
+        )
+        week = week.copy(
+            people = listOf("dana" to "Dana Brightside", "sam" to "Sam Rivera", "jordan" to "Jordan Lee")
+                .map { (id, name) -> PlannerPerson(id, name, days = days.associateWith { open }) },
+            tasks = titles.map { (id, title) -> PlannerTask(id, title, booked = true) } + PlannerTask("sink", "Look at the sink"),
+            bookings = onTheDay,
+        )
+        val save = onTheDay.map { it.copy(date = next) }
+        move = DayMove(next, save.map { MovedVisit(it.task_id, titles.getValue(it.task_id), next, it.start, it.end, listOfNotNull(it.assignee_id), ids = listOf(it.id)) }, save, texts = listOf("fence"))
+        show()
+        compose.onNodeWithText("Move day").performScrollTo().performClick()
+        waitFor("8 AM – 12 PM, Sam\u00A0Rivera")
+        shoot("move part of a day, before")
+        compose.onNode(hasContentDescription("Swap the kitchen faucet") and isToggleable()).performScrollTo().performClick()
+        waitFor("Stays 12:30 – 2:00 PM, Sam\u00A0Rivera")
+        compose.waitUntil(10_000) { moveAsks.last()["keep"] == "m3" }
+        shoot("move part of a day, one stays")
+        compose.onNode(hasText("Hang the garden gate") and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet"))).performScrollTo().performClick()
+        waitFor("Use this time")
+        compose.onNodeWithContentDescription("More actions").assertDoesNotExist()
+        pickDay(days[10])
+        shoot("move part of a day, one pressed")
+        inSheet("Use this time").performClick()
+        waitFor("${TimestampFormat.weekdayDate(LocalDate.parse(days[10]), false, "en")}, 2:30 – 4:30 PM, Sam\u00A0Rivera")
+        shoot("move part of a day, one goes elsewhere")
+        compose.waitUntil(10_000) { runCatching { inSheet("Move").assertIsEnabled() }.isSuccess }
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        inSheet("Move").performClick()
+        waitForSent(1)
+        assertEquals(listOf("m1" to next, "m2" to next, "m4" to days[10]), change(0).save.map { it.id to it.date })
+        assertEquals(listOf("fence", "gate"), change(0).texts)
+    }
+
+    @Test
+    fun `a visit put back where it was stays, and a single one has no tick`() {
+        show()
+        compose.onNodeWithText("Move day").performClick()
+        waitFor("Who goes")
+        val visit = hasText("Inspect sink leak") and hasClickAction() and hasAnyAncestor(hasTestTag("planner-sheet"))
+        compose.waitUntil(10_000) { compose.onAllNodes(visit).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(isToggleable() and hasAnyAncestor(hasTestTag("planner-sheet"))).assertDoesNotExist()
+        compose.onNode(visit).performScrollTo().performClick()
+        waitFor("Use this time")
+        pickDay(today)
+        inSheet("Use this time").performClick()
+        waitFor("Stays ")
+        compose.waitUntil(10_000) { moveAsks.last()["keep"] == "b1" }
+        inSheet("Move").assertIsNotEnabled()
     }
 
     @Test
@@ -671,7 +745,7 @@ class PlannerTest {
         week = week.copy(tasks = week.tasks + PlannerTask("fence", "Mend the fence") + PlannerTask("deck", "Stain the deck"))
         show()
         compose.onNodeWithText("Book all").performScrollTo().performClick()
-        waitFor("No room in these two weeks")
+        waitFor("No room")
         compose.onNodeWithText("Stain the deck").assertExists()
         shoot("planner-book-all")
         compose.onNodeWithText("Book 2 visits").performClick()
@@ -717,6 +791,81 @@ class PlannerTest {
         compose.onNodeWithText("Book 5 visits").performClick()
         waitFor("5 visits booked.")
         assertEquals(fill.save, change(0).save)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `what a customer picked is to book, who is still picking stands below, and either opens the task`() {
+        val picked = ZonedDateTime.of(LocalDate.parse(today).plusDays(1), LocalTime.of(13, 0), ZoneOffset.UTC).toInstant().toString()
+        val heater = PlannerTask("heater", "Replace the water heater", due = days[0], offer = OfferedDay(), customer_text = CustomerText("Maria Alvarez"))
+        val tap = PlannerTask("tap", "Fix the kitchen tap", offer = OfferedDay(picked), customer_text = CustomerText("Priya Natarajan"))
+        week = week.copy(tasks = week.tasks + heater + tap)
+        show()
+        compose.onNodeWithText("2 tasks to book").performScrollTo().performClick()
+        compose.onNodeWithText("Maria Alvarez is picking a time", useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("Priya Natarajan picked ", substring = true), useUnmergedTree = true).assertExists()
+        shoot("planner customers picking", compose.onRoot())
+        compose.onNodeWithText("Replace the water heater").performScrollTo().performClick()
+        assertEquals(listOf("heater"), opened)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `with only customers to wait for, there is nothing to book`() {
+        week = week.copy(tasks = week.tasks.filter { it.booked } + PlannerTask("heater", "Replace the water heater", offer = OfferedDay()))
+        show(waitsFor = "1 customer is picking a time")
+        compose.onNodeWithText("Book").assertDoesNotExist()
+        compose.onNodeWithText("Book all").assertDoesNotExist()
+        shoot("planner only customers picking", compose.onRoot())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `one answer alone is booked with the sheet that knows the time they picked`() {
+        val at = ZonedDateTime.of(LocalDate.parse(today).plusDays(3), LocalTime.of(13, 0), ZoneOffset.UTC).toInstant().toString()
+        val tap = PlannerTask("tap", "Fix the kitchen tap", offer = OfferedDay(at), customer_text = CustomerText("Priya Natarajan"))
+        week = week.copy(tasks = week.tasks.filter { it.booked } + tap)
+        show()
+        compose.onNodeWithText("1 task to book").performScrollTo().performClick()
+        shoot("planner one customer picked", compose.onRoot())
+        val day = at.take(10)
+        val visit = FilledVisit("tap", "Fix the kitchen tap", day, "13:00", "15:00", listOf("sam"))
+        fill = fill.copy(visits = listOf(visit), save = listOf(PlannerBooking("b-tap", "tap", "sam", day, "13:00", "15:00")), left = 0)
+        compose.onNodeWithText("Book").performScrollTo().performClick()
+        waitFor("1 – 3 PM, Sam")
+        shoot("planner books what they picked")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a time nobody is free for has no room, and the one that is chosen says what they picked`() {
+        val day = days[9]
+        val at = ZonedDateTime.of(LocalDate.parse(day), LocalTime.of(13, 0), ZoneOffset.UTC).toInstant().toString()
+        val tap = PlannerTask(
+            "tap", "Fix the kitchen tap", minutes = 120, customer_text = CustomerText("Priya Natarajan"),
+            offer = OfferedDay(at, PickedVisit(day, "13:00", "15:00")),
+        )
+        week = week.copy(tasks = week.tasks + tap)
+        val visit = FilledVisit("paint", "Paint the porch", days[7], "08:00", "10:00", listOf("sam"))
+        fill = fill.copy(visits = listOf(visit), save = listOf(PlannerBooking("b-paint", "paint", "sam", visit.date, "08:00", "10:00")), left = 1)
+        show()
+        compose.onNodeWithText("Book all").performScrollTo().performClick()
+        waitFor("No room")
+        shoot("planner no room for what they picked")
+        compose.onNode(hasText("Fix the kitchen tap") and hasClickAction()).performScrollTo().performClick()
+        waitFor("Use this time")
+        compose.onNode(hasText("Priya Natarajan picked", substring = true) and hasAnyAncestor(hasTestTag("planner-sheet"))).assertDoesNotExist()
+        pickDay(days[10])
+        compose.waitForIdle()
+        shoot("planner changes what they picked")
+        inSheet("Use this time").performClick()
+        waitFor("Priya Natarajan picked")
+        compose.onNodeWithText("No room").assertDoesNotExist()
+        shoot("planner another time than they picked")
     }
 
     @Test
@@ -827,7 +976,7 @@ class PlannerTest {
         inSheet("Sam Rivera").performScrollTo().performClick()
         pickDay(ahead[1])
         inSheet("Use this time").performClick()
-        waitFor("Tue, 12:30 – 2:30 PM, Jordan Lee")
+        waitFor("Tue, 12:30 – 2:30 PM, Jordan\u00A0Lee")
         shoot("plan a full week, changed")
         compose.onNode(hasText("Quote for the new bathroom") and hasClickAction()).performScrollTo().performClick()
         waitFor("Use this time")
@@ -835,29 +984,32 @@ class PlannerTest {
         waitFor("Overlaps Rebuild the back deck")
         shoot("plan a full week, in the way")
         inSheet("Use this time").performClick()
-        waitFor("Wed, 1 – 2 PM, Sam Rivera and Mia Okafor")
+        waitFor("Wed, 1 – 2 PM, Sam\u00A0Rivera and Mia\u00A0Okafor")
         compose.onNode(hasText("Overlaps Rebuild the back deck", substring = true)).assertIsDisplayed()
         shoot("plan a full week, kept all the same")
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
     fun `what had no room gets a day by hand, and what is in the way says so`() {
         week = week.copy(tasks = week.tasks + PlannerTask("deck", "Stain the deck"))
         val visit = FilledVisit("paint", "Paint the porch", days[7], "08:00", "10:00", listOf("sam"))
         fill = fill.copy(visits = listOf(visit), save = listOf(PlannerBooking("b-paint", "paint", "sam", visit.date, "08:00", "10:00")), left = 1)
         show()
         compose.onNodeWithText("Book all").performScrollTo().performClick()
-        waitFor("No room in these two weeks")
+        waitFor("No room")
         compose.onNode(hasText("Stain the deck") and hasClickAction()).performScrollTo().performClick()
         waitFor("Use this time")
         inSheet("Dana").performClick()
         pickDay(days[9])
         inSheet("Use this time").performClick()
         waitFor("Wed, 8 – 10 AM, Dana")
-        compose.onNodeWithText("No room in these two weeks").assertDoesNotExist()
+        compose.onNodeWithText("No room").assertDoesNotExist()
         // Left out, and changed after all: then it goes.
         compose.onNode(hasContentDescription("Stain the deck") and isToggleable()).performScrollTo().performClick()
         compose.onNodeWithText("Book 1 visit").assertExists()
+        shoot("planner leaves one out")
         compose.onNode(hasText("Stain the deck") and hasClickAction()).performScrollTo().performClick()
         waitFor("Use this time")
         inSheet("Use this time").performClick()
@@ -1098,6 +1250,31 @@ class PlannerTest {
         compose.onNodeWithText("Move day").performScrollTo().performClick()
         waitFor(warning)
         shoot("planner-move-late")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a visit at a time a customer may still pick says whose, and can be booked`() {
+        week = week.copy(
+            tasks = week.tasks + picking,
+            held = listOf(HeldTime("heater", "dana", today, "08:00", "10:00", "Maria Alvarez")),
+        )
+        show()
+        openPaint()
+        waitFor("Also offered to Maria Alvarez")
+        shoot("planner also offered to somebody")
+        inSheet("Book").assertIsEnabled()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a booked visit says whose time it may still be`() {
+        val visit = PlannerBooking("b2", "paint", "dana", today, "08:00", "10:00", warning = PlannerWarning("offered", customer = "Maria Alvarez"))
+        week = week.copy(tasks = week.tasks.map { it.copy(booked = true) } + picking, bookings = week.bookings + visit)
+        show(waitsFor = "Also offered to Maria Alvarez")
+        shoot("planner visit also offered to somebody", compose.onRoot())
     }
 
     @Test

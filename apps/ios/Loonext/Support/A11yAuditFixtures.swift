@@ -494,7 +494,10 @@ enum A11yFixtureData {
     private static func placed(
         _ id: String, _ title: String, on days: Int, _ from: String, _ to: String, _ people: [String]
     ) -> [String: Any] {
-        ["task_id": id, "title": title, "date": plannerDay(days), "start": from, "end": to, "assignee_ids": people]
+        [
+            "ids": ["\(id)-today"], "task_id": id, "title": title, "date": plannerDay(days), "start": from, "end": to,
+            "assignee_ids": people,
+        ]
     }
 
     private static func plannerDay(_ ahead: Int) -> String {

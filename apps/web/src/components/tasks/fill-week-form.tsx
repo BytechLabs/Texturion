@@ -4,21 +4,22 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceChip } from "@/components/ui/choice-chip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import { useT } from "@/i18n/provider";
 import { formatScheduleDay, formatShortWeekday, formatWallDay, formatWallDays, formatWallTimes } from "@/lib/format/time";
+import { ignoreSecondClick } from "@/lib/second-click";
 
 import { BookingForm } from "./booking-form";
 import type { BookingStart } from "./booking-form";
 import { shiftDay, WEEK_DAYS } from "./day-keys";
 import { changeFor, clashOf, pastDue, tasksToBook, useFilledWeek, visitRuns, withVisits } from "./planner-data";
-import type { BookingChange, BookingChoice, FilledVisit, PlannerWarning, PlannerWeek } from "./planner-data";
+import type { BookingChange, BookingChoice, FilledVisit, PlannerTask, PlannerWarning, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { upperFirst } from "./task-when";
+import { showVisit, VisitRow } from "./visit-row";
 
 /** Every visit of one task, in order. */
 type Job = [first: FilledVisit, ...rest: FilledVisit[]];
@@ -77,9 +78,10 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
   const nameOf = (id: string) => week.people.find((person) => person.id === id)?.name ?? t("tasks.teammate");
   const sharing = people ?? filled?.people ?? [];
   const names = new Intl.ListFormat(t.locale);
-  const who = (ids: string[]) => (ids.length > 0 ? names.format(ids.map(nameOf)) : t("tasks.planNobody"));
+  // A line ends between two names and not inside one.
+  const who = (ids: string[]) => names.format(ids.map((id) => nameOf(id).replaceAll(" ", "\u00A0")));
   const said = ({ start, end, assignee_ids }: FilledVisit) =>
-    [formatWallTimes(start, end, t.locale), ...(week.people.length > 1 ? [who(assignee_ids)] : [])];
+    [formatWallTimes(start, end, t.locale), ...(week.people.length > 1 && assignee_ids.length > 0 ? [who(assignee_ids)] : [])];
   const weekday = (date: string) => formatShortWeekday(date, t.locale);
   const runLines = (job: FilledVisit[]) => visitRuns(job).map(({ visit, runs }) =>
     [upperFirst(names.format(runs.map((run) => [...new Set(run)].map(weekday).join(" – ")))), ...said(visit)].join(", "));
@@ -97,29 +99,24 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
     setChanging({ taskId: task_id, assigneeIds: assignee_ids, planned: { dates: job.map(({ date }) => date), start, end } });
   }
 
+  /** What a customer picked stays on its day, when that day is here. */
+  function findRoom({ id, offer }: PlannerTask) {
+    const picked = offer?.picked && week.days.includes(offer.picked.date) ? offer.picked : null;
+    setChanging({ taskId: id, from, planned: picked && { dates: [picked.date], start: picked.start, end: picked.end } });
+  }
+
   const row = (job: Job, lines: string[]) => {
     const [{ task_id: taskId, title }] = job;
     const warning = warningOf(taskId, job);
-    const words = (
-      <span className="min-w-0 flex-1">
+    return (
+      <VisitRow key={taskId} id={taskId} title={title} isOn={isBooked(taskId)}
+        onToggle={(isOn) => setSkipped(isOn ? skipped.filter((id) => id !== taskId) : [...skipped, taskId])}
+        onOpen={visitRuns(job).length === 1 ? () => change(job) : undefined}>
         <span className="block break-words text-sm font-medium">{title}</span>
         {lines.map((line) => <span key={line} className="block text-[13px] text-app-muted tabular-nums">{line}</span>)}
+        {job.some(({ assignee_ids }) => assignee_ids.length === 0) && <WarningLine />}
         {warning && <WarningLine warning={warning} />}
-      </span>
-    );
-    return (
-      <li key={taskId} className="flex items-stretch rounded-md bg-app-tint text-app-ink transition-colors hover:has-[>button:hover]:bg-app-tint-line">
-        <label htmlFor={`fill-${taskId}`} className="flex cursor-pointer items-start py-3 pr-3 pl-3.5">
-          <Checkbox id={`fill-${taskId}`} checked={isBooked(taskId)} aria-label={title} onCheckedChange={(checked) =>
-            setSkipped(checked === true ? skipped.filter((id) => id !== taskId) : [...skipped, taskId])} />
-        </label>
-        {visitRuns(job).length === 1 ? (
-          <button type="button" id={`visit-${taskId}`} onClick={() => change(job)}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-r-md py-2.5 pr-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            {words}<ChevronRight className="size-4 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />
-          </button>
-        ) : <div className="min-w-0 flex-1 py-2.5 pr-3">{words}</div>}
-      </li>
+      </VisitRow>
     );
   };
 
@@ -158,15 +155,8 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
           backToList();
         }} />
       ) : (
-        <DialogContent className="sm:max-w-md" onOpenAutoFocus={(event) => {
-          const last = returnTo === undefined ? null : document.querySelector<HTMLElement>(`#visit-${CSS.escape(returnTo)}`);
-          if (!last) return;
-          event.preventDefault();
-          last.focus({ preventScroll: true });
-          // In view as a whole, since another day can put it further down.
-          last.scrollIntoView({ block: "center" });
-        }}>
-          <DialogHeader>
+        <DialogContent className="sm:max-w-md" onOpenAutoFocus={(event) => showVisit(event, returnTo)}>
+          <DialogHeader isPinned>
             <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">{t("tasks.planBookAllTitle")}</DialogTitle>
             <DialogDescription className="sr-only">{t("tasks.planBookAllAria")}</DialogDescription>
           </DialogHeader>
@@ -216,7 +206,7 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
                     <ul className="space-y-1.5">
                       {noRoom.map((task) => (
                         <li key={task.id}>
-                          <button type="button" id={`visit-${task.id}`} onClick={() => setChanging({ taskId: task.id, from, planned: null })}
+                          <button type="button" id={`visit-${task.id}`} onClick={() => findRoom(task)}
                             className="flex w-full items-center gap-2 rounded-md bg-app-inset px-3 py-2.5 text-left text-app-ink hover:bg-app-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                             <span className="min-w-0 flex-1">
                               <span className="block break-words text-sm font-medium">{task.title}</span>
@@ -232,9 +222,8 @@ export function FillWeekForm({ week, from, saving, onBook, onClose }: {
               </div>
             )}
             <DialogFooter isPinned className="flex-col">
-              {/* "Use this time" stood in the same place, and a double click on it isn't a yes to all of them. */}
               <Button type="submit" size="sm" disabled={isError || isPlaceholderData || visits.length === 0 || saving}
-                onClick={(event) => { if (event.detail > 1) event.preventDefault(); }}>
+                onClick={ignoreSecondClick}>
                 {visits.length === 1 ? t("tasks.planBookAllOne") : t("tasks.planBookAllMany", { count: visits.length })}
               </Button>
             </DialogFooter>

@@ -128,6 +128,30 @@ describe("what is wrong with a booking while it is made", () => {
     expect(clashOf(paint({ repeats: true }), next)).toBeNull();
   });
 
+  it("says which time the customer picked when the visit goes to another one", () => {
+    const picked = { date: "2026-12-22", start: "13:00", end: "14:00" };
+    const answered = { ...task("paint"), offer: { picked_at: "2026-12-22T21:00:00Z", picked }, customer_text: { customer: "Maria" } };
+    const waiting = { ...crew, tasks: [answered, task("quote")] };
+    const says = { reason: "picked", picked: { at: "2026-12-22T21:00:00Z", name: "Maria" } };
+    expect(clashOf(waiting, at("13:00", "15:00"))).toBeNull();
+    expect(clashOf(waiting, at("14:00", "15:00"))).toEqual(says);
+    expect(clashOf(waiting, at("13:00", "14:00", ["mia"], ["2026-12-22", "2026-12-23"]))).toEqual(says);
+    // Who is busy comes first: nobody can go then.
+    expect(clashOf(waiting, at("10:30", "12:00"))).toEqual({ reason: "overlap", title: "quote" });
+  });
+
+  it("says whose time it may become while a customer is choosing", () => {
+    const held = [{ task_id: "fence", assignee_id: "sam", date: "2026-12-22", start: "13:00", end: "15:00", customer: "Maria" }];
+    const out = { ...crew, held };
+    const says = { reason: "offered", customer: "Maria" };
+    expect(clashOf(out, at("14:30", "16:00"))).toEqual(says);
+    expect(clashOf(out, at("15:00", "16:00"))).toBeNull();
+    expect(clashOf(out, at("14:30", "16:00", ["mia"]))).toBeNull();
+    // Their own visit, at one of the times they were offered.
+    expect(clashOf(out, { ...at("13:00", "15:00"), taskId: "fence" })).toBeNull();
+    expect(clashOf(out, at("10:30", "14:00"))).toEqual({ reason: "overlap", title: "quote" });
+  });
+
   it("shows what the server found until the visit is changed", () => {
     const visit = { ...booking("b2", { start: "13:00", end: "14:00" }), warning: { reason: "travel" as const, minutes: 20 } };
     expect(clashOf(crew, at("13:00", "14:00"), [visit])).toEqual(visit.warning);
@@ -232,6 +256,15 @@ describe("what a save sends", () => {
     expect([when("sam"), when("sam", "mia"), when()]).toEqual(Array.from({ length: 3 }, () => ({ start: "13:00", end: "14:00" })));
     expect(when("mia")).toEqual({ start: "11:00", end: "12:00" });
     expect(timesInPlan(crew, { ...planned, dates: ["2026-12-23"] }, ["sam"], planned.dates)).toEqual({ start: "08:00", end: "09:00" });
+    // One that is booked keeps the time it has, unless somebody is busy then and another time is free.
+    const moves = { ...planned, booking: booking("b1", { task_id: "quote", date: "2026-12-21", start: "10:00", end: "11:30" }) };
+    expect(timesInPlan(crew, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
+    const busy = { ...crew, bookings: [booking("b2", { assignee_id: "mia", start: "11:00", end: "12:00" })] };
+    expect(timesInPlan(busy, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
+    const later = { ...busy, people: [person("mia", { "2026-12-22": free("12:00") })] };
+    expect(timesInPlan(later, moves, ["mia"], planned.dates)).toEqual({ start: "12:00", end: "13:00" });
+    const full = { ...crew, people: [person("mia")], bookings: [booking("b2", { assignee_id: "mia", start: "08:00", end: "16:00" })] };
+    expect(timesInPlan(full, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
   });
 
   it("has work on a day when one of those asked about is booked, or anybody when nobody is named", () => {

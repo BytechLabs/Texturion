@@ -105,7 +105,7 @@
     "starts_at": 2,
     "highest": "fixed",
     "counted_for": "lookup",
-    "counted_in": "database"
+    "counted_in": "code"
   },
   {
     "id": "ai_drafts",
