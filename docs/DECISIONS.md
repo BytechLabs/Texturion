@@ -12675,3 +12675,44 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 - **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
 - **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
 - The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
+
+## D323 - Lou's page on the website is a chat, and what Lou proposes waits for a press
+
+Where Lou is switched on (`rollout:lou`), Lou's page is a chat and its settings are one press
+away. Where it isn't, the page is the settings, as before. Where Lou may act
+(`rollout:lou-acts`), the first screen says so: one suggestion asks for a change, and the box
+reads "Ask, or say what to change".
+
+- **Each piece of an answer is drawn as whose words it is**: Lou's, a record's or ours. A list
+  in an answer is plain lines, since none can be pressed.
+- **What Lou proposes is one card under its answer, in steps.** A step is what one press
+  covers, with its buttons right under it. The button says what the press does: "Confirm 3
+  changes", "Send a text".
+- **Changes that stay inside the crew go with one press**, and a tick box leaves one out.
+  Anything else is pressed alone: a text, and any change that can end in a text to a customer
+  or in money. Of several such in a row, only the first that waits has buttons. The others
+  show all they would change and get theirs in turn.
+- **A record is named with which one it is beside the name** while its change waits: a task's
+  number, a person's role, a conversation's line and day. No address of a record reaches this
+  page, so a row is never a link.
+- **What several records would get alike is said once**, with each record as a row under it.
+  Words that would be sent are shown whole, as a quotation, with who wrote them.
+- **What a change can end in is said once for the changes it is true of**, where their
+  buttons are, reminders that go by themselves included. "Lou can't undo this" stands beside a
+  Confirm that Undo will not cover. It doesn't say that nobody can: the app takes a task back
+  out of the Trash.
+- **One filled button on the page**: the first step that waits in the newest answer that has
+  something to decide.
+- **After a press each proposal is one line**: a tick, a cross with "Dismissed", an arrow with
+  "Undone". A change that went through has no word beside a task's name, where "done" would
+  read as the task being finished.
+- **What was refused, was not tried, or nobody can tell about stays open** with its sentence
+  first. "We can't tell" says to check before asking again.
+- **A press whose answer never came back says so on the card**, which stays. Pressing the same
+  card again is safe and tells how it stands. Asking Lou again could do it twice.
+- **Undo stands away from where Confirm stood**, and puts back the last change first. Where
+  nobody can tell whether it was put back, the row says so and offers no second Undo.
+- **For a moment after a press ended, no button of that answer takes one** that confirms,
+  sends or undoes, so a second quick press is never taken for the next button.
+- **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
+- **The phones get the same chat next.** Lou stays off for everybody until then.
