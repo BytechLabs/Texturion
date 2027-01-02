@@ -419,6 +419,7 @@ begin
      and routine_name in (
        'api_mark_payment_request_paid',
        'api_mark_payment_request_settled',
+       'api_mark_payment_request_disputed',
        'expire_payment_requests',
        'broadcast_payment_change')
      and grantee in ('anon', 'authenticated', 'PUBLIC');
@@ -705,7 +706,7 @@ declare
   -- The decision, sorted the way the loop below visits the enum. D338: that
   -- somebody asked for the money, or called it off, decides what is left to
   -- bill, so a colleague's open page has to hear it too.
-  v_want  text[] := array['payment_cancelled', 'payment_disputed', 'payment_paid', 'payment_refunded', 'payment_requested'];
+  v_want  text[] := array['payment_cancelled', 'payment_dispute_lost', 'payment_dispute_won', 'payment_disputed', 'payment_paid', 'payment_refunded', 'payment_requested'];
 begin
   for v_label in
     select e.enumlabel::text
@@ -1266,6 +1267,54 @@ begin
     raise exception 'PR-18 FAILED: deleting the task took the money with it (%, %)', v_found, v_task;
   end if;
   raise notice 'PR-18 PASSED: money for a task stays in its workspace and outlives the task';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- PR-19 (D365): a dispute says until when to answer and how it ended, once each, in whatever order Stripe sends it.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_by  timestamptz := now() + interval '7 days';
+  v_row public.payment_requests%rowtype;
+  v_said text;
+begin
+  perform pg_temp.new_request('ba000000-0000-4000-8000-000000000019'::uuid, 'plink_nineteen');
+  perform public.api_mark_payment_request_paid('plink_nineteen', 'acct_northline', 'cs_19', 'pi_19', 'ch_19', 25000);
+
+  if public.api_mark_payment_request_disputed('ch_19', 'acct_somebody_else', 'dp_1', true, v_by)->>'outcome'
+     is distinct from 'unknown' then
+    raise exception 'PR-19 FAILED: a foreign account disputed a charge';
+  end if;
+
+  -- Opened, sent twice, answered, and the first event once more: the answer stays in.
+  select string_agg(r.said, ' ') into v_said from (
+    select public.api_mark_payment_request_disputed('ch_19', 'acct_northline', 'dp_1', s.opening, s.answer_by)->>'outcome' as said
+      from (values (true, v_by), (true, v_by), (false, null), (true, v_by)) s(opening, answer_by)
+  ) r;
+  select * into v_row from public.payment_requests where id = 'ba000000-0000-4000-8000-000000000019';
+  if v_said is distinct from 'disputed noop noop noop' or v_row.disputed_at is null or v_row.dispute_answer_by is not null then
+    raise exception 'PR-19 FAILED: an open dispute said "%", answer by %', v_said, v_row.dispute_answer_by;
+  end if;
+
+  -- Decided, and nothing that comes later about the same one changes it.
+  select string_agg(r.said, ' ') into v_said from (
+    select public.api_mark_payment_request_disputed('ch_19', 'acct_northline', 'dp_1', false, s.answer_by, s.ended)->>'outcome' as said
+      from (values (null::timestamptz, 'won'), (null, 'won'), (v_by, null)) s(answer_by, ended)
+  ) r;
+  select * into v_row from public.payment_requests where id = 'ba000000-0000-4000-8000-000000000019';
+  if v_said is distinct from 'won noop noop' or v_row.dispute_outcome is distinct from 'won'
+     or v_row.dispute_closed_at is null or v_row.dispute_answer_by is not null or v_row.status is distinct from 'paid' then
+    raise exception 'PR-19 FAILED: a won dispute said "%": %', v_said, to_jsonb(v_row);
+  end if;
+
+  -- Another one about the same charge starts over, and its end can come before its beginning.
+  v_said := public.api_mark_payment_request_disputed('ch_19', 'acct_northline', 'dp_2', false, null, 'lost')->>'outcome'
+    || ' ' || (public.api_mark_payment_request_disputed('ch_19', 'acct_northline', 'dp_2', true, v_by)->>'outcome');
+  select * into v_row from public.payment_requests where id = 'ba000000-0000-4000-8000-000000000019';
+  if v_said is distinct from 'lost noop' or v_row.dispute_outcome is distinct from 'lost' then
+    raise exception 'PR-19 FAILED: a second dispute said "%": %', v_said, to_jsonb(v_row);
+  end if;
+  raise notice 'PR-19 PASSED: a dispute says until when to answer and how it ended';
 end $$;
 
 rollback;

@@ -875,6 +875,7 @@ private fun ThreadLoaded(
         graph = graph,
         controller = controller,
         canAct = !viewerReadOnly,
+        isOwner = role == MemberRole.OWNER,
         onBook = { bookingTask = it },
         onNotice = onNotice,
         onOpenForm = { open(ThreadPanel.WORK) },

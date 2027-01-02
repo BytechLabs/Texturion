@@ -35,6 +35,8 @@ export interface PaymentRequestFacts {
   paid_at?: string | null;
   refunded_at?: string | null;
   disputed_at?: string | null;
+  /** Won, the money stays and the payment is as it was before (D365). */
+  dispute_outcome?: "won" | "lost" | null;
 }
 
 /**
@@ -47,7 +49,7 @@ export interface PaymentRequestFacts {
  * customer gets chased for a bill they settled.
  */
 export function paymentRequestState(row: PaymentRequestFacts): PaymentRequestState {
-  if (row.disputed_at) return "disputed";
+  if (row.disputed_at && row.dispute_outcome !== "won") return "disputed";
   if (row.refunded_at) return "refunded";
   if (row.paid_at || row.status === "paid") return "paid";
   if (row.status === "cancelled") return "cancelled";

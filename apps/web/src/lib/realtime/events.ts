@@ -142,6 +142,8 @@ export const PAYMENT_EVENT_TYPES = [
   "payment_cancelled",
   "payment_refunded",
   "payment_disputed",
+  "payment_dispute_won",
+  "payment_dispute_lost",
 ] as const satisfies readonly ConversationEventType[];
 
 export type PaymentEventType = (typeof PAYMENT_EVENT_TYPES)[number];

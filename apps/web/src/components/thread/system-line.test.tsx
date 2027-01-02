@@ -138,7 +138,7 @@ describe("eventSentence — #129 call lines", () => {
 });
 
 /**
- * #607 A3 — the five payment lines.
+ * #607 A3 — the payment lines.
  *
  * THE DEFECT THESE EXIST FOR. Every one of these rows has always been written
  * to `conversation_events` and returned by the API, and web narrated none of
@@ -202,6 +202,8 @@ describe("eventSentence — #607 payment lines", () => {
       said("payment_refunded", { ...CHARGE, amount_refunded_cents: 25_000 }),
     ).toBe("$250 went back to them");
     expect(said("payment_disputed", CHARGE)).toBe("Their bank pulled back $250");
+    expect(said("payment_dispute_won", CHARGE)).toBe("Their bank decided you keep $250");
+    expect(said("payment_dispute_lost", CHARGE)).toBe("Their bank decided they keep $250");
   });
 
   it("names nobody on the three the workspace did not do", () => {

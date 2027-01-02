@@ -1049,6 +1049,7 @@ declare
   v_far uuid;
   v_app uuid;
   v_own uuid;
+  v_mine uuid;
   v_holder record;
 begin
   -- The day's count of new connections is not what this part is about.
@@ -1130,6 +1131,52 @@ begin
   perform pg_temp.must('CG-6 the app of somebody who left', not pg_temp.holds('six-ai access', 'mcp'));
   update public.company_members set deactivated_at = null where company_id = v_c1 and user_id = v_crew;
   perform pg_temp.must('CG-6 back on the team', pg_temp.holds('six-ai access', 'mcp'));
+
+  -- Crew apps switched off: a crew member's app is held the way a paused one
+  -- is. Its token still answers, with nothing it may do.
+  set local role service_role;
+  v_mine := pg_temp.connects('sample_six_ai', array['contacts:read'], true, v_owner, v_c1, 'six-owner-ai');
+  perform pg_temp.owner_does(format('update public.companies set crew_apps_enabled = false where id = %L', v_c1));
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-ai access'), 'mcp');
+  perform pg_temp.must('CG-6 a crew member''s app may do nothing with crew apps off',
+    v_holder.connection_id = v_ai and v_holder.paused and v_holder.scopes = '{}'::text[]
+    and not v_holder.all_numbers and v_holder.number_ids = '{}'::uuid[]);
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-owner-ai access'), 'mcp');
+  perform pg_temp.must('CG-6 the owner''s own app works on: the switch is for crew',
+    v_holder.connection_id = v_mine and not v_holder.paused and v_holder.scopes = array['contacts:read']);
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-bot access'), 'public_api');
+  perform pg_temp.must('CG-6 and so does a bot, which is nobody''s',
+    not v_holder.paused and v_holder.scopes = array['contacts:read', 'messages:send']);
+  -- It keeps what it was given: a refresh is taken, so switching on gives it back.
+  perform pg_temp.must('CG-6 a held app still refreshes',
+    (select status from public.app_token_refresh(pg_temp.hash_of('six-ai refresh'), 'sample_six_ai', 'mcp',
+       pg_temp.hash_of('six-ai held access'), pg_temp.hash_of('six-ai held refresh'))) = 'issued');
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-ai held access'), 'mcp');
+  perform pg_temp.must('CG-6 and its new token may do nothing either', v_holder.paused and v_holder.scopes = '{}'::text[]);
+  perform pg_temp.owner_does(format('update public.companies set crew_apps_enabled = true where id = %L', v_c1));
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-ai held access'), 'mcp');
+  perform pg_temp.must('CG-6 switched on again, it is back as it was',
+    v_holder.connection_id = v_ai and not v_holder.paused and v_holder.scopes = array['contacts:read'] and v_holder.all_numbers);
+  -- The switch is for crew. Somebody who was made a bookkeeper lets no app in, so theirs is held.
+  perform pg_temp.owner_does(format(
+    $q$update public.company_members set role = 'bookkeeper' where company_id = %L and user_id = %L$q$, v_c1, v_crew));
+  select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-ai held access'), 'mcp');
+  perform pg_temp.must('CG-6 the app of somebody who could not let it in now may do nothing',
+    v_holder.paused and v_holder.scopes = '{}'::text[]);
+  perform pg_temp.owner_does(format(
+    $q$update public.company_members set role = 'member' where company_id = %L and user_id = %L$q$, v_c1, v_crew));
+  perform pg_temp.must('CG-6 crew again', pg_temp.holds('six-ai held access', 'mcp')
+    and not (select h.paused from public.app_token_holder(pg_temp.hash_of('six-ai held access'), 'mcp') h));
+  -- A pause and the switch together: lifting one leaves the other.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set paused_at = now(), paused_by = %L where id = %L$q$, v_crew, v_ai));
+  perform pg_temp.owner_does(format('update public.companies set crew_apps_enabled = false where id = %L', v_c1));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set paused_at = null, paused_by = null, turned_on_by = %L where id = %L$q$, v_owner, v_ai));
+  perform pg_temp.must('CG-6 a pause lifted with crew apps off leaves it held',
+    (select h.paused and h.scopes = '{}'::text[] from public.app_token_holder(pg_temp.hash_of('six-ai held access'), 'mcp') h));
+  perform pg_temp.owner_does(format('update public.companies set crew_apps_enabled = true where id = %L', v_c1));
+  reset role;
 
   -- A workspace's own app that was removed. No function gives such an app its
   -- token yet, so the rows are written here as the tables' owner.
