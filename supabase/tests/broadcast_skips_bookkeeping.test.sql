@@ -502,6 +502,7 @@ declare
   v_co constant uuid := '3b000000-0000-4000-8000-0000000000c1';
   v_conv constant uuid := '3b000000-0000-4000-8000-0000000000e1';
   v_tag uuid;
+  v_double uuid;
   v_sent jsonb;
 begin
   set constraints all deferred;
@@ -526,6 +527,28 @@ begin
   select jsonb_agg(jsonb_build_object(event, payload - 'seq' - 'id')) into v_sent from realtime.messages;
   if v_sent is distinct from '[{"contact.changed": {"contact_id": null}}]'::jsonb then
     raise exception 'QB-16 FAILED: a deleted tag sent %', v_sent;
+  end if;
+
+  -- Two tags that are on the same conversations and tasks become one, and that is told once as well.
+  set constraints all deferred;
+  insert into public.tags (company_id, name) values (v_co, 'Regular') returning id into v_tag;
+  insert into public.tags (company_id, name) values (v_co, 'Regulars') returning id into v_double;
+  insert into public.conversation_tags (conversation_id, tag_id)
+  select c.id, t.id from public.conversations c, public.tags t where c.company_id = v_co and t.id in (v_tag, v_double);
+  insert into public.task_tags (company_id, task_id, tag_id)
+  select v_co, k.id, t.id from public.tasks k, public.tags t where k.company_id = v_co and t.id in (v_tag, v_double);
+  if not found then
+    raise exception 'QB-16 FAILED: there is no task to try it on';
+  end if;
+  set constraints all immediate;
+  delete from realtime.messages;
+  perform set_config('loonext.contact_told', '', true);
+  set constraints all deferred;
+  perform public.api_merge_tags(v_co, v_double, v_tag);
+  set constraints all immediate;
+  select jsonb_agg(jsonb_build_object(event, payload - 'seq' - 'id')) into v_sent from realtime.messages;
+  if v_sent is distinct from '[{"contact.changed": {"contact_id": null}}]'::jsonb then
+    raise exception 'QB-16 FAILED: two tags made one sent %', v_sent;
   end if;
   raise notice 'QB-16 PASSED: a tag shows at once, and a deleted one is told once';
 end $$;

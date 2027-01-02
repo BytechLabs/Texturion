@@ -97,6 +97,9 @@ begin
   select c.id, c.company_id, c.phone_number_id into v_conversation
     from public.conversations c
    where c.id = (v_row ->> 'conversation_id')::uuid;
+  if not found then
+    return null;
+  end if;
   perform public.broadcast_number_scoped(
     jsonb_build_object('conversation_id', v_conversation.id, 'relist', true),
     'conversation.updated', v_conversation.company_id, v_conversation.phone_number_id);
@@ -105,9 +108,48 @@ end;
 $$;
 revoke all on function public.broadcast_conversation_tag() from public, anon, authenticated;
 
-create trigger conversation_tags_broadcast
+-- At commit: merging two tags takes the doubles off first and deletes the tag last.
+create constraint trigger conversation_tags_broadcast
   after insert or delete on public.conversation_tags
+  deferrable initially deferred
   for each row execute function public.broadcast_conversation_tag();
+
+-- The same for tasks, which told it once for each of them.
+create or replace function public.broadcast_task_part_changed()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_row jsonb := to_jsonb(coalesce(new, old));
+  v_task record;
+begin
+  if tg_table_name = 'task_tags' and tg_op = 'DELETE'
+     and not exists (select 1 from public.tags where id = (v_row ->> 'tag_id')::uuid) then
+    return null;
+  end if;
+  for v_task in
+    select t.company_id, t.conversation_id, c.phone_number_id
+      from public.tasks t
+      left join public.conversations c on c.id = t.conversation_id
+     where t.id in (
+       (v_row ->> 'task_id')::uuid, (v_row ->> 'from_task_id')::uuid, (v_row ->> 'to_task_id')::uuid)
+     order by c.phone_number_id nulls last, t.id
+  loop
+    perform public.broadcast_number_scoped(
+      jsonb_build_object('conversation_id', v_task.conversation_id),
+      'task.changed', v_task.company_id, v_task.phone_number_id);
+  end loop;
+  return null;
+end;
+$$;
+
+drop trigger task_tags_broadcast on public.task_tags;
+create constraint trigger task_tags_broadcast
+  after insert or delete on public.task_tags
+  deferrable initially deferred
+  for each row execute function public.broadcast_task_part_changed();
 
 -- On customers, conversations and tasks at once, so "several customers changed" is what fits.
 create function public.broadcast_tag_changed()
