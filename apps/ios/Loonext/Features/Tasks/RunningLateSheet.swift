@@ -6,6 +6,68 @@ struct LatePeople: Identifiable, Equatable {
     var id: String { ids.joined(separator: ",") }
 }
 
+/// The same for somebody about themselves, from the page they are on: the visit's or the conversation's.
+struct RunLateSheet: View {
+    let graph: AppGraph
+    let companyId: String
+    let meUserId: String
+    let nameOf: @MainActor (String) -> String?
+    let today: String
+    let onChanged: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        RunningLateSheet(people: [meUserId], meUserId: meUserId, nameOf: nameOf, load: load) { change, message in
+            pushBack(change, message: message, locale: appLocale)
+            dismiss()
+        }
+    }
+
+    private func load(_ person: String, _ minutes: Int) async throws -> DayMove {
+        try await graph.api.get(
+            "/v1/planner/late", query: RunningLateSheet.query(person: person, minutes: minutes), companyId: companyId,
+            useOfflineFallback: false
+        )
+    }
+
+    private func save(_ change: BookingChange) async throws -> SavedBookings {
+        try await graph.api.put(
+            "/v1/planner/bookings",
+            body: BookingsRequest(day: PlannerClock.monday(of: today), change: change),
+            companyId: companyId
+        )
+    }
+
+    private func pushBack(_ change: BookingChange, message: String, locale: String?) {
+        Task {
+            do {
+                let saved = try await save(change)
+                let tasks = saved.tasks(of: change)
+                tell(saved, tasks: tasks, done: Toast.undoable(
+                    id: AppRouter.newNoticeId(), text: saved.news(message, locale: locale), locale: locale
+                ) {
+                    Task {
+                        do {
+                            tell(try await save(saved.undo), tasks: tasks)
+                        } catch {
+                            AppRouter.shared.say(error.userMessage)
+                        }
+                    }
+                })
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+        }
+    }
+
+    private func tell(_ saved: SavedBookings, tasks: [String], done: ThreadNotice? = nil) {
+        onChanged()
+        AskToText.shared.changed(tasks: tasks, offers: saved.offers, done: done, api: graph.api, companyId: companyId)
+    }
+}
+
 /// Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D313).
 struct RunningLateSheet: View {
     let people: [String]

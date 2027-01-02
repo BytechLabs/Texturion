@@ -26,7 +26,7 @@ import { ApiError } from "@/lib/api/error";
 import { useConversationNotes, useMessages } from "@/lib/api/messages";
 import { usePaymentRequests } from "@/lib/api/payments";
 import { nextReminder, useQuotes } from "@/lib/api/quotes";
-import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
+import { useConversationTasks, useTask, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
 import { pickedTime, useVisitOffers } from "@/lib/api/visit-offers";
 import type { VisitOffer } from "@/lib/api/visit-offers";
@@ -44,8 +44,8 @@ export interface LeadLine {
   quiet?: boolean;
   /** Somebody is expected at the customer's, rather than having something to finish. */
   visit?: boolean;
-  /** The detail is a reason to look before pressing. */
-  warns?: boolean;
+  /** What the customer was told about today, which is then the title. */
+  told?: "holds" | "outdated";
   tone: LeadTone;
   title: string;
   detail: string;
@@ -66,6 +66,8 @@ export interface Work {
   notes: Message[];
   openNote: (noteId: string) => void;
   setDone: (task: ChecklistTask, done: boolean) => void;
+  /** Leaves "Running late", while it is open. */
+  handleCloseLate: (() => void) | null;
 }
 
 const later = (a: string | null | undefined, b: string | null | undefined): string | null =>
@@ -140,6 +142,7 @@ export function useWork({
   // What was new when it was opened stays new until it is left.
   const seenUntil = useRef(later(conversation.last_read_at, readCoveredThrough(id, userId))).current;
   const [seenNote, setSeenNote] = useState<string | null>(null);
+  const [isLateOpen, setIsLateOpen] = useState(false);
 
   // It changes by itself: a visit gets under way while the screen is open.
   const clock = useTaskClock(new Date(useNow()));
@@ -188,7 +191,15 @@ export function useWork({
       : null,
   });
 
+  const visitToday = lead?.kind === "today" ? open.find((task) => task.id === lead.id && taskWhen(task, clock)?.booked) : undefined;
+  // The visit knows what the customer still expects, and whether this person can say that they run late (D313).
+  const trip = useTask(visitToday?.id ?? "", { enabled: visitToday !== undefined }).data?.on_my_way;
+  const sayLate = trip?.late ? { id: "late", label: t("tasks.planLate"), onSelect: () => setIsLateOpen(true) } : undefined;
+  const onlyLate = sayLate && { label: sayLate.label, actions: [sayLate] };
+
   const who = (task: ChecklistTask) => crewLine(task, names, userId, t);
+  /** "8:30 PM", on one line. */
+  const timeOfDay = (at: string) => formatTaskClock(new Date(at), clock, t).replaceAll(" ", "\u00A0");
   const lineOf = (lineId: string) => held.lines.find((line) => line.id === lineId);
   const moneyStep = (lineId: string) => lineOf(lineId)?.main;
   const doneStep = (task: ChecklistTask): NextAction | undefined => canWrite
@@ -292,22 +303,47 @@ export function useWork({
       const crew = who(task);
       const day = when.booked ? upperFirst(said) : t("tasks.dueWhen", { when: said });
       const mine = taskAssigneeIds(task).length === 0 || isAssignedTo(task, userId);
+      const expected = trip?.expected;
+      if (expected) {
+        return {
+          id: about,
+          visit: true,
+          told: "outdated",
+          tone: "late",
+          title: t(expected.by === userId ? "tasks.stillExpectsYou" : "tasks.stillExpects", {
+            name: names.get(expected.by) ?? t("tasks.aTeammate").toLowerCase(),
+            time: timeOfDay(expected.there_at),
+          }),
+          // The time it has now, which is what they don't know.
+          detail: taskLine(task, crew, clock, t),
+          action: canText && trip.choices.length > 0 ? { ...goingThere.action, instead: sayLate } : onlyLate,
+        };
+      }
+      if (coming?.driving) {
+        return {
+          id: about,
+          visit: when.booked,
+          told: "holds",
+          tone: "today",
+          title: t(coming.by === userId ? "thread.leadYouOnTheWay" : "thread.leadOnTheWay", {
+            name: names.get(coming.by) ?? t("tasks.aTeammate"),
+            time: timeOfDay(coming.there_at),
+          }),
+          detail: task.title,
+          // Nobody is there yet, so there is nothing to mark done.
+          action: onlyLate,
+        };
+      }
       const left = coming !== null || goingThere.sent;
       const goes = canText && mine && !underWay && !left;
-      // Nobody has been there yet, so there is nothing to mark done.
       const ahead = when.booked && !underWay && !left;
       return {
         id: about,
         visit: when.booked,
         tone: "today",
-        title: coming?.driving
-          ? t(coming.by === userId ? "thread.leadYouOnTheWay" : "thread.leadOnTheWay", {
-              name: names.get(coming.by) ?? t("tasks.aTeammate"),
-              time: formatTaskClock(new Date(coming.there_at), clock, t),
-            })
-          : (crew ? `${day}, ${crew}` : day),
+        title: crew ? `${day}, ${crew}` : day,
         detail: task.title,
-        action: goes ? goingThere.action : (ahead ? undefined : doneStep(task)),
+        action: goes ? { ...goingThere.action, instead: sayLate } : (ahead ? undefined : doneStep(task)),
       };
     }
     const note = notes.find((row) => row.id === about);
@@ -337,6 +373,7 @@ export function useWork({
       onShowNote(noteId);
     },
     setDone,
+    handleCloseLate: isLateOpen ? () => setIsLateOpen(false) : null,
   };
 }
 

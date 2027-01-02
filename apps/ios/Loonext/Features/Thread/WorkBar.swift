@@ -39,11 +39,14 @@ struct WorkBar: View {
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
+    /// The customer was told another time than the one it has, which is then never cut off.
+    private var isOutdated: Bool { lead.told == .outdated }
+
     /// Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read.
     @ViewBuilder
     private var calendar: some View {
         if lead.isVisit {
-            Image(systemName: "calendar")
+            Image(systemName: isOutdated ? "exclamationmark.triangle" : "calendar")
                 .font(.scaled(IconSize.large, weight: .medium))
                 .foregroundStyle(lead.tone.ink)
                 .accessibilityHidden(true)
@@ -57,10 +60,10 @@ struct WorkBar: View {
                     .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
                     .foregroundStyle(lead.tone.ink)
                     .lineLimit(2)
-                if lead.warns {
-                    PlannerWarningRow(text: lead.detail).foregroundStyle(lead.tone.ink)
-                } else if !lead.detail.isEmpty {
-                    LineUnder(text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity))
+                if !lead.detail.isEmpty {
+                    LineUnder(
+                        text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity), lines: isOutdated ? 2 : 1
+                    )
                 }
             }
             .multilineTextAlignment(.leading)

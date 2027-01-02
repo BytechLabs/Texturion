@@ -281,9 +281,7 @@ private struct TaskLine: View {
                     }
                     if let blocker { blocked(blocker) }
                     if !done || !row.line.isEmpty { under }
-                    if !done, row.clash {
-                        PlannerWarningRow(text: t("contactsTasks.offerBusy")).foregroundStyle(ink)
-                    }
+                    if let lead, lead.told == .outdated { outdated(lead.title) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if step == nil { arrow }
@@ -312,14 +310,27 @@ private struct TaskLine: View {
         .foregroundStyle(ink)
     }
 
+    /// They were told another time than the one over it.
+    private func outdated(_ words: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.scaled(IconSize.small))
+                .accessibilityHidden(true)
+            Text(words)
+                .font(.golos(13, weight: .medium))
+        }
+        .foregroundStyle(ink)
+    }
+
     private var under: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if !done, blocker == nil {
                 TaskPriorityMark(priority: row.task.priorityValue, ink: tone?.ink)
             }
-            if !row.line.isEmpty {
+            let line = lead?.told == .holds ? lead?.title ?? "" : row.line
+            if !line.isEmpty {
                 LineUnder(
-                    text: row.line,
+                    text: line,
                     isVisit: row.when?.booked == true,
                     color: quiet,
                     lines: 2
