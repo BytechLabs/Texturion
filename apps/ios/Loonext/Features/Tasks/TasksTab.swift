@@ -148,6 +148,8 @@ struct TasksTab: View {
         .overlay(alignment: .bottom) { noticeToast }
         .selectionBar(isShown: selection != nil) { bulkBar }
         .onChange(of: narrowing) { done = nil }
+        // One has gone, so it is in the list now.
+        .onChange(of: waiting.count) { before, now in if now < before { refreshKey += 1 } }
         .task(id: search) { await applySearch() }
         .task(id: TaskListRequest(narrowing: narrowing, refreshKey: refreshKey)) { await load() }
         .task(id: TaskListRequest(narrowing: narrowing, refreshKey: refreshKey, donePages: donePages)) {
@@ -184,12 +186,24 @@ struct TasksTab: View {
     @ViewBuilder
     private var content: some View {
         if let failure {
-            LoadError(message: failure) { refreshKey += 1 }
+            VStack(alignment: .leading, spacing: 0) {
+                waitingStarts
+                LoadError(message: failure) { refreshKey += 1 }
+            }
         } else if let loaded {
             list(loaded)
         } else {
             ListSkeleton(rows: 6, lines: 2, inset: taskTitleInset)
         }
+    }
+
+    /// D351: new tasks that wait for a signal.
+    private var waiting: [QueuedSend] {
+        graph.outbox.store.waitingStarts(.task, companyId: companyId, userId: me.user_id)
+    }
+
+    private var waitingStarts: some View {
+        WaitingStarts(outbox: graph.outbox, rows: waiting, kind: .task)
     }
 
     private func list(_ loaded: OpenTasks) -> some View {
@@ -206,7 +220,8 @@ struct TasksTab: View {
         let isStale = loaded.narrowing != narrowing
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if loaded.groups.isEmpty { emptyState }
+                waitingStarts
+                if loaded.groups.isEmpty, waiting.isEmpty { emptyState }
                 ForEach(loaded.groups) { group in
                     TaskGroupSection(
                         group: group,

@@ -154,6 +154,17 @@ object ThreadStrings : AppStrings.Section {
         "thread.deleteNoteBody" to "What isn’t saved yet is only on this phone.",
         "thread.outboxNoteNotSaved" to "Your note didn’t save",
         "thread.outboxNoteNoticeBody" to "Open it to see why.",
+        // D351: a first text or a new task made with no signal.
+        "thread.keptText" to "Saved on this phone. It sends when there’s a signal.",
+        "thread.keptLaterText" to "Saved on this phone. It’s scheduled when there’s a signal.",
+        "thread.keptTask" to "Saved on this phone. It’s added when there’s a signal.",
+        "thread.deleteKeptTextBody" to "It hasn’t been sent.",
+        "thread.deleteKeptTaskTitle" to "Delete this task?",
+        "thread.deleteKeptTaskBody" to "It hasn’t been added yet.",
+        "thread.taskNotAdded" to "Not added",
+        "thread.outboxFirstTextNoticeBody" to "Open your inbox to see why.",
+        "thread.outboxTaskNotAdded" to "Your new task wasn’t added",
+        "thread.outboxTaskNoticeBody" to "Open your tasks to see why.",
         "thread.outboxTickNotSaved" to "A task you changed didn’t save",
         "thread.outboxTickNoticeBody" to "Open it to see where it stands.",
         "thread.sending" to "Sending…",
@@ -296,6 +307,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.announceFailed" to "Message not delivered. Retry is on the message.",
         "thread.photoUnavailable" to "Photo unavailable. Tap to retry.",
         "thread.copyText" to "Copy text",
+        "thread.selectMessageText" to "Select text",
         "thread.done" to "Done",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -997,6 +1009,16 @@ object ThreadStrings : AppStrings.Section {
         "thread.deleteNoteBody" to "Ce qui n’est pas encore enregistré se trouve seulement sur ce téléphone.",
         "thread.outboxNoteNotSaved" to "Votre note n’est pas enregistrée",
         "thread.outboxNoteNoticeBody" to "Ouvrez-la pour voir pourquoi.",
+        "thread.keptText" to "Enregistré sur ce téléphone. Il partira dès qu’il y aura du réseau.",
+        "thread.keptLaterText" to "Enregistré sur ce téléphone. Il sera programmé dès qu’il y aura du réseau.",
+        "thread.keptTask" to "Enregistrée sur ce téléphone. Elle sera ajoutée dès qu’il y aura du réseau.",
+        "thread.deleteKeptTextBody" to "Il n’a pas été envoyé.",
+        "thread.deleteKeptTaskTitle" to "Supprimer cette tâche ?",
+        "thread.deleteKeptTaskBody" to "Elle n’a pas encore été ajoutée.",
+        "thread.taskNotAdded" to "Non ajoutée",
+        "thread.outboxFirstTextNoticeBody" to "Ouvrez votre boîte de réception pour voir pourquoi.",
+        "thread.outboxTaskNotAdded" to "Votre nouvelle tâche n’a pas été ajoutée",
+        "thread.outboxTaskNoticeBody" to "Ouvrez vos tâches pour voir pourquoi.",
         "thread.outboxTickNotSaved" to "Une tâche modifiée n’est pas enregistrée",
         "thread.outboxTickNoticeBody" to "Ouvrez-la pour voir où elle en est.",
         "thread.queuedOffline" to
@@ -1140,6 +1162,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.announceFailed" to "Message non livré. Le bouton Réessayer est sur le message.",
         "thread.photoUnavailable" to "Photo indisponible. Touchez pour réessayer.",
         "thread.copyText" to "Copier le texte",
+        "thread.selectMessageText" to "Sélectionner le texte",
         "thread.done" to "Fait",
 
         // --- Make a task (#214) ------------------------------------------------

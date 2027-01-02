@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PaymentsCard } from "./payments-card";
 
 const viewer = vi.hoisted(() => ({ role: "owner" }));
+const missing = vi.hoisted(() => ({ due: [] as string[], deadline: null as string | null }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => viewer }));
 vi.mock("@/lib/api/payments", () => ({
   usePayoutAccount: () => ({
@@ -15,7 +16,8 @@ vi.mock("@/lib/api/payments", () => ({
       // An app that stayed open still holds the owner's answer.
       action: "Set up payments",
       action_key: "payments.payoutActionConnect",
-      requirements_due: [],
+      requirements_due: missing.due,
+      requirements_deadline: missing.deadline,
       charges_enabled: false,
     },
   }),
@@ -38,4 +40,17 @@ it("gives the owner the button, and tells everybody else who can press it", () =
     expect(screen.getByText("Only the account owner can connect Stripe.", { exact: false })).toBeDefined();
     cleanup();
   }
+});
+
+it("says by when Stripe needs what is missing, while that day is still to come", () => {
+  viewer.role = "owner";
+  missing.due = ["external_account"];
+  missing.deadline = new Date(Date.now() + 12 * 86_400_000).toISOString();
+  render(<PaymentsCard />);
+  expect(screen.getByText(/^Stripe needs this by \w{3} \d+, \d{4}:$/)).toBeDefined();
+  cleanup();
+
+  missing.deadline = new Date(Date.now() - 86_400_000).toISOString();
+  render(<PaymentsCard />);
+  expect(screen.getByText("Stripe still needs:")).toBeDefined();
 });

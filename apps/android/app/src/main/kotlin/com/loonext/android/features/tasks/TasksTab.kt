@@ -47,6 +47,9 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.shell.LocalShellPageActive
+import com.loonext.android.features.thread.QueuedKind
+import com.loonext.android.features.thread.WaitingStarts
+import com.loonext.android.features.thread.rememberWaitingStarts
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.LoadError
@@ -297,6 +300,9 @@ fun TasksTab(
         }
     }
 
+    val kept = rememberWaitingStarts(graph, companyId, me.user_id, QueuedKind.TASK, onSent = { refreshKey++ })
+    val waiting: (@Composable () -> Unit)? =
+        if (kept.isEmpty()) null else ({ WaitingStarts(graph, kept, QueuedKind.TASK) })
     var barHeight by remember { mutableStateOf(0.dp) }
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -342,13 +348,17 @@ fun TasksTab(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 when {
-                    open is LoadState.Failed -> LoadError(open.message, onRetry = { refreshKey++ })
+                    open is LoadState.Failed -> Column {
+                        waiting?.invoke()
+                        LoadError(open.message, onRetry = { refreshKey++ })
+                    }
                     openTasks == null -> TaskListSkeleton()
                     else -> TaskList(
                         tasks = openTasks,
                         now = remember(openTasks, refreshKey, zone) { ZonedDateTime.now(zone) },
                         selection = selection,
                         barHeight = barHeight,
+                        waiting = waiting,
                         directions = !showPeople || filters.isOnePerson,
                         onShowAll = {
                             search = ""

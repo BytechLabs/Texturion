@@ -21,10 +21,19 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
-/** D226: what a row in the outbox is. */
+/** D226: what a row in the outbox is. D351: FIRST_TEXT starts a conversation and TASK is a new task. */
 @Serializable
-enum class QueuedKind { TEXT, NOTE, DONE, CHECKLIST }
+enum class QueuedKind { TEXT, NOTE, DONE, CHECKLIST, FIRST_TEXT, TASK }
+
+/** A new task as the server is asked for it. */
+@Serializable
+data class QueuedTask(
+    val body: JsonObject,
+    /** Tags typed by name, which can only be added once the task exists. */
+    val newTags: List<String> = emptyList(),
+)
 
 /**
  * An outgoing message is saved before contacting the server. A refusal blocks
@@ -86,7 +95,17 @@ data class QueuedSend(
     val workPhase: String? = null,
     /** The note is on the server. [media] is the files it still waits for. */
     val savedNoteId: String? = null,
-)
+    /** Who a first text is for, or what a new task is called. */
+    val title: String? = null,
+    /** A first text, without its photos: those are in [media]. */
+    val firstText: ComposeBody? = null,
+    /** It was turned down only because it is night where the customer is. */
+    val asksAboutNight: Boolean = false,
+    val task: QueuedTask? = null,
+) {
+    /** When a first text was asked to go out. Null when that is as soon as it can. */
+    val goesAt: Instant? get() = firstText?.send_at?.let(::parseServerTime)
+}
 
 /** One queued photo: a file in this app's storage, plus what it is. */
 @Serializable
@@ -348,20 +367,24 @@ class OutboxFlusher(
 ) {
     private val mutex = Mutex()
 
-    suspend fun flush(accepts: suspend (QueuedSend) -> Boolean = { true }): FlushResult = mutex.withLock {
+    suspend fun flush(
+        isHeld: (String) -> Boolean = { false },
+        accepts: suspend (QueuedSend) -> Boolean = { true },
+    ): FlushResult = mutex.withLock {
         val sent = mutableListOf<String>()
         val blocked = mutableListOf<String>()
         val queued = mutableListOf<String>()
 
         for (item in outbox.all().sortedBy { it.createdAt }) {
-            if (!accepts(item)) continue
+            if (isHeld(item.localId) || !accepts(item)) continue
             // A blocked row waits for the person, never for the network.
             if (item.blocked) {
                 blocked += item.localId
                 continue
             }
             // Old enough that sending it is a decision rather than a delivery.
-            if (agesOut && !item.staleAcknowledged && agedOut(item, now())) {
+            // One with its own time is as new as that time, and the server says when it has passed.
+            if (agesOut && !item.staleAcknowledged && item.goesAt == null && agedOut(item, now())) {
                 val updated = item.copy(blocked = true, lastError = outboxStaleMessage(currentLocale()))
                 if (outbox.replaceIfUnchanged(item, updated)) {
                     blocked += item.localId

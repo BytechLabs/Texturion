@@ -189,6 +189,7 @@ const paymentsEn = {
   payoutActionOpenStripe: "Open Stripe",
 
   stripeNeeds: "Stripe still needs:",
+  stripeNeedsBy: "Stripe needs this by {date}:",
   payouts: "Payouts",
   payoutsOn: "On. Money reaches your bank",
   payoutsOff: "Stripe has not switched payouts on yet",
@@ -335,6 +336,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   payoutActionOpenStripe: "Ouvrir Stripe",
 
   stripeNeeds: "Stripe a encore besoin de :",
+  stripeNeedsBy: "Stripe en a besoin d'ici le {date} :",
   payouts: "Versements",
   payoutsOn: "Actifs. L'argent se rend à votre banque",
   payoutsOff: "Stripe n'a pas encore activé les versements",
