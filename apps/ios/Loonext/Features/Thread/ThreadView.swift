@@ -651,6 +651,9 @@ private struct ThreadBody: View {
                 .onChange(of: moneyState.canAsk, initial: true) { _, canAsk in
                     if canAsk, let askFor { moneyState.askOnce(for: askFor) }
                 }
+                .onAppear {
+                    if AppRouter.shared.takesWork(controller.conversationId) { panels = [.work] }
+                }
                 .task { await workState.keepTime() }
                 .task(id: TripToRead(work, controller)) {
                     await workState.readTrip(TripToRead(work, controller), companyId: companyId, api: graph.api)

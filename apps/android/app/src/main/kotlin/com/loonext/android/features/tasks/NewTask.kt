@@ -74,6 +74,12 @@ internal fun newTaskFromCall(
     source = NewTaskSource.Call(voicemail?.call_id ?: callId, sessionId, hasVoicemail = voicemail != null),
 )
 
+/** From the call that is going on. What it is about is being said now, so its name is left to be typed. */
+internal fun newTaskFromThisCall(callerName: String, conversationId: String, sessionId: String) = NewTaskStart(
+    customer = NewTaskCustomer(callerName, conversationId = conversationId),
+    source = NewTaskSource.Call(callId = null, sessionId = sessionId),
+)
+
 /** The date and address Lou read in the text or voicemail. */
 internal data class TaskSuggestion(val due: TaskDue?, val address: TaskAddressInput?) {
     val line: String get() = address?.let(::addressLine).orEmpty()
@@ -186,18 +192,19 @@ internal class NewTaskState(val start: NewTaskStart) {
         get() = suggestion?.takeIf { it.line.isNotEmpty() && it.line == address }?.address
 
     /**
-     * A date, a person or a tag in the title fills in its field. The words of a text
-     * or a call are left alone.
+     * A date, a person or a tag in the title fills in its field. Words that were there
+     * from the start, as from a text, are left alone.
      */
     fun read(context: QuickAddContext): NewTask {
-        val parsed = parseQuickAdd(if (start.source == null) title else "", context)
+        val isOurs = start.source == null || start.title.isEmpty()
+        val parsed = parseQuickAdd(if (isOurs) title else "", context)
         val parsedDue = dueFromInstant(parsed.dueAt, workspaceZone(context.timeZone))
             ?.let { if (parsed.dueHasTime) it else it.copy(time = null) }
         val parsedLabels = parsed.labels
             .filter { label -> label.name !in removedLabels && addedLabels.none { it.id == label.id } }
             .map { TaskLabel(it.id, it.name) }
         return NewTask(
-            title = (if (start.source == null) parsed.title else title).trim(),
+            title = (if (isOurs) parsed.title else title).trim(),
             due = pickedDue.let { if (it == null) parsedDue ?: suggestion?.due else it.value },
             // Your own id is empty until your profile loads.
             assigneeIds = pickedPeople?.map { it.ifEmpty { context.selfUserId } }?.filter(String::isNotEmpty)

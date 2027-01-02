@@ -225,8 +225,9 @@ class ConversationScreenTest {
         if (given.blocked) server.answer("GET /v1/blocked-senders", """{"data":[{"id":"b1","phone_e164":"+14155560111","created_at":"${at(1, "09:00")}"}]}""")
     }
 
-    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f, zone: ZoneId? = null, askFor: PaymentPrefill? = null) {
+    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f, zone: ZoneId? = null, askFor: PaymentPrefill? = null, showsWork: Boolean = false) {
         serve(given)
+        var isForWork by mutableStateOf(showsWork)
         var asks by mutableStateOf(askFor)
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
@@ -250,6 +251,8 @@ class ConversationScreenTest {
                             onOpenConversation = { opened += "conversation $it" },
                             askFor = asks,
                             onAsked = { asks = null },
+                            showsWork = isForWork,
+                            onWorkShown = { isForWork = false },
                         )
                         TaskNoticeHost(server.graph, "co_1", onOpenTask = {}, Modifier.wrapContentHeight(Alignment.Bottom))
                     }
@@ -592,6 +595,16 @@ class ConversationScreenTest {
         assertFalse("the amount of another job would be typed into it", shows("$1,850 to bill"))
         shoot("thread-ask-for-work")
         assertTrue(askedFor().endsWith("""{"amount_cents":18000,"description":"Fix the sink","task_id":"t9"}"""))
+    }
+
+    @Test fun `opened from a call about more than one task, it starts with the list of them`() {
+        show(Given(firstTexts, happened, tasks = listOf(task("t2", "Send the invoice"), task("t3", "Order the tiles"))), showsWork = true)
+        waitFor("Order the tiles")
+        waitFor("What happened")
+        shoot("call-all-their-work")
+        press("Back")
+        waitFor("Sounds good")
+        assertFalse(shows("What happened"))
     }
 
     @Test fun `a new payment starts with the work finished last, and other words make it for something else`() {

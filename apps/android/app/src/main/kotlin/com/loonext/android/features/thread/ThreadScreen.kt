@@ -215,6 +215,9 @@ fun ThreadScreen(
     /** The work whose money was asked for elsewhere: its form opens, once (D338, D345). */
     askFor: PaymentPrefill? = null,
     onAsked: () -> Unit = {},
+    /** The list of this customer's work opens over the texts, once (D366). */
+    showsWork: Boolean = false,
+    onWorkShown: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val openTrash = LocalOpenTrash.current
@@ -301,6 +304,11 @@ fun ThreadScreen(
     // What is open over the texts, the way back last. Kept here, so coming back
     // from the photos lands where they were opened.
     var panels by rememberSaveable(conversationId) { mutableStateOf(emptyList<ThreadPanel>()) }
+    LaunchedEffect(showsWork) {
+        if (!showsWork) return@LaunchedEffect
+        if (panels.lastOrNull() != ThreadPanel.WORK) panels = panels + ThreadPanel.WORK
+        onWorkShown()
+    }
 
     Box(modifier.fillMaxSize()) {
         when (val load = controller.load) {

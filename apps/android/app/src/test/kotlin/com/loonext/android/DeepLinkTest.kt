@@ -6,6 +6,7 @@ import com.loonext.android.push.queryParam
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -82,6 +83,15 @@ class DeepLinkTest {
             deepLinkFor(listOf("inbox", CONVERSATION), messageParam = MESSAGE),
         )
         assertNull((deepLinkFor(listOf("inbox", CONVERSATION), messageParam = " ") as DeepLink.Thread).messageId)
+    }
+
+    @Test
+    fun `a call answered from the lock screen leads to the list of their work`() {
+        assertEquals(
+            DeepLink.Thread(CONVERSATION, showsWork = true),
+            deepLinkFor(listOf("inbox", CONVERSATION), panelParam = "work"),
+        )
+        assertFalse((deepLinkFor(listOf("inbox", CONVERSATION), panelParam = "details") as DeepLink.Thread).showsWork)
     }
 
     @Test

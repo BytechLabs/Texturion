@@ -17,7 +17,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.loonext.android.features.calls.CallNoteCard
 import com.loonext.android.features.calls.CallPhaseLine
 import com.loonext.android.features.calls.CallerAvatar
 import com.loonext.android.features.calls.KeypadKey
@@ -161,14 +160,5 @@ class InCallTalkBackSemanticsTest {
             }
         }
         assertEquals(emptyList<String>(), offenders)
-    }
-
-    @Test fun `the call note card is a button`() {
-        show { CallNoteCard(onClick = {}) }
-        val node = compose.onNode(hasText("Add a note in the conversation…")).fetchSemanticsNode()
-        assertTrue(
-            node.config.getOrNull(SemanticsProperties.Role) == Role.Button ||
-                node.parent?.config?.getOrNull(SemanticsProperties.Role) == Role.Button,
-        )
     }
 }

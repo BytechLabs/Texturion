@@ -66,6 +66,8 @@ fun CallsOverlay(
     companyId: String,
     me: Me,
     openConversation: (String) -> Unit,
+    openWork: (conversationId: String) -> Unit,
+    openTask: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -136,15 +138,33 @@ fun CallsOverlay(
                                 ?: snapshot.liveCalls.firstOrNull()
                             )?.phase,
                     )
+                    val showConversation = { id: String ->
+                        expanded = false
+                        openConversation(id)
+                    }
                     InCallScreen(
                         manager = manager,
                         repo = repo,
                         companyId = companyId,
-                        openConversation = { id ->
-                            expanded = false
-                            openConversation(id)
-                        },
+                        openConversation = showConversation,
                         onClose = { expanded = false },
+                        work = { call, conversationId ->
+                            CallWork(
+                                graph = graph,
+                                companyId = companyId,
+                                call = call,
+                                conversationId = conversationId,
+                                onOpenTask = {
+                                    expanded = false
+                                    openTask(it)
+                                },
+                                onOpenAll = {
+                                    expanded = false
+                                    openWork(it)
+                                },
+                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                            )
+                        },
                     )
                 }
             }

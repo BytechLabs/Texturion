@@ -113,7 +113,7 @@ export function OfferTimes({ week, task, people, times, minutes, onBack, onSent 
   }
 
   return (
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+    <DialogContent className="overflow-y-auto sm:max-w-md">
       <DialogHeader isPinned>
         <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
           {customer ? t("tasks.offerTitle", { name: customer }) : t("tasks.offerTitleCustomer")}

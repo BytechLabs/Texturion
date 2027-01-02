@@ -217,7 +217,8 @@ private fun asked(sentence: String): String {
     return left.without(OURS).takeIf(::saysSomething) ?: left
 }
 
-private fun shortened(text: String): String {
+/** The start of a name that is too long for a line, cut where a thought ends. */
+internal fun shortened(text: String): String {
     if (text.length <= NAME_MAX) return text
     val start = text.take(NAME_MAX)
     val comma = listOf(", ", "; ", " - ").maxOf { start.lastIndexOf(it) }

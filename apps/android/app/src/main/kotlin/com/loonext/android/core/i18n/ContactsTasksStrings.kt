@@ -655,7 +655,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.allowMicToAnswer" to
             "Allow microphone access to answer this call.",
         "contactsTasks.addNoteAction" to "Add a note in the conversation",
-        "contactsTasks.addNotePlaceholder" to "Add a note in the conversation…",
         "contactsTasks.transferThisCall" to "Transfer this call",
         "contactsTasks.noTeammatesAvailable" to
             "No teammates can take this call right now.",
@@ -1546,8 +1545,6 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.allowMicToAnswer" to
             "Autorisez l'accès au microphone pour répondre à cet appel.",
         "contactsTasks.addNoteAction" to "Ajouter une note dans la conversation",
-        "contactsTasks.addNotePlaceholder" to
-            "Ajouter une note dans la conversation…",
         "contactsTasks.transferThisCall" to "Transférer cet appel",
         "contactsTasks.noTeammatesAvailable" to
             "Aucun coéquipier ne peut prendre cet appel en ce moment.",

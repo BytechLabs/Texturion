@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CallInfo } from "@/lib/softphone/state";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { CallBar } from "./call-bar";
+import type { CallWork } from "./call-work";
 
 // Hoisted mock state the hooks read; each test seeds it before rendering.
 const state: {
@@ -26,16 +27,26 @@ const state: {
   activeId: string | null;
   alertsPaused: boolean;
   live: { isSuccess: boolean; data?: { conversation_id: string | null } };
+  work: CallWork | null;
+  canWrite: boolean;
   consultation: { sessionId: string; originalCallId: string; targetName: string; senderLegId: string } | null;
 } = {
   calls: [],
   activeId: null,
   alertsPaused: true,
   live: { isSuccess: false, data: undefined },
+  work: null,
+  canWrite: true,
   consultation: null,
 };
 
 const actions = vi.hoisted(() => ({ startConsult: vi.fn(), endConsult: vi.fn() }));
+const openNewTask = vi.hoisted(() => vi.fn());
+
+vi.mock("@/components/tasks/new-task", () => ({ openNewTask }));
+vi.mock("@/lib/hooks/use-may", () => ({ useCanWrite: () => state.canWrite }));
+// What a conversation has open is call-work.test.tsx's business.
+vi.mock("./call-work", () => ({ useCallWork: (conversationId: string | null) => (conversationId ? state.work : null) }));
 
 // The live-call read is the serverAddressable probe; the targets/transfer hooks
 // and the member roster are only reached once the menu opens, so plain stubs.
@@ -142,6 +153,9 @@ afterEach(() => {
   state.alertsPaused = true;
   state.live = { isSuccess: false, data: undefined };
   state.consultation = null;
+  state.work = null;
+  state.canWrite = true;
+  openNewTask.mockReset();
   actions.startConsult.mockReset();
   actions.endConsult.mockReset();
   vi.unstubAllGlobals();
@@ -352,5 +366,58 @@ describe("CallBar outbound placement UX (#211, SDK-driven)", () => {
 
   it("is absent entirely when no calls are live", () => {
     expect(render()).toBe("");
+  });
+});
+
+describe("the customer's work during a call (D366)", () => {
+  const onLine = () => {
+    state.calls = [outboundCall()];
+    state.activeId = "c1";
+    state.live = { isSuccess: true, data: { conversation_id: "cv1" } };
+  };
+
+  it("says what is booked where their number stood, and opens it", () => {
+    onLine();
+    const handleOpen = vi.fn();
+    state.work = { words: "Booked today 1 PM, Sam", detail: "Install the dishwasher", more: ", and 2 more", isVisit: true, isLate: false, handleOpen };
+    mount(<CallBar />);
+    expect(screen.queryByText("(613) 555-1000")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Booked today 1 PM, Sam\s*Install the dishwasher\s*, and 2 more/ }));
+    expect(handleOpen).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the number while nothing is open", () => {
+    onLine();
+    mount(<CallBar />);
+    expect(screen.getByText("(613) 555-1000")).toBeInstanceOf(Element);
+  });
+
+  it("makes a task from the call that is going on", () => {
+    onLine();
+    mount(<CallBar />);
+    fireEvent.click(screen.getByRole("button", { name: "New task" }));
+    expect(openNewTask).toHaveBeenCalledWith({ conversationId: "cv1", contactName: "Dana Roofer", call: { sessionId: "sess-out-1" } });
+  });
+
+  it("waits with the task until it knows whose call it is", () => {
+    onLine();
+    state.live = { isSuccess: true, data: { conversation_id: null } };
+    mount(<CallBar />);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "New task" }).disabled).toBe(true);
+  });
+
+  it("isn't offered to somebody who can't make tasks", () => {
+    onLine();
+    state.canWrite = false;
+    mount(<CallBar />);
+    expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
+  });
+
+  it("tells panels and dialogs how far down it reaches", () => {
+    onLine();
+    const { unmount } = mount(<CallBar />);
+    expect(document.documentElement.style.getPropertyValue("--call-bar")).toMatch(/px$/u);
+    unmount();
+    expect(document.documentElement.style.getPropertyValue("--call-bar")).toBe("");
   });
 });

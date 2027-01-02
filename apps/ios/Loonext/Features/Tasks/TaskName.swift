@@ -276,7 +276,8 @@ enum TaskName {
         return text.substring(to: isHalf ? units - 1 : units) as NSString
     }
 
-    private static func shortened(_ text: String) -> String {
+    /// The start of a name that is too long for a line, cut where a thought ends.
+    static func shortened(_ text: String) -> String {
         let whole = text as NSString
         guard whole.length > nameMax else { return text }
         let long = start(of: whole, units: nameMax)

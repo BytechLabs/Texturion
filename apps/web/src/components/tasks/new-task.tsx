@@ -141,6 +141,8 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
   const quote = message?.body.trim();
   const callId = call && "id" in call ? call.id : session.data?.id;
   const fromSource = message !== undefined || call !== undefined;
+  // Words a customer wrote, or that we put there, are left alone.
+  const isTyped = !fromSource || context.title === undefined;
   const madeAlready = useSourceTasks(context.conversationId ?? "", message?.id, callId).data?.data ?? [];
 
   const [customer, setCustomer] = useState<Customer | null>(
@@ -154,17 +156,17 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
 
   const [title, setTitle] = useState(context.title ?? "");
   const clock = useTaskClock();
-  // #689: a date, a person or a tag in the title fills in its field. Words a customer wrote are left alone.
+  // #689: a date, a person or a tag in the title fills in its field.
   const parsed = useMemo(
     () =>
-      parseQuickAdd(fromSource ? "" : title, {
+      parseQuickAdd(isTyped ? title : "", {
         now: new Date(),
         timeZone: clock.timeZone ?? browserTimezone() ?? "UTC",
         selfUserId: me.data?.user_id ?? "",
         members: people.map((person) => ({ userId: person.user_id, name: person.display_name })),
         labels: (tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
       }),
-    [clock.timeZone, fromSource, title, me.data?.user_id, people, tags],
+    [clock.timeZone, isTyped, title, me.data?.user_id, people, tags],
   );
 
   // Undefined until it's picked, so the title can still fill it in.
@@ -223,7 +225,7 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
 
   const submit = async () => {
     if (waiting) return;
-    const name = (fromSource ? title : parsed.title).trim();
+    const name = (isTyped ? parsed.title : title).trim();
     if (name === "") {
       toast.error(t("tasks.newTaskTitleRequired"));
       return;

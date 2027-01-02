@@ -13041,3 +13041,30 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+## D366 - on a call, the screen shows what the customer has booked, and makes a new task
+
+A customer rings to ask when somebody is coming, or to add one more thing. During the call the screen had their name and
+the time. The answer was in the conversation, behind "Note", and what they asked for had to be remembered until they hung
+up, because only a call that was over could become a task.
+
+- **The line of the conversation stands on the call.** "Booked today 1 PM, Sam", and under it what it is. It comes from
+  the same rule that fills the line under their name (D245), with only tasks and offered times: money is not what
+  somebody on the phone asks first, and the conversation is one press away.
+- **A press opens the task**, where a visit is moved or the running late text is sent. With more than one open, the line says
+  how many more, and opens the list of them over the conversation. That count and who is going are never what gets cut off.
+  A calendar stands in front of a visit and of nothing else, as in that list, so "Due tomorrow 2 PM, Sam" isn't read out
+  as "Sam is coming at 2".
+- **"New task" is there from the moment somebody answers.** The form is the one from everywhere else, with the customer
+  filled in and the name left empty. Nobody knows yet what the call is about, so a day typed into it is read, as in any
+  new task. The database counts a call as answered when somebody takes it, and no longer only when it has ended.
+- **Nothing that is missing is said.** Until it is read, and while the signal is weak, the screen is the one from before. It
+  keeps trying, because a call outlasts a weak signal. Somebody new has "New task" alone.
+- **On the website "New task" stands beside that line, with its word.** As one more icon among six it told nobody anything. On
+  a phone the green tile gives up its room for it. While that task, or that conversation, is on the screen, the strip has
+  their number again.
+- **The phones' card takes the place of "Add a note"** on Android, which did the same as the "Note" button below it.
+- **A locked phone shows none of it.** Whoever picks it up is not always the one it belongs to.
+- **The buttons of a call never give way.** On a small phone, or with the largest text, the circle with their initials goes
+  first, then the name moves up. "End call" used to slide off the screen there.
+- **On the website a panel that opens during a call starts under the call's strip.** The strip covered its title and its
+  close button.

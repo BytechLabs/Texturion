@@ -10,6 +10,7 @@
 --         for a call task, toggled through set_task_done
 --   CA-4  every reader keeps a call task: For You, search, contact timeline,
 --         the member-holdings count, the bulk done action, the map view
+--   CA-5  a call that is going on counts as answered, one that still rings doesn't
 --
 -- One transaction, rolled back. Fixtures use a 'ca' id prefix.
 
@@ -542,6 +543,48 @@ begin
     if not exists (select 1 from public.task_map_rows t where t.id = two and t.done_at is not null)
     then raise exception 'The map does not reflect independent bulk completion'; end if;
   end loop;
+end $$;
+
+-- CA-5: a call that is going on becomes a task from the moment somebody answers it (D366). Its
+-- outcome is only written when it ends.
+insert into public.calls
+  (id, company_id, phone_number_id, call_session_id, caller_e164, contact_id,
+   conversation_id, outcome, started_at, answered_at, caller_name)
+values
+  ('ca000000-0000-4000-8000-0000000000f7'::uuid,
+   'ca000000-0000-4000-8000-0000000000c1'::uuid,
+   'ca000000-0000-4000-8000-0000000000b1'::uuid, 'sess-ca-7', '+14155552001',
+   'ca000000-0000-4000-8000-0000000000a1'::uuid,
+   'ca000000-0000-4000-8000-0000000000e1'::uuid, null,
+   now() - interval '1 minute', now() - interval '50 seconds', 'Pat Plumber'),
+  ('ca000000-0000-4000-8000-0000000000f8'::uuid,
+   'ca000000-0000-4000-8000-0000000000c1'::uuid,
+   'ca000000-0000-4000-8000-0000000000b1'::uuid, 'sess-ca-8', '+14155552001',
+   'ca000000-0000-4000-8000-0000000000a1'::uuid,
+   'ca000000-0000-4000-8000-0000000000e1'::uuid, null,
+   now(), null, 'Pat Plumber');
+
+do $$
+declare
+  r jsonb;
+begin
+  r := public.create_task(
+    'ca000000-0000-4000-8000-0000000000c1'::uuid, null, 'Fix the kitchen tap', null, null, null,
+    'ca000000-0000-4000-8000-00000000000a'::uuid,
+    null, null, null, null, null, null, null,
+    'ca000000-0000-4000-8000-0000000000f7'::uuid);
+  if r->>'outcome' is distinct from 'created'
+     or r->'task'->>'conversation_id' is distinct from 'ca000000-0000-4000-8000-0000000000e1' then
+    raise exception 'CA-5 FAILED: a call that is going on gave %', r;
+  end if;
+  r := public.create_task(
+    'ca000000-0000-4000-8000-0000000000c1'::uuid, null, 'Nobody has answered', null, null, null,
+    'ca000000-0000-4000-8000-00000000000a'::uuid,
+    null, null, null, null, null, null, null,
+    'ca000000-0000-4000-8000-0000000000f8'::uuid);
+  if r->>'outcome' is distinct from 'call_not_answered' then
+    raise exception 'CA-5 FAILED: a call that is still ringing was promoted: %', r;
+  end if;
 end $$;
 
 rollback;
