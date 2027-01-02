@@ -1,4 +1,4 @@
-import { CONTACT_IMPORT_IGNORE, contactImportAllColumnValues, contactImportColumnCount, defaultContactImportColumns, joinContactName, mappingFromDeclarations, normalizeNanpInput, readContactFlag } from '@loonext/shared';
+import { CONTACT_IMPORT_IGNORE, contactImportAllColumnValues, contactImportColumnCount, contactImportPhone, defaultContactImportColumns, joinContactName, mappingFromDeclarations, readContactFlag } from '@loonext/shared';
 import type { ContactImportColumnAction, ContactImportColumnDeclaration } from '@loonext/shared';
 
 /**
@@ -349,7 +349,7 @@ export function buildPreview(
       full: values.name,
     });
 
-    const phone = normalizeNanpInput(values.phone.replace(/^'(?=\+1)/, ""));
+    const phone = contactImportPhone(values.phone, values.other_phone);
     if (phone === null) {
       return {
         rowNumber: line,

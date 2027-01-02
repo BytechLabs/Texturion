@@ -122,6 +122,17 @@ class NanpTest {
     }
 
     @Test
+    fun `reads a number as it was copied`() {
+        listOf(
+            "\u202A+1 (416) 555\u20110182\u202C", "416\u2013555\u20130182", "tel:+14165550182",
+            "TEL: 416-555-0182", "416/555-0182", "1 (416) / 555-0182", "\u00A0416\u00A0555\u00A00182\uFEFF",
+        ).forEach { assertEquals(it, "+14165550182", Nanp.normalize(it)) }
+        listOf("2027/01/01 09", "416/555-018", "416-555-0182 x12", "tel:")
+            .forEach { assertNull(it, Nanp.normalize(it)) }
+        assertEquals("(416) 555-0182", Nanp.formatAsYouType("\u202A+1 416 555 0182\u202C"))
+    }
+
+    @Test
     fun `accepts toll-free and rejects unsupported inputs`() {
         assertNull(Nanp.normalize("876-555-0123")) // Jamaica
         assertEquals("+18005550123", Nanp.normalize("800 555 0123"))

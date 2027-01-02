@@ -338,9 +338,10 @@ enum ContactColumns {
 
     // MARK: - Headers
 
-    /// Case, spaces, and punctuation are noise: "Phone Number" → "phonenumber".
+    /// Case, accents, spaces, and punctuation are noise: "Numéro de téléphone" → "numerodetelephone".
     static func normalizeHeader(_ header: String) -> String {
-        header
+        // A letter and its accent are one Character here, so the accents go first.
+        String(header.decomposedStringWithCanonicalMapping.unicodeScalars.filter(\.isASCII))
             .lowercased()
             .replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
     }
@@ -374,32 +375,47 @@ enum ContactColumns {
                 "^dnc$|^dncflag$|^dnclist$",
                 "^stop$|^stopped$",
                 "blocked",
+                "desabonne|nepastexter|nepascontacter|nepasappeler",
             ]
         ),
-        // #248: the paired form outranks the loose `phone` on purpose. A Google
-        // Contacts export writes every repeatable field as a PAIR — `Phone 1 -
-        // Type` holding "Mobile", then `Phone 1 - Value` holding the number — and
-        // the label comes FIRST. Patterns are tried in order and each scans the
-        // columns left to right, so the loose one claimed the labels: every row's
-        // number read "Mobile" and every row was unusable.
-        (.otherPhone, ["^otherphones?$", "^alternatephones?$", "^secondaryphone$"]),
-        (.email, ["^email$", "^emailaddress$", "^email[0-9]*value$"]),
-        (.businessName, ["^businessname$", "^companyname$", "^company$", "^organization$"]),
-        (.tags, ["^tags?$", "^labels?$", "^categories$"]),
+        (.otherPhone, ["^otherphones?$", "^alternatephones?$", "^secondaryphone$", "^autres?telephones?$"]),
+        (.email, ["^email$", "^emailaddress$", "^email[0-9]*value$", "^(adresse)?courriel$"]),
+        (
+            .businessName,
+            [
+                "^businessname$",
+                "^companyname$",
+                "^company$",
+                "^organization$",
+                "^(nomdel)?entreprise$|^compagnie$|^societe$",
+            ]
+        ),
+        (.tags, ["^tags?$", "^labels?$", "^categories$", "^etiquettes?$"]),
         (.customFields, ["^customfields$"]),
         (
             .phone,
             [
-                "^phone$",
                 "^phone[0-9]*value$",
-                "phone",
-                "mobile",
-                "^cell",
-                "^tel",
-                "number",
+                "^(?!.*(type|label|provider|carrier|ext|extension)$).*(mobile|portable|cellphone|cellulaire|cellular)",
+                "cell$|^cell(s|no|num|numbers?)$",
+                "^phone$",
+                "^(?!.*(type|label|provider|carrier|ext|extension)$)(?!.*fax).*phone",
+                "^tel(?!.*(type|label|ext|extension)$)",
+                "^(contact|text|sms|whatsapp)?numbers?$|^numero$",
             ]
         ),
-        (.firstName, ["^firstname$", "^givenname$", "^first$", "^fname$", "firstname|givenname"]),
+        (.otherPhone, ["^(?!.*(type|label|provider|carrier|ext|extension)$)(?!.*fax).*phone"]),
+        (
+            .firstName,
+            [
+                "^firstname$",
+                "^givenname$",
+                "^first$",
+                "^fname$",
+                "firstname|givenname",
+                "^prenom$",
+            ]
+        ),
         (
             .lastName,
             [
@@ -409,6 +425,7 @@ enum ContactColumns {
                 "^last$",
                 "^lname$",
                 "lastname|surname|familyname",
+                "^nomdefamille$",
             ]
         ),
         (
@@ -418,20 +435,21 @@ enum ContactColumns {
                 "^fullname$",
                 "^contactname$|^customername$|^clientname$",
                 "^contact$|^customer$|^client$",
+                "^nom$|^nomcomplet$|^nom(du)?client$",
             ]
         ),
         (
             .address,
             [
                 "^address$",
-                // Google writes the label ("Home") before the address itself.
                 "^address[0-9]*formatted$",
                 "^(?!email)(?!.*(label|type)$).*address",
                 "^addr(?!ess)",
                 "street",
+                "^adresse(?!courriel)|^rue$",
             ]
         ),
-        (.notes, ["^notes?$", "comment", "memo", "description"]),
+        (.notes, ["^notes?$", "comment", "memo", "description", "^remarques?$"]),
     ]
 
     /// `name`'s last resort — any header merely CONTAINING "name", and only
@@ -449,6 +467,7 @@ enum ContactColumns {
         var mapping: [ContactImportField: Int] = [:]
 
         func claim(_ field: ContactImportField, _ patterns: [String]) {
+            guard mapping[field] == nil else { return }
             for pattern in patterns {
                 for index in normalized.indices where !claimed.contains(index) {
                     if matches(normalized[index], pattern) {
@@ -461,6 +480,12 @@ enum ContactColumns {
         }
 
         for entry in fieldPatterns { claim(entry.field, entry.patterns) }
+        // "Nom" beside "Prénom" is the last name.
+        if let name = mapping[.name], normalized[name] == "nom",
+           mapping[.firstName] != nil, mapping[.lastName] == nil {
+            mapping[.lastName] = name
+            mapping[.name] = nil
+        }
         if mapping[.name] == nil, mapping[.firstName] == nil, mapping[.lastName] == nil {
             claim(.name, [nameLastResort])
         }

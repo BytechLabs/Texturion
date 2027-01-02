@@ -93,7 +93,9 @@ declare
     -- D275: the request behind a press on Allow, and the tokens a connection carries.
     'app_allow_requests', 'app_tokens',
     -- D275: how much of a daily or hourly limit a workspace, an app or a person used.
-    'app_counts'
+    'app_counts',
+    -- D275: who is still to be told about a press on Allow.
+    'app_connection_notices'
   ];
   actual text[];
   missing text;

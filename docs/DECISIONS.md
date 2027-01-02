@@ -12654,6 +12654,18 @@ A job runs over at eleven. The painter then has four more visits, each booked by
 - **Undo puts every visit back**, and a text nobody has sent yet goes with it.
 - It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.
 
+## D344 - who is told when an app is let in (adds to D275)
+
+An app that somebody lets in reads what that person reads, or works in the workspace as a bot. The people who should know are told by email every time, whether the app is new or was allowed again.
+
+- **Told are the person who pressed Allow, everybody who runs the workspace now, and everybody who ran it a week ago** (D331). Somebody who made themselves an admin yesterday is so never the only one who hears of it.
+- **Each at the address they have, and at the one they had a week ago when it changed since.** Somebody who took an account over and changed its address does not get the email in the place of the person it belongs to. One email for an address, however many of these a person is.
+- **The press itself writes down who is told**, in the step that makes the connection. A press that cannot write it down lets nothing in. The server cannot read what is written or choose an address. It is handed the emails to send and says which went.
+- **An email that did not go is tried again for three days**, with a longer wait after each try. Each has a key of its own for a day, so a second try is not a second email. After three days it is given up, and we are told how many were.
+- **Deleting an account drops what was still to be sent to it**, and the others are no longer told its address.
+- **The email names the app, the workspace and, for an app of one person, who let it in.** It leads to Settings until the page where a connection is ended exists, and no app is listed before that page does.
+- **"This wasn't me" ends an app that is being let in at that moment too.** It waits for a press that is under way and then ends what it made.
+
 ## D346 - a text says what it means when it goes (extends D271, amends D49 and D297)
 
 A text written for later went out as "Hi {first_name}". A visit at nine was "2:00 PM" in an ordinary text, and "7:00 AM" in a reminder to somebody in Toronto who kept a Vancouver number. An old "C" confirmed a day the customer had never heard of.
