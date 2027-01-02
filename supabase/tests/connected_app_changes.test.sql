@@ -270,6 +270,85 @@ language sql as $$
    where s.id = pg_temp.the(p_name)
 $$;
 
+-- The press on "Create app" in the first workspace: the word, and whether an app came of it.
+create function pg_temp.makes(p_person uuid, p_name text, p_token text) returns text
+language sql as $$
+  select m.word || case when m.company_app_id is null or m.connection_id is null then '' else ' made' end
+    from public.company_app_make('c0af0000-0000-4000-8000-0000000000c1', p_person,
+           '5e550000-0000-4000-8000-000000000001', p_name, array['contacts:read'], false,
+           array['c0af0000-0000-4000-8000-0000000000b1']::uuid[], null, pg_temp.hash_of(p_token), 'lnx_app_1_Sample') m
+$$;
+
+-- One of the first workspace's own apps that is there, by its name.
+create function pg_temp.own(p_name text) returns uuid
+language sql as $$
+  select a.id from public.company_apps a
+   where a.company_id = 'c0af0000-0000-4000-8000-0000000000c1' and a.name = p_name and a.removed_at is null
+$$;
+
+-- The press that changes what one may do, its numbers and its end.
+create function pg_temp.gives(p_person uuid, p_name text, p_scopes text[], p_all_numbers boolean,
+                              p_number_ids uuid[], p_expires_at timestamptz) returns text
+language sql as $$
+  select public.company_app_give('c0af0000-0000-4000-8000-0000000000c1', pg_temp.own(p_name), p_person,
+           '5e550000-0000-4000-8000-000000000001', p_scopes, p_all_numbers, p_number_ids, p_expires_at)
+$$;
+
+-- The press that gives one a new token.
+create function pg_temp.new_token(p_person uuid, p_name text, p_token text) returns text
+language sql as $$
+  select public.company_app_new_token('c0af0000-0000-4000-8000-0000000000c1', pg_temp.own(p_name), p_person,
+           '5e550000-0000-4000-8000-000000000001', pg_temp.hash_of(p_token), 'lnx_app_1_Sample')
+$$;
+
+-- What one holds now: its permissions, whether every number, how many numbers, and whether it ends.
+create function pg_temp.holds(p_name text) returns text
+language sql as $$
+  select array_to_string(array(select unnest(c.scopes) order by 1), ',')
+         || case when c.all_numbers then ' all' else ' ' || (select count(*) from public.app_connection_numbers n
+                                                             where n.connection_id = c.id) end
+         || case when c.expires_at is null then '' else ' ends' end
+    from public.app_connections c
+   where c.company_app_id = pg_temp.own(p_name) and c.disconnected_at is null
+$$;
+
+-- Who last gave it something, or nobody. The moment is the transaction's here, so it tells nothing apart.
+create function pg_temp.given_by(p_name text) returns text
+language sql as $$
+  select coalesce(c.granted_by::text, 'nobody') from public.app_connections c
+   where c.company_app_id = pg_temp.own(p_name) and c.disconnected_at is null
+$$;
+
+-- Whether a token is one the door takes.
+create function pg_temp.token_works(p_token text) returns boolean
+language sql as $$
+  select exists (select 1 from public.app_token_holder(pg_temp.hash_of(p_token), 'public_api'))
+$$;
+
+-- This person's proof is one they have spent since it was given.
+create function pg_temp.proof_is_spent(p_person uuid) returns boolean
+language sql as $$
+  select pg_temp.owner_counts(format($q$select count(*) from public.app_proofs_spent s
+      join public.sign_in_proofs p on p.user_id = s.person_id
+     where s.person_id = %L and s.spent_at > p.proved_at$q$, p_person)) = 1
+$$;
+
+-- The lines the history holds about the first workspace's own apps.
+create function pg_temp.own_lines(p_action text) returns bigint
+language sql as $$
+  select pg_temp.owner_counts(format($q$select count(*) from public.audit_log
+    where company_id = 'c0af0000-0000-4000-8000-0000000000c1' and action = %L$q$, p_action))
+$$;
+
+-- A workspace's own app for these tests. The step that makes one is run by the press
+-- `company_app_make` (20270102193000) and no longer by the server, so it is run here as its owner.
+create function pg_temp.own_app(p_company uuid, p_person uuid, p_name text, p_all_numbers boolean,
+                                p_number_ids uuid[], p_token_hash text)
+returns uuid language sql security definer as $$
+  select connection_id from public.company_app_create(p_company, p_person, p_name, array['contacts:read'],
+    p_all_numbers, p_number_ids, null, p_token_hash, 'lnx_app_1_Sample')
+$$;
+
 set local role service_role;
 
 do $$
@@ -288,9 +367,8 @@ begin
     ('the crew''s', pg_temp.allowed(v_c1, v_crew, 'sample_ai', true)),
     ('the second crew''s', pg_temp.allowed(v_c1, v_second, 'sample_ai', true)),
     ('the owner''s', pg_temp.allowed(v_c1, v_owner, 'sample_ai', true)),
-    ('their own app', (select connection_id from public.company_app_create(
-      v_c1, v_owner, 'Dispatch', array['contacts:read'], false, array['c0af0000-0000-4000-8000-0000000000b1']::uuid[], null,
-      pg_temp.hash_of('changes own app'), 'lnx_app_1_Sample'))),
+    ('their own app', pg_temp.own_app(v_c1, v_owner, 'Dispatch', false,
+      array['c0af0000-0000-4000-8000-0000000000b1']::uuid[], pg_temp.hash_of('changes own app'))),
     ('next door''s', pg_temp.allowed(v_c2, v_other, 'sample_bot', false));
 end $$;
 
@@ -1217,6 +1295,361 @@ begin
   perform pg_temp.owner_does(format($q$update public.companies set deleted_at = null where id = %L$q$, v_c1));
   perform pg_temp.says('CC-10 opened again, they do', pg_temp.let_in(v_crew, true), 'go yes');
   raise notice 'CC-10 PASSED: who lets an app in is one rule, said as one word';
+end $$;
+
+-- ===========================================================================
+-- CC-11. A workspace's own app (D370) is made, given more and given a new
+--        token by presses that ask what a press on Allow asks. Less for an app
+--        asks nothing. The server asks these presses and not the steps
+--        underneath.
+-- ===========================================================================
+do $$
+declare
+  v_c1     constant uuid := 'c0af0000-0000-4000-8000-0000000000c1';
+  v_owner  constant uuid := 'c0af0000-0000-4000-8000-000000000001';
+  v_crew   constant uuid := 'c0af0000-0000-4000-8000-000000000002';
+  v_left   constant uuid := 'c0af0000-0000-4000-8000-000000000003';
+  v_other  constant uuid := 'c0af0000-0000-4000-8000-000000000004';
+  v_admin  constant uuid := 'c0af0000-0000-4000-8000-000000000005';
+  v_b1     constant uuid[] := array['c0af0000-0000-4000-8000-0000000000b1']::uuid[];
+  v_both   constant uuid[] := array['c0af0000-0000-4000-8000-0000000000b1', 'c0af0000-0000-4000-8000-0000000000b2']::uuid[];
+  v_one    constant text[] := array['contacts:read'];
+  v_two    constant text[] := array['contacts:read', 'tasks:read'];
+  v_step   text;
+  v_said   text;
+  v_given  text;
+  v_conn   uuid;
+  v_lines  bigint;
+  v_tries  integer := 0;
+begin
+  -- Who asks what.
+  foreach v_step in array array[
+    'public.company_app_make(uuid, uuid, uuid, text, text[], boolean, uuid[], timestamptz, text, text)',
+    'public.company_app_give(uuid, uuid, uuid, uuid, text[], boolean, uuid[], timestamptz)',
+    'public.company_app_new_token(uuid, uuid, uuid, uuid, text, text)',
+    'public.company_app_name_set(uuid, uuid, uuid, text)',
+    'public.company_app_remove(uuid, uuid, uuid)'
+  ] loop
+    perform pg_temp.must('CC-11 the server asks ' || v_step || ', and nobody signed in as a customer does',
+      has_function_privilege('service_role', v_step, 'execute')
+      and not has_function_privilege('authenticated', v_step, 'execute')
+      and not has_function_privilege('anon', v_step, 'execute')
+      and (select p.prosecdef from pg_proc p where p.oid = v_step::regprocedure));
+  end loop;
+  foreach v_step in array array[
+    'public.company_app_create(uuid, uuid, text, text[], boolean, uuid[], timestamptz, text, text)',
+    'public.company_app_change(uuid, uuid, uuid, text[], boolean, uuid[], timestamptz)',
+    'public.company_app_token_replace(uuid, uuid, uuid, text, text)',
+    'public.company_app_rename(uuid, uuid, uuid, text)',
+    'public.company_app_stop(uuid, uuid, uuid)',
+    'public.app_give_stop(uuid, uuid, uuid)',
+    'public.app_give_written(uuid, uuid)',
+    'public.company_app_numbers_fit(uuid, boolean, uuid[])'
+  ] loop
+    perform pg_temp.must('CC-11 nobody asks ' || v_step || ' but the presses',
+      not has_function_privilege('service_role', v_step, 'execute')
+      and not has_function_privilege('authenticated', v_step, 'execute')
+      and not has_function_privilege('anon', v_step, 'execute'));
+  end loop;
+
+  -- Making one: who, and what is asked of them.
+  perform pg_temp.stops_changes(false);
+  perform pg_temp.forgets_presses();
+  perform pg_temp.owner_does(format($q$delete from public.sign_in_proofs where user_id in (%L, %L)$q$, v_owner, v_admin));
+  v_lines := pg_temp.own_lines('company_app.created');
+  perform pg_temp.says('CC-11 a crew member makes no app', pg_temp.makes(v_crew, 'Night desk', 'cc11 a'), 'not_yours');
+  perform pg_temp.says('CC-11 somebody who left makes none', pg_temp.makes(v_left, 'Night desk', 'cc11 a'), 'gone');
+  perform pg_temp.says('CC-11 the owner next door makes none here', pg_temp.makes(v_other, 'Night desk', 'cc11 a'), 'gone');
+  perform pg_temp.owner_does(format($q$update public.companies set deleted_at = now() where id = %L$q$, v_c1));
+  perform pg_temp.says('CC-11 a closed workspace gets none', pg_temp.makes(v_owner, 'Night desk', 'cc11 a'), 'gone');
+  perform pg_temp.owner_does(format($q$update public.companies set deleted_at = null where id = %L$q$, v_c1));
+  perform pg_temp.says('CC-11 the owner with no proof is asked for it', pg_temp.makes(v_owner, 'Night desk', 'cc11 a'), 'email');
+  -- Next door has a number of its own.
+  perform pg_temp.owner_does($q$insert into public.phone_numbers (id, company_id, provisioning_key, country, number_e164, status)
+    values ('c0af0000-0000-4000-8000-0000000000b3', 'c0af0000-0000-4000-8000-0000000000c2', 'pk-c0af-3', 'US', '+14155550343', 'active')$q$);
+  perform pg_temp.says('CC-11 numbers that do not fit are said before a code is asked for',
+    (select m.word from public.company_app_make(v_c1, v_owner, '5e550000-0000-4000-8000-000000000001', 'Night desk', v_one,
+       false, array['c0af0000-0000-4000-8000-0000000000b3']::uuid[], null, pg_temp.hash_of('cc11 a'), 'lnx_app_1_Sample') m), 'numbers');
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.says('CC-11 next door''s number makes no app, whatever was proved',
+    (select m.word from public.company_app_make(v_c1, v_owner, '5e550000-0000-4000-8000-000000000001', 'Night desk', v_one,
+       false, array['c0af0000-0000-4000-8000-0000000000b1', 'c0af0000-0000-4000-8000-0000000000b3']::uuid[], null,
+       pg_temp.hash_of('cc11 a'), 'lnx_app_1_Sample') m), 'numbers');
+  -- A code proves for ten minutes.
+  perform pg_temp.owner_does(format($q$update public.sign_in_proofs set proved_at = clock_timestamp() - interval '11 minutes' where user_id = %L$q$, v_owner));
+  perform pg_temp.says('CC-11 proof from eleven minutes ago makes no app', pg_temp.makes(v_owner, 'Night desk', 'cc11 a'), 'email');
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.stops_changes(true);
+  perform pg_temp.says('CC-11 nobody makes one while changes are stopped', pg_temp.makes(v_owner, 'Night desk', 'cc11 a'), 'changes_stopped');
+  perform pg_temp.stops_changes(false);
+  perform pg_temp.fills_changes();
+  perform pg_temp.says('CC-11 nor with no room in the count', pg_temp.makes(v_owner, 'Night desk', 'cc11 a'), 'too_many_changes');
+  perform pg_temp.forgets_presses();
+  perform pg_temp.must('CC-11 none of these made, counted or wrote anything',
+    pg_temp.own('Night desk') is null and pg_temp.changes_counted() = 0
+    and pg_temp.own_lines('company_app.created') = v_lines and not pg_temp.token_works('cc11 a'));
+
+  perform pg_temp.says('CC-11 the owner makes one with proof', pg_temp.makes(v_owner, 'Night desk', 'cc11 a'), 'done made');
+  perform pg_temp.must('CC-11 it is there with its token, counted once, the proof is spent and the history says so',
+    pg_temp.holds('Night desk') = 'contacts:read 1' and pg_temp.token_works('cc11 a')
+    and pg_temp.changes_counted() = 1 and pg_temp.proof_is_spent(v_owner)
+    and pg_temp.own_lines('company_app.created') = v_lines + 1);
+  perform pg_temp.says('CC-11 the proof that made one makes no second', pg_temp.makes(v_owner, 'Day desk', 'cc11 b'), 'email');
+  perform pg_temp.says('CC-11 and turns no app back on', pg_temp.new_token(v_owner, 'Night desk', 'cc11 c'), 'email');
+
+  -- A name that reads the same is told as a word, and costs neither the proof nor a count.
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.says('CC-11 a name that reads the same is taken', pg_temp.makes(v_owner, 'night  DESK', 'cc11 b'), 'name_taken');
+  perform pg_temp.must('CC-11 which made and counted nothing', pg_temp.changes_counted() = 1 and not pg_temp.token_works('cc11 b'));
+  perform pg_temp.says('CC-11 and left the proof to make another', pg_temp.makes(v_owner, 'Day desk', 'cc11 b'), 'done made');
+  perform pg_temp.must('CC-11 an admin makes one too, with their own proof',
+    pg_temp.makes(v_admin, 'Admin desk', 'cc11 d') = 'email');
+  perform pg_temp.proves(v_admin);
+  perform pg_temp.says('CC-11 an admin with proof', pg_temp.makes(v_admin, 'Admin desk', 'cc11 d'), 'done made');
+
+  -- A name the table does not keep is told as a word, and costs neither the proof nor a count.
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.says('CC-11 an app is made with a name', pg_temp.makes(v_owner, '', 'cc11 i'), 'name');
+  perform pg_temp.says('CC-11 that is short enough', pg_temp.makes(v_owner, repeat('a', 121), 'cc11 i'), 'name');
+  perform pg_temp.says('CC-11 and hides nothing', pg_temp.makes(v_owner, E'Third\u200Bdesk', 'cc11 i'), 'name');
+  perform pg_temp.must('CC-11 none of which made anything or spent the proof',
+    not pg_temp.token_works('cc11 i') and not pg_temp.proof_is_spent(v_owner));
+
+  -- A token that is kept already is no press of ours: it is refused outright, with the proof unspent.
+  begin
+    perform pg_temp.makes(v_owner, 'Third desk', 'cc11 a');
+    raise exception 'CC-11 a token that is kept already made an app FAILED';
+  exception when check_violation then null;
+  end;
+  perform pg_temp.must('CC-11 a refused press made nothing and spent nothing',
+    pg_temp.own('Third desk') is null and not pg_temp.proof_is_spent(v_owner));
+
+  -- Giving it more asks the same. Less asks nothing.
+  perform pg_temp.forgets_presses();
+  v_given := pg_temp.given_by('Night desk');
+  v_lines := pg_temp.own_lines('company_app.changed');
+  perform pg_temp.says('CC-11 a crew member changes no app', pg_temp.gives(v_crew, 'Night desk', v_two, false, v_b1, null), 'not_yours');
+  perform pg_temp.says('CC-11 somebody who left changes none', pg_temp.gives(v_left, 'Night desk', v_two, false, v_b1, null), 'gone');
+  perform pg_temp.says('CC-11 an app that is not there is gone',
+    public.company_app_give(v_c1, 'c0af0000-0000-4000-8000-0000000000ee', v_owner, '5e550000-0000-4000-8000-000000000001', v_one, false, v_b1, null), 'gone');
+  begin
+    perform pg_temp.gives(v_owner, 'No such desk', v_one, false, v_b1, null);
+    raise exception 'CC-11 a change that names no app was taken FAILED';
+  exception when check_violation then null;
+  end;
+  perform pg_temp.owner_does(format($q$delete from public.sign_in_proofs where user_id = %L$q$, v_owner));
+  perform pg_temp.says('CC-11 another permission asks for proof', pg_temp.gives(v_owner, 'Night desk', v_two, false, v_b1, null), 'email');
+  perform pg_temp.says('CC-11 so does another number', pg_temp.gives(v_owner, 'Night desk', v_one, false, v_both, null), 'email');
+  perform pg_temp.says('CC-11 and every number', pg_temp.gives(v_owner, 'Night desk', v_one, true, null, null), 'email');
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.stops_changes(true);
+  perform pg_temp.says('CC-11 more is not given while changes are stopped', pg_temp.gives(v_owner, 'Night desk', v_two, false, v_b1, null), 'changes_stopped');
+  perform pg_temp.stops_changes(false);
+  perform pg_temp.fills_changes();
+  perform pg_temp.says('CC-11 nor with no room in the count', pg_temp.gives(v_owner, 'Night desk', v_two, false, v_b1, null), 'too_many_changes');
+  perform pg_temp.forgets_presses();
+  perform pg_temp.must('CC-11 none of these changed, stamped, counted or wrote anything',
+    pg_temp.holds('Night desk') = 'contacts:read 1' and pg_temp.given_by('Night desk') = v_given
+    and pg_temp.changes_counted() = 0 and pg_temp.own_lines('company_app.changed') = v_lines);
+  perform pg_temp.proves(v_admin);
+  perform pg_temp.owner_does(format($q$update public.sign_in_proofs set proved_at = clock_timestamp() - interval '11 minutes' where user_id = %L$q$, v_admin));
+  perform pg_temp.says('CC-11 proof from eleven minutes ago gives no more', pg_temp.gives(v_admin, 'Night desk', v_two, false, v_both, null), 'email');
+  perform pg_temp.proves(v_admin);
+  perform pg_temp.says('CC-11 an admin gives it more with proof', pg_temp.gives(v_admin, 'Night desk', v_two, false, v_both, null), 'done');
+  perform pg_temp.says('CC-11 it holds more', pg_temp.holds('Night desk'), 'contacts:read,tasks:read 2');
+  perform pg_temp.says('CC-11 the admin is stamped as having given', pg_temp.given_by('Night desk'), v_admin::text);
+  perform pg_temp.must('CC-11 it is counted once, the proof is spent and the history says so',
+    pg_temp.changes_counted() = 1 and pg_temp.proof_is_spent(v_admin)
+    and pg_temp.own_lines('company_app.changed') = v_lines + 1);
+  perform pg_temp.says('CC-11 the proof that gave more gives no more', pg_temp.gives(v_admin, 'Night desk', v_two, true, null, null), 'email');
+
+  -- Numbers are every number, or some of this workspace's own.
+  perform pg_temp.says('CC-11 no number at all is refused as a word',
+    pg_temp.gives(v_owner, 'Night desk', v_two, false, '{}', null), 'numbers');
+  perform pg_temp.says('CC-11 and so is a number that is not this workspace''s',
+    pg_temp.gives(v_owner, 'Night desk', v_two, false, array['c0af0000-0000-4000-8000-0000000000ee']::uuid[], null), 'numbers');
+  perform pg_temp.says('CC-11 and next door''s number beside one of its own',
+    pg_temp.gives(v_owner, 'Night desk', v_two, false,
+      array['c0af0000-0000-4000-8000-0000000000b1', 'c0af0000-0000-4000-8000-0000000000b3']::uuid[], null), 'numbers');
+  perform pg_temp.says('CC-11 and an app is made with none such',
+    (select m.word from public.company_app_make(v_c1, v_owner, '5e550000-0000-4000-8000-000000000001', 'Other desk', v_one,
+       false, array['c0af0000-0000-4000-8000-0000000000ee']::uuid[], null, pg_temp.hash_of('cc11 n'), 'lnx_app_1_Sample') m), 'numbers');
+  perform pg_temp.must('CC-11 none of which changed or made anything',
+    pg_temp.holds('Night desk') = 'contacts:read,tasks:read 2' and pg_temp.own('Other desk') is null);
+
+  -- Every number is more. From every number to some of them takes away.
+  perform pg_temp.forgets_presses();
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.says('CC-11 every number is given with proof', pg_temp.gives(v_owner, 'Night desk', v_two, true, null, null), 'done');
+  perform pg_temp.says('CC-11 it has every number', pg_temp.holds('Night desk'), 'contacts:read,tasks:read all');
+  v_given := pg_temp.given_by('Night desk');
+  -- From here on nothing gives, so what was given is some time ago, as it would be.
+  select c.id into v_conn from public.app_connections c where c.company_app_id = pg_temp.own('Night desk');
+  perform pg_temp.owner_sets(v_conn, $q$granted_at = now() - interval '1 day'$q$);
+  perform pg_temp.owner_does(format($q$delete from public.sign_in_proofs where user_id = %L$q$, v_owner));
+  perform pg_temp.stops_changes(true);
+  perform pg_temp.fills_changes();
+  perform pg_temp.says('CC-11 from every number to some is less, with nothing asked',
+    pg_temp.gives(v_owner, 'Night desk', v_two, false, v_both, null), 'done');
+  perform pg_temp.says('CC-11 it has those two', pg_temp.holds('Night desk'), 'contacts:read,tasks:read 2');
+  perform pg_temp.says('CC-11 the same again is done, with nothing asked', pg_temp.gives(v_owner, 'Night desk', v_two, false, v_both, null), 'done');
+  perform pg_temp.must('CC-11 and writes nothing', pg_temp.own_lines('company_app.changed') = v_lines + 3);
+  perform pg_temp.says('CC-11 less is taken with no proof, no room and while changes are stopped',
+    pg_temp.gives(v_owner, 'Night desk', v_one, false, v_b1, null), 'done');
+  perform pg_temp.must('CC-11 it holds less, nobody is stamped as having given, and the history says so',
+    pg_temp.holds('Night desk') = 'contacts:read 1' and pg_temp.given_by('Night desk') = v_given
+    and pg_temp.own_lines('company_app.changed') = v_lines + 4);
+  perform pg_temp.must('CC-11 a number is written for an app that has some only by a press that gives',
+    pg_temp.owner_is_refused(format($q$insert into public.app_connection_numbers (connection_id, company_id, phone_number_id)
+      select c.id, c.company_id, 'c0af0000-0000-4000-8000-0000000000b2' from public.app_connections c where c.company_app_id = %L$q$,
+      pg_temp.own('Night desk'))));
+  perform pg_temp.says('CC-11 an end where it had none is less', pg_temp.gives(v_owner, 'Night desk', v_one, false, v_b1, now() + interval '2 days'), 'done');
+  perform pg_temp.says('CC-11 an earlier end is less', pg_temp.gives(v_owner, 'Night desk', v_one, false, v_b1, now() + interval '1 day'), 'done');
+  perform pg_temp.must('CC-11 and it ends', pg_temp.holds('Night desk') = 'contacts:read 1 ends' and pg_temp.given_by('Night desk') = v_given);
+  perform pg_temp.stops_changes(false);
+  perform pg_temp.forgets_presses();
+  perform pg_temp.says('CC-11 a later end is more', pg_temp.gives(v_owner, 'Night desk', v_one, false, v_b1, now() + interval '3 days'), 'email');
+  perform pg_temp.says('CC-11 and so is no end', pg_temp.gives(v_owner, 'Night desk', v_one, false, v_b1, null), 'email');
+  perform pg_temp.says('CC-11 less of one thing with more of another is more',
+    pg_temp.gives(v_owner, 'Night desk', array['tasks:read'], false, v_b1, now() + interval '1 hour'), 'email');
+  begin
+    perform pg_temp.gives(v_owner, 'Night desk', v_one, false, v_b1, now() - interval '1 minute');
+    raise exception 'CC-11 an end that is past was taken FAILED';
+  exception when check_violation then null;
+  end;
+
+  -- A new token asks the same, and the one before stops with it.
+  v_lines := pg_temp.own_lines('company_app.token_replaced');
+  perform pg_temp.says('CC-11 a crew member gives no new token', pg_temp.new_token(v_crew, 'Night desk', 'cc11 e'), 'not_yours');
+  perform pg_temp.says('CC-11 somebody who left gives none', pg_temp.new_token(v_left, 'Night desk', 'cc11 e'), 'gone');
+  perform pg_temp.says('CC-11 the owner with no proof is asked for it', pg_temp.new_token(v_owner, 'Night desk', 'cc11 e'), 'email');
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.stops_changes(true);
+  perform pg_temp.says('CC-11 no new token while changes are stopped', pg_temp.new_token(v_owner, 'Night desk', 'cc11 e'), 'changes_stopped');
+  perform pg_temp.stops_changes(false);
+  perform pg_temp.fills_changes();
+  perform pg_temp.says('CC-11 nor with no room in the count', pg_temp.new_token(v_owner, 'Night desk', 'cc11 e'), 'too_many_changes');
+  perform pg_temp.forgets_presses();
+  perform pg_temp.must('CC-11 none of these touched its token', pg_temp.token_works('cc11 a') and not pg_temp.token_works('cc11 e')
+    and pg_temp.own_lines('company_app.token_replaced') = v_lines);
+  perform pg_temp.owner_does(format($q$update public.sign_in_proofs set proved_at = clock_timestamp() - interval '11 minutes' where user_id = %L$q$, v_owner));
+  perform pg_temp.says('CC-11 proof from eleven minutes ago gives no token', pg_temp.new_token(v_owner, 'Night desk', 'cc11 e'), 'email');
+  perform pg_temp.proves(v_owner);
+  perform pg_temp.says('CC-11 the owner gives it a new token with proof', pg_temp.new_token(v_owner, 'Night desk', 'cc11 e'), 'done');
+  perform pg_temp.must('CC-11 the one before has stopped, the new one works, counted once, spent, and the history says so',
+    not pg_temp.token_works('cc11 a') and pg_temp.token_works('cc11 e')
+    and pg_temp.changes_counted() = 1 and pg_temp.proof_is_spent(v_owner)
+    and pg_temp.own_lines('company_app.token_replaced') = v_lines + 1);
+  perform pg_temp.says('CC-11 that proof gives no second token', pg_temp.new_token(v_owner, 'Night desk', 'cc11 f'), 'email');
+
+  -- Another name, and removing it, give nothing: no proof, no count, and taken while changes are stopped.
+  perform pg_temp.owner_does(format($q$delete from public.sign_in_proofs where user_id = %L$q$, v_owner));
+  perform pg_temp.stops_changes(true);
+  perform pg_temp.fills_changes();
+  v_lines := pg_temp.own_lines('company_app.renamed');
+  perform pg_temp.says('CC-11 a crew member renames no app',
+    public.company_app_name_set(v_c1, pg_temp.own('Night desk'), v_crew, 'Late desk'), 'not_yours');
+  perform pg_temp.says('CC-11 somebody who left renames none',
+    public.company_app_name_set(v_c1, pg_temp.own('Night desk'), v_left, 'Late desk'), 'gone');
+  perform pg_temp.says('CC-11 the owner next door renames none here',
+    public.company_app_name_set(v_c1, pg_temp.own('Night desk'), v_other, 'Late desk'), 'gone');
+  perform pg_temp.says('CC-11 an app that is not there has no name to change',
+    public.company_app_name_set(v_c1, 'c0af0000-0000-4000-8000-0000000000ee', v_owner, 'Late desk'), 'gone');
+  perform pg_temp.says('CC-11 a name another app reads as is taken',
+    public.company_app_name_set(v_c1, pg_temp.own('Night desk'), v_owner, 'DAY  desk'), 'name_taken');
+  perform pg_temp.must('CC-11 none of these renamed or wrote anything',
+    pg_temp.own('Night desk') is not null and pg_temp.own_lines('company_app.renamed') = v_lines);
+  perform pg_temp.says('CC-11 the owner renames it, with nothing asked',
+    public.company_app_name_set(v_c1, pg_temp.own('Night desk'), v_owner, 'Late desk'), 'done');
+  perform pg_temp.says('CC-11 the same name again is done',
+    public.company_app_name_set(v_c1, pg_temp.own('Late desk'), v_owner, 'Late desk'), 'done');
+  perform pg_temp.must('CC-11 it has the name, its token works on, and the history says so once',
+    pg_temp.own('Night desk') is null and pg_temp.own('Late desk') is not null and pg_temp.token_works('cc11 e')
+    and pg_temp.own_lines('company_app.renamed') = v_lines + 1);
+  perform pg_temp.says('CC-11 no name is told as a word',
+    public.company_app_name_set(v_c1, pg_temp.own('Late desk'), v_owner, '  '), 'name');
+  perform pg_temp.says('CC-11 and so is one too long',
+    public.company_app_name_set(v_c1, pg_temp.own('Late desk'), v_owner, repeat('a', 121)), 'name');
+  perform pg_temp.says('CC-11 and one with a character nobody sees',
+    public.company_app_name_set(v_c1, pg_temp.own('Late desk'), v_owner, E'Late\u200Bdesk'), 'name');
+  perform pg_temp.must('CC-11 none of which renamed it or wrote anything',
+    pg_temp.own('Late desk') is not null and pg_temp.own_lines('company_app.renamed') = v_lines + 1);
+
+  v_lines := pg_temp.own_lines('company_app.removed');
+  perform pg_temp.says('CC-11 a crew member removes no app',
+    public.company_app_remove(v_c1, pg_temp.own('Late desk'), v_crew), 'not_yours');
+  perform pg_temp.says('CC-11 somebody who left removes none',
+    public.company_app_remove(v_c1, pg_temp.own('Late desk'), v_left), 'gone');
+  perform pg_temp.says('CC-11 the owner next door removes none here',
+    public.company_app_remove(v_c1, pg_temp.own('Late desk'), v_other), 'gone');
+  perform pg_temp.says('CC-11 nor from their own workspace',
+    public.company_app_remove('c0af0000-0000-4000-8000-0000000000c2', pg_temp.own('Late desk'), v_other), 'gone');
+  perform pg_temp.must('CC-11 none of these removed it', pg_temp.own('Late desk') is not null and pg_temp.token_works('cc11 e')
+    and pg_temp.own_lines('company_app.removed') = v_lines);
+  v_said := pg_temp.own('Late desk')::text;
+  perform pg_temp.says('CC-11 the owner removes it, with nothing asked',
+    public.company_app_remove(v_c1, v_said::uuid, v_owner), 'done');
+  perform pg_temp.must('CC-11 it is removed, its token has stopped, and the history says so',
+    pg_temp.own('Late desk') is null and not pg_temp.token_works('cc11 e')
+    and pg_temp.own_lines('company_app.removed') = v_lines + 1);
+  perform pg_temp.says('CC-11 a second press finds it gone',
+    public.company_app_remove(v_c1, v_said::uuid, v_owner), 'gone');
+  perform pg_temp.says('CC-11 and so does a new name for it',
+    public.company_app_name_set(v_c1, v_said::uuid, v_owner, 'Late desk'), 'gone');
+  perform pg_temp.says('CC-11 and a new token',
+    public.company_app_new_token(v_c1, v_said::uuid, v_owner, '5e550000-0000-4000-8000-000000000001', pg_temp.hash_of('cc11 g'), 'lnx_app_1_Sample'), 'gone');
+  perform pg_temp.stops_changes(false);
+  perform pg_temp.forgets_presses();
+
+  -- A day takes so many new apps from one person, said before a code is asked for.
+  perform pg_temp.owner_does(format($q$delete from public.sign_in_proofs where user_id = %L$q$, v_owner));
+  loop
+    v_tries := v_tries + 1;
+    perform pg_temp.forgets_presses();
+    v_said := pg_temp.makes(v_owner, 'Desk ' || v_tries, 'cc11 day ' || v_tries);
+    exit when v_said <> 'email' or v_tries > public.app_limit_highest('new_connections');
+    perform pg_temp.proves(v_owner);
+    perform pg_temp.says('CC-11 app ' || v_tries || ' of the day is made', pg_temp.makes(v_owner, 'Desk ' || v_tries, 'cc11 day ' || v_tries), 'done made');
+    perform pg_temp.owner_does(format($q$delete from public.sign_in_proofs where user_id = %L$q$, v_owner));
+  end loop;
+  perform pg_temp.says('CC-11 a person who connected as many as a day takes is told so, with no proof asked', v_said, 'too_many_today');
+
+  -- "This wasn't me" (D331) removes one that was given more since, and leaves one that only got less.
+  perform pg_temp.forgets_presses();
+  perform pg_temp.proves(v_admin);
+  perform pg_temp.says('CC-11 the admin''s app is given more', pg_temp.gives(v_admin, 'Admin desk', v_two, false, v_b1, null), 'done');
+  perform pg_temp.says('CC-11 the day app is given less', pg_temp.gives(v_owner, 'Day desk', v_one, false, v_b1, now() + interval '1 day'), 'done');
+  -- Both as if made long ago, with tokens as old. Only what was given since tells them apart.
+  perform pg_temp.owner_does(format($q$
+    alter table public.company_apps disable trigger user;
+    alter table public.app_connections disable trigger user;
+    alter table public.app_tokens disable trigger user;
+    update public.company_apps set created_at = now() - interval '30 days' where id in (%1$L, %2$L);
+    update public.app_tokens set issued_at = now() - interval '30 days'
+     where connection_id in (select id from public.app_connections where company_app_id in (%1$L, %2$L));
+    update public.app_connections set connected_at = now() - interval '30 days', granted_at = now() - interval '30 days'
+     where company_app_id = %2$L;
+    update public.app_connections set connected_at = now() - interval '30 days' where company_app_id = %1$L;
+    alter table public.company_apps enable trigger user;
+    alter table public.app_connections enable trigger user;
+    alter table public.app_tokens enable trigger user$q$, pg_temp.own('Admin desk'), pg_temp.own('Day desk')));
+  perform pg_temp.owner_does(format($q$select public.end_ways_in_since(%L, now() - interval '1 hour')$q$, v_c1));
+  perform pg_temp.must('CC-11 the one given more since is removed, and its token stops',
+    pg_temp.own('Admin desk') is null and not pg_temp.token_works('cc11 d'));
+  perform pg_temp.must('CC-11 the one that only got less stays, with its token',
+    pg_temp.own('Day desk') is not null and pg_temp.token_works('cc11 b'));
+  -- A workspace has room for so many apps and keys, said before a code is asked for.
+  perform pg_temp.owner_does(format($q$
+    insert into public.company_apps (company_id, name, created_by)
+    select %1$L, 'Room ' || n, %2$L
+      from generate_series(1, public.app_limit_highest('company_apps')
+             - (select count(*)::int from public.company_apps a where a.company_id = %1$L and a.removed_at is null)
+             - (select count(*)::int from public.api_keys k where k.company_id = %1$L and k.revoked_at is null)) n$q$,
+    v_c1, v_admin));
+  perform pg_temp.says('CC-11 a workspace with no room is told so, with no proof asked',
+    pg_temp.makes(v_admin, 'One too many', 'cc11 h'), 'too_many_apps');
+
+  raise notice 'CC-11 PASSED: a workspace''s own app is made, given more and given a new token by presses that prove themselves';
 end $$;
 
 rollback;

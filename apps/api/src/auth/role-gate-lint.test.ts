@@ -272,6 +272,21 @@ const UNGATED_WRITES: Record<string, string> = {
     "the switch that lets crew connect apps of their own. Changed only by somebody who runs " +
     "the workspace, and the database decides that in the step that changes it, which also " +
     "asks for proof before it switches on",
+  "POST /company-apps":
+    "a workspace's own app. Made only by somebody who runs the workspace, and the database " +
+    "decides that in the step that makes it, which also asks for proof",
+  "POST /company-apps/:id/access":
+    "what a workspace's own app may do. Changed only by somebody who runs the workspace, and " +
+    "the database decides that in the step that changes it, which asks for proof before it gives more",
+  "POST /company-apps/:id/token":
+    "a new token for a workspace's own app. Given only by somebody who runs the workspace, and " +
+    "the database decides that in the step that gives it, which also asks for proof",
+  "POST /company-apps/:id/name":
+    "the name of a workspace's own app. Changed only by somebody who runs the workspace, and " +
+    "the database decides that in the step that changes it",
+  "POST /company-apps/:id/remove":
+    "removing a workspace's own app. Only somebody who runs the workspace may, and the " +
+    "database decides that in the step that removes it",
   "POST /on-call/alerts/:id/acknowledge":
     "#244: acknowledging the page YOU were sent — the RPC is scoped to " +
     "`p_user_id: c.get(\"userId\")`, so one member cannot silence another's",
