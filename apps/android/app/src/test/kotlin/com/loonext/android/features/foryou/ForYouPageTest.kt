@@ -51,6 +51,8 @@ import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentContact
+import com.loonext.android.features.payments.PaymentDispute
 import com.loonext.android.features.payments.PaymentsRepository
 import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.quotes.QuotesRepository
@@ -65,6 +67,7 @@ import com.loonext.android.ui.common.onAPhoneIn
 import com.loonext.android.ui.common.pictureOfAllWindows
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -543,6 +546,26 @@ class ForYouPageTest {
         assertGone("Send a reminder")
         press("Send again")
         waitForSent("POST /v1/messages/m1/retry")
+    }
+
+    @Test
+    fun `a dispute to answer is the first thing under money, with until when`() {
+        val day = fullDay()
+        val owed = day.moneyOwed!!
+        val by = Instant.now().plus(Duration.ofDays(9))
+        val taken = owed.data.first().copy(
+            id = "r9", conversation_id = "c-r9", contact = PaymentContact("Priya Natarajan", "+14155560122"),
+            dispute = PaymentDispute(answer_by = by.toString()), allowed_actions = listOf("answer_dispute"),
+        )
+        open(day.copy(moneyOwed = owed.copy(to_answer = listOf(taken))))
+        scrollTo("Money you're owed")
+        compose.onNodeWithText("1 disputed", substring = true).assertExists()
+        press("Money you're owed")
+        val said = TimestampFormat.shortDate(by.atZone(ZoneId.systemDefault()).toLocalDate(), "en").replace(' ', '\u00A0')
+        scrollTo("Answer by $said")
+        compose.keepPicture("for you, a dispute to answer")
+        press("Answer by $said")
+        assertEquals(listOf("conversation c-r9"), pressed)
     }
 
     @Test

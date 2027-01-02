@@ -101,6 +101,9 @@ struct ForYouFixture {
         return try decode(
             """
             {"data":[\(rows.joined(separator: ","))],"total":3,"totals":[{"currency":"usd","amount_cents":183500}],
+             "to_answer":[{"id":"r9","conversation_id":"c-r9","contact_id":"k-r9","contact":{"name":"Priya Natarajan","phone_e164":"+14155560122"},
+              "amount_cents":45000,"currency":"usd","description":"Deck stain","status":"paid","state":"disputed",
+              "created_at":"\(ago(60 * 24 * 60))","dispute":{"answer_by":"\(ago(-9 * 24 * 60))"},"allowed_actions":["answer_dispute"]}],
              "to_bill":[{"quote_id":"b1","conversation_id":"c-b1","amount_cents":62000,"currency":"usd",
               "description":"Replace the blower motor","done_at":"\(ago(60))","can_ask":true,
               "contact":{"name":"Rita Gagnon","phone_e164":"+14155560152"}}]}

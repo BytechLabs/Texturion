@@ -33,6 +33,7 @@ import com.loonext.android.features.settings.billingCurrencyOrNull
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.features.thread.PaymentPrefill
+import com.loonext.android.features.thread.answerDay
 import com.loonext.android.features.thread.isLate
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.RowDivider
@@ -43,7 +44,8 @@ import java.time.Instant
 /**
  * Who still owes money, oldest first: they paid, or they need a reminder (D259).
  * Finished work nobody asked the money for stands above it, because the customer
- * doesn't know yet (D338).
+ * doesn't know yet (D338). A dispute to answer is first: its money is gone if nobody
+ * does in time (D365).
  */
 @Composable
 internal fun MoneyOwedPanel(
@@ -55,7 +57,7 @@ internal fun MoneyOwedPanel(
 ) {
     var showsAll by rememberSaveable { mutableStateOf(false) }
     val (lost, asked) = owed.data.partition { it.failed_text != null }
-    val all: List<Any> = lost + owed.to_bill + asked
+    val all: List<Any> = owed.to_answer + lost + owed.to_bill + asked
     val rows = if (showsAll) all else all.firstMenuRows()
     val locale = LocalAppLocale.current
     val late = owed.data.count(::isLate)
@@ -66,8 +68,9 @@ internal fun MoneyOwedPanel(
         t("payments.owedTitle"),
         figure = sums.entries.joinToString(" + ") { (currency, cents) ->
             formatMoney(cents.sum().toInt(), billingCurrencyOrNull(currency) ?: BillingCurrency.USD, locale = locale)
-        },
+        }.ifEmpty { null },
         alert = listOfNotNull(
+            if (owed.to_answer.isEmpty()) null else t("inbox.forYouDisputed", "count" to owed.to_answer.size.toString()),
             if (owed.to_bill.isEmpty()) null else t("inbox.forYouToBill", "count" to owed.to_bill.size.toString()),
             if (late > 0) t("inbox.forYouLate", "count" to late.toString()) else null,
         ).joinToString(", ").ifEmpty { null },
@@ -82,12 +85,24 @@ internal fun MoneyOwedPanel(
                     onAsk = onAsk?.let { ask -> { ask(row.conversation_id, PaymentPrefill(row.description, row.amount_cents, quoteId = row.quote_id)) } },
                     onOpen = { onOpenConversation(row.conversation_id) },
                 )
+                in owed.to_answer -> DisputeRow(row as PaymentRequest, onOpen = { onOpenConversation(row.conversation_id) })
                 is PaymentRequest -> MoneyOwedRow(row, changer, onOpen = { onOpenConversation(row.conversation_id) })
             }
         }
         if (all.size > rows.size) ShowAllRow(all.size) { showsAll = true }
     }
 }
+
+@Composable
+private fun DisputeRow(row: PaymentRequest, onOpen: () -> Unit) = MenuRow(
+    title = row.contact?.let { it.name?.ifBlank { null } ?: formatPhone(it.phone_e164) } ?: row.description,
+    detail = t("payments.stateDisputed"),
+    amount = formatMoney(row.amount_cents, row.money, locale = LocalAppLocale.current),
+    note = row.dispute?.let { answerDay(it) }?.let { t("payments.answerBy", "date" to it) },
+    noteColor = warningInk(),
+    onOpen = onOpen,
+    actions = emptyList(),
+)
 
 @Composable
 private fun WorkToBillRow(row: WorkToBill, changer: PaymentChanger?, onAsk: (() -> Unit)?, onOpen: () -> Unit) {

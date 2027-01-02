@@ -1053,28 +1053,52 @@ describe("what customers owe (D259)", () => {
       const listed = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`);
       return (await listed.json<{ payment_requests: Record<string, unknown>[] }>()).payment_requests[0];
     };
-    expect(await read({ dispute_answer_by: soon })).toMatchObject({
+    await expect(read({ dispute_answer_by: soon })).resolves.toMatchObject({
       state: "disputed",
       disputed_at: taken.disputed_at,
       dispute: { answer_by: soon, outcome: null, closed_at: null },
       allowed_actions: ["answer_dispute", "export_history"],
     });
-    expect(await read({ dispute_answer_by: soon }, "member")).toMatchObject({ state: "disputed", allowed_actions: [] });
-    expect(await read({ dispute_answer_by: "2026-08-10T00:00:00Z" })).toMatchObject({
+    await expect(read({ dispute_answer_by: soon }, "member")).resolves.toMatchObject({ state: "disputed", allowed_actions: [] });
+    await expect(read({ dispute_answer_by: "2026-08-10T00:00:00Z" })).resolves.toMatchObject({
       dispute: { answer_by: null, outcome: null },
       allowed_actions: [],
     });
     const closed = { dispute_closed_at: "2026-09-01T00:00:00Z" };
-    expect(await read({ ...closed, dispute_outcome: "won" })).toMatchObject({
+    await expect(read({ ...closed, dispute_outcome: "won" })).resolves.toMatchObject({
       state: "paid",
       disputed_at: null,
       dispute: { answer_by: null, outcome: "won", closed_at: closed.dispute_closed_at },
     });
-    expect(await read({ ...closed, dispute_outcome: "lost" })).toMatchObject({
+    await expect(read({ ...closed, dispute_outcome: "lost" })).resolves.toMatchObject({
       state: "disputed",
       disputed_at: taken.disputed_at,
       dispute: { outcome: "lost" },
     });
+  });
+
+  it("lists the disputes to answer, apart from what is owed, for whoever can answer them (D365)", async () => {
+    const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    const taken = { status: "paid", paid_at: "2026-07-02T00:00:00Z", disputed_at: "2026-08-01T00:00:00Z" };
+    const soonest = inDays(2);
+    const requests = [
+      owed(),
+      owed({ ...taken, id: "55555555-0000-4000-8000-000000000229", dispute_answer_by: inDays(9) }),
+      owed({ ...taken, id: "55555555-0000-4000-8000-000000000230", dispute_answer_by: soonest }),
+      owed({ ...taken, id: "55555555-0000-4000-8000-000000000231", dispute_answer_by: inDays(-1) }),
+    ];
+    const read = async (role: "owner" | "member") => {
+      const harness = buildHarness({ requests: structuredClone(requests), role });
+      harness.rest.rpc("member_number_levels", () => []);
+      const response = await harness.request("/v1/payment-requests");
+      return response.json<{ data: { id: string }[]; to_answer: { id: string; contact: unknown }[]; totals: unknown }>();
+    };
+    const owner = await read("owner");
+    expect(owner.to_answer.map((row) => row.id.slice(-3))).toEqual(["230", "229"]);
+    expect(owner.to_answer[0]).toMatchObject({ contact: { name: "Maria" }, dispute: { answer_by: soonest } });
+    expect(owner.data.map((row) => row.id.slice(-3))).toEqual(["228"]);
+    expect(owner.totals).toEqual([{ currency: "usd", amount_cents: 45_000 }]);
+    expect((await read("member")).to_answer).toEqual([]);
   });
 
   it("marks one paid by hand, stops the link and says how in the thread", async () => {

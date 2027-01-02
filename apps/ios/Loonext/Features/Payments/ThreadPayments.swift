@@ -364,13 +364,17 @@ func disputeNote(_ dispute: PaymentDispute, locale: String?) -> String {
     if let outcome = dispute.outcome {
         return AppStrings.translate(locale, outcome == "won" ? "payments.disputeWon" : "payments.disputeLost")
     }
-    guard let by = parseWireTimestamp(dispute.answer_by) else {
+    guard let day = answerDay(dispute, locale: locale) else {
         return AppStrings.translate(locale, "payments.disputeDeciding")
     }
-    let date = TimestampFormat.shortDate(by, locale: locale)
-    return AppStrings.translate(
-        locale, "payments.disputeAnswerBy", ["date": date.replacingOccurrences(of: " ", with: "\u{00A0}")]
-    )
+    return AppStrings.translate(locale, "payments.disputeAnswerBy", ["date": day])
+}
+
+/// "Jan 11". It is never more than a few weeks away, so the year goes without saying.
+func answerDay(_ dispute: PaymentDispute, locale: String?) -> String? {
+    parseWireTimestamp(dispute.answer_by).map {
+        TimestampFormat.shortDate($0, locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
 }
 
 /// What this customer owes, or has just paid. Without a `changer`, somebody who
@@ -400,6 +404,8 @@ func paymentLine(
     } else if state == .refunded, let back = request.amount_refunded_cents, back < request.amount_cents {
         let money = request.billingCurrency
         title = t("payments.refundedPart", ["refunded": formatMoneyIn(back, money, audience: money, locale: locale), "amount": amount])
+    } else if state == .disputed, !request.isUndecided {
+        title = t("payments.disputeLostAmount", ["amount": amount])
     } else {
         title = t("payments.lineIs", ["state": t(paymentRequestLabel(state)), "amount": amount])
     }
@@ -412,6 +418,11 @@ func paymentLine(
         state: paymentNote(request, locale: locale),
         detail: request.description
     )
+    // The triangle is for what somebody has to do something about.
+    if request.leadState == "answered" {
+        line.symbol = request.isUndecided ? "hourglass" : "xmark.circle"
+        line.tone = .plain
+    }
     if failed != nil {
         line.symbol = "exclamationmark.circle"
         line.tone = .failed

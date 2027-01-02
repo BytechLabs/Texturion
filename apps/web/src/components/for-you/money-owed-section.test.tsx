@@ -12,6 +12,7 @@ import { PanelLines } from "./section";
 const world = vi.hoisted(() => ({
   rows: [] as OwedPayment[],
   toBill: [] as WorkToBill[],
+  toAnswer: [] as OwedPayment[],
   recorded: [] as Record<string, unknown>[],
   settled: [] as unknown[],
   canCharge: true,
@@ -29,8 +30,10 @@ vi.mock("@/lib/api/payments", () => ({
       total: world.rows.length,
       totals: world.rows.length > 0 ? [{ currency: "cad", amount_cents: world.rows.reduce((sum, row) => sum + row.amount_cents, 0) }] : [],
       to_bill: world.toBill,
+      to_answer: world.toAnswer,
     },
   }),
+  useStripeDashboardLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePayoutAccount: () => ({ data: { charges_enabled: world.canCharge } }),
   useRecordPayment: () => ({
     isPending: false,
@@ -92,6 +95,7 @@ const unasked = (over: Partial<WorkToBill> = {}): WorkToBill => ({
 beforeEach(() => {
   world.rows = [owed()];
   world.toBill = [];
+  world.toAnswer = [];
   world.recorded = [];
   world.settled = [];
   world.canCharge = true;
@@ -118,6 +122,20 @@ it("adds up what is owed", () => {
   world.rows = [owed(), owed({ id: "p2", amount_cents: 5000 })];
   render(<MoneyOwedSection />);
   expect(screen.getByText("$500")).toBeInstanceOf(Element);
+});
+
+it("puts a dispute to answer first, with until when, and leaves it out of what is owed (D365)", () => {
+  world.toAnswer = [owed({
+    id: "p7", conversation_id: "conv-9", contact: { name: "Priya Natarajan", phone_e164: "+14155550122" }, amount_cents: 18_000, status: "paid", state: "disputed",
+    dispute: { answer_by: "2027-06-12T20:00:00Z", outcome: null, closed_at: null }, allowed_actions: ["answer_dispute", "export_history"],
+  })];
+  render(<PanelLines><MoneyOwedSection /></PanelLines>);
+  expect(screen.getByRole("button", { name: /owed/ }).textContent).toMatch(/1 disputed, 1 overdue.*\$450/);
+  cleanup();
+  render(<MoneyOwedSection />);
+  const row = screen.getByRole("link", { name: /Priya Natarajan.*Disputed.*Answer by Jun\s12/s });
+  expect(row.getAttribute("href")).toBe("/inbox/conv-9");
+  expect(row.compareDocumentPosition(screen.getByRole("button", { name: /Maria/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 it("doesn't call money late on the day it was written down", () => {

@@ -664,12 +664,13 @@ it("D365: says until when to answer a dispute, with the way to Stripe and what a
 });
 
 it.each([
-  { stands: {}, says: "Waiting for their bank to decide", state: "disputed" },
-  { stands: { outcome: "lost", closed_at: from(-24) }, says: "You lost the dispute", state: "disputed" },
-  { stands: { outcome: "won", closed_at: from(-24) }, says: "You won the dispute", state: "paid" },
-])("D365: keeps a dispute with nothing to do in the list: $says", async ({ stands, says, state }) => {
+  { stands: {}, says: "Waiting for their bank to decide", state: "disputed", title: "Disputed, $450" },
+  { stands: { outcome: "lost", closed_at: from(-24) }, says: "You lost the dispute", state: "disputed", title: "$450 lost" },
+  { stands: { outcome: "won", closed_at: from(-24) }, says: "You won the dispute", state: "paid", title: "$450 paid" },
+])("D365: keeps a dispute with nothing to do in the list: $says", async ({ stands, says, state, title }) => {
   const { bar, panel } = await show({ payments: [disputed(stands, { state })] });
   await expect(panel.findByText(says)).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText(title)).toBeInstanceOf(Element);
   expect(bar.queryByText("Disputed $450")).toBeNull();
   expect(panel.queryByRole("button", { name: "Open Stripe" })).toBeNull();
 });

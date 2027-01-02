@@ -59,6 +59,8 @@ enum PaymentsStrings {
             "payments.disputeDeciding": "Waiting for their bank to decide",
             "payments.disputeWon": "You won the dispute",
             "payments.disputeLost": "You lost the dispute",
+            "payments.disputeLostAmount": "{amount} lost",
+            "payments.answerBy": "Answer by {date}",
 
             /*
              * ── When the amount is refused ────────────────────────────────────
@@ -198,6 +200,8 @@ enum PaymentsStrings {
             "payments.disputeDeciding": "Sa banque doit encore décider",
             "payments.disputeWon": "Vous avez gagné la contestation",
             "payments.disputeLost": "Vous avez perdu la contestation",
+            "payments.disputeLostAmount": "{amount} perdus",
+            "payments.answerBy": "Répondre d'ici le {date}",
 
             // ── When the amount is refused ────────────────────────────────────
             "payments.amountTooSmall":

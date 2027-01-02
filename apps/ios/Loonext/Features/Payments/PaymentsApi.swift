@@ -262,6 +262,10 @@ struct MoneyOwed: Codable, Sendable {
     let totals: [MoneyTotal]
     /// What nobody has asked for yet, oldest first.
     @Default<DefaultEmptyList<WorkToBill>> var to_bill: [WorkToBill]
+    /// Disputes to answer, soonest first, for whoever can (D365).
+    @Default<DefaultEmptyList<PaymentRequest>> var to_answer: [PaymentRequest]
+
+    var isEmpty: Bool { data.isEmpty && to_bill.isEmpty && to_answer.isEmpty }
 }
 
 /// Finished work they agreed a price for, and how much of it nobody has asked for (D338).

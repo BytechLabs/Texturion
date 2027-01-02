@@ -624,6 +624,8 @@ class ConversationScreenTest {
         waitFor("What happened")
         shoot("thread-disputed-work")
         compose.onAllNodes(hasText("Disputed $450") and hasClickAction()).onLast().performClick()
+        waitFor("Export texts and calls")
+        shoot("thread-disputed-menu")
         press("Export texts and calls")
         waitFor("All of them")
     }
@@ -643,6 +645,7 @@ class ConversationScreenTest {
         waitFor("Sounds good")
         pressName()
         waitFor("Waiting for their bank to decide")
+        waitFor("$450 lost")
         waitFor("You lost the dispute")
         waitFor("You won the dispute")
         assertFalse(shows("Open Stripe"))

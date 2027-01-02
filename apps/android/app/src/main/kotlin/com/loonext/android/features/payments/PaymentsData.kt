@@ -193,7 +193,12 @@ data class MoneyOwed(
     val totals: List<MoneyTotal> = emptyList(),
     /** What nobody has asked for yet, oldest first. */
     val to_bill: List<WorkToBill> = emptyList(),
-)
+    /** Disputes to answer, soonest first, for whoever can (D365). */
+    val to_answer: List<PaymentRequest> = emptyList(),
+) {
+    val isEmpty: Boolean
+        get() = data.isEmpty() && to_bill.isEmpty() && to_answer.isEmpty()
+}
 
 /** Finished work they agreed a price for, and how much of it nobody has asked for (D338). */
 @Serializable

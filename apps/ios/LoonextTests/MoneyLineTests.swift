@@ -481,13 +481,14 @@ final class MoneyLineTests: XCTestCase {
 
     func testADisputeWithNothingLeftToDoDoesNotLead() throws {
         let yesterday = ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: -86_400))
-        for (stands, state, says, isUndecided) in [
-            ("", "disputed", "Waiting for their bank to decide", true),
-            (#""outcome":"lost","closed_at":"\#(yesterday)""#, "disputed", "You lost the dispute", false),
-            (#""outcome":"won","closed_at":"\#(yesterday)""#, "paid", "You won the dispute", false),
+        for (stands, state, title, says, isUndecided) in [
+            ("", "disputed", "Disputed, $450", "Waiting for their bank to decide", true),
+            (#""outcome":"lost","closed_at":"\#(yesterday)""#, "disputed", "$450 lost", "You lost the dispute", false),
+            (#""outcome":"won","closed_at":"\#(yesterday)""#, "paid", "$450 paid", "You won the dispute", false),
         ] {
             let row = try disputed(stands, state: state)
             let shown = paymentLine(row, changer: nil, locale: "en")
+            XCTAssertEqual(shown.title, title)
             XCTAssertEqual(shown.state, says)
             XCTAssertNil(shown.main)
             XCTAssertNotEqual(row.leadState, "disputed")

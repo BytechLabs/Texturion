@@ -59,6 +59,8 @@ object PaymentsStrings : AppStrings.Section {
         "payments.disputeDeciding" to "Waiting for their bank to decide",
         "payments.disputeWon" to "You won the dispute",
         "payments.disputeLost" to "You lost the dispute",
+        "payments.disputeLostAmount" to "{amount} lost",
+        "payments.answerBy" to "Answer by {date}",
 
         /*
          * ── When the amount is refused ────────────────────────────────────────
@@ -185,6 +187,8 @@ object PaymentsStrings : AppStrings.Section {
         "payments.disputeDeciding" to "Sa banque doit encore décider",
         "payments.disputeWon" to "Vous avez gagné la contestation",
         "payments.disputeLost" to "Vous avez perdu la contestation",
+        "payments.disputeLostAmount" to "{amount} perdus",
+        "payments.answerBy" to "Répondre d'ici le {date}",
 
         // ── When the amount is refused ────────────────────────────────────────
         "payments.amountTooSmall" to

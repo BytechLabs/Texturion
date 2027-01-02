@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, CircleAlert, Hourglass, Send, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Ban, CircleAlert, CircleX, Hourglass, Send, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import {
@@ -128,7 +128,7 @@ export function usePaymentLine(
     return {
       id: row.id,
       rank: failed ? 0 : rankOf(row, owed),
-      icon: failed ? CircleAlert : (wasReminded(row, can("remind")) ? Send : ICONS[row.state]),
+      icon: failed ? CircleAlert : (wasReminded(row, can("remind")) ? Send : iconOf(row)),
       tone: failed ? "failed" : (isLate(row, now) ? "late" : toneOf(row)),
       title: titleOf(row, owed, now, t),
       state: stateNote(row, can("remind"), t),
@@ -160,7 +160,14 @@ function rankOf({ state, dispute }: PaymentRequest, owed: boolean): number {
   return owed || state === "requested" ? 2 : 6;
 }
 
-function toneOf({ state }: PaymentRequest): MoneyLine["tone"] {
+/** The triangle is for what somebody has to do something about. */
+function iconOf({ state, dispute }: PaymentRequest) {
+  if (state !== "disputed" || !dispute || dispute.answer_by) return ICONS[state];
+  return dispute.outcome ? CircleX : Hourglass;
+}
+
+function toneOf({ state, dispute }: PaymentRequest): MoneyLine["tone"] {
+  if (state === "disputed" && dispute && !dispute.answer_by) return undefined;
   if (state === "disputed" || state === "refunded") return "alert";
   return state === "paid" ? "good" : undefined;
 }
@@ -176,6 +183,7 @@ function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate):
   if (row.state === "refunded" && back !== null && row.amount_cents > back) {
     return t("payments.refundedPart", { refunded: formatMoney(back, row.currency, row.currency, t.locale), amount });
   }
+  if (row.state === "disputed" && row.dispute?.outcome) return t("payments.disputeLostAmount", { amount });
   return row.state === "paid"
     ? t("thread.leadPaid", { amount })
     : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount });
@@ -190,8 +198,13 @@ export function leadState({ state, dispute }: PaymentRequest): string {
 export function disputeNote(dispute: NonNullable<PaymentRequest["dispute"]>, t: Translate): string {
   if (dispute.outcome) return t(dispute.outcome === "won" ? "payments.disputeWon" : "payments.disputeLost");
   if (!dispute.answer_by) return t("payments.disputeDeciding");
-  const day = getFormatter(t.locale, browserTimezone(), { month: "short", day: "numeric" });
-  return t("payments.disputeAnswerBy", { date: day.format(new Date(dispute.answer_by)).replaceAll(" ", "\u00A0") });
+  return t("payments.disputeAnswerBy", { date: answerDay(dispute.answer_by, t.locale) });
+}
+
+/** "Jan 11". It is never more than a few weeks away, so the year goes without saying. */
+export function answerDay(by: string, locale: string): string {
+  const day = getFormatter(locale, browserTimezone(), { month: "short", day: "numeric" });
+  return day.format(new Date(by)).replaceAll(" ", "\u00A0");
 }
 
 /** What the title leaves out: how it was paid, that they were reminded. */

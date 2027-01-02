@@ -243,7 +243,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
         switch id {
         case "unassigned": return unassignedTotal > 0
         case "tasks": return laterTasksTotal(clock) > 0
-        case "money_owed": return content.moneyOwed.map { !$0.data.isEmpty || !$0.to_bill.isEmpty } == true
+        case "money_owed": return content.moneyOwed.map { !$0.isEmpty } == true
         case "outstanding_quotes": return !content.quotes.isEmpty
         case "recent_calls": return !content.recentCalls.isEmpty
         // Once somebody picks a range these two stay, or an empty week would take the choice away with it.

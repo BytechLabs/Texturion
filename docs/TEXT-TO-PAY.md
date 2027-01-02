@@ -171,11 +171,13 @@ event about a dispute writes a `payment_disputed` line, and stamps `disputed_at`
 and the day until when Stripe takes an answer. While that day is ahead, the payment
 leads the conversation: "Answer in Stripe by Aug 21" with "Open Stripe" beside it,
 and "Export texts and calls" in its menu, because what was said and sent is what a
-bank asks for. Once the business has answered, it says that the bank decides.
+bank asks for. It is also first under "Money you're owed" on For you. Both are for
+whoever looks after billing. Once the business has answered, it says that the bank
+decides.
 
 **How it ended is said too.** `payment_dispute_won` or `payment_dispute_lost` goes
 into the thread and to whoever hears about payments. Won, the payment is paid again.
-Lost, it stays disputed: the money is gone.
+Lost, it says "$450 lost".
 
 **What we do not do:** we do not submit evidence, contest, or advise. We have no
 standing and no facts — the business does.

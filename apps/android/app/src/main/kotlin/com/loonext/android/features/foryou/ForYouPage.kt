@@ -294,7 +294,7 @@ private fun panel(
         }
 
         "money_owed" -> {
-            val owed = content.moneyOwed?.takeIf { it.data.isNotEmpty() || it.to_bill.isNotEmpty() } ?: return null
+            val owed = content.moneyOwed?.takeUnless { it.isEmpty } ?: return null
             return { MoneyOwedPanel(owed, actions.payments, actions.openConversation, actions.askForPayment) }
         }
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Who still owes money, oldest first: they paid, or they need a reminder (D259). Finished work
 /// nobody asked the money for stands above it, because the customer doesn't know yet (D338).
+/// A dispute to answer is first: its money is gone if nobody does in time (D365).
 struct MoneyOwedPanel: View {
     let owed: MoneyOwed
     let changer: PaymentChanger?
@@ -13,10 +14,11 @@ struct MoneyOwedPanel: View {
     private enum Row: Identifiable {
         case asked(PaymentRequest)
         case toBill(WorkToBill)
+        case toAnswer(PaymentRequest)
 
         var id: String {
             switch self {
-            case .asked(let request): return request.id
+            case .asked(let request), .toAnswer(let request): return request.id
             case .toBill(let work): return work.id
             }
         }
@@ -25,7 +27,7 @@ struct MoneyOwedPanel: View {
     private var all: [Row] {
         let lost = owed.data.filter { $0.failed_text != nil }
         let waiting = owed.data.filter { $0.failed_text == nil }
-        return lost.map(Row.asked) + owed.to_bill.map(Row.toBill) + waiting.map(Row.asked)
+        return owed.to_answer.map(Row.toAnswer) + lost.map(Row.asked) + owed.to_bill.map(Row.toBill) + waiting.map(Row.asked)
     }
 
     /// One for each currency.
@@ -41,7 +43,9 @@ struct MoneyOwedPanel: View {
 
     private var alert: String? {
         let late = owed.data.filter { isLate($0) }.count
-        let said = [("inbox.forYouToBill", owed.to_bill.count), ("inbox.forYouLate", late)]
+        let said = [
+            ("inbox.forYouDisputed", owed.to_answer.count), ("inbox.forYouToBill", owed.to_bill.count), ("inbox.forYouLate", late),
+        ]
             .filter { $0.1 > 0 }
             .map { AppStrings.translate(appLocale, $0.0, ["count": String($0.1)]) }
         return said.isEmpty ? nil : said.joined(separator: ", ")
@@ -52,7 +56,7 @@ struct MoneyOwedPanel: View {
         let rows = showsAll ? all : all.firstMenuRows
         return PanelSection(
             AppStrings.translate(appLocale, "payments.owedTitle"),
-            figure: sums.map { $0.label(locale: appLocale) }.joined(separator: " + "),
+            figure: sums.isEmpty ? nil : sums.map { $0.label(locale: appLocale) }.joined(separator: " + "),
             alert: alert,
             failure: lostWords(owed.data.filter { $0.failed_text != nil }.count, appLocale)
         ) {
@@ -61,6 +65,7 @@ struct MoneyOwedPanel: View {
                 switch row {
                 case .asked(let request): line(request)
                 case .toBill(let work): line(work)
+                case .toAnswer(let request): line(disputed: request)
                 }
             }
             if all.count > rows.count {
@@ -70,6 +75,22 @@ struct MoneyOwedPanel: View {
         .task(id: owed.to_bill.isEmpty) {
             if !owed.to_bill.isEmpty { await changer?.loadAccount() }
         }
+    }
+
+    private func line(disputed request: PaymentRequest) -> some View {
+        MenuRow(
+            title: menuRowName(request.contact?.name, request.contact?.phone_e164) ?? request.description,
+            detail: AppStrings.translate(appLocale, "payments.stateDisputed"),
+            amount: request.amountLabel(locale: appLocale),
+            note: request.dispute.flatMap { answerDay($0, locale: appLocale) }.map { day in
+                MenuRowNote(
+                    text: AppStrings.translate(appLocale, "payments.answerBy", ["date": day]), color: BrandColor.overdueAmber
+                )
+            },
+            isBusy: false,
+            actions: [],
+            onOpen: { onOpenConversation(request.conversation_id) }
+        )
     }
 
     private func line(_ work: WorkToBill) -> some View {

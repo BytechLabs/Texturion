@@ -210,6 +210,8 @@ const paymentsEn = {
   disputeDeciding: "Waiting for their bank to decide",
   disputeWon: "You won the dispute",
   disputeLost: "You lost the dispute",
+  disputeLostAmount: "{amount} lost",
+  answerBy: "Answer by {date}",
   // The customer's page (#224). Drawn in the BUSINESS's language, because the
   // reader has a relationship with them and not with us.
   linkUnavailableTitle: "This link isn't available",
@@ -363,6 +365,8 @@ const paymentsFr: Translated<typeof paymentsEn> = {
   disputeDeciding: "Sa banque doit encore décider",
   disputeWon: "Vous avez gagné la contestation",
   disputeLost: "Vous avez perdu la contestation",
+  disputeLostAmount: "{amount} perdus",
+  answerBy: "Répondre d'ici le {date}",
   linkUnavailableTitle: "Ce lien n'est pas disponible",
   customerPageTitle: "Payer",
   paymentTo: "Paiement à {business}",

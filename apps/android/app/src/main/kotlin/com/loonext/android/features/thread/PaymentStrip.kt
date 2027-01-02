@@ -3,6 +3,7 @@ package com.loonext.android.features.thread
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Verified
@@ -55,12 +56,18 @@ internal fun leadState(row: PaymentRequest): String =
 /** Until when to answer, or how it ended. */
 @Composable
 internal fun disputeNote(dispute: PaymentDispute): String {
-    val by = parseServerTime(dispute.answer_by)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+    val by = answerDay(dispute)
     return when {
         dispute.outcome != null -> t(if (dispute.outcome == "won") "payments.disputeWon" else "payments.disputeLost")
         by == null -> t("payments.disputeDeciding")
-        else -> t("payments.disputeAnswerBy", "date" to TimestampFormat.shortDate(by, LocalAppLocale.current).replace(' ', '\u00A0'))
+        else -> t("payments.disputeAnswerBy", "date" to by)
     }
+}
+
+/** "Jan 11". It is never more than a few weeks away, so the year goes without saying. */
+@Composable
+internal fun answerDay(dispute: PaymentDispute): String? = parseServerTime(dispute.answer_by)?.let {
+    TimestampFormat.shortDate(it.atZone(ZoneId.systemDefault()).toLocalDate(), LocalAppLocale.current).replace(' ', '\u00A0')
 }
 
 fun toneFor(state: PaymentState): LineTone = when (state) {
@@ -156,6 +163,8 @@ internal fun paymentLine(
         icon = when {
             failed != null -> Icons.Outlined.ErrorOutline
             reminded -> Icons.AutoMirrored.Outlined.Send
+            // The triangle is for what somebody has to do something about.
+            leadState(row) == "answered" -> if (isUndecided(row)) Icons.Outlined.HourglassEmpty else Icons.Outlined.Cancel
             else -> when (state) {
                 // The next step is theirs. The banknote is for work nobody has asked the money for yet.
                 PaymentState.REQUESTED, PaymentState.EXPIRED -> Icons.Outlined.HourglassEmpty
@@ -167,12 +176,14 @@ internal fun paymentLine(
         tone = when {
             failed != null -> LineTone.FAILED
             isLate(row) -> LineTone.LATE
+            leadState(row) == "answered" -> LineTone.PLAIN
             else -> toneFor(state)
         },
         title = when {
             failed != null -> t(failed.requestTitle, "amount" to amount)
             owed || state == PaymentState.REQUESTED -> owedTitle(row, Instant.now())
             state == PaymentState.PAID -> t("thread.leadPaid", "amount" to amount)
+            state == PaymentState.DISPUTED && !isUndecided(row) -> t("payments.disputeLostAmount", "amount" to amount)
             state == PaymentState.REFUNDED && refunded != null && refunded < row.amount_cents ->
                 t("payments.refundedPart", "refunded" to formatMoney(refunded, row.money, locale = locale), "amount" to amount)
             else -> t("payments.lineIs", "state" to t(Payments.label(state)), "amount" to amount)
