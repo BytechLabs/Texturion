@@ -141,6 +141,9 @@ export interface CompanyPatch extends Partial<AutomaticTextSettings> {
   business_hours?: BusinessHours;
   /** #232: null clears the choice back to the oldest active number. */
   widget_number_id?: string | null;
+  /** The website button's colour (#rrggbb) and corner. Null is ours: near black, on the right. */
+  widget_color?: string | null;
+  widget_side?: "left" | "right" | null;
   away_enabled?: boolean;
   away_message?: string | null;
   /** #481: what a departing owner's customers are told, in their own words.

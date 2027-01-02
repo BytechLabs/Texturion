@@ -2,16 +2,43 @@
   {
     "key": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
     "locale": null,
+    "color": null,
+    "side": null,
     "snippet": "<script src=\"https://app.loonext.com/widget.js\" data-key=\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\" defer></script>"
   },
   {
     "key": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
     "locale": "en",
+    "color": null,
+    "side": null,
     "snippet": "<script src=\"https://app.loonext.com/widget.js\" data-key=\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\" defer></script>"
   },
   {
     "key": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
     "locale": "fr-CA",
+    "color": null,
+    "side": null,
     "snippet": "<script src=\"https://app.loonext.com/widget.js\" data-key=\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\" data-lang=\"fr-CA\" defer></script>"
+  },
+  {
+    "key": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+    "locale": "en",
+    "color": "#2e7d32",
+    "side": null,
+    "snippet": "<script src=\"https://app.loonext.com/widget.js\" data-key=\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\" data-accent=\"#2e7d32\" defer></script>"
+  },
+  {
+    "key": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+    "locale": "en",
+    "color": null,
+    "side": "right",
+    "snippet": "<script src=\"https://app.loonext.com/widget.js\" data-key=\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\" defer></script>"
+  },
+  {
+    "key": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+    "locale": "fr-CA",
+    "color": "#f57c00",
+    "side": "left",
+    "snippet": "<script src=\"https://app.loonext.com/widget.js\" data-key=\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\" data-lang=\"fr-CA\" data-accent=\"#f57c00\" data-side=\"left\" defer></script>"
   }
 ]

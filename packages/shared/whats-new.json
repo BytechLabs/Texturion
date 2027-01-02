@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "websiteButtonLook",
+      "date": "2027-01-02",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "Your website button, in your own color",
+        "body": "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the code to add, from the same place or from your phone."
+      },
+      "fr": {
+        "title": "Le bouton de votre site, à votre couleur",
+        "body": "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui le code à ajouter, du même endroit ou de votre téléphone."
+      }
+    },
+    {
       "id": "textCode",
       "date": "2027-01-02",
       "href": "/settings/numbers",

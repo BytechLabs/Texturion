@@ -504,6 +504,9 @@ export interface CompanyView {
    * "not chosen" — the server falls back to the oldest active number.
    */
   widget_number_id: string | null;
+  /** The website button's colour (#rrggbb) and corner. Null is ours: near black, on the right. */
+  widget_color: string | null;
+  widget_side: "left" | "right" | null;
   away_enabled: boolean;
   away_message: string | null;
   /** #414 ask 5: the template that will ACTUALLY send — the owner's text if

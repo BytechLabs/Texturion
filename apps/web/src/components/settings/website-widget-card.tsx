@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -8,9 +8,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLocale, useT } from "@/i18n/provider";
+import { useT } from "@/i18n/provider";
 import {
   useCompany,
   useRotateWidgetKey,
@@ -20,7 +21,8 @@ import {
 import { useNumbers } from "@/lib/api/numbers";
 import { offeredBesideDefault } from "@/lib/default-choice";
 import { formatPhone } from "@/lib/format/phone";
-import { widgetSnippet } from "@/lib/marketing/widget-snippet";
+import { WIDGET_DEFAULT_COLOR, widgetSnippet } from "@/lib/marketing/widget-snippet";
+import { ApiError } from "@/lib/api/error";
 
 /** The select's value for "not chosen". Radix draws an empty string as a blank box. */
 const DEFAULT_LINE = "default";
@@ -31,8 +33,7 @@ const DEFAULT_LINE = "default";
  */
 export function WebsiteWidgetCard({ appOrigin }: { appOrigin: string }) {
   const t = useT();
-  const { locale } = useLocale();
-  const [opened, setOpened] = useState<"code" | "preview" | "replace" | null>(null);
+  const [opened, setOpened] = useState<"code" | "look" | "replace" | null>(null);
   const rotate = useRotateWidgetKey();
 
   return (
@@ -45,23 +46,17 @@ export function WebsiteWidgetCard({ appOrigin }: { appOrigin: string }) {
           </DialogHeader>
           <WidgetCode
             appOrigin={appOrigin}
-            onPreview={() => setOpened("preview")}
+            onLook={() => setOpened("look")}
             onReplace={() => setOpened("replace")}
           />
         </DialogContent>
       </Dialog>
-      <Dialog open={opened === "preview"} onOpenChange={() => setOpened("code")}>
+      <Dialog open={opened === "look"} onOpenChange={() => setOpened("code")}>
         <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>{t("settings.widgetPreviewTitle")}</DialogTitle>
+            <DialogTitle>{t("settings.widgetLookTitle")}</DialogTitle>
           </DialogHeader>
-          <iframe
-            src={`/widget-preview?lang=${locale}`}
-            title={t("settings.widgetPreviewTitle")}
-            sandbox="allow-scripts"
-            // Tall enough for the panel the button opens.
-            className="h-[33rem] w-full rounded-app-card border border-app-line bg-app-inset"
-          />
+          <WidgetLook onSaved={() => setOpened("code")} />
         </DialogContent>
       </Dialog>
       {/* Every site that carries the old code loses its button, so it asks first. */}
@@ -86,13 +81,86 @@ export function WebsiteWidgetCard({ appOrigin }: { appOrigin: string }) {
   );
 }
 
+/** The real button on a stand-in page, with the two things a business can choose about it. */
+function WidgetLook({ onSaved }: { onSaved: () => void }) {
+  const t = useT();
+  const company = useCompany();
+  const update = useUpdateCompany();
+  const [color, setColor] = useState(company.data?.widget_color ?? WIDGET_DEFAULT_COLOR);
+  const [side, setSide] = useState<"left" | "right">(company.data?.widget_side ?? "right");
+  // Dragging through the colours would load the page once for each of them.
+  const [drawn, setDrawn] = useState(color);
+  useEffect(() => {
+    const timer = setTimeout(() => setDrawn(color), 250);
+    return () => clearTimeout(timer);
+  }, [color]);
+  const look = new URLSearchParams({ lang: company.data?.locale ?? "en", color: drawn, side });
+
+  return (
+    <div className="min-w-0 space-y-4">
+      <iframe
+        src={`/widget-preview?${look.toString()}`}
+        title={t("settings.widgetLookTitle")}
+        sandbox="allow-scripts"
+        // Tall enough for the panel the button opens, where the screen is.
+        className="h-[min(33rem,55dvh)] w-full rounded-app-card border border-app-line bg-app-inset"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <label className="flex items-center gap-3 text-sm font-medium">
+          {t("settings.widgetColor")}
+          <input
+            type="color"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+            className="h-11 w-16 cursor-pointer rounded-lg border border-app-line bg-transparent p-1"
+          />
+        </label>
+        <div className="flex items-center gap-3 text-sm font-medium">
+          {t("settings.widgetSide")}
+          <SegmentedControl
+            ariaLabel={t("settings.widgetSide")}
+            value={side}
+            onChange={setSide}
+            options={[
+              { value: "left", label: t("settings.widgetSideLeft") },
+              { value: "right", label: t("settings.widgetSideRight") },
+            ]}
+          />
+        </div>
+      </div>
+      <Button
+        className="w-full"
+        disabled={update.isPending}
+        onClick={() =>
+          update.mutate(
+            {
+              widget_color: color === WIDGET_DEFAULT_COLOR ? null : color,
+              widget_side: side === "right" ? null : side,
+            },
+            {
+              onSuccess: () => {
+                toast.success(t("settings.widgetLookSaved"));
+                onSaved();
+              },
+              onError: (error) =>
+                toast.error(error instanceof ApiError ? error.message : t("settings.widgetLineFailed")),
+            },
+          )
+        }
+      >
+        {t("common.save")}
+      </Button>
+    </div>
+  );
+}
+
 function WidgetCode({
   appOrigin,
-  onPreview,
+  onLook,
   onReplace,
 }: {
   appOrigin: string;
-  onPreview: () => void;
+  onLook: () => void;
   onReplace: () => void;
 }) {
   const t = useT();
@@ -106,7 +174,13 @@ function WidgetCode({
     appOrigin,
     key.data.widget_key,
     company.data?.locale ?? undefined,
+    company.data?.widget_color,
+    company.data?.widget_side,
   );
+  // To whoever looks after the website, which is seldom the person on this page.
+  const email = `mailto:?subject=${encodeURIComponent(t("settings.widgetEmailSubject"))}&body=${encodeURIComponent(
+    [t("settings.widgetEmailAsk"), snippet, t("settings.widgetEmailWhy")].join("\r\n\r\n"),
+  )}`;
 
   async function copy() {
     try {
@@ -119,31 +193,35 @@ function WidgetCode({
 
   return (
     <div className="min-w-0 space-y-4">
-      <ol className="list-decimal space-y-1 pl-5 text-sm">
-        <li>{t("settings.widgetStepCopy")}</li>
-        <li>{t("settings.widgetStepPaste")}</li>
-        <li>{t("settings.widgetStepSave")}</li>
-      </ol>
+      <ItemRow
+        className="-mt-3"
+        title={t("settings.widgetLook")}
+        value={
+          <span
+            className="block size-5 rounded-full border border-foreground/25"
+            style={{ backgroundColor: company.data?.widget_color ?? WIDGET_DEFAULT_COLOR }}
+          />
+        }
+        onOpen={onLook}
+      />
+      <p className="text-sm">{t("settings.widgetPaste")}</p>
       {/* It wraps at the spaces and scrolls past them, so it can be copied by hand. */}
       <pre className="rounded-app-card border border-app-line bg-app-inset p-3 text-xs leading-relaxed">
         <code className="whitespace-pre-wrap [overflow-wrap:anywhere]">{snippet}</code>
       </pre>
-      <div className="flex flex-wrap gap-2 max-sm:[&>button]:px-2">
+      <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => { void copy(); }}>{t("settings.widgetCopy")}</Button>
-        <Button variant="outline" size="sm" onClick={onPreview}>
-          {t("settings.widgetPreviewOpen")}
-        </Button>
-        {/* Away from the two that change nothing. */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto text-destructive hover:text-destructive"
-          onClick={onReplace}
-        >
-          {t("settings.widgetRotate")}
+        <Button variant="outline" size="sm" asChild>
+          <a href={email}>{t("settings.widgetEmail")}</a>
         </Button>
       </div>
       <WidgetLine />
+      {/* Away from the two that change nothing. */}
+      <ItemRow
+        className="-mb-3"
+        title={<span className="text-destructive">{t("settings.widgetRotate")}</span>}
+        onOpen={onReplace}
+      />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.choicesBesideDefault
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.rememberSaves
+import com.loonext.android.ui.common.shareText
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -72,8 +74,16 @@ internal fun WebsiteWidgetRow(
     when (opened) {
         null -> Unit
         WidgetPanel.Code -> SettingSheet(t("settings.widgetTitle"), onDismiss = { opened = null }) {
-            WidgetCode(scope, company, key, onLoaded = { key = it }, onReplace = { opened = WidgetPanel.Replace })
+            WidgetCode(scope, company, key, onLoaded = { key = it })
             WidgetLine(scope, company, numbers, onCompanyUpdated)
+            // The one that breaks the old code stands away from the harmless ones.
+            if (key != null) {
+                SecondaryButton(
+                    onClick = { opened = WidgetPanel.Replace },
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 24.dp),
+                ) { Text(t("settings.widgetRotate")) }
+            }
         }
         // Every site that carries the old code loses its button, so it asks first.
         WidgetPanel.Replace -> {
@@ -114,7 +124,6 @@ private fun WidgetCode(
     company: CompanyView,
     key: String?,
     onLoaded: (String) -> Unit,
-    onReplace: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
     var error by remember { mutableStateOf<String?>(null) }
@@ -145,11 +154,13 @@ private fun WidgetCode(
         }
         return
     }
-    val snippet = widgetSnippet(key, company.locale)
+    val snippet = widgetSnippet(key, company.locale, company.widget_color, company.widget_side)
+    // To whoever looks after the website, which is seldom the person holding this phone.
+    val message = listOf(t("settings.widgetEmailAsk"), snippet, t("settings.widgetEmailWhy")).joinToString("\n\n")
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var isCopied by remember(snippet) { mutableStateOf(false) }
-    listOf("settings.widgetStepCopy", "settings.widgetStepPaste", "settings.widgetStepSave")
-        .forEachIndexed { index, step -> Text("${index + 1}. ${t(step)}", style = MaterialTheme.typography.bodyMedium) }
+    Text(t("settings.widgetPaste"), style = MaterialTheme.typography.bodyMedium)
     Text(
         snippet,
         style = MaterialTheme.typography.bodySmall,
@@ -160,15 +171,12 @@ private fun WidgetCode(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
             .padding(12.dp),
     )
-    // The one that breaks the old code stands away from the harmless one.
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = {
             clipboard.setText(AnnotatedString(snippet))
             isCopied = true
         }) { Text(t(if (isCopied) "settings.widgetCopied" else "settings.widgetCopy")) }
-        SecondaryButton(onClick = onReplace, color = MaterialTheme.colorScheme.error) {
-            Text(t("settings.widgetRotate"))
-        }
+        SecondaryButton(onClick = { context.shareText(message) }) { Text(t("settings.widgetShare")) }
     }
 }
 
@@ -240,7 +248,12 @@ private fun WidgetLine(
  * The origin is the constant the push deep links already use: whatever host
  * this build talks to is the host serving widget.js.
  */
-internal fun widgetSnippet(key: String, locale: String? = null): String {
+internal fun widgetSnippet(
+    key: String,
+    locale: String? = null,
+    color: String? = null,
+    side: String? = null,
+): String {
     val tag = "script"
     // #228: the WORKSPACE's language, so the visitor reading the business's own
     // site gets the business's own language. widget.js is served raw to a
@@ -248,5 +261,7 @@ internal fun widgetSnippet(key: String, locale: String? = null): String {
     // has to arrive as an attribute. Emitted only for a non-default locale — an
     // English workspace's snippet stays the one line it always was.
     val lang = if (locale != null && locale != MessageLocale.EN) " data-lang=\"$locale\"" else ""
-    return "<$tag src=\"$APP_ORIGIN/widget.js\" data-key=\"$key\"$lang defer></$tag>"
+    val accent = if (color != null) " data-accent=\"$color\"" else ""
+    val corner = if (side == "left") " data-side=\"left\"" else ""
+    return "<$tag src=\"$APP_ORIGIN/widget.js\" data-key=\"$key\"$lang$accent$corner defer></$tag>"
 }

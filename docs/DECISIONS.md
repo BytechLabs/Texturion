@@ -10615,6 +10615,8 @@ probe `messages`.
 | `companies.backup_owner_user_id` | `null` |  | No backup owner until the owner names one. |
 | `companies.mfa_required_at` | `null` |  | Two-step sign-in is offered to everyone and required only when the owner requires it. |
 | `companies.widget_number_id` | `null` |  | The website button uses the oldest active number until the owner picks one. |
+| `companies.widget_color` | `null` |  | The website button is near black until the owner picks a colour. |
+| `companies.widget_side` | `null` |  | The website button stands bottom right until the owner moves it. |
 | `notification_prefs.email_enabled` | `true` | yes | A member hears about a new customer message by email unless they turn it off. |
 | `notification_prefs.push_enabled` | `true` | yes | A member's phone is told about a new customer message unless they turn it off. |
 | `notification_prefs.delivery` | `{}` |  | Every kind of notification follows the two switches above until the member picks per kind. |
@@ -13111,3 +13113,21 @@ Somebody who uses Loonext in French still got about forty of our emails in Engli
 - **One button, which says what it does.** A paragraph that is only "Open your inbox: https://…" becomes that button by itself. Where the answer is to write back, there is no button, because it would lead away from it. Our name stands above and below every email, so there is no "Hi" and no signature.
 - **Why a carrier turned something down is said in the words the app uses**, with how to mend it. Words of theirs that we don't know stay as they wrote them, and the French email says that they are in English. A code alone is left out.
 - **The carriers' daily limit counts from midnight to midnight Pacific time**, so that is the day our warning counts.
+
+## D369 - the website button looks like the business, and somebody else may put it there
+
+The "Text us" button was nearly black and stood bottom right on every website. There it often lay on a chat, a cookie
+notice or an arrow to the top. And the page explained `</body>` to a plumber.
+
+- **Its color and its side are the business's.** They are picked on the website, on the real button, because a color
+  can't be judged from a name. The phones have no such page; the line they hand out carries what was picked.
+- **The words on it are black or white, whichever reads well** (4.5 to 1). Nobody is asked, so nobody can pick white on
+  yellow.
+- **The look is kept with the workspace and written into the line.** The button asks us nothing when a page loads, so it
+  costs the visitor no wait. A new look needs the new line, and saving says so.
+- **The line can be sent.** Email it on the website, or share it from a phone, with what to do and why. Whoever reads it
+  has never seen Loonext. Copying the bare line stays first, for whoever does it alone.
+- The steps are one sentence now. "Copy the line below" and "save your site" told nobody anything.
+- **The visitor hears that photos can be texted** to the number their code came from. A picture of the leak is worth more
+  than the message, and the button takes none itself.
+- It also works where a website builder puts the line in the head and drops `defer`.

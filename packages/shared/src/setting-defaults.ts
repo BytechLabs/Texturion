@@ -85,6 +85,8 @@ export const COMPANY_SETTING_DEFAULTS = {
   backup_owner_user_id: { value: null },
   mfa_required_at: { value: null },
   widget_number_id: { value: null },
+  widget_color: { value: null },
+  widget_side: { value: null },
 } as const satisfies Record<string, SettingDefault>;
 
 /**

@@ -22,6 +22,12 @@ const SOURCE = readFileSync("public/widget.js", "utf8");
 
 function mount(attrs: Record<string, string> = {}): ShadowRoot {
   document.body.innerHTML = "";
+  mountInHead(attrs);
+  const host = document.querySelector("[data-loonext-widget]");
+  return (host as HTMLElement).shadowRoot!;
+}
+
+function mountInHead(attrs: Record<string, string> = {}): void {
   const script = document.createElement("script");
   script.src = "https://app.loonext.com/widget.js";
   script.dataset.key = "11111111-1111-4111-8111-111111111111";
@@ -36,8 +42,6 @@ function mount(attrs: Record<string, string> = {}): ShadowRoot {
     configurable: true,
   });
   new Function(SOURCE)();
-  const host = document.querySelector("[data-loonext-widget]");
-  return (host as HTMLElement).shadowRoot!;
 }
 
 describe("the embed", () => {
@@ -208,7 +212,7 @@ describe("the embed", () => {
       expect(sent.at(-1)!.body).toMatchObject({ verificationId: "second", code: "222222", message: "Burst pipe" });
       expect(root.querySelector("form")!.hidden).toBe(true);
       expect(root.querySelector("h2")!.textContent).toBe("Sent");
-      expect(root.querySelector(".sub")!.textContent).toBe("We will text you back on 604\u00A0555\u00A00149.");
+      expect(root.querySelector(".sub")!.textContent).toBe("We will text you back on 604\u00A0555\u00A00149. Have a photo? Text it to the number your code came from.");
       expect(root.activeElement).toBe(root.querySelector(".close"));
 
       // Opened again, it is ready for another message.
@@ -257,6 +261,36 @@ describe("the embed", () => {
     expect(honeypot.getAttribute("tabindex")).toBe("-1");
     expect(SOURCE).toContain("left:-9999px");
     expect(SOURCE).not.toContain(".hp{display:none");
+  });
+
+  it("writes on the business's own colour in whichever of black and white reads well", () => {
+    const launchRule = (accent?: string) =>
+      /\.launch\{[^}]*\}/.exec(
+        mount(accent === undefined ? {} : { "data-accent": accent }).querySelector("style")!.textContent,
+      )![0];
+    expect(launchRule()).toContain("background:#1f2421;color:#fff");
+    expect(launchRule("#2e7d32")).toContain("background:#2e7d32;color:#fff");
+    // White on orange is 2.6 to 1, and on yellow nobody could read it at all.
+    expect(launchRule("#f57c00")).toContain("background:#f57c00;color:#000");
+    expect(launchRule("#ffeb3b")).toContain("background:#ffeb3b;color:#000");
+  });
+
+  it("stands in the corner the business picked", () => {
+    expect(mount().querySelector("style")!.textContent).toContain("bottom:20px;right:20px");
+    expect(mount({ "data-side": "left" }).querySelector("style")!.textContent).toContain("bottom:20px;left:20px");
+  });
+
+  it("waits for the page when it was put in the head without defer", () => {
+    const { body } = document;
+    body.remove();
+    try {
+      mountInHead();
+      expect(document.querySelector("[data-loonext-widget]")).toBeNull();
+    } finally {
+      document.documentElement.append(body);
+    }
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    expect(document.body.querySelector("[data-loonext-widget]")).not.toBeNull();
   });
 
   it("carries the mark, in the panel and never on the bubble", () => {
