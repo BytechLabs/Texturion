@@ -15,7 +15,7 @@ coreSplashscreen = "1.2.0"
 # a path whose failure means either a customer's inbox is exposed or the owner
 # cannot get into it. 1.4.0 rewrote how the prompt is raised and put away, so it
 # goes in by itself, after somebody has locked and unlocked a real phone with it.
-biometric = "1.1.0"
+biometric = "1.4.0"
 # #473 passkeys. Credential Manager runs the platform's own passkey sheet, so
 # the fingerprint/face prompt is the OS's rather than ours. 1.6.0 is the latest
 # STABLE (1.7.0 is alpha-only) — same rule as biometric and coreTelecom, and it
