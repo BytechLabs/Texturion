@@ -45,7 +45,7 @@ describe("telling whoever is on call", () => {
     expect(sb.calls[0].body).toEqual({ p_now: NOW.toISOString(), p_company_id: null });
     expect(sent()).toMatchObject([{
       to: ["dana"], tag: "on-call:dana-shift",
-      en: { title: "You're on call now", body: "Until Wed, Jan 6, 8:00 AM", url: "https://app.loonext.com/settings/business-hours" },
+      en: { title: "You're on call now", body: "Until Wed, Jan 6, 8:00 AM", url: "https://app.loonext.com/settings/business-hours#on-call" },
       fr: { title: "Vous êtes maintenant de garde", body: "Jusqu'au mer. 6 janv., 8 h 00" },
     }]);
   });

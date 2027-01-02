@@ -28,7 +28,7 @@ async function tell(
   env: Env, db: SupabaseClient, companyId: string, shift: { id: string; user_id: string },
   words: (locale: Locale) => { title: string; body: string },
 ): Promise<void> {
-  const alert = (locale: Locale) => ({ ...words(locale), url: `${env.APP_ORIGIN}/settings/business-hours` });
+  const alert = (locale: Locale) => ({ ...words(locale), url: `${env.APP_ORIGIN}/settings/business-hours#on-call` });
   const failures: unknown[] = [];
   await deliverPush(env, db, {
     companyId, userIds: [shift.user_id], category: "assignments", content: { written: "us" },
