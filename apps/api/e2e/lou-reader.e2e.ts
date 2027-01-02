@@ -3580,7 +3580,7 @@ describe("what a card is told, on the real database", () => {
         // Money somebody called off is owed again, and the card says what that does to the customer's link.
         h.sql(`update public.payment_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = '${OWNER_ID}' where id = '${PAYMENT}';`);
         const [owed] = await waiting("owner", [money(UNPAID, PAYMENT)]);
-        expect(owed?.card).toMatchObject({ title: "Mark money as still owed", lines: [], notes: ["If the customer was sent a link to pay this, that link works again."], press: "customer_or_money" });
+        expect(owed?.card).toMatchObject({ title: "Mark money as still owed", lines: [], notes: ["If the customer was sent a link to pay this, it works again, unless it has run out."], press: "customer_or_money" });
         await expect(through(`proposals/${owed?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
         expect(request()).toBe("requested");
       } finally {

@@ -322,6 +322,6 @@
   "also": {
     "DELETE /v1/members/:id": ["They lose access now. Their messages stay.", "Cette personne perd l'accès. Ses messages restent."],
     "POST /v1/planner/time-off": ["Visits already booked on those days stay booked.", "Les visites déjà prévues ces jours-là restent prévues."],
-    "POST /v1/payment-requests/:id/unpaid": ["If the customer was sent a link to pay this, that link works again.", "Si le client a reçu un lien pour payer ce montant, ce lien fonctionne de nouveau."]
+    "POST /v1/payment-requests/:id/unpaid": ["If the customer was sent a link to pay this, it works again, unless it has run out.", "Si le client a reçu un lien pour payer ce montant, il fonctionne de nouveau, sauf s'il a expiré."]
   }
 }

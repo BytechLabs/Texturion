@@ -478,8 +478,8 @@ describe("a card", () => {
     const REQUEST_1 = "bbbbbbbb-0000-4000-8000-0000000000c1";
     const seen = { ...SEEN, names: called(new Map([[REQUEST_1, "Payment from Sam Example"]])) };
     const card = (showing = EN) => louCard(proposal(UNPAID, { id: REQUEST_1 }, null, { press: "customer_or_money" }), seen, showing);
-    expect(card()).toMatchObject({ title: "Mark money as still owed", about: t("Payment from Sam Example"), lines: [], notes: ["If the customer was sent a link to pay this, that link works again."], press: "customer_or_money" });
-    expect(card(FR)?.notes).toEqual(["Si le client a reçu un lien pour payer ce montant, ce lien fonctionne de nouveau."]);
+    expect(card()).toMatchObject({ title: "Mark money as still owed", about: t("Payment from Sam Example"), lines: [], notes: ["If the customer was sent a link to pay this, it works again, unless it has run out."], press: "customer_or_money" });
+    expect(card(FR)?.notes).toEqual(["Si le client a reçu un lien pour payer ce montant, il fonctionne de nouveau, sauf s'il a expiré."]);
   });
 
   it("writes an amount in the workspace's currency, and is no card without one", () => {
