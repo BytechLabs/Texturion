@@ -23,10 +23,11 @@ import { planQuoteReminders } from "../messaging/quote-reminder-plan";
 import { loadQuoteSendView, mintQuoteText, textQuoteReminder } from "../messaging/quote-texts";
 import type { MessageRow } from "../messaging/types";
 import { startQuotedWork } from "../tasks/quoted-work";
+import { isSettled, workToBill } from "../tasks/work-to-bill";
 import { conversationForContact } from "./compose";
 import { insertConversationEvents } from "./core/events";
 import { parseJsonBody, pathUuid, unwrap } from "./core/http";
-import { workspaceCurrency } from "./payments";
+import { lastAskedFor, workspaceCurrency } from "./payments";
 
 /**
  * #287 — quotes: the authenticated half.
@@ -55,7 +56,7 @@ import { workspaceCurrency } from "./payments";
 const QUOTE_COLUMNS =
   "id,conversation_id,contact_id,amount_cents,currency,description,options,chosen_option," +
   "status,expires_at,sent_at,viewed_at,decided_at,decided_by_name,decided_by_user_id,decline_reason,created_by,created_at,updated_at," +
-  `sending_at,message_id,reminded_at,replaces_quote_id,auto_remind,next_reminder_at,${CARRIED_BY_EMBED}`;
+  `sending_at,message_id,reminded_at,replaces_quote_id,auto_remind,next_reminder_at,settled_at,${CARRIED_BY_EMBED}`;
 
 /** Who it is for, so a list of quotes reads as a list of people. */
 const CONTACT_EMBED = "contact:contacts!contact_id(name,phone_e164)";
@@ -84,6 +85,8 @@ interface QuoteRow extends QuoteState, CarriedRow {
   replaces_quote_id: string | null;
   auto_remind: boolean;
   next_reminder_at: string | null;
+  settled_at: string | null;
+  message_id: string | null;
   decided_by_user_id: string | null;
   [key: string]: unknown;
 }
@@ -181,6 +184,7 @@ export const editDraftSchema = createSchema.omit({ conversation_id: true, contac
 /** Which price they said yes to, counted from 0. Only a quote with several asks. */
 export const acceptSchema = z.object({ option: z.number().int().min(0).max(QUOTE_OPTIONS_MAX - 1).optional() });
 export const remindersSchema = z.object({ on: z.boolean() });
+export const settledSchema = z.object({ settled: z.boolean() });
 export const declineSchema = z.object({ reason: z.string().trim().min(1).max(500) });
 
 /** The columns the prices are kept in. */
@@ -209,26 +213,26 @@ async function releaseSend(db: ReturnType<typeof getDb>, companyId: string, id: 
 }
 
 /**
- * The task each accepted quote became, and whether it has a day yet, so the
- * quote can offer to book it. A quote with no task has nothing to book.
+ * The task each accepted quote became, and how far it is, so the quote can
+ * offer to book it or to ask for its money. A quote with no task has neither.
  */
 async function acceptedWork(
   db: ReturnType<typeof getDb>,
   companyId: string,
   rows: QuoteRow[],
-): Promise<Map<string, { id: string; booked: boolean }>> {
+): Promise<Map<string, { task: { id: string; booked: boolean; done: boolean }; doneAt: string | null }>> {
   const messageIds = rows.flatMap((row) => (row.status === "accepted" ? row.message_id ?? [] : []));
   if (messageIds.length === 0) return new Map();
   const tasks = unwrap<{
     id: string;
     message_id: string;
     due_on: string | null;
-    done_at: string | null;
+    done_state: string | null;
     task_schedule_blocks: { id: string }[];
   }[]>(
     await db
       .from("tasks")
-      .select("id,message_id,due_on,done_at,task_schedule_blocks(id)")
+      .select("id,message_id,due_on,done_state:task_done_at,task_schedule_blocks(id)")
       .eq("company_id", companyId)
       .in("message_id", messageIds)
       .is("deleted_at", null)
@@ -236,9 +240,9 @@ async function acceptedWork(
       .order("created_at", { ascending: false }),
     "accepted quote tasks",
   );
-  return new Map(tasks.map((task) => [task.message_id, {
-    id: task.id,
-    booked: task.due_on !== null || task.done_at !== null || task.task_schedule_blocks.length > 0,
+  return new Map(tasks.map(({ id, message_id, due_on, done_state: doneAt, task_schedule_blocks: days }) => [message_id, {
+    task: { id, booked: due_on !== null || doneAt !== null || days.length > 0, done: doneAt !== null },
+    doneAt,
   }]));
 }
 
@@ -513,11 +517,20 @@ quotesRoutes.get("/quotes", requireCapability("conversations.read"), async (c) =
   });
 
   const work = await acceptedWork(db, c.get("companyId"), filtered);
+  const toBill = new Map([...work.values()].some(({ task }) => task.done)
+    ? (await workToBill(db, c.get("companyId"), { conversationId })).map((one) => [one.quote_id, one.amount_cents])
+    : []);
+  const asked = await lastAskedFor(db, c.get("companyId"), filtered.flatMap((row) => (row.settled_at ? row.id : [])));
   return c.json({
-    data: filtered.map((row: QuoteRow) => ({
-      ...withEffectiveStatus(row, now, c.get("role")),
-      task: (row.message_id && work.get(row.message_id)) ?? null,
-    })),
+    data: filtered.map((row: QuoteRow) => {
+      const { task = null, doneAt = null } = work.get(row.message_id ?? "") ?? {};
+      return {
+        ...withEffectiveStatus(row, now, c.get("role")),
+        task,
+        to_bill_cents: toBill.get(row.id) ?? null,
+        settled: isSettled(row.settled_at, doneAt, asked.get(row.id)),
+      };
+    }),
     ...(outstanding ? { total: result.count ?? filtered.length } : {}),
     next_cursor: null,
   });
@@ -1004,4 +1017,19 @@ quotesRoutes.post("/quotes/:id/reminders", requireCapability("conversations.send
   const now = new Date();
   const next = on ? await planQuoteReminders(db, companyId, id, now) : null;
   return c.json(withEffectiveStatus({ ...saved, next_reminder_at: next }, now, c.get("role")));
+});
+
+/** Nothing more to ask for: it was billed elsewhere, or let go (D338). `false` takes that back. */
+quotesRoutes.post("/quotes/:id/settled", requireCapability("conversations.send"), async (c) => {
+  const { db, companyId, id } = await requireQuoteTextAccess(c);
+  const { settled } = await parseJsonBody(c, settledSchema);
+  const now = new Date();
+  const [saved] = unwrap<unknown>(
+    await db.from("quotes").update({ settled_at: settled ? now.toISOString() : null, updated_at: now.toISOString() })
+      .eq("company_id", companyId).eq("id", id).eq("status", "accepted")
+      .select(QUOTE_COLUMNS),
+    "quote settled",
+  ) as QuoteRow[];
+  if (!saved) throw new ApiError("not_found", "No such quote.", { key: "apiRefusals.quoteNotFound" });
+  return c.json(withEffectiveStatus(saved, now, c.get("role")));
 });

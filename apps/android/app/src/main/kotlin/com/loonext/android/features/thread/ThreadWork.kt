@@ -4,12 +4,14 @@ import android.icu.text.ListFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.loonext.android.AppGraph
 import com.loonext.android.core.compose.OnMyWay
+import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.FailedText
@@ -20,10 +22,12 @@ import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
+import com.loonext.android.features.payments.PaymentRequestPage
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
@@ -42,6 +46,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 
 /** Two lines of a phone, so the arrow after a long note's words is never cut off. */
 private const val NOTE_WORDS = 76
@@ -135,13 +140,24 @@ internal fun rememberThreadMoney(
     onOpenForm: () -> Unit,
     /** Puts words in the message box. Null where the customer can't be texted. */
     onWrite: ((String) -> Unit)?,
+    /** The work whose money was asked for elsewhere, and what forgets that once it is answered (D338, D345). */
+    askFor: PaymentPrefill? = null,
+    onAsked: () -> Unit = {},
 ): ThreadMoney {
     val detail = controller.conversation
     if (detail == null || detail.viewer_level == "note") return ThreadMoney()
     val conversationId = controller.conversationId
     var quoting by remember(conversationId) { mutableStateOf(false) }
     var asking by remember(conversationId) { mutableStateOf(false) }
-    var prefill by remember(conversationId) { mutableStateOf<PaymentPrefill?>(null) }
+    /** What the payment form that is open asks for, when that is known. */
+    var agreed by remember(conversationId) { mutableStateOf<PaymentPrefill?>(null) }
+    fun ask(about: PaymentPrefill?) {
+        quoting = false
+        agreed = about
+        asking = true
+    }
+    /** Goes up when a quote's money was written down, which both lists show. */
+    var paidTick by remember(conversationId) { mutableIntStateOf(0) }
     // Null until the workspace's own answer is in, and the ways to ask wait for it.
     var account by remember(conversationId) { mutableStateOf<PayoutAccount?>(null) }
     val payments = threadPayments(
@@ -159,11 +175,20 @@ internal fun rememberThreadMoney(
         onSent = controller::refreshAfterReconnect,
         onWrite = onWrite,
         onSendAgain = controller::sendAgain,
-        deliveryTick = controller.deliveryTick,
+        // Finished work is what a new payment is most likely for.
+        deliveryTick = controller.deliveryTick + controller.taskChangedTick + paidTick,
         formOpen = asking,
-        onFormOpen = { asking = it },
-        prefill = prefill,
-        onPrefillUsed = { prefill = null },
+        onCloseForm = {
+            asking = false
+            agreed = null
+        },
+        agreed = agreed,
+        // At once, or its line would ask for the same money until it is read again.
+        onAsked = { quoteId, cents ->
+            graph.storeCache.flowOf<List<Quote>>(CacheKeys.quotes(controller.companyId, conversationId)).update { quotes ->
+                quotes?.map { if (it.id == quoteId) it.copy(to_bill_cents = it.to_bill_cents?.minus(cents)?.takeIf { left -> left > 0 }) else it }
+            }
+        },
         onAccount = { account = it },
     )
     val quotes = threadQuotes(
@@ -178,13 +203,31 @@ internal fun rememberThreadMoney(
         currency = moneyCurrency(account, controller.company?.country),
         onBook = onBook,
         offered = controller.visitOffers.map { it.task_id }.toSet(),
-        onAskForPayment = if (account != null) ({ prefill = PaymentPrefill(it.amount_cents, it.description) }) else null,
+        onAskForPayment = if (account != null) ({ ask(PaymentPrefill(it.description, it.to_bill_cents ?: it.amount_cents, quoteId = it.id)) }) else null,
         canCharge = canAct && account?.canCharge == true,
+        onPaid = {
+            paidTick++
+            controller.refreshAfterReconnect()
+        },
         onNotice = onNotice,
         onUndoable = controller::offerUndo,
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
     )
+    LaunchedEffect(askFor) {
+        val about = askFor?.takeIf { canAct } ?: return@LaunchedEffect
+        val id = about.quoteId
+        if (id == null) {
+            ask(about)
+            onAsked()
+            return@LaunchedEffect
+        }
+        // Read again: somebody may have asked already, and then the conversation says so.
+        val newest = runCatching { QuotesRepository(graph.api).forConversation(controller.companyId, conversationId).data }
+        val quote = newest.getOrDefault(quotes.rows).firstOrNull { it.id == id }
+        quote?.to_bill_cents?.let { ask(PaymentPrefill(quote.description, it, quoteId = id)) }
+        onAsked()
+    }
     val onClose = quotes.onClose ?: payments.onClose
     val formOpen = onClose != null
     val openForm by rememberUpdatedState(onOpenForm)
@@ -192,14 +235,15 @@ internal fun rememberThreadMoney(
     return ThreadMoney(
         payments = payments.rows,
         quotes = quotes.rows,
-        lines = (payments.lines + quotes.lines).map { if (formOpen) it.withoutButton() else it }.sortedBy { it.rank },
+        lines = (payments.lines + quotes.lines).sortedBy { it.rank },
         newQuote = if (canAct) ({
             asking = false
+            agreed = null
             quoting = true
         }) else null,
         askForPayment = if (canAct && account != null) ({
-            quoting = false
-            asking = true
+            val page = graph.storeCache.flowOf<PaymentRequestPage>(CacheKeys.paymentRequests(controller.companyId, conversationId)).value
+            ask(page?.work_done?.let { PaymentPrefill(it.title, taskId = it.task_id, isGuess = true) })
         }) else null,
         failed = payments.failed || quotes.failed,
         retry = {
@@ -275,6 +319,7 @@ internal fun rememberThreadWork(
                 id = it.id,
                 status = it.shownStatus(at),
                 toBook = it.task?.booked == false && it.task.id !in offers,
+                toBill = it.to_bill_cents != null,
                 canSend = it.allowed_actions?.contains("send") == true,
                 canRemind = it.allowed_actions?.contains("remind") == true && it.nextReminder(at) == null,
                 undelivered = it.failed_text != null,
@@ -422,6 +467,15 @@ private class LeadWords(
             // Where it stands says whether to chase them. The work is one press away.
             val stands = lineOf(row.id)?.state ?: row.description
             return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = stands)
+        }
+        if (kind == LeadKind.TO_BILL) {
+            return LeadLine(
+                row.id,
+                tone = LeadTone.GOOD,
+                title = toBillTitle(row, row.to_bill_cents ?: row.amount_cents),
+                detail = row.description,
+                step = stepOf(row.id),
+            )
         }
         val toBook = kind == LeadKind.TO_BOOK
         return LeadLine(

@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFromKey } from "@/components/tasks/day-keys";
 import type { DayMove, PlannerWeek } from "@/components/tasks/planner-data";
+import type { ActivityItem } from "@/lib/api/record-activity";
 import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type { OfferPreview, VisitOffer } from "@/lib/api/visit-offers";
-import type { ConversationDetail, ConversationListItem, ForYou, Page, Task, TaskDetail } from "@/lib/api/types";
+import type { ConversationDetail, ConversationListItem, ForYou, Page, Task, TaskDetail, TaskFeedItem, TaskLink } from "@/lib/api/types";
 
 import { FIRST, YOU } from "./ids";
 import { NotHereError, Office } from "./office";
@@ -50,6 +51,80 @@ describe(Office, () => {
     const undone = (ask("PUT /v1/planner/bookings", { day: "2027-01-04", days: 14, ...saved.undo }) as { week: PlannerWeek });
     expect(undone.week.bookings.some(({ id }) => id === "b1")).toBe(false);
     expect(undone.week.tasks.find(({ id }) => id === task.id)?.assignee_ids).toStrictEqual([]);
+  });
+
+  it("tells the visitor about their own tasks, until they mute one", () => {
+    const ask = visit();
+    const { id } = ask("POST /v1/tasks", { title: "Order the valve" }) as Task;
+    const told = () => (ask(`GET /v1/tasks/${id}`) as TaskDetail).subscribed;
+    expect(told()).toBe(true);
+    ask(`DELETE /v1/tasks/${id}/subscription`);
+    expect(told()).toBe(false);
+    ask(`POST /v1/tasks/${id}/subscription`);
+    expect(told()).toBe(true);
+  });
+
+  it("puts a conversation aside until later, and brings it back", () => {
+    const ask = visit();
+    const inbox = (query = "") => (ask(`GET /v1/conversations${query}`) as Page<ConversationListItem>).data.map(({ id }) => id);
+    ask(`POST /v1/conversations/${FIRST}/snooze`, { until: new Date(Date.now() + 864e5).toISOString(), note: "Ask again" });
+    expect(inbox()).not.toContain(FIRST);
+    expect(inbox("?snoozed=only")).toStrictEqual([FIRST]);
+    ask(`DELETE /v1/conversations/${FIRST}/snooze`);
+    expect(inbox()).toContain(FIRST);
+    expect(inbox("?snoozed=only")).toStrictEqual([]);
+  });
+
+  it("mutes, follows and stops texts to one customer", () => {
+    const ask = visit();
+    expect(ask(`PUT /v1/conversations/${FIRST}/mute`, { duration: "8h" })).toMatchObject({ muted: true, muted_until: new Date(Date.now() + 8 * 36e5).toISOString() });
+    ask(`PUT /v1/conversations/${FIRST}/follow`);
+    ask(`POST /v1/conversations/${FIRST}/opt-out`);
+    expect(ask(`GET /v1/conversations/${FIRST}`)).toMatchObject({ muted: true, followed: true, opted_out: true, contact: { opted_out: true } });
+    ask(`DELETE /v1/conversations/${FIRST}/opt-out`);
+    expect(ask(`GET /v1/conversations/${FIRST}`)).toMatchObject({ opted_out: false });
+  });
+
+  it("keeps what is added to a task", () => {
+    const ask = visit();
+    const { id } = ask("POST /v1/tasks", { title: "Order the valve" }) as Task;
+    const other = ask("POST /v1/tasks", { title: "Fit the valve" }) as Task;
+    ask(`PATCH /v1/tasks/${id}`, { address: { street: "12 Elm St", unit: null, city: "Napa", state: "CA", postal_code: null, country: "US", provenance: null } });
+    ask(`POST /v1/tasks/${id}/tags`, { name: "Parts" });
+    ask(`PUT /v1/tasks/${id}/confirmation`, { confirmed: true });
+    const note = ask(`POST /v1/tasks/${id}/comments`, { body: "Ask for the brass one." }) as TaskFeedItem;
+    ask(`PATCH /v1/tasks/${id}/comments/${note.id}`, { body: "Ask for the steel one." });
+    ask(`POST /v1/tasks/${id}/links`, { relation: "blocks", task_id: other.id });
+    const kept = ask(`GET /v1/tasks/${id}`) as TaskDetail;
+    expect([kept.addr_street, kept.addr_city, kept.labels?.[0].name, Boolean(kept.confirmed_at)]).toStrictEqual(["12 Elm St", "Napa", "Parts", true]);
+    expect((ask(`GET /v1/tasks/${id}/activity`) as Page<TaskFeedItem>).data).toMatchObject([{ kind: "comment", body: "Ask for the steel one." }]);
+    ask(`PATCH /v1/tasks/${id}`, { done: true });
+    expect((ask(`GET /v1/tasks/${id}/record-activity`) as Page<ActivityItem>).data.map(({ kind }) => kind)).toStrictEqual(["completed", "created"]);
+    expect((ask(`GET /v1/tasks/${other.id}/links`) as { data: TaskLink[] }).data).toMatchObject([{ relation: "blocked_by", title: "Order the valve" }]);
+    ask(`DELETE /v1/tasks/${other.id}/links/${id}?relation=blocked_by`);
+    expect(ask(`GET /v1/tasks/${id}/links`)).toStrictEqual({ data: [] });
+    ask(`DELETE /v1/tasks/${id}/comments/${note.id}`);
+    expect((ask(`GET /v1/tasks/${id}/activity`) as Page<TaskFeedItem>).data.filter(({ kind }) => kind === "comment")).toStrictEqual([]);
+  });
+
+  it.each([
+    [{ kind: "schedule", unit: "year", every: 1 }, "2028-01-08"],
+    [{ kind: "schedule", unit: "month", every: 1 }, "2027-02-08"],
+    [{ kind: "schedule", unit: "week", every: 1, weekdays: [1, 3] }, "2027-01-11"],
+    [{ kind: "after_done", unit: "day", every: 10 }, "2027-01-16"],
+  ])("brings a repeating task back once it is done, and takes it away again (%o)", (rule, day) => {
+    const ask = visit();
+    const { id } = ask("POST /v1/tasks", { title: "Check the pump", due_on: "2027-01-08" }) as Task;
+    ask(`PATCH /v1/tasks/${id}`, { repeat: { ...rule, ends: { kind: "never" } } });
+    const named = () => (ask("GET /v1/tasks?limit=100") as Page<Task>).data.filter(({ title }) => title === "Check the pump").length;
+    const before = named();
+    ask(`PATCH /v1/tasks/${id}`, { done: true });
+    const { next_task } = ask(`GET /v1/tasks/${id}`) as TaskDetail;
+    expect(next_task?.due_on).toBe(day);
+    expect((ask(`GET /v1/tasks/${next_task?.id}`) as TaskDetail).done).toBe(false);
+    ask(`PATCH /v1/tasks/${id}`, { done: false });
+    expect((ask(`GET /v1/tasks/${id}`) as TaskDetail).next_task).toBeNull();
+    expect(named()).toBe(before);
   });
 
   it("books what waits without putting anybody in two places", () => {

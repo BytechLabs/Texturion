@@ -182,7 +182,7 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
     expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 43);
-    expect(louProposable("owner")).toHaveLength(72);
+    expect(louProposable("owner")).toHaveLength(73);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });

@@ -762,8 +762,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
             queryKey: keys.conversations.events(companyId, conversationId),
             refetchType: "active",
           });
+          refreshSoon(keys.quotes.forConversation(companyId, conversationId));
         }
         refreshSoon(keys.forYou(companyId));
+        // Finished work asks for its money (D338).
+        refreshSoon(keys.payments.owed(companyId));
       }
       // A task made from a text is done when its text is.
       if ("done_at" in patch) {
@@ -819,8 +822,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // carries only the source conversation_id (D9), so every task read on screen is made again,
       // as the acting client's own hooks do. Done toggles ride message.status instead.
       refreshSoon([companyId, "tasks"]);
-      // D223: an accepted quote offers to book its task until the task has a day.
+      // D223: an accepted quote offers to book its task until the task has a day, and asks for its money once it is done.
       refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
+      refreshSoon(keys.payments.owed(companyId));
       // #89: refresh the /for-you "Your tasks" section DIRECTLY (a teammate
       // assigning ME a task must move it into my For-you at once). We no longer
       // lean on useForYouNotificationsRealtime's cache-subscription for this: it
@@ -905,6 +909,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         refetchType: "active",
       });
       void queryClient.invalidateQueries({ queryKey: keys.payments.owed(companyId), refetchType: "active" });
+      // What is left to ask for on a finished job (D338), here and on its task.
+      refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
+      refreshSoon(keys.tasks.details(companyId));
       // AND THE TIMELINE, because the same insert is also an audit row and both
       // halves are on the screen at once (#607 A3). Leaving it out put "Paid"
       // above a composer whose transcript still had no line saying so until the
@@ -1177,6 +1184,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           if (typeof conversationId !== "string") return;
           void queryClient.invalidateQueries({ queryKey: keys.quotes.forConversation(companyId, conversationId) });
           void queryClient.invalidateQueries({ queryKey: keys.quotes.outstanding(companyId) });
+          refreshSoon(keys.payments.owed(companyId));
+          refreshSoon(keys.tasks.details(companyId));
           void queryClient.invalidateQueries({ queryKey: keys.conversations.events(companyId, conversationId) });
         })
         .on("broadcast", { event: "number.updated" }, handleProvisioningUpdate)

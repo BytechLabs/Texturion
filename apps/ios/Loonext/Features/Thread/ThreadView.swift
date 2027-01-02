@@ -16,6 +16,8 @@ struct ThreadView: View {
     var findQuery: String? = nil
     var incomingShare: SharedAttachments? = nil
     var onShareConsumed: @MainActor () -> Void = {}
+    /// The work whose money was asked for elsewhere: its form opens, once (D338, D345).
+    var askFor: PaymentPrefill? = nil
     let onBack: @MainActor () -> Void
 
     @State private var controller: ThreadController?
@@ -35,6 +37,7 @@ struct ThreadView: View {
                     findQuery: findQuery,
                     incomingShare: incomingShare,
                     onShareConsumed: onShareConsumed,
+                    askFor: askFor,
                     onBack: onBack
                 )
                 .id(controller.conversationId)
@@ -177,6 +180,7 @@ private struct ThreadBody: View {
     let findQuery: String?
     let incomingShare: SharedAttachments?
     let onShareConsumed: @MainActor () -> Void
+    let askFor: PaymentPrefill?
     let onBack: @MainActor () -> Void
 
     /// What is open over the texts, the way back last.
@@ -506,7 +510,7 @@ private struct ThreadBody: View {
         BookTaskSheet(
             graph: graph, companyId: companyId, me: me, taskId: taskId,
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
-            onSaved: controller.booked,
+            onSaved: controller.workChanged,
             onOffered: controller.offered
         )
     }
@@ -632,6 +636,9 @@ private struct ThreadBody: View {
                 }
                 .onChange(of: moneyState.form.isOpen) { _, isOpen in
                     if isOpen { open(.work) }
+                }
+                .onChange(of: moneyState.canAsk, initial: true) { _, canAsk in
+                    if canAsk, let askFor { moneyState.askOnce(for: askFor) }
                 }
                 .task { await workState.keepTime() }
                 .task(id: controller.newestMessageId) {
@@ -1743,7 +1750,7 @@ private struct ThreadBody: View {
         // The form draws once the workspace's own answer is in, so the menu waits for it too.
         let onAskForPayment: (@MainActor () -> Void)?
         if detail.viewer_level == "text", !viewerReadOnly, moneyState.payments?.account != nil {
-            onAskForPayment = { @MainActor in moneyState.isAsking = true }
+            onAskForPayment = { @MainActor in moneyState.askForNewPayment() }
         } else {
             onAskForPayment = nil
         }

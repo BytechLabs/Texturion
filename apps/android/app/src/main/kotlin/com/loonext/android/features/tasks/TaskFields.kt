@@ -56,6 +56,7 @@ import java.time.ZonedDateTime
 
 private const val ADDRESS_MAX_LENGTH = 200
 private const val CHECKLIST = "checklist"
+private const val AGAIN = "again"
 
 /** What a task says about itself, the same before it exists and after. */
 internal data class TaskFieldValues(
@@ -147,6 +148,8 @@ internal fun TaskFields(
     references: ReferenceSource? = null,
     /** Who each visit of a repeat can be texted to, empty when their name isn't known. */
     textingCustomer: String? = null,
+    /** Asks for the money of finished work, when nobody did. */
+    billing: (@Composable () -> Unit)? = null,
     /** Has the finished work done again, that many months from now. */
     onAgain: ((months: Int) -> Unit)? = null,
     /** When the next one is, once this one is finished. */
@@ -161,6 +164,8 @@ internal fun TaskFields(
     val haptics = rememberHaptics()
     var picking by remember { mutableStateOf<Picking?>(null) }
     var typing by remember { mutableStateOf<Typed?>(null) }
+    /** "Do this again" was picked under "More". */
+    var again by remember { mutableStateOf(false) }
     fun pick(field: Picking) {
         haptics.tap()
         // Text still being typed saves before a sheet covers it.
@@ -297,6 +302,18 @@ internal fun TaskFields(
                 )
             }
         }
+        val empty = listOfNotNull(
+            RecordAction(CHECKLIST, "contactsTasks.checklist", ActionGroup.STATE).takeIf { onAddChecklist != null && !done },
+            offer(Picking.Due, "contactsTasks.addDueDate").takeIf { due == null && !offersDue && !done },
+            offer(Picking.Customer, "contactsTasks.addCustomer").takeIf { values.customer == null && edits.onCustomer != null },
+            offer(Typed.Address, "contactsTasks.addAnAddress").takeIf { values.address.isEmpty() && typing != Typed.Address },
+            offer(Typed.Notes, "contactsTasks.addDetails").takeIf { values.notes.isEmpty() && typing != Typed.Notes },
+            offer(Picking.Priority, "contactsTasks.priority").takeIf { !flagged && !done },
+            offer(Picking.Tags, "contactsTasks.tagAdd").takeIf { values.labels.isEmpty() },
+        )
+        val offersAgain = values.repeat == null && done && onAgain != null
+        // Money comes first, so with something else to hold it waits behind "More".
+        val showsAgain = offersAgain && (again || billing == null || empty.isEmpty())
         if (!readOnly) FlowRow(
             Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -314,21 +331,15 @@ internal fun TaskFields(
             if (values.repeat == null && !done) {
                 IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.repeat"), onClick = { pick(Picking.Repeat) })
             }
-            if (values.repeat == null && done && onAgain != null) AgainMenu(onAgain)
+            billing?.invoke()
+            if (showsAgain && onAgain != null) AgainMenu(onAgain, startsOpen = again)
             MoreDetails(
-                listOfNotNull(
-                    RecordAction(CHECKLIST, "contactsTasks.checklist", ActionGroup.STATE).takeIf { onAddChecklist != null && !done },
-                    offer(Picking.Due, "contactsTasks.addDueDate").takeIf { due == null && !offersDue && !done },
-                    offer(Picking.Customer, "contactsTasks.addCustomer").takeIf { values.customer == null && edits.onCustomer != null },
-                    offer(Typed.Address, "contactsTasks.addAnAddress").takeIf { values.address.isEmpty() && typing != Typed.Address },
-                    offer(Typed.Notes, "contactsTasks.addDetails").takeIf { values.notes.isEmpty() && typing != Typed.Notes },
-                    offer(Picking.Priority, "contactsTasks.priority").takeIf { !flagged && !done },
-                    offer(Picking.Tags, "contactsTasks.tagAdd").takeIf { values.labels.isEmpty() },
-                ),
+                if (offersAgain && !showsAgain) listOf(RecordAction(AGAIN, "contactsTasks.doAgain", ActionGroup.STATE)) + empty else empty,
             ) { chosen ->
                 val typed = Typed.entries.firstOrNull { it.name == chosen }
                 when {
                     chosen == CHECKLIST -> onAddChecklist?.invoke()
+                    chosen == AGAIN -> again = true
                     typed == null -> pick(Picking.valueOf(chosen))
                     else -> {
                         haptics.tap()
@@ -412,8 +423,8 @@ private fun offer(detail: Enum<*>, label: String) = RecordAction(detail.name, la
 
 /** Finished work that is worth doing again later: a yearly service, a check after the winter. */
 @Composable
-private fun AgainMenu(onAgain: (months: Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+private fun AgainMenu(onAgain: (months: Int) -> Unit, startsOpen: Boolean) {
+    var open by remember { mutableStateOf(startsOpen) }
     Box {
         IconTextButton(Icons.Outlined.Repeat, t("contactsTasks.doAgain"), onClick = { open = true })
         RecordMenu(

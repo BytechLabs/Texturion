@@ -2,6 +2,10 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  dayWithNoSignalTitle: "Your day opens with no signal",
+  dayWithNoSignalBody: "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
+  workToBillTitle: "Finished work asks for its money",
+  workToBillBody: "When work for a customer is done, its task has Ask for payment. If they said yes to a quote, the amount is filled in, and the conversation and For you say how much is left to bill.",
   newCustomerQuestionsTitle: "New customers tell you what you need to know",
   newCustomerQuestionsBody: "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
   customerPicksTitle: "Let your customer pick the time",
@@ -22,13 +26,13 @@ export const whatsNewEn = {
   changesShowRightAwayBody: "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
   bothKeepTheirWordsTitle: "Write notes at the same time",
   bothKeepTheirWordsBody: "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
-  numberAnswersAtAGlanceTitle: "See how each number answers",
-  numberAnswersAtAGlanceBody: "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
-  thisWasNotMeTitle: "“This wasn’t me” stops big changes",
-  thisWasNotMeBody: "When a workspace is closed, a number released, a lot deleted or a new owner offered, whoever runs it gets an email. One button signs everybody out and stops changes like that for 72 hours.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  dayWithNoSignalTitle: "Votre journée, même sans réseau",
+  dayWithNoSignalBody: "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
+  workToBillTitle: "Le travail terminé réclame son paiement",
+  workToBillBody: "Quand le travail pour un client est terminé, sa tâche offre Demander le paiement. S’il a accepté une soumission, le montant est inscrit, et la conversation et Pour vous disent le reste à facturer.",
   newCustomerQuestionsTitle: "Vos nouveaux clients vous disent l’essentiel",
   newCustomerQuestionsBody: "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
   customerPicksTitle: "Laissez votre client choisir l’heure",
@@ -49,8 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   changesShowRightAwayBody: "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
   bothKeepTheirWordsTitle: "Écrivez des notes en même temps",
   bothKeepTheirWordsBody: "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
-  numberAnswersAtAGlanceTitle: "Voyez comment chaque numéro répond",
-  numberAnswersAtAGlanceBody: "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
-  thisWasNotMeTitle: "« Ce n’était pas moi » bloque les gros changements",
-  thisWasNotMeBody: "Fermeture, numéro libéré, suppressions en masse, nouveau propriétaire : ceux qui gèrent l’espace reçoivent un courriel. Un bouton déconnecte tout le monde et bloque ces changements pendant 72 heures.",
 };

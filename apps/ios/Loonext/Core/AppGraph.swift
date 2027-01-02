@@ -247,6 +247,7 @@ final class AppGraph {
     let contactsApi: ContactsApi
     let notificationsApi: NotificationsApi
     let searchApi: SearchApi
+    let myDay: MyDay
     let outbox: OutboxCoordinator
 
     /// - Parameter sessionStore: #593 — injectable, defaulting to the one this graph
@@ -300,6 +301,7 @@ final class AppGraph {
         self.contactsApi = ContactsApi(api: api)
         self.notificationsApi = NotificationsApi(api: api)
         self.searchApi = SearchApi(api: api)
+        self.myDay = MyDay(api: api)
         self.outbox = outbox
 
         // #330: registered on SessionEnded rather than on the Sign out button, so a

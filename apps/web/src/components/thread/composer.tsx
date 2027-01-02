@@ -43,6 +43,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useActionsAfterClose } from "@/components/ui/record-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -537,6 +538,7 @@ export function Composer({
   );
   const isNote = noteOnly || mode === "note";
   const addToMessageRef = useRef<HTMLButtonElement>(null);
+  const moneyMenu = useActionsAfterClose(moneyActions);
   // Restored from the last visit to THIS conversation. Both phone apps have
   // always kept a per-conversation draft; on web a half-typed reply died the
   // moment you opened another thread to check something.
@@ -1414,7 +1416,10 @@ export function Composer({
                 side="top"
                 className="w-56"
                 // Returning focus to the trigger dismisses the saved replies picker.
-                onCloseAutoFocus={(event) => event.preventDefault()}
+                onCloseAutoFocus={(event) => {
+                  moneyMenu.closed(event);
+                  event.preventDefault();
+                }}
                 onEscapeKeyDown={() => requestAnimationFrame(() => addToMessageRef.current?.focus())}
               >
                 <DropdownMenuItem onSelect={() => selectMode("note")}>
@@ -1429,7 +1434,7 @@ export function Composer({
                   <FileText className="size-4" strokeWidth={1.75} aria-hidden />
                   {t("thread.savedReply")}
                 </DropdownMenuItem>
-                {moneyActions.map(({ id, label, icon: Icon, onSelect }) => (
+                {moneyMenu.actions.map(({ id, label, icon: Icon, onSelect }) => (
                   <DropdownMenuItem key={id} onSelect={() => onSelect()}>
                     <Icon className="size-4" strokeWidth={1.75} aria-hidden />
                     {label}

@@ -1,4 +1,4 @@
-import { Ban, CalendarCheck, CircleAlert, CircleCheck, CircleX, Clock, Eye, FileText, Send, TimerOff } from "lucide-react";
+import { Ban, Banknote, CalendarCheck, CircleAlert, CircleCheck, CircleMinus, CircleX, Clock, Eye, FileText, Send, TimerOff } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
@@ -14,8 +14,10 @@ import type { QuoteStatus } from "@loonext/shared";
 import { BookTaskDialog } from "@/components/tasks/book-task-dialog";
 import { ONE_PRICE, pricesOf, pricesOnOffer, quotePrice, QuotePrices, readPrices } from "@/components/thread/quote-prices";
 import type { TypedPrice } from "@/components/thread/quote-prices";
+import type { PaymentPrefill } from "@/components/thread/ask-for-payment";
 import { RemindChoice } from "@/components/thread/remind-choice";
 import type { LineAction, MoneyLine } from "@/components/thread/use-money";
+import { toBillTitle, useBillWork } from "@/components/thread/to-bill";
 import { useRecordYes } from "@/components/thread/use-record-yes";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -23,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useRetryMessage } from "@/lib/api/messages";
 import { useMoneyCurrency, usePayoutAccount } from "@/lib/api/payments";
@@ -56,9 +59,13 @@ const DECISION_COPY = {
 const RECENT_DECISION_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isWorthShowing(quote: Quote, now: number): boolean {
+  // Finished, and its money was asked for: the request is the line of this work now.
+  if (quote.task?.done && !quote.to_bill_cents && !quote.settled) return false;
   if (quote.allowed_actions?.includes("undo_acceptance") && Date.parse(quote.expires_at) > now) return true;
   // A yes stays until the work it promised has a day.
   if (quote.task && !quote.task.booked) return true;
+  // Then until its money was asked for.
+  if (quote.to_bill_cents) return true;
   const status = quote.effective_status;
   if (status !== "withdrawn" && !isQuoteDecided(status)) return true;
   const decided = quote.decided_at ? Date.parse(quote.decided_at) : Number.NaN;
@@ -87,6 +94,9 @@ const TITLES = {
   expired: "thread.leadExpired",
 } as const satisfies Record<QuoteStatus, string>;
 
+/** Steps that put the cursor in a form. */
+const OPENS_THE_FORM = new Set(["ask", "revise", "edit"]);
+
 const DECISION_IDS = { decline: "decline", withdraw: "withdraw", undo_acceptance: "undo-acceptance" } as const;
 
 /**
@@ -107,7 +117,7 @@ export function useQuoteLines({
   canSend: boolean;
   draftOpen: boolean;
   onCloseDraft: () => void;
-  onAskForPayment: (prefill: { amountCents: number; description: string }) => void;
+  onAskForPayment: (prefill: PaymentPrefill) => void;
 }): { lines: MoneyLine[]; panel: ReactNode; dialog: ReactNode; onClose: (() => void) | null; bookTask: (taskId: string) => void } {
   const t = useT();
   const [bookingTask, setBookingTask] = useState<string | null>(null);
@@ -122,6 +132,7 @@ export function useQuoteLines({
   const retry = useRetryMessage();
   const decision = useQuoteDecision();
   const yes = useRecordYes();
+  const bill = useBillWork();
   const changeDraft = useChangeQuoteDraft(conversationId);
 
   const [prices, setPrices] = useState<readonly TypedPrice[]>(ONE_PRICE);
@@ -265,7 +276,9 @@ export function useQuoteLines({
     const allows = (action: string) => canSend && (quote.allowed_actions?.includes(action) ?? false);
     const open = status === "sent" || status === "viewed";
     const toBook = canSend && quote.task && !quote.task.booked && !offered.has(quote.task.id) ? quote.task.id : null;
-    const booked = status === "accepted" && quote.task?.booked === true;
+    const toBill = quote.to_bill_cents ?? null;
+    const settled = status === "accepted" && quote.settled === true && toBill === null;
+    const booked = status === "accepted" && quote.task?.booked === true && !quote.task.done;
     const failed = quote.failed_text;
     const reminder = nextReminder(quote, now);
     const waiting = open && !failed && quote.reminded_at && !allows("remind") && !reminder;
@@ -273,7 +286,7 @@ export function useQuoteLines({
     // The first of these is the next step, the rest are in the menu.
     const steps: LineAction[] = [];
     const step = (id: string, label: string, onSelect: () => void, destructive = false) =>
-      steps.push({ id, label, onSelect, destructive });
+      steps.push({ id, label, onSelect, destructive, afterClose: OPENS_THE_FORM.has(id) });
     if (toBook) step("book", t("quotes.bookWork"), () => setBookingTask(toBook));
     if (failed?.send_again && canSend) step("again", t("thread.sendAgain"), () => retry.mutate({ conversationId, messageId: failed.message_id }));
     // A text that never arrived is sent again, or can't be. Nothing else about it can go out.
@@ -283,10 +296,14 @@ export function useQuoteLines({
       step(
         "ask",
         t(canCharge ? "quotes.askForPayment" : "payments.recordAction"),
-        () => onAskForPayment({ amountCents: quote.amount_cents, description: quote.description }),
+        () => onAskForPayment({ quoteId: quote.id, amountCents: toBill ?? quote.amount_cents, description: quote.description }),
       );
     }
     const next = steps.length;
+    if (toBill !== null && canSend) {
+      steps.push(...bill.ways({ quote_id: quote.id, conversation_id: conversationId, amount_cents: toBill, description: quote.description }));
+    }
+    if (settled && canSend) steps.push(bill.putBack(quote.id));
     // It reminds them by itself, so doing it now is no longer the next step.
     if (reminder && allows("remind")) step("remind", t("quotes.remind"), () => textCustomer(remind, quote.id));
     if (allows("revise")) {
@@ -326,29 +343,29 @@ export function useQuoteLines({
       }, true);
     }
     // Nobody presses "Change" next: only quoting again is a step of its own.
-    const hasNext = next > 0 || steps[0]?.id === "revise" && !open;
-    const [first, ...rest] = steps;
+    const hasNext = !settled && (next > 0 || (steps[0]?.id === "revise" && !open));
+    // Nothing is left to do about it, so the way back stands alone: "Undo their yes" beside it is another thing.
+    const allowed = settled ? steps.filter(({ id }) => id === "unsettle") : steps;
+    const [first, ...rest] = allowed;
     const since = [
       waiting && t("quotes.reminded"),
       booked && t("quotes.booked"),
       open && !failed && !waiting && t(QUOTE_STATUS_KEYS[status]),
       reminder && t("quotes.reminderOn", { day: formatWeekday(reminder, t.locale) }),
     ];
-    const busy = (failed && retry.isPending && retry.variables.messageId === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id);
+    const busy = (failed && retry.isPending && retry.variables.messageId === failed.message_id) || (send.isPending && send.variables === quote.id) || (remind.isPending && remind.variables === quote.id) || bill.busyId === quote.id;
     return {
       id: quote.id,
-      rank: failed ? 0 : rankOf(status, toBook !== null),
-      icon: failed ? CircleAlert : iconOf(status, booked, Boolean(waiting)),
-      tone: failed ? "failed" : (status === "accepted" ? "good" : undefined),
-      title: status === "declined" && !failed && quote.options
-        ? t("quotes.leadSaidNoToPrices")
-        : t(failed ? failedTitle("quote", failed) : TITLES[status], { amount: price }),
+      rank: failed ? 0 : rankOf(status, toBook !== null, toBill !== null),
+      icon: failed ? CircleAlert : iconOf(status, { booked, settled, isToBill: toBill !== null, reminded: Boolean(waiting) }),
+      tone: failed ? "failed" : (status === "accepted" && !settled ? "good" : undefined),
+      title: titleOf(quote, price, t),
       state: since.filter(Boolean).join(", "),
       detail: quote.description,
       prices: pricesOnOffer(quote, t),
       toBook: toBook ?? undefined,
       main: hasNext ? { label: busy ? t("quotes.sending") : first.label, busy, actions: [first] } : undefined,
-      more: hasNext ? rest : steps,
+      more: hasNext ? rest : allowed,
     };
   }
 
@@ -475,14 +492,29 @@ export function useQuoteLines({
   };
 }
 
-function iconOf(status: QuoteStatus, booked: boolean, reminded: boolean): LucideIcon {
+function iconOf(
+  status: QuoteStatus,
+  { booked, settled, isToBill, reminded }: { booked: boolean; settled: boolean; isToBill: boolean; reminded: boolean },
+): LucideIcon {
+  if (isToBill) return Banknote;
+  if (settled) return CircleMinus;
   if (reminded) return Send;
   return booked ? CalendarCheck : ICONS[status];
 }
 
-/** Work with no day first, then a draft nobody sent, then what the customer still has to answer. */
-function rankOf(status: QuoteStatus, toBook: boolean): number {
+function titleOf(quote: Quote, price: string, t: Translate): string {
+  const { effective_status: status, failed_text: failed, to_bill_cents: toBill } = quote;
+  if (failed) return t(failedTitle("quote", failed), { amount: price });
+  if (toBill) return toBillTitle(quote, toBill, t);
+  if (status === "accepted" && quote.settled) return t("quotes.settledAt", { amount: price });
+  if (status === "declined" && quote.options) return t("quotes.leadSaidNoToPrices");
+  return t(TITLES[status], { amount: price });
+}
+
+/** Work with no day first, then finished work to bill, a draft nobody sent, and what the customer still has to answer. */
+function rankOf(status: QuoteStatus, toBook: boolean, toBill: boolean): number {
   if (toBook) return 1;
+  if (toBill) return 1.5;
   if (status === "draft") return 3;
   if (status === "sent" || status === "viewed") return 4;
   return 5;

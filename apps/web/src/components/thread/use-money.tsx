@@ -2,12 +2,13 @@
 
 import { Banknote, ChevronDown, ChevronUp, ReceiptText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { roleHasCapability } from "@loonext/shared";
 
 import { AskForPayment } from "@/components/thread/ask-for-payment";
+import type { PaymentPrefill } from "@/components/thread/ask-for-payment";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
 import type { Pressing } from "@/components/thread/lead-tone";
 import { NextStep } from "@/components/thread/next-step";
@@ -26,6 +27,7 @@ import { useActionsAfterClose } from "@/components/ui/record-menu";
 import { useT } from "@/i18n/provider";
 import { usePaymentRequests, usePayoutAccount } from "@/lib/api/payments";
 import { useQuotes } from "@/lib/api/quotes";
+import { useTask } from "@/lib/api/tasks";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -78,6 +80,8 @@ export interface MoneyAction {
   label: string;
   icon: LucideIcon;
   onSelect: () => void;
+  /** It opens a form with the cursor in it, so it waits until the menu is gone. */
+  afterClose: true;
 }
 
 export interface Money {
@@ -106,6 +110,9 @@ export function useMoney({
   contactLocale,
   onOpenForm,
   onWrite,
+  askFor = null,
+  askForTask = null,
+  onAskedFor,
 }: {
   conversationId: string;
   contactLocale: string | null;
@@ -113,6 +120,11 @@ export function useMoney({
   onOpenForm: () => void;
   /** Puts words in the message box. Left out where the customer can't be texted. */
   onWrite?: (text: string) => void;
+  /** The quote whose money a link asks for (D338), and what forgets that link. */
+  askFor?: string | null;
+  /** Or the finished task nobody quoted (D345). */
+  askForTask?: string | null;
+  onAskedFor?: () => void;
 }): Money {
   const t = useT();
   const { role } = useActiveCompany();
@@ -121,35 +133,52 @@ export function useMoney({
   const requests = usePaymentRequests(conversationId);
   const quoteList = useQuotes(conversationId);
   const [form, setForm] = useState<MoneyAction["id"] | null>(null);
-  const [prefill, setPrefill] = useState<{ amountCents: number; description: string } | null>(null);
-  const start = (next: MoneyAction["id"]) => {
+  /** What the payment form that is open asks for, when that is a quote's price. */
+  const [agreed, setAgreed] = useState<PaymentPrefill | null>(null);
+  const start = (next: MoneyAction["id"], about: PaymentPrefill | null = null) => {
     setForm(next);
+    setAgreed(about);
     onOpenForm();
   };
+  const finished = useTask(askForTask ?? "", { enabled: askForTask !== null });
+  const link = askFor ?? askForTask;
+  const asked = askFor ? quoteToAsk(quoteList, askFor) : taskToAsk(finished, conversationId);
+  const answered = useRef<string | null>(null);
+  useEffect(() => {
+    if (!link) answered.current = null;
+    if (!link || answered.current === link || asked === undefined) return;
+    answered.current = link;
+    onAskedFor?.();
+    if (!asked || !canSend) return;
+    setAgreed(asked);
+    setForm("payment");
+    onOpenForm();
+  }, [link, asked, canSend, onAskedFor, onOpenForm]);
   const payments = usePaymentLines(conversationId, onWrite);
   const quotes = useQuoteLines({
     conversationId,
     canSend,
     draftOpen: form === "quote",
     onCloseDraft: () => setForm(null),
-    onAskForPayment: (agreed) => {
-      setPrefill(agreed);
-      start("payment");
-    },
+    onAskForPayment: (about) => start("payment", about),
   });
-  const onClose = quotes.onClose ?? (form === "payment" ? () => setForm(null) : null);
-  const lines = [...payments, ...quotes.lines]
-    .map((line) => (onClose ? withoutButton(line) : line))
-    .toSorted((a, b) => a.rank - b.rank);
+  const closePayment = () => {
+    setForm(null);
+    setAgreed(null);
+  };
+  const onClose = quotes.onClose ?? (form === "payment" ? closePayment : null);
+  const lines = [...payments, ...quotes.lines].toSorted((a, b) => a.rank - b.rank);
   const actions: MoneyAction[] = canSend
-    ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, onSelect: () => start("quote") }]
+    ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, afterClose: true, onSelect: () => start("quote") }]
     : [];
   if (payouts.data) {
+    const done = requests.data?.work_done ?? null;
     actions.push({
       id: "payment",
       label: t("payments.recordAction"),
       icon: Banknote,
-      onSelect: () => start("payment"),
+      afterClose: true,
+      onSelect: () => start("payment", done && { taskId: done.task_id, amountCents: null, description: done.title, isGuess: true }),
     });
   }
 
@@ -160,12 +189,12 @@ export function useMoney({
       <>
         {quotes.panel}
         <AskForPayment
+          key={agreed?.quoteId ?? agreed?.taskId}
           conversationId={conversationId}
           contactLocale={contactLocale}
           open={form === "payment"}
-          onOpenChange={(open) => setForm(open ? "payment" : null)}
-          prefill={prefill}
-          onPrefillUsed={() => setPrefill(null)}
+          onClose={closePayment}
+          agreed={agreed}
         />
       </>
     ),
@@ -180,9 +209,16 @@ export function useMoney({
   };
 }
 
-/** While a form is open its button is the only one, and what the others did is in the menu of their line. */
-function withoutButton({ main, more, ...line }: MoneyLine): MoneyLine {
-  return { ...line, more: [...(main?.actions ?? []), ...more] };
+/** What a link asks for. Undefined until it is known, null when somebody asked already: the conversation says so. */
+function quoteToAsk(quotes: ReturnType<typeof useQuotes>, id: string): PaymentPrefill | null | undefined {
+  if (!quotes.data || quotes.isFetching) return undefined;
+  const quote = quotes.data.data.find((one) => one.id === id);
+  return quote?.to_bill_cents ? { quoteId: quote.id, amountCents: quote.to_bill_cents, description: quote.description } : null;
+}
+
+function taskToAsk(task: ReturnType<typeof useTask>, conversationId: string): PaymentPrefill | null | undefined {
+  if (!task.data || task.isFetching) return undefined;
+  return task.data.ask_in === conversationId ? { taskId: task.data.id, amountCents: null, description: task.data.title } : null;
 }
 
 /** How many lines show before "Show more". */

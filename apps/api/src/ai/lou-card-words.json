@@ -58,7 +58,7 @@
     "POST /v1/on-call": ["Put somebody on call", "Mettre quelqu'un de garde"],
     "DELETE /v1/on-call/:id": ["Take an on-call shift away", "Retirer une garde"],
     "POST /v1/payment-requests/:id/paid": ["Mark a payment request as paid", "Marquer une demande de paiement comme payée"],
-    "POST /v1/payment-requests/:id/unpaid": ["Mark a payment request as not paid", "Marquer une demande de paiement comme non payée"],
+    "POST /v1/payment-requests/:id/unpaid": ["Mark money as still owed", "Indiquer qu'un montant est toujours dû"],
     "POST /v1/payment-requests/:id/remind": ["Send a reminder to pay", "Envoyer un rappel de paiement"],
     "POST /v1/conversations/:id/payment-requests": ["Ask for a payment", "Demander un paiement"],
     "POST /v1/payment-requests/:id/cancel": ["Cancel a payment request", "Annuler une demande de paiement"],
@@ -75,6 +75,7 @@
     "POST /v1/quotes/:id/send": ["Send a quote", "Envoyer une soumission"],
     "POST /v1/quotes/:id/remind": ["Send a reminder about a quote", "Envoyer un rappel de soumission"],
     "POST /v1/quotes/:id/reminders": ["Start or stop a quote's reminders", "Démarrer ou arrêter les rappels d'une soumission"],
+    "POST /v1/quotes/:id/settled": ["Nothing left to bill on finished work", "Plus rien à facturer pour un travail terminé"],
     "POST /v1/scheduled-messages": ["Schedule a text", "Programmer un texto"],
     "POST /v1/scheduled-messages/send": ["Send the texts a change offered", "Envoyer les textos proposés par un changement"],
     "POST /v1/scheduled-messages/drop": ["Don't send the texts a change offered", "Ne pas envoyer les textos proposés par un changement"],
@@ -124,6 +125,7 @@
     "otherId": ["Other task", "Autre tâche"]
   },
   "fields": {
+    "settled": ["Nothing left to bill", "Plus rien à facturer"],
     "scope": ["Applies to", "S'applique à"],
     "title": ["Title", "Titre"],
     "description": ["Details", "Détails"],

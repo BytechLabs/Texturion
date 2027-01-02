@@ -172,6 +172,53 @@ final class MainScreenPicturesTests: XCTestCase {
     "display_name":"Sam Rivera"}],"next_cursor":null}
     """
 
+    func testAFinishedTaskSaysWhereItsMoneyStands() async throws {
+        let asked = """
+        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"cad","description":"Replace the blower motor",
+         "status":"STATUS","created_at":"\(ago(0))","expires_at":"\(ago(-14))","allowed_actions":["mark_paid","cancel"]}
+        """
+        let stands = [
+            "task to bill": """
+            "to_bill":{"quote_id":"q1","conversation_id":"c1","amount_cents":45000,"currency":"cad","description":"Replace the blower motor"}
+            """,
+            "task owed": #""payment":"# + asked.replacingOccurrences(of: "STATUS", with: "requested"),
+            "task paid": #""payment":"# + asked.replacingOccurrences(of: "STATUS", with: "paid")
+                .replacingOccurrences(of: #"["mark_paid","cancel"]"#, with: #"["mark_unpaid"],"paid_by":"cash","paid_at":"\#(ago(0))""#),
+            "task asks for its work": #""ask_in":"c1""#,
+            "task without card payments": #""ask_in":"c1""#,
+            "task settled": #""settled":{"quote_id":"q1","amount_cents":45000,"currency":"cad"}"#,
+        ]
+        for (name, money) in stands {
+            let answers = [
+                "GET /v1/tasks/t9": """
+                {"id":"t9","number":57,"company_id":"co-1","conversation_id":"c1","message_id":"m9","title":"Replace the blower motor",
+                 "created_by_user_id":"u1","created_at":"\(ago(90))","updated_at":"\(ago(1))","done":true,"status":"done",
+                 "done_at":"\(ago(1))","contact":{"id":"k1","name":"Rita Gagnon","phone_e164":"+16135550177"},\(money)}
+                """,
+                "GET /v1/members": A11yFixtureData.body(path: "/v1/members", query: "") ?? "",
+                "GET /v1/payments/account": name == "task without card payments"
+                    ? #"{"connected":false,"readiness":"not_connected","currency":"cad","charges_enabled":false}"#
+                    : #"{"connected":true,"readiness":"ready","currency":"cad","charges_enabled":true}"#,
+            ]
+            // The one before had another account.
+            await PayoutAccountCache.shared.invalidate(companyId: A11yFixtureData.companyId)
+            for phone in name == "task to bill" ? phones : Array(phones.prefix(1)) {
+                try await keepPictures(
+                    name + phone.name, width: phone.width, height: 700, locale: phone.locale,
+                    answers: answers, settle: .seconds(1)
+                ) { server in
+                    NavigationStack {
+                        TaskDetailView(
+                            graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                            companyId: A11yFixtureData.companyId, me: A11yFixtureData.me(), taskId: "t9",
+                            onOpenConversation: { _, _ in }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     func testATaskFromAText() async throws {
         for text in [long, short, french] {
             let source = NewTaskContext.text(

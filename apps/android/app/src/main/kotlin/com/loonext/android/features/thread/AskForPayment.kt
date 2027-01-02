@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,6 +44,7 @@ import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.ui.common.Saves
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberHaptics
+import com.loonext.android.ui.common.wrappedGap
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -69,10 +72,24 @@ data class PaymentAsk(
     val description: String,
     val idempotencyKey: String,
     val currency: BillingCurrency,
+    /** The accepted quote it is for, if it started from one. */
+    val quoteId: String? = null,
+    /** Or the finished task nobody quoted. */
+    val taskId: String? = null,
 )
 
-/** What an accepted quote puts in the form: the price and the work the customer agreed to. */
-data class PaymentPrefill(val amountCents: Int, val description: String)
+/** What the form starts with, and the work it is for. */
+data class PaymentPrefill(
+    val description: String,
+    /** Null when only the work is known. */
+    val amountCents: Int? = null,
+    /** They said yes to this price. */
+    val quoteId: String? = null,
+    /** Finished work that nobody quoted (D345). */
+    val taskId: String? = null,
+    /** Nobody chose the work, it is what was finished last. Other words make it a payment for something else. */
+    val isGuess: Boolean = false,
+)
 
 /** Money as somebody would type it: "450", or "450.50". */
 internal fun typedAmount(cents: Int): String =
@@ -130,9 +147,8 @@ fun AskForPayment(
     /** Written down, not texted: how they paid, or null when they still owe it. Answers like [onAsk]. */
     onRecord: suspend (PaymentAsk, paidBy: String?) -> Boolean,
     modifier: Modifier = Modifier,
-    /** Opens the form with these in it, still editable: a deposit is often part of a quote. */
-    prefill: PaymentPrefill? = null,
-    onPrefillUsed: () -> Unit = {},
+    /** What a new form starts with, still editable: a deposit is often part of a quote. */
+    agreed: PaymentPrefill? = null,
 ) {
     val canCharge = account.canCharge
     val currency = moneyCurrency(account, country)
@@ -145,22 +161,16 @@ fun AskForPayment(
         if (canCharge) "thread.askDefaultDescription" else "payments.workDone",
     )
 
-    var amount by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf(agreed?.amountCents?.let(::typedAmount).orEmpty()) }
     // Smart Defaults: the ask this feature was built for, editable in one tap.
-    var description by remember(messageLocale, canCharge) { mutableStateOf(defaultDescription) }
+    val suggested = agreed?.description?.trim()?.take(Payments.DESCRIPTION_MAX)
+    var description by remember(messageLocale, canCharge) { mutableStateOf(suggested ?: defaultDescription) }
     // Minted once per ASK, not per tap. A tap that timed out on a cell
     // connection and the tap the person makes again are the same request, and
     // the server dedupes them on this key; a fresh key per tap would send the
     // customer two bills. What is typed is part of the ask, so changing it makes
     // another one.
     var idempotencyKey by remember { mutableStateOf(UUID.randomUUID().toString()) }
-
-    LaunchedEffect(prefill) {
-        val agreed = prefill ?: return@LaunchedEffect
-        amount = typedAmount(agreed.amountCents)
-        description = agreed.description.take(Payments.DESCRIPTION_MAX)
-        onPrefillUsed()
-    }
 
     val cents = Payments.parseAmountToCents(amount, LocalAppLocale.current)
     val problem = cents?.let { Payments.amountProblem(it) }
@@ -192,20 +202,19 @@ fun AskForPayment(
                     description = description.trim(),
                     idempotencyKey = idempotencyKey,
                     currency = currency,
+                    quoteId = agreed?.quoteId,
+                    taskId = agreed?.taskId?.takeIf { !agreed.isGuess || description.trim() == suggested },
                 ),
             )
             onSending(false)
-            if (sent) {
-                onClose()
-                amount = ""
-                description = defaultDescription
-                // A new key for the next ask: reusing it would let the server
-                // dedupe a genuinely different request as a retry of this one.
-                idempotencyKey = UUID.randomUUID().toString()
-            }
+            // The next form is a new one, with a key of its own.
+            if (sent) onClose()
         }
     }
 
+    // A price they said yes to is filled in, and the keyboard would only cover what is left to press.
+    val amountField = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (agreed?.amountCents == null) amountField.requestFocus() }
     Column(
         modifier
             .fillMaxWidth()
@@ -217,7 +226,7 @@ fun AskForPayment(
                 amount = it
                 idempotencyKey = UUID.randomUUID().toString()
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(amountField),
             singleLine = true,
             // Named rather than symbolised. The account settles in ONE currency
             // and it is not always the one this workspace's plan is billed in;
@@ -280,6 +289,7 @@ fun AskForPayment(
         FlowRow(
             itemVerticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(wrappedGap()),
         ) {
             if (canCharge) {
                 Button(onClick = { send(onAsk) }, enabled = ready && !sending) {
