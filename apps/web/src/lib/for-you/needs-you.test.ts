@@ -65,7 +65,7 @@ describe("how many things need this member", () => {
   it("has a dispute to answer first, once for its conversation, and counts it (D365)", () => {
     const contact = { name: "Maria", phone_e164: "+14155550142" };
     const data = queue({
-      disputes: [{ conversation_id: "c1", amount_cents: 45_000, currency: "usd", answer_by: at(20, 9), contact }],
+      disputes: [{ conversation_id: "c1", answer_by: at(20, 9), contact }],
       text_alerts: [{ conversation_id: "c1", kind: "text_failed", contact }, { conversation_id: "c2", kind: "text_failed", contact }],
       totals: { waiting_on_you: 0, my_tasks: 0, triage_conversations: 0, triage_tasks: 0, distinct_work: 2 },
     });

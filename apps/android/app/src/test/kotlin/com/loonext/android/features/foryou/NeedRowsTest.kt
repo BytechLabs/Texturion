@@ -61,7 +61,7 @@ class NeedRowsTest {
     @Test
     fun `a dispute to answer is first, and its conversation is there once`() {
         val day = fullDay(now).forYou
-        val taken = ForYouDispute("c1", 45_000, "usd", at(29), ContactSummary("p1", "Jake Thompson", "+14155560144"))
+        val taken = ForYouDispute("c1", at(29), ContactSummary("p1", "Jake Thompson", "+14155560144"))
         val needs = day.copy(disputes = listOf(taken)).needsYou(now)
         assertEquals(NeedRow.Dispute(taken), needs.first())
         assertEquals(day.needsYou(now).size, needs.size)

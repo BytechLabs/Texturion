@@ -340,8 +340,6 @@ struct ResponseTimeReport: Codable, Sendable {
 /// A card payment their bank took back, and until when Stripe takes an answer (D365).
 struct ForYouDispute: Codable, Sendable {
     let conversation_id: String
-    let amount_cents: Int
-    let currency: String
     let answer_by: String
     let contact: ContactSummary
 }

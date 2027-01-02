@@ -99,13 +99,13 @@ final class NeedRowsTests: XCTestCase {
         let day: ForYou = try decode(#"""
         {"text_alerts":[{"conversation_id":"c1","kind":"text_failed",
           "contact":{"id":"p1","name":"Jake Thompson","phone_e164":"+14155560144"}}],
-         "disputes":[{"conversation_id":"c1","amount_cents":45000,"currency":"usd","answer_by":"\#(time(22))",
+         "disputes":[{"conversation_id":"c1","answer_by":"\#(time(22))",
           "contact":{"id":"p1","name":"Jake Thompson","phone_e164":"+14155560144"}}]}
         """#)
         let rows = day.needsYou(clock)
         XCTAssertEqual(rows.count, 1)
         guard case .dispute(let dispute) = rows.first else { return XCTFail("\(rows)") }
-        XCTAssertEqual(dispute.amount_cents, 45000)
+        XCTAssertEqual(dispute.contact.name, "Jake Thompson")
     }
 
     func testACustomerNobodyToldAboutAChangeStandsWithTheTextsThatDidNotGo() throws {

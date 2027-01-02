@@ -174,7 +174,7 @@ describe("GET /v1/for-you", () => {
 
   it("lists the disputes to answer for whoever can, on lines they may see (D365)", async () => {
     const contact = { id: "k1", name: "Maria", phone_e164: "+14155550142" };
-    const taken = { conversation_id: "c1", amount_cents: 45_000, currency: "usd", dispute_answer_by: "2031-01-11T09:00:00Z", contact };
+    const taken = { conversation_id: "c1", dispute_answer_by: "2031-01-11T09:00:00Z", contact };
     const ask = async (role: MemberRole) => {
       const sb = forYouStub(role, MEMBER_PAYLOAD, [], [], [USER_ID], [], [{ ...taken, conversations: { phone_number_id: null } }]);
       stubFetch(jwksRoute(auth), sb.route);
@@ -182,7 +182,7 @@ describe("GET /v1/for-you", () => {
       return { disputes: (await res.json<{ disputes: unknown[] }>()).disputes, asked: sb.find("GET", "/rest/v1/payment_requests") };
     };
     const owner = await ask("owner");
-    expect(owner.disputes).toEqual([{ conversation_id: "c1", amount_cents: 45_000, currency: "usd", answer_by: taken.dispute_answer_by, contact }]);
+    expect(owner.disputes).toEqual([{ conversation_id: "c1", answer_by: taken.dispute_answer_by, contact }]);
     expect(owner.asked[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
     const member = await ask("member");
     expect(member.disputes).toEqual([]);

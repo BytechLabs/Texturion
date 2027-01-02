@@ -29,9 +29,6 @@ import com.loonext.android.core.model.ForYouTextAlert
 import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.inbox.messagePreview
-import com.loonext.android.features.settings.BillingCurrency
-import com.loonext.android.features.settings.billingCurrencyOrNull
-import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.VisitOffer
 import com.loonext.android.features.tasks.offerLine
 import com.loonext.android.features.tasks.warningInk
@@ -172,11 +169,10 @@ private fun WaitingRow(
 
 @Composable
 private fun DisputeRow(dispute: ForYouDispute, onOpen: () -> Unit) {
-    val amount = formatMoney(dispute.amount_cents, billingCurrencyOrNull(dispute.currency) ?: BillingCurrency.USD, locale = LocalAppLocale.current)
     PersonRow(
         name = dispute.contact.name,
         phone = dispute.contact.phone_e164,
-        detail = plain(t("inbox.forYouDispute", "amount" to amount, "date" to answerDay(dispute.answer_by).orEmpty())),
+        detail = plain(t("inbox.forYouDispute", "date" to answerDay(dispute.answer_by).orEmpty())),
         detailColor = warningInk(),
         sign = { RowSign(Icons.Outlined.WarningAmber, warningInk()) },
         onOpen = onOpen,

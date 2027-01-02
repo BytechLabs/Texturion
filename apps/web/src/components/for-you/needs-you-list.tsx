@@ -1,6 +1,6 @@
 "use client";
 
-import { firstNeeds, formatMoney, NEEDS_SHOWN } from "@loonext/shared";
+import { firstNeeds, NEEDS_SHOWN } from "@loonext/shared";
 import { BellRing, CalendarClock, Check, MessageCircleDashed, MessageCircleOff, MessageCircleWarning, PhoneMissed, TriangleAlert, Voicemail } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -50,13 +50,12 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
 
 function DisputeRow({ item }: { item: ForYouDispute }) {
   const { locale, t } = useLocale();
-  const amount = formatMoney(item.amount_cents, item.currency, item.currency, locale);
   return (
     <Row
       href={`/inbox/${item.conversation_id}`}
       lead={<Sign icon={TriangleAlert} tone="check" />}
       title={contactDisplayName(item.contact, t)}
-      detail={t("inbox.forYouDispute", { amount, date: answerDay(item.answer_by, locale) })}
+      detail={t("inbox.forYouDispute", { date: answerDay(item.answer_by, locale) })}
       tone="check"
     />
   );

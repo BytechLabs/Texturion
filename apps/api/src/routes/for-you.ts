@@ -153,7 +153,7 @@ async function withPreviews<T extends Queue>(
 async function disputesToAnswer(db: ReturnType<typeof getDb>, companyId: string, hidden: string[] | null, lineId?: string) {
   let query = db
     .from("payment_requests")
-    .select("conversation_id,amount_cents,currency,dispute_answer_by,contact:contacts!contact_id(id,name,phone_e164),conversations!inner(phone_number_id)")
+    .select("conversation_id,dispute_answer_by,contact:contacts!contact_id(id,name,phone_e164),conversations!inner(phone_number_id)")
     .eq("company_id", companyId)
     .eq("status", "paid")
     .gt("dispute_answer_by", new Date().toISOString())
@@ -167,13 +167,11 @@ async function disputesToAnswer(db: ReturnType<typeof getDb>, companyId: string,
   }
   const rows = unwrap<unknown>(await query, "disputes to answer") as {
     conversation_id: string;
-    amount_cents: number;
-    currency: string;
     dispute_answer_by: string;
     contact: { id: string; name: string | null; phone_e164: string } | null;
   }[];
-  return rows.flatMap(({ conversation_id, amount_cents, currency, dispute_answer_by: answer_by, contact }) =>
-    contact ? [{ conversation_id, amount_cents, currency, answer_by, contact }] : []);
+  return rows.flatMap(({ conversation_id, dispute_answer_by: answer_by, contact }) =>
+    contact ? [{ conversation_id, answer_by, contact }] : []);
 }
 
 forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) => {

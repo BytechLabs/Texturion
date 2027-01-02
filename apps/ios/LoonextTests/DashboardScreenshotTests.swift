@@ -149,7 +149,7 @@ final class DashboardScreenshotTests: XCTestCase {
           "contact":{"id":"p2","name":"Leo Martin","phone_e164":"+14155560155"}}]}
         """
         let disputed = """
-        {"disputes":[{"conversation_id":"c1","amount_cents":45000,"currency":"usd","answer_by":"\(fixture.ago(-9 * 24 * 60))",
+        {"disputes":[{"conversation_id":"c1","answer_by":"\(fixture.ago(-9 * 24 * 60))",
           "contact":{"id":"p1","name":"Maria Alvarez","phone_e164":"+14155560111"}}],
          "waiting_on_you":[{"conversation_id":"c2","status":"open","last_message_at":"\(fixture.ago(90))",
           "contact":{"id":"p2","name":"Leo Martin","phone_e164":"+14155560155"}}]}

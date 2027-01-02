@@ -385,10 +385,10 @@ class ForYouPageTest {
         val day = fullDay()
         val by = ZonedDateTime.now().plusDays(9)
         val maria = ContactSummary("p9", "Maria Alvarez", "+14155560111")
-        open(day.copy(forYou = day.forYou.copy(disputes = listOf(ForYouDispute("c9", 45_000, "usd", by.toInstant().toString(), maria)))))
+        open(day.copy(forYou = day.forYou.copy(disputes = listOf(ForYouDispute("c9", by.toInstant().toString(), maria)))))
         val said = TimestampFormat.shortDate(by.toLocalDate(), "en").replace(' ', '\u00A0')
         shoot("for-you-dispute")
-        compose.onNodeWithText("Answer by $said: $450 disputed").performClick()
+        compose.onNodeWithText("Disputed, answer by $said").performClick()
         assertEquals("conversation c9", pressed.last())
     }
 

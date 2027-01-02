@@ -2846,8 +2846,6 @@ export interface ForYouWaiting {
 /** A card payment their bank took back, and until when Stripe takes an answer (D365). */
 export interface ForYouDispute {
   conversation_id: string;
-  amount_cents: number;
-  currency: BillingCurrency;
   answer_by: string;
   contact: ForYouTextAlert["contact"];
 }

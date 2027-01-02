@@ -327,8 +327,6 @@ data class ForYouTotals(
 @Serializable
 data class ForYouDispute(
     val conversation_id: String,
-    val amount_cents: Int,
-    val currency: String,
     val answer_by: String,
     val contact: ContactSummary,
 )

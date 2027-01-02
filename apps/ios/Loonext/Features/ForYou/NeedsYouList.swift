@@ -61,12 +61,11 @@ struct NeedsYouList: View {
     }
 
     private func disputeRow(_ dispute: ForYouDispute) -> some View {
-        let amount = MoneyTotal(currency: dispute.currency, amount_cents: dispute.amount_cents).label(locale: appLocale)
         let day = answerDay(dispute.answer_by, locale: appLocale) ?? ""
         return PersonRow(
             name: dispute.contact.name,
             phone: dispute.contact.phone_e164.isBlank ? nil : dispute.contact.phone_e164,
-            detail: plainText(text("inbox.forYouDispute", ["amount": amount, "date": day])),
+            detail: plainText(text("inbox.forYouDispute", ["date": day])),
             detailColor: BrandColor.overdueAmber,
             sign: RowSign(symbol: "exclamationmark.triangle", color: BrandColor.overdueAmber),
             onOpen: { actions.openConversation(dispute.conversation_id) }
