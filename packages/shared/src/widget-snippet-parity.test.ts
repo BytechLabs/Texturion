@@ -65,7 +65,7 @@ describe("#232 the snippet is the same line on every client", () => {
   it("emits the same attributes everywhere", () => {
     // The attributes are the markup's whole contract: a visitor's browser reads
     // these and nothing else about how the string was assembled.
-    const ATTRIBUTES = ["src=", "data-key=", "data-lang=", "defer"];
+    const ATTRIBUTES = ["src=", "data-key=", "data-lang=", "data-accent=", "data-side=", "defer"];
     for (const [_client, body] of Object.entries(bodies)) {
       for (const attribute of ATTRIBUTES) {
         expect(body).toContain(attribute);

@@ -1018,10 +1018,19 @@ function callEndReasonVectors() {
 /** #748: the one line an owner pastes, as each client builds it for production. */
 function widgetSnippetVectors() {
   const key = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
-  return [null, "en", "fr-CA"].map((locale) => ({
+  return [
+    [null, null, null],
+    ["en", null, null],
+    ["fr-CA", null, null],
+    ["en", "#2e7d32", null],
+    ["en", null, "right"],
+    ["fr-CA", "#f57c00", "left"],
+  ].map(([locale, color, side]) => ({
     key,
     locale,
-    snippet: widgetSnippet("https://app.loonext.com", key, locale ?? undefined),
+    color,
+    side,
+    snippet: widgetSnippet("https://app.loonext.com", key, locale ?? undefined, color, side),
   }));
 }
 

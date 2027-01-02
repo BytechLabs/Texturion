@@ -208,6 +208,9 @@ export const patchSchema = z
      * anyway — one rule, applied where it can actually be true.
      */
     widget_number_id: z.uuid().nullable().optional(),
+    /** The website button's colour and corner. Null is ours: near black, on the right. */
+    widget_color: z.string().regex(/^#[0-9a-f]{6}$/).nullable().optional(),
+    widget_side: z.enum(["left", "right"]).nullable().optional(),
     // Owner-authored away text; null clears it. Max 1000 for a comfortable
     // multi-line emergency-aware message.
     away_message: z.string().trim().max(1000).nullable().optional(),
@@ -418,6 +421,8 @@ export const patchSchema = z
       // #232: `in body`, because null is a real value here — it clears the
       // choice back to the oldest active number.
       "widget_number_id" in body ||
+      "widget_color" in body ||
+      "widget_side" in body ||
       body.emergency_keyword_enabled !== undefined ||
       // Both found by `company-patch-vocabulary.test.ts` the day it was
       // written, both real: a client sending ONLY one of these was told it had
@@ -874,6 +879,8 @@ export const AUDITED_COMPANY_SETTINGS = [
   // #232: "why did our website leads stop reaching the sales line" has one
   // honest answer only if the log says who repointed it and when.
   "widget_number_id",
+  "widget_color",
+  "widget_side",
   "mctb_enabled",
   "mctb_message",
   "front_desk_enabled",
@@ -1100,6 +1107,8 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
   if ("widget_number_id" in body) {
     patch.widget_number_id = body.widget_number_id ?? null;
   }
+  if ("widget_color" in body) patch.widget_color = body.widget_color ?? null;
+  if ("widget_side" in body) patch.widget_side = body.widget_side ?? null;
   if ("away_message" in body) {
     // Empty string clears to null (an unauthored message never fires).
     patch.away_message =

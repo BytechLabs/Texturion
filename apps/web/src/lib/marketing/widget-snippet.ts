@@ -33,13 +33,19 @@
  * SELLS in — what its own customers read on its own website — and an owner who
  * runs the app in English while serving a French town must not hand their
  * visitors English.
+ *
+ * The colour and the side ride along too, and only where the business picked them.
  */
 export function widgetSnippet(
   origin: string,
   key: string,
   locale?: string,
+  color?: string | null,
+  side?: string | null,
 ): string {
   const tag = "script";
   const lang = locale && locale !== "en" ? ` data-lang="${locale}"` : "";
-  return `<${tag} src="${origin}/widget.js" data-key="${key}"${lang} defer></${tag}>`;
+  const accent = color ? ` data-accent="${color}"` : "";
+  const corner = side === "left" ? ` data-side="left"` : "";
+  return `<${tag} src="${origin}/widget.js" data-key="${key}"${lang}${accent}${corner} defer></${tag}>`;
 }

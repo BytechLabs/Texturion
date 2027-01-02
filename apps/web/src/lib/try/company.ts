@@ -41,6 +41,8 @@ export function tryCompany(locale: Locale): CompanyView {
     away_enabled: false,
     away_message: null,
     widget_number_id: null,
+    widget_color: null,
+    widget_side: null,
     emergency_keyword_enabled: true,
     emergency_keywords: null,
     emergency_message: null,

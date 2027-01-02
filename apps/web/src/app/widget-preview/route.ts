@@ -29,12 +29,11 @@
  * in this document ever submits: the owner is checking how it LOOKS, and the
  * verify endpoint refuses an unknown key anyway.
  *
- * ## The locale rides in the query string
+ * ## The look rides in the query string
  *
- * A route handler has no React context to read the reader's language from, and
- * `?lang=` is a fact about the page rather than about the person — nothing
- * identifying goes in this URL. The card passes what it is already rendering
- * in, so the preview does not sit in English inside a French settings page.
+ * The language, colour and side are facts about the button, and nothing that
+ * identifies anybody goes in this URL. Each is checked against what it may be,
+ * because it is written into the page's markup.
  */
 import { DEFAULT_LOCALE } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
@@ -57,41 +56,37 @@ const PREVIEW_CSS = [
   // point is to show the widget against a site that is not ours.
   "body{background:#f4f1ec;color:#5b6157;" +
     "font:14px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}",
-  ".hint{position:absolute;inset:auto auto 12px 14px;margin:0;font-size:12px}",
 ].join("");
 
-const PREVIEW_DOCUMENTS: Record<Locale, string> = {
-  en: documentFor("en"),
-  "fr-CA": documentFor("fr-CA"),
-};
-
 /**
- * Two keys with no interpolation, read straight off the catalogue. Never import
+ * One key with no interpolation, read straight off the catalogue. Never import
  * `makeTranslate` from the "use client" `i18n/provider.tsx` in a route handler:
  * it throws at request time. `@/i18n/translate` is the server-safe one.
  */
-function documentFor(locale: Locale) {
-  const words = CATALOGS[locale].settings as Record<string, string>;
-  const t = (key: string) => words[key] ?? key;
+function documentFor(locale: Locale, look: string) {
+  const title = (CATALOGS[locale].settings as Record<string, string>).widgetLookTitle;
   return `<!doctype html>
 <html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${t("widgetPreviewTitle")}</title>
+<title>${title}</title>
 <style>${PREVIEW_CSS}</style>
 </head>
 <body>
-<p class="hint">${t("widgetPreviewHint")}</p>
-<script src="/widget.js" data-key="preview" data-lang="${locale}" defer></script>
+<script src="/widget.js" data-key="preview" data-lang="${locale}"${look} defer></script>
 </body>
 </html>`;
 }
 
 export function GET(request: Request) {
-  const lang = new URL(request.url).searchParams.get("lang");
-  const locale = lang === "fr-CA" ? "fr-CA" : DEFAULT_LOCALE;
-  return new Response(PREVIEW_DOCUMENTS[locale], {
+  const { searchParams } = new URL(request.url);
+  const locale = searchParams.get("lang") === "fr-CA" ? "fr-CA" : DEFAULT_LOCALE;
+  const color = searchParams.get("color") ?? "";
+  const look =
+    (/^#[0-9a-f]{6}$/.test(color) ? ` data-accent="${color}"` : "") +
+    (searchParams.get("side") === "left" ? ' data-side="left"' : "");
+  return new Response(documentFor(locale, look), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       // This document's own policy, not the app's. It loads one same-origin

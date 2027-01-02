@@ -128,6 +128,14 @@ export const SETTING_NAMES: Record<string, SettingName> = {
     en: "the number that gets website messages",
     "fr-CA": "le numéro qui reçoit les messages du site web",
   },
+  widget_color: {
+    en: "the website button's colour",
+    "fr-CA": "la couleur du bouton du site web",
+  },
+  widget_side: {
+    en: "the website button's side",
+    "fr-CA": "le côté du bouton du site web",
+  },
   offramp_message: {
     en: "the message customers get after the workspace closes",
     "fr-CA": "le message envoyé aux clients après la fermeture",

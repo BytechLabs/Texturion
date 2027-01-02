@@ -4,11 +4,12 @@
  * #717: the widget's line picker names the line its default resolves to, and
  * does not offer that line a second time beside it.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebsiteWidgetCard } from "./website-widget-card";
 
-const { companyData, rotate } = vi.hoisted(() => ({
+const { companyData, rotate, save } = vi.hoisted(() => ({
+  save: vi.fn(),
   companyData: { current: {} },
   rotate: vi.fn((_: undefined, handlers: { onSuccess: () => void }) => handlers.onSuccess()),
 }));
@@ -16,7 +17,7 @@ const { companyData, rotate } = vi.hoisted(() => ({
 vi.mock("@/lib/api/companies", () => ({
   useCompany: () => ({ data: companyData.current }),
   useRotateWidgetKey: () => ({ isPending: false, mutate: rotate }),
-  useUpdateCompany: () => ({ isPending: false, mutate: vi.fn() }),
+  useUpdateCompany: () => ({ isPending: false, mutate: save }),
   useWidgetKey: () => ({ isPending: false, isError: false, data: { widget_key: "wk_1" } }),
 }));
 vi.mock("@/lib/api/numbers", () => ({
@@ -56,6 +57,45 @@ describe("#717 the widget's line picker", () => {
   it("WL-2: a workspace that chose the first line explicitly still sees it", () => {
     companyData.current = { widget_number_id: "n1" };
     expect(lineOptions()).toHaveLength(3);
+  });
+});
+
+describe("D369 how the button looks, and who puts it on the website", () => {
+  function open() {
+    render(<WebsiteWidgetCard appOrigin="https://app.example.test" />);
+    fireEvent.click(screen.getByRole("button", { name: "Text us button for your website" }));
+  }
+
+  it("saves a colour and a side, and shows them on the button itself first", async () => {
+    companyData.current = { widget_number_id: null, locale: "fr-CA" };
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Color and side" }));
+    fireEvent.change(screen.getByLabelText("Color"), { target: { value: "#2e7d32" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Left" }));
+    await waitFor(() =>
+      expect(screen.getByTitle("Your Text us button").getAttribute("src")).toBe(
+        "/widget-preview?lang=fr-CA&color=%232e7d32&side=left",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(save.mock.lastCall![0]).toEqual({ widget_color: "#2e7d32", widget_side: "left" });
+  });
+
+  it("says nothing was picked where the button is as it was", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Color and side" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(save.mock.lastCall![0]).toEqual({ widget_color: null, widget_side: null });
+  });
+
+  it("puts the look in the line, and the line in the email", () => {
+    companyData.current = { widget_number_id: null, widget_color: "#2e7d32", widget_side: "left" };
+    open();
+    const line = document.querySelector("pre")!.textContent;
+    expect(line).toContain('data-accent="#2e7d32" data-side="left"');
+    const email = new URL(screen.getByRole("link", { name: "Email it" }).getAttribute("href")!);
+    expect(email.protocol).toBe("mailto:");
+    expect(email.searchParams.get("body")).toContain(line);
   });
 });
 

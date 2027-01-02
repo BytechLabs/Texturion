@@ -10615,6 +10615,8 @@ probe `messages`.
 | `companies.backup_owner_user_id` | `null` |  | No backup owner until the owner names one. |
 | `companies.mfa_required_at` | `null` |  | Two-step sign-in is offered to everyone and required only when the owner requires it. |
 | `companies.widget_number_id` | `null` |  | The website button uses the oldest active number until the owner picks one. |
+| `companies.widget_color` | `null` |  | The website button is near black until the owner picks a colour. |
+| `companies.widget_side` | `null` |  | The website button stands bottom right until the owner moves it. |
 | `notification_prefs.email_enabled` | `true` | yes | A member hears about a new customer message by email unless they turn it off. |
 | `notification_prefs.push_enabled` | `true` | yes | A member's phone is told about a new customer message unless they turn it off. |
 | `notification_prefs.delivery` | `{}` |  | Every kind of notification follows the two switches above until the member picks per kind. |

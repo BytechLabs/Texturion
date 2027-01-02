@@ -7,7 +7,6 @@
 
   const {key} = script.dataset;
   if (!key) {
-    // Said out loud, or it would fail silently on every page of their site.
     console.error("[loonext] widget.js needs a data-key attribute");
     return;
   }
@@ -35,7 +34,7 @@
       sendMessage: "Send my message",
       justSent: "We just texted {phone}. It can take a minute.",
       sentTitle: "Sent",
-      sentSub: "We will text you back on {phone}.",
+      sentSub: "We will text you back on {phone}. Have a photo? Text it to the number your code came from.",
       failed: "That did not work. Try again in a moment.",
       poweredBy: "Powered by Loonext"
     },
@@ -60,7 +59,7 @@
       sendMessage: "Envoyer mon message",
       justSent: "Nous venons d'\u00E9crire au {phone}. Il faut parfois une minute.",
       sentTitle: "Envoy\u00E9",
-      sentSub: "Nous vous r\u00E9pondrons par texto au {phone}.",
+      sentSub: "Nous vous r\u00E9pondrons par texto au {phone}. Une photo ? Textez-la au num\u00E9ro qui a envoy\u00E9 le code.",
       failed: "\u00C7a n'a pas fonctionn\u00E9. R\u00E9essayez dans un moment.",
       poweredBy: "Propuls\u00E9 par Loonext"
     }
@@ -70,13 +69,27 @@
 
   const {origin} = new URL(script.src, location.href);
   const accent = script.dataset.accent || "#1f2421";
+  const ink = readableOn(accent);
   const label = script.dataset.label || t.launch;
   const side = script.dataset.side === "left" ? "left" : "right";
+
+  /** White on the business's own colour where that reads well (4.5 to 1), else black. */
+  function readableOn(hex) {
+    const parts = /^#(..)(..)(..)$/.exec(hex);
+    if (!parts) return "#fff";
+    const [red, green, blue] = parts.slice(1).map((part) => {
+      const share = Number.parseInt(part, 16) / 255;
+      return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.1833 ? "#000" : "#fff";
+  }
 
   const host = document.createElement("div");
   host.dataset.loonextWidget = "";
   const root = host.attachShadow({ mode: "open" });
-  document.body.append(host);
+  // Website builders put it in the head and may drop "defer": there is no page yet then.
+  if (document.body) document.body.append(host);
+  else document.addEventListener("DOMContentLoaded", () => document.body.append(host));
 
   const style = document.createElement("style");
   style.textContent = [
@@ -84,10 +97,8 @@
     "[hidden]{display:none!important}",
     "*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,sans-serif}",
     `.wrap{position:fixed;bottom:20px;${side}:20px;z-index:2147483000}`,
-    // 44px is the floor for a touch target, and the launcher is the one control
-    // somebody hits with a thumb while holding a phone in the other hand.
     ".launch{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;",
-    `border:0;border-radius:999px;background:${accent};color:#fff;`,
+    `border:0;border-radius:999px;background:${accent};color:${ink};`,
     "font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18)}",
     ".launch:focus-visible,.panel :focus-visible{outline:3px solid #7c9a3f;outline-offset:2px}",
     ".panel{width:min(340px,calc(100vw - 40px));background:#fff;color:#1f2421;",
@@ -95,13 +106,12 @@
     "h2{margin:0 0 4px;font-size:16px}",
     "p{margin:0 0 14px;font-size:13px;color:#5b6157}",
     "label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px}",
-    // 16px on the inputs, deliberately: anything smaller makes iOS Safari zoom
-    // the whole page on focus, which throws the visitor out of the form.
+    // 16px: iOS Safari zooms the page on a smaller field.
     "input,textarea{width:100%;min-height:44px;padding:10px;border:1px solid #cfd3ca;",
     "border-radius:10px;font-size:16px;background:#fff;color:#1f2421}",
     "textarea{min-height:76px;resize:vertical}",
     ".send{width:100%;min-height:48px;margin-top:14px;border:0;border-radius:12px;",
-    `background:${accent};color:#fff;font-size:15px;font-weight:600;cursor:pointer}`,
+    `background:${accent};color:${ink};font-size:15px;font-weight:600;cursor:pointer}`,
     ".send[disabled]{opacity:.55;cursor:default}",
     ".close{position:absolute;top:10px;right:10px;min-width:44px;min-height:44px;",
     "border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#5b6157}",
@@ -110,12 +120,10 @@
     "color:#1f2421;font-size:14px;text-decoration:underline;cursor:pointer}",
     ".err{margin:10px 0 0;font-size:13px;color:#a4342b}",
     ".err:empty{margin:0}",
-    // 11px at #6b7168 on the panel's white is 4.9:1, past AA for small text.
     ".by{margin:12px 0 0;text-align:center;font-size:11px}",
     ".by a{color:#6b7168;text-decoration:none}",
     ".by a:hover,.by a:focus-visible{text-decoration:underline}",
-    // The honeypot. Off-screen rather than display:none, because some bots
-    // skip hidden fields and the point is that they fill it in.
+    // The honeypot, off-screen because some bots skip hidden fields.
     ".hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}",
     "@media (prefers-reduced-motion: no-preference){",
     ".panel{animation:pop .16s ease-out}",
@@ -154,9 +162,7 @@
     `<button class="send" type="submit"></button>` +
     `<button class="again" type="button" hidden>${t.startOver}</button>` +
     `</form>` +
-    // In the panel, never on the bubble that sits on their homepage all day
-    // (#232). A plain link: no beacon, no id. Without `noreferrer`, which would
-    // hide that the widget sent them.
+    // Never on the bubble (#232). No `noreferrer`: it would hide what sent them.
     `<p class="by"><a href="https://loonext.com/?ref=widget" target="_blank" ` +
     `rel="noopener">${t.poweredBy}</a></p>` +
     `</div></div>`;
@@ -204,8 +210,6 @@
     return [...panel.querySelectorAll(selector)].filter((el) => !el.closest("[hidden]"));
   }
 
-  // The first thing a keyboard or screen-reader user needs is to BE in the
-  // dialog they just opened.
   function focusFirst() {
     (inReach("input:not([tabindex='-1'])")[0] ?? closer).focus();
   }
@@ -228,7 +232,6 @@
     }
     launcher.hidden = false;
     launcher.setAttribute("aria-expanded", "false");
-    // Back where they were, or a keyboard user lands at the top of the page.
     launcher.focus();
   }
 
@@ -241,8 +244,7 @@
       return;
     }
     if (event.key !== "Tab") return;
-    // The trap. Without it, Tab walks out of the dialog and into the host
-    // page's own links behind it, which for a screen-reader user is silent.
+    // Without this, Tab walks out into the page behind the dialog.
     const focusable = inReach("button, input:not([tabindex='-1']), textarea, iframe, a");
     const { 0: first } = focusable;
     const last = focusable[focusable.length - 1];
