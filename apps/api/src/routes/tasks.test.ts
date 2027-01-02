@@ -738,6 +738,8 @@ describe("GET /v1/tasks — list filters + derived status", () => {
     const q = list.calls[0].url.searchParams;
     // status=open → the effective done state is null; assignee=me → the caller's sub.
     expect(q.get("task_done_at")).toBe("is.null");
+    // The index finds these: a task with a date of its own is finished.
+    expect(q.get("done_at")).toBe("is.null");
     // #689 C: "mine" is any assignee, through the inner embed.
     expect(q.get("person_filter.user_id")).toBe(`eq.${auth.subject}`);
     expect(q.get("select")).toContain("task_assignees!inner(user_id)");
