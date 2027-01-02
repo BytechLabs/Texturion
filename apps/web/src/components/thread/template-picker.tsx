@@ -173,7 +173,7 @@ export function TemplatePicker({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {children ? <PopoverAnchor asChild>{children}</PopoverAnchor> : null}
-      <PopoverContent align="start" side="top" className="w-80 p-0">
+      <PopoverContent aria-label={t("thread.searchSavedReplies")} align="start" side="top" className="w-80 p-0">
         {list(true)}
       </PopoverContent>
     </Popover>

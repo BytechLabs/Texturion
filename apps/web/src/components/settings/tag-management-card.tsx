@@ -237,6 +237,7 @@ function MergeDialog({
           <SimpleSelect
             value={into}
             onValueChange={setInto}
+            ariaLabel={t("settingsMore.tagMergeKeepWhich")}
             placeholder={t("settingsMore.tagMergeKeepWhich")}
             options={others.map((tag) => ({ value: tag.tag_id, label: tag.name }))}
           />
