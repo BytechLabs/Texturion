@@ -24,6 +24,7 @@ import {
 } from "@/components/settings/registration-section";
 import { SettingsPage } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
+import { TextCodeCard } from "@/components/settings/text-code-card";
 import { WebsiteWidgetCard } from "@/components/settings/website-widget-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { publicEnv } from "@/env";
@@ -100,6 +101,7 @@ function Numbers({
   const canAdd = isActive && roleHasCapability(role, "numbers.manage");
   const canEdit = roleHasCapability(role, "settings.manage");
   const inUse = all.filter((number) => number.status !== "released");
+  const working = inUse.filter((number) => number.status === "active" && number.number_e164);
   const isUnfinished = isRegistrationUnfinished(company, registration.data);
   const isRegistered = needsRegistration(company) && !isUnfinished;
   const needs = company.needs_you;
@@ -206,8 +208,9 @@ function Numbers({
         <AddNumberCard company={company} numbersInUse={inUse.length} />
       )}
       {/* #232: gated on the capability the API gates the key with. */}
-      {(canEdit || isRegistered) && (
+      {(canEdit || isRegistered || working.length > 0) && (
         <section className="divide-y divide-border-subtle rounded-lg border bg-card px-5 sm:px-6">
+          {working.length > 0 && <TextCodeCard company={company} numbers={working} />}
           {canEdit && <WebsiteWidgetCard appOrigin={widgetOrigin()} />}
           {canEdit && <LeadSourcesCard />}
           {isRegistered && <ApprovedRegistrationRow />}

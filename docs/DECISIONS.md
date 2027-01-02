@@ -13072,6 +13072,17 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
 
+## D367 - a QR code people scan to text a number
+
+The "Text us" button (D124) helps a crew that can change its website. Most crews meet their customers somewhere else: at the door, on the truck, on a card or a flyer. There, somebody has to type ten digits.
+
+- **Settings > Numbers has a code for it**, in the same list as the website button. Pointing a phone's camera at it opens a text to the number. It costs nothing, asks for nothing and needs no page of ours in between, so there is nothing to abuse.
+- **What is saved is a finished picture**: what to do, the code, and the number for whoever would rather type it. It is black on white in a dark app too, because it goes on paper. The website saves it, the phones share it.
+- **The picture speaks the language of the business**, as the button does, because its customers read it.
+- **Whoever can open Settings > Numbers has it**, and "QR" or "truck" finds it in the settings. With several numbers it asks which one, above the picture.
+- **The code holds only the number.** No words are filled in for the customer, and we count nobody. It works for as long as the number does.
+- **We draw it ourselves** on the website and on Android (`packages/shared/src/text-code.ts`). Our numbers are all equally long, so one size of code is enough, and that is less than a library. It still reads with a quarter of it dirty or torn. The iPhone has it built in.
+
 ## D363 - every email is in the language its reader uses
 
 Somebody who uses Loonext in French still got about forty of our emails in English: a number that moves, US registration, a cancelled plan, a closed workspace, a colleague who left. Several of them ask for something before a deadline.
