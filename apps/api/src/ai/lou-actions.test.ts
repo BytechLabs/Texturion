@@ -5,7 +5,7 @@ import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool, louElsewhere, louTheirs } from "./lou-actions";
 import { louProposable } from "./lou-card";
 import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
-import { LOU_KEPT_OUT_THINGS, LOU_NEVER, LOU_OPERATIONS, LOU_UNDO_WORDS, louOperationsFor } from "./lou-operations";
+import { LOU_KEPT_OUT_THINGS, LOU_NEVER, LOU_OPERATIONS, LOU_UNDO_WORDS, louMayBeSetBack, louOperationsFor } from "./lou-operations";
 
 interface Told {
   actions: { name: string; does: string; press: string; path_ids: Record<string, unknown>; body: unknown; query: unknown }[];
@@ -159,10 +159,15 @@ describe("asking what an operation takes", () => {
   it("says an Undo only of a change that can have one", async () => {
     for (const operation of louProposable("owner")) {
       const { actions } = await ask([operation.op]);
-      expect(actions[0]?.press.includes("Undo"), operation.op).toBe(operation.press === "crew_change" && operation.op.startsWith("PATCH "));
+      expect(actions[0]?.press.includes("Undo"), operation.op).toBe(louMayBeSetBack(operation));
       expect(actions[0]?.press, operation.op).not.toMatch(/undone/u);
     }
     expect(louActionList("owner")).not.toMatch(/an Undo|undone/u);
+    // One item of a checklist is no record of its own, and what it held is not kept: no Undo is said of it.
+    const [item] = (await ask(["PATCH /v1/tasks/:id/checklist/:lineId"])).actions;
+    expect(item?.press).toBe("stays inside the crew: one press covers a set");
+    const [renamed] = (await ask(["PATCH /v1/tasks/:id"])).actions;
+    expect(renamed?.press).toContain("Undo");
     // Marking read, following and muting are a person's own marks, and nothing sets them back.
     const { actions } = await ask(["POST /v1/conversations/:id/read", "PUT /v1/conversations/:id/follow", "PUT /v1/conversations/:id/mute"]);
     expect(actions.map((one) => one.press)).toEqual(Array.from({ length: 3 }, () => "stays inside the crew: one press covers a set"));

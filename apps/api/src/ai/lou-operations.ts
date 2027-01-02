@@ -353,8 +353,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("PATCH /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Change your own comment on a task.", taskActivityCommentSchema),
   row("DELETE /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Delete your own comment on a task.", null),
   row("POST /v1/tasks/:id/checklist", "crew_change", "conversations.note", "Add items to the end of a task's checklist, each with its words.", taskChecklistAddSchema, null, { withheld: ["at"] }),
-  row("PATCH /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Tick, untick, reword or move a checklist line.", taskChecklistChangeSchema),
-  row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove a checklist line.", null),
+  row("PATCH /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Tick, untick or reword one item of a task's checklist, named by its words.", taskChecklistChangeSchema),
+  row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove one item of a task's checklist, named by its words.", null),
   row("POST /v1/tasks/:id/links", "crew_change", "conversations.note", "Link a task to another task.", taskReferencesLinkSchema),
   row("DELETE /v1/tasks/:id/links/:otherId", "crew_change", "conversations.note", "Unlink two tasks.", null),
   row("POST /v1/tasks", "crew_change", "conversations.note", "Make a task.", tasksCreateSchema, null, {
@@ -890,13 +890,20 @@ export function louKeptOut(op: string): LouKeptOutThing | undefined {
 }
 
 /**
+ * Changes that set fields of something that is no record of its own: an item of a task's
+ * checklist is an entry of a list the task holds. What such an entry held is not kept for
+ * a way back, so there is no Undo, and Lou is not told of one.
+ */
+export const LOU_NOT_SET_BACK: readonly string[] = ["PATCH /v1/tasks/:id/checklist/:lineId"];
+
+/**
  * Whether a change of this kind can have an Undo at all: only one that sets fields of a
  * record and stays inside the crew, because its way back is the same fields set to what
  * they held. Whether one change has it is decided at the press, from what was read then.
  * Marking read, following, a note, a comment, a tag and a link have none.
  */
 export function louMayBeSetBack(operation: Pick<LouOperation, "op" | "press">): boolean {
-  return operation.press === "crew_change" && operation.op.startsWith("PATCH ");
+  return operation.press === "crew_change" && operation.op.startsWith("PATCH ") && !LOU_NOT_SET_BACK.includes(operation.op);
 }
 
 /** What Lou is told of such a change. It promises nothing: the Undo is there after the press or it is not. */

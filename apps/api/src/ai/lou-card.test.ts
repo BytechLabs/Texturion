@@ -141,8 +141,6 @@ describe("what a card can show", () => {
       "PUT /v1/planner/bookings",
       "PUT /v1/planner/hours",
       "POST /v1/scheduled-messages/:id/restore",
-      "PATCH /v1/tasks/:id/checklist/:lineId",
-      "DELETE /v1/tasks/:id/checklist/:lineId",
       "POST /v1/trash/restore",
     ];
     // What moved over with D324 and still waits for its card: a record Lou cannot name yet (a view, a shift, a
@@ -180,8 +178,8 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 39);
-    expect(louProposable("owner")).toHaveLength(77);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 37);
+    expect(louProposable("owner")).toHaveLength(79);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
@@ -510,6 +508,74 @@ describe("a card", () => {
     expect(louCardFields(choice).shown.has("items")).toBe(false);
   });
 
+  it("shows one checklist item by its own words as the list holds them, with what the change sets", () => {
+    const CHANGE = "PATCH /v1/tasks/:id/checklist/:lineId";
+    const OFF = "DELETE /v1/tasks/:id/checklist/:lineId";
+    const LINE_1 = "bbbbbbbb-0000-8000-8000-0000000000a1";
+    const names: LouNames = {
+      get(id) {
+        if (id === TASK_1) return { name: "Change the filters", which: "#7", quoted: false };
+        return id === LINE_1 ? { name: "Shut the valve", which: null, quoted: true } : undefined;
+      },
+    };
+    const seen: LouSeen = { names, before: null, currency: null };
+    const item = { label: "Item", now: [t("Shut the valve", null, true)], was: null, words: false, kept: false };
+    const card = (op: string, body: unknown, showing = EN, seenAs = seen) => louCard(proposal(op, { id: TASK_1, lineId: LINE_1 }, body), seenAs, showing);
+    // A tick and its taking back stand under one title, and the line says which.
+    expect(card(CHANGE, { done: true })).toEqual({
+      title: "Change a checklist item",
+      about: t("Change the filters", "#7"),
+      lines: [item, { label: "Done", now: [t("Yes")], was: null, words: false, kept: false }],
+      hears: [],
+      notes: [],
+      written: null,
+      press: "crew_change",
+    });
+    expect(card(CHANGE, { done: false })?.lines[1]?.now).toEqual([t("No")]);
+    // New words are Lou's, beside the item's own, and on a task that repeats they reach further: the card says so.
+    expect(card(CHANGE, { text: "Shut both valves" })).toEqual({
+      title: "Change a checklist item",
+      about: t("Change the filters", "#7"),
+      lines: [item, { label: "New words", now: [t("Shut both valves")], was: null, words: true, kept: false }],
+      hears: [],
+      notes: ["On a task that repeats, the later ones get the new words too."],
+      written: "Written by Lou",
+      press: "crew_change",
+    });
+    expect(card(OFF, null)).toEqual({
+      title: "Remove a checklist item",
+      about: t("Change the filters", "#7"),
+      lines: [item],
+      hears: [],
+      notes: ["On a task that repeats, the item comes off the later ones too."],
+      written: null,
+      press: "crew_change",
+    });
+    expect(card(CHANGE, { done: true }, FR)).toMatchObject({
+      title: "Modifier un élément de liste de contrôle",
+      lines: [{ label: "Élément" }, { label: "Fait", now: [t("Oui")] }],
+      notes: [],
+    });
+    expect(card(CHANGE, { text: "Fermer les deux vannes" }, FR)).toMatchObject({
+      lines: [{ label: "Élément" }, { label: "Nouveau texte" }],
+      notes: ["Pour une tâche qui se répète, les suivantes reçoivent aussi le nouveau texte."],
+    });
+    expect(card(OFF, null, FR)).toMatchObject({ title: "Retirer un élément de liste de contrôle", notes: ["Pour une tâche qui se répète, l'élément est aussi retiré des suivantes."] });
+    // No id is on the card.
+    for (const made of [card(CHANGE, { done: true }), card(OFF, null)]) expect(JSON.stringify(made)).not.toMatch(AN_ID);
+    // An item that was not read has no name, and then there is no card: not for the words Lou wrote either.
+    const gone: LouSeen = { ...seen, names: called(new Map([[TASK_1, "Change the filters"]])) };
+    for (const [op, body] of [[CHANGE, { done: true }], [CHANGE, { text: "Shut both valves" }], [OFF, null]] as const) expect(card(op, body, EN, gone), op).toBeNull();
+    // What cannot be seen in an item's words is shown by its code, and the card says that it holds such.
+    const unseen = card(OFF, null, EN, { ...seen, names: { get: (id) => (id === LINE_1 ? { name: "Shut\u202E the valve", which: null, quoted: true } : names.get(id)) } });
+    expect(unseen?.lines[0]?.now).toEqual([t("Shut[U+202E] the valve", null, true)]);
+    expect(unseen?.notes).toHaveLength(2);
+    // A field the route does not take, or a value of another kind, is no card.
+    for (const body of [{ done: "true" }, { done: 1 }, { text: 5 }, { note: "Rinse" }, { done: true, at: 2 }]) expect(card(CHANGE, body), JSON.stringify(body)).toBeNull();
+    for (const op of [CHANGE, OFF]) expect(louCardFields(operationOf(op))).toMatchObject({ offered: true, unshown: [] });
+    expect(louCardFields(operationOf(CHANGE)).shown).toEqual(new Map([["text", "words"], ["done", "yes_no"]]));
+  });
+
   it("says that the customer's link to pay works again where money is owed after all", () => {
     const UNPAID = "POST /v1/payment-requests/:id/unpaid";
     const REQUEST_1 = "bbbbbbbb-0000-4000-8000-0000000000c1";
@@ -827,7 +893,12 @@ describe("taking somebody off the team", () => {
       for (const field of fields) expect(shown.shown.has(field), `${op} ${field}`).toBe(true);
     }
     // What else a change does is said only for an operation there is.
-    for (const op of Object.keys(LOU_CARD_WORDS.also)) expect(louOperation(op), op).toBeDefined();
+    // What comes with one field of a change is said for a field its card shows.
+    const withA = Object.keys(LOU_CARD_WORDS.also).map((key) => key.split(" "));
+    for (const [method = "", route = ""] of withA) expect(louOperation(`${method} ${route}`), `${method} ${route}`).toBeDefined();
+    const ofAField = withA.filter((parts) => parts.length > 2).map(([method = "", route = "", field = ""]) => [`${method} ${route}`, field] as const);
+    expect(ofAField).toEqual([["PATCH /v1/tasks/:id/checklist/:lineId", "text"]]);
+    for (const [op, field] of ofAField) expect(louCardFields(operationOf(op)).shown.has(field), `${op} ${field}`).toBe(true);
   });
 });
 

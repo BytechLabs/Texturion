@@ -29,6 +29,7 @@ import {
   LOU_KEPT_OUT_WHY,
   LOU_NEVER,
   LOU_NO_ACTION,
+  LOU_NOT_SET_BACK,
   LOU_NOT_YET,
   LOU_OPERATIONS,
   LOU_PERSON_ONLY,
@@ -536,7 +537,9 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
   it("knows an Undo only for a change that sets fields of a record and stays inside the crew", () => {
     const may = LOU_OPERATIONS.filter((row) => louMayBeSetBack(row)).map((row) => row.op);
     expect(may.length).toBeGreaterThan(3);
-    for (const row of LOU_OPERATIONS) expect(louMayBeSetBack(row), row.op).toBe(row.press === "crew_change" && row.op.startsWith("PATCH "));
+    // An item of a checklist is no record of its own: what it held is not kept, so it has no way back.
+    expect(LOU_NOT_SET_BACK).toEqual(["PATCH /v1/tasks/:id/checklist/:lineId"]);
+    for (const row of LOU_OPERATIONS) expect(louMayBeSetBack(row), row.op).toBe(row.press === "crew_change" && row.op.startsWith("PATCH ") && !LOU_NOT_SET_BACK.includes(row.op));
     // A setting is changed with a press of its own and has no Undo, and neither has what is added, marked or taken away.
     expect(louMayBeSetBack({ op: "PATCH /v1/templates/:id", press: "careful" })).toBe(false);
     expect(louMayBeSetBack({ op: "PATCH /v1/tasks/:id", press: "customer_or_money" })).toBe(false);

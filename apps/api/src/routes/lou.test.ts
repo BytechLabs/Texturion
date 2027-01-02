@@ -687,7 +687,7 @@ describe("what a press sends through the app's own routes", () => {
   it("reads which of the items a request adds stand in the list a route answers with, and nothing else of that list", async () => {
     const VALVE = "aaaaaaaa-1111-8111-8111-000000000001";
     const PUMP = "aaaaaaaa-1111-8111-8111-000000000002";
-    const stands = { at: ["checklist"], by: "id", same: "text", not: "done", each: [{ by: VALVE, same: "Shut the valve" }, { by: PUMP, same: "Check the pump" }] };
+    const stands = { at: ["checklist"], by: "id", each: [{ by: VALVE, holds: { text: "Shut the valve", done: false } }, { by: PUMP, holds: { text: "Check the pump", done: false } }] };
     const adds: LouSent = { method: "POST", path: `/v1/tasks/${RECORD}/checklist`, body: { items: [] }, key: PROPOSAL, went: null, stands };
     const valve = { id: VALVE, text: "Shut the valve", done: false };
     const pump = { id: PUMP, text: "Check the pump", done: false };
@@ -729,6 +729,51 @@ describe("what a press sends through the app's own routes", () => {
     ownRoutes(() => Response.json({ checklist: [valve, pump], error: { code: "conflict" } }, { status: 409 }));
     await press(undefined, adds);
     expect(lou.took).toEqual([{ status: 409, code: "conflict", became: null, why: false, did: null }]);
+  });
+
+  it("reads whether one item stands in that list as a change set it, or is not there any more", async () => {
+    const VALVE = "aaaaaaaa-1111-8111-8111-000000000001";
+    const valve = { id: VALVE, text: "Shut the valve", done: true };
+    const other = { id: PROPOSAL, text: "Avery's own line", done: false };
+    const sent = (method: string, holds: Record<string, string | boolean> | null): LouSent => ({
+      method,
+      path: `/v1/tasks/${RECORD}/checklist/${VALVE}`,
+      body: holds,
+      key: PROPOSAL,
+      went: null,
+      stands: { at: ["checklist"], by: "id", each: [{ by: VALVE, holds }] },
+    });
+    const cases: [LouSent, unknown, number | null][] = [
+      // Ticked: the item under that id holds the yes, whatever else it and the list hold.
+      [sent("PATCH", { done: true }), { checklist: [other, valve] }, 1],
+      [sent("PATCH", { done: true }), { checklist: [{ ...valve, id: VALVE.toUpperCase() }] }, 1],
+      [sent("PATCH", { done: true }), { checklist: [{ ...valve, done: false }] }, 0],
+      [sent("PATCH", { done: true }), { checklist: [{ ...valve, done: "true" }] }, 0],
+      [sent("PATCH", { done: true }), { checklist: [{ ...other, done: true }] }, 0],
+      [sent("PATCH", { done: false }), { checklist: [valve] }, 0],
+      // Reworded: the words as the request set them, to the letter.
+      [sent("PATCH", { text: "Shut the valve" }), { checklist: [valve] }, 1],
+      [sent("PATCH", { text: "Shut both valves" }), { checklist: [valve] }, 0],
+      [sent("PATCH", { text: "shut the valve" }), { checklist: [valve] }, 0],
+      // Taken off: nothing stands under that id, in whatever case it is written.
+      [sent("DELETE", null), { checklist: [other] }, 1],
+      [sent("DELETE", null), { checklist: [] }, 1],
+      [sent("DELETE", null), { checklist: [other, valve] }, 0],
+      [sent("DELETE", null), { checklist: [{ ...valve, id: VALVE.toUpperCase() }] }, 0],
+      // No list stands there, or something in it is no item: nothing is made up, and gone is not read from that.
+      [sent("DELETE", null), { checklist: null }, null],
+      [sent("DELETE", null), {}, null],
+      [sent("DELETE", null), { checklist: [other, "Shut the valve"] }, null],
+      [sent("DELETE", null), { checklist: [{ text: "Shut the valve" }] }, null],
+      [sent("PATCH", { done: true }), { checklist: "done" }, null],
+    ];
+    for (const [request, answer, did] of cases) {
+      ownRoutes(() => Response.json(answer));
+      await press(undefined, request);
+      expect(lou.took, `${request.method} ${JSON.stringify(answer)}`).toHaveLength(1);
+      expect(lou.took[0], `${request.method} ${JSON.stringify(request.body)} ${JSON.stringify(answer)}`).toMatchObject({ did });
+      expect(JSON.stringify(lou.took)).not.toContain("valve");
+    }
   });
 
   it("sends nothing where there is no way through the app's own routes, or the press brought no sign-in", async () => {
