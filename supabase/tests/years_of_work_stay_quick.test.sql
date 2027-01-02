@@ -5,6 +5,7 @@
 --   YW-3  both ways go through their own indexes, so the words in the index and in the
 --         function can't drift apart without this saying so
 --   YW-4  a report about a time counts a customer from before it as returning
+--   YW-5  the trash says how many texts a conversation had and which task a text made
 --
 -- Run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/years_of_work_stay_quick.test.sql
 \set ON_ERROR_STOP on
@@ -141,6 +142,24 @@ begin
   v_times := public.api_response_time_stats(c, now() - interval '30 days', now() + interval '1 minute');
   if (v_times->>'leads')::int is distinct from 2 then raise exception 'YW-4 FAILED: % leads', v_times->>'leads'; end if;
   raise notice 'YW-4 PASSED: a customer from before is returning, not new';
+end $$;
+
+insert into public.tasks (company_id, created_by_user_id, conversation_id, message_id, title)
+select company_id, 'c0183000-0000-4000-8000-000000000001', conversation_id, id, 'Call Jean back'
+from public.messages where conversation_id = 'c0183000-0000-4000-8000-000000000303';
+update public.messages set deleted_at = now() - interval '1 hour' where conversation_id = 'c0183000-0000-4000-8000-000000000303';
+update public.conversations set deleted_at = now() where id = 'c0183000-0000-4000-8000-000000000301';
+
+do $$
+declare v jsonb;
+begin
+  select jsonb_agg(line) into v from public.api_list_trash('c0183000-0000-4000-8000-000000000010', 10) line;
+  if jsonb_array_length(v) is distinct from 2
+     or v#>>'{0,kind}' is distinct from 'conversation' or (v#>>'{0,message_count}')::int is distinct from 1
+     or v#>>'{1,kind}' is distinct from 'message' or v#>>'{1,linked_tasks,0,title}' is distinct from 'Call Jean back' then
+    raise exception 'YW-5 FAILED: %', v;
+  end if;
+  raise notice 'YW-5 PASSED: the trash says what each line held';
 end $$;
 
 rollback;

@@ -1,8 +1,8 @@
 -- A workspace with years of work in it: 20,000 customers, as many tasks, 290,000 texts.
 -- Search read every customer and every task of the workspace for each letter somebody
 -- typed, two reports read every conversation there ever was for the last 30 days, and
--- "For you" read every finished task to find the open ones. Each now reads only what it
--- needs, and answers the same.
+-- "For you" read every finished task to find the open ones, and the trash looked up fifty
+-- lines by reading all of it. Each now reads only what it needs, and answers the same.
 
 -- ---------------------------------------------------------------- search
 -- Everything a customer is found by, without accents, in one index.
@@ -189,5 +189,39 @@ create index tasks_maybe_open_idx on public.tasks (company_id, assigned_user_id)
   where deleted_at is null and done_at is null;
 select pg_temp.swap('api_for_you_by_line', 'and public.task_done_at(t) is null',
   'and t.done_at is null and public.task_done_at(t) is null');
+
+-- ---------------------------------------------------------------- trash
+-- The tasks made from a deleted text or call, and the count of a conversation's texts,
+-- were read for everything in the trash to show fifty of them. Now only for those fifty.
+create index tasks_source_message_idx on public.tasks (message_id) where message_id is not null;
+create index tasks_any_source_call_idx on public.tasks (source_call_id) where source_call_id is not null;
+select pg_temp.swap('api_list_trash', $old$,
+             'message_count', (select count(*) from public.messages m
+                                where m.conversation_id = c.id and m.deleted_at is null
+                                  and m.purged_at is null)
+           ) as detail$old$, ') as detail');
+select pg_temp.swap('api_list_trash', $old$,
+             'linked_tasks', public.trash_source_task_refs(m.company_id, m.id, null, m.deleted_at))$old$, ')');
+select pg_temp.swap('api_list_trash', $old$,
+             'linked_tasks', public.trash_source_task_refs(k.company_id, null, k.id, k.deleted_at))$old$, ')');
+select pg_temp.swap('api_list_trash', $old$    from items i
+   where p_cursor_ts is null or (i.deleted_at, i.id) < (p_cursor_ts, p_cursor_id)
+   order by i.deleted_at desc, i.id desc
+   limit greatest(p_limit, 0)$old$, $new$           || case i.kind
+                when 'conversation' then jsonb_build_object('message_count',
+                  (select count(*) from public.messages m
+                    where m.conversation_id = i.id and m.deleted_at is null and m.purged_at is null))
+                when 'message' then jsonb_build_object('linked_tasks',
+                  public.trash_source_task_refs(p_company_id, i.id, null, i.deleted_at))
+                when 'call' then jsonb_build_object('linked_tasks',
+                  public.trash_source_task_refs(p_company_id, null, i.id, i.deleted_at))
+                else '{}'::jsonb end
+    from (
+      select * from items
+       where p_cursor_ts is null or (deleted_at, id) < (p_cursor_ts, p_cursor_id)
+       order by deleted_at desc, id desc
+       limit greatest(p_limit, 0)
+    ) i
+   order by i.deleted_at desc, i.id desc$new$);
 
 drop function pg_temp.swap(text, text, text);
