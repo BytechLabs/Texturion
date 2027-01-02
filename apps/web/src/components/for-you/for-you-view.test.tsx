@@ -143,6 +143,7 @@ vi.mock("@/lib/api/payments", () => ({
   useMoneyOwed: () => ({ data: { data: [], total: 0, totals: [] } }),
   useChangePayment: () => ({ mutate: vi.fn(), isPending: false }),
   useRecordPayment: () => ({ mutate: vi.fn(), isPending: false }),
+  useStripeDashboardLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePayoutAccount: () => ({ data: undefined }),
 }));
 vi.mock("@/lib/api/quotes", () => ({

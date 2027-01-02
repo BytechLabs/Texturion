@@ -130,7 +130,7 @@ struct OwnNumberStep: View {
                     error = nil
                     refusal = nil
                 }
-                .onAppear { isFocused = number.isEmpty }
+                .startsFocused($isFocused, if: number.isEmpty)
             if let refusal {
                 Text(refusal)
                     .font(.golos(14))

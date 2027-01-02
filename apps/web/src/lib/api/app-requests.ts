@@ -14,6 +14,7 @@ import { ApiError } from "./error";
 export const APP_REQUEST_REFUSALS = [
   "link",
   "ask_an_admin",
+  "crew_apps_off",
   "ran_out",
   "numbers",
   "too_many_today",

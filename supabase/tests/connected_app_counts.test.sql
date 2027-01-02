@@ -552,6 +552,15 @@ begin
   v_stopped := pg_temp.ai(v_c1, v_crew, 'sample_ai');
   perform pg_temp.must('CN-3 a crew member''s app counts while they are in the crew',
     not pg_temp.take_is_refused(v_stopped, 'ai_drafts', 1));
+  -- With crew apps switched off, a crew member's app is held the way a paused one is.
+  perform pg_temp.owner_does(format($q$update public.companies set crew_apps_enabled = false where id = %L$q$, v_c1));
+  perform pg_temp.must_refuse('CN-3 a crew member''s app takes, with crew apps off', format($q$select * from public.app_count_take(%L, array['ai_drafts'], 1)$q$, v_stopped));
+  perform public.app_count_count(v_stopped, array['ai_drafts'], 2);
+  select * into v_row from public.app_count_read(v_stopped, array['ai_drafts']);
+  perform pg_temp.must('CN-3 it is counted and read there, and takes nothing', v_row.used = 3 and not v_row.refused);
+  perform pg_temp.owner_does(format($q$update public.companies set crew_apps_enabled = true where id = %L$q$, v_c1));
+  perform pg_temp.must('CN-3 switched on again, it takes again',
+    not pg_temp.take_is_refused(v_stopped, 'ai_drafts', 1));
   perform pg_temp.owner_does(format($q$update public.company_members set deactivated_at = now() where company_id = %L and user_id = %L$q$, v_c1, v_crew));
   perform pg_temp.must_refuse('CN-3 the app of somebody who left', format($q$select * from public.app_count_take(%L, array['ai_drafts'], 1)$q$, v_stopped));
   raise notice 'CN-3 PASSED: a count goes to its number and no further, for all the limits named or none';

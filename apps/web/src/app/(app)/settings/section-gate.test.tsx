@@ -7,9 +7,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { canSeeSettingsSection, MEMBER_ROLES } from "@loonext/shared";
+import { MEMBER_ROLES } from "@loonext/shared";
 
 import { SETTINGS_SECTIONS } from "@/components/settings/settings-nav";
+import { canOpenSettingsSection } from "./section-access";
 import { SettingsSectionGate } from "./section-gate";
 
 // Hoisted state the mocked hooks read; each render seeds it.
@@ -94,7 +95,7 @@ describe("the page a role may not open", () => {
     // which turns a clear no into a broken app.
     for (const role of MEMBER_ROLES) {
       for (const section of SETTINGS_SECTIONS) {
-        if (canSeeSettingsSection(section.id, role)) continue;
+        if (canOpenSettingsSection(section.id, role)) continue;
         const html = render(`/settings/${section.slug}`, role);
         expect(html, `${role}/${section.slug}`).not.toContain(PAGE);
         expect(html, `${role}/${section.slug}`).toContain("have access to");
@@ -103,6 +104,14 @@ describe("the page a role may not open", () => {
         );
       }
     }
+  });
+
+  it("D364: lets every role through to Connections, which shows them the apps that work for them", () => {
+    for (const role of MEMBER_ROLES) {
+      expect(render("/settings/webhooks", role), role).toContain(PAGE);
+    }
+    // And only there: the keys beside it stay shut to a crew member.
+    expect(render("/settings/api-keys", "member")).not.toContain(PAGE);
   });
 
   it("refuses an unclaimed route to everybody, owner included", () => {

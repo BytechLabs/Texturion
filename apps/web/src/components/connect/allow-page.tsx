@@ -40,7 +40,7 @@ const SIGN_IN = `/login?next=${encodeURIComponent("/connect")}`;
 const STOPS_EARLY_MS = 30_000;
 
 /** Why there is nothing to press. */
-type WhyEnded = "link" | "ran_out" | "wait" | "ask_an_admin";
+type WhyEnded = "link" | "ran_out" | "wait" | "ask_an_admin" | "crew_apps_off";
 
 /** Stands where the app's address goes while a sentence is put together. No catalogue entry holds it. */
 const HOST_GOES_HERE = "\uE000";
@@ -220,6 +220,10 @@ function Ended({ why, host, workspace, children }: {
   if (why === "ask_an_admin" && workspace !== undefined) {
     return <Over title={t("connect.adminTitle")} detail={t("connect.adminDetail", { workspace })}>{children}</Over>;
   }
+  // A crew member's own app, which the workspace's switch for crew apps would let in (D364).
+  if (why === "crew_apps_off" && workspace !== undefined) {
+    return <Over title={t("connect.crewOffTitle")} detail={t("connect.crewOffDetail", { workspace })}>{children}</Over>;
+  }
   return <Over title={t("connect.linkTitle")} detail={t("connect.linkDetail")} />;
 }
 
@@ -235,8 +239,8 @@ async function numbersOf(companyId: string): Promise<PhoneNumberSummary[]> {
   return page.data.filter((number) => number.number_e164 !== null);
 }
 
-const OVER: readonly AppRequestRefusal[] = ["link", "ran_out", "ask_an_admin"];
-const isOver = (refusal: AppRequestRefusal | null): refusal is "link" | "ran_out" | "ask_an_admin" =>
+const OVER: readonly AppRequestRefusal[] = ["link", "ran_out", "ask_an_admin", "crew_apps_off"];
+const isOver = (refusal: AppRequestRefusal | null): refusal is "link" | "ran_out" | "ask_an_admin" | "crew_apps_off" =>
   OVER.some((word) => word === refusal);
 
 /** A press refused for longer than a link lasts. Pressing Allow again would only say the same. */
@@ -315,7 +319,9 @@ function Asked({ ticket, workspace, person, workspaces, onWorkspace, leave }: {
             {t("common.retry")}
           </Button>
         )}
-        {looked.why === "ask_an_admin" && canChange && <div className="mt-4">{change(t("connect.changeWorkspace"))}</div>}
+        {(looked.why === "ask_an_admin" || looked.why === "crew_apps_off") && canChange && (
+          <div className="mt-4">{change(t("connect.changeWorkspace"))}</div>
+        )}
       </Ended>
     );
   }

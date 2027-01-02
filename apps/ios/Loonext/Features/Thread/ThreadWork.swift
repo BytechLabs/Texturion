@@ -219,7 +219,7 @@ extension ThreadWork {
     private static func fact(_ row: PaymentRequest) -> LeadPayment {
         LeadPayment(
             id: row.id,
-            state: row.resolvedState.rawValue,
+            state: row.leadState,
             paid_at: row.paid_at,
             late: isLate(row),
             undelivered: row.failed_text != nil
@@ -357,7 +357,10 @@ private struct LeadWords {
             return LeadLine(id: row.id, tone: .good, title: t("thread.leadPaid", said), detail: row.description)
         }
         if kind == .disputed {
-            return LeadLine(id: row.id, tone: .late, title: t("thread.leadDisputed", said), detail: row.description)
+            return LeadLine(
+                id: row.id, tone: .late, title: t("thread.leadDisputed", said),
+                detail: row.dispute.map { disputeNote($0, locale: locale) } ?? row.description, step: step(of: row.id)
+            )
         }
         // Everything they owe, so nobody takes the first amount for all of it.
         let owed = money.payments.filter { $0.resolvedState == .requested || $0.can("mark_paid") }

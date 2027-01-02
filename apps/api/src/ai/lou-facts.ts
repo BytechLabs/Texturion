@@ -1784,8 +1784,22 @@ function stillToCome(lookup: LouLookup | undefined, showing: LouShowing): boolea
   return Number.isFinite(at) && at >= showing.now.getTime();
 }
 
-/** What stands before the word that opens a sentence: nothing, or the end of the sentence or line before it. */
-const OPENS = /(?:^|[.!?\n])[\s\-*\u2022"“«]*$/u;
+/** What may stand between the end of one sentence and the first word of the next: space, a list's mark, an opening quote. */
+const LEADS_IN = /[\s\-*\u2022"“«]/u;
+
+/**
+ * Whether the word at this place opens a sentence: nothing stands before it, or the end of the
+ * sentence or line before it. Read backwards from the word, so that a long answer costs no more
+ * for each word than a short one.
+ */
+export function louOpensAt(text: string, at: number): boolean {
+  let before = at;
+  while (before > 0 && LEADS_IN.test(text.charAt(before - 1))) {
+    if (text.charAt(before - 1) === "\n") return true;
+    before -= 1;
+  }
+  return before === 0 || ".!?".includes(text.charAt(before - 1));
+}
 
 /**
  * A lookup of which one sentence shows a row's value beside a word of Lou's own that names
@@ -1802,7 +1816,7 @@ function typedNames(wrote: string, ledger: LouLedger, own: ReadonlySet<string>, 
     const [word] = found;
     // Where Lou's own sentence opens, a column's name has its capital from standing there: "Rue" before a street.
     // Anywhere else, and in a draft or in the person's words, a capital is a name's.
-    const opening = opens && OPENS.test(normal.slice(0, found.index));
+    const opening = opens && louOpensAt(normal, found.index);
     for (const piece of word.split(/['’]/)) {
       typed.add(piece.toLowerCase());
       // A day of the week is read as a day, and the person's own name is nobody's record.
@@ -1824,6 +1838,9 @@ function misnamed(
   own: ReadonlySet<string>,
   opens = false,
 ): { ref: string; why: "other" | "nowhere" } | null {
+  // Words beside no value name no row wrongly. They are not read here: an answer of a thousand such sentences
+  // would otherwise be read again from its start at the end of each one.
+  if (sentence.length === 0 && whole.size === 0) return null;
   const { typed, names } = typedNames(wrote, ledger, own, opens);
   if (typed.size === 0) return null;
   for (const ref of new Set(sentence.map((one) => one.ref))) {

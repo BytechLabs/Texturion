@@ -1,5 +1,6 @@
 package com.loonext.android.features.thread
 
+import com.loonext.android.features.payments.PaymentDispute
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.PaymentStatus
@@ -89,6 +90,21 @@ class PaymentStripTest {
         )
         assertEquals(listOf("disputed"), rows.map { it.id })
         assertEquals(PaymentState.DISPUTED, rows.first().state)
+    }
+
+    @Test
+    fun `a dispute about an old payment stays until the bank decides, and a week more`() {
+        val old = row("disputed", PaymentStatus.PAID, paidAt = daysAgo(60), disputedAt = daysAgo(20))
+        val ended = { days: Long -> old.copy(dispute = PaymentDispute(outcome = "lost", closed_at = daysAgo(days))) }
+        val shown = { one: PaymentRequest -> paymentRowsToShow(listOf(one), NOW).isNotEmpty() }
+        assertTrue(shown(old.copy(dispute = PaymentDispute(answer_by = daysAgo(-5)))))
+        assertTrue(shown(old.copy(dispute = PaymentDispute())))
+        assertTrue(shown(ended(6)))
+        assertFalse(shown(ended(8)))
+        // Only one that waits for an answer leads the conversation.
+        assertEquals("disputed", leadState(old.copy(dispute = PaymentDispute(answer_by = daysAgo(-5)))))
+        assertEquals("answered", leadState(old.copy(dispute = PaymentDispute())))
+        assertEquals("disputed", leadState(old))
     }
 
     @Test

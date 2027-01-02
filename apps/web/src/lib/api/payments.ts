@@ -61,7 +61,7 @@ export interface PaymentRequest {
   id: string;
   /**
    * #722: what this member may do to it now (`mark_paid`, `remind`, `cancel`,
-   * `mark_unpaid`), from the shared machine. Absent from an older server.
+   * `mark_unpaid`, and for a dispute `answer_dispute` and `export_history`), from the shared machine. Absent from an older server.
    */
   allowed_actions?: readonly string[];
   conversation_id: string;
@@ -81,7 +81,16 @@ export interface PaymentRequest {
   receipt_text?: string | null;
   refunded_at: string | null;
   amount_refunded_cents: number | null;
+  /** Null for one that was won: the payment is what it was before. */
   disputed_at: string | null;
+  /** Their bank took the money back, or has decided since (D365). Absent from an older server. */
+  dispute?: {
+    /** Until when to answer in Stripe. Null once that is done, or too late. */
+    answer_by: string | null;
+    /** Won, the business keeps the money. Null while the bank decides. */
+    outcome: "won" | "lost" | null;
+    closed_at: string | null;
+  } | null;
   cancelled_at: string | null;
   reminded_at?: string | null;
   expires_at: string;
