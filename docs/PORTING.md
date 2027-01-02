@@ -133,7 +133,7 @@ create table public.port_requests (
   account_number         text,                          -- losing-carrier account number. Nullable ONLY so a
                                                          -- finished port can be scrubbed; a LIVE one still
                                                          -- must carry it (CHECK + retention note below).
-  pin_passcode           text,                          -- port-out PIN / passcode (wireless often requires)
+  pin_passcode           text,                          -- port-out PIN / passcode (US mobile numbers need one, D362)
   is_wireless            boolean not null default false,-- mobile ports may need a carrier transfer PIN
 
   -- Service address on file with the losing carrier (end_user.location, §3.3).
@@ -655,7 +655,7 @@ document returns `validation_failed`).
 | Method & path | Role | Purpose / shape |
 |---|---|---|
 | `POST /v1/port-requests/check` | O/A | Portability check (pre-payment allowed). `{ phone_e164 }` → `{ portable: boolean, country, is_wireless, reason? }`. Rejects toll-free / non-US/CA with `validation_failed`. Wraps §3.1. No commitment, no DB write. |
-| `POST /v1/port-requests` | O/A | Create a port request (collect data). Body: the `port_requests` intake fields (§2.2) + `wants_bridge_number?`, `foc_datetime_requested?`. Requires `Idempotency-Key`. **Runs the §3.1 portability check as part of create:** rejects a Telnyx-reported non-portable number with `validation_failed` + the `not_portable_reason`, and sets `is_wireless` from the check's `phone_number_type`. Wireless numbers require `pin_passcode` (`validation_failed` if missing). **Onboarding path:** allowed while `subscription_status='incomplete'` — writes the `port_requests` row (`status='draft'`) + the `phone_numbers` row (`source='ported'`, `status='provisioning'`) and **defers the Telnyx order to the paid webhook** (paid-first, D16). **Post-signup path:** requires `active` subscription (else `subscription_inactive`); starts `startPortSaga` immediately in `waitUntil` (which CREATES the draft order but does NOT confirm). 409 `conflict` if a non-cancelled port already exists for the number, or if a sole-prop company already has a non-released number. |
+| `POST /v1/port-requests` | O/A | Create a port request (collect data). Body: the `port_requests` intake fields (§2.2) + `wants_bridge_number?`, `foc_datetime_requested?`. Requires `Idempotency-Key`. **Runs the §3.1 portability check as part of create:** rejects a Telnyx-reported non-portable number with `validation_failed` + the `not_portable_reason`, and sets `is_wireless` from the check's `phone_number_type`. US wireless numbers require `pin_passcode` (`validation_failed` if missing), Canadian ones don't (D362). **Onboarding path:** allowed while `subscription_status='incomplete'` — writes the `port_requests` row (`status='draft'`) + the `phone_numbers` row (`source='ported'`, `status='provisioning'`) and **defers the Telnyx order to the paid webhook** (paid-first, D16). **Post-signup path:** requires `active` subscription (else `subscription_inactive`); starts `startPortSaga` immediately in `waitUntil` (which CREATES the draft order but does NOT confirm). 409 `conflict` if a non-cancelled port already exists for the number, or if a sole-prop company already has a non-released number. |
 | `GET /v1/port-requests` | M | List the company's ports with status + messaging_port_status + foc_date (cursor list per §10). Serializer **omits `pin_passcode`/`account_number`/`ssn_sin_last4`** (returns `has_pin`, `has_account_number`, `has_ssn_sin_last4` booleans). |
 | `GET /v1/port-requests/:id` | M | One port: full state machine position, foc_date, rejection_reason, submission_count, bridge linkage, document-on-file booleans. Refreshes from `GET /v2/porting_orders/{id}` opportunistically. |
 | `PUT /v1/port-requests/:id` | O/A | Edit port data while `draft` or `exception` (the fix-and-resubmit form). Re-upload LOA/invoice. `validation_failed` if the port is past the editable window (submitted/foc-confirmed/ported). |
@@ -902,7 +902,7 @@ Replace the current call-forwarding-workaround answer with the honest porting st
   IS present on the GET porting-order body, so the cron can poll it; confirm the exact key at build.)
 - **§2.2** wireless-port transfer PIN. The `POST
   /v1/port-requests` create route runs the §3.1 portability check, sets `is_wireless` from
-  `phone_number_type` (`mobile`/`wireless`). Wireless ports require `pin_passcode`.
+  `phone_number_type` (`mobile`/`wireless`). US wireless ports require `pin_passcode` (D362).
   The API discards retired identifier fields from older clients. The compatibility flag
   `has_ssn_sin_last4` always returns false. **(verify in build — response
   schema only:** confirm the exact `phone_number_type` token Telnyx returns for wireless numbers.)

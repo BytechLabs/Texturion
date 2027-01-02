@@ -273,7 +273,7 @@ function BusinessIdentity() {
   if (!ready || !state.snapshot || !state.company || !state.companyId) return <StepLoading />;
 
   const { company, companyId } = state;
-  const progress = stepProgress("business", part);
+  const progress = stepProgress("business", { part });
   const at = BUSINESS_PARTS.indexOf(part);
   const soleProp = form.watch("hasEin") === "no";
   const inUs = country === "US";

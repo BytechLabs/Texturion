@@ -110,7 +110,7 @@ const listed = (...parts: readonly (string | null)[]): string | null => {
 };
 
 /** A name made with a customer in it: "Text to Avery Stone". Nothing where the customer has no name to give. */
-function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor"): Calling["name"] {
+function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor" | "onCall"): Calling["name"] {
   return function named(row, said) {
     const who = words(row.who);
     if (who === null) return null;
@@ -137,6 +137,25 @@ function days(row: LouRow, said: Said): string | null {
   if (first === null || last === null) return null;
   const shown = (day: string): string => louShown(day, said.showing);
   return first === last ? shown(first) : filled(LOU_CARD_WORDS.names.daysThrough[said.at], { first: shown(first), last: shown(last) });
+}
+
+/** The stretch of time of the row, from its start to its end, as the person reads times. */
+function stretch(row: LouRow, said: Said): string | null {
+  const [first, last] = [words(row.first), words(row.last)];
+  if (first === null || last === null) return null;
+  return filled(LOU_CARD_WORDS.names.timesThrough[said.at], { first: louShown(first, said.showing), last: louShown(last, said.showing) });
+}
+
+/**
+ * When a shift runs, and the one number it is for where it is for one only. A shift for a
+ * number the person cannot read has nothing that says which it is, so it has no name.
+ */
+function shift(row: LouRow, said: Said): string | null {
+  const when = stretch(row, said);
+  if (when === null || typeof row.one !== "boolean") return null;
+  if (!row.one) return when;
+  const line = words(row.line);
+  return line === null ? null : listed(when, filled(LOU_CARD_WORDS.names.onlyFor[said.at], { line }));
 }
 
 /** Who wrote it and when. */
@@ -324,6 +343,16 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     name: ownWords((row) => (row.direction === "note" ? "noWordsNote" : "noWords")),
     which: byAndAt,
     quoted: true,
+  },
+  // A shift is called by who is on call, and when it runs says which.
+  on_call_shifts: {
+    key: "id",
+    read: louSql`${member(louSql`r.user_id`)} as who, ${time(louSql`r.starts_at`)} as first, ${time(louSql`r.ends_at`)} as last, (r.phone_number_id is not null) as one, (select coalesce(nullif(btrim(n.label), ''), n.number_e164) from phone_numbers as n where n.id = r.phone_number_id limit 1) as line`,
+    from: louSql`jsonb_build_array(r.user_id, r.phone_number_id)`,
+    crew: louSql`r.user_id`,
+    // Who is on call alone does not say which of their shifts it is: without its times it has no name.
+    name: (row, said) => (shift(row, said) === null ? null : withWho("onCall")(row, said)),
+    which: shift,
   },
   payment_requests: {
     key: "id",

@@ -1374,3 +1374,26 @@ describe("the ids of new checklist items, which the server makes", () => {
     expect(louCheckRequest(rowOf(LINES), { items: [] })).toMatchObject({ ok: false, why: "not_valid" });
   });
 });
+
+describe("Lou's word lists", () => {
+  it("name nothing twice: of two lines with one name JSON keeps the later and says nothing", () => {
+    for (const file of ["lou-card-words.json", "lou-names.json"]) {
+      const text = readFileSync(join(import.meta.dirname, file), "utf8");
+      // The lists are written one name to a line, a list inside a list two spaces further in.
+      const open: Set<string>[] = [];
+      const twice: string[] = [];
+      for (const line of text.split("\n")) {
+        const depth = (line.length - line.trimStart().length) / 2;
+        const name = /^\s*"((?:[^"\\]|\\.)*)":/u.exec(line)?.[1];
+        if (name === undefined) continue;
+        open.length = depth;
+        const here = open[depth - 1] ?? new Set<string>();
+        open[depth - 1] = here;
+        if (here.has(name)) twice.push(`${file}: ${name}`);
+        here.add(name);
+      }
+      expect(twice).toEqual([]);
+      expect(open.length).toBeGreaterThan(0);
+    }
+  });
+});

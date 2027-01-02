@@ -68,6 +68,14 @@ final class PortRejectionRoutingTests: XCTestCase {
         XCTAssertNil(whatToFix(try refused("Call us about this line")))
     }
 
+    func testACanadianMobileNumberNeedsNoPin() {
+        XCTAssertTrue(needsTransferPin("US", isWireless: true))
+        XCTAssertFalse(needsTransferPin("CA", isWireless: true))
+        XCTAssertFalse(needsTransferPin("US", isWireless: false))
+        XCTAssertTrue(carrierAsksByText("CA", isWireless: true))
+        XCTAssertFalse(carrierAsksByText("CA", isWireless: false))
+    }
+
     /// A field somebody is sent to has to be one the resubmit sends.
     func testEveryRoutedFieldIsSentByTheResubmitBody() {
         let body = PortForm(accountNumber: "88213", pinPasscode: "4410").fieldsJson(asksForPin: true)
@@ -81,9 +89,9 @@ final class PortRejectionRoutingTests: XCTestCase {
             entityName: "Northside Painting Ltd", authPersonName: "Dana Chen", street: "12 King St W",
             locality: "Toronto", adminArea: "ON", postalCode: "M5H 1A1"
         )
-        XCTAssertFalse(form.isComplete(asksForPin: true, onFile: [PortFixField.accountNumber]))
+        XCTAssertFalse(form.isComplete(needsPin: true, onFile: [PortFixField.accountNumber]))
         XCTAssertTrue(
-            form.isComplete(asksForPin: true, onFile: [PortFixField.accountNumber, PortFixField.pinPasscode])
+            form.isComplete(needsPin: true, onFile: [PortFixField.accountNumber, PortFixField.pinPasscode])
         )
         let sent = form.fieldsJson(asksForPin: true)
         XCTAssertNil(sent[PortFixField.accountNumber])

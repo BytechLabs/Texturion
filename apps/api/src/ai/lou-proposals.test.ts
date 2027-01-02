@@ -366,7 +366,7 @@ describe("what is refused", () => {
     ["a row where words go", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2" } }, "not_a_row", {}],
     ["a value the row does not hold", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2.priority" } }, "not_a_row", {}],
     ["the rows of two lookups", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "L2.*" } }, "rows_of_two_lookups", {}],
-    ["a path id Lou cannot name yet", { op: "DELETE /v1/on-call/:id", ids: { id: "L1.1" } }, "cannot_name_that_yet", {}],
+    ["a path id Lou cannot name yet", { op: "DELETE /v1/invites/:id", ids: { id: "L1.1" } }, "cannot_name_that_yet", {}],
     ["what only the person can say", { op: "POST /v1/contacts", body: { name: "Sam Example", consent_attested: true } }, "not_lous", {}],
     ["what Lou may not set", { op: "POST /v1/tasks/bulk", body: { action: "mark_done", filter: { status: "open" } } }, "not_lous", {}],
   ] as const)("%s", async (_name, change, why, where) => {
@@ -603,7 +603,6 @@ describe("every id a request can hold is one the server fills in", () => {
       "PATCH /v1/tasks/:id/photos/:noteId",
       "DELETE /v1/invites/:id",
       "POST /v1/notifications/:id/read",
-      "DELETE /v1/on-call/:id",
       "PATCH /v1/saved-views/:id",
       "DELETE /v1/saved-views/:id",
     ]);
@@ -647,7 +646,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/invites/:id": "id=?",
       "DELETE /v1/members/:id": "id=company_members",
       "DELETE /v1/messages/:id": "id=messages",
-      "DELETE /v1/on-call/:id": "id=?",
+      "DELETE /v1/on-call/:id": "id=on_call_shifts",
       "DELETE /v1/planner/time-off/:id": "id=member_time_off",
       "DELETE /v1/quotes/:id": "id=quotes",
       "DELETE /v1/saved-views/:id": "id=?",
@@ -1121,7 +1120,7 @@ describe("time off", () => {
   });
 
   it("proposes no days that are over where the workspace is, and says what day it is", async () => {
-    expect(LOU_NOT_OVER).toEqual({ [ADD]: "to" });
+    expect(LOU_NOT_OVER).toEqual({ [ADD]: "to", "POST /v1/on-call": "ends_at" });
     const over = { ok: false, why: "not_valid", problems: ["body.to: that day is over. It is 2026-03-10 today, so give days from today on"] };
     await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2020-01-06", to: "2020-01-07" } })).resolves.toEqual(over);
     await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-08", to: "2026-03-09" } })).resolves.toEqual(over);
@@ -1190,6 +1189,91 @@ describe("time off", () => {
     await expect(as("member", { op: GONE, ids: { id: "L2.3" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
     // The words say who does it for somebody else, and nothing of the request.
     expect(LOU_PROPOSAL_REFUSALS.someone_elses).toBe("That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else.");
+  });
+});
+
+describe("on call", () => {
+  const PUT = "POST /v1/on-call";
+  const OFF = "DELETE /v1/on-call/:id";
+  const USER_2 = "dddddddd-0000-4000-8000-000000000002";
+  const SHIFT = "aaaaaaaa-0000-4000-8000-0000000000c1";
+  const LINE = "aaaaaaaa-0000-4000-8000-0000000000c2";
+  const NOON = new Date("2026-03-10T16:00:00Z");
+
+  /** L1 two of the crew. L2 one shift. L3 one of the business's numbers. */
+  const rota = (now: Date): LouLedger => {
+    const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now });
+    made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }, { display_name: "Robin" }], more: false, ids: [USER_1, USER_2] });
+    made.record("query", { table: "on_call_shifts", columns: ["starts_at"] }, { rows: [{ starts_at: "2026-03-13T22:00:00Z" }], more: false, ids: [SHIFT] });
+    made.record("query", { table: "phone_numbers", columns: ["label"] }, { rows: [{ label: "Main line" }], more: false, ids: [LINE] });
+    return made;
+  };
+  const as = (role: "owner" | "admin" | "member" | "read_only", change: Parameters<typeof louResolveChange>[0], now = NOON) =>
+    louResolveChange(change, rota(now), { role, userId: USER_ME }, () => Promise.resolve(null));
+  const tonight = { starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" };
+  const kept = { press: "careful", reaches: [], leftOut: [], more: false };
+
+  it("puts somebody on call from one time to another, and a press of its own", async () => {
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight } })).resolves.toEqual({
+      ok: true,
+      proposals: [{ ...kept, op: PUT, ids: {}, body: { user_id: USER_1, ...tonight }, query: null }],
+      used: ["L1.1"],
+    });
+    await expect(as("admin", { op: PUT, body: { user_id: "me", ...tonight } })).resolves.toMatchObject({ ok: true, proposals: [{ body: { user_id: USER_ME } }] });
+    // Who it is has to be somebody Lou looked up: a name or an id written out is neither.
+    await expect(as("owner", { op: PUT, body: { user_id: "Alex", ...tonight } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: PUT, body: { user_id: USER_1, ...tonight } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: PUT, body: { user_id: "L3.1", ...tonight } })).resolves.toEqual({
+      ok: false,
+      why: "wrong_kind_of_row",
+      at: "user_id",
+      takes: "It takes a crew member: a row of company_members or profiles, such as L1.2, or me.",
+    });
+  });
+
+  it("is for every number: a shift for one number only is not Lou's to write", async () => {
+    // The app puts somebody on call for all numbers and shows every shift as that.
+    for (const phone_number_id of ["L3.1", null]) {
+      await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight, phone_number_id } }), String(phone_number_id)).resolves.toEqual({ ok: false, why: "not_lous" });
+    }
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight, phone_number_id: LINE } })).resolves.toEqual({ ok: false, why: "typed_an_id" });
+  });
+
+  it("proposes no shift that is over, and says what time it is", async () => {
+    const over = { ok: false, why: "not_valid", problems: ["body.ends_at: that time has passed. It is 2026-03-10T16:00:00.000Z now, so give a time still to come"] };
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2025-03-10T22:00:00Z", ends_at: "2025-03-11T12:00:00Z" } })).resolves.toEqual(over);
+    // Earlier today is over too: a time has passed once it has, whatever day it is on.
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T09:00:00Z", ends_at: "2026-03-10T15:59:00Z" } })).resolves.toEqual(over);
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T09:00:00Z", ends_at: "2026-03-10T16:00:00Z" } })).resolves.toEqual(over);
+    // One that began before now and is still running is to come.
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T09:00:00Z", ends_at: "2026-03-10T16:01:00Z" } })).resolves.toMatchObject({ ok: true });
+    // Taking a shift away is for any shift Lou can read.
+    await expect(as("owner", { op: OFF, ids: { id: "L2.1" } }, new Date("2026-03-20T16:00:00Z"))).resolves.toMatchObject({ ok: true });
+  });
+
+  it("keeps the route's own rules: a shift ends after it starts and runs a month at most", async () => {
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-11T12:00:00Z", ends_at: "2026-03-10T22:00:00Z" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-04-11T22:00:00Z" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-04-10T21:00:00Z" } })).resolves.toMatchObject({ ok: true });
+    // A time is written whole. A day alone, or a clock with no place it is counted from, is not one.
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10", ends_at: "2026-03-11" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00", ends_at: "2026-03-11T12:00:00" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight, note: "x" } })).resolves.toMatchObject({ ok: false });
+  });
+
+  it("takes a shift away by the row Lou read it in", async () => {
+    await expect(as("owner", { op: OFF, ids: { id: "L2.1" } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, op: OFF, ids: { id: SHIFT }, body: null, query: null }], used: ["L2.1"] });
+    await expect(as("owner", { op: OFF, ids: { id: "L1.1" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row", at: "ids.id" });
+    await expect(as("owner", { op: OFF, ids: { id: SHIFT } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: OFF, ids: { id: "L2.1" }, body: { user_id: "L1.1" } })).resolves.toMatchObject({ ok: false });
+  });
+
+  it("is only an owner's or an admin's to propose, as in the app", async () => {
+    for (const role of ["member", "read_only"] as const) {
+      await expect(as(role, { op: PUT, body: { user_id: "L1.1", ...tonight } }), role).resolves.toEqual(await as(role, { op: "DELETE /v1/members/:id", ids: { id: "L1.1" } }));
+      await expect(as(role, { op: OFF, ids: { id: "L2.1" } }), role).resolves.toMatchObject({ ok: false });
+      await expect(as(role, { op: PUT, body: { user_id: "L1.1", ...tonight } }), role).resolves.toMatchObject({ ok: false });
+    }
   });
 });
 

@@ -58,10 +58,22 @@ class PortRejectionWiringTest {
     }
 
     @Test
+    fun `a Canadian mobile number needs no PIN unless its carrier turned one down`() {
+        val mobile = refused("ACCOUNT_NUMBER_MISMATCH").copy(is_wireless = true)
+        assertEquals(setOf("account_number"), whatToFix(mobile))
+        assertEquals(setOf("account_number", "pin_passcode"), whatToFix(mobile.copy(country = "US")))
+        assertTrue("pin_passcode" in whatToFix(mobile.copy(rejection_reason = "PASSCODE_PIN_INVALID"))!!)
+        val sent = mobile.copy(status = PortStatus.IN_PROCESS, rejection_reason = null)
+        assertTrue(portStateLine(sent)!!.startsWith("Your carrier will text (416) 555-0144. Reply Yes within 90 minutes"))
+        assertEquals("Reply Yes to your carrier's text", portRowLine(sent))
+        assertFalse("90" in portStateLine(sent.copy(country = "US"))!!)
+    }
+
+    @Test
     fun `an account number and PIN left blank stay as they are`() {
         val form = PortForm("Northside", "Dana Chen", street = "12 King St W", locality = "Toronto", adminArea = "ON", postalCode = "M5H 1A1")
-        assertFalse(form.isComplete(asksForPin = true, onFile = setOf("account_number")))
-        assertTrue(form.isComplete(asksForPin = true, onFile = setOf("account_number", "pin_passcode")))
+        assertFalse(form.isComplete(needsPin = true, onFile = setOf("account_number")))
+        assertTrue(form.isComplete(needsPin = true, onFile = setOf("account_number", "pin_passcode")))
         val sent = form.fieldsJson(asksForPin = true).keys
         assertFalse("account_number" in sent || "pin_passcode" in sent)
     }

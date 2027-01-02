@@ -59,7 +59,8 @@ class LeadSourceSaveFailureTest {
 
     @Test
     fun `a language that does not save says so and can be picked again`() = withDetails { _ ->
-        awaitText("Preferences")
+        // The sources load on their own and push what is under them down, away from the press.
+        awaitText("Yard sign")
         compose.onNodeWithText("Preferences").performScrollTo().performClick()
         awaitText("Français (Canada)")
         compose.onNodeWithText("Français (Canada)").performScrollTo().performClick()

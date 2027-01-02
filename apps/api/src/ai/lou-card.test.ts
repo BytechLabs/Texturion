@@ -144,8 +144,8 @@ describe("what a card can show", () => {
       "POST /v1/scheduled-messages/:id/restore",
       "POST /v1/trash/restore",
     ];
-    // What moved over with D324 and still waits for its card: a record Lou cannot name yet (a view, a shift, a
-    // member, an invitation, a notification), or a field with no word. A PUT that may leave a field out waits
+    // What moved over with D324 and still waits for its card: a record Lou cannot name yet (a view, an
+    // invitation, a notification), or a field with no word. A PUT that may leave a field out waits
     // until the server fills in what is stored, whatever words it has.
     const moved = [
       "POST /v1/calendar/attention/:id/resolve",
@@ -154,8 +154,6 @@ describe("what a card can show", () => {
       "DELETE /v1/invites/:id",
       "PUT /v1/notification-prefs",
       "POST /v1/notifications/:id/read",
-      "POST /v1/on-call",
-      "DELETE /v1/on-call/:id",
       "POST /v1/saved-views",
       "PATCH /v1/saved-views/:id",
       "DELETE /v1/saved-views/:id",
@@ -179,8 +177,8 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 37);
-    expect(louProposable("owner")).toHaveLength(79);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 35);
+    expect(louProposable("owner")).toHaveLength(81);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
@@ -922,6 +920,63 @@ describe("taking somebody off the team", () => {
     const ofAField = withA.filter((parts) => parts.length > 2).map(([method = "", route = "", field = ""]) => [`${method} ${route}`, field] as const);
     expect(ofAField).toEqual([["PATCH /v1/tasks/:id/checklist/:lineId", "text"]]);
     for (const [op, field] of ofAField) expect(louCardFields(operationOf(op)).shown.has(field), `${op} ${field}`).toBe(true);
+  });
+});
+
+describe("on call", () => {
+  const PUT = "POST /v1/on-call";
+  const OFF = "DELETE /v1/on-call/:id";
+  const SHIFT_1 = "aaaaaaaa-0000-4000-8000-0000000000c1";
+  const names: LouNames = {
+    get(id) {
+      if (id === USER_2) return { name: "Robin Diaz", which: "Admin", quoted: false };
+      if (id === SHIFT_1) return { name: "Robin Diaz on call", which: "Friday to Monday", quoted: false };
+      return undefined;
+    },
+  };
+  const seen = { names, before: null, currency: null };
+  const body = { user_id: USER_2, starts_at: "2026-03-13T22:00:00Z", ends_at: "2026-03-16T12:00:00Z" };
+  const line = (label: string, text: string, which: string | null = null) => ({ label, now: [t(text, which)], was: null, words: false, kept: false });
+
+  it("says who is put on call, from when and until when, in the workspace's own time", () => {
+    expect(louCard(proposal(PUT, {}, body, { press: "careful" }), seen, EN)).toEqual({
+      title: "Put somebody on call",
+      about: null,
+      lines: [line("Who", "Robin Diaz", "Admin"), line("From", "Friday, March 13, 2026 at 6:00 p.m."), line("Until", "Monday, March 16, 2026 at 8:00 a.m.")],
+      hears: [],
+      // What the app says where somebody is chosen hangs on two settings Lou does not read, so the card says only what holds under each of them.
+      notes: ["After hours, calls may ring only the person on call, depending on your settings."],
+      written: null,
+      press: "careful",
+    });
+    expect(louCard(proposal(PUT, {}, body, { press: "careful" }), seen, FR)).toMatchObject({
+      title: "Mettre quelqu'un de garde",
+      lines: [{ label: "Qui" }, { label: "À partir de" }, { label: "Jusqu'à" }],
+      notes: ["En dehors des heures, les appels peuvent faire sonner seulement le téléphone de la personne de garde, selon vos réglages."],
+    });
+    // No name for who it is, or a field the app never sends with it, is no card.
+    expect(louCard(proposal(PUT, {}, { ...body, user_id: USER_1 }, { press: "careful" }), seen, EN)).toBeNull();
+    expect(louCard(proposal(PUT, {}, { ...body, phone_number_id: null }, { press: "careful" }), seen, EN)).toBeNull();
+    expect(louCardFields(operationOf(PUT))).toMatchObject({ offered: true, unshown: [] });
+    expect([...louCardFields(operationOf(PUT)).shown]).toEqual([
+      ["user_id", "record"],
+      ["starts_at", "time"],
+      ["ends_at", "time"],
+    ]);
+  });
+
+  it("says whose shift is removed and when it runs", () => {
+    expect(louCard(proposal(OFF, { id: SHIFT_1 }, null, { press: "careful" }), seen, EN)).toEqual({
+      title: "Remove an on-call shift",
+      about: t("Robin Diaz on call", "Friday to Monday"),
+      lines: [],
+      hears: [],
+      notes: [],
+      written: null,
+      press: "careful",
+    });
+    expect(louCard(proposal(OFF, { id: SHIFT_1 }, null, { press: "careful" }), seen, FR)).toMatchObject({ title: "Retirer un quart de garde" });
+    expect(louCard(proposal(OFF, { id: TASK_1 }, null, { press: "careful" }), seen, EN)).toBeNull();
   });
 });
 

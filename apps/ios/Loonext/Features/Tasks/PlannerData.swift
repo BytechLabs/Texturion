@@ -15,13 +15,20 @@ struct PlannerWarning: Decodable, Equatable, Sendable {
     var title: String? = nil
     /// For "due", which is said here and not by the server: the day the task is due.
     var due: String? = nil
+    /// For "picked", which is said here too: the time the customer chose.
+    var pickedAt: String? = nil
+    /// For "picked" and "offered": who they are.
+    var customer: String? = nil
 
-    /// Nil for a reason this version doesn't know.
-    func text(locale: String?) -> String? {
+    /// Nil for a reason this version doesn't know. Only what a customer picked needs the workspace's `clock`.
+    func text(locale: String?, clock: TaskClock? = nil) -> String? {
         switch reason {
         case "overlap": return AppStrings.translate(locale, "contactsTasks.planWarnOverlap", ["title": title ?? ""])
         case "off": return AppStrings.translate(locale, "contactsTasks.planWarnOff")
         case "hours": return AppStrings.translate(locale, "contactsTasks.planWarnHours")
+        case "offered":
+            guard let customer, !customer.isBlank else { return AppStrings.translate(locale, "contactsTasks.planWarnOfferedSomebody") }
+            return AppStrings.translate(locale, "contactsTasks.planWarnOffered", ["name": customer])
         case "travel":
             let short = String(Int((minutes ?? 0).rounded(.up)))
             return AppStrings.translate(locale, "contactsTasks.planWarnTravel", ["minutes": short])
@@ -30,6 +37,8 @@ struct PlannerWarning: Decodable, Equatable, Sendable {
             guard let due else { return nil }
             let day = TimestampFormat.weekdayDate(PlannerClock.day(due), includeYear: false, locale: locale, timeZone: .gmt)
             return AppStrings.translate(locale, "contactsTasks.planWarnDue", ["day": day])
+        case "picked":
+            return clock.map { VisitOffer.line(pickedAt: pickedAt, name: customer, clock: $0, locale: locale) }
         default: return nil
         }
     }
@@ -109,6 +118,18 @@ struct CustomerText: Decodable, Equatable, Sendable {
     let customer: String?
 }
 
+/// `picked_at` is the time they chose, when somebody has to look at it, and `picked` the visit that makes.
+struct OfferedDay: Decodable, Sendable {
+    var picked_at: String? = nil
+    var picked: PickedVisit? = nil
+}
+
+struct PickedVisit: Decodable, Sendable {
+    let date: String
+    let start: String
+    let end: String
+}
+
 struct PlannerTask: Decodable, Identifiable, Sendable {
     let id: String
     let title: String
@@ -123,12 +144,21 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var place: [String]? = nil
     let minutes: Int?
     let assignee_ids: [String]
+    /// Its customer was texted times and picks one.
+    var offer: OfferedDay? = nil
     /// Nil when there is no customer to text.
     var customer_text: CustomerText? = nil
     /// It is booked again by itself each time it comes round.
     var repeats: Bool? = nil
     /// How it repeats.
     var `repeat`: TaskRepeatRule? = nil
+
+    /// The visit its customer picked, which isn't booked yet.
+    var agreed: PlannerBooking? {
+        offer?.picked.map {
+            PlannerBooking(id: "", task_id: id, assignee_id: nil, date: $0.date, start: $0.start, end: $0.end)
+        }
+    }
 
     var placeLine: String? {
         guard let place, !place.isEmpty else { return nil }
@@ -156,6 +186,17 @@ struct PlannerWeek: Decodable, Sendable {
     var opens_on: String?
     /// Whoever has a visit today they can still be late for.
     var can_run_late: [String]? = nil
+    var held: [HeldTime]? = nil
+}
+
+/// A time that is out with a customer who hasn't answered.
+struct HeldTime: Decodable, Sendable {
+    let task_id: String
+    let assignee_id: String
+    let date: String
+    let start: String
+    let end: String
+    var customer: String? = nil
 }
 
 struct SavedBooking: Codable, Equatable, Sendable {
@@ -735,7 +776,8 @@ extension PlannerWeek {
                 },
                 tasks: all.tasks,
                 bookings: all.bookings + next.bookings.filter { !known.contains($0.id) },
-                more_tasks: all.more_tasks
+                more_tasks: all.more_tasks,
+                held: all.held
             )
         }
     }
@@ -764,7 +806,7 @@ extension PlannerWeek {
                     days: days, time_off: person.time_off
                 )
             },
-            tasks: tasks, bookings: all, more_tasks: more_tasks
+            tasks: tasks, bookings: all, more_tasks: more_tasks, held: held
         )
     }
 
@@ -796,7 +838,7 @@ extension PlannerWeek {
         if visits.isEmpty || dates.contains(where: { person.away(on: $0) != nil }) { return nil }
         let off = dates.map { person.days[$0]?.off == true ? "off" : "on" }
         let booked = visits.map { visit -> String in
-            let warning = visit.warning.map { "\($0.reason) \($0.minutes ?? 0) \($0.title ?? "")" } ?? ""
+            let warning = visit.warning.map { "\($0.reason) \($0.minutes ?? 0) \($0.title ?? "") \($0.customer ?? "")" } ?? ""
             return [visit.date, visit.start, visit.end, visit.task_id, warning].joined(separator: "\n")
         }
         return (off + booked.sorted()).joined(separator: "\n")
@@ -807,13 +849,13 @@ extension PlannerWeek {
         date < today ? [] : bookings.filter { $0.date == date && task($0.task_id)?.done == false }
     }
 
-    /// Whether something booked that day still needs somebody, or a problem looked at. An
-    /// hour somebody chose outside the working day is said on the visit and is no problem.
+    /// Whether something booked that day still needs somebody, or a problem looked at. An hour outside
+    /// the working day, or one a customer may still pick, was chosen knowing that: the visit says it.
     func needsLook(on date: String) -> Bool {
         movable(on: date).contains { booking in
             if booking.assignee_id == nil { return true }
             guard let warning = booking.warning else { return false }
-            return warning.reason != "hours"
+            return !["hours", "offered"].contains(warning.reason)
         }
     }
 
@@ -822,10 +864,18 @@ extension PlannerWeek {
         days.count > 6 && date > days[6] && date <= PlannerClock.shift(days[6], by: plannerWeekDays)
     }
 
-    /// Open tasks waiting for a day, the soonest due first.
-    var toBook: [PlannerTask] {
+    /// Open tasks without a day, the soonest due first.
+    private var withoutDay: [PlannerTask] {
         tasks.filter { !$0.done && (!$0.booked || $0.goesOn) }.sorted { ($0.due ?? "9999") < ($1.due ?? "9999") }
     }
+
+    /// The ones that wait for somebody to give them a day, a customer's answer first.
+    var toBook: [PlannerTask] {
+        withoutDay.filter { $0.offer?.picked_at != nil } + withoutDay.filter { $0.offer == nil }
+    }
+
+    /// The ones whose day is up to the customer.
+    var offered: [PlannerTask] { withoutDay.filter { $0.offer != nil && $0.offer?.picked_at == nil } }
 
     /// Who a booking starts with: the only person there is, else whoever it was made for,
     /// else the people on the task.
@@ -875,8 +925,9 @@ extension PlannerWeek {
     }
 
     /// The time that was worked out, also when somebody goes along. On another day, or with somebody
-    /// else, a visit that moves keeps the time it has as a `booking`, unless somebody is busy then
-    /// and another time is free. Anything else gets the time that is free then.
+    /// else, a visit that moves keeps the time it has as a `booking`, and so does one the customer
+    /// picked, unless somebody is busy then and another time is free. Anything else gets the time
+    /// that is free then.
     func timesInPlan(
         _ planned: PlannedTime, who: [String], people: [String], dates: [String], booking: PlannerBooking? = nil
     ) -> BookingTimes {
@@ -918,7 +969,15 @@ extension PlannerWeek {
                 if let found = clash(of: person, on: date, times, taskId: choice.taskId) { return found }
             }
         }
-        return late
+        let span = PlannerClock.span(times.start, times.end)
+        let maybe = held?.first { time in
+            choice.assigneeIds.contains(time.assignee_id) && choice.dates.contains(time.date) && time.task_id != choice.taskId
+                && PlannerClock.span(time.start, time.end).overlaps(span)
+        }
+        if let maybe { return PlannerWarning(reason: "offered", customer: maybe.customer) }
+        guard let task = task(choice.taskId), let picked = task.offer?.picked,
+              choice.dates != [picked.date] || times.start != picked.start else { return late }
+        return PlannerWarning(reason: "picked", pickedAt: task.offer?.picked_at, customer: task.customer_text?.customer)
     }
 
     private func clash(of person: PlannerPerson, on date: String, _ times: BookingTimes, taskId: String) -> PlannerWarning? {
