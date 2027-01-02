@@ -454,6 +454,51 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(full, BookingTimes(start: "09:00", end: "10:00"))
     }
 
+    func testAVisitSaysWhoseTimeItMayBecomeWhileACustomerIsChoosing() {
+        var week = makeWeek()
+        let day = "2026-12-24"
+        week.held = [HeldTime(task_id: "fence", assignee_id: "ana", date: day, start: "15:00", end: "16:00", customer: "Maria")]
+        func clash(_ start: String, _ end: String, by person: String = "ana", task: String = "gate") -> PlannerWarning? {
+            let times = BookingTimes(start: start, end: end)
+            return week.clash(of: BookingChoice(taskId: task, assigneeIds: [person], dates: [day], times: times))
+        }
+        let says = PlannerWarning(reason: "offered", customer: "Maria")
+        XCTAssertEqual(clash("15:30", "17:00"), says)
+        XCTAssertNil(clash("16:00", "17:00"))
+        XCTAssertNil(clash("15:30", "17:00", by: "ben"))
+        // Their own visit, at one of the times they were offered.
+        XCTAssertNil(clash("15:00", "16:00", task: "fence"))
+        let clock = TaskClock(now: PlannerClock.day("2026-12-22"), in: .gmt)
+        XCTAssertEqual(says.text(locale: "en", clock: clock), "Also offered to Maria")
+        let nobody = PlannerWarning(reason: "offered")
+        XCTAssertEqual(nobody.text(locale: "fr-CA", clock: clock), "Aussi proposée à un client")
+    }
+
+    func testAVisitSaysWhichTimeTheCustomerPickedWhenItGoesToAnotherOne() {
+        var week = makeWeek()
+        let day = "2026-12-24"
+        week.tasks = [PlannerTask(
+            id: "t9", title: "Fix the tap", due: nil, done: false, booked: false, minutes: 60, assignee_ids: [],
+            offer: OfferedDay(picked_at: "2026-12-24T15:00:00Z", picked: PickedVisit(date: day, start: "15:00", end: "16:00")),
+            customer_text: CustomerText(customer: "Maria")
+        )]
+        func clash(_ start: String, _ dates: [String]) -> PlannerWarning? {
+            let times = BookingTimes(start: start, end: PlannerClock.time(start, plus: 60))
+            return week.clash(of: BookingChoice(taskId: "t9", assigneeIds: ["ana"], dates: dates, times: times))
+        }
+        let says = PlannerWarning(reason: "picked", pickedAt: "2026-12-24T15:00:00Z", customer: "Maria")
+        XCTAssertNil(clash("15:00", [day]))
+        XCTAssertEqual(clash("14:00", [day]), says)
+        XCTAssertEqual(clash("15:00", [day, "2026-12-25"]), says)
+        let now = PlannerClock.day("2026-12-22")
+        let words = says.text(locale: "en", clock: TaskClock(now: now, in: .gmt))
+        XCTAssertEqual(words?.hasPrefix("Maria picked Thu\u{00A0}3\u{00A0}PM"), true, words ?? "nothing")
+        // Another day, or somebody else, keeps the time they agreed to.
+        let planned = PlannedTime(dates: [day], times: BookingTimes(start: "15:00", end: "16:00"))
+        let friday = week.timesInPlan(planned, who: [], people: ["ana"], dates: ["2026-12-25"], booking: week.tasks[0].agreed)
+        XCTAssertEqual(friday, planned.times)
+    }
+
     /// Two visits of a day that is moved: one stays or goes elsewhere, and only that changes in what is saved.
     func testADayMovesWithoutWhatStaysAndWithWhatSomebodyChose() throws {
         var week = makeWeek()

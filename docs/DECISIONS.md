@@ -12981,3 +12981,30 @@ visits and keep the third. So far that meant moving the day and then putting vis
   somewhere else says its day, so the exception is what stands out.
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
+
+## D357 - "Book all" waits for a customer who is picking a time (extends D277, amends D246)
+
+Maria was texted Tuesday 8 AM and Wednesday 1 PM for her water heater. "Book all" then booked the heater for Monday, and
+gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to call her.
+
+- **While a customer picks, the task isn't ours to book.** It is out of the "tasks to book" count and out of "Book all". It
+  stands below the others with the reason: "Maria Alvarez is picking a time".
+- **The times somebody can still pick count as taken**, for "Book all" and for the first free time the booking form
+  proposes, as they already did for the next customer who is offered times.
+- **Once they answered it is our turn again.** An answer that couldn't book itself is a task to book and stands first, in
+  amber: "Priya Natarajan picked Wed 1 PM". A calendar and quiet words would read as booked.
+- **"Book all" books it for the time they picked**, before anything else. Whoever is on the task goes. With nobody on it,
+  it is whoever they were promised, or else somebody who is free then. When nobody is, it is among the tasks there is no
+  room for, with the time they picked. That list is headed "No room", because this task was tried for one time only.
+- **Another time than they picked says so**, in the form and in the list: "Priya Natarajan picked Wed 1 PM". It stays on the
+  day they picked until another one is pressed, and keeps their hour. This is the one promise "Book all" has to keep (D355).
+- "Nobody yet" has the amber sign in "Book all" too, as when a day moves. It was plain grey, and two quick presses could book
+  a customer's time with nobody going.
+- **Pressing one of these opens the task and not the booking form.** The times, "Stop waiting" and "Book it" are there.
+  Somebody who agrees on a time over the phone still books it with "Book a task" or from the task.
+- "Move day" doesn't keep these times free. A visit that is agreed isn't moved to another hour for one that is only offered.
+- **Booking over such a time says so and isn't stopped**: "Also offered to Maria Alvarez", in the form, in "Move day" and
+  on the visit, until Maria answers. Somebody already busy, off or outside their hours is said first. It was chosen knowing
+  that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
+  "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
+- When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.

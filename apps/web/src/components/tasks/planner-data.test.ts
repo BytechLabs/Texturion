@@ -128,6 +128,30 @@ describe("what is wrong with a booking while it is made", () => {
     expect(clashOf(paint({ repeats: true }), next)).toBeNull();
   });
 
+  it("says which time the customer picked when the visit goes to another one", () => {
+    const picked = { date: "2026-12-22", start: "13:00", end: "14:00" };
+    const answered = { ...task("paint"), offer: { picked_at: "2026-12-22T21:00:00Z", picked }, customer_text: { customer: "Maria" } };
+    const waiting = { ...crew, tasks: [answered, task("quote")] };
+    const says = { reason: "picked", picked: { at: "2026-12-22T21:00:00Z", name: "Maria" } };
+    expect(clashOf(waiting, at("13:00", "15:00"))).toBeNull();
+    expect(clashOf(waiting, at("14:00", "15:00"))).toEqual(says);
+    expect(clashOf(waiting, at("13:00", "14:00", ["mia"], ["2026-12-22", "2026-12-23"]))).toEqual(says);
+    // Who is busy comes first: nobody can go then.
+    expect(clashOf(waiting, at("10:30", "12:00"))).toEqual({ reason: "overlap", title: "quote" });
+  });
+
+  it("says whose time it may become while a customer is choosing", () => {
+    const held = [{ task_id: "fence", assignee_id: "sam", date: "2026-12-22", start: "13:00", end: "15:00", customer: "Maria" }];
+    const out = { ...crew, held };
+    const says = { reason: "offered", customer: "Maria" };
+    expect(clashOf(out, at("14:30", "16:00"))).toEqual(says);
+    expect(clashOf(out, at("15:00", "16:00"))).toBeNull();
+    expect(clashOf(out, at("14:30", "16:00", ["mia"]))).toBeNull();
+    // Their own visit, at one of the times they were offered.
+    expect(clashOf(out, { ...at("13:00", "15:00"), taskId: "fence" })).toBeNull();
+    expect(clashOf(out, at("10:30", "14:00"))).toEqual({ reason: "overlap", title: "quote" });
+  });
+
   it("shows what the server found until the visit is changed", () => {
     const visit = { ...booking("b2", { start: "13:00", end: "14:00" }), warning: { reason: "travel" as const, minutes: 20 } };
     expect(clashOf(crew, at("13:00", "14:00"), [visit])).toEqual(visit.warning);
