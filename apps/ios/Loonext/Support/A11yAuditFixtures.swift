@@ -653,10 +653,10 @@ enum A11yFixtureData {
     private static func searchResult() -> [String: Any] {
         let at = ago(days: 2)
         return ["tasks": [
-            ["id": "tk-seal", "title": "Order the GX-4471 seal", "done": false, "matched_at": at],
-            ["id": "tk-visit", "title": "Dana’s yearly visit", "done": true, "matched_at": at,
-             "matched_line": "Bring the GX-4471 filter"],
-            ["id": "tk-furnace", "title": "Service the furnace and the water heater in the back house", "done": false,
+            ["id": "tk-seal", "title": "GX-4471 seal", "done": false, "matched_at": at],
+            ["id": "tk-visit", "title": "Yearly visit", "done": true, "matched_at": at,
+             "matched_line": "GX-4471 filter"],
+            ["id": "tk-furnace", "title": "Furnace service", "done": false,
              "matched_at": at,
              "matched_line": "…leaks at the back and rattles. Model GX-4471, ask for the seal at the counter and say who it is for"],
         ] as [[String: Any]]]

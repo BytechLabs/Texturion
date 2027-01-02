@@ -710,7 +710,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             }
         }
         if surface == "inboxSearch" {
-            XCTAssertTrue(element(app, labelContains: "Bring the GX-4471 filter").waitForExistence(timeout: 20))
+            XCTAssertTrue(element(app, labelContains: "GX-4471 filter").waitForExistence(timeout: 20))
         }
         if surface == "tasks" {
             let heading = element(app, labelContains: canadianFrench ? "En retard" : "Overdue")
