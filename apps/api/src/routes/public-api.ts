@@ -79,8 +79,9 @@ import {
   reachesNoNumber,
   requireKeyOrBot,
 } from "../connected-apps/public-api";
+import type { NumberReach } from "../connected-apps/public-api";
 import { appMayNot, appMetAChange, appSentWrong, notForApps } from "../connected-apps/request";
-import type { AppEnv } from "../context";
+import type { AppEnv, MemberRole } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
@@ -429,6 +430,242 @@ const createTaskSchema = z
     },
   );
 
+/**
+ * The reads below are what the routes answer, apart from who asks and how
+ * they ask. The address an AI app talks to (`/mcp`) answers a person's app
+ * with the same ones, so a rule about who sees what exists once.
+ */
+
+/** Somebody who reads as themselves: the person who made a key, or the person behind an app. */
+export interface PersonReading {
+  readonly companyId: string;
+  readonly userId: string;
+  readonly role: MemberRole;
+}
+
+function personOf(c: Context<AppEnv>): PersonReading {
+  return { companyId: c.get("companyId"), userId: c.get("userId"), role: c.get("role") };
+}
+
+/** One page of a public list. */
+export interface PublicPage {
+  readonly data: readonly Record<string, unknown>[];
+  readonly limit: number;
+  readonly next_cursor: string | null;
+}
+
+/** The customer list, newest first. `phone` is a whole number already, or left out. */
+export async function readPublicContacts(
+  db: SupabaseClient,
+  companyId: string,
+  asked: { limit: number; cursor: Cursor | null; phone: string | undefined },
+): Promise<PublicPage> {
+  const { limit, cursor, phone } = asked;
+  let query = db
+    .from("contacts")
+    .select(`${PUBLIC_CONTACT_COLUMNS},contact_tags(tags(name))`)
+    .eq("company_id", companyId)
+    .is("deleted_at", null)
+    .is("merged_into", null);
+  if (phone !== undefined) {
+    const owner = await contactNumberOwner(db, companyId, phone);
+    query = owner && owner.phone_e164 !== phone
+      ? query.eq("id", owner.id)
+      : query.eq("phone_e164", phone);
+  }
+  if (cursor) query = query.or(keysetFilter("created_at", cursor));
+  const rows = unwrap<PublicListRow[]>(
+    await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit + 1),
+    "public contacts list",
+  );
+  const page = buildPage(rows, limit, "created_at");
+  const data = page.data.map((row) => {
+    const { contact_tags: links, ...rest } = row as {
+      contact_tags?: { tags: { name: string } | null }[];
+    } & Record<string, unknown>;
+    const tags = (links ?? [])
+      .map((link) => link.tags?.name)
+      .filter((name): name is string => typeof name === "string")
+      .toSorted((a, b) => a.localeCompare(b));
+    return { ...rest, tags };
+  });
+  return { data, limit, next_cursor: page.next_cursor };
+}
+
+/**
+ * The thread list as one person sees it, newest first.
+ *
+ * #106: the same deny list the first-party inbox resolves, from the same
+ * function, against the person. A key must not be able to enumerate
+ * conversations on a number its creator cannot see, which is the whole
+ * reason the middleware resolves a real member rather than inventing a
+ * service identity with no access rules attached to it.
+ */
+export async function readPublicConversations(
+  db: SupabaseClient,
+  person: PersonReading,
+  asked: { limit: number; cursor: Cursor | null; status: string | null },
+): Promise<PublicPage> {
+  const { limit, cursor, status } = asked;
+  const access = await resolveNumberAccess(db, person);
+
+  const rows = unwrap<PublicConversationRow[]>(
+    await db.rpc("api_list_conversations", {
+      p_company_id: person.companyId,
+      p_user_id: person.userId,
+      p_limit: limit + 1,
+      p_status: status,
+      p_assigned_user_id: null,
+      p_tag_id: null,
+      p_is_spam: false,
+      p_unread: false,
+      p_q: null,
+      p_cursor_ts: cursor?.ts ?? null,
+      p_cursor_id: cursor?.id ?? null,
+      p_pinned: null,
+      p_hidden_number_ids: access.hiddenNumberIds,
+      p_snoozed: "all",
+      p_awaiting: null,
+    }),
+    "public conversations list",
+  );
+
+  const page = buildPage(rows, limit, "last_message_at");
+  return { data: page.data.map(publicConversation), limit, next_cursor: page.next_cursor };
+}
+
+/**
+ * #106 again, and this one 404s rather than 403s: a thread on a number the
+ * person cannot see is indistinguishable from a thread that does not exist,
+ * which is what stops a key being used to probe for them.
+ */
+export async function requirePersonConversation(
+  db: SupabaseClient,
+  person: PersonReading,
+  conversationId: string,
+): Promise<void> {
+  await requireConversationAccess(db, { ...person, conversationId, need: "read" });
+}
+
+/**
+ * For an app that acts for a person: the person may read the conversation,
+ * and it is in the workspace and not in the Trash. Any other is told what a
+ * missing one is told, so "not there" and "not yours to see" are one answer.
+ */
+export async function requirePersonConversationThere(
+  db: SupabaseClient,
+  person: PersonReading,
+  conversationId: string,
+): Promise<void> {
+  await requirePersonConversation(db, person, conversationId);
+  const found = unwrap<{ id: string }[]>(
+    await db
+      .from("conversations")
+      .select("id")
+      .eq("company_id", person.companyId)
+      .eq("id", conversationId)
+      .is("deleted_at", null)
+      .limit(1),
+    "public conversation lookup for a person's app",
+  );
+  if (found.length !== 1 || found[0].id !== conversationId.toLowerCase()) throw noSuchConversation();
+}
+
+/**
+ * What was said in one conversation, newest first. Whoever calls this has
+ * already been let into the conversation. `textsOnly` leaves out the crew's
+ * notes to each other.
+ */
+export async function readPublicMessages(
+  db: SupabaseClient,
+  companyId: string,
+  conversationId: string,
+  asked: { limit: number; cursor: Cursor | null; textsOnly: boolean },
+): Promise<PublicPage> {
+  const { limit, cursor, textsOnly } = asked;
+  let query = db
+    .from("messages")
+    .select("id,conversation_id,direction,body,status,created_at")
+    .eq("company_id", companyId)
+    .eq("conversation_id", conversationId)
+    .is("deleted_at", null);
+  if (textsOnly) query = query.in("direction", BOT_MESSAGE_DIRECTIONS);
+  if (cursor) query = query.or(keysetFilter("created_at", cursor));
+  const rows = unwrap<PublicListRow[]>(
+    await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit + 1),
+    "public messages list",
+  );
+  return { ...buildPage(rows, limit, "created_at"), limit };
+}
+
+/** The task list within the numbers somebody reaches, newest first. */
+export async function readPublicTasks(
+  db: SupabaseClient,
+  companyId: string,
+  reach: NumberReach,
+  asked: { limit: number; cursor: Cursor | null; contactId: string | undefined },
+): Promise<PublicPage> {
+  const { limit, cursor, contactId } = asked;
+  const hiddenNumbers = reach.hidden;
+  // Matches only a conversation on a number the key's maker cannot see, or
+  // for a bot only one on a number it is held to.
+  const ownLine = reach.only !== null && !reachesNoNumber(reach);
+  const hiddenLine = reach.only === null && hiddenNumbers.length > 0;
+  const lineAccess = ownLine
+    ? ",own_line:conversations!conversation_id()"
+    : (hiddenLine ? ",hidden_line:conversations!conversation_id()" : "");
+  const taskColumns = contactId === undefined
+    ? `${PUBLIC_TASK_COLUMNS}${lineAccess}`
+    : `${PUBLIC_TASK_COLUMNS},conversations!conversation_id()${lineAccess}`;
+  let query = db
+    .from("tasks")
+    .select(taskColumns)
+    .eq("company_id", companyId)
+    .is("deleted_at", null);
+  if (reach.only !== null) {
+    // A bot's task is one that belongs to no conversation, or to one on its
+    // numbers. With no number left it is the first kind alone.
+    query = reachesNoNumber(reach)
+      ? query.is("conversation_id", null)
+      : query
+          .eq("own_line.company_id", companyId)
+          .in("own_line.phone_number_id", reach.only)
+          .or("conversation_id.is.null,own_line.not.is.null");
+  } else if (hiddenLine) {
+    query = query.in("hidden_line.phone_number_id", hiddenNumbers).is("hidden_line", null);
+  }
+  if (contactId !== undefined) {
+    query = query
+      .eq("conversations.company_id", companyId)
+      .eq("conversations.contact_id", contactId)
+      .is("conversations.deleted_at", null)
+      .or(`contact_id.eq.${contactId},conversations.not.is.null`);
+    if (hiddenNumbers.length > 0) {
+      query = query.or(
+        `phone_number_id.is.null,phone_number_id.not.in.(${hiddenNumbers.join(",")})`,
+        { referencedTable: "conversations" },
+      );
+    }
+  }
+  if (cursor) query = query.or(keysetFilter("created_at", cursor));
+  const rows = unwrap<unknown>(
+    await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit + 1),
+    "public tasks list",
+  ) as PublicListRow[];
+  const page = buildPage(rows, limit, "created_at");
+  const decorated = await withLabelsAndRepeat(db, companyId, page.data);
+  return { data: decorated.map(publicTask), limit, next_cursor: page.next_cursor };
+}
+
 export const publicApiRoutes = new Hono<AppEnv>();
 
 // Every route below this line is authenticated by an API key or a connected
@@ -474,42 +711,11 @@ publicApiRoutes.get(
     const limit = pageSize(c.req.query("limit"));
     const cursor = parseCursor(c);
     const rawPhone = c.req.query("phone");
-    let query = db
-      .from("contacts")
-      .select(`${PUBLIC_CONTACT_COLUMNS},contact_tags(tags(name))`)
-      .eq("company_id", c.get("companyId"))
-      .is("deleted_at", null)
-      .is("merged_into", null);
-    if (rawPhone !== undefined) {
-      const phone = normalizeNanpPhone(rawPhone);
-      if (!phone) {
-        return errorResponse(c, "validation_failed", "phone: use a valid US or Canadian phone number.");
-      }
-      const owner = await contactNumberOwner(db, c.get("companyId"), phone);
-      query = owner && owner.phone_e164 !== phone
-        ? query.eq("id", owner.id)
-        : query.eq("phone_e164", phone);
+    const phone = rawPhone === undefined ? undefined : normalizeNanpPhone(rawPhone);
+    if (phone === null) {
+      return errorResponse(c, "validation_failed", "phone: use a valid US or Canadian phone number.");
     }
-    if (cursor) query = query.or(keysetFilter("created_at", cursor));
-    const rows = unwrap<PublicListRow[]>(
-      await query
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(limit + 1),
-      "public contacts list",
-    );
-    const page = buildPage(rows, limit, "created_at");
-    const data = page.data.map((row) => {
-      const { contact_tags: links, ...rest } = row as {
-        contact_tags?: { tags: { name: string } | null }[];
-      } & Record<string, unknown>;
-      const tags = (links ?? [])
-        .map((link) => link.tags?.name)
-        .filter((name): name is string => typeof name === "string")
-        .toSorted((a, b) => a.localeCompare(b));
-      return { ...rest, tags };
-    });
-    return c.json({ data, limit, next_cursor: page.next_cursor });
+    return c.json(await readPublicContacts(db, c.get("companyId"), { limit, cursor, phone }));
   },
 );
 
@@ -606,40 +812,9 @@ publicApiRoutes.get(
 
     if (c.get("connectedApp") !== undefined) return botConversations(c, db, limit, cursor);
 
-    // #106: the same deny list the first-party inbox resolves, from the same
-    // function, against the KEY'S CREATOR. A key must not be able to enumerate
-    // conversations on a number its creator cannot see — which is the whole
-    // reason the middleware resolves a real member rather than inventing a
-    // service identity with no access rules attached to it.
-    const access = await resolveNumberAccess(db, {
-      companyId: c.get("companyId"),
-      userId: c.get("userId"),
-      role: c.get("role"),
-    });
-
-    const rows = unwrap<PublicConversationRow[]>(
-      await db.rpc("api_list_conversations", {
-        p_company_id: c.get("companyId"),
-        p_user_id: c.get("userId"),
-        p_limit: limit + 1,
-        p_status: c.req.query("status") ?? null,
-        p_assigned_user_id: null,
-        p_tag_id: null,
-        p_is_spam: false,
-        p_unread: false,
-        p_q: null,
-        p_cursor_ts: cursor?.ts ?? null,
-        p_cursor_id: cursor?.id ?? null,
-        p_pinned: null,
-        p_hidden_number_ids: access.hiddenNumberIds,
-        p_snoozed: "all",
-        p_awaiting: null,
-      }),
-      "public conversations list",
+    return c.json(
+      await readPublicConversations(db, personOf(c), { limit, cursor, status: c.req.query("status") ?? null }),
     );
-
-    const page = buildPage(rows, limit, "last_message_at");
-    return c.json({ data: page.data.map(publicConversation), limit, next_cursor: page.next_cursor });
   },
 );
 
@@ -651,38 +826,15 @@ publicApiRoutes.get(
     const db = getDb(getEnv(c.env));
     const limit = pageSize(c.req.query("limit"));
 
-    // #106 again, and this one 404s rather than 403s: a thread on a number the
-    // creator cannot see is indistinguishable from a thread that does not
-    // exist, which is what stops a key being used to probe for them.
     await (c.get("connectedApp") === undefined
-      ? requireConversationAccess(db, {
-          companyId: c.get("companyId"),
-          userId: c.get("userId"),
-          role: c.get("role"),
-          conversationId,
-          need: "read",
-        })
+      ? requirePersonConversation(db, personOf(c), conversationId)
       : requireBotConversation(c, db, conversationId));
 
     const cursor = parseCursor(c);
-    let query = db
-      .from("messages")
-      .select("id,conversation_id,direction,body,status,created_at")
-      .eq("company_id", c.get("companyId"))
-      .eq("conversation_id", conversationId)
-      .is("deleted_at", null);
     // A bot reads what went between the business and its customer. The crew's
     // notes to each other are not texts, and no permission of a bot names them.
-    if (c.get("connectedApp") !== undefined) query = query.in("direction", BOT_MESSAGE_DIRECTIONS);
-    if (cursor) query = query.or(keysetFilter("created_at", cursor));
-    const rows = unwrap<PublicListRow[]>(
-      await query
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(limit + 1),
-      "public messages list",
-    );
-    return c.json({ ...buildPage(rows, limit, "created_at"), limit });
+    const textsOnly = c.get("connectedApp") !== undefined;
+    return c.json(await readPublicMessages(db, c.get("companyId"), conversationId, { limit, cursor, textsOnly }));
   },
 );
 
@@ -751,64 +903,12 @@ publicApiRoutes.get(
     const db = getDb(getEnv(c.env));
     const limit = pageSize(c.req.query("limit"));
     const cursor = parseCursor(c);
-    const companyId = c.get("companyId");
     const contactId = c.req.query("contact_id");
     if (contactId !== undefined && !z.uuid().safeParse(contactId).success) {
       return errorResponse(c, "validation_failed", "contact_id: not a valid id.");
     }
     const reach = await numberReach(c, db);
-    const hiddenNumbers = reach.hidden;
-    // Matches only a conversation on a number the key's maker cannot see, or
-    // for a bot only one on a number it is held to.
-    const ownLine = reach.only !== null && !reachesNoNumber(reach);
-    const hiddenLine = reach.only === null && hiddenNumbers.length > 0;
-    const lineAccess = ownLine
-      ? ",own_line:conversations!conversation_id()"
-      : (hiddenLine ? ",hidden_line:conversations!conversation_id()" : "");
-    const taskColumns = contactId === undefined
-      ? `${PUBLIC_TASK_COLUMNS}${lineAccess}`
-      : `${PUBLIC_TASK_COLUMNS},conversations!conversation_id()${lineAccess}`;
-    let query = db
-      .from("tasks")
-      .select(taskColumns)
-      .eq("company_id", companyId)
-      .is("deleted_at", null);
-    if (reach.only !== null) {
-      // A bot's task is one that belongs to no conversation, or to one on its
-      // numbers. With no number left it is the first kind alone.
-      query = reachesNoNumber(reach)
-        ? query.is("conversation_id", null)
-        : query
-            .eq("own_line.company_id", companyId)
-            .in("own_line.phone_number_id", reach.only)
-            .or("conversation_id.is.null,own_line.not.is.null");
-    } else if (hiddenLine) {
-      query = query.in("hidden_line.phone_number_id", hiddenNumbers).is("hidden_line", null);
-    }
-    if (contactId !== undefined) {
-      query = query
-        .eq("conversations.company_id", companyId)
-        .eq("conversations.contact_id", contactId)
-        .is("conversations.deleted_at", null)
-        .or(`contact_id.eq.${contactId},conversations.not.is.null`);
-      if (hiddenNumbers.length > 0) {
-        query = query.or(
-          `phone_number_id.is.null,phone_number_id.not.in.(${hiddenNumbers.join(",")})`,
-          { referencedTable: "conversations" },
-        );
-      }
-    }
-    if (cursor) query = query.or(keysetFilter("created_at", cursor));
-    const rows = unwrap<unknown>(
-      await query
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(limit + 1),
-      "public tasks list",
-    ) as PublicListRow[];
-    const page = buildPage(rows, limit, "created_at");
-    const decorated = await withLabelsAndRepeat(db, companyId, page.data);
-    return c.json({ data: decorated.map(publicTask), limit, next_cursor: page.next_cursor });
+    return c.json(await readPublicTasks(db, c.get("companyId"), reach, { limit, cursor, contactId }));
   },
 );
 

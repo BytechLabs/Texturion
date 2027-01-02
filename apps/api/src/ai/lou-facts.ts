@@ -700,6 +700,14 @@ export class LouLedger {
    */
   proposed: string | null = null;
   /**
+   * Why a change Lou wanted was not kept, where the reason is the person's to hear: for
+   * each number, the server's own sentence, as the propose tool gave it in this request.
+   * Each refusal has a number of its own, and its sentence says itself who or what it is
+   * about. `[[why W3]]` shows one of these and nothing else, so the reason is never a
+   * sentence of Lou's own, which the check of an answer would have no record to hold it to.
+   */
+  readonly whys = new Map<number, string>();
+  /**
    * The rows of each lookup that a kept change names. A lookup whose every row is named was
    * a step on the way to the cards, which name their records themselves, so an answer need
    * not show it again. Every other lookup answers something the person asked, or found more
@@ -963,9 +971,15 @@ const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_.]{0,79})$/;
 const COUNT_OF = /^count (L\d{1,2})$/;
 const NONE_OF = /^none (L\d{1,2})$/;
 const WHERE_OF = /^where T(\d{1,3})$/;
+const WHY_OF = /^why W(\d{1,2})$/;
 const FLAG_OF = /^flag (L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
 /** A line that holds such a note, and one that holds it and nothing else. */
 const FLAG_ON_LINE = /\[\[\s*flag\b/iu;
+const WHY_ON_LINE = /\[\[\s*why\b/iu;
+const WHY_LINE = /^[ \t]*\[\[why W\d{1,2}\]\][ \t]*$/u;
+/** Told to the model where a reason does not stand by itself: words beside it, or a heading over it, would say who or what it is about. */
+export const LOU_WHY_ALONE_PROBLEM =
+  "[[why W1]] stands on a line of its own, with nothing else on that line, and the line over it does not end in a colon. The sentence Loonext shows there says itself what it is about.";
 const FLAG_LINE = /^[ \t]*\[\[\s*flag [^\]\n]{1,200}\]\][ \t]*$/u;
 /** The columns that hold words somebody typed, which could be written to give Lou orders. By the column's own name. */
 const FLAG_TEXTS = new Set([
@@ -2512,6 +2526,19 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       parts.push(server(told));
       return;
     }
+    // Why a change was not kept is the server's sentence as well, and only one the propose tool gave in this request.
+    const why = WHY_OF.exec(reference);
+    if (why !== null) {
+      const told = ledger.whys.get(Number(why[1]));
+      if (told === undefined) {
+        problem(`[[${reference}]] is no number the propose tool gave you in this answer. Write the one it gave, or answer without it.`);
+        return;
+      }
+      nothing = true;
+      theirsShown = true;
+      parts.push(server(told));
+      return;
+    }
     // What stands over the cards is the server's sentence too, and only while a change is kept to stand under it.
     if (reference === "proposed") {
       if (ledger.proposed === null) {
@@ -2542,6 +2569,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       if (!FLAG_LINE.test(line) || /[:：]\s*$/u.test(above)) problem(LOU_FLAG_ALONE_PROBLEM);
       if (drafts) problem(LOU_FLAG_BEFORE_DRAFT_PROBLEM);
     } else if (DRAFT_LINE.test(line)) drafts = true;
+    // The server's reason says itself who or what it is about. Words on its line, or a heading over it, could say otherwise.
+    if (WHY_ON_LINE.test(line) && (!WHY_LINE.test(line) || /[:：]\s*$/u.test(above))) problem(LOU_WHY_ALONE_PROBLEM);
     if (line.trim() !== "") above = line;
   }
   const all = pieces(template);

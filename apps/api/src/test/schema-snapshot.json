@@ -1041,6 +1041,7 @@
     "contact_merge_leftovers": [[{"name":"p_from","hasDefault":false},{"name":"p_into","hasDefault":false}]],
     "contact_merge_profile": [[{"name":"p_contact","hasDefault":false}]],
     "contact_owning_number": [[{"name":"p_company_id","hasDefault":false},{"name":"p_phone_e164","hasDefault":false}]],
+    "conversation_previews": [[{"name":"p_company","hasDefault":false},{"name":"p_reader","hasDefault":false},{"name":"p_conversations","hasDefault":false}]],
     "conversation_visibility": [[{"name":"p_is_spam","hasDefault":false},{"name":"p_deleted_at","hasDefault":false}]],
     "convert_prepayment": [[{"name":"p_company_id","hasDefault":false},{"name":"p_to_plan","hasDefault":false}]],
     "copy_tags_for_merge": [[{"name":"p_company","hasDefault":false},{"name":"p_from","hasDefault":false},{"name":"p_into","hasDefault":false}]],

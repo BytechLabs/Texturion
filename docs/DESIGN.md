@@ -167,7 +167,7 @@ ratios, which fail only when something is genuinely wrong.
 
 - Row anatomy (68px): unread dot (petrol, 8px) → contact name (or formatted number)
   600-weight when unread → last message snippet one line `stone-500` (prefix "You:" for
-  outbound, note icon for notes) → right column: relative time (`2m`, `1h`, `Tue`) +
+  what the reader texted, a colleague's first name for theirs (D359), note icon for notes) → right column: relative time (`2m`, `1h`, `Tue`) +
   assignee avatar (18px) + status pill.
 - **Status pills** (11px, uppercase-free, tinted bg + text): New = petrol tint, Open = sky
   tint, Waiting = amber tint, Closed = plain `stone-100`. Spam never shows in the default

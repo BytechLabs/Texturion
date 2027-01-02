@@ -184,12 +184,10 @@ export function Planner() {
           save(change, message);
           setFilling(false);
         }} />}
-      <Dialog open={moving !== null && week !== undefined} onOpenChange={(open) => { if (!open) setMoving(null); }}>
-        {moving && week && <MoveDayForm week={week} {...moving} saving={saving} onMove={(change, message) => {
-          save(change, message);
-          setMoving(null);
-        }} />}
-      </Dialog>
+      {moving && week && <MoveDayForm week={week} {...moving} saving={saving} onClose={() => setMoving(null)} onMove={(change, message) => {
+        save(change, message);
+        setMoving(null);
+      }} />}
       {late && <RunningLateDialog people={late} onClose={() => setLate(null)} />}
       <Dialog open={offFor !== null && week !== undefined} onOpenChange={(open) => { if (!open) setOffFor(null); }}>
         {offFor && week && <TimeOffForm week={week} people={week.people.filter(canSetOff)}

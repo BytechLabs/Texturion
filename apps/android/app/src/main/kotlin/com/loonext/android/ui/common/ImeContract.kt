@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -25,12 +24,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.loonext.android.BuildConfig
 import com.loonext.android.core.diag.CallFlowLog
@@ -152,8 +155,9 @@ fun Modifier.noticeHost(overTabs: Boolean): Modifier =
  * host level (route host, pre-shell host, shell pager, AppSheet, dialog
  * content), so every screen a host renders is guarded for free.
  *
- * Mechanics: [onFocusedBoundsChanged] tracks the innermost focused child's
- * coordinates; a snapshotFlow of the (state-backed, animated) ime height
+ * Mechanics: the window's semantics name the focused field and the part of it
+ * that isn't scrolled away (Compose 1.13 turned onFocusedBoundsChanged into a
+ * modifier that never calls back); a snapshotFlow of the (state-backed, animated) ime height
  * restarts the settle wait on every frame of the open animation
  * (collectLatest), so the check runs once, [IME_SETTLE_GRACE_MS] after the
  * keyboard stops moving, on bounds-in-root vs root-height-minus-ime.
@@ -165,8 +169,9 @@ fun Modifier.assertAboveIme(host: String): Modifier =
         composed {
             val density = LocalDensity.current
             val ime = WindowInsets.ime
-            var focused by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            LaunchedEffect(ime, density) {
+            val view = LocalView.current
+            var holdsFocus by remember { mutableStateOf(false) }
+            LaunchedEffect(ime, density, view) {
                 snapshotFlow { ime.getBottom(density) }.collectLatest { imeBottom ->
                     // Keyboard closed (or ime insets never dispatched to this
                     // window, e.g. a platform-managed dialog): nothing to
@@ -174,9 +179,9 @@ fun Modifier.assertAboveIme(host: String): Modifier =
                     // again next frame and cancels this pass.
                     if (imeBottom <= 0) return@collectLatest
                     delay(IME_SETTLE_GRACE_MS)
-                    val target = focused?.takeIf { it.isAttached } ?: return@collectLatest
-                    val bounds = target.boundsInRoot()
-                    val rootHeightPx = target.findRootCoordinates().size.height.toFloat()
+                    if (!holdsFocus) return@collectLatest
+                    val bounds = (view as? RootForTest)?.focusedNode()?.boundsInRoot ?: return@collectLatest
+                    val rootHeightPx = view.height.toFloat()
                     val minVisiblePx = with(density) { MIN_VISIBLE_FIELD.toPx() }
                     if (imeCoverageViolation(
                             fieldTopPx = bounds.top,
@@ -196,15 +201,19 @@ fun Modifier.assertAboveIme(host: String): Modifier =
                     }
                 }
             }
-            Modifier.onFocusedBoundsChanged { focused = it }
+            Modifier.onFocusChanged { holdsFocus = it.hasFocus }
         }
     }
+
+private fun RootForTest.focusedNode(): SemanticsNode? =
+    semanticsOwner.getAllSemanticsNodes(mergingEnabled = false, skipDeactivatedNodes = true)
+        .firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
 /**
  * THE modal bottom sheet (#199 host type 3). Identical to material3's
  * ModalBottomSheet except that keyboard behavior is pinned rather than
  * inherited: contentWindowInsets is EXPLICITLY safeDrawing top+bottom (what
- * 1.5.0-alpha24 defaults to today - safeDrawing includes the ime, so sheet
+ * 1.5.0 defaults to today - safeDrawing includes the ime, so sheet
  * content pads above the keyboard), and the #199 debug guard rides the sheet
  * surface. Sheet roots keep the #180 contract (verticalScroll so every row
  * stays reachable at any viewport height); foundation's focus relocation

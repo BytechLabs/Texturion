@@ -340,6 +340,21 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `a row names the colleague who sent the last text, and says You only to the reader`() {
+        val day = fullDay()
+        val row = day.forYou.waiting_on_you.first()
+        fun sent(id: String, body: String, by: String?) = row.copy(
+            conversation_id = id, last_message = row.last_message!!.copy(direction = "outbound", body = body, sent_by_name = by),
+        )
+        open(day.copy(forYou = day.forYou.copy(text_alerts = emptyList(), waiting_on_you = listOf(
+            sent("s1", "On my way", "Sam Rivera"), sent("s2", "Parts are here", ""), sent("s3", "See you then", null),
+        ))))
+        assertShown("Sam: On my way")
+        assertShown("Teammate: Parts are here")
+        assertShown("You: See you then")
+    }
+
+    @Test
     fun `a customer whose last text never arrived says so instead of the text`() {
         val day = fullDay()
         val maria = day.forYou.waiting_on_you.first { it.contact?.name == "Maria Alvarez" }

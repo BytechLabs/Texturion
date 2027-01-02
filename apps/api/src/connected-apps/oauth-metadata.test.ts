@@ -1,6 +1,6 @@
 /** What we tell an app about connecting: the whole document, and the two addresses its tokens are for. */
 import { APP_SCOPES } from "@loonext/shared";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   appAuthorizationServerMetadata,
@@ -9,7 +9,7 @@ import {
   MCP_RESOURCE_METADATA_PATH,
   mcpChallenge,
   mcpResourceMetadata,
-  mcpScopes,
+  mcpScopeChallenge,
 } from "./oauth-metadata";
 
 const env = { API_ORIGIN: "https://api.sample-loonext.com" };
@@ -56,67 +56,15 @@ describe(appResource, () => {
   });
 });
 
-describe(mcpScopes, () => {
-  it("names every permission an app for one person may hold that only reads, in the order of the file", () => {
-    expect(mcpScopes()).toEqual([
-      "conversations:read",
-      "messages:read",
-      "contacts:read",
-      "tasks:read",
-      "calls:read",
-      "planner:read",
-      "quotes:read",
-    ]);
-    expect(Object.isFrozen(mcpScopes())).toBe(true);
-  });
-
-  it("names nothing that writes, sends or manages, and nothing only a bot may hold", () => {
-    const forAPerson = new Set(APP_SCOPES.filter((row) => row.person_app).map((row) => row.scope));
-    for (const scope of mcpScopes()) {
-      expect(scope).toMatch(/^[a-z]+:read$/);
-      expect(forAPerson.has(scope), scope).toBe(true);
-    }
-    expect(mcpScopes()).not.toContain("drafts:write");
-    // Every read in the file that a person's app may hold is named: none is left out by hand.
-    const reads = APP_SCOPES.filter((row) => row.person_app && row.scope.endsWith(":read")).map((row) => row.scope);
-    expect(mcpScopes()).toEqual(reads);
-  });
-});
-
-describe("what is asked for at /mcp, over another list of permissions", () => {
-  it("leaves out a read that only a bot may hold, and a row that is no permission", async () => {
-    const { default: rows } = await import("../../../../packages/shared/data/app-scopes.json");
-    const changed = [
-      ...rows.map((row) => (row.scope === "calls:read" ? { ...row, person_app: false, company_app: true } : row)),
-      { scope: "everything:read", person_app: true, company_app: true },
-      null,
-    ];
-    vi.resetModules();
-    vi.doMock("../../../../packages/shared/data/app-scopes.json", () => ({ default: changed }));
-    try {
-      const fresh = await import("./oauth-metadata");
-      expect(fresh.mcpScopes()).toEqual([
-        "conversations:read",
-        "messages:read",
-        "contacts:read",
-        "tasks:read",
-        "planner:read",
-        "quotes:read",
-      ]);
-    } finally {
-      vi.doUnmock("../../../../packages/shared/data/app-scopes.json");
-      vi.resetModules();
-    }
-  });
-});
+const READS = ["conversations:read", "messages:read", "contacts:read", "tasks:read"];
 
 describe(mcpResourceMetadata, () => {
   it("is this document, and nothing more", () => {
-    const document = mcpResourceMetadata(env);
+    const document = mcpResourceMetadata(env, READS);
     expect(document).toEqual({
       resource: "https://api.sample-loonext.com/mcp",
       authorization_servers: ["https://api.sample-loonext.com"],
-      scopes_supported: [...mcpScopes()],
+      scopes_supported: READS,
       bearer_methods_supported: ["header"],
       resource_name: "Loonext",
     });
@@ -124,9 +72,14 @@ describe(mcpResourceMetadata, () => {
   });
 
   it("names the place exactly as a token names it, and the one issuer exactly as its own document does", () => {
-    const document = mcpResourceMetadata(env);
+    const document = mcpResourceMetadata(env, READS);
     expect(document.resource).toBe(appResource(env, "mcp"));
     expect(document.authorization_servers).toEqual([appAuthorizationServerMetadata(env).issuer]);
+  });
+
+  it("names no permission that is none, whatever it is handed", () => {
+    expect(mcpResourceMetadata(env, ["tasks:read", "everything:read", 'x" y']).scopes_supported).toEqual(["tasks:read"]);
+    expect(mcpResourceMetadata(env, []).scopes_supported).toEqual([]);
   });
 
   it("is served where an app looks for it: the well-known name, then the path of the place", () => {
@@ -136,12 +89,46 @@ describe(mcpResourceMetadata, () => {
 });
 
 describe(mcpChallenge, () => {
+  const where = 'resource_metadata="https://api.sample-loonext.com/.well-known/oauth-protected-resource/mcp"';
+
   it("says where the document is and what to ask for, in two quoted values and nothing else", () => {
-    expect(mcpChallenge(env)).toBe(
-      'Bearer resource_metadata="https://api.sample-loonext.com/.well-known/oauth-protected-resource/mcp", ' +
-        'scope="conversations:read messages:read contacts:read tasks:read calls:read planner:read quotes:read"',
+    expect(mcpChallenge(env, READS)).toBe(
+      `Bearer ${where}, scope="conversations:read messages:read contacts:read tasks:read"`,
     );
-    expect(mcpChallenge(env).match(/"/g)).toHaveLength(4);
-    expect(mcpChallenge(env)).not.toContain("error=");
+    expect(mcpChallenge(env, READS).match(/"/g)).toHaveLength(4);
+    expect(mcpChallenge(env, READS)).not.toContain("error=");
+  });
+
+  it("says only where the document is while no tool needs anything", () => {
+    expect(mcpChallenge(env, [])).toBe(`Bearer ${where}`);
+  });
+
+  it("never carries a word that is no permission, so nothing in it can close a quote", () => {
+    expect(mcpChallenge(env, ['tasks:read", error="x', "tasks:read"])).toBe(`Bearer ${where}, scope="tasks:read"`);
+    expect(mcpChallenge(env, ["nothing:read"])).toBe(`Bearer ${where}`);
+  });
+});
+
+describe(mcpScopeChallenge, () => {
+  const where = 'resource_metadata="https://api.sample-loonext.com/.well-known/oauth-protected-resource/mcp"';
+
+  it("names the permission that is missing, the way OAuth says", () => {
+    expect(mcpScopeChallenge(env, ["tasks:read"])).toBe(`Bearer error="insufficient_scope", scope="tasks:read", ${where}`);
+  });
+
+  it("names the ones held beside it, in the order it is handed them", () => {
+    expect(mcpScopeChallenge(env, ["conversations:read", "tasks:read"])).toBe(
+      `Bearer error="insufficient_scope", scope="conversations:read tasks:read", ${where}`,
+    );
+  });
+
+  it.each([
+    ["a word that closes a quote", ['tasks:read", x="']],
+    ["nothing", []],
+    ["an empty word", [""]],
+    ["a word that is none beside one that is", ["tasks:read", "everything:read"]],
+    ["two in one word", ["tasks:read contacts:read"]],
+  ])("throws for %s", (_what, scopes) => {
+    expect(() => mcpScopeChallenge(env, scopes)).toThrow(/not a permission/);
   });
 });

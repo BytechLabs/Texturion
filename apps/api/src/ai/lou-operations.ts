@@ -334,7 +334,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes/:id/send", "customer_or_money", "conversations.send", "Text a quote to the customer.", null),
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
   row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
-  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that finished work has nothing more to be paid for, or take that back.", quotesSettledSchema),
+  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that an accepted quote has nothing more to be billed, or take that back.", quotesSettledSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
   row("POST /v1/scheduled-messages/send", "customer_or_money", "conversations.send", "Send the texts a change to a task offered.", scheduledMessagesSendSchema),
   row("POST /v1/scheduled-messages/drop", "customer_or_money", "conversations.send", "Don't send the texts a change to a task offered.", scheduledMessagesDropSchema),
@@ -984,8 +984,9 @@ export function louRequestShape(operation: LouOperation): {
   body: Record<string, unknown> | null;
   query: Record<string, unknown> | null;
 } {
-  const left = new Set([...LOU_PERSON_ONLY, ...operation.withheld]);
-  return { body: shapeOf(operation.body, left), query: shapeOf(operation.query, left) };
+  const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
+  const left = (part: "body" | "query") => new Set([...LOU_PERSON_ONLY, ...operation.withheld, ...(sets?.in === part ? sets.names : [])]);
+  return { body: shapeOf(operation.body, left("body")), query: shapeOf(operation.query, left("query")) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1055,6 +1056,58 @@ function withoutPersonsWord(value: unknown): unknown {
       .filter(([key]) => !LOU_PERSON_ONLY.includes(key))
       .map(([key, inner]) => [key, withoutPersonsWord(inner)]),
   );
+}
+
+const A_DAY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/**
+ * Fields a route asks for that are not the change itself: which week of the planner its
+ * answer shows, and whether it is the app's own Undo, which tells nobody. The server
+ * writes each. Lou is not told of them and may not write them, and a card does not show
+ * them.
+ */
+export interface LouServerSets {
+  /** The part of the request they stand in. */
+  readonly in: "body" | "query";
+  readonly names: readonly string[];
+  /** What the server writes, from the rest of that part and the day it is where the workspace is. */
+  readonly sets: (rest: Readonly<Record<string, unknown>>, today: string) => Record<string, unknown>;
+  /**
+   * Whether that part of a request holds them exactly as the server may have written
+   * them. Nothing is kept, and no press sends anything, where it does not.
+   */
+  readonly fits: (held: Readonly<Record<string, unknown>>) => boolean;
+}
+
+/** The week a planner route answers with: seven days from one day, and about no one task. It changes nothing. */
+const WEEK = ["day", "days", "task"] as const;
+
+export const LOU_SERVER_SETS: Readonly<Record<string, LouServerSets>> = {
+  // The answer shows the week the time off begins in. The crew is told, as for a change a person makes.
+  "POST /v1/planner/time-off": {
+    in: "body",
+    names: [...WEEK, "undo"],
+    sets: (rest) => ({ day: rest.from, days: 7, undo: false }),
+    fits: (held) => typeof held.from === "string" && held.day === held.from && held.days === 7 && held.undo === false && !("task" in held),
+  },
+  "DELETE /v1/planner/time-off/:id": {
+    in: "query",
+    names: [...WEEK, "undo"],
+    sets: (_rest, today) => ({ day: today, days: 7, undo: "false" }),
+    fits: (held) => typeof held.day === "string" && A_DAY.test(held.day) && held.days === 7 && held.undo === "false" && !("task" in held),
+  },
+};
+
+/** The request with what the server writes itself, or null where Lou wrote one of those fields. */
+export function louServerSet(operation: LouOperation, body: unknown, query: unknown, today: string): { readonly body: unknown; readonly query: unknown } | null {
+  const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
+  if (sets === undefined) return { body, query };
+  const part = sets.in === "body" ? body : query;
+  if (part !== null && part !== undefined && !isRecord(part)) return { body, query };
+  const rest = part ?? {};
+  if (sets.names.some((name) => name in rest)) return null;
+  const filled = { ...rest, ...sets.sets(rest, today) };
+  return sets.in === "body" ? { body: filled, query } : { body, query: filled };
 }
 
 /**
@@ -1145,6 +1198,12 @@ export function louCheckRequest(operation: LouOperation, body: unknown, query: u
         ...(readQuery.success ? [] : problemsOf("query", readQuery.error)),
       ],
     };
+  }
+  // What the server writes itself is there as it writes it, or the request is not Lou's.
+  const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
+  if (sets !== undefined) {
+    const held: unknown = sets.in === "body" ? readBody.data : readQuery.data;
+    if (!isRecord(held) || !sets.fits(held)) return { ok: false, why: "not_lous", fields: [...sets.names] };
   }
   // A field the schema fills in or drops must not change what a person is asked to press.
   const ways = new Set([...louReaches(operation, body ?? {}), ...louReaches(operation, readBody.data ?? {})]);

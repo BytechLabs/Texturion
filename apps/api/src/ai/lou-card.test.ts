@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable, louReadsAs } from "./lou-card";
+import { LOU_ALWAYS_SAID, LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable, louReadsAs } from "./lou-card";
 import type { LouNames, LouSeen } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_OPERATIONS, LOU_REACHES, louCheckRequest, louOperation, louRequestShape } from "./lou-operations";
@@ -111,8 +111,11 @@ describe("the words of a card", () => {
     // A choice said for one operation has a word for each value its route takes, and for no other.
     for (const [key, said] of Object.entries(LOU_CARD_WORDS.valuesOf)) {
       const cut = key.lastIndexOf(" ");
-      const shape = louRequestShape(operationOf(key.slice(0, cut))).body as { properties?: Record<string, { enum?: unknown[] }>; anyOf?: { properties?: Record<string, { enum?: unknown[] }> }[] } | null;
-      const taken = [shape ?? {}, ...(shape?.anyOf ?? [])].flatMap((way) => way.properties?.[key.slice(cut + 1)]?.enum ?? []).filter((value) => value !== null);
+      type Way = { properties?: Record<string, { enum?: unknown[]; type?: string }> };
+      const shape = louRequestShape(operationOf(key.slice(0, cut))).body as (Way & { anyOf?: Way[] }) | null;
+      // A yes or no takes the two of them.
+      const values = (node: { enum?: unknown[]; type?: string } | undefined) => (node?.type === "boolean" ? [true, false] : (node?.enum ?? []));
+      const taken = [shape ?? {}, ...(shape?.anyOf ?? [])].flatMap((way) => values(way.properties?.[key.slice(cut + 1)])).filter((value) => value !== null);
       expect(Object.keys(said).toSorted(), key).toEqual(taken.map(String).toSorted());
     }
     const params = new Set(LOU_OPERATIONS.flatMap((one) => [...one.op.matchAll(/:(\w+)/gu)].map((found) => found[1])));
@@ -137,8 +140,6 @@ describe("what a card can show", () => {
       "POST /v1/conversations/:id/payments",
       "PUT /v1/planner/bookings",
       "PUT /v1/planner/hours",
-      "POST /v1/planner/time-off",
-      "DELETE /v1/planner/time-off/:id",
       "POST /v1/scheduled-messages/:id/restore",
       "POST /v1/tasks/:id/checklist",
       "PATCH /v1/tasks/:id/checklist/:lineId",
@@ -152,7 +153,6 @@ describe("what a card can show", () => {
       "POST /v1/calendar/attention/:id/resolve",
       "PUT /v1/me/dashboard",
       "PUT /v1/me/dashboard-layout",
-      "DELETE /v1/members/:id",
       "DELETE /v1/invites/:id",
       "PUT /v1/notification-prefs",
       "POST /v1/notifications/:id/read",
@@ -181,8 +181,8 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 43);
-    expect(louProposable("owner")).toHaveLength(73);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 40);
+    expect(louProposable("owner")).toHaveLength(76);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
@@ -435,6 +435,51 @@ describe("a card", () => {
     });
     // A card with no words of Lou's does not say so.
     expect(louCard(proposal("DELETE /v1/tasks/:id", { id: TASK_1 }, null), SEEN, EN)).toMatchObject({ title: "Move a task to the Trash", about: t("Change the filters"), lines: [], written: null });
+  });
+
+  it("says which of the two a yes or no sets, under a title that is true for both", () => {
+    const SETTLED = "POST /v1/quotes/:id/settled";
+    const card = (settled: unknown, showing = EN) => louCard(proposal(SETTLED, { id: QUOTE_1 }, { settled }, { press: "customer_or_money" }), SEEN, showing);
+    const line = (label: string, text: string) => [{ label, now: [t(text)], was: null, words: false, kept: false }];
+    expect(card(true)).toMatchObject({ title: "Say whether anything is left to bill", about: t("Quote for Sam Example"), lines: line("Left to bill", "Nothing more"), press: "customer_or_money" });
+    // Taken back, the same title still holds and the line says the other of the two. Nothing reads as its opposite.
+    expect(card(false)).toMatchObject({ title: "Say whether anything is left to bill", lines: line("Left to bill", "Still something") });
+    expect(card(true, FR)).toMatchObject({ title: "Indiquer s'il reste quelque chose à facturer", lines: line("Reste à facturer", "Plus rien") });
+    expect(card(false, FR)).toMatchObject({ lines: line("Reste à facturer", "Encore quelque chose") });
+    // The words "true" and "false" are not the values, and get no card. Neither of the two names is the word for "nothing said".
+    for (const other of ["true", "false", 1, 0]) expect(card(other), String(other)).toBeNull();
+    expect(Object.values(LOU_CARD_WORDS.valuesOf["POST /v1/quotes/:id/settled settled"] ?? {}).flat()).not.toContain(LOU_CARD_WORDS.says.nothing[0]);
+    // One named and the other not would leave a value with no words: such a field is on no card.
+    expect(louCardFields(operationOf(SETTLED)).shown.get("settled")).toBe("choice");
+    expect(louCardFields(operationOf("PUT /v1/tasks/:id/confirmation")).shown.get("confirmed")).toBe("yes_no");
+    // "Send now" has a name for yes alone, which is all its own route takes. A route that took both would have no words for no.
+    const both = louCardFields({ ...operationOf("PUT /v1/tasks/:id/reminders"), body: z.object({ send_now: z.boolean() }) });
+    expect(both.shown.has("send_now")).toBe(false);
+    expect(both.offered).toBe(false);
+  });
+
+  it("lists the changes that are one yes or no, so that one joins with a title that is true for both answers", () => {
+    const one = louProposable("owner").filter((operation) => {
+      const shape = louRequestShape(operation).body as { properties?: Record<string, { type?: string }> } | null;
+      const fields = Object.values(shape?.properties ?? {});
+      return fields.length === 1 && fields[0]?.type === "boolean";
+    });
+    // A title such as "Nothing left to bill" would stand over the request that takes it back. Each of these says
+    // "whether" or names both, and its line says which.
+    expect(one.map((operation) => [operation.op, LOU_CARD_WORDS.operations[operation.op]?.[0]])).toEqual([
+      ["POST /v1/quotes/:id/settled", "Say whether anything is left to bill"],
+      ["PUT /v1/tasks/:id/confirmation", "Record whether a visit is confirmed"],
+      ["PUT /v1/tasks/:id/reminders", "Stop or restart the texts about a task"],
+    ]);
+  });
+
+  it("says that the customer's link to pay works again where money is owed after all", () => {
+    const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+    const REQUEST_1 = "bbbbbbbb-0000-4000-8000-0000000000c1";
+    const seen = { ...SEEN, names: called(new Map([[REQUEST_1, "Payment from Sam Example"]])) };
+    const card = (showing = EN) => louCard(proposal(UNPAID, { id: REQUEST_1 }, null, { press: "customer_or_money" }), seen, showing);
+    expect(card()).toMatchObject({ title: "Mark money as still owed", about: t("Payment from Sam Example"), lines: [], notes: ["If the customer was sent a link to pay this, it works again, unless it has run out."], press: "customer_or_money" });
+    expect(card(FR)?.notes).toEqual(["Si le client a reçu un lien pour payer ce montant, il fonctionne de nouveau, sauf s'il a expiré."]);
   });
 
   it("writes an amount in the workspace's currency, and is no card without one", () => {
@@ -690,5 +735,130 @@ describe("a card", () => {
       { label: "Customer", now: [t("Nothing")], was: null, words: false, kept: false },
       { label: "Conversation", now: [t("Sam Example")], was: null, words: false, kept: false },
     ]);
+  });
+});
+
+describe("taking somebody off the team", () => {
+  const OFF = "DELETE /v1/members/:id";
+  const MEMBER_1 = "cccccccc-0000-4000-8000-0000000000a1";
+  const names: LouNames = {
+    get(id) {
+      if (id === MEMBER_1) return { name: "Alex Chen", which: "Member", quoted: false };
+      if (id === USER_2) return { name: "Robin Diaz", which: "Admin", quoted: false };
+      return undefined;
+    },
+  };
+  const card = (query: unknown, showing = EN) => louCard(proposal(OFF, { id: MEMBER_1 }, null, { query, press: "careful" }), { names, before: null, currency: null }, showing);
+
+  it("says who it is, who gets their open work, and that they lose access, in the app's own words", () => {
+    expect(card({ reassign_to: USER_2 })).toEqual({
+      title: "Take somebody off the team",
+      about: t("Alex Chen", "Member"),
+      lines: [{ label: "Their open work goes to", now: [t("Robin Diaz", "Admin")], was: null, words: false, kept: false }],
+      hears: [],
+      notes: ["They lose access now. Their messages stay."],
+      written: null,
+      press: "careful",
+    });
+    expect(card({ reassign_to: USER_2 }, FR)).toMatchObject({
+      title: "Retirer quelqu'un de l'équipe",
+      lines: [{ label: "Son travail en cours va à" }],
+      notes: ["Cette personne perd l'accès. Ses messages restent."],
+    });
+  });
+
+  it("says nobody in words where the request names nobody, however that is written", () => {
+    const nobody = [{ label: "Their open work goes to", now: [t("Nobody")], was: null, words: false, kept: false }];
+    expect(card({})?.lines).toEqual(nobody);
+    expect(card(null)?.lines).toEqual(nobody);
+    expect(card({ reassign_to: null })?.lines).toEqual(nobody);
+    expect(card({}, FR)?.lines[0]?.now).toEqual([t("Personne")]);
+    // It is one line, never two.
+    expect(card({ reassign_to: USER_2 })?.lines).toHaveLength(1);
+  });
+
+  it("is no card where the server read no name for either of them", () => {
+    expect(louCard(proposal(OFF, { id: TASK_1 }, null, { query: {}, press: "careful" }), { names, before: null, currency: null }, EN)).toBeNull();
+    expect(card({ reassign_to: USER_1 })).toBeNull();
+  });
+
+  it("always says a field only where the operation takes it as a record or a value a card can show", () => {
+    expect(Object.keys(LOU_ALWAYS_SAID)).toEqual([OFF]);
+    for (const [op, fields] of Object.entries(LOU_ALWAYS_SAID)) {
+      const shown = louCardFields(operationOf(op));
+      expect(shown.offered, op).toBe(true);
+      for (const field of fields) expect(shown.shown.has(field), `${op} ${field}`).toBe(true);
+    }
+    // What else a change does is said only for an operation there is.
+    for (const op of Object.keys(LOU_CARD_WORDS.also)) expect(louOperation(op), op).toBeDefined();
+  });
+});
+
+describe("time off", () => {
+  const ADD = "POST /v1/planner/time-off";
+  const GONE = "DELETE /v1/planner/time-off/:id";
+  const DAYS_1 = "aaaaaaaa-0000-4000-8000-0000000000f1";
+  const names: LouNames = {
+    get(id) {
+      if (id === USER_2) return { name: "Robin Diaz", which: "Admin", quoted: false };
+      if (id === DAYS_1) return { name: "Time off for Robin Diaz", which: "Mar 12 to Mar 14", quoted: false };
+      return undefined;
+    },
+  };
+  const seen = { names, before: null, currency: null };
+  const body = { assignee_id: USER_2, from: "2026-03-12", to: "2026-03-14", day: "2026-03-12", days: 7, undo: false };
+  const query = { day: "2026-03-10", days: 7, undo: "false" };
+  const line = (label: string, text: string, which: string | null = null) => ({ label, now: [t(text, which)], was: null, words: false, kept: false });
+
+  it("says who is off and the first and last day, and nothing the server wrote beside them", () => {
+    expect(louCard(proposal(ADD, {}, body), seen, EN)).toEqual({
+      title: "Add time off",
+      about: null,
+      lines: [line("Who", "Robin Diaz", "Admin"), line("First day off", "Thursday, March 12, 2026"), line("Last day off", "Saturday, March 14, 2026")],
+      hears: [],
+      // The app says how many visits are still booked once the days are saved. The card says it before the press, with no count.
+      notes: ["Visits already booked on those days stay booked."],
+      written: null,
+      press: "crew_change",
+    });
+    expect(louCard(proposal(ADD, {}, body), seen, FR)).toMatchObject({
+      title: "Ajouter un congé",
+      lines: [{ label: "Qui" }, { label: "Premier jour de congé", now: [t("jeudi 12 mars 2026")] }, { label: "Dernier jour de congé", now: [t("samedi 14 mars 2026")] }],
+      notes: ["Les visites déjà prévues ces jours-là restent prévues."],
+    });
+    // No name for who is off is no card.
+    expect(louCard(proposal(ADD, {}, { ...body, assignee_id: USER_1 }), seen, EN)).toBeNull();
+  });
+
+  it("says whose days are removed and which days, and has no line for what the server wrote", () => {
+    expect(louCard(proposal(GONE, { id: DAYS_1 }, null, { query }), seen, EN)).toEqual({
+      title: "Remove time off",
+      about: t("Time off for Robin Diaz", "Mar 12 to Mar 14"),
+      lines: [],
+      hears: [],
+      notes: [],
+      written: null,
+      press: "crew_change",
+    });
+    expect(louCard(proposal(GONE, { id: DAYS_1 }, null, { query }), seen, FR)).toMatchObject({ title: "Retirer un congé" });
+    expect(louCard(proposal(GONE, { id: TASK_1 }, null, { query }), seen, EN)).toBeNull();
+  });
+
+  it("counts what the server writes as shown, and nothing else that has no line", () => {
+    expect(louCardUnshown(operationOf(ADD), body)).toEqual([]);
+    expect(louCardUnshown(operationOf(GONE), null, query)).toEqual([]);
+    // The same names in the part the server does not write them in are not the server's.
+    expect(louCardUnshown(operationOf(ADD), body, { undo: "true" })).toEqual(["undo"]);
+    expect(louCardUnshown(operationOf(GONE), { day: "2026-03-10" }, query)).toEqual(["day"]);
+    expect(louCardRefusal(proposal(ADD, {}, body))).toBeNull();
+    expect(louCardRefusal(proposal(GONE, { id: DAYS_1 }, null, { query }))).toBeNull();
+  });
+
+  it("offers both to anybody who may open the inbox", () => {
+    for (const role of ["owner", "admin", "member"] as const) {
+      const offered = louProposable(role).map((one) => one.op);
+      expect(offered, role).toContain(ADD);
+      expect(offered, role).toContain(GONE);
+    }
   });
 });

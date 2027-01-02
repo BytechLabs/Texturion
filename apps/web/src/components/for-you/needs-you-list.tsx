@@ -19,6 +19,7 @@ import type { ForYouCovering, ForYouFollowUp, ForYouTextAlert, ForYouTriageConve
 import { useVisitOffers } from "@/lib/api/visit-offers";
 import type { VisitOffer } from "@/lib/api/visit-offers";
 import type { NeedRow } from "@/lib/for-you/needs-you";
+import { firstName } from "@/lib/format/first-name";
 import { contactDisplayName } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
 import { previewFromSnippet, previewLine } from "@/lib/inbox/message-preview";
@@ -68,8 +69,7 @@ function WaitingRow({ item, isUntaken, offer }: {
   function chip() {
     if ("assignee_name" in item) {
       // The first name alone, so the customer's own name keeps its room.
-      const [first = t("thread.aTeammate")] = item.assignee_name?.trim().split(/\s+/) ?? [];
-      return { says: t("inbox.forYouOff", { name: first }), quiet: true };
+      return { says: t("inbox.forYouOff", { name: firstName(item.assignee_name) ?? t("thread.aTeammate") }), quiet: true };
     }
     if (item.status === "new") return { says: t("inbox.forYouNewLead") };
     // Beside a visit it would read as if nobody had the visit.

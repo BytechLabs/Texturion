@@ -19,8 +19,10 @@ test("every download is pinned to an exact URL and a SHA-256", () => {
 });
 
 test("the SDK packages are the platform the app compiles against, pinned to an exact version", () => {
-  const [, compileSdk] = /compileSdk = (\d+)/.exec(gradle);
-  assert.ok(pins.packages.some((name) => name.startsWith(`platforms;android-${compileSdk}.`)), `platforms for ${compileSdk}`);
+  const [, major] = /compileSdk = (\d+)/.exec(gradle);
+  const [, minor] = /compileSdkMinor = (\d+)/.exec(gradle);
+  const platform = `platforms;android-${major}.${minor}`;
+  assert.ok(pins.packages.includes(platform), platform);
   assert.ok(pins.packages.some((name) => /^build-tools;\d+\.\d+\.\d+$/.test(name)));
   for (const name of pins.packages) assert.doesNotMatch(name, /latest|-rc|-beta|-alpha/, name);
 });

@@ -21,9 +21,11 @@ func messagePreview(_ last: ConversationSnippet?, locale: String?) -> String {
     // Whose turn it is, at a glance: without this a row you already answered
     // looks exactly like one still waiting.
     case "outbound":
-        return AppStrings.translate(
-            locale, last.automated == true ? "inbox.rowPreviewAutomatic" : "inbox.rowPreviewYou", ["body": body]
-        )
+        if last.automated == true { return AppStrings.translate(locale, "inbox.rowPreviewAutomatic", ["body": body]) }
+        guard let sender = last.sent_by_name else { return AppStrings.translate(locale, "inbox.rowPreviewYou", ["body": body]) }
+        // The first name alone, so what was said keeps its room.
+        let first = sender.split(separator: " ").first.map(String.init) ?? AppStrings.translate(locale, "inbox.teammateFallback")
+        return AppStrings.translate(locale, "inbox.rowPreviewColleague", ["name": first, "body": body])
     default:
         return body
     }

@@ -340,14 +340,14 @@ describe("the list of what needs this member", () => {
     state.forYou = queue({
       waiting_on_you: [
         { ...waitingItem, last_message: said() },
-        { ...waitingItem, conversation_id: "conv-2", last_message: said({ direction: "outbound", body: "On my way" }) },
+        { ...waitingItem, conversation_id: "conv-2", last_message: said({ direction: "outbound", body: "On my way", sent_by_name: "Sam Rivera" }) },
         { ...waitingItem, conversation_id: "conv-3", last_message: said({ body: "", has_attachments: true, attachment_count: 1, attachment_kind: "audio" }) },
         { ...waitingItem, conversation_id: "conv-4" },
       ],
     });
     const page = text(show());
     expect(page).toContain("Water is coming through the ceiling");
-    expect(page).toContain("You: On my way");
+    expect(page).toContain("Sam: On my way");
     expect(page).toContain("Audio message");
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(4);
   });
