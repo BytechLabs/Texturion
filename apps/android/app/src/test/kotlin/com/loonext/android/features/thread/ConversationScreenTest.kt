@@ -674,9 +674,9 @@ class ConversationScreenTest {
         waitFor("Nobody has sent this yet.")
         compose.onAllNodes(hasText("Send") and hasClickAction()).onFirst().performClick()
         waitFor("That text wasn’t sent. Try again.")
-        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
         // Once the waiting texts have been read again.
         waitUntil { compose.onAllNodes(hasText("Don't send") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        server.answer("GET /v1/scheduled-messages", """{"scheduled_messages":[]}""")
         press("Don't send")
         waitUntil { !shows("Nobody has sent this yet.") && shows("Undo") }
         shoot("thread-after-dont-send")
