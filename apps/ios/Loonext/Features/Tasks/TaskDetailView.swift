@@ -341,7 +341,7 @@ struct TaskDetailView: View {
         guard !task.isHidden else { return actions }
         if canWriteNotes {
             actions.sayOnMyWay = { model.sayOnMyWay($0) }
-            if task.on_my_way?.late == true { actions.runLate = { isLate = true } }
+            actions.runLate = { isLate = true }
         }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 

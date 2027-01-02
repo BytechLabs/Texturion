@@ -171,6 +171,23 @@ final class TaskDetailFieldsTests: XCTestCase {
         XCTAssertTrue(rows(try task(way(choices, day: 24))).onMyWay.isEmpty)
     }
 
+    @MainActor
+    func testOnTheRoadOnlyRunningLateIsLeftToSay() throws {
+        let words = #""failed":false,"late":true,"choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]"#
+        let before = rows(try task(way(words)))
+        XCTAssertTrue(before.canRunLate)
+        XCTAssertEqual(onMyWayStep(before.onMyWay, locale: "en", onLate: {}, onChoose: { _ in })?.instead?.label, "Running late")
+
+        let there = encodeDueAt(clock.now.addingTimeInterval(20 * 60))
+        let onTheRoad = #""coming":{"by":"u1","there_at":"\#(there)"},"failed":false,"late":true,"choices":[]"#
+        let after = rows(try task(way(onTheRoad)))
+        XCTAssertTrue(after.canRunLate)
+        XCTAssertEqual(onMyWayStep(after.onMyWay, locale: "en", onLate: {}, onChoose: { _ in })?.label, "Running late")
+        XCTAssertNil(onMyWayStep(after.onMyWay, locale: "en", onChoose: { _ in }))
+        // What was read yesterday, without signal since.
+        XCTAssertFalse(rows(try task(way(onTheRoad, day: 24))).canRunLate)
+    }
+
     func testTheTaskSaysWhoIsOnTheWayUntilTheyAreThere() throws {
         func told(_ name: String, minutesAgo: Double) throws -> String? {
             let there = encodeDueAt(clock.now.addingTimeInterval(-minutesAgo * 60))
@@ -185,7 +202,23 @@ final class TaskDetailFieldsTests: XCTestCase {
     func testATextAboutTheWayThereThatNeverArrivedSaysSo() throws {
         let told = rows(try task(way(#""failed":true,"choices":[]"#))).told
         XCTAssertEqual(told?.words, "Text not delivered")
-        XCTAssertEqual(told?.hasFailed, true)
+        XCTAssertEqual(told?.state, .failed)
+    }
+
+    func testACustomerWhomNobodyToldAboutTheLaterTimeStillExpectsTheOldOne() throws {
+        // However long ago that was.
+        let there = encodeDueAt(clock.now.addingTimeInterval(-7200))
+        func values(_ name: String) throws -> TaskFieldValues {
+            let said = #""expected":{"by":"\#(name)","there_at":"\#(there)"},"late":true,"failed":false,"choices":[]"#
+            return rows(try task(way(said)))
+        }
+        let ben = try XCTUnwrap(values("u2").told)
+        XCTAssertTrue(ben.words.hasPrefix("Still expects Ben about 8"), ben.words)
+        XCTAssertEqual(ben.state, .outdated)
+        XCTAssertTrue(try XCTUnwrap(values("u1").told).words.hasPrefix("Still expects you about 8"))
+        // They need more than a reminder now.
+        XCTAssertNil(try values("u1").reminder)
+        XCTAssertTrue(try values("u1").canRunLate)
     }
 
     func testAHiddenTaskKeepsItsVisitToItself() throws {
