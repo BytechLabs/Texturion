@@ -84,7 +84,9 @@ onCallRoutes.post("/on-call", requireCapability("team.manage"), async (c) => {
 
   // The member has to exist HERE. A user id from another workspace would be
   // refused by the foreign key eventually, but as a 500 rather than as an
-  // answer, and this is a form somebody is filling in.
+  // answer, and this is a form somebody is filling in. Somebody who has left
+  // the team is not on it either: no alert reaches them, so a shift of theirs
+  // would be a night nobody is holding the phone.
   const [member] = unwrap<{ role: MemberRole }[]>(
     await db
       .from("company_members")

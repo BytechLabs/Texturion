@@ -902,7 +902,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
         "Action needed to finish activating texting",
       );
       expect(emails[0].text).toContain(
-        "ask your previous texting provider to remove +12125550123 from their carrier campaign",
+        "ask your previous texting provider to remove (212) 555-0123 from their carrier campaign",
       );
       expect(emails[0].text).toContain("retry automatically");
       expect(emails[0].to).toContain("owner@acme.example");

@@ -109,6 +109,11 @@ class WaitingStartsTest {
             }
         }
         waitFor(if (tab == ShellTab.Tasks) "Fix the sink" else "Omar Haddad")
+        // The card of first steps comes last and moves everything under it, so a press before it can miss.
+        if (tab == ShellTab.Inbox) {
+            val next = if (locale == "en") "Next: " else "À faire : "
+            waitUntil { compose.onAllNodes(hasText(next, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        }
     }
 
     private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

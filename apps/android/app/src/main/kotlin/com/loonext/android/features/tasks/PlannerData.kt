@@ -43,6 +43,16 @@ internal data class PlannerWarning(
     val title: String? = null,
     /** For "due", which is said here and not by the server: the day the task is due. */
     val due: String? = null,
+    /** For "picked", which is said here too: the time the customer chose. */
+    val pickedAt: String? = null,
+    /** For "picked" and "offered": who they are. */
+    val customer: String? = null,
+)
+
+/** A time that is out with a customer who hasn't answered. */
+@Serializable
+internal data class HeldTime(
+    val task_id: String, val assignee_id: String, val date: String, val start: String, val end: String, val customer: String? = null,
 )
 
 /** Dates and times are the workspace's own: "2026-12-24", "13:00". */
@@ -106,11 +116,20 @@ internal data class PlannerTask(
     val repeat: TaskRepeat? = null,
     val minutes: Int? = null,
     val assignee_ids: List<String> = emptyList(),
+    /** Its customer was texted times and picks one. */
+    val offer: OfferedDay? = null,
     /** Null when there is no customer to text. */
     val customer_text: CustomerText? = null,
 ) {
     val placeLine: String? get() = place.joinToString(", ").ifEmpty { null }
 }
+
+/** `picked_at` is the time they chose, when somebody has to look at it, and `picked` the visit that makes. */
+@Serializable
+internal data class OfferedDay(val picked_at: String? = null, val picked: PickedVisit? = null)
+
+@Serializable
+internal data class PickedVisit(val date: String, val start: String, val end: String)
 
 @Serializable
 internal data class PlannerWeek(
@@ -124,6 +143,7 @@ internal data class PlannerWeek(
     val opens_on: String? = null,
     /** Whoever has a visit today they can still be late for. */
     val can_run_late: List<String> = emptyList(),
+    val held: List<HeldTime> = emptyList(),
 )
 
 @Serializable
@@ -437,10 +457,10 @@ internal fun PlannerPerson.awayOn(date: String): TimeOff? = time_off.firstOrNull
 
 /**
  * Whether something booked that day still needs somebody, or a problem looked at.
- * An hour somebody chose outside the working day is said on the visit and is no problem.
+ * An hour outside the working day, or one a customer may still pick, was chosen knowing that: the visit says it.
  */
 internal fun PlannerWeek.needsLook(date: String): Boolean =
-    movableOn(date).any { it.assignee_id == null || (it.warning != null && it.warning.reason != "hours") }
+    movableOn(date).any { it.assignee_id == null || (it.warning != null && it.warning.reason !in setOf("hours", "offered")) }
 
 /** Whether nobody of these can work that day. One of them being off is said beside their name, and on their visit. */
 internal fun List<PlannerPerson>.areAllOff(date: String): Boolean =
@@ -467,9 +487,19 @@ internal fun PlannerWeek.pastDue(taskId: String, date: String): PlannerWarning? 
     return task?.due?.takeIf { date > it }?.let { PlannerWarning("due", due = it) }
 }
 
-/** Open tasks waiting for a day, the ones due first at the top. */
-internal fun PlannerWeek.toBook(): List<PlannerTask> =
+/** Open tasks without a day, the ones due first at the top. */
+private fun PlannerWeek.withoutDay(): List<PlannerTask> =
     tasks.filter { !it.done && (!it.booked || it.goes_on) }.sortedWith(compareBy(nullsLast()) { it.due })
+
+/** Its customer still has to answer. */
+private val PlannerTask.isPicking: Boolean get() = offer != null && offer.picked_at == null
+
+/** The ones that wait for somebody to give them a day, a customer's answer first. */
+internal fun PlannerWeek.toBook(): List<PlannerTask> =
+    withoutDay().filterNot { it.isPicking }.sortedByDescending { it.offer != null }
+
+/** The ones whose day is up to the customer. */
+internal fun PlannerWeek.offered(): List<PlannerTask> = withoutDay().filter { it.isPicking }
 
 /** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
@@ -512,8 +542,8 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
 
 /**
  * The time that was worked out, also when somebody goes along. On another day, or with somebody else, a visit that moves
- * keeps the time it has as a [booking], unless somebody is busy then and another time is free. Anything else gets the
- * time that is free then.
+ * keeps the time it has as a [booking], and so does one the customer picked, unless somebody is busy then and another
+ * time is free. Anything else gets the time that is free then.
  */
 internal fun PlannerWeek.timesInPlan(
     planned: PlannedTime, who: List<String>, people: List<String>, dates: List<String>, booking: PlannerBooking? = null,
@@ -597,8 +627,20 @@ internal fun PlannerWeek.clashOf(choice: BookingChoice, editing: List<PlannerBoo
             if (isOutside && hasBusinessHours(person.hours)) return PlannerWarning("hours")
         }
     }
-    return late
+    val maybe = held.firstOrNull {
+        val (begins, ends) = spanOf(it.start, it.end)
+        it.assignee_id in choice.assigneeIds && it.date in choice.dates && it.task_id != choice.taskId && begins < until && ends > from
+    }
+    if (maybe != null) return PlannerWarning("offered", customer = maybe.customer)
+    val task = task(choice.taskId)
+    val picked = task?.offer?.picked ?: return late
+    if (choice.dates.singleOrNull() == picked.date && choice.start == picked.start) return late
+    return PlannerWarning("picked", pickedAt = task.offer.picked_at, customer = task.customer_text?.customer)
 }
+
+/** The visit its customer picked, which isn't booked yet. */
+internal val PlannerTask.agreed: PlannerBooking?
+    get() = offer?.picked?.let { PlannerBooking(id = "", task_id = id, date = it.date, start = it.start, end = it.end) }
 
 /** Everybody booked on the same task at the same time: one visit, which is moved and changed together. */
 internal fun PlannerWeek.visitOf(booking: PlannerBooking): List<PlannerBooking> {
