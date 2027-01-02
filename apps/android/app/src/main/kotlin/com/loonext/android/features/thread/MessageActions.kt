@@ -90,6 +90,8 @@ fun MessageActionsSheet(
     onCopied: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    /** The line under it already names who else got it. */
+    showsOthers: Boolean = false,
 ) {
     val clipboard = LocalClipboardManager.current
     val haptics = rememberHaptics()
@@ -99,7 +101,7 @@ fun MessageActionsSheet(
         // viewport height (inert on tall screens).
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(
-                if (selecting) t("thread.selectMessageText") else messageDetails(message, authorName, theirZone, LocalAppLocale.current),
+                if (selecting) t("thread.selectMessageText") else messageDetails(message, authorName, theirZone, showsOthers, LocalAppLocale.current),
                 style = if (selecting) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
                 color = if (selecting) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = (if (selecting) Modifier.asHeading() else Modifier).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -182,7 +184,7 @@ fun MessageActionsSheet(
 }
 
 /** Who, when and whether it arrived: what a text leaves out, said in its menu (D245). */
-internal fun messageDetails(message: Message, authorName: String, theirZone: ZoneId?, locale: String): String {
+internal fun messageDetails(message: Message, authorName: String, theirZone: ZoneId?, showsOthers: Boolean, locale: String): String {
     val at = parseServerTime(message.created_at)
     val theirs = theirZone?.takeIf { at != null && it.rules.getOffset(at) != ZoneId.systemDefault().rules.getOffset(at) }
     return listOfNotNull(
@@ -197,6 +199,7 @@ internal fun messageDetails(message: Message, authorName: String, theirZone: Zon
             message.direction == MessageDirection.OUTBOUND && message.status == MessageStatus.DELIVERED
         },
         message.edited_at?.let { AppStrings.translate(locale, "contactsTasks.commentEdited") },
+        message.also_to?.takeIf { !showsOthers && it.isNotEmpty() }?.let { alsoSentTo(it, locale).replaceFirstChar(Char::lowercase) },
     ).joinToString(", ")
 }
 

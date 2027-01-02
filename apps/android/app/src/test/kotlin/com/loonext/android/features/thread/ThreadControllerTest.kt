@@ -39,6 +39,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -141,6 +144,7 @@ class ThreadControllerTest {
     private var releaseBlockedRead: CountDownLatch? = null
 
     /** #696: the body of the last POST /v1/blocked-senders, and the last DELETE path. */
+    private val changes = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val blockPosted = AtomicReference<String?>(null)
     private val unblockedPath = AtomicReference<String?>(null)
 
@@ -232,6 +236,15 @@ class ThreadControllerTest {
                         unblockedPath.set(path)
                         blockedRows = "[]"
                         MockResponse(code = 204)
+                    }
+
+                    request.method == "PATCH" && path == "/v1/conversations/c1" -> {
+                        val change = request.body?.utf8().orEmpty()
+                        changes += change
+                        val sent = Json.parseToJsonElement(change).jsonObject
+                        sent["status"]?.let { serverDetail = serverDetail.copy(status = it.jsonPrimitive.content) }
+                        sent["assigned_user_id"]?.let { serverDetail = serverDetail.copy(assigned_user_id = it.jsonPrimitive.contentOrNull) }
+                        MockResponse(code = 200, body = respJson.encodeToString(serverDetail))
                     }
 
                     request.method == "DELETE" && path == "/v1/attachments/f1" -> MockResponse(code = fileDeleteStatus)
@@ -630,6 +643,37 @@ class ThreadControllerTest {
         val controller = controller()
         controller.start()
         awaitUntil { controller.blockedSender?.id == "b9" }
+    }
+
+    @Test
+    fun `closing offers the way back, and reopening doesn't`() {
+        val controller = controller()
+        controller.start()
+        awaitUntil { controller.conversation != null }
+        controller.setStatus("closed")
+        awaitUntil { controller.notice != null }
+        assertEquals("Conversation closed", controller.notice?.text)
+        assertEquals("Undo", controller.notice?.actionLabel)
+        val offered = controller.notice
+        offered?.action?.invoke()
+        awaitUntil { controller.conversation?.status == "open" }
+        assertEquals(listOf("""{"status":"closed"}""", """{"status":"open"}"""), changes)
+        assertEquals("no second notice", offered, controller.notice)
+    }
+
+    @Test
+    fun `giving it to somebody offers the way back to whoever had it`() {
+        serverDetail = serverDetail.copy(assigned_user_id = "u2")
+        val controller = controller()
+        controller.start()
+        awaitUntil { controller.conversation != null }
+        controller.setAssignee("u2")
+        controller.setAssignee("u1")
+        awaitUntil { controller.notice != null }
+        assertEquals("Assigned to you", controller.notice?.text)
+        controller.notice?.action?.invoke()
+        awaitUntil { controller.conversation?.assigned_user_id == "u2" }
+        assertEquals(listOf("""{"assigned_user_id":"u1"}""", """{"assigned_user_id":"u2"}"""), changes)
     }
 
     private fun noteWithTwoFiles() = msg("n1", T3).copy(

@@ -15,6 +15,10 @@ package com.loonext.android.features.contacts
 object Nanp {
     private val phoneInput = Regex("""\+?[0-9\s().-]*""")
     private val tollFree = Regex("""\+1(?:800|833|844|855|866|877|888)[2-9][0-9]{6}""")
+    private val unseen = Regex("[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]")
+    private val longDash = Regex("[\u2010-\u2015\u2212]")
+    private val link = Regex("^tel:", RegexOption.IGNORE_CASE)
+    private val slashed = Regex("""^((?:\+?1[\s.-]*)?\(?[0-9]{3}\)?)\s*/\s*""")
     private val serviceCode = Regex("(?:[2-9]11|112|988)")
     private val nonGeographic5xx = setOf("521", "523", "524", "525", "526", "527", "528", "529", "532")
 
@@ -93,9 +97,19 @@ object Nanp {
     fun emergencyOrServiceCode(raw: String): String? =
         raw.trim().takeIf(serviceCode::matches)
 
+    /**
+     * A number as copied from a contact card, a web page or a chat: with marks nobody sees,
+     * long dashes, "tel:" in front, or a slash after the area code. As `plainPhoneInput` in
+     * packages/shared/src/nanp.ts.
+     */
+    fun plain(raw: String): String =
+        raw.replace(unseen, "").replace(longDash, "-").replace('\u00A0', ' ').trim()
+            .replace(link, "").trim()
+            .replace(slashed) { it.groupValues[1] + "-" }
+
     /** A complete US/CA or toll-free number entered as national or +1 format. */
     fun normalize(raw: String): String? {
-        val input = raw.trim()
+        val input = plain(raw)
         if (!phoneInput.matches(input)) return null
         if (input.startsWith("+") && !input.startsWith("+1")) return null
         val digits = input.filter { it in '0'..'9' }
@@ -109,7 +123,7 @@ object Nanp {
 
     /** Format a partial number while preserving input that needs correction. */
     fun formatAsYouType(raw: String): String {
-        val input = raw.trim()
+        val input = plain(raw)
         if (!phoneInput.matches(input) || (input.startsWith("+") && !input.startsWith("+1"))) return raw
         var digits = input.filter { it in '0'..'9' }
         if (input.startsWith("+1") || (digits.length == 11 && digits.startsWith("1"))) {

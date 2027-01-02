@@ -756,14 +756,15 @@ jobs:
       # Unconditional rather than "only when the PR has 2+ commits": the commit
       # count changes with every push, and a rule that switches itself off is one
       # nobody can rely on.
+      # The title is read when this runs, like the description below, so a title
+      # that is put right passes on a rerun. The one in the event never changes.
       - name: Check the pull request title
         if: github.event_name == 'pull_request'
         env:
-          # Through the environment, never interpolated into the script — a title
-          # is attacker-controlled text on a fork PR and `${{ }}` here would run it.
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          printf '%s\n' "$PR_TITLE" > /tmp/pr-title.txt
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER" --jq .title > /tmp/pr-title.txt
           node scripts/check-commit-message.mjs /tmp/pr-title.txt
 
       # D238: a change to a screen says how its design review went. The script

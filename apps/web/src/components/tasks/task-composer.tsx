@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2, Paperclip } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { StagedFileChips } from "@/components/attachments/staged-file-chips";
@@ -16,6 +16,7 @@ import { useCreateTaskNote } from "@/lib/api/tasks";
 import { isFilePaste } from "@/lib/attachments/clipboard";
 import type { StagedUploadResult } from "@/lib/attachments/upload-chain";
 import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS_PER_OWNER } from "@/lib/attachments/validate";
+import { loadDraft, saveDraft } from "@/lib/messaging/composer-drafts";
 
 import { ReferencePicker } from "./reference-picker";
 import { useReferenceTrigger } from "./use-reference-trigger";
@@ -37,6 +38,7 @@ export function TaskNoteComposer({
   const upload = useUploadNoteFiles();
   return (
     <Composer
+      taskId={taskId}
       maxLength={NOTE_MAX_LENGTH}
       onPost={(body) => create.mutateAsync({ taskId, body })}
       onUpload={(noteId, files) => upload.mutateAsync({ noteId, files })}
@@ -56,6 +58,7 @@ export function TaskCommentComposer({
   const upload = useUploadCommentFiles(taskId);
   return (
     <Composer
+      taskId={taskId}
       maxLength={COMMENT_MAX_LENGTH}
       onPost={(body) => add.mutateAsync({ body })}
       onUpload={(commentId, files) => upload.mutateAsync({ commentId, files })}
@@ -64,20 +67,25 @@ export function TaskCommentComposer({
   );
 }
 
-/** The note posts first, then its files, so a file that fails never loses the words. */
+/** The words stay on this browser until they are posted, so closing the task loses none.
+ * The note posts first, then its files, so a file that fails never loses the words. */
 function Composer({
+  taskId,
   maxLength,
   onPost,
   onUpload,
   onPosted,
 }: {
+  taskId: string;
   maxLength: number;
   onPost: (body: string) => Promise<{ id: string }>;
   onUpload: (id: string, files: File[]) => Promise<StagedUploadResult>;
   onPosted: (id: string) => void;
 }) {
   const t = useT();
-  const [body, setBody] = useState("");
+  const draft = `task:${taskId}`;
+  const [body, setBody] = useState(() => loadDraft(draft));
+  useEffect(() => saveDraft(draft, body), [draft, body]);
   const [posting, setPosting] = useState(false);
   /** The note that went without these files, so posting again adds them to it. */
   const [noteMissingFiles, setNoteMissingFiles] = useState<string | null>(null);
@@ -101,6 +109,8 @@ function Composer({
     try {
       noteId = unfinished ?? (await onPost(words)).id;
     } catch {
+      // Saved as well as shown: the task may be closed by now.
+      saveDraft(draft, body);
       setBody(body);
       stage.restore(draftFiles);
       toast.error(t("tasks.notePostFailed"));

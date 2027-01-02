@@ -21,6 +21,7 @@
  * change any of them.
  */
 import { contactImportColumnCount, detectContactColumns } from './contact-import-headers';
+import { normalizeNanpInput } from './nanp';
 import type { ContactImportField, ContactImportMapping } from './contact-import-headers';
 
 /**
@@ -819,3 +820,16 @@ export const VCARD_IMPORT_MAX_CARDS = CONTACT_IMPORT_MAX_ROWS;
 
 /** Bytes of vCard text one import may carry. Bigger: a card is verbose. */
 export const VCARD_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The number a row is imported under: its phone, or the first good one of its other
+ * numbers when that cell is empty or holds no number. Null when it has none.
+ */
+export function contactImportPhone(phone: string, otherPhones: string): string | null {
+  for (const cell of [phone, ...otherPhones.split(";")]) {
+    // A spreadsheet we exported guards a leading "+" with an apostrophe.
+    const e164 = normalizeNanpInput(cell.trim().replace(/^'(?=\+)/, ""));
+    if (e164) return e164;
+  }
+  return null;
+}

@@ -13,6 +13,7 @@ import {
   CONTACT_IMPORT_UNREADABLE_ENCODING,
   CONTACT_IMPORT_VCARD_PROPERTY_FIELD,
   contactImportColumnMismatchMessage,
+  contactImportPhone,
   contactImportUndeclaredColumnsMessage,
   contactImportUndeclaredColumnsReference,
   contactImportUndeclaredPropertiesMessage,
@@ -28,6 +29,15 @@ import {
   VCARD_MAPPED_PROPERTIES,
   vcardParameterProperty,
 } from "./contact-import";
+
+describe(contactImportPhone, () => {
+  it("takes the first good other number when the phone cell holds none", () => {
+    expect(contactImportPhone("(416) 555-0182", "416-555-0199")).toBe("+14165550182");
+    expect(contactImportPhone("", "none; 416-555-0199;416-555-0133")).toBe("+14165550199");
+    expect(contactImportPhone("n/a", "'+14165550199")).toBe("+14165550199");
+    expect(contactImportPhone("", "")).toBeNull();
+  });
+});
 
 describe("#248 the wire form of a column declaration", () => {
   it("round-trips a plain declaration", () => {
