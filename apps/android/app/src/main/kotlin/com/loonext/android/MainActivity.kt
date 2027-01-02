@@ -177,6 +177,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.loonext.android.ui.common.ConnectionNotice
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.noticeHost
 
@@ -939,7 +940,7 @@ private fun ReadyShell(
                 // D352: a customer kept for no signal is read again, and goes when they were deleted.
                 "contact" -> {
                     val id = (event.payload["contact_id"] as? JsonPrimitive)?.contentOrNull
-                    graph.appScope.launch { graph.api.renewKeptContact(companyId, id) }
+                    graph.appScope.launch { if (graph.api.renewKeptContact(companyId, id)) graph.myDay.keepAgain() }
                 }
                 else -> Unit
             }
@@ -1441,21 +1442,7 @@ private fun ReadyShell(
 
 @Composable
 private fun ReadyShellFrame(connectionNotice: String?, content: @Composable BoxScope.() -> Unit) {
-    val insets = if (connectionNotice != null) Modifier.statusBarsPadding() else Modifier
-    Column(Modifier.fillMaxSize().then(insets)) {
-        if (connectionNotice != null) {
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text(
-                    connectionNotice,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), content = content)
-    }
+    ConnectionNotice(connectionNotice, if (connectionNotice != null) Modifier.statusBarsPadding() else Modifier, content)
 }
 
 @Composable

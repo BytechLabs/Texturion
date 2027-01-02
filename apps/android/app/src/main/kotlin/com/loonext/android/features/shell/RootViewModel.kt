@@ -182,10 +182,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                 // thread, calls, tasks, notifications — of every frame while this
                 // one waited on /v1/me behind a captive portal.
                 if (event.event == "access.changed") {
-                    viewModelScope.launch {
-                        graph.api.forgetKept()
-                        reconnectRealtime()
-                    }
+                    viewModelScope.launch { reconnectRealtime() }
                 }
             }
         }
@@ -392,6 +389,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         graph.prefs.setWorkspaceLocale(
             refreshed.memberships.firstOrNull { it.company_id == ready.companyId }?.locale,
         )
+        keepOnlyWhatTheyMaySee(refreshed, ready.companyId)
         val session = graph.sessionStore.session.first() ?: return false
         graph.realtime.connect(
             ready.companyId,
@@ -406,6 +404,13 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
         // being offered it here rather than on their next app launch.
         _state.value = RootState.Ready(refreshed, ready.companyId)
         return true
+    }
+
+    /** D352: with a number or a role gone, nothing the phone kept for it may stay. */
+    private suspend fun keepOnlyWhatTheyMaySee(me: Me, companyId: String) {
+        val numbers = me.company?.numbers ?: return
+        val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
+        if (graph.api.keepOnlyFor(companyId, numbers.map { it.id } + "role:$role")) graph.myDay.keepAgain()
     }
 
     private suspend fun bootstrap(staleOnly: Boolean = false) {
@@ -549,6 +554,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                 _state.value = RootState.SignedOut
                 return
             }
+            if (hydrated != null) keepOnlyWhatTheyMaySee(hydrated, membership.company_id)
             _state.value = RootState.Ready(view, membership.company_id)
             graph.flushOutbox()
             if (hydrated != null && mfa != null) {

@@ -161,35 +161,105 @@ final class MyDayTests: XCTestCase {
         XCTAssertEqual(last, "/v1/contacts/\(Self.id(9))")
     }
 
-    func testNothingStaysOnceSomebodyMaySeeLessAndADeletedCustomerGoes() async throws {
+    private func contact(_ api: ApiClient, _ number: Int = 9) async -> Contact? {
+        await api.cachedGet("/v1/contacts/\(Self.id(number))", companyId: "c1")
+    }
+
+    private func task(_ api: ApiClient) async -> TaskDetail? {
+        await api.cachedGet("/v1/tasks/\(Self.id(1))", companyId: "c1")
+    }
+
+    func testAPlannerChangeWhoseAnswerWasLostIsLookedAtAgainAndTheWeekStaysMeanwhile() async {
         let api = client()
         let day = MyDay(api: api)
-        let customer: ApiPath = "/v1/contacts/\(Self.id(9))"
-        let task: ApiPath = "/v1/tasks/\(Self.id(1))"
         await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
-        await server.setGone(customer.description)
-        await api.renewKeptContact(companyId: "c1", contactId: Self.id(9))
-        var keptCustomer: Contact? = await api.cachedGet(customer, companyId: "c1")
-        XCTAssertNil(keptCustomer)
-        var keptTask: TaskDetail? = await api.cachedGet(task, companyId: "c1")
-        XCTAssertNotNil(keptTask)
-
-        await server.setGone(nil)
-        let _: Contact = try await api.get(customer, companyId: "c1")
-        // Several at once, without saying who.
-        await api.renewKeptContact(companyId: "c1", contactId: nil)
-        keptCustomer = await api.cachedGet(customer, companyId: "c1")
-        XCTAssertNil(keptCustomer)
-
-        await api.forgetKept()
-        keptTask = await api.cachedGet(task, companyId: "c1")
-        XCTAssertNil(keptTask)
+        await server.setStatus(nil)
+        _ = try? await api.raw("PUT", "/v1/planner/bookings", body: Data("{}".utf8), companyId: "c1")
+        let week: PlannerWeek? = await api.cachedGet("/v1/planner", query: PlannerWeek.query(day: "2027-01-04"), companyId: "c1")
+        XCTAssertEqual(week?.bookings.count, 5)
+        await server.setStatus(200)
         await server.forgetAsked()
-        // A customer nobody kept isn't read for a change somewhere else.
-        await api.renewKeptContact(companyId: "c1", contactId: Self.id(9))
         await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        let asked = await server.asked
+        XCTAssertEqual(asked, ["/v1/planner?2027-01-04"])
+    }
+
+    func testADeletedCustomerTakesEverythingAlongForTheirNameIsInTheTaskToo() async {
+        let api = client()
+        let day = MyDay(api: api)
+        await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        await server.setGone("/v1/contacts/\(Self.id(9))")
+        let isGone = await api.renewKeptContact(companyId: "c1", contactId: Self.id(9))
+        XCTAssertTrue(isGone)
+        let kept = await task(api)
+        XCTAssertNil(kept)
+        await server.forgetAsked()
+        // One the phone doesn't keep isn't read for a change somewhere else.
+        let again = await api.renewKeptContact(companyId: "c1", contactId: Self.id(9))
+        XCTAssertFalse(again)
+        await day.keepAgain()
         let asked = await server.asked.count
         XCTAssertEqual(asked, 6)
+    }
+
+    func testAfterSeveralCustomersChangedAtOnceOnlyThoseOfTheDayAreReadAgain() async {
+        let api = client()
+        let day = MyDay(api: api)
+        await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        await server.forgetAsked()
+        let isGone = await api.renewKeptContact(companyId: "c1", contactId: nil)
+        XCTAssertTrue(isGone)
+        let dropped = await contact(api)
+        XCTAssertNil(dropped)
+        await day.keepAgain()
+        let asked = await server.asked
+        XCTAssertEqual(asked, ["/v1/contacts/\(Self.id(9))"])
+    }
+
+    func testACustomerDeletedWhileTheAppWasClosedGoesWithTheNextDayThatIsRead() async throws {
+        let api = client()
+        let _: Contact = try await api.get("/v1/contacts/\(Self.id(8))", companyId: "c1")
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+            let before = Date(timeIntervalSinceNow: -60)
+            try FileManager.default.setAttributes([.modificationDate: before], ofItemAtPath: file.path)
+        }
+        await MyDay(api: api).keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        let old = await contact(api, 8)
+        XCTAssertNil(old)
+        let today = await contact(api)
+        XCTAssertNotNil(today)
+    }
+
+    func testNothingStaysOnceANumberOrARoleIsGoneAndANewNumberChangesNothing() async {
+        let api = client()
+        var isLess = await api.keepOnly(for: "c1", sees: ["n1", "n2", "role:member"])
+        XCTAssertFalse(isLess)
+        await MyDay(api: api).keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        isLess = await api.keepOnly(for: "c1", sees: ["n1", "n2", "n3", "role:member"])
+        XCTAssertFalse(isLess)
+        var kept = await task(api)
+        XCTAssertNotNil(kept)
+        isLess = await api.keepOnly(for: "c1", sees: ["n1", "n3", "role:member"])
+        XCTAssertTrue(isLess)
+        kept = await task(api)
+        XCTAssertNil(kept)
+        isLess = await api.keepOnly(for: "c1", sees: ["n1", "n3", "role:member"])
+        XCTAssertFalse(isLess)
+    }
+
+    func testAServerInTroubleIsAskedAgainAfterTwoMinutes() async {
+        var now = Date()
+        let day = MyDay(api: client(), now: { now })
+        await server.setStatus(503)
+        await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        let once = await server.asked.count
+        XCTAssertEqual(once, 1)
+        await server.setStatus(200)
+        now = now.addingTimeInterval(2 * 60)
+        await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        let asked = await server.asked.count
+        XCTAssertEqual(asked, 7)
     }
 
     func testWhatNobodyLookedAtForTwoWeeksGoes() async throws {

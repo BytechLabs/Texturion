@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.SecretKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -29,12 +30,28 @@ private data class OfflineReadEntry(val key: String, val body: String)
 class OfflineReadCache(private val directory: File, private val diskKey: SecretKey? = null) {
     private val lock = Mutex()
 
-    /** Counts how often everything was forgotten, and the Planner's weeks. An answer asked for before that isn't kept. */
+    /** How often everything was forgotten, the Planner may have changed, and all customers were dropped. */
     @Volatile var clears = 0
         private set
 
     @Volatile var plannerChanges = 0
         private set
+
+    @Volatile var contactChanges = 0
+        private set
+
+    private val changes = ConcurrentHashMap<String, Int>()
+
+    /** Taken before asking the server. When it is another one by the time of the answer, that answer is too old to keep. */
+    fun mark(key: String): List<Int> {
+        val kind = kindOf(key)
+        return listOf(
+            clears,
+            if (kind == PLANNER_FILES) plannerChanges else 0,
+            if (kind == CONTACT_FILES) contactChanges else 0,
+            changes[key] ?: 0,
+        )
+    }
 
     suspend fun read(key: String): String? = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -81,23 +98,39 @@ class OfflineReadCache(private val directory: File, private val diskKey: SecretK
     }
 
     /** After somebody changed the Planner: an old week would show a visit as never booked. */
-    suspend fun forgetPlanner() {
-        withContext(NonCancellable + Dispatchers.IO) {
-            lock.withLock {
-                plannerChanges++
-                forget(PLANNER_FILES)
-            }
-        }
+    suspend fun forgetPlanner() = locked {
+        plannerChanges++
+        forget(PLANNER_FILES)
+    }
+
+    /** A change whose answer got lost. The weeks stay: with no signal they are all there is. */
+    fun doubtPlanner() {
+        plannerChanges++
     }
 
     /** After several customers changed or were deleted at once, without saying who. */
-    suspend fun forgetContacts() = withContext(NonCancellable + Dispatchers.IO) { lock.withLock { forget(CONTACT_FILES) } }
-
-    private fun forget(kind: String) {
-        runCatching { directory.listFiles { file -> file.name.startsWith(kind) }.orEmpty().forEach { it.delete() } }
+    suspend fun forgetContacts() = locked {
+        contactChanges++
+        forget(CONTACT_FILES)
     }
 
-    suspend fun has(key: String): Boolean = withContext(Dispatchers.IO) { lock.withLock { fileFor(key).isFile } }
+    /** Customers nobody needed since [time]. One that was deleted while the app was closed goes with them. */
+    suspend fun forgetContactsBefore(time: Long) = locked { forget(CONTACT_FILES) { it.lastModified() < time } }
+
+    /** When [key] was last used, or null when it isn't kept. An answer on its way is too old to keep from here on. */
+    suspend fun doubt(key: String): Long? = locked {
+        changes.merge(key, 1, Int::plus)
+        fileFor(key).takeIf(File::isFile)?.lastModified()
+    }
+
+    /** Reading something again because it changed is no reason to keep it longer. */
+    suspend fun setUsed(key: String, time: Long) = locked { fileFor(key).setLastModified(time) }
+
+    private fun forget(kind: String, which: (File) -> Boolean = { true }) {
+        runCatching { directory.listFiles { file -> file.name.startsWith(kind) && which(file) }.orEmpty().forEach { it.delete() } }
+    }
+
+    private suspend fun <T> locked(work: () -> T): T = withContext(NonCancellable + Dispatchers.IO) { lock.withLock { work() } }
 
     suspend fun clear() {
         withContext(NonCancellable + Dispatchers.IO) {
@@ -110,12 +143,13 @@ class OfflineReadCache(private val directory: File, private val diskKey: SecretK
 
     private fun fileFor(key: String): File {
         val hash = MessageDigest.getInstance("SHA-256").digest(key.encodeToByteArray())
-        val kind = when {
-            "\"/v1/planner\"" in key -> PLANNER_FILES
-            "\"/v1/contacts/" in key -> CONTACT_FILES
-            else -> ""
-        }
-        return File(directory, kind + hash.joinToString("") { "%02x".format(it) } + ".read")
+        return File(directory, kindOf(key) + hash.joinToString("") { "%02x".format(it) } + ".read")
+    }
+
+    private fun kindOf(key: String) = when {
+        "\"/v1/planner\"" in key -> PLANNER_FILES
+        "\"/v1/contacts/" in key -> CONTACT_FILES
+        else -> ""
     }
 
     private fun isOld(file: File) = System.currentTimeMillis() - file.lastModified() > KEPT_FOR_MS

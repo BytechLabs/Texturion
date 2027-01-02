@@ -78,6 +78,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -181,6 +182,7 @@ class PlannerTest {
     private val sent = CopyOnWriteArrayList<Pair<String, String>>()
     private val undone = CopyOnWriteArrayList<String>()
     private val opened = mutableListOf<String>()
+    @Volatile private var reachable = true
     private val json = Json { ignoreUnknownKeys = true }
 
     private lateinit var server: MockWebServer
@@ -190,6 +192,7 @@ class PlannerTest {
         val call = "${request.method} ${request.url.encodedPath}"
         val body = request.body?.utf8().orEmpty()
         if (request.method != "GET") sent += call to body
+        if (!reachable) return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
         return when (call) {
             "GET /v1/planner" -> {
                 val day = request.url.queryParameter("day").orEmpty().also { asked += it }
@@ -346,7 +349,7 @@ class PlannerTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `with no signal it says so, since this week may be an older one`() {
+    fun `with no signal it only shows, and a visit opens its task`() {
         show()
         compose.onNodeWithText("You’re offline.").assertDoesNotExist()
         shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(ConnectivityManager::class.java)).networkCallbacks.forEach {
@@ -356,6 +359,26 @@ class PlannerTest {
         }
         waitFor("You’re offline.")
         compose.keepPicture("planner-offline")
+        for (gone in listOf("Move day", "Book")) compose.onNodeWithText(gone).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
+        compose.onNodeWithText("Inspect sink leak").performClick()
+        compose.waitUntil(10_000) { opened.isNotEmpty() }
+    }
+
+    @Test
+    fun `a week that can't be read again stays, and says so until it can`() {
+        show()
+        reachable = false
+        // One the phone doesn't have says so, and isn't an empty week.
+        compose.onNodeWithContentDescription("Next week").performClick()
+        waitFor("Try again")
+        compose.onNodeWithContentDescription("Previous week").performClick()
+        waitFor("Can’t reach Loonext right now. Trying again.")
+        compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
+        compose.onNodeWithText("Inspect sink leak").assertExists()
+        reachable = true
+        compose.mainClock.advanceTimeBy(20_000)
+        compose.waitUntil(30_000) { compose.onAllNodes(hasContentDescription("Book a task")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

@@ -20,6 +20,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -54,6 +55,7 @@ class MyDayTest {
 
     /** Wednesday. */
     private val today = LocalDate.parse("2027-01-06")
+    private val monday = LocalDate.parse("2027-01-04")
 
     private fun booking(n: Int, date: String, who: String?) =
         """{"id":"b$n","task_id":"${id(n)}","assignee_id":${who?.let { "\"$it\"" }},"date":"$date","start":"09:00","end":"10:00"}"""
@@ -97,7 +99,7 @@ class MyDayTest {
         )
 
         server.close()
-        assertEquals(5, PlannerApi(api, "c1").week(LocalDate.parse("2027-01-04")).bookings.size)
+        assertEquals(5, PlannerApi(api, "c1").keptWeek(monday)?.bookings?.size)
         assertEquals("Job ${id(1)}", TaskMutations(api).detail("c1", id(1)).title)
         assertEquals("The gate code is 4410", TaskMutations(api).activity("c1", id(1)).data.single().body)
         assertEquals("+14165550142", MessagingRepository(api).contact("c1", id(9)).phone_e164)
@@ -124,7 +126,7 @@ class MyDayTest {
         asked.clear()
         api.raw("PUT", "/v1/planner/bookings", body = "{}", companyId = "c1")
         signal = false
-        assertTrue(runCatching { PlannerApi(api, "c1").week(LocalDate.parse("2027-01-04")) }.isFailure)
+        assertTrue(PlannerApi(api, "c1").keptWeek(monday) == null)
         signal = true
         day.keep("c1", "me", today)
         day.keep("c1", "me", today)
@@ -151,31 +153,75 @@ class MyDayTest {
     }
 
     @Test
-    fun `nothing stays once somebody may see less, and a deleted customer goes`() = runTest {
+    fun `a planner change whose answer was lost is looked at again, and the week stays meanwhile`() = runTest {
+        day.keep("c1", "me", today)
+        signal = false
+        runCatching { api.raw("PUT", "/v1/planner/bookings", body = "{}", companyId = "c1") }
+        assertEquals(5, PlannerApi(api, "c1").keptWeek(monday)?.bookings?.size)
+        signal = true
+        asked.clear()
+        day.keep("c1", "me", today)
+        assertEquals(listOf("/v1/planner?2027-01-04"), asked.toList())
+    }
+
+    @Test
+    fun `a deleted customer takes everything along, for their name is in the task too`() = runTest {
         day.keep("c1", "me", today)
         refused = "/v1/contacts/${id(9)}"
-        api.renewKeptContact("c1", id(9))
+        assertTrue(api.renewKeptContact("c1", id(9)))
         signal = false
-        assertTrue(runCatching { MessagingRepository(api).contact("c1", id(9)) }.isFailure)
-        assertTrue(runCatching { TaskMutations(api).detail("c1", id(1)) }.isSuccess)
-
-        signal = true
-        refused = null
-        api.get<Contact>("/v1/contacts/${id(9)}", companyId = "c1")
-        // Several at once, without saying who.
-        api.renewKeptContact("c1", null)
-        signal = false
-        assertTrue(runCatching { MessagingRepository(api).contact("c1", id(9)) }.isFailure)
-
-        api.forgetKept()
         assertTrue(runCatching { TaskMutations(api).detail("c1", id(1)) }.isFailure)
         signal = true
         asked.clear()
-        // A customer nobody kept isn't read for a change somewhere else.
-        api.renewKeptContact("c1", id(9))
+        // One the phone doesn't keep isn't read for a change somewhere else.
+        assertFalse(api.renewKeptContact("c1", id(9)))
         assertTrue(asked.isEmpty())
-        day.keep("c1", "me", today)
+        day.keepAgain()
         assertEquals(6, asked.size)
+    }
+
+    @Test
+    fun `after several customers changed at once only those of the day are read again`() = runTest {
+        day.keep("c1", "me", today)
+        asked.clear()
+        assertTrue(api.renewKeptContact("c1", null))
+        day.keepAgain()
+        assertEquals(listOf("/v1/contacts/${id(9)}"), asked.toList())
+    }
+
+    @Test
+    fun `a customer deleted while the app was closed goes with the next day that is read`() = runTest {
+        val before = "/v1/contacts/${id(8)}"
+        api.get<Contact>(before, companyId = "c1")
+        temp.root.walk().filter { it.name.startsWith("contact-") }.forEach { it.setLastModified(System.currentTimeMillis() - 60_000) }
+        day.keep("c1", "me", today)
+        signal = false
+        assertTrue(runCatching { api.get<Contact>(before, companyId = "c1") }.isFailure)
+        assertTrue(runCatching { MessagingRepository(api).contact("c1", id(9)) }.isSuccess)
+    }
+
+    @Test
+    fun `nothing stays once a number or a role is gone, and a new number changes nothing`() = runTest {
+        assertFalse(api.keepOnlyFor("c1", listOf("n1", "n2", "role:member")))
+        day.keep("c1", "me", today)
+        assertFalse(api.keepOnlyFor("c1", listOf("n1", "n2", "n3", "role:member")))
+        signal = false
+        assertTrue(runCatching { TaskMutations(api).detail("c1", id(1)) }.isSuccess)
+        assertTrue(api.keepOnlyFor("c1", listOf("n1", "n3", "role:member")))
+        assertTrue(runCatching { TaskMutations(api).detail("c1", id(1)) }.isFailure)
+        assertFalse(api.keepOnlyFor("c1", listOf("n1", "n3", "role:member")))
+    }
+
+    @Test
+    fun `a server in trouble is asked again after two minutes`() = runTest {
+        status = 503
+        day.keep("c1", "me", today)
+        day.keep("c1", "me", today)
+        assertEquals(1, asked.size)
+        status = 200
+        elapsed = 2 * 60 * 1000L
+        day.keep("c1", "me", today)
+        assertEquals(7, asked.size)
     }
 
     @Test

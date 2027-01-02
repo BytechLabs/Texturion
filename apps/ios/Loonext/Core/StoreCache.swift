@@ -12,13 +12,27 @@ private let cachedRecordId = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 private let detailRoutePattern = "^/v1/(conversations/\(cachedRecordId)(/messages|/events)?|tasks/\(cachedRecordId)(/activity)?|contacts/\(cachedRecordId))$"
 
 actor StoreCache {
-    /// How often everything was forgotten, and the Planner's weeks. An answer asked for before that isn't kept.
+    /// How often everything was forgotten, the Planner may have changed, and all customers were dropped.
     struct Forgotten: Equatable, Sendable {
         var all = 0
         var planner = 0
+        var contacts = 0
     }
 
     private(set) var forgotten = Forgotten()
+    private var changes: [String: Int] = [:]
+
+    /// Taken before asking the server. When it is another one by the time of the answer, that answer is too old to keep.
+    func mark(_ key: String) -> [Int] {
+        let kind = Self.kind(of: key)
+        return [
+            forgotten.all,
+            kind == plannerFiles ? forgotten.planner : 0,
+            kind == contactFiles ? forgotten.contacts : 0,
+            changes[key] ?? 0,
+        ]
+    }
+
     /// `NSCache` can't be asked what it holds.
     private var inMemory: [String: Set<String>] = [:]
     private let directory: URL
@@ -57,9 +71,9 @@ actor StoreCache {
     }
 
     func write(
-        _ data: Data, for key: String, onDisk: Bool = true, asked: Forgotten? = nil, whileSignedIn: @Sendable () -> Bool
+        _ data: Data, for key: String, onDisk: Bool = true, asked: [Int]? = nil, whileSignedIn: @Sendable () -> Bool
     ) {
-        guard data.count < readCacheCapacity, whileSignedIn(), asked == nil || asked == forgotten else { return }
+        guard data.count < readCacheCapacity, whileSignedIn(), asked == nil || asked == mark(key) else { return }
         remember(data, for: key)
         guard onDisk, let encryptionKey = encryptionKey(create: true),
               let sealed = try? AES.GCM.seal(data, using: encryptionKey, authenticating: Data(key.utf8)),
@@ -78,21 +92,46 @@ actor StoreCache {
         try? FileManager.default.removeItem(at: fileURL(key))
     }
 
-    func has(_ key: String) -> Bool { FileManager.default.fileExists(atPath: fileURL(key).path) }
-
     /// After somebody changed the Planner: an old week would show a visit as never booked.
     func forgetPlanner() {
         forgotten.planner += 1
         forget(plannerFiles)
     }
 
-    /// After several customers changed or were deleted at once, without saying who.
-    func forgetContacts() { forget(contactFiles) }
+    /// A change whose answer got lost. The weeks stay: with no signal they are all there is.
+    func doubtPlanner() { forgotten.planner += 1 }
 
-    private func forget(_ kind: String) {
+    /// After several customers changed or were deleted at once, without saying who.
+    func forgetContacts() {
+        forgotten.contacts += 1
+        forget(contactFiles)
+    }
+
+    /// Customers nobody needed since `time`. One that was deleted while the app was closed goes with them.
+    func forgetContacts(before time: Date) { forget(contactFiles) { $0 < time } }
+
+    /// When `key` was last used, or nil when it isn't kept. An answer on its way is too old to keep from here on.
+    func doubt(_ key: String) -> Date? {
+        changes[key, default: 0] += 1
+        return used(fileURL(key))
+    }
+
+    /// Reading something again because it changed is no reason to keep it longer.
+    func setUsed(_ key: String, _ time: Date) {
+        try? FileManager.default.setAttributes([.modificationDate: time], ofItemAtPath: fileURL(key).path)
+    }
+
+    private func used(_ file: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+    }
+
+    private func forget(_ kind: String, where isOut: (Date) -> Bool = { _ in true }) {
+        // Left in memory it would be shown from there. What stays on the disk is read again from it.
         for key in inMemory.removeValue(forKey: kind) ?? [] { memory.removeObject(forKey: key as NSString) }
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.lastPathComponent.hasPrefix(kind) { try? FileManager.default.removeItem(at: file) }
+        for file in files where file.lastPathComponent.hasPrefix(kind) && isOut(used(file) ?? .distantPast) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     private func remember(_ data: Data, for key: String) {

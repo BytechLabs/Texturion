@@ -217,13 +217,7 @@ struct ShellView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if ConnectionWatch.shared.offline || root.usingCachedWorkspace {
-                Text(AppStrings.translate(appLocale, connectionNotice))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(BrandColor.amberBg)
+                ConnectionNotice(message: AppStrings.translate(appLocale, connectionNotice))
             }
         }
         .tint(BrandColor.olive)
@@ -378,7 +372,9 @@ struct ShellView: View {
                 // D352: a customer kept for no signal is read again, and goes when they were deleted.
                 if event.event == "contact.changed" {
                     let id = event.payload["contact_id"]?.stringValue
-                    Task { await graph.api.renewKeptContact(companyId: companyId, contactId: id) }
+                    Task {
+                        if await graph.api.renewKeptContact(companyId: companyId, contactId: id) { await graph.myDay.keepAgain() }
+                    }
                 }
                 if myRead, event.event == "read.conversation",
                    event.payload["is_read"]?.boolValue == true,
@@ -1213,5 +1209,20 @@ struct PhoneLineMenu: View {
                 label: AppStrings.translate(appLocale, "shell.phoneLine"), onSelect: onSelect
             )
         }
+    }
+}
+
+/// Says over a whole screen that there is no connection.
+struct ConnectionNotice: View {
+    let message: String
+
+    var body: some View {
+        Text(message)
+            .font(.golos(13))
+            .foregroundStyle(BrandColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(BrandColor.amberBg)
     }
 }

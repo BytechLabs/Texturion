@@ -68,11 +68,14 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.core.net.ApiErrorCode
+import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.features.thread.TitleWithArrow
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.ConnectionNotice
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.MainActionButton
@@ -95,6 +98,7 @@ import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -116,8 +120,6 @@ internal fun Planner(
     val locale = LocalAppLocale.current
     val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
     val newTask = remember(companyId) { TaskMutations(graph.api) }
-    val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
-    val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
     val zone = workspaceZone(timezone)
     val today = LocalDate.now(zone)
     /** Null until the first answer says which day to open on. */
@@ -142,6 +144,12 @@ internal fun Planner(
     val snackbar = remember { SnackbarHostState() }
     val week = loaded?.takeIf { it.first == monday }?.second
     val isOffline by graph.connectionWatch.offline.collectAsState()
+    /** It is the week the phone kept, or a newer one couldn't be read. */
+    var isOld by remember { mutableStateOf(false) }
+    // D352: nothing can be changed then. A visit opens its task, with the address and the notes.
+    val isLive = !isOffline && !isOld
+    val canBook = isLive && MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
+    val canSetHours = isLive && MemberRole.has(role, Capability.SETTINGS_MANAGE)
 
     LaunchedEffect(monday, refresh) {
         loadError = null
@@ -154,10 +162,26 @@ internal fun Planner(
             if (mondayOf(first) != monday) return@LaunchedEffect
             // A save on its way shows its own answer, and this one may be older.
             if (!busy || loaded?.first != monday) loaded = monday to fresh
+            isOld = false
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
-            loadError = cause.userMessage(locale)
+            val old = loaded?.takeIf { it.first == monday }?.second
+                ?: planner.keptWeek(monday).takeIf { (cause as? ApiException)?.code == ApiErrorCode.NETWORK }
+            if (old == null) {
+                loadError = cause.userMessage(locale)
+            } else {
+                picked = date
+                loaded = monday to old
+                isOld = true
+            }
+        }
+    }
+    // A phone with a network that leads nowhere isn't told when it does again.
+    LaunchedEffect(isOld, isOffline) {
+        while (isOld && !isOffline) {
+            delay(TRY_AGAIN_MS)
+            refresh++
         }
     }
     LaunchedEffect(companyId) {
@@ -326,7 +350,7 @@ internal fun Planner(
         }
     }
 
-    fun canSetOff(person: PlannerPerson) = canSetHours || person.id == meUserId
+    fun canSetOff(person: PlannerPerson) = isLive && (canSetHours || person.id == meUserId)
 
     fun openTimeOff(person: PlannerPerson) {
         sheetError = null
@@ -338,7 +362,9 @@ internal fun Planner(
         if (canBook) booking = start else start.taskId?.let(onOpenTask)
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // It covers the app, which says this otherwise.
+    val notice = if (isOffline) t("shell.offline") else t("shell.serverUnreachable").takeIf { isOld }
+    ConnectionNotice(notice, Modifier.background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("planner-days"),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 96.dp),
@@ -355,10 +381,6 @@ internal fun Planner(
                             ScreenTitle(t("contactsTasks.planner"))
                             ZoneLine(zone = zone)
                         }
-                    }
-                    // It covers the app's own line, and this week may be the one from before.
-                    if (isOffline) {
-                        Text(t("shell.offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (week != null && canBook) {
                         ToBookLine(
@@ -722,6 +744,7 @@ private fun RowDay(
     }
 }
 
+private const val TRY_AGAIN_MS = 20_000L
 private const val ROW_BOOK = "plan-book"
 private const val ROW_LATE = "plan-late"
 private const val ROW_MOVE = "plan-move"

@@ -79,7 +79,7 @@ actor ApiClient {
             let data = try await raw("GET", path, query: query, companyId: companyId)
             return try Self.decode(path, await withSavedTicks(data, query))
         }
-        let asked = await offlineReads.forgotten
+        let asked = await offlineReads.mark(scope.key)
         do {
             let data = try await raw("GET", path, query: query, companyId: companyId, expectedUserId: scope.userId)
             let response: T = try Self.decode(path, await withSavedTicks(data, query))
@@ -113,22 +113,47 @@ actor ApiClient {
         return try? Self.decode(path, await withSavedTicks(data, query))
     }
 
-    /// Changes when the phone forgot what it kept, and when somebody here changed the Planner.
+    /// Changes when what the phone kept is gone, or may be old.
     func keptForgotten() async -> StoreCache.Forgotten { await offlineReads?.forgotten ?? .init() }
 
-    /// Somebody may see less than before, so nothing that was kept stays.
-    func forgetKept() async { await offlineReads?.clear() }
+    func forgetContacts(before time: Date) async { await offlineReads?.forgetContacts(before: time) }
 
-    /// Reads a changed customer again where the phone keeps them, and drops them when they are gone. Nil is several at once.
-    func renewKeptContact(companyId: String, contactId: String?) async {
+    /// What the phone keeps is for somebody who `sees` these numbers in this role. When one of them is
+    /// gone, all of it goes. Returns whether it did. This is asked each time the numbers are read, because
+    /// the word that they changed doesn't reach a phone in a pocket.
+    func keepOnly(for companyId: String, sees: [String]) async -> Bool {
+        guard let offlineReads, let userId = sessionStore.current()?.userId else { return false }
+        let key = "sees \(userId) \(companyId)"
+        let before = await offlineReads.read(key).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let isLess = !Set(before.split(separator: ",").map(String.init)).isSubset(of: sees)
+        if isLess { await offlineReads.clear() }
+        await offlineReads.write(Data(sees.joined(separator: ",").utf8), for: key) { [sessionStore] in
+            sessionStore.current()?.userId == userId
+        }
+        return isLess
+    }
+
+    /// Reads a changed customer again where the phone keeps them. Nil is several at once. A customer who
+    /// is gone is also in their tasks and visits, so then everything goes, and this returns true.
+    func renewKeptContact(companyId: String, contactId: String?) async -> Bool {
+        guard let offlineReads else { return false }
         guard let contactId else {
-            await offlineReads?.forgetContacts()
-            return
+            await offlineReads.forgetContacts()
+            return true
         }
         let path: ApiPath = "/v1/contacts/\(contactId)"
-        guard let offlineReads, let scope = cacheScope(path, [:], companyId, allowMemory: false),
-              await offlineReads.has(scope.key) else { return }
-        let _: Contact? = try? await get(path, companyId: companyId, useOfflineFallback: false)
+        guard let scope = cacheScope(path, [:], companyId, allowMemory: false),
+              let used = await offlineReads.doubt(scope.key) else { return false }
+        do {
+            let _: Contact = try await get(path, companyId: companyId, useOfflineFallback: false)
+            await offlineReads.setUsed(scope.key, used)
+        } catch let failure as ApiError where [403, 404, 410].contains(failure.httpStatus) {
+            await offlineReads.clear()
+            return true
+        } catch {
+            return false
+        }
+        return false
     }
 
     private func withSavedTicks(_ data: Data, _ query: [String: String?]) async -> Data {
@@ -219,6 +244,7 @@ actor ApiClient {
         idempotencyKey: String? = nil,
         expectedUserId: String? = nil
     ) async throws -> Data {
+        let isPlannerChange = method != "GET" && path.description.hasPrefix("/v1/planner")
         var provedCodes: Set<String> = []
         var sender = expectedUserId
         while true {
@@ -227,9 +253,10 @@ actor ApiClient {
                     method, path, query: query, body: body, companyId: companyId,
                     idempotencyKey: idempotencyKey, expectedUserId: sender
                 )
-                if method != "GET", path.description.hasPrefix("/v1/planner") { await offlineReads?.forgetPlanner() }
+                if isPlannerChange { await offlineReads?.forgetPlanner() }
                 return answer
             } catch let refusal as ApiError {
+                if isPlannerChange, refusal.code == ApiErrorCode.network { await offlineReads?.doubtPlanner() }
                 // An authenticator set up during this sign-in is followed by the emailed code.
                 // The same proof is never asked for twice.
                 guard let action = refusal.prove, let companyId, let askForProof,
