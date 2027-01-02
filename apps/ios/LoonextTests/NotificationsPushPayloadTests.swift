@@ -18,6 +18,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
         let section: String?
         let day: String?
         let line: String?
+        let anchor: String?
     }
 
     private struct RejectUnexpectedRequest: HTTPClient {
@@ -454,7 +455,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
         }
         XCTAssertFalse(cases.isEmpty, "Missing push-routes.json")
         let sections: [String: SettingsSection] = [
-            "billing": .billing, "notifications": .notifications, "numbers": .numbers,
+            "hours": .hours, "billing": .billing, "notifications": .notifications, "numbers": .numbers,
             "profile": .account, "account": .account, "usage": .usage,
         ]
         for vector in cases {
@@ -472,7 +473,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
             case "myInbox": expected = .myInbox(line: vector.line)
             case "planner": expected = .planner(day: vector.day)
             case "settings":
-                expected = .settings(section: try XCTUnwrap(sections[vector.section ?? ""]))
+                expected = .settings(section: try XCTUnwrap(sections[vector.section ?? ""]), anchor: vector.anchor)
             default:
                 XCTFail("Unknown fixture route: \(vector.route)")
                 continue

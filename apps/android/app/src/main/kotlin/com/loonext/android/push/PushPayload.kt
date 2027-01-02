@@ -228,7 +228,7 @@ fun normalizeDeepLink(raw: String?): String? {
         ?.let { "/inbox/${it.groupValues[1]}" }
         ?: path
     val query = uri.rawQuery?.let { "?$it" }.orEmpty()
-    return "$APP_ORIGIN$normalizedPath$query"
+    return "$APP_ORIGIN$normalizedPath$query" + settingIn(uri.rawFragment)?.let { "#$it" }.orEmpty()
 }
 
 /**
@@ -264,6 +264,9 @@ fun coalescingTag(kind: String?, normalizedUrl: String, serverTag: String? = nul
         .find(normalizedUrl)?.groupValues?.get(1)
     return if (conversation != null) "conversation:$conversation" else "notice:$normalizedUrl"
 }
+
+/** The setting a link points at, as in `/settings/usage#spending-cap`. */
+internal fun settingIn(fragment: String?): String? = fragment?.takeIf(Regex("[a-z-]{1,64}")::matches)
 
 /** First value of a query parameter, decoded; null when absent/unparseable. */
 fun queryParam(url: String, name: String): String? {

@@ -1139,8 +1139,9 @@ struct ShellView: View {
                 guard workspace == companyId, member == hydratedMe.user_id else { return }
                 AppRouter.shared.openCalls = true
                 AppRouter.shared.dialTo = number
-            case .settings(let section):
+            case .settings(let section, let anchor):
                 if let section {
+                    AppRouter.shared.openSettingsAnchor = anchor
                     AppRouter.shared.openSettingsSection = section
                 } else {
                     AppRouter.shared.openSettings = true

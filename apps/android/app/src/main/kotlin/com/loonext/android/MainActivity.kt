@@ -149,6 +149,7 @@ import com.loonext.android.push.APP_HOST
 import com.loonext.android.push.CALLBACK_PATTERN
 import com.loonext.android.push.PushHooks
 import com.loonext.android.push.clearConversationNotifications
+import com.loonext.android.push.settingIn
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
@@ -221,7 +222,7 @@ sealed interface DeepLink {
      * for the hub — see [settingsSectionFor] for why an unrecognised one lands
      * there rather than nowhere.
      */
-    data class Settings(val section: SettingsSection? = null) : DeepLink
+    data class Settings(val section: SettingsSection? = null, val anchor: String? = null) : DeepLink
 
     /**
      * #183 part 3 (Connected Apps): "Call with Loonext" on a system-Contacts
@@ -252,6 +253,7 @@ fun deepLinkFor(
     assigneeParam: String? = null,
     dayParam: String? = null,
     lineParam: String? = null,
+    fragment: String? = null,
 ): DeepLink? = when {
     segments.size >= 2 && (segments[0] == "inbox" || segments[0] == "conversations") -> {
         // A task reminder links to the JOB over its customer's thread, so the
@@ -304,7 +306,7 @@ fun deepLinkFor(
     // back", and the screen it names was two navigations away from where the
     // tap landed.
     segments.firstOrNull() == "settings" ->
-        DeepLink.Settings(settingsSectionFor(segments.getOrNull(1)))
+        DeepLink.Settings(settingsSectionFor(segments.getOrNull(1)), settingIn(fragment))
 
     segments.firstOrNull() == "for-you" -> DeepLink.ForYou
 
@@ -383,6 +385,7 @@ internal fun parseDeepLink(uri: Uri?): DeepLink? {
         assigneeParam = uri.getQueryParameter("assignee"),
         dayParam = uri.getQueryParameter("day"),
         lineParam = uri.getQueryParameter("line"),
+        fragment = uri.fragment,
     )
 }
 
@@ -901,7 +904,7 @@ private fun ReadyShell(
                     if (routeStack.lastOrNull() is Overlay.Settings) {
                         routeStack.removeAt(routeStack.lastIndex)
                     }
-                    push(Overlay.Settings(link.section))
+                    push(Overlay.Settings(link.section, link.anchor))
                 }
 
                 // #183 part 3: "Call with Loonext" — land on the Calls tab and

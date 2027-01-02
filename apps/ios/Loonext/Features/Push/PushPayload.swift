@@ -206,7 +206,11 @@ func normalizeDeepLink(_ raw: String?) -> String? {
         }
     }
     let query = components.percentEncodedQuery.map { "?\($0)" } ?? ""
-    return PushLink.appOrigin + path + query
+    // The setting a link points at, as in `/settings/usage#spending-cap`.
+    let setting = components.percentEncodedFragment.flatMap {
+        $0.range(of: "^[a-z-]{1,64}\\z", options: .regularExpression) == nil ? nil : "#\($0)"
+    } ?? ""
+    return PushLink.appOrigin + path + query + setting
 }
 
 /// Derive the coalescing tag from a NORMALIZED url:
@@ -298,7 +302,7 @@ enum PushRoute: Equatable, Sendable {
     case planner(day: String?)
     case calls(sessionId: String?, transferId: String? = nil)
     case callback(number: String, companyId: String, userId: String)
-    case settings(section: SettingsSection?)
+    case settings(section: SettingsSection?, anchor: String? = nil)
     case inbox
     case myInbox(line: String?)
     case forYou
@@ -382,7 +386,7 @@ func parsePushRoute(url: String?) -> PushRoute? {
         return .calls(sessionId: sessionId, transferId: transferId)
     }
     if segments.first == "settings" {
-        return .settings(section: pushSettingsSection(segments.dropFirst().first))
+        return .settings(section: pushSettingsSection(segments.dropFirst().first), anchor: components.fragment)
     }
     if segments.first == "for-you" {
         return .forYou

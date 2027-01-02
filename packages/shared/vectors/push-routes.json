@@ -22,5 +22,6 @@
   { "url": "/settings/notifications", "route": "settings", "section": "notifications" },
   { "url": "/settings/numbers", "route": "settings", "section": "numbers" },
   { "url": "/settings/profile", "route": "settings", "section": "profile" },
-  { "url": "/settings/usage#spending-cap", "route": "settings", "section": "usage" }
+  { "url": "/settings/usage#spending-cap", "route": "settings", "section": "usage", "anchor": "spending-cap" },
+  { "url": "/settings/business-hours#on-call", "route": "settings", "section": "hours", "anchor": "on-call" }
 ]

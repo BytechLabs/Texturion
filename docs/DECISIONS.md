@@ -13080,6 +13080,7 @@ website opened the right day.
 - **A notice about a day opens the Planner on that day**, on all three apps.
 - **A notice about several tasks or conversations opens the ones that are yours.** One that names a single task or
   conversation opens that, as before. A phone shows one number at a time, so it turns to the number they are on.
+- **A notice about one setting scrolls to it**, as on the website: the spending cap and who is on call.
 - **What was filtered or searched before doesn't narrow what a notice opens.**
 - **The Planner closes when another notice is opened.** It covers the app on a phone, so a press on a customer's text seemed
   to do nothing while the Planner was up. A form that is open in it closes too, because the press asked for something else.

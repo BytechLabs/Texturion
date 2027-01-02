@@ -40,6 +40,7 @@ class DeepLinkTest {
         val section: String? = null,
         val day: String? = null,
         val line: String? = null,
+        val anchor: String? = null,
     )
 
     @Test
@@ -49,6 +50,7 @@ class DeepLinkTest {
         assertTrue(cases.isNotEmpty())
         val sections = mapOf(
             "billing" to SettingsSection.Billing,
+            "hours" to SettingsSection.Hours,
             "notifications" to SettingsSection.Notifications,
             "numbers" to SettingsSection.Numbers,
             "profile" to SettingsSection.Account,
@@ -68,7 +70,7 @@ class DeepLinkTest {
                 "task" -> DeepLink.Task(requireNotNull(vector.taskId))
                 "calls" -> DeepLink.Calls(vector.sessionId, vector.transferId)
                 "forYou" -> DeepLink.ForYou
-                "settings" -> DeepLink.Settings(sections.getValue(requireNotNull(vector.section)))
+                "settings" -> DeepLink.Settings(sections.getValue(requireNotNull(vector.section)), vector.anchor)
                 else -> error("Unknown fixture route: ${vector.route}")
             }
             val actual = deepLinkFor(
@@ -80,6 +82,7 @@ class DeepLinkTest {
                 assigneeParam = queryParam(url, "assignee"),
                 dayParam = queryParam(url, "day"),
                 lineParam = queryParam(url, "line"),
+                fragment = URI(url).fragment,
             )
             assertEquals(vector.url, expected, actual)
         }
