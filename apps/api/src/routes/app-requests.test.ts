@@ -348,7 +348,7 @@ describe("POST /v1/app-requests", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("the door fetches nothing"))));
     const asked = { ...askedByPersonApp, response_type: "code", code_challenge_method: "S256" };
     const door = await appAuthorizeRoutes.request(`http://localhost/oauth/authorize?${new URLSearchParams(asked).toString()}`, {}, env);
-    const ticket = new URL(door.headers.get("Location")!).searchParams.get("ticket")!;
+    const ticket = new URLSearchParams(new URL(door.headers.get("Location")!).hash.slice(1)).get("ticket")!;
     const sb = world("owner", { app_allow_open: () => REQUEST_ID });
     expect((await call(sb, LOOK, { ticket })).status).toBe(200);
     expect((await call(sb, STORE, { ticket })).status).toBe(201);
