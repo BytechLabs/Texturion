@@ -43,8 +43,9 @@ import { recordAuditFromRequest } from "../audit/log";
 import { PENDING_PLAN_SEAT_LIMIT } from "../billing/pending-plan";
 import { hasLiveSubscription } from "../billing/plans";
 import type { LocalSubscriptionStatus } from "../billing/plans";
-import { billingRecipients } from "../billing/recipients";
-import { emailLayout, escapeHtml, renderEmailHtml } from "../email/html";
+import { emailLayout, escapeHtml } from "../email/html";
+import { emailTeam, letter, readerOf, sendWords } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import { capture } from "../analytics/posthog";
 import { requireCapability } from "../auth/company";
 import { requireProofToGiveRole } from "../auth/confirm-action";
@@ -552,6 +553,58 @@ teamRoutes.delete("/members/me", requireCapability("workspace.access"), notWhile
   });
 });
 
+export function departureWords(
+  email: string | undefined,
+  companyName: string | undefined,
+  { conversations, tasks, bookings }: { conversations: number; tasks: number; bookings: number },
+  appOrigin: string,
+): WriteEmail {
+  return (locale) => {
+    if (locale === "fr-CA") {
+      const [who, name] = [email ?? "Un membre", companyName ?? "votre espace de travail"];
+      const open = [
+        conversations > 0 && `${conversations} ${conversations === 1 ? "conversation" : "conversations"}`,
+        tasks > 0 && `${tasks} ${tasks === 1 ? "tâche" : "tâches"}`,
+      ].filter(Boolean).join(" et ");
+      return {
+        subject: `${who} a quitté ${name}`,
+        text: letter(
+          `${who} a quitté ${name}. Son accès est terminé et sa place est libre.`,
+          open && `À reprendre par l’équipe, car plus personne ne s’en occupe : ${open}.`,
+          bookings > 0 &&
+            (bookings === 1
+              ? "Plus personne n’est prévu pour 1 visite à venir."
+              : `Plus personne n’est prévu pour ${bookings} visites à venir.`),
+          "Ce que cette personne a envoyé reste à son nom.",
+          bookings > 0
+            ? `Ouvrir le Planificateur : ${appOrigin}/tasks/planner`
+            : open && `Ouvrir la boîte de réception : ${appOrigin}/inbox`,
+        ),
+      };
+    }
+    const [who, name] = [email ?? "A member", companyName ?? "your workspace"];
+    const open = [
+      conversations > 0 && `${conversations} ${conversations === 1 ? "conversation" : "conversations"}`,
+      tasks > 0 && `${tasks} ${tasks === 1 ? "task" : "tasks"}`,
+    ].filter(Boolean).join(" and ");
+    return {
+      subject: `${who} has left ${name}`,
+      text: letter(
+        `${who} has left ${name}. Their access has ended and their seat is free.`,
+        open && `For the team to pick up, because nobody has them now: ${open}.`,
+        bookings > 0 &&
+          (bookings === 1
+            ? "Nobody is going to 1 coming visit any more."
+            : `Nobody is going to ${bookings} coming visits any more.`),
+        "What they sent stays under their name.",
+        bookings > 0
+          ? `Open Planner: ${appOrigin}/tasks/planner`
+          : open && `Open your inbox: ${appOrigin}/inbox`,
+      ),
+    };
+  };
+}
+
 /**
  * Tell the owner and admins somebody left. Best-effort: the person IS out by
  * the time this runs, and failing the request would say otherwise.
@@ -564,43 +617,13 @@ async function notifyOwnerOfDeparture(
   moved: { conversations: number; tasks: number; bookings: number },
 ): Promise<void> {
   try {
-    const [{ data: user }, companies, to] = await Promise.all([
+    const [{ data: user }, companies] = await Promise.all([
       db.auth.admin.getUserById(userId),
       db.from("companies").select("name").eq("id", companyId).limit(1),
-      billingRecipients(env, companyId, db, "team.manage"),
     ]);
-    if (to.length === 0) return;
-    const who = user?.user?.email ?? "A member";
-    const name = (companies.data?.[0] as { name?: string } | undefined)?.name ?? "your workspace";
-    const text =
-      `Hi,
-
-${who} has left ${name}. Their access ended immediately and ` +
-      `their seat is free.
-
-${ 
-      moved.conversations > 0 || moved.tasks > 0
-        ? `${moved.conversations} open conversation(s) and ${moved.tasks} task(s) ` +
-          `they were working are now unassigned, so they show up for the team ` +
-          `to pick up rather than sitting with somebody who has gone.
-
-`
-        : `Nothing they were working was still open.
-
-` 
-      }${moved.bookings > 0
-        ? `Nobody is booked for ${moved.bookings} of their upcoming visit(s) yet. They are at the top of Planner.
-
-`
-        : ""}Everything they sent stays on the record under their name.
-
-Loonext`;
-    await sendEmail(env, {
-      to,
-      subject: `${who} has left ${name}`,
-      text,
-      html: renderEmailHtml(text),
-    });
+    const who = user?.user?.email;
+    const name = (companies.data?.[0] as { name?: string } | undefined)?.name;
+    await emailTeam(env, db, companyId, "team.manage", departureWords(who, name, moved, env.APP_ORIGIN));
   } catch (error) {
     void reportHandledFailure(env, "team-departure-notification", error, {
       ids: { companyId },
@@ -1481,7 +1504,7 @@ teamRoutes.post("/invites/accept", async (c) => {
     companyId: invite.company_id,
     role: invite.role,
     note: invite.note,
-    to: user.email,
+    userId,
   });
 
   return c.json(
@@ -1589,10 +1612,11 @@ async function emailNoteIfOrientationWillNotShowIt(
     companyId: string;
     role: string;
     note: string | null;
-    to: string | undefined;
+    userId: string;
   },
 ): Promise<void> {
-  if (!args.note || !args.to) return;
+  const { note } = args;
+  if (!note) return;
   // `false` here means the orientation WOULD show it, so we must not.
   // `oriented: false` is the joiner's state at this exact moment.
   if (shouldShowOrientation(args.role as MemberRole, false)) return;
@@ -1602,21 +1626,25 @@ async function emailNoteIfOrientationWillNotShowIt(
       await db.from("companies").select("name").eq("id", args.companyId).limit(1),
       "company name lookup",
     );
-    const company = rows[0]?.name?.trim() || "your new workspace";
-    await sendEmail(env, {
-      to: [args.to],
-      subject: `You've joined ${company}`,
-      text:
-        `You've joined ${company} on Loonext.
-
-` +
-        `They said: "${args.note}"
-`,
-      html: emailLayout(
-        `<p>You've joined <strong>${escapeHtml(company)}</strong> on Loonext.</p>` +
-          `<p style="border-left:3px solid #66801F;padding-left:12px;margin:16px 0;">` +
-          `They said: ${escapeHtml(args.note)}</p>`,
-      ),
+    const company = rows[0]?.name?.trim();
+    const reader = await readerOf(db, args.userId);
+    if (!reader) return;
+    await sendWords(env, [reader.email], reader.locale, (locale) => {
+      const french = locale === "fr-CA";
+      const joined = french
+        ? `Vous avez rejoint ${company || "votre nouvel espace de travail"}`
+        : `You've joined ${company || "your new workspace"}`;
+      const said = french ? "Un mot de votre équipe :" : "A note from your team:";
+      return {
+        subject: joined,
+        text: `${joined} ${french ? "sur" : "on"} Loonext.\n\n${said}\n${note}\n`,
+        // Somebody's own words, so an address in them is not made into a link of ours.
+        html: emailLayout(
+          `<p>${escapeHtml(joined)} ${french ? "sur" : "on"} Loonext.</p>` +
+            `<p>${said}</p><blockquote>${escapeHtml(note)}</blockquote>`,
+          locale,
+        ),
+      };
     });
   } catch (error) {
     void reportHandledFailure(env, "team-joining-email", error, {
@@ -1624,6 +1652,33 @@ async function emailNoteIfOrientationWillNotShowIt(
     });
   }
 }
+
+export const backupOwnerWords = (companyName: string | undefined, link: string): WriteEmail => (locale) =>
+  locale === "fr-CA"
+    ? {
+        subject: `Nommez un propriétaire de relève pour ${companyName ?? "votre espace de travail"}`,
+        text: [
+          "Vous êtes la seule personne qui peut changer le plafond de dépenses, libérer un numéro, " +
+            "activer les textos vers les États-Unis ou transférer l’espace de travail. Si vous ne " +
+            "pouvez plus vous connecter un jour, personne d’autre ne peut le faire, et il nous faut " +
+            "des semaines de vérification pour régler cela.",
+          "Un propriétaire de relève ne change rien aujourd’hui. Si on ne peut plus vous joindre, cette " +
+            "personne peut demander à prendre la suite. Vous avez une semaine pour refuser, et toute " +
+            "l’équipe est avertie.",
+          `Nommer un propriétaire de relève : ${link}`,
+        ].join("\n\n"),
+      }
+    : {
+        subject: `Name a backup owner for ${companyName ?? "your workspace"}`,
+        text: [
+          "Only you can change the spending limit, give up a number, turn on US texting or hand the " +
+            "workspace over. If you ever can't get in, nobody else can do any of it, and sorting that " +
+            "out takes us weeks of verification.",
+          "A backup owner changes nothing today. If you can't be reached, that one person can ask to " +
+            "take over. You get a week to say no, and everybody on the team is told.",
+          `Name a backup owner: ${link}`,
+        ].join("\n\n"),
+      };
 
 /**
  * Best-effort and never throws: somebody has just joined a workspace, and a
@@ -1642,33 +1697,17 @@ async function promptForBackupOwner(
     const ownerUserId = typeof data === "string" ? data : null;
     if (!ownerUserId) return; // already asked, already named, or still solo
 
-    const { data: userData } = await db.auth.admin.getUserById(ownerUserId);
-    const to = userData?.user?.email;
-    if (!to) return;
+    const reader = await readerOf(db, ownerUserId);
+    if (!reader) return;
 
     const rows = unwrap<{ name: string }[]>(
       await db.from("companies").select("name").eq("id", companyId).limit(1),
       "company name lookup",
     );
-    const name = rows[0]?.name ?? "your workspace";
-    const text =
-      `${name} has more than one person on it now, which is a good moment to ` +
-      "name a backup owner.\n\n" +
-      "You are the only person who can change billing, lift the spending cap, " +
-      "or manage your numbers. If you ever cannot get in (you lose access to " +
-      "your email, or worse), nobody else can do any of it, and sorting that " +
-      "out takes us weeks of verification.\n\n" +
-      "Naming a backup takes ten seconds and changes nothing today. If you " +
-      "are ever unreachable, that one person can ask to take over; you get a " +
-      "week to say no, and everybody on the team is told.\n\n" +
-      `${env.APP_ORIGIN}/settings/team`;
-
-    await sendEmail(env, {
-      to,
-      subject: `Name a backup owner for ${name}`,
-      text,
-      html: renderEmailHtml(text),
-    });
+    await sendWords(
+      env, [reader.email], reader.locale,
+      backupOwnerWords(rows[0]?.name, `${env.APP_ORIGIN}/settings/team`),
+    );
   } catch (error) {
     void reportHandledFailure(env, "backup-owner-notification", error, {
       ids: { companyId },

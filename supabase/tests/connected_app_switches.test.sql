@@ -196,6 +196,15 @@ language sql as $$
     'none')
 $$;
 
+-- A workspace's own app for these tests. The step that makes one is run by the press
+-- `company_app_make` (20270102193000) and no longer by the server, so it is run here as its owner.
+create function pg_temp.own_app(p_company uuid, p_person uuid, p_name text, p_all_numbers boolean,
+                                p_number_ids uuid[], p_token_hash text)
+returns uuid language sql security definer as $$
+  select connection_id from public.company_app_create(p_company, p_person, p_name, array['contacts:read'],
+    p_all_numbers, p_number_ids, null, p_token_hash, 'lnx_app_1_Sample')
+$$;
+
 set local role service_role;
 
 -- ===========================================================================
@@ -347,8 +356,7 @@ begin
   perform pg_temp.connects('sample_zap', v_owner, v_c1, 'three-zap');
   perform pg_temp.connects('sample_zap', v_other, v_c2, 'three-zap-two');
   perform pg_temp.connects('sample_crm', v_owner, v_c1, 'three-crm');
-  perform public.company_app_create(v_c1, v_owner, 'Dispatch', array['contacts:read'], true, null, null,
-    pg_temp.hash_of('three-bot'), 'lnx_app_1_Sample');
+  perform pg_temp.own_app(v_c1, v_owner, 'Dispatch', true, null, pg_temp.hash_of('three-bot'));
   perform pg_temp.must('SW-3 all four answer to begin with',
     pg_temp.answers('three-zap access') = '1 all numbers' and pg_temp.answers('three-zap-two access') = '1 all numbers'
     and pg_temp.answers('three-crm access') = '1 all numbers' and pg_temp.answers('three-bot') = '1 all numbers');
@@ -440,8 +448,8 @@ begin
          pg_temp.hash_of('four-live a3'), pg_temp.hash_of('four-live r3'))$q$));
   -- People go on working: a workspace still makes an app of its own, and it
   -- answers once everything is back on.
-  perform public.company_app_create(v_c1, v_owner, 'Night dispatch', array['contacts:read'], false,
-    array['c0af0000-0000-4000-8000-0000000000b1']::uuid[], null, pg_temp.hash_of('four-bot'), 'lnx_app_1_Sample');
+  perform pg_temp.own_app(v_c1, v_owner, 'Night dispatch', false,
+    array['c0af0000-0000-4000-8000-0000000000b1']::uuid[], pg_temp.hash_of('four-bot'));
   perform pg_temp.must('SW-4 a workspace''s own app made meanwhile is off too', pg_temp.answers('four-bot') = 'off 0');
   perform pg_temp.back_on('everything', null);
   perform pg_temp.must('SW-4 and answers when everything is back on', pg_temp.answers('four-bot') = '1 on 1');

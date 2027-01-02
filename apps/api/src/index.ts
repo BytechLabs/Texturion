@@ -122,6 +122,7 @@ import { webhooksRoutes } from "./routes/webhooks";
 import { publicApiRoutes } from "./routes/public-api";
 import { apiKeysRoutes } from "./routes/api-keys";
 import { appConnectionRoutes } from "./routes/app-connections";
+import { companyAppRoutes } from "./routes/company-apps";
 import { appRequestRoutes } from "./routes/app-requests";
 import { appointmentReminderRoutes } from "./routes/appointment-reminders";
 import { onCallRoutes } from "./routes/on-call";
@@ -426,6 +427,7 @@ app.route("/v1", webhooksRoutes);
 app.route("/v1", apiKeysRoutes);
 app.route("/v1", appRequestRoutes);
 app.route("/v1", appConnectionRoutes);
+app.route("/v1", companyAppRoutes);
 // #243: the public surface. Mounted at the ROOT rather than under /v1 because
 // it carries its own version in the path and its own credential — a shared
 // prefix is how a key ends up reaching a route nobody scoped.

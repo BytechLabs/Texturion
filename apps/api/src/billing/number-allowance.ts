@@ -52,14 +52,17 @@
  * same lock and does all of it in one statement; the migration argues it in
  * full.
  */
-import { STARTER_MAX_TOTAL_NUMBERS } from "@loonext/shared";
+import { formatNanpNumber, STARTER_MAX_TOTAL_NUMBERS } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { extraNumberPrice, findExtraNumberItem } from "./extra-numbers";
 import { PLAN_LIMITS } from './plans';
 import type { PlanId } from './plans';
 import type { Stripe } from "./stripe";
+import { letter } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import type { Env } from "../env";
+import { SUBSCRIPTION_NOTICE_COPY } from "./subscription-notice-copy";
 
 /** A number this workspace holds but its plan does not currently cover. */
 export interface HeldNumber {
@@ -209,52 +212,54 @@ export async function claimNumberAllowance(
 }
 
 /**
- * What the owner is told when numbers come back held.
- *
- * One function so the email, the push and the billing surface cannot describe
- * the same state three different ways — the drift #392 and #464 both came down
- * to, in a product where the same sentence is rendered by a Worker, a browser
- * and two phones.
- *
- * It says what is held, that it is NOT gone, and both ways back. It never says
- * "released", because nothing was.
+ * What the owner is told when numbers come back held: which ones, that they are not gone, and
+ * how to get them back. Never "released", because nothing was.
  */
-export function heldNumbersCopy(args: {
+export const heldNumbersCopy = (args: {
   companyName: string;
   plan: PlanId;
   allowance: number;
   held: HeldNumber[];
-}): { subject: string; text: string } {
-  const numbers = args.held
-    .map((row) => row.number_e164)
-    .filter((value): value is string => typeof value === "string" && value.length > 0);
-  const list = numbers.length > 0 ? numbers.join(", ") : "one of your numbers";
-  const plural = args.held.length === 1 ? "number is" : "numbers are";
-  const subject =
-    args.held.length === 1
-      ? "One of your numbers is on hold"
-      : `${args.held.length} of your numbers are on hold`;
-
-  const routes =
-    args.plan === "starter"
-      ? "Move to Pro, or add it as a paid extra number. Either brings it straight back:"
-      : "Add it as a paid extra number and it comes straight back:";
-
-  const text =
-    `Hi,\n\n` +
-    `Welcome back. ${args.companyName}'s subscription is active again and your ` +
-    `service is running.\n\n` +
-    `Your plan covers ${args.allowance} ${args.allowance === 1 ? "number" : "numbers"}, ` +
-    `and you have more than that, so ${args.held.length === 1 ? "this" : "these"} ` +
-    `${plural} on hold: ${list}\n\n` +
-    `A number on hold has NOT been given up. We are still holding it for you, ` +
-    `texts still arrive, and nothing in its history has been touched. While ` +
-    `it's on hold you can't send from it, and callers hear that it isn't ` +
-    `taking calls.\n\n` +
-    `${routes}\n`;
-
-  return { subject, text };
-}
+  billingUrl: string;
+}): WriteEmail => (locale) => {
+  const { companyName, plan, allowance, held, billingUrl } = args;
+  const numbers = held.flatMap(({ number_e164 }) => number_e164 ? [formatNanpNumber(number_e164)] : []);
+  const list = numbers.length === 0
+    ? null
+    : new Intl.ListFormat(locale, { type: "conjunction" }).format(numbers);
+  const one = held.length === 1;
+  const subject = SUBSCRIPTION_NOTICE_COPY[locale].numbersHeldTitle(held.length);
+  if (locale === "fr-CA") {
+    return {
+      subject,
+      text: letter(
+        `L’abonnement de ${companyName} est de nouveau actif.`,
+        `Votre forfait comprend ${allowance} ${allowance === 1 ? "numéro" : "numéros"} et vous en avez ` +
+          `davantage. ${one ? "Ce numéro est donc en attente" : "Ces numéros sont donc en attente"}` +
+          `${list ? ` : ${list}` : ""}.`,
+        "Rien n’est perdu. Les textos arrivent toujours et l’historique est intact. Mais on ne peut " +
+          "pas texter avec un numéro en attente, et les personnes qui appellent entendent qu’il ne " +
+          "prend pas d’appels.",
+        `Pour ${one ? "le" : "les"} récupérer tout de suite, ${plan === "starter" ? "passez à Pro ou payez" : "payez"} ` +
+          `${one ? "un numéro supplémentaire" : "des numéros supplémentaires"}.`,
+        `Ouvrir la facturation : ${billingUrl}`,
+      ),
+    };
+  }
+  return {
+    subject,
+    text: letter(
+      `The subscription of ${companyName} is active again.`,
+      `Your plan covers ${allowance} ${allowance === 1 ? "number" : "numbers"} and you have more than that, so ` +
+        `${one ? "this number is" : "these numbers are"} on hold${list ? `: ${list}` : ""}.`,
+      "Nothing is lost. Texts still arrive and the history is untouched. But a number on hold can't " +
+        "send texts, and callers hear that it isn't taking calls.",
+      `To get ${one ? "it" : "them"} straight back, ${plan === "starter" ? "move to Pro or pay for" : "pay for"} ` +
+        `${one ? "an extra number" : "extra numbers"}.`,
+      `Open billing: ${billingUrl}`,
+    ),
+  };
+};
 
 /**
  * #526 — the two sentences that are the only record that an owner was NOT told.

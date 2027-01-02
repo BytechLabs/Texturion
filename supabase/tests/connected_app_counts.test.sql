@@ -191,9 +191,10 @@ language sql as $$
   select bool_or(t.refused) from public.app_count_take(p_connection, array[p_limit], p_amount) as t
 $$;
 
--- A workspace's own app, and where it stands.
+-- A workspace's own app, and where it stands. The step that makes one is run by the press
+-- `company_app_make` (20270102193000) and no longer by the server, so it is run here as its owner.
 create function pg_temp.bot(p_company uuid, p_person uuid, p_name text) returns uuid
-language sql as $$
+language sql security definer as $$
   select connection_id from public.company_app_create(p_company, p_person, p_name, array['contacts:read'], true, null, null,
     pg_temp.hash_of('counts ' || p_name || p_company::text), 'lnx_app_1_Sample')
 $$;

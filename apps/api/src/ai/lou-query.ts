@@ -44,6 +44,11 @@ const STANDS_FOR: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 
 /** The most rows one query gives back. */
 export const LOU_QUERY_ROWS = 50;
+/**
+ * What can happen to money after it came in, by the columns that say so: it went back, some of
+ * it or all, or the customer's bank is asking about it. Read beside anything of such a record.
+ */
+export const LOU_SINCE_PAID: readonly string[] = ["amount_refunded_cents", "refunded_at", "disputed_at"];
 /** Rows given when the model does not say how many. */
 export const LOU_QUERY_DEFAULT_ROWS = 20;
 /** The most columns and the most conditions in one query. */
@@ -627,6 +632,10 @@ export interface LouSelect {
   readonly limit: number | null;
   /** The name each such column comes back under, and the name its row should carry. */
   readonly names: Readonly<Record<string, string>>;
+  /** Columns nobody asked for that say what happened to money since it came in, by the name their rows carry. */
+  readonly since: readonly string[];
+  /** The currency read only for an amount among them. */
+  readonly sinceIn: readonly string[];
 }
 
 /**
@@ -658,13 +667,16 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
       query: louSql`select ${value} as value, count(*)::int as count from ${from}${where} group by ${value} order by count(*) desc limit ${LOU_QUERY_ROWS + 1}`,
       limit: LOU_QUERY_ROWS,
       names: {},
+      since: [],
+      sinceIn: [],
     };
   }
   if (input.count === true) {
-    return { query: louSql`select count(*)::int as count from ${from}${where}`, limit: null, names: {} };
+    return { query: louSql`select count(*)::int as count from ${from}${where}`, limit: null, names: {}, since: [], sinceIn: [] };
   }
 
   const wanted = new Map<string, Path>();
+  const sinceOf = new Map<string, Path>();
   for (const column of Array.isArray(input.columns) ? input.columns : []) {
     const read = path(table, column);
     wanted.set(keyOf(read), read);
@@ -677,6 +689,14 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
     if (read.column.endsWith("_cents") && own(own(LOU_READABLE, read.table), "status") !== undefined) {
       const status = { ...read, column: "status", kind: own(own(LOU_READABLE, read.table), "status") ?? "text" };
       if (!wanted.has(keyOf(status))) wanted.set(keyOf(status), status);
+    }
+    // Nor anything of a record that money came in for without what happened to that money since: "paid" beside a
+    // payment that was refunded, or that the customer's bank is asking about, would read as money kept.
+    for (const what of LOU_SINCE_PAID) {
+      const kind = own(own(LOU_READABLE, read.table), what);
+      if (kind === undefined) continue;
+      const after = { ...read, column: what, kind };
+      sinceOf.set(keyOf(after), after);
     }
     // Nor a customer's name without the link it was reached by, and the customer's number. An empty name alone
     // would not say which it is: no customer, a customer saved with no name, or one this person cannot read.
@@ -693,6 +713,19 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
       const direction = { ...read, column: "direction", kind: own(own(LOU_READABLE, "messages"), "direction") ?? "text" };
       if (!wanted.has(keyOf(direction))) wanted.set(keyOf(direction), direction);
     }
+  }
+  // One that was asked for itself is the asker's, and stays whatever it holds.
+  const since: string[] = [];
+  const sinceIn: string[] = [];
+  for (const [key, after] of sinceOf) {
+    if (wanted.has(key)) continue;
+    wanted.set(key, after);
+    since.push(key);
+    // An amount that went back is shown as money, so its currency is read with it.
+    const currency = { ...after, column: "currency", kind: "text" };
+    if (!after.column.endsWith("_cents") || own(own(LOU_READABLE, after.table), "currency") === undefined || wanted.has(keyOf(currency))) continue;
+    wanted.set(keyOf(currency), currency);
+    sinceIn.push(keyOf(currency));
   }
   // A task read in the order of a time is read with whether it is done: one finished early is not the next one.
   const [ordered] = Array.isArray(input.order) ? (input.order as { column: string }[]) : [];
@@ -734,7 +767,7 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
 
   const limit = typeof input.limit === "number" ? input.limit : LOU_QUERY_DEFAULT_ROWS;
   // One more than asked, to say whether there are more without counting them all.
-  return { query: louSql`select ${select} from ${from}${where}${order} limit ${limit + 1}`, limit, names };
+  return { query: louSql`select ${select} from ${from}${where}${order} limit ${limit + 1}`, limit, names, since, sinceIn };
 }
 
 const value = { description: "Text, a number, true or false. For in: a list of them." };
@@ -797,7 +830,7 @@ export const louQueryTool: LouTool<LouQueryContext> = {
     return louQueryUnderstood(input, timezone);
   },
   async run(input, { reader, timezone }) {
-    const { query, limit, names } = louQuerySql(input, timezone, true);
+    const { query, limit, names, since, sinceIn } = louQuerySql(input, timezone, true);
     let rows;
     try {
       rows = await reader.read(query);
@@ -814,13 +847,17 @@ export const louQueryTool: LouTool<LouQueryContext> = {
     if (limit === null) return { rows };
     const read = rows.slice(0, limit);
     // A column read through a link goes back under the name it was asked by. The row's own id stays here, beside the rows.
-    const named = read.map((row) =>
+    const whole = read.map((row) =>
       Object.fromEntries(
         Object.entries(row)
           .filter(([name]) => name !== LOU_QUERY_OWN_ID)
           .map(([name, cell]) => [own(names, name) ?? name, cell]),
       ),
     );
+    // What happened to money since it came in is handed on only where a row read holds it: nothing, for nearly every record.
+    const empty = new Set(since.filter((name) => whole.every((row) => (row[name] ?? null) === null)));
+    if (since.every((name) => !name.endsWith("_cents") || empty.has(name))) for (const name of sinceIn) empty.add(name);
+    const named = empty.size === 0 ? whole : whole.map((row) => Object.fromEntries(Object.entries(row).filter(([name]) => !empty.has(name))));
     const more = rows.length > limit;
     // Rows of a table that has no id of its own, and the values of a count by a column, are told by none.
     if (!read.some((row) => Object.hasOwn(row, LOU_QUERY_OWN_ID))) return { rows: named, more };

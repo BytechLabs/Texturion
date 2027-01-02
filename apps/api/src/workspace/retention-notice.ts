@@ -24,10 +24,9 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
-import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/send";
+import { emailReaders, teamReaders } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import type { Env } from "../env";
 import { reportHandledFailure } from "../observability/capture";
 
@@ -40,6 +39,40 @@ interface DueRow {
   window_days: number;
   message_count: number;
   oldest_at: string;
+}
+
+export function retentionWords(row: DueRow, env: Env): WriteEmail {
+  const page = `${env.APP_ORIGIN}/settings/workspace`;
+  return (locale) => {
+    const french = locale === "fr-CA";
+    const language = french ? locale : "en-CA";
+    const count = row.message_count.toLocaleString(language);
+    const days = row.window_days.toLocaleString(language);
+    const years = (row.window_days / 365).toLocaleString(language, { maximumFractionDigits: 1 });
+    const oldest = new Date(row.oldest_at).toLocaleDateString(language, { dateStyle: "long", timeZone: "UTC" });
+    return french
+      ? {
+          subject: "Certains de vos plus vieux messages seront effacés le mois prochain",
+          text: [
+            `Votre espace de travail garde les messages pendant ${days} jours (environ ${years} ans). ` +
+              `Dans environ ${WARN_DAYS} jours, les plus vieux commenceront à être effacés : environ ` +
+              `${count}, dont le premier date du ${oldest}.`,
+            "Si cela vous convient, vous n’avez rien à faire. Pour en garder une copie, exportez vos " +
+              "données.",
+            `Exporter vos données : ${page}`,
+          ].join("\n\n"),
+        }
+      : {
+          subject: "Some of your oldest messages are deleted next month",
+          text: [
+            `Your workspace keeps messages for ${days} days (about ${years} years). In ` +
+              `about ${WARN_DAYS} days the oldest start to be deleted: about ${count}, the first ` +
+              `from ${oldest}.`,
+            `If that suits you, there is nothing to do. To keep a copy, export your data.`,
+            `Export your data: ${page}`,
+          ].join("\n\n"),
+        };
+  };
 }
 
 export async function runRetentionNoticeJob(
@@ -70,30 +103,9 @@ export async function runRetentionNoticeJob(
     if (claimed !== true) continue;
 
     try {
-      const to = await billingRecipients(env, row.company_id, db, "settings.manage");
-      if (to.length === 0) continue;
-
-      const years = Math.round((row.window_days / 365) * 10) / 10;
-      const text =
-        `Some of your oldest messages are approaching the end of the ` +
-        `${row.window_days}-day (about ${years} year) window your workspace ` +
-        `keeps them for.\n\n` +
-        `About ${row.message_count} message(s), the oldest from ` +
-        `${new Date(row.oldest_at).toLocaleDateString()}, will start aging out ` +
-        `in around ${WARN_DAYS} days.\n\n` +
-        `You do not have to do anything. If you want to keep a copy, you can ` +
-        `export your data from Settings at any time. If you would rather keep ` +
-        `messages for longer, your workspace is already on the longest window ` +
-        `we offer.\n\n` +
-        `We are telling you in advance because nobody should find out about a ` +
-        `retention policy by losing something.`;
-
-      await sendEmail(env, {
-        to,
-        subject: "Some of your oldest messages age out next month",
-        text,
-        html: renderEmailHtml(text),
-      });
+      const readers = await teamReaders(db, row.company_id, "settings.manage");
+      if (readers.size === 0) continue;
+      await emailReaders(env, readers, retentionWords(row, env));
       sent += 1;
     } catch (error_) {
       // Keep the claim so a retry cannot send a duplicate retention notice.

@@ -23,6 +23,19 @@
       }
     },
     {
+      "id": "textCode",
+      "date": "2027-01-02",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "A QR code to text you",
+        "body": "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens."
+      },
+      "fr": {
+        "title": "Un code QR pour vous texter",
+        "body": "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",

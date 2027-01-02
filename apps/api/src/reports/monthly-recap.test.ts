@@ -15,10 +15,13 @@ import {
   MEANINGFUL_CHANGE_RATIO,
   RECAP_WINDOW_DAYS,
   recapDirection,
-  recapText,
+  recapWords,
   runResponseTimeRecapJob,
 } from "./monthly-recap";
 import { EMAIL_URL } from "../test/email-support";
+
+const recapText = (input: Omit<Parameters<typeof recapWords>[0], "settingsUrl">) =>
+  recapWords({ ...input, settingsUrl: "https://app.loonext.com/settings/notifications" })("en").text;
 
 const base = {
   companyName: "Bright Spark Electrical",
@@ -60,7 +63,7 @@ describe(recapDirection, () => {
   });
 });
 
-describe(recapText, () => {
+describe(recapWords, () => {
   it("leads with the number and the window", () => {
     const text = recapText(base);
     expect(text).toContain("Bright Spark Electrical");
@@ -105,7 +108,7 @@ describe(recapText, () => {
   it("always says how to stop receiving it", () => {
     // It is an unsolicited monthly send. An opt-out somebody has to hunt for
     // is an opt-out that becomes a spam report.
-    expect(recapText(base)).toContain("Settings → Notifications");
+    expect(recapText(base)).toContain("To stop these emails, turn them off in Settings: https://app.loonext.com/settings/notifications");
   });
 
   it("carries no customer content", () => {
