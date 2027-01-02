@@ -173,6 +173,7 @@
     "archived": ["Retired", "Retirée"],
     "action": ["What to do", "Action"],
     "target_user_id": ["Assigned to", "Assigné à"],
+    "reassign_to": ["Their open work goes to", "Son travail en cours va à"],
     "target_tag_id": ["Tag", "Étiquette"],
     "target_status": ["Status", "État"],
     "target_spam": ["Spam", "Pourriel"],
@@ -309,5 +310,8 @@
       "There are more records like this one than Lou looked at. Only the ones listed here change.",
       "Il y a plus de fiches comme celle-ci que Lou n'en a consultées. Seules celles qui figurent ici changent."
     ]
+  },
+  "also": {
+    "DELETE /v1/members/:id": ["They lose access now. Their messages stay.", "Cette personne perd l'accès. Ses messages restent."]
   }
 }

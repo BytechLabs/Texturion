@@ -21,7 +21,7 @@ import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { louOperation } from "./lou-operations";
-import { LOU_ONE_THING, louFieldTable, louPathTables } from "./lou-proposals";
+import { LOU_NEVER_ONESELF, LOU_ONE_THING, louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import { LOU_READABLE } from "./lou-query";
 import { louName, louSql } from "./lou-reader";
@@ -168,27 +168,43 @@ function crewReadsAs(row: LouRow, said: Said): string | null {
 /**
  * The people of the crew that a card cannot tell from somebody else: another of the crew
  * reads the same, in their name and in what says which. Read as the person, in one read.
+ * Each is there twice: by their own id, and by the id of their row on the team.
  */
 export async function louUnclearCrew(reader: LouReader, showing: LouShowing): Promise<Set<string>> {
   const said: Said = { showing, at: AT[showing.locale] };
-  const rows = await reader.read(louSql`select r.user_id::text as lou_id, ${LOU_CREW_READ} from ${louName("profiles")} as r`);
+  const rows = await reader.read(
+    louSql`select r.user_id::text as lou_id, (select m.id::text from company_members as m where m.user_id = r.user_id limit 1) as lou_row, ${LOU_CREW_READ} from ${louName("profiles")} as r`,
+  );
   const reads = new Map<string, Set<string>>();
+  const onTheTeam = new Map<string, string>();
   for (const row of rows) {
     const as = crewReadsAs(row, said);
     if (typeof row.lou_id !== "string" || as === null) continue;
     reads.set(as, (reads.get(as) ?? new Set<string>()).add(row.lou_id));
+    if (typeof row.lou_row === "string") onTheTeam.set(row.lou_id, row.lou_row);
   }
   const unclear = new Set<string>();
   for (const alike of reads.values()) {
-    if (alike.size > 1) for (const id of alike) unclear.add(id);
+    if (alike.size <= 1) continue;
+    for (const id of alike) {
+      unclear.add(id);
+      const theirs = onTheTeam.get(id);
+      if (theirs !== undefined) unclear.add(theirs);
+    }
   }
   return unclear;
 }
 
-/** The people of the crew these requests name themselves, in their path, body and query. */
+/** The tables somebody of the crew is named in: as a person, and as their row on the team. */
+const CREW_TABLES = ["profiles", "company_members"] as const;
+
+/** The people of the crew these requests name themselves, in their path, body and query: by their own id, or by their row on the team. */
 export function louCrewNamed(proposals: readonly LouProposal[]): Set<string> {
   const people = new Set<string>();
-  for (const proposal of proposals) for (const id of namedBy(proposal, null).get("profiles") ?? []) people.add(id);
+  for (const proposal of proposals) {
+    const named = namedBy(proposal, null);
+    for (const table of CREW_TABLES) for (const id of named.get(table) ?? []) people.add(id);
+  }
   return people;
 }
 
@@ -210,6 +226,14 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     from: louSql`jsonb_build_array(r.contact_id)`,
     name: withWho("callWith"),
     which: at,
+  },
+  // A row on the team is called as the person whose it is.
+  company_members: {
+    key: "id",
+    read: louSql`${member(louSql`r.user_id`)} as name, r.role::text as role, (r.deactivated_at is not null) as gone`,
+    from: louSql`jsonb_build_array(r.user_id)`,
+    name: plain,
+    which: crewWhich,
   },
   contact_addresses: { key: "id", read: louSql`r.address as name`, name: plain, which: none },
   contact_phones: { key: "id", read: louSql`r.phone_e164 as name`, name: plain, which: none },
@@ -518,6 +542,27 @@ export interface LouSeeing {
 }
 
 /**
+ * Whether any of these is about the person pressing where that is never done to oneself,
+ * or names the same person for what cannot be theirs. Read as the person. Whoever cannot
+ * be read cannot be told from them, and counts.
+ */
+export async function louIsOnesOwn(proposals: readonly LouProposal[], reader: LouReader, by: string): Promise<boolean> {
+  for (const proposal of proposals) {
+    const never = own(LOU_NEVER_ONESELF, proposal.op);
+    if (never === undefined) continue;
+    const id = proposal.ids[never.param];
+    if (id === undefined) return true;
+    const rows = await reader.read(louSql`select r.${louName(never.user)}::text as lou_whose from ${louName(never.table)} as r where r.id = ${id}::uuid limit 1`);
+    const whose = rows[0]?.lou_whose;
+    if (typeof whose !== "string" || whose.toLowerCase() === by.toLowerCase()) return true;
+    const held = { ...(isRecord(proposal.body) ? proposal.body : {}), ...(isRecord(proposal.query) ? proposal.query : {}) };
+    const also = never.notAlso === undefined ? undefined : held[never.notAlso];
+    if (typeof also === "string" && also.toLowerCase() === whose.toLowerCase()) return true;
+  }
+  return false;
+}
+
+/**
  * What the server read for each proposal's card, in the order given. Every read is the
  * person's own, so whatever they may not open is missing here and the card is not made.
  */
@@ -602,8 +647,8 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
   }
 
   // Somebody of the crew that reads like another has no name here: the card could not say which of them is meant.
-  if ((gathered(named).get("profiles")?.size ?? 0) > 0) {
-    for (const id of await louUnclearCrew(reader, showing)) called.delete(`profiles ${id}`);
+  if (CREW_TABLES.some((table) => (gathered(named).get(table)?.size ?? 0) > 0)) {
+    for (const id of await louUnclearCrew(reader, showing)) for (const table of CREW_TABLES) called.delete(`${table} ${id}`);
   }
 
   const seen = proposals.map(async (proposal, index): Promise<LouSaw> => {

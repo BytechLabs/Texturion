@@ -52,6 +52,7 @@ export const LOU_PATH_TABLES: Readonly<Record<string, Readonly<Record<string, st
   contacts: { id: "contacts", tag_id: "tags", phoneId: "contact_phones", addressId: "contact_addresses" },
   conversations: { id: "conversations", tag_id: "tags" },
   "lead-sources": { id: "lead_sources" },
+  members: { id: "company_members" },
   messages: { id: "messages" },
   "payment-requests": { id: "payment_requests" },
   planner: { id: "member_time_off" },
@@ -84,6 +85,7 @@ export const LOU_FIELD_TABLES: Readonly<Record<string, string>> = {
   assignee_ids: PERSON,
   mention_user_ids: PERSON,
   worker_id: PERSON,
+  reassign_to: PERSON,
 };
 
 /** `ids` names rows of the table the route is about: a set of tasks, of customers, of conversations, of texts. */
@@ -96,10 +98,10 @@ const SET_OF: Readonly<Record<string, string>> = {
 
 /**
  * Fields that take an id and that Lou cannot fill yet: a block on the planner, a checklist
- * line, what the Trash holds, who is on call, who gets a leaver's work, a saved view. A request that needs one is not proposed. The test beside
+ * line, what the Trash holds, who is on call, a saved view. A request that needs one is not proposed. The test beside
  * this file fails when a body gains an id field that is in neither list.
  */
-export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id", "user_id", "reassign_to", "view_id"];
+export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id", "user_id", "view_id"];
 
 /** The table a body field's record is of, or undefined where the field takes no record. */
 function tableFor(field: string, first: string): string | undefined {
@@ -144,6 +146,7 @@ export type LouProposalRefusal =
   | "too_much_reading"
   | "list_came_to_nothing"
   | "not_lous"
+  | "ones_own"
   | "not_valid";
 
 export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>> = {
@@ -160,7 +163,19 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
   list_came_to_nothing:
     "Every row you named for a list holds nothing there, so the list would come out empty and clear what is saved. Leave the field out, or write [] yourself to empty it on purpose.",
   not_lous: "This holds something only the person can say or set, so it is not yours to propose. Leave that field out.",
+  ones_own: "That is the person asking, and this is only ever done to somebody else. Leaving the workspace is theirs to do: the actions tool says where.",
   not_valid: "The operation would not take this. Ask the actions tool what it takes.",
+};
+
+/**
+ * Operations on somebody of the crew that are never about the person asking: taking
+ * somebody off the team is done to a colleague, and leaving is the person's own to do in
+ * the app. `param` is the path id that names the crew member and `user` the column that
+ * says whose row it is. `notAlso` is a field that cannot name that same person: nobody
+ * gets their own work as they leave.
+ */
+export const LOU_NEVER_ONESELF: Readonly<Record<string, { readonly param: string; readonly table: string; readonly user: string; readonly notAlso?: string }>> = {
+  "DELETE /v1/members/:id": { param: "id", table: "company_members", user: "user_id", notAlso: "reassign_to" },
 };
 
 /** One request, ready to be written down for its person's press. */
@@ -514,7 +529,10 @@ export async function louResolveChange(
       const wroteQuery = change.query === undefined || change.query === null ? null : await filled(change.query, null, row, null, left);
       // "true" and "5" in quotes are read as the route's schema says, before anything is told from the request.
       const typed = louTyped(operation, wroteBody, wroteQuery);
-      const { query } = typed;
+      // A query string cannot say null. Left out says the same, and that is what is kept and sent. A route that
+      // reads its query string reads an empty one where nothing was written.
+      const asked = isRecord(typed.query) ? Object.fromEntries(Object.entries(typed.query).filter(([, value]) => value !== null)) : typed.query;
+      const query = asked === null && operation.query !== null ? {} : asked;
       // A change that covers everything up to now is kept as one that says up to when, and the server says when.
       const upTo = Object.hasOwn(LOU_UP_TO_THE_PROPOSAL, operation.op) ? LOU_UP_TO_THE_PROPOSAL[operation.op] : undefined;
       const kept = upTo === undefined ? operation : louOperationsFor(who.role).find((one) => one.op === upTo.op);
@@ -528,6 +546,15 @@ export async function louResolveChange(
       // would not keep is never left out in silence: the request is refused, and Lou writes it as the route takes it.
       const dropped = [...louDropped(body, checked.body, "body"), ...louDropped(query, checked.query, "query")];
       if (dropped.length > 0) return { ok: false, why: "not_valid", problems: dropped.slice(0, 5).map((field) => `${field}: this operation does not take it as written here`) };
+      const never = Object.hasOwn(LOU_NEVER_ONESELF, kept.op) ? LOU_NEVER_ONESELF[kept.op] : undefined;
+      if (never !== undefined) {
+        const whose = await read(never.table, ids[never.param] ?? "", never.user);
+        // Whose row it is could not be read: nothing is proposed for somebody the server cannot tell from the person asking.
+        if (whose === null) throw new RefusedError("not_a_row", `ids.${never.param}`, never.table);
+        if (whose === who.userId) throw new RefusedError("ones_own");
+        const also = never.notAlso === undefined ? undefined : { ...(isRecord(checked.body) ? checked.body : {}), ...(isRecord(checked.query) ? checked.query : {}) }[never.notAlso];
+        if (also === whose) return { ok: false, why: "not_valid", problems: [`${never.notAlso ?? ""}: it names the same person again. Name somebody else, or leave it out`] };
+      }
       const twice = louNamedTwice(kept.op, checked.body);
       if (twice !== null) return { ok: false, why: "not_valid", problems: [`${twice.join(" and ")} are two names for one thing. Give one of them`] };
       proposals.push({

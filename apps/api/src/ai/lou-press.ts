@@ -35,7 +35,7 @@ import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 import { LOU_ONE_THING, LOU_REACH, louKeptAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouReader } from "./lou-reader";
-import { louSee, louStable } from "./lou-seen";
+import { louIsOnesOwn, louSee, louStable } from "./lou-seen";
 import type { LouSaw } from "./lou-seen";
 
 type Db = ReturnType<typeof getDb>;
@@ -317,6 +317,8 @@ async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map
     if (!alike(check.body, one.proposal.body) || !alike(check.query, one.proposal.query)) return "changed";
     if (louSentFor(one.proposal, one.id) === null) return "changed";
   }
+  // What is only ever done to somebody else is never run on the person's own row, whatever was kept.
+  if (await louIsOnesOwn(kept.map((one) => one.proposal), pressing.reader, pressing.userId)) return "changed";
   const seen = await louSee(
     kept.map((one) => one.proposal),
     { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency(), by: pressing.userId },

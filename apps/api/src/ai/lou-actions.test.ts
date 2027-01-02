@@ -169,7 +169,7 @@ describe("asking what an operation takes", () => {
   });
 
   it("says apart what nobody would propose, what is only owed and what a card cannot show yet", async () => {
-    const { actions, refused } = await ask(["POST /v1/tasks/enrich", "PATCH /v1/company", "DELETE /v1/members/:id"]);
+    const { actions, refused } = await ask(["POST /v1/tasks/enrich", "PATCH /v1/company", "DELETE /v1/on-call/:id"]);
     expect(actions).toEqual([]);
     expect(refused.map((entry) => entry.why)).toEqual([
       "This is nothing to propose. Answer from what you looked up.",

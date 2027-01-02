@@ -3451,6 +3451,57 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("takes somebody off the team with who gets their open work, and never the person who presses", async () => {
+      const OFF = "DELETE /v1/members/:id";
+      const HELD = "d31c0a11-0032-4032-8032-000000000032";
+      const rowOf = (user: string) => h.sql(`copy (select id from public.company_members where company_id = '${OURS}' and user_id = '${user}') to stdout;`).trim();
+      const active = (user: string) => h.sql(`copy (select deactivated_at is null from public.company_members where company_id = '${OURS}' and user_id = '${user}') to stdout;`).trim();
+      const off = (member: string, query: Record<string, unknown>): LouProposal => ({ ...proposal(OFF, { id: member }, null), query, press: "careful" });
+      h.sql(`
+        insert into public.company_members (company_id, user_id, role) values ('${OURS}', '${ROOFER_ID}', 'member');
+        insert into public.tasks (id, company_id, title, created_by_user_id) values ('${HELD}', '${OURS}', 'Held by somebody who leaves', '${OWNER_ID}');
+        insert into public.task_assignees (company_id, task_id, user_id) values ('${OURS}', '${HELD}', '${ROOFER_ID}');
+      `);
+      try {
+        const [card] = await waiting("owner", [off(rowOf(ROOFER_ID), { reassign_to: MEMBER_ID })]);
+        expect(card?.card).toMatchObject({
+          title: "Take somebody off the team",
+          about: { text: "Sample Roofer", which: "Member" },
+          lines: [{ label: "Their open work goes to", now: [{ text: "Sample Member", which: "Member" }] }],
+          notes: ["They lose access now. Their messages stay."],
+          press: "careful",
+        });
+        const pressed = await through(`proposals/${card?.id}/press`, OWNER_ID);
+        expect(pressed.json).toMatchObject({ outcome: "done", undo: false });
+        expect(active(ROOFER_ID)).toBe("f");
+        expect(task(HELD).crew).toEqual([MEMBER_ID]);
+
+        // Nobody named: the card says so in words.
+        h.sql(`update public.company_members set deactivated_at = null where company_id = '${OURS}' and user_id = '${ROOFER_ID}';`);
+        const [nobody] = await waiting("owner", [off(rowOf(ROOFER_ID), {})]);
+        expect(nobody?.card.lines).toMatchObject([{ label: "Their open work goes to", now: [{ text: "Nobody", which: null }] }]);
+
+        // The person's own row, however it came to be kept: the press finds it and sends nothing. An admin is who
+        // the route itself would let go, so it is an admin who presses.
+        h.sql(`update public.company_members set role = 'admin' where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+        const [mine] = await waiting("member", [off(rowOf(MEMBER_ID), {})]);
+        const stopped = await through(`proposals/${mine?.id}/press`, MEMBER_ID);
+        expect(stopped.json).toMatchObject({ outcome: "changed" });
+        expect(active(MEMBER_ID)).toBe("t");
+        // The same admin takes a colleague off: it is their own row that stops it, not the press.
+        const [theirs] = await waiting("member", [off(rowOf(ROOFER_ID), {})]);
+        await expect(through(`proposals/${theirs?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(active(ROOFER_ID)).toBe("f");
+      } finally {
+        h.sql(`
+          delete from public.task_assignees where task_id = '${HELD}';
+          delete from public.tasks where id = '${HELD}';
+          delete from public.company_members where company_id = '${OURS}' and user_id = '${ROOFER_ID}';
+          update public.company_members set role = 'member', deactivated_at = null where company_id = '${OURS}' and user_id = '${MEMBER_ID}';
+        `);
+      }
+    });
+
     describe("a press that takes in what is in a conversation stops at what came in after its card", () => {
       const READ = "POST /v1/conversations/:id/read";
       const TRASH = "DELETE /v1/conversations/:id";

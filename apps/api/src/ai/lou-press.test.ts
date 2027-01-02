@@ -32,6 +32,9 @@ const REPLY = id(51);
 const TALK = id(60);
 const TALK_TOO = id(61);
 const AVERY = id(70);
+/** Rows on the team: Sam's, and the row of the person who presses. */
+const SAMS_ROW = id(80);
+const OWN_ROW = id(81);
 
 interface Task {
   number: number;
@@ -60,8 +63,14 @@ function world() {
       asked.push(query);
       const table = /from "([a-z_]+)" as r/u.exec(query.text)?.[1] ?? "";
       const all = !query.text.includes(" as r where ");
-      const wanted = query.values.find((value): value is string[] => Array.isArray(value)) ?? [];
+      // Whose a row on the team is, is asked for one row by its id.
+      const whose = query.text.includes(" as lou_whose ");
+      const wanted = whose ? [String(query.values[0])] : (query.values.find((value): value is string[] => Array.isArray(value)) ?? []);
       const held: Record<string, () => LouRow[]> = {
+        company_members: () => [
+          { lou_id: SAMS_ROW, lou_part: null, name: "Sam Sample", role: "member", gone: false, lou_from: [SAM], lou_whose: SAM },
+          { lou_id: OWN_ROW, lou_part: null, name: "Jo Sample", role: "admin", gone: false, lou_from: [PERSON], lou_whose: PERSON },
+        ],
         tasks: () =>
           [...tasks].map(([lou_id, task]) => ({
             lou_id,
@@ -819,6 +828,48 @@ describe("a press for several conversations to go to the Trash", () => {
     for (const body of [null, {}, { ids: [] }, { ids: TALK }, { other: [TALK] }]) expect(louSentFor({ ...several(), body }, kept(1))).toBeNull();
     // A route whose yes is the whole answer is asked for no number.
     expect(louSentFor(change(1, { title: "Fix the sink" }), kept(1))).not.toHaveProperty("many");
+  });
+});
+
+describe("a press for what is only ever done to somebody else", () => {
+  const off = (row: string, query: Record<string, unknown> = {}): LouProposal => ({ op: "DELETE /v1/members/:id", ids: { id: row }, body: null, query, press: "careful", reaches: [], leftOut: [], more: false });
+
+  it("takes a colleague off the team, and sends who gets their open work", async () => {
+    const p = await pressing([off(SAMS_ROW, { reassign_to: PAT })], { role: "owner" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(p.sent).toEqual([{ method: "DELETE", path: `/v1/members/${SAMS_ROW}?reassign_to=${PAT}`, body: null, key: kept(1), went: null }]);
+    // Whose row it is was read before anything was sent.
+    expect(p.asked.some((query) => query.text.includes(" as lou_whose ") && query.values[0] === SAMS_ROW)).toBe(true);
+    // Nobody named is nothing in the query string.
+    const nobody = await pressing([off(SAMS_ROW)], { role: "owner" });
+    await expect(louPressOne(kept(1), nobody.as)).resolves.toMatchObject({ outcome: "done" });
+    expect(nobody.sent.map((one) => one.path)).toEqual([`/v1/members/${SAMS_ROW}`]);
+  });
+
+  it("never runs it on the row of the person who presses, whatever was kept", async () => {
+    const p = await pressing([off(OWN_ROW)], { role: "owner" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ id: kept(1), outcome: "changed" });
+    expect(p.sent).toEqual([]);
+    // The same kept row pressed by a colleague whose row it is not would go: it is the person, not the row, that stops it.
+    const other = await pressing([off(OWN_ROW)], { role: "owner" });
+    other.as = { ...other.as, userId: PERSON.replace("901", "902") };
+    other.rows[0] = { ...other.rows[0], id: kept(1), status: "waiting", user_id: other.as.userId };
+    await expect(louPressOne(kept(1), other.as)).resolves.toMatchObject({ outcome: "done" });
+    expect(other.sent.map((one) => one.path)).toEqual([`/v1/members/${OWN_ROW}`]);
+  });
+
+  it("gives nobody their own work as they leave, and stops at a row it cannot read", async () => {
+    const same = await pressing([off(SAMS_ROW, { reassign_to: SAM })], { role: "owner" });
+    await expect(louPressOne(kept(1), same.as)).resolves.toMatchObject({ outcome: "changed" });
+    const gone = await pressing([off(id(89))], { role: "owner" });
+    await expect(louPressOne(kept(1), gone.as)).resolves.toMatchObject({ outcome: "changed" });
+    expect([same.sent, gone.sent]).toEqual([[], []]);
+  });
+
+  it("is not for somebody who may not manage the team", async () => {
+    const p = await pressing([off(SAMS_ROW)], { role: "member" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "not_allowed" });
+    expect(p.sent).toEqual([]);
   });
 });
 

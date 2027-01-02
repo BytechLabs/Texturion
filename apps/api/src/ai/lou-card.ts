@@ -46,6 +46,8 @@ interface CardWords {
   /** What a record is called where its name is made of others: "Text to {who}". */
   readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper" | "leftCrew", Pair>>;
   readonly says: Readonly<Record<"yes" | "no" | "nothing" | "nobody" | "lous" | "leftOut" | "more" | "hidden", Pair>>;
+  /** What else a change does that its lines do not say, by operation, in the app's own words for it. */
+  readonly also: Pairs;
 }
 
 export const LOU_CARD_WORDS: CardWords = words as unknown as CardWords;
@@ -175,6 +177,14 @@ export const LOU_SENDS_THE_SERVERS_WORDS: readonly string[] = [
  */
 export const LOU_SHOWN_WITH: Readonly<Record<string, readonly string[]>> = {
   "PATCH /v1/scheduled-messages/:id": ["body"],
+};
+
+/**
+ * Fields a card says whether or not the request holds them. Taking somebody off the team
+ * always says who gets their open work, and says "Nobody" where the request names nobody.
+ */
+export const LOU_ALWAYS_SAID: Readonly<Record<string, readonly string[]>> = {
+  "DELETE /v1/members/:id": ["reassign_to"],
 };
 
 /**
@@ -535,6 +545,14 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
       if (kind === undefined || label === undefined) throw new NoCardError();
       lines.push({ label, now: written(field, kind, value, nowIn), was: wasOf(field), words: kind === "words" && typeof value === "string" && value !== "", kept: false });
     }
+    for (const field of own(LOU_ALWAYS_SAID, proposal.op) ?? []) {
+      if (held.some(([name]) => name === field)) continue;
+      const kind = fields.shown.get(field);
+      const label = labelPair(proposal.op, field)?.[at];
+      if (kind === undefined || label === undefined) throw new NoCardError();
+      // Nothing is said for it in the request, and the card says that in words.
+      lines.push({ label, now: written(field, kind, null, nowIn), was: null, words: false, kept: false });
+    }
     for (const field of own(LOU_SHOWN_WITH, proposal.op) ?? []) {
       if (Object.hasOwn(body, field)) continue;
       const label = labelPair(proposal.op, field)?.[at];
@@ -543,6 +561,8 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
       lines.push({ label, now: [plain(readable(saved))], was: null, words: true, kept: true });
     }
     const notes: string[] = [];
+    const also = own(LOU_CARD_WORDS.also, proposal.op)?.[at];
+    if (also !== undefined) notes.push(also);
     if (proposal.leftOut.length > 0) {
       const labels = proposal.leftOut.map((field) => {
         const label = labelPair(proposal.op, field)?.[at];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable, louReadsAs } from "./lou-card";
+import { LOU_ALWAYS_SAID, LOU_CARD_NOT_YET, LOU_CARD_WORDS, LOU_SENDS_THE_SERVERS_WORDS, LOU_SHOWN_WITH, louCard, louCardFields, louCardRefusal, louCardShape, louCardUnshown, louMarked, louProposable, louReadsAs } from "./lou-card";
 import type { LouNames, LouSeen } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_OPERATIONS, LOU_REACHES, louCheckRequest, louOperation, louRequestShape } from "./lou-operations";
@@ -152,7 +152,6 @@ describe("what a card can show", () => {
       "POST /v1/calendar/attention/:id/resolve",
       "PUT /v1/me/dashboard",
       "PUT /v1/me/dashboard-layout",
-      "DELETE /v1/members/:id",
       "DELETE /v1/invites/:id",
       "PUT /v1/notification-prefs",
       "POST /v1/notifications/:id/read",
@@ -181,8 +180,8 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 43);
-    expect(louProposable("owner")).toHaveLength(72);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 42);
+    expect(louProposable("owner")).toHaveLength(73);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
@@ -690,5 +689,61 @@ describe("a card", () => {
       { label: "Customer", now: [t("Nothing")], was: null, words: false, kept: false },
       { label: "Conversation", now: [t("Sam Example")], was: null, words: false, kept: false },
     ]);
+  });
+});
+
+describe("taking somebody off the team", () => {
+  const OFF = "DELETE /v1/members/:id";
+  const MEMBER_1 = "cccccccc-0000-4000-8000-0000000000a1";
+  const names: LouNames = {
+    get(id) {
+      if (id === MEMBER_1) return { name: "Alex Chen", which: "Member", quoted: false };
+      if (id === USER_2) return { name: "Robin Diaz", which: "Admin", quoted: false };
+      return undefined;
+    },
+  };
+  const card = (query: unknown, showing = EN) => louCard(proposal(OFF, { id: MEMBER_1 }, null, { query, press: "careful" }), { names, before: null, currency: null }, showing);
+
+  it("says who it is, who gets their open work, and that they lose access, in the app's own words", () => {
+    expect(card({ reassign_to: USER_2 })).toEqual({
+      title: "Take somebody off the team",
+      about: t("Alex Chen", "Member"),
+      lines: [{ label: "Their open work goes to", now: [t("Robin Diaz", "Admin")], was: null, words: false, kept: false }],
+      hears: [],
+      notes: ["They lose access now. Their messages stay."],
+      written: null,
+      press: "careful",
+    });
+    expect(card({ reassign_to: USER_2 }, FR)).toMatchObject({
+      title: "Retirer quelqu'un de l'équipe",
+      lines: [{ label: "Son travail en cours va à" }],
+      notes: ["Cette personne perd l'accès. Ses messages restent."],
+    });
+  });
+
+  it("says nobody in words where the request names nobody, however that is written", () => {
+    const nobody = [{ label: "Their open work goes to", now: [t("Nobody")], was: null, words: false, kept: false }];
+    expect(card({})?.lines).toEqual(nobody);
+    expect(card(null)?.lines).toEqual(nobody);
+    expect(card({ reassign_to: null })?.lines).toEqual(nobody);
+    expect(card({}, FR)?.lines[0]?.now).toEqual([t("Personne")]);
+    // It is one line, never two.
+    expect(card({ reassign_to: USER_2 })?.lines).toHaveLength(1);
+  });
+
+  it("is no card where the server read no name for either of them", () => {
+    expect(louCard(proposal(OFF, { id: TASK_1 }, null, { query: {}, press: "careful" }), { names, before: null, currency: null }, EN)).toBeNull();
+    expect(card({ reassign_to: USER_1 })).toBeNull();
+  });
+
+  it("always says a field only where the operation takes it as a record or a value a card can show", () => {
+    expect(Object.keys(LOU_ALWAYS_SAID)).toEqual([OFF]);
+    for (const [op, fields] of Object.entries(LOU_ALWAYS_SAID)) {
+      const shown = louCardFields(operationOf(op));
+      expect(shown.offered, op).toBe(true);
+      for (const field of fields) expect(shown.shown.has(field), `${op} ${field}`).toBe(true);
+    }
+    // What else a change does is said only for an operation there is.
+    for (const op of Object.keys(LOU_CARD_WORDS.also)) expect(louOperation(op), op).toBeDefined();
   });
 });

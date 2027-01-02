@@ -12,6 +12,7 @@ import {
   LOU_FIELD_TABLES,
   LOU_FIELDS_NOT_YET,
   LOU_FOLLOWS_AN_ANSWER,
+  LOU_NEVER_ONESELF,
   LOU_ONE_THING,
   LOU_PATCH_VALUES,
   LOU_PATH_TABLES,
@@ -27,6 +28,7 @@ import {
   louKeptAs,
   louNamedTwice,
   louPathRows,
+  louPathTables,
   louResolveChange,
   louRowsShape,
   louSets,
@@ -598,7 +600,6 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/blocked-senders/:id",
       "POST /v1/calendar/attention/:id/resolve",
       "PATCH /v1/tasks/:id/photos/:noteId",
-      "DELETE /v1/members/:id",
       "DELETE /v1/invites/:id",
       "POST /v1/notifications/:id/read",
       "DELETE /v1/on-call/:id",
@@ -645,7 +646,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/conversations/:id/snooze": "id=conversations",
       "DELETE /v1/conversations/:id/tags/:tag_id": "id=conversations tag_id=tags",
       "DELETE /v1/invites/:id": "id=?",
-      "DELETE /v1/members/:id": "id=?",
+      "DELETE /v1/members/:id": "id=company_members",
       "DELETE /v1/messages/:id": "id=messages",
       "DELETE /v1/on-call/:id": "id=?",
       "DELETE /v1/planner/time-off/:id": "id=member_time_off",
@@ -1001,5 +1002,78 @@ describe("a PATCH field that is no column of its record", () => {
     expect(unseen).toEqual([]);
     expect(looked).toHaveLength(11);
     for (const op of [...Object.keys(LOU_PATCH_VALUES), ...Object.keys(LOU_REACH)]) expect(looked).toContain(op);
+  });
+});
+
+describe("what is only ever done to somebody else", () => {
+  const OFF = "DELETE /v1/members/:id";
+  const MEMBER_2 = "cccccccc-0000-4000-8000-000000000002";
+  const MEMBER_ME = "cccccccc-0000-4000-8000-00000000000e";
+  const MEMBER_UNREAD = "cccccccc-0000-4000-8000-000000000009";
+  const USER_2 = "dddddddd-0000-4000-8000-000000000002";
+
+  /** L1 four rows of the team: a colleague, another, the person asking, and one whose person cannot be read. L2 a profile. */
+  const team = (): LouLedger => {
+    const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    made.record("query", { table: "company_members", columns: ["role"] }, {
+      rows: [{ role: "member" }, { role: "admin" }, { role: "owner" }, { role: "member" }],
+      more: false,
+      ids: [MEMBER_1, MEMBER_2, MEMBER_ME, MEMBER_UNREAD],
+    });
+    made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }], more: false, ids: [USER_1] });
+    return made;
+  };
+  const whose: LouFollow = (table, id, column) => {
+    const held: Record<string, string> = {
+      [`company_members ${MEMBER_1} user_id`]: USER_1,
+      [`company_members ${MEMBER_2} user_id`]: USER_2,
+      [`company_members ${MEMBER_ME} user_id`]: USER_ME,
+    };
+    return Promise.resolve(held[`${table} ${id} ${column}`] ?? null);
+  };
+  const off = (change: Parameters<typeof louResolveChange>[0]) => louResolveChange(change, team(), WHO, whose);
+
+  it("takes a colleague off the team, with who gets their open work or nobody", async () => {
+    const kept = { op: OFF, ids: { id: MEMBER_1 }, body: null, press: "careful", reaches: [], leftOut: [], more: false };
+    await expect(off({ op: OFF, ids: { id: "L1.1" } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, query: {} }], used: ["L1.1"] });
+    // Who gets the work is a person: a row of the team, or me.
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "L1.2" } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, query: { reassign_to: USER_2 } }], used: ["L1.1", "L1.2"] });
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "me" } })).resolves.toMatchObject({ ok: true, proposals: [{ query: { reassign_to: USER_ME } }] });
+    // A query string cannot say null: nobody is kept as nothing written, which is what is sent.
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: null } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, query: {} }], used: ["L1.1"] });
+  });
+
+  it("never proposes it for the person asking, however their row is named", async () => {
+    await expect(off({ op: OFF, ids: { id: "L1.3" } })).resolves.toEqual({ ok: false, why: "ones_own" });
+    await expect(off({ op: OFF, ids: { id: "L1.3" }, query: { reassign_to: "L1.1" } })).resolves.toEqual({ ok: false, why: "ones_own" });
+    await expect(off({ op: OFF, ids: { id: "L1.*" } })).resolves.toEqual({ ok: false, why: "ones_own" });
+    // Me is a person, and the path takes a row of the team: it is refused as the wrong thing there.
+    await expect(off({ op: OFF, ids: { id: "me" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
+    await expect(off({ op: OFF, ids: { id: "L2.1" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row", at: "ids.id" });
+    // The words say whose it is to do and where to ask, and nothing of the request.
+    expect(LOU_PROPOSAL_REFUSALS.ones_own).toBe(
+      "That is the person asking, and this is only ever done to somebody else. Leaving the workspace is theirs to do: the actions tool says where.",
+    );
+  });
+
+  it("proposes nothing for a row whose person the server cannot read", async () => {
+    await expect(off({ op: OFF, ids: { id: "L1.4" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
+  });
+
+  it("gives nobody their own work as they leave", async () => {
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "L1.1" } })).resolves.toEqual({
+      ok: false,
+      why: "not_valid",
+      problems: ["reassign_to: it names the same person again. Name somebody else, or leave it out"],
+    });
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "L2.1" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("names every such operation by a path id the server can read whose it is", () => {
+    expect(Object.keys(LOU_NEVER_ONESELF)).toEqual([OFF]);
+    for (const [op, never] of Object.entries(LOU_NEVER_ONESELF)) {
+      expect(louPathTables(op).find((one) => one.name === never.param)?.table, op).toBe(never.table);
+      expect((follows as Record<string, Record<string, string>>)[never.table]?.[never.user], op).toBe("profiles.user_id");
+    }
   });
 });
