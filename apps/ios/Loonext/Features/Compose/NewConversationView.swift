@@ -546,7 +546,8 @@ private struct NewConversationLoaded: View {
                                 size: 32
                             )
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
+                                // The signs go to the next line before the name is cut for them.
+                                WrappingRows(spacing: 6, lineSpacing: 3) {
                                     Text(contact.name ?? formatPhone(contact.phone_e164))
                                         .font(.golos(13.5, weight: .semibold))
                                         .foregroundStyle(BrandColor.ink)

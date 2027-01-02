@@ -916,7 +916,8 @@ private fun ContactMatchRow(
         InitialsAvatar(contact.name ?: formatPhone(contact.phone_e164), size = 32.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The signs go to the next line before the name is cut for them.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(
                     contact.name ?: formatPhone(contact.phone_e164),
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -925,7 +926,6 @@ private fun ContactMatchRow(
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (blocked) BlockedBadge()
                 if (contact.opted_out) OptedOutBadge()

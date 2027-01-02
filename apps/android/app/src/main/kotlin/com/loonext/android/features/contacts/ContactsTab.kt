@@ -2,6 +2,7 @@ package com.loonext.android.features.contacts
 
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.BesideOrUnder
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
@@ -122,6 +123,7 @@ import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.BlockedBadge
@@ -1395,6 +1397,7 @@ internal fun ContactRow(
         }
         val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp)
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        val largeText = isLargeText()
 
         @Composable
         fun LastActive() = contact.last_activity_at?.let {
@@ -1415,7 +1418,7 @@ internal fun ContactRow(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
-                        maxLines = 1,
+                        maxLines = if (largeText) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (blocked) BlockedBadge()
@@ -1443,19 +1446,19 @@ internal fun ContactRow(
                         }
                     }
                 }
-                if (name == phone) LastActive()
+                if (name == phone && !largeText) LastActive()
             }
+            if (name == phone && largeText) LastActive()
             // Without a name, the number is the title already.
             if (name != phone) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BesideOrUnder(::LastActive) { place ->
                     Text(
                         phone,
                         style = small,
                         color = quiet,
                         maxLines = 1,
-                        modifier = Modifier.weight(1f).copyPhoneNumberOnHold(contact.phone_e164, onClick),
+                        modifier = place.copyPhoneNumberOnHold(contact.phone_e164, onClick),
                     )
-                    LastActive()
                 }
             }
         }

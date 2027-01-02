@@ -48,13 +48,15 @@ struct NumberNeedsYouBanner: View {
                     .font(.scaled(IconSize.standard))
                     .foregroundStyle(BrandColor.overdueAmber)
                     .accessibilityHidden(true)
-                Text(words.message)
-                    .font(.golos(13))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button(words.action, action: onOpen)
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .frame(minHeight: 32)
+                BesideOrUnder(spacing: 10, lineSpacing: 8) {
+                    Text(words.message)
+                        .font(.golos(13))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(words.action, action: onOpen)
+                        .buttonStyle(.secondary)
+                        .controlSize(.small)
+                        .frame(minHeight: 32)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)

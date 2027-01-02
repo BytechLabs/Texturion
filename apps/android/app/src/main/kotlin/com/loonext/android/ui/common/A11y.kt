@@ -1,9 +1,14 @@
 package com.loonext.android.ui.common
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -51,6 +56,30 @@ private const val LARGE_TEXT_SCALE = 1.3f
 /** Whether the reader's text is so large that what stood side by side goes one under the other. */
 @Composable
 internal fun isLargeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+
+/**
+ * [lead] with [trail] at the end of its line, such as a name and its time. Past large text
+ * [trail] goes under it, so neither is cut.
+ */
+@Composable
+internal fun BesideOrUnder(
+    trail: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    gap: Dp = 8.dp,
+    lead: @Composable (Modifier) -> Unit,
+) {
+    if (isLargeText()) {
+        Column(modifier) {
+            lead(Modifier.fillMaxWidth())
+            trail()
+        }
+    } else {
+        Row(modifier, Arrangement.spacedBy(gap), Alignment.CenterVertically) {
+            lead(Modifier.weight(1f))
+            trail()
+        }
+    }
+}
 
 /**
  * The gap between lines of buttons that wrapped. At the usual text size their touch areas,

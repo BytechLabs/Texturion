@@ -171,14 +171,15 @@ struct WeekdayRow: View {
                     .labelsHidden()
                     .tint(BrandColor.accentMark)
                     .disabled(!enabled)
-                Text(dayName).font(.golos(15))
-                Spacer()
-                if day.enabled {
-                    hours
-                } else {
-                    Text(t(closedKey))
-                        .font(.golos(15))
-                        .foregroundStyle(.secondary)
+                BesideOrUnder(spacing: 10, lineSpacing: 0) {
+                    Text(dayName).font(.golos(15)).frame(maxWidth: .infinity, alignment: .leading)
+                    if day.enabled {
+                        hours
+                    } else {
+                        Text(t(closedKey))
+                            .font(.golos(15))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .frame(minHeight: 44)

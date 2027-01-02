@@ -112,6 +112,7 @@ final class NotificationGroupsTests: XCTestCase {
     func testTheListInBothThemes() async throws {
         try await keepList("notifications")
         try await keepList("notifications french", locale: MessageLocale.frCA)
+        try await keepList("notifications in large text", size: .accessibility2)
     }
 
     func testTheListWhileAlertsArePausedInBothThemes() async throws {
@@ -128,7 +129,9 @@ final class NotificationGroupsTests: XCTestCase {
         }
     }
 
-    private func keepList(_ name: String, pause: String = "", locale: String = MessageLocale.en) async throws {
+    private func keepList(
+        _ name: String, pause: String = "", locale: String = MessageLocale.en, size: DynamicTypeSize = .large
+    ) async throws {
         try await keepPictures(
             name, height: 620, locale: locale,
             answers: [
@@ -145,6 +148,7 @@ final class NotificationGroupsTests: XCTestCase {
                 onOpenTask: { _ in },
                 onOpenWebhooks: {}
             )
+            .dynamicTypeSize(size)
         }
     }
 

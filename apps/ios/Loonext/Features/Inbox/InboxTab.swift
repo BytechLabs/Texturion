@@ -2440,6 +2440,7 @@ private struct SearchResultsPane: View {
     let onTextContact: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// Dispatch a computed `SearchResultRoute` (the tested routing decision).
     private func dispatch(_ route: SearchResultRoute) {
@@ -2654,6 +2655,15 @@ private struct SearchResultsPane: View {
         }
     }
 
+    private func foundTime(_ hit: SearchConversationHit) -> some View {
+        Text(relativeTime(hit.matched_at))
+            .exactTime(hit.matched_at)
+            .font(.golos(11))
+            .monospacedDigit()
+            .foregroundStyle(BrandColor.muted300)
+            .fixedSize()
+    }
+
     private func conversationHit(_ hit: SearchConversationHit) -> some View {
         let name = hit.contact.name ?? formatPhone(hit.contact.phone_e164)
         return Button {
@@ -2663,7 +2673,8 @@ private struct SearchResultsPane: View {
             HStack(spacing: 11) {
                 InitialsAvatar(name: name, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                    // The signs go to the next line before the name is cut for them.
+                    WrappingRows(spacing: 6, lineSpacing: 3) {
                         Text(name)
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)
@@ -2682,13 +2693,10 @@ private struct SearchResultsPane: View {
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
                     .lineLimit(2)
+                    if textSize.isAccessibilitySize { foundTime(hit) }
                 }
                 Spacer()
-                Text(relativeTime(hit.matched_at))
-                    .exactTime(hit.matched_at)
-                    .font(.golos(11))
-                    .monospacedDigit()
-                    .foregroundStyle(BrandColor.muted300)
+                if !textSize.isAccessibilitySize { foundTime(hit) }
             }
         }
         .buttonStyle(.plain)
@@ -2708,7 +2716,8 @@ private struct SearchResultsPane: View {
             HStack(spacing: 11) {
                 InitialsAvatar(name: name, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                    // The signs go to the next line before the name is cut for them.
+                    WrappingRows(spacing: 6, lineSpacing: 3) {
                         Text(name)
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)

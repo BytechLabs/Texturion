@@ -72,6 +72,7 @@ import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.features.thread.TitleWithArrow
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.BesideOrUnder
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.MainActionButton
@@ -88,6 +89,7 @@ import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.isDarkTheme
@@ -372,18 +374,19 @@ internal fun Planner(
                 }
             } else {
                 item(key = "day") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    BesideOrUnder(
+                        trail = {
+                            if (canBook && week.movableOn(date.toString()).isNotEmpty()) {
+                                SecondaryButton(onClick = { moving = date.toString() to emptyList() }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
+                            }
+                        },
                         modifier = Modifier.padding(top = 10.dp).heightIn(min = 48.dp),
-                    ) {
+                    ) { place ->
                         Text(
                             TimestampFormat.fullDay(date, locale).replaceFirstChar(Char::titlecase),
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f).asHeading(),
+                            modifier = place.asHeading(),
                         )
-                        if (canBook && week.movableOn(date.toString()).isNotEmpty()) {
-                            SecondaryButton(onClick = { moving = date.toString() to emptyList() }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
-                        }
                     }
                 }
                 item(key = "people") {
@@ -511,26 +514,27 @@ internal fun Planner(
 
 @Composable
 private fun WeekSwitcher(monday: LocalDate, isToday: Boolean, onToday: () -> Unit, onMove: (Long) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PaperIconButton(
-            Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-            t("contactsTasks.planPrevWeek"),
-            onClick = { onMove(-1) },
-        )
-        Text(
-            TimestampFormat.dayRange(monday, monday.plusDays(WEEK_DAYS - 1L), LocalAppLocale.current),
-            style = MaterialTheme.typography.titleSmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
-        )
-        PaperIconButton(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            t("contactsTasks.planNextWeek"),
-            onClick = { onMove(1) },
-        )
+    BesideOrUnder(
         // Always there, so the arrow beside it never moves from under a thumb.
-        SecondaryButton(onToday, Modifier.padding(start = 8.dp), enabled = !isToday, compact = true) {
-            Text(t("contactsTasks.today"))
+        trail = { SecondaryButton(onToday, enabled = !isToday, compact = true) { Text(t("contactsTasks.today")) } },
+    ) { place ->
+        Row(place, verticalAlignment = Alignment.CenterVertically) {
+            PaperIconButton(
+                Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                t("contactsTasks.planPrevWeek"),
+                onClick = { onMove(-1) },
+            )
+            Text(
+                TimestampFormat.dayRange(monday, monday.plusDays(WEEK_DAYS - 1L), LocalAppLocale.current),
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            PaperIconButton(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                t("contactsTasks.planNextWeek"),
+                onClick = { onMove(1) },
+            )
         }
     }
 }
@@ -828,9 +832,20 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
     val one = waiting.singleOrNull()
     val isLate = waiting.any { it.isOverdue(week.today) }
     PaperCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        BesideOrUnder(
+            trail = {
+                SecondaryButton(
+                    onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() },
+                    // Under the line it starts where the words do.
+                    modifier = if (isLargeText()) Modifier.padding(start = 48.dp, bottom = 8.dp) else Modifier,
+                    compact = true,
+                ) { Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll")) }
+            },
+            modifier = Modifier.padding(end = 10.dp),
+            gap = 0.dp,
+        ) { place ->
             Row(
-                Modifier.weight(1f).clickable(role = Role.Button) { isOpen = !isOpen }
+                place.clickable(role = Role.Button) { isOpen = !isOpen }
                     .semantics { if (isOpen) collapse(action = toggle) else expand(action = toggle) }
                     .heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -852,9 +867,6 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
                     if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                     contentDescription = null, tint = quiet, modifier = Modifier.size(IconSize.Default),
                 )
-            }
-            SecondaryButton(onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() }, compact = true) {
-                Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll"))
             }
         }
         if (isOpen) {

@@ -36,7 +36,7 @@ internal class A11yReport(val failures: List<A11yFinding>)
  *
  * Checks, on the merged tree TalkBack reads: every actionable node has a name,
  * room to be drawn, and a box of at least [MIN_TARGET_DP] inside the screen;
- * text meets WCAG 1.4.3 against the pixels drawn behind it and is not cut off.
+ * text meets WCAG 1.4.3 against the pixels drawn behind it, is not cut off and breaks only between words.
  * It does not speak anything: the TalkBack pass stays manual
  * (docs/ACCESSIBILITY.md).
  */
@@ -82,6 +82,7 @@ internal object SemanticsAudit {
             if (node.isHidden() || inactive) return@walk
             checkContrast(node, screenshot)?.let(failures::add)
             checkClipped(node)?.let(failures::add)
+            checkBroken(node)?.let(failures::add)
         }
         return A11yReport(failures)
     }
@@ -175,6 +176,17 @@ internal object SemanticsAudit {
         val shortBy = (layout.multiParagraph.height - layout.size.height) / node.layoutInfo.density.density
         if (!layout.multiParagraph.didExceedMaxLines && shortBy <= EPSILON) return null
         return A11yFinding("TextClipped", node.describe(), "\"${text.take(40)}\" is cut off with no ellipsis")
+    }
+
+    /** A word split over two lines without a hyphen ("Inbo" and "x"): its box is narrower than the word. */
+    private fun checkBroken(node: SemanticsNode): A11yFinding? {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        val layout = layouts.firstOrNull() ?: return null
+        val text = layout.layoutInput.text.text
+        val broken = (0 until layout.lineCount - 1).map(layout::getLineEnd)
+            .firstOrNull { it in 1 until text.length && text[it - 1].isLetter() && text[it].isLetter() } ?: return null
+        return A11yFinding("WordBroken", node.describe(), "\"${text.take(40)}\" breaks inside a word, at letter $broken")
     }
 
     // --- TextContrast --------------------------------------------------------
