@@ -6,6 +6,7 @@ import { LouToolRefusalError } from "./lou-loop";
 import {
   LOU_DISPUTE_WON,
   LOU_FOLLOWS,
+  LOU_FOR_THE_SERVER,
   LOU_QUERY_COLUMNS,
   LOU_QUERY_CONDITIONS,
   LOU_QUERY_ROWS,
@@ -250,6 +251,21 @@ describe("the select Lou's query tool writes", () => {
     expect(refusal({ table: "profiles", columns: ["locale"] })).toBe(
       "There is no such column. This table has: user_id, display_name.",
     );
+  });
+
+  it("keeps what the server reads for its own rules from a model: it is not told of it and cannot name it", () => {
+    expect(LOU_FOR_THE_SERVER).toEqual({ on_call_rota: ["written_twice"] });
+    expect(LOU_READABLE.on_call_rota?.written_twice).toBe("yes/no");
+    expect(louSchemaText()).not.toContain("written_twice");
+    // What it is told of the list says how to read two shifts over one time: the app rings one person.
+    expect(louSchemaText().split("\n")).toContain(
+      "on_call_rota (who is rung when on call; a later start covers an earlier one; no phone number means every number): id id, user_id id of profiles, phone_number_id id of phone_numbers, starts_at time, ends_at time",
+    );
+    const none = "There is no such column. This table has: id, user_id, phone_number_id, starts_at, ends_at.";
+    expect(refusal({ table: "on_call_rota", columns: ["written_twice"] })).toBe(none);
+    expect(refusal({ table: "on_call_rota", columns: ["id"], where: [{ column: "written_twice", op: "=", value: true }] })).toBe(none);
+    expect(refusal({ table: "on_call_rota", columns: ["id"], order: [{ column: "written_twice" }] })).toBe(none);
+    expect(refusal({ table: "on_call_rota", count_by: "written_twice" })).toBe(none);
   });
 
   it.each(["like", "or", "= any", "; drop", "IS NULL", "", 3, undefined])("refuses the op %j", (op) => {

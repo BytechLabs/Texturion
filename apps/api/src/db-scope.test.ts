@@ -83,6 +83,8 @@ const TENANT_TABLES = new Set([
   "contact_addresses", "contact_field_defs", "contact_phones",
   "pending_notifications",
   "on_call_shifts", "prepayments", "referrals", "saved_views",
+  // D368: the list of who is rung, as Lou reads it. A view, and only Lou's role may read it.
+  "on_call_rota",
   "scheduled_messages",
   "feature_flag_overrides", "number_health",
   "retention_notices",

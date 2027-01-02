@@ -345,7 +345,7 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     quoted: true,
   },
   // A shift is called by who is on call, and when it runs says which.
-  on_call_shifts: {
+  on_call_rota: {
     key: "id",
     read: louSql`${member(louSql`r.user_id`)} as who, ${time(louSql`r.starts_at`)} as first, ${time(louSql`r.ends_at`)} as last, (r.phone_number_id is not null) as one, (select coalesce(nullif(btrim(n.label), ''), n.number_e164) from phone_numbers as n where n.id = r.phone_number_id limit 1) as line`,
     from: louSql`jsonb_build_array(r.user_id, r.phone_number_id)`,
@@ -738,19 +738,6 @@ export async function louRuledOut(proposals: readonly LouProposal[], reader: Lou
     }
     const why = only.rules(held);
     if (why !== null) return found(why);
-    if (only.twins !== undefined) {
-      let same = louSql`o.id <> r.id`;
-      // A time is told apart as a card shows it, to the minute: the app starts a shift at the second its button was pressed.
-      for (const column of only.twins) {
-        const [theirs, its] = [louSql`o.${louName(column)}`, louSql`r.${louName(column)}`];
-        const timed = own(own(LOU_READABLE, only.table) ?? {}, column) === "time";
-        same = timed ? louSql`${same} and ${toTheMinute(theirs)} is not distinct from ${toTheMinute(its)}` : louSql`${same} and ${theirs} is not distinct from ${its}`;
-      }
-      const [twin] = await reader.read(louSql`select exists (select 1 from ${louName(only.table)} as o where ${same}) as lou_twin from ${louName(only.table)} as r where r.id = ${id}::uuid limit 1`);
-      // Gone since it was read a moment ago, or an answer that is neither yes nor no: not known to stand alone.
-      if (typeof twin?.lou_twin !== "boolean") return found("unclear_state");
-      if (twin.lou_twin) return found("there_twice");
-    }
   }
   return null;
 }

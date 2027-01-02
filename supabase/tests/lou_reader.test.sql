@@ -10,8 +10,9 @@
 --   LR-4  every table it reads is fenced to one workspace by the same policy
 --   LR-5  it reads no column that looks like a key or a provider's reference,
 --         and none that the app keeps from a plain member
---   LR-6  the one function it can run with somebody else's rights is the
---         one that checks its pass, and nobody else can reach the keys
+--   LR-6  the two functions it can run with somebody else's rights are the
+--         narrow check of the pass and the on-call list, neither takes an
+--         argument, and the keys are out of reach
 --   LR-7  with a pass for workspace A it sees A's rows and none of B's
 --   LR-8  with no workspace on the pass it sees nothing
 --   LR-9  it cannot read a table it was not given
@@ -27,6 +28,8 @@
 --         time is not up: a workspace cannot be named by hand
 --   LR-14 it reads the names of its own workspace's crew and nobody else's
 --   LR-15 every row that hangs off another asks whether that one can be seen
+--   LR-16 who is on call is the app's list of who is rung and from when, for
+--         the workspace on the pass, and the shifts themselves are not read
 --
 -- psql-runnable: every test is a DO block that RAISEs EXCEPTION on failure.
 -- Run with: pnpm run db:test:lou-reader
@@ -225,7 +228,8 @@ end $$;
 -- ===========================================================================
 -- LR-4. Everything it reads is fenced. A table with a readable column must be
 --       in public, have row security on, carry company_id, and have exactly
---       the one policy this role reads through.
+--       the one policy this role reads through. The crew's names and the
+--       on-call list are the two that are not, each held to its exact words.
 -- ===========================================================================
 do $$
 declare
@@ -275,6 +279,16 @@ begin
         where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
           and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
       )
+    )
+    and not (
+      -- The one list that is worked out over rows Lou is not shown: who is on call, as
+      -- the app's list says it. A view of what one function gives and nothing else. The
+      -- function is pinned in LR-6 and tried in LR-16.
+      n.nspname = 'public'
+      and c.relname = 'on_call_rota'
+      and c.relkind = 'v'
+      and regexp_replace(pg_get_viewdef(c.oid), '\s+', ' ', 'g')
+          = ' SELECT id, company_id, user_id, phone_number_id, starts_at, ends_at, written_twice FROM lou_on_call_rota() lou_on_call_rota(id, company_id, user_id, phone_number_id, starts_at, ends_at, written_twice);'
     )
     and not (
       n.nspname = 'public'
@@ -388,7 +402,7 @@ begin
     select * from (values
       ('company_members', 'company_id, created_at, deactivated_at, id, role, user_id'),
       ('job_ratings', 'answered_at, asked_at, company_id, contact_id, conversation_id, created_at, id, score, task_id'),
-      ('on_call_shifts', 'company_id, ends_at, id, phone_number_id, starts_at, user_id'),
+      ('on_call_rota', 'company_id, ends_at, id, phone_number_id, starts_at, user_id, written_twice'),
       ('payment_requests', 'amount_cents, amount_received_cents, amount_refunded_cents, cancelled_at, cancelled_by, company_id, contact_id, conversation_id, created_at, created_by, currency, description, dispute_answer_by, dispute_outcome, disputed_at, expires_at, id, message_id, paid_at, paid_by, quote_id, refunded_at, reminded_at, status, updated_at'),
       ('phone_numbers', 'company_id, country, created_at, id, label, number_e164, status, timezone')
     ) as l(relname, cols)
@@ -407,10 +421,12 @@ begin
 end $$;
 
 -- ===========================================================================
--- LR-6. One function that runs with its owner's rights, and only that one:
---       the check of the pass, which has to read the keys. It takes nothing
---       and looks nowhere but where it says. The keys themselves are out of
---       reach of every role that can sign in to the API or as Lou.
+-- LR-6. Two functions that run with their owner's rights, and only those:
+--       the check of the pass, which has to read the keys, and the on-call
+--       list, which is worked out over every shift of a workspace. Each takes
+--       nothing, so nobody can name a workspace to it, and looks nowhere but
+--       where it says. The keys themselves are out of reach of every role
+--       that can sign in to the API or as Lou.
 -- ===========================================================================
 do $$
 declare
@@ -424,7 +440,7 @@ begin
     and n.nspname not in ('pg_catalog', 'information_schema')
     and has_schema_privilege('lou_reader', n.oid, 'USAGE')
     and has_function_privilege('lou_reader', p.oid, 'EXECUTE')
-    and not (n.nspname = 'public' and p.proname = 'lou_pass');
+    and not (n.nspname = 'public' and p.proname in ('lou_pass', 'lou_on_call_rota'));
   if bad is not null then
     raise exception 'LR-6: lou_reader can run %', bad;
   end if;
@@ -439,6 +455,37 @@ begin
     raise exception 'LR-6: lou_pass() is not the narrow function it was written as';
   end if;
 
+  -- The on-call list: no argument, and its whole text. The workspace and the hidden
+  -- numbers come from the pass, and the list from the app's own function. The one
+  -- table it reads itself is read only for the workspace of a row of that list.
+  if not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'lou_on_call_rota'
+      and p.pronargs = 0 and p.prosecdef
+      and p.proconfig = array['search_path=""']
+      and btrim(regexp_replace(p.prosrc, '\s+', ' ', 'g'))
+          = 'with pass as ( select public.lou_company_id() as company_id, public.lou_hidden_numbers() as hidden ), '
+            || 'rota as ( select pass.company_id, r.id, r.user_id, r.phone_number_id, r.starts_at, r.ends_at '
+            || 'from pass cross join lateral public.api_on_call_rota(pass.company_id) r '
+            || 'where pass.company_id is not null and pass.hidden is not null ) '
+            || 'select r.id, r.company_id, r.user_id, r.phone_number_id, r.starts_at, r.ends_at, '
+            || 'exists ( select 1 from public.on_call_shifts o left join rota listed on listed.id = o.id '
+            || 'where o.company_id = r.company_id and o.id <> r.id and o.user_id = r.user_id '
+            || 'and o.phone_number_id is not distinct from r.phone_number_id '
+            || 'and date_trunc(''minute'', o.ends_at) = date_trunc(''minute'', r.ends_at) '
+            || 'and case when listed.id is null '
+            || 'then date_trunc(''minute'', o.starts_at) <= date_trunc(''minute'', r.starts_at) '
+            || 'else date_trunc(''minute'', listed.starts_at) = date_trunc(''minute'', r.starts_at) end ) '
+            || 'from rota r'
+  ) then
+    raise exception 'LR-6: lou_on_call_rota() is not the narrow function it was written as';
+  end if;
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname in ('lou_pass', 'lou_on_call_rota')) is distinct from 2 then
+    raise exception 'LR-6: lou_pass() or lou_on_call_rota() has a second form';
+  end if;
+
   foreach r in array array['lou_reader', 'anon', 'authenticated', 'service_role', 'authenticator'] loop
     if exists (select 1 from pg_roles where rolname = r) and (
       has_schema_privilege(r, 'lou_private', 'USAGE')
@@ -450,6 +497,8 @@ begin
       has_function_privilege(r, 'public.lou_pass()', 'EXECUTE')
       or has_function_privilege(r, 'public.lou_company_id()', 'EXECUTE')
       or has_function_privilege(r, 'public.lou_hidden_numbers()', 'EXECUTE')
+      or has_function_privilege(r, 'public.lou_on_call_rota()', 'EXECUTE')
+      or has_any_column_privilege(r, 'public.on_call_rota', 'SELECT')
     ) then
       raise exception 'LR-6: % can run a function that is only lou_reader''s', r;
     end if;
@@ -960,17 +1009,121 @@ begin
 end $$;
 
 -- ===========================================================================
--- LR-16. Who is on call. The crew is sent every shift that is running or still
---        to come, so those are read, whichever numbers are closed to the
---        person asking. A shift that is over is sent to nobody, and is not
---        read, also when it is asked for by its id. No other workspace's.
+-- LR-16. Who is on call. Lou reads what the app's list says: each shift that is
+--        rung now or will be, from the moment it is rung. Not a shift that is
+--        over, not one that is covered to its end, not one of somebody who
+--        left, and no other workspace's. The shifts themselves are not read.
 -- ===========================================================================
+-- In workspace A, beside c1 to c4: the plumber's c6 began after c1 and covers it
+-- until it ends, the plumber's c7 is covered to its end, and c8 is the shift of
+-- somebody who has left and would cover everybody if they had not.
+-- Only somebody on the crew is rung, so whoever holds c1 to c5 is on both crews.
+insert into public.company_members (company_id, user_id, role)
+values ('10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-000000000001', 'owner'),
+       ('10000000-0000-4000-8000-0000000000b1', '10000000-0000-4000-8000-000000000001', 'owner')
+on conflict do nothing;
+
+insert into public.company_members (company_id, user_id, role, deactivated_at)
+values ('10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-000000000004', 'member', now())
+on conflict do nothing;
+
+insert into public.on_call_shifts (id, company_id, user_id, phone_number_id, starts_at, ends_at)
+values ('10000000-0000-4000-8000-0000000000c6', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000002', null, now() - interval '30 minutes', now() + interval '2 hours'),
+       ('10000000-0000-4000-8000-0000000000c7', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000002', null, now() - interval '2 hours', now() + interval '1 hour'),
+       ('10000000-0000-4000-8000-0000000000c8', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000004', null, now() - interval '10 minutes', now() + interval '3 hours');
+
+-- Written down twice. c9 is c2 again, written down first: the app's list shows c2 and
+-- not c9. ca reads like c3 to the minute and starts twenty seconds after it, so the
+-- list shows both.
+insert into public.on_call_shifts (id, company_id, user_id, phone_number_id, starts_at, ends_at, created_at)
+select '10000000-0000-4000-8000-0000000000c9', company_id, user_id, phone_number_id, starts_at, ends_at,
+       created_at - interval '1 minute'
+from public.on_call_shifts where id = '10000000-0000-4000-8000-0000000000c2';
+insert into public.on_call_shifts (id, company_id, user_id, phone_number_id, starts_at, ends_at)
+select '10000000-0000-4000-8000-0000000000ca', company_id, user_id, phone_number_id,
+       date_trunc('minute', starts_at) + interval '30 seconds', date_trunc('minute', ends_at) + interval '40 seconds'
+from public.on_call_shifts where id = '10000000-0000-4000-8000-0000000000c3';
+update public.on_call_shifts
+   set starts_at = date_trunc('minute', starts_at) + interval '10 seconds',
+       ends_at = date_trunc('minute', ends_at) + interval '10 seconds'
+where id = '10000000-0000-4000-8000-0000000000c3';
+
+-- What is and is not written down twice, each on days of its own, weeks from now.
+--   e1 to e3: the owner's e2 starts four hours into their e1 and ends with it, and the
+--     plumber's e3, written down after e2 for the same hours, covers e2 to its end. Without
+--     e1 the owner would lose its first four hours, so e1 is there once.
+--   e4 to e6: the plumber's e5 covers the first four hours of the owner's e4, and the
+--     owner's e6 the rest. e4 is never rung, and without e6 it would be, for the hours
+--     e6 has: e6 is there twice.
+--   e7 and e8: the owner's e8 starts four hours into their e7. The list shows both from
+--     different moments, so neither is there twice.
+--   e9 to eb: as e4 to e6, but eb starts twenty seconds after the plumber's ea ends. e9
+--     is rung for those seconds, so the list shows e9 and eb from the same minute.
+--   ec and ed: the same hours for every number and for one number. Two different things.
+--   ee and ef: the plumber's ee, and the owner's ef written down after it for the same
+--     hours. ef covers ee, and a colleague's shift is no second one of the owner's.
+insert into public.on_call_shifts (id, company_id, user_id, phone_number_id, starts_at, ends_at, created_at)
+values
+       ('10000000-0000-4000-8000-0000000000e1', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '20 days 0 hours', date_trunc('hour', now()) + interval '20 days 14 hours', now() - interval '9 minutes'),
+       ('10000000-0000-4000-8000-0000000000e2', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '20 days 4 hours', date_trunc('hour', now()) + interval '20 days 14 hours', now() - interval '8 minutes'),
+       ('10000000-0000-4000-8000-0000000000e3', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000002', null,
+        date_trunc('hour', now()) + interval '20 days 4 hours', date_trunc('hour', now()) + interval '20 days 14 hours', now() - interval '7 minutes'),
+       ('10000000-0000-4000-8000-0000000000e4', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '30 days 0 hours', date_trunc('hour', now()) + interval '30 days 14 hours', now() - interval '9 minutes'),
+       ('10000000-0000-4000-8000-0000000000e5', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000002', null,
+        date_trunc('hour', now()) + interval '30 days 0 hours', date_trunc('hour', now()) + interval '30 days 4 hours', now() - interval '8 minutes'),
+       ('10000000-0000-4000-8000-0000000000e6', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '30 days 4 hours', date_trunc('hour', now()) + interval '30 days 14 hours', now() - interval '7 minutes'),
+       ('10000000-0000-4000-8000-0000000000e7', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '40 days 0 hours', date_trunc('hour', now()) + interval '40 days 14 hours', now() - interval '9 minutes'),
+       ('10000000-0000-4000-8000-0000000000e8', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '40 days 4 hours', date_trunc('hour', now()) + interval '40 days 14 hours', now() - interval '8 minutes'),
+       ('10000000-0000-4000-8000-0000000000e9', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '50 days 0 hours', date_trunc('hour', now()) + interval '50 days 14 hours', now() - interval '9 minutes'),
+       ('10000000-0000-4000-8000-0000000000ea', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000002', null,
+        date_trunc('hour', now()) + interval '50 days 0 hours', date_trunc('hour', now()) + interval '50 days 4 hours', now() - interval '8 minutes'),
+       ('10000000-0000-4000-8000-0000000000eb', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '50 days 4 hours 20 seconds', date_trunc('hour', now()) + interval '50 days 14 hours', now() - interval '7 minutes'),
+       ('10000000-0000-4000-8000-0000000000ec', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '60 days 0 hours', date_trunc('hour', now()) + interval '60 days 14 hours', now() - interval '9 minutes'),
+       ('10000000-0000-4000-8000-0000000000ed', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-0000000000f2',
+        date_trunc('hour', now()) + interval '60 days 0 hours', date_trunc('hour', now()) + interval '60 days 14 hours', now() - interval '8 minutes'),
+       ('10000000-0000-4000-8000-0000000000ee', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000002', null,
+        date_trunc('hour', now()) + interval '70 days 0 hours', date_trunc('hour', now()) + interval '70 days 14 hours', now() - interval '9 minutes'),
+       ('10000000-0000-4000-8000-0000000000ef', '10000000-0000-4000-8000-0000000000a1',
+        '10000000-0000-4000-8000-000000000001', null,
+        date_trunc('hour', now()) + interval '70 days 0 hours', date_trunc('hour', now()) + interval '70 days 14 hours', now() - interval '8 minutes');
+
 do $$
 declare
   pass record;
   got text;
+  app text;
   n bigint;
 begin
+  -- What the app's own list says for workspace A, to hold Lou's against.
+  select string_agg(right(r.id::text, 2) || '@' || r.starts_at::text, ',' order by r.id) into app
+  from public.api_on_call_rota('10000000-0000-4000-8000-0000000000a1') r;
+
   for pass in
     select * from (values
       ('none', '[]'),
@@ -979,15 +1132,85 @@ begin
   loop
     perform set_config('lou.pass', pg_temp.lou_pass_for('10000000-0000-4000-8000-0000000000a1', pass.hidden), true);
     set local role lou_reader;
-    select string_agg(right(id::text, 2), ',' order by id) into got from public.on_call_shifts;
-    select count(*) into n from public.on_call_shifts
-    where id in ('10000000-0000-4000-8000-0000000000c4', '10000000-0000-4000-8000-0000000000c5');
+    select string_agg(right(id::text, 2), ',' order by id) into got from public.on_call_rota;
     reset role;
-    if got is distinct from 'c1,c2,c3' then
-      raise exception 'LR-16: with % hidden lou_reader read the shifts (%), and should read c1, c2 and c3', pass.label, got;
+    if got is distinct from 'c1,c2,c3,c6,ca,e1,e3,e5,e6,e7,e8,e9,ea,eb,ec,ed,ef' then
+      raise exception 'LR-16: with % hidden lou_reader read the shifts (%), and should read c1, c2, c3, c6, ca and e1 to ef without e2, e4 and ee', pass.label, got;
+    end if;
+
+    set local role lou_reader;
+    select string_agg(right(id::text, 2) || '@' || starts_at::text, ',' order by id) into got from public.on_call_rota;
+    select count(*) into n from public.on_call_rota
+    where id in ('10000000-0000-4000-8000-0000000000c4', '10000000-0000-4000-8000-0000000000c5',
+                 '10000000-0000-4000-8000-0000000000c7', '10000000-0000-4000-8000-0000000000c8',
+                 '10000000-0000-4000-8000-0000000000c9', '10000000-0000-4000-8000-0000000000e2',
+                 '10000000-0000-4000-8000-0000000000e4', '10000000-0000-4000-8000-0000000000ee')
+       or company_id <> '10000000-0000-4000-8000-0000000000a1';
+    reset role;
+    if got is distinct from app then
+      raise exception 'LR-16: lou_reader read (%), and the app''s list says (%)', got, app;
     end if;
     if n is distinct from 0 then
-      raise exception 'LR-16: lou_reader read % shift(s) that are over or another workspace''s, asked for by id', n;
+      raise exception 'LR-16: lou_reader read % shift(s) that ring nobody or are another workspace''s, asked for by id', n;
+    end if;
+  end loop;
+
+  -- The shift that is rung now keeps its own start. The one it covers is there from the moment it is rung.
+  perform set_config('lou.pass', pg_temp.lou_pass_for('10000000-0000-4000-8000-0000000000a1'), true);
+  set local role lou_reader;
+  select count(*) into n
+  from public.on_call_rota covered
+  join public.on_call_rota rung on rung.id = '10000000-0000-4000-8000-0000000000c6'
+  where covered.id = '10000000-0000-4000-8000-0000000000c1'
+    and covered.starts_at = rung.ends_at
+    and rung.starts_at < now()
+    and rung.user_id = '10000000-0000-4000-8000-000000000002';
+  reset role;
+  if n is distinct from 1 then
+    raise exception 'LR-16: the covered shift is not read from the moment it is rung';
+  end if;
+
+  -- Written down twice: c2, with c9 under it, and c3 and ca, which read the same to the
+  -- minute at both ends. e6, with e4 under it, and e9 and eb, which the list shows from the
+  -- same minute. Not c1 or c6, whose holders have other shifts that read differently, and
+  -- none of the others.
+  set local role lou_reader;
+  select string_agg(right(id::text, 2), ',' order by id) into got from public.on_call_rota where written_twice;
+  select count(*) into n from public.on_call_rota where written_twice is null;
+  reset role;
+  if got is distinct from 'c2,c3,ca,e6,e9,eb' or n is distinct from 0 then
+    raise exception 'LR-16: the shifts written down twice are read as (%), and should be c2, c3, ca, e6, e9 and eb', got;
+  end if;
+
+  -- With a pass for workspace B, B's one shift and nothing of A.
+  perform set_config('lou.pass', pg_temp.lou_pass_for('10000000-0000-4000-8000-0000000000b1'), true);
+  set local role lou_reader;
+  select string_agg(right(id::text, 2), ',' order by id) into got from public.on_call_rota;
+  reset role;
+  if got is distinct from 'c5' then
+    raise exception 'LR-16: with a pass for the other workspace lou_reader read (%), not c5', got;
+  end if;
+
+  -- No pass, a pass nobody signed, one that names no workspace and one that does
+  -- not say which numbers are hidden: nothing, from the view and from its function.
+  for pass in
+    select * from (values
+      ('no pass', ''),
+      ('a pass nobody signed', pg_temp.lou_sign(
+         format('{"c":"10000000-0000-4000-8000-0000000000a1","h":[],"exp":%s}', extract(epoch from now())::bigint + 60),
+         decode(repeat('6b', 32), 'hex'))),
+      ('a pass with no workspace', pg_temp.lou_sign(
+         format('{"h":[],"exp":%s}', extract(epoch from now())::bigint + 60))),
+      ('a pass that does not say what is hidden', pg_temp.lou_sign(
+         format('{"c":"10000000-0000-4000-8000-0000000000a1","exp":%s}', extract(epoch from now())::bigint + 60)))
+    ) as p(label, hidden)
+  loop
+    perform set_config('lou.pass', pass.hidden, true);
+    set local role lou_reader;
+    select (select count(*) from public.on_call_rota) + (select count(*) from public.lou_on_call_rota()) into n;
+    reset role;
+    if n is distinct from 0 then
+      raise exception 'LR-16: with % lou_reader read % row(s) of who is on call', pass.label, n;
     end if;
   end loop;
 
@@ -999,17 +1222,31 @@ begin
   );
   set local role lou_reader;
   select count(*) into n
-  from public.on_call_shifts s
+  from public.on_call_rota s
   join public.phone_numbers p on p.id = s.phone_number_id;
   reset role;
   if n is distinct from 0 then
     raise exception 'LR-16: lou_reader read the closed number of % shift(s)', n;
   end if;
 
-  -- Who wrote a shift down is not Lou's to read.
-  if has_column_privilege('lou_reader', 'public.on_call_shifts', 'created_by', 'SELECT')
-     or has_column_privilege('lou_reader', 'public.on_call_shifts', 'created_at', 'SELECT') then
-    raise exception 'LR-16: lou_reader reads who wrote a shift down, or when';
+  -- The shifts themselves, with who wrote each down and those that ring nobody, are not Lou's to read.
+  if has_any_column_privilege('lou_reader', 'public.on_call_shifts', 'SELECT')
+     or exists (select 1 from pg_policy p
+                 where p.polrelid = 'public.on_call_shifts'::regclass
+                   and (select oid from pg_roles where rolname = 'lou_reader') = any(p.polroles)) then
+    raise exception 'LR-16: lou_reader reads the shifts table, or a rule on it is still written for it';
+  end if;
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'on_call_rota'
+                and column_name not in ('id', 'company_id', 'user_id', 'phone_number_id', 'starts_at', 'ends_at', 'written_twice')) then
+    raise exception 'LR-16: the on-call list holds a column Lou was not meant to read';
+  end if;
+
+  -- The app's own functions take a workspace as an argument, so they are not Lou's to run.
+  if has_function_privilege('lou_reader', 'public.api_on_call_rota(uuid, timestamptz)', 'EXECUTE')
+     or has_function_privilege('lou_reader', 'public.api_on_call_now(uuid, uuid, timestamptz)', 'EXECUTE')
+     or has_function_privilege('lou_reader', 'public.on_call_shift_at(uuid, uuid, timestamptz)', 'EXECUTE') then
+    raise exception 'LR-16: lou_reader can run a function that takes a workspace as an argument';
   end if;
 end $$;
 

@@ -1244,8 +1244,8 @@ describe("a shift that is there already, at the propose tool", () => {
         selects.push(query);
         if (query.text.includes(" as lou_left from ")) return Promise.resolve([{ lou_left: false }]);
         if (query.text.includes(" as lou_holds")) return Promise.resolve(answers.held ?? [{ lou_holds: false }]);
-        if (query.text.includes(" as lou_twin from ")) return Promise.resolve(answers.twin ?? [{ lou_twin: false }]);
-        if (query.text.includes('from "on_call_shifts" as r')) {
+        if (query.text.includes(' as "lou_written_twice" from ')) return Promise.resolve(answers.twin ?? [{ lou_id: SHIFT, lou_written_twice: "false" }]);
+        if (query.text.includes('from "on_call_rota" as r')) {
           return Promise.resolve([{ lou_id: SHIFT, lou_part: null, who: "Jo Sample", first: FROM, last: UNTIL, one: false, line: null, lou_from: [USER_1, null], lou_crew: USER_1 }]);
         }
         return usual.read(query);
@@ -1253,7 +1253,7 @@ describe("a shift that is there already, at the propose tool", () => {
     };
     const ledger = new LouLedger({ timezone: "America/Toronto", locale, now: new Date("2026-03-10T15:00:00Z") });
     ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
-    ledger.record("query", { table: "on_call_shifts", columns: ["starts_at"] }, { rows: [{ starts_at: FROM }], more: false, ids: [SHIFT] });
+    ledger.record("query", { table: "on_call_rota", columns: ["starts_at"] }, { rows: [{ starts_at: FROM }], more: false, ids: [SHIFT] });
     const proposing = new LouProposing();
     const told = louProposeTool(ledger, proposing).run({ changes }, { role: "owner", userId: USER_ME, reader: reads });
     return { proposing, told, selects, ledger };
@@ -1268,7 +1268,7 @@ describe("a shift that is there already, at the propose tool", () => {
     expect(reads.map((one) => one.values)).toEqual([[USER_1, FROM, UNTIL]]);
     // Only a shift for every number covers it, and only one that starts no later and ends no sooner, to the minute as a card shows a time.
     expect(reads[0]?.text).toContain(
-      `from "on_call_shifts" as r where r."user_id" = $1::uuid and r."phone_number_id" is null and date_trunc('minute', r."starts_at") <= date_trunc('minute', $2::timestamptz) and date_trunc('minute', r."ends_at") >= date_trunc('minute', $3::timestamptz)`,
+      `from "on_call_rota" as r where r."user_id" = $1::uuid and r."phone_number_id" is null and date_trunc('minute', r."starts_at") <= date_trunc('minute', $2::timestamptz) and date_trunc('minute', r."ends_at") >= date_trunc('minute', $3::timestamptz)`,
     );
     // In French.
     const french = asked({ held: [{ lou_holds: true }] }, [PUT], "fr");
@@ -1289,27 +1289,27 @@ describe("a shift that is there already, at the propose tool", () => {
     const alone = asked({}, [OFF]);
     await alone.told;
     expect(alone.proposing.proposals).toMatchObject([{ op: "DELETE /v1/on-call/:id", ids: { id: SHIFT }, press: "careful" }]);
-    const twins = alone.selects.filter((one) => one.text.includes(" as lou_twin from "));
+    const twins = alone.selects.filter((one) => one.text.includes("written_twice"));
     expect(twins.map((one) => one.values)).toEqual([[SHIFT]]);
-    // The same person, the same times to the minute and the same numbers, in another row the person asking may read.
-    expect(twins[0]?.text).toContain(
-      `select exists (select 1 from "on_call_shifts" as o where o.id <> r.id and o."user_id" is not distinct from r."user_id" and date_trunc('minute', o."starts_at") is not distinct from date_trunc('minute', r."starts_at") and date_trunc('minute', o."ends_at") is not distinct from date_trunc('minute', r."ends_at") and o."phone_number_id" is not distinct from r."phone_number_id") as lou_twin`,
-    );
+    // The list itself says whether another shift reads the same, also one that is under this one and not on the list.
+    expect(twins[0]?.text).toBe('select r.id::text as lou_id, r."written_twice"::text as "lou_written_twice" from "on_call_rota" as r where r.id = $1::uuid limit 1');
 
-    const twice = asked({ twin: [{ lou_twin: true }] }, [OFF]);
+    const twice = asked({ twin: [{ lou_id: SHIFT, lou_written_twice: "true" }] }, [OFF]);
     await expect(twice.told).rejects.toThrow(`Change 1: Another one reads the same as that one, so taking one away would leave the other. It is theirs to do in the app. ${TOLD}`);
     expect(twice.proposing.proposals).toEqual([]);
     expect([...twice.ledger.whys]).toEqual([
       [1, "Jo Sample on call (Tuesday, March 10, 2026 at 6:00 p.m. to Wednesday, March 11, 2026 at 8:00 a.m.) is there twice, so removing one would leave the other in place. That one is yours to do in the app."],
     ]);
-    const french = asked({ twin: [{ lou_twin: true }] }, [OFF], "fr");
+    const french = asked({ twin: [{ lou_id: SHIFT, lou_written_twice: "true" }] }, [OFF], "fr");
     await expect(french.told).rejects.toThrow(/\[\[why W1\]\]/u);
     expect([...french.ledger.whys][0]?.[1]).toMatch(/^Jo Sample de garde \(Du .* au .*\) est là deux fois, alors en retirer un laisserait l'autre en place\. C'est à vous de le faire dans l'application\.$/u);
   });
 
   it.each([
     ["no answer", []],
-    ["an answer that is neither yes nor no", [{ lou_twin: null }]],
+    ["an answer that holds nothing", [{ lou_id: SHIFT, lou_written_twice: null }]],
+    ["an answer that is neither yes nor no", [{ lou_id: SHIFT, lou_written_twice: "t" }]],
+    ["an answer that is not text", [{ lou_id: SHIFT, lou_written_twice: false }]],
   ])("keeps no removal where whether another reads the same came back as %s", async (_what, twin) => {
     const unread = asked({ twin }, [OFF]);
     await expect(unread.told).rejects.toThrow(`Change 1: Loonext could not tell what that would do to the record as it stands, so this change is theirs to make in the app. ${TOLD}`);
@@ -1318,6 +1318,6 @@ describe("a shift that is there already, at the propose tool", () => {
 
   it("has a sentence for each of the two, for the change it stops and no other", () => {
     expect(Object.keys(LOU_WHY_NOT.holds_already.of)).toEqual(Object.keys(LOU_ONCE_ONLY));
-    expect(Object.keys(LOU_WHY_NOT.there_twice.of)).toEqual(Object.entries(LOU_ONLY_WHILE).filter(([, only]) => only.twins !== undefined).map(([op]) => op));
+    expect(Object.keys(LOU_WHY_NOT.there_twice.of)).toEqual(Object.entries(LOU_ONLY_WHILE).filter(([, only]) => only.reads.includes("written_twice")).map(([op]) => op));
   });
 });

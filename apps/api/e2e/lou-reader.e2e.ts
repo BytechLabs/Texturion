@@ -41,7 +41,7 @@ import type { LouProposal } from "../src/ai/lou-proposals";
 import { louFollowWith } from "../src/ai/lou-propose";
 import { louNotToThem, louSee } from "../src/ai/lou-seen";
 import { LOU_WAITS_MINUTES, louWriteDown } from "../src/ai/lou-waiting";
-import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
+import { LOU_FOLLOWS, LOU_FOR_THE_SERVER, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
 import { getDb } from "../src/db";
@@ -803,7 +803,7 @@ describe("Lou's query tool, on the real database", () => {
             from pg_class c
             join pg_namespace n on n.oid = c.relnamespace
             join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-            where n.nspname = 'public' and c.relkind = 'r'
+            where n.nspname = 'public' and c.relkind in ('r', 'v')
               and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
             group by c.relname
           ) t
@@ -819,7 +819,10 @@ describe("Lou's query tool, on the real database", () => {
 
   it("can select every column it lists, of every table", async () => {
     for (const [table, columns] of Object.entries(LOU_READABLE)) {
-      const names = Object.keys(columns);
+      // What the server reads for its own rules is not a lookup's to name.
+      const servers = LOU_FOR_THE_SERVER[table] ?? [];
+      const names = Object.keys(columns).filter((column) => !servers.includes(column));
+      for (const unnamed of servers) await expect(ask({ table, columns: [unnamed], limit: 1 }), `${table}.${unnamed}`).rejects.toThrow(/There is no such column/u);
       for (let from = 0; from < names.length; from += LOU_QUERY_COLUMNS) {
         const answer = await ask({ table, columns: names.slice(from, from + LOU_QUERY_COLUMNS), limit: 1 });
         expect(Array.isArray(answer.rows), table).toBe(true);
@@ -853,11 +856,33 @@ describe("Lou's query tool, on the real database", () => {
         ) to stdout;
       `).replaceAll(String.raw`\\`, "\\"),
     ) as string[];
+    // The on-call list is a view, and the database declares no link for a view. Its columns lead where the same columns of the shifts table lead.
+    const ofTheList = JSON.parse(
+      h.sql(`
+        copy (
+          select coalesce(json_agg('on_call_rota.' || a.attname || ' > ' || case
+              when fn.nspname = 'auth' and fc.relname = 'users' then 'profiles.user_id'
+              else fc.relname || '.' || fa.attname
+            end), '[]'::json)
+          from pg_constraint k
+          join pg_attribute a on a.attrelid = k.conrelid and k.conkey = array[a.attnum]
+          join pg_attribute va on va.attrelid = 'public.on_call_rota'::regclass and va.attname = a.attname
+          join pg_class fc on fc.oid = k.confrelid
+          join pg_namespace fn on fn.oid = fc.relnamespace
+          join pg_attribute fa on fa.attrelid = fc.oid and k.confkey = array[fa.attnum]
+          where k.conrelid = 'public.on_call_shifts'::regclass and k.contype = 'f' and a.attname <> 'company_id'
+            and has_column_privilege('lou_reader', 'public.on_call_rota', va.attnum, 'SELECT')
+            and ((fn.nspname = 'auth' and fc.relname = 'users' and fa.attname = 'id')
+              or (fn.nspname = 'public' and has_column_privilege('lou_reader', fc.oid, fa.attnum, 'SELECT')))
+        ) to stdout;
+      `).replaceAll(String.raw`\\`, "\\"),
+    ) as string[];
+    expect(ofTheList).toHaveLength(2);
     const listed = Object.entries(LOU_FOLLOWS)
       .flatMap(([table, links]) => Object.entries(links).map(([column, leads]) => `${table}.${column} > ${leads}`))
       .toSorted();
     // Stale? Run: node scripts/lou-readable.mjs --write
-    expect(listed).toEqual(declared);
+    expect(listed).toEqual([...declared, ...ofTheList].toSorted());
   });
 
   it("follows every link it lists, and shows a member through it only records that member can open", async () => {
@@ -4280,7 +4305,7 @@ describe("what a card is told, on the real database", () => {
       const removes = async (about: string, says = "[[rows L1: starts_at]]") => {
         h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
         const turns: LouTurn[] = [
-          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "on_call_shifts", columns: ["starts_at"], where: [{ column: "user_id", op: "=", value: about }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "on_call_rota", columns: ["starts_at"], where: [{ column: "user_id", op: "=", value: about }] } }], usage, costCents: 0.2 },
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: OFF, ids: { id: "L1.1" } }] } }], usage, costCents: 0.2 },
           { model: LOU_DEFAULT_MODELS.first, text: says, toolCalls: [], usage, costCents: 0.2 },
         ];
@@ -4301,7 +4326,7 @@ describe("what a card is told, on the real database", () => {
       /** What Lou reads of the rota as this person. */
       const reads = async (role: "owner" | "member") => {
         const reader = await louReaderFor(env, getDb(env), { companyId: OURS, userId: role === "owner" ? OWNER_ID : MEMBER_ID, role });
-        const rows = await reader.read(louSql`select user_id, starts_at from on_call_shifts order by starts_at`);
+        const rows = await reader.read(louSql`select user_id, starts_at from on_call_rota order by starts_at`);
         return rows.map((shift) => `${String(shift.user_id)} ${new Date(String(shift.starts_at)).toISOString()}`);
       };
       const OVER = "d31c0a11-0c01-4c01-8c01-0000000000c1";
@@ -4439,6 +4464,20 @@ describe("what a card is told, on the real database", () => {
         await expect(through("../on-call", OWNER_ID, { user_id: ROOFER_ID, starts_at: FROM, ends_at: UNTIL })).resolves.toMatchObject({ status: 422 });
         expect(shiftsOf(ROOFER_ID)).toBe("");
 
+        // Two that start in the very same second: the app's list names only the one written down last, and the other is
+        // there under it all the same. Taking the listed one away would leave the person on call, so it has no card either.
+        h.sql(`
+          insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at, created_at) values
+            ('${OURS}', '${MEMBER_ID}', '${FROM}', '${UNTIL}', now() - interval '2 minutes'),
+            ('${OURS}', '${MEMBER_ID}', '${FROM}', '${UNTIL}', now() - interval '1 minute');
+        `);
+        await expect(reads("owner")).resolves.toEqual([`${MEMBER_ID} ${FROM.replace("Z", ".000Z")}`]);
+        const under = await removes(MEMBER_ID, "[[why W1]]");
+        expect(under.told).toContain("Change 1: Another one reads the same as that one, so taking one away would leave the other. It is theirs to do in the app. None of these changes was kept.");
+        expect(under.answer.waiting.cards).toEqual([]);
+        expect(shiftsOf(MEMBER_ID).split("\n")).toHaveLength(2);
+        h.sql(`delete from public.on_call_shifts where company_id = '${OURS}'; delete from lou_private.proposals where company_id = '${OURS}';`);
+
         // A shift that is over is read by nobody, so it has no card and is not removed. One for a single number says which.
         h.sql(`
           insert into public.on_call_shifts (id, company_id, user_id, phone_number_id, starts_at, ends_at) values
@@ -4458,6 +4497,83 @@ describe("what a card is told, on the real database", () => {
           delete from public.company_members where company_id = '${OURS}' and user_id = '${ROOFER_ID}';
           update public.phone_numbers set label = null where id = '${OPEN_LINE}';
           delete from lou_private.proposals where company_id = '${OURS}';
+        `);
+      }
+    });
+
+    it("says who is on call as the app's own list does: one person at a time, each from the moment they are rung", async () => {
+      const shift = (n: number) => `d31c0a11-0d0${n}-4d0${n}-8d0${n}-0000000000d${n}`;
+      const at = (day: number, hour: number) => `2031-06-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00:00Z`;
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** One answer in which Lou looks up who is on call and shows them. */
+      const shows = async (role: "owner" | "member") => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "on_call_rota", columns: ["user_id.display_name", "starts_at", "ends_at"], order: [{ column: "starts_at" }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[rows L1: user_id.display_name, starts_at, ends_at]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: role === "owner" ? OWNER_ID : MEMBER_ID, role, plan: "starter", name: "Sample Person", workspace: "Sample Plumbing" }, [{ role: "user", content: "Who is on call this month?" }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+        });
+        return { answer: answer.answer ?? "", told: told.join("\n") };
+      };
+      try {
+        // Written down: the owner for a night, and the member for four hours in the middle of it. Two for one night that
+        // start together, so the one written last is rung for all of it. One of somebody who left. And one that somebody
+        // else holds for its first four hours.
+        h.sql(`
+          delete from public.on_call_shifts where company_id = '${OURS}';
+          insert into public.company_members (company_id, user_id, role, deactivated_at) values ('${OURS}', '${ROOFER_ID}', 'member', now());
+          insert into public.on_call_shifts (id, company_id, user_id, starts_at, ends_at, created_at) values
+            ('${shift(1)}', '${OURS}', '${OWNER_ID}', '${at(2, 18)}', '${at(3, 8)}', now() - interval '7 minutes'),
+            ('${shift(2)}', '${OURS}', '${MEMBER_ID}', '${at(2, 22)}', '${at(3, 2)}', now() - interval '6 minutes'),
+            ('${shift(3)}', '${OURS}', '${MEMBER_ID}', '${at(4, 18)}', '${at(5, 8)}', now() - interval '5 minutes'),
+            ('${shift(4)}', '${OURS}', '${OWNER_ID}', '${at(4, 18)}', '${at(5, 8)}', now() - interval '4 minutes'),
+            ('${shift(5)}', '${OURS}', '${ROOFER_ID}', '${at(6, 18)}', '${at(7, 8)}', now() - interval '3 minutes'),
+            ('${shift(6)}', '${OURS}', '${MEMBER_ID}', '${at(10, 10)}', '${at(10, 20)}', now() - interval '2 minutes'),
+            ('${shift(7)}', '${OURS}', '${OWNER_ID}', '${at(10, 10)}', '${at(10, 14)}', now() - interval '1 minute');
+        `);
+        // The app's own list, as its page asks for it.
+        const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
+        const page = await worker.fetch(new Request("https://api.loonext.com/v1/on-call", { headers: { "X-Company-Id": OURS, "X-Client": "web", Authorization: `Bearer ${await h.token(OWNER_ID)}` } }), env, ctx);
+        expect(page.status).toBe(200);
+        const { data: listed } = await page.json<{ data: { id: string; user_id: string; starts_at: string; ends_at: string }[] }>();
+        const stamp = (time: string) => new Date(time).toISOString();
+        expect(listed.map((held) => `${held.id} ${stamp(held.starts_at)}`).toSorted()).toEqual(
+          [`${shift(1)} ${at(2, 18)}`, `${shift(2)} ${at(2, 22)}`, `${shift(4)} ${at(4, 18)}`, `${shift(6)} ${at(10, 14)}`, `${shift(7)} ${at(10, 10)}`].map((line) => line.replace("Z", ".000Z")).toSorted(),
+        );
+        for (const role of ["owner", "member"] as const) {
+          const reader = await louReaderFor(env, getDb(env), { companyId: OURS, userId: role === "owner" ? OWNER_ID : MEMBER_ID, role });
+          const rows = await reader.read(louSql`select id, user_id, starts_at, ends_at from on_call_rota`);
+          const line = (held: Record<string, unknown>) => `${String(held.id)} ${String(held.user_id)} ${stamp(String(held.starts_at))} ${stamp(String(held.ends_at))}`;
+          expect(rows.map(line).toSorted(), role).toEqual(listed.map(line).toSorted());
+          // And so does the answer: the member from ten, the owner alone for the night two were written down for, nobody
+          // who left, and the member's afternoon from two, when the owner's four hours end.
+          const shown = await shows(role);
+          expect(shown.answer, role).toBe(
+            [
+              "on-call shifts, all of them:",
+              "- crew member name: “Sample Owner”, starts: Monday, June 2, 2031 at 6:00 p.m., ends: Tuesday, June 3, 2031 at 8:00 a.m.",
+              "- crew member name: “Sample Member”, starts: Monday, June 2, 2031 at 10:00 p.m., ends: Tuesday, June 3, 2031 at 2:00 a.m.",
+              "- crew member name: “Sample Owner”, starts: Wednesday, June 4, 2031 at 6:00 p.m., ends: Thursday, June 5, 2031 at 8:00 a.m.",
+              "- crew member name: “Sample Owner”, starts: Tuesday, June 10, 2031 at 10:00 a.m., ends: Tuesday, June 10, 2031 at 2:00 p.m.",
+              "- crew member name: “Sample Member”, starts: Tuesday, June 10, 2031 at 2:00 p.m., ends: Tuesday, June 10, 2031 at 8:00 p.m.",
+            ].join("\n"),
+          );
+          // What the server reads for its own rule is no part of what a model is handed.
+          expect(shown.told, role).not.toMatch(/written|Roofer/u);
+        }
+      } finally {
+        h.sql(`
+          delete from public.on_call_shifts where company_id = '${OURS}';
+          delete from public.company_members where company_id = '${OURS}' and user_id = '${ROOFER_ID}';
         `);
       }
     });

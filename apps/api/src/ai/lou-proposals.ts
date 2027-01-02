@@ -55,7 +55,7 @@ export const LOU_PATH_TABLES: Readonly<Record<string, Readonly<Record<string, st
   "lead-sources": { id: "lead_sources" },
   members: { id: "company_members" },
   messages: { id: "messages" },
-  "on-call": { id: "on_call_shifts" },
+  "on-call": { id: "on_call_rota" },
   "payment-requests": { id: "payment_requests" },
   planner: { id: "member_time_off" },
   quotes: { id: "quotes" },
@@ -329,16 +329,13 @@ export type LouRuledOut =
  * tool reads the record as the person, and a press reads it again before it sends
  * anything. `param` is the part of the path that names the record, `reads` the columns
  * read of it, each as text or as nothing, and `rules` says why not, as the route itself
- * decides it. `twins` are the columns that say all a person reads of such a record: where
- * another record of the table holds the same in each, taking this one away changes nothing
- * a person would see, and it is not proposed.
+ * decides it.
  */
 export interface LouOnlyWhile {
   readonly param: string;
   readonly table: string;
   readonly reads: readonly string[];
   readonly rules: (held: Readonly<Record<string, string | null>>) => LouRuledOut | null;
-  readonly twins?: readonly string[];
 }
 
 const BY_HAND: ReadonlySet<string> = new Set(PAID_BY_HAND);
@@ -371,13 +368,16 @@ export const LOU_ONLY_WHILE: Readonly<Record<string, LouOnlyWhile>> = {
       return null;
     },
   },
-  // The app keeps two shifts that read the same side by side. With one of them gone the person is on call as before.
+  // The app keeps two shifts that read the same, and its list shows both or only the one that is rung. With one of
+  // them gone the person is on call as before. The list itself says so of a shift, since one of the two may not be on it.
   "DELETE /v1/on-call/:id": {
     param: "id",
-    table: "on_call_shifts",
-    reads: [],
-    rules: () => null,
-    twins: ["user_id", "starts_at", "ends_at", "phone_number_id"],
+    table: "on_call_rota",
+    reads: ["written_twice"],
+    rules: (held) => {
+      if (held.written_twice === "false") return null;
+      return held.written_twice === "true" ? "there_twice" : "unclear_state";
+    },
   },
 };
 
@@ -397,7 +397,7 @@ export interface LouOnceOnly {
 }
 
 export const LOU_ONCE_ONLY: Readonly<Record<string, LouOnceOnly>> = {
-  "POST /v1/on-call": { table: "on_call_shifts", who: "user_id", first: "starts_at", last: "ends_at", all: "phone_number_id" },
+  "POST /v1/on-call": { table: "on_call_rota", who: "user_id", first: "starts_at", last: "ends_at", all: "phone_number_id" },
 };
 
 /** One request, ready to be written down for its person's press. */

@@ -15,7 +15,7 @@
     "member_time_off": ["time off", "congés"],
     "message_attachments": ["files on texts", "fichiers joints aux textos"],
     "messages": ["texts and notes", "textos et notes"],
-    "on_call_shifts": ["on-call shifts", "quarts de garde"],
+    "on_call_rota": ["on-call shifts", "quarts de garde"],
     "opt_outs": ["opt-outs", "désabonnements"],
     "payment_requests": ["payment requests", "demandes de paiement"],
     "phone_numbers": ["phone lines", "lignes téléphoniques"],
@@ -204,7 +204,8 @@
     "voicemail_seconds": ["voicemail length in seconds", "durée du message vocal en secondes"],
     "voicemail_transcript": ["voicemail", "message vocal"],
     "weekdays": ["weekdays", "jours de la semaine"],
-    "work_phase": ["phase", "phase"]
+    "work_phase": ["phase", "phase"],
+    "written_twice": ["written down twice", "inscrit deux fois"]
   },
   "states": {
     "tasks.done_at": ["that are finished", "that are not finished", "qui sont terminées", "qui ne sont pas terminées"],

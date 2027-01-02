@@ -3,7 +3,8 @@
  * What Lou's database role can read, as a file the server can ship.
  *
  * The database decides this: `lou_reader` is granted tables and columns by
- * migrations (20270101100000 onwards). Lou's query tool needs the same list
+ * migrations (20270101100000 onwards), and one view, the on-call list, which
+ * Lou reads like a table (20270102199000). Lou's query tool needs the same list
  * without asking the database, to tell the model what exists and to refuse a
  * name that is not on it before a query is written. So the list is generated
  * here from the real local database and kept in
@@ -48,7 +49,7 @@ from (
   join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
   join pg_type ty on ty.oid = a.atttypid
   where n.nspname = 'public'
-    and c.relkind = 'r'
+    and c.relkind in ('r', 'v')
     and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
   group by c.relname
 ) t;
@@ -71,14 +72,31 @@ where n.nspname = 'public' and c.relkind = 'r' and k.contype = 'c'
 // rule for it. A person's id leads to their name in profiles, the only place Lou reads one.
 // The query tool follows these, so that the database pairs a task with its customer and the
 // model never has to match two lists by itself.
+// A view is a list made of one table's rows, and the database declares no link for a view.
+// Its columns lead where the same columns of that table lead.
+const LOU_LISTS_OF = { on_call_rota: "on_call_shifts" };
+
 const LOU_FOLLOWS_QUERY = `
-select coalesce(json_object_agg(t.relname, t.links order by t.relname), '{}'::json)
+with lists(list, made_of) as (values ${Object.entries(LOU_LISTS_OF)
+  .map(([list, table]) => `('${list}', '${table}')`)
+  .join(", ")}),
+read_as as (
+  select c.oid as held_in, c.oid as read_in, c.relname as name
+  from pg_class c
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+  union all
+  select t.oid, v.oid, v.relname
+  from lists l
+  join pg_class t on t.relnamespace = 'public'::regnamespace and t.relkind = 'r' and t.relname = l.made_of
+  join pg_class v on v.relnamespace = 'public'::regnamespace and v.relkind = 'v' and v.relname = l.list
+)
+select coalesce(json_object_agg(t.name, t.links order by t.name), '{}'::json)
 from (
-  select c.relname, json_object_agg(a.attname, l.target order by a.attnum) as links
+  select r.name, json_object_agg(a.attname, l.target order by a.attnum) as links
   from pg_constraint k
-  join pg_class c on c.oid = k.conrelid
-  join pg_namespace n on n.oid = c.relnamespace
-  join pg_attribute a on a.attrelid = c.oid and k.conkey = array[a.attnum]
+  join read_as r on r.held_in = k.conrelid
+  join pg_attribute a on a.attrelid = k.conrelid and k.conkey = array[a.attnum]
+  join pg_attribute ra on ra.attrelid = r.read_in and ra.attname = a.attname and not ra.attisdropped
   join pg_class fc on fc.oid = k.confrelid
   join pg_namespace fn on fn.oid = fc.relnamespace
   join pg_attribute fa on fa.attrelid = fc.oid and k.confkey = array[fa.attnum]
@@ -90,11 +108,11 @@ from (
         then fc.relname || '.' || fa.attname
     end as target
   ) l
-  where n.nspname = 'public' and c.relkind = 'r' and k.contype = 'f'
+  where k.contype = 'f'
     and a.attname <> 'company_id' and l.target is not null
-    and (c.relname, a.attname) <> ('profiles', 'user_id')
-    and has_column_privilege('lou_reader', c.oid, a.attnum, 'SELECT')
-  group by c.relname
+    and (r.name, a.attname) <> ('profiles', 'user_id')
+    and has_column_privilege('lou_reader', r.read_in, ra.attnum, 'SELECT')
+  group by r.name
 ) t;
 `;
 

@@ -67,13 +67,13 @@ function world() {
   const reply = { name: "Thanks" };
   const avery = { name: "Avery Stone" };
   const asked: LouQuery[] = [];
-  /** What the rota answers about a shift: whether its person is on call over all of it already, and whether another reads the same. Null is an answer that is neither yes nor no. */
+  /** What the rota answers about a shift: whether its person is on call over all of it already, and whether another shift written down reads the same. Null is an answer that is neither yes nor no. */
   const rota: { held: boolean | null; twin: boolean | null } = { held: false, twin: false };
   const reader: LouReader = {
     read(query) {
       asked.push(query);
       if (query.text.includes(" as lou_holds")) return Promise.resolve([{ lou_holds: rota.held }]);
-      if (query.text.includes(" as lou_twin from ")) return Promise.resolve([{ lou_twin: rota.twin }]);
+      if (query.text.includes(' as "lou_written_twice" from ')) return Promise.resolve([{ lou_id: SAMS_SHIFT, lou_written_twice: rota.twin === null ? null : String(rota.twin) }]);
       const table = /from "([a-z_]+)" as r/u.exec(query.text)?.[1] ?? "";
       const all = !query.text.includes(" as r where ");
       // Whose a row on the team is, is asked for one row by its id.
@@ -102,7 +102,7 @@ function world() {
           })),
         profiles: () => people.map((one) => ({ ...one })),
         member_time_off: () => [{ lou_id: SAMS_DAYS, lou_part: null, who: "Sam Sample", first: "2027-03-12", last: "2027-03-14", lou_from: [SAM], lou_crew: SAM }],
-        on_call_shifts: () => [{ lou_id: SAMS_SHIFT, lou_part: null, who: "Sam Sample", first: "2027-03-12T22:00:00Z", last: "2027-03-15T12:00:00Z", one: false, line: null, lou_from: [SAM, null], lou_crew: SAM }],
+        on_call_rota: () => [{ lou_id: SAMS_SHIFT, lou_part: null, who: "Sam Sample", first: "2027-03-12T22:00:00Z", last: "2027-03-15T12:00:00Z", one: false, line: null, lou_from: [SAM, null], lou_crew: SAM }],
         tags: () => tags.map((one) => ({ ...one })),
         templates: () => [{ lou_id: REPLY, lou_part: null, name: reply.name, was_name: reply.name }],
         contacts: () => [{ lou_id: AVERY, lou_part: null, name: avery.name, number: "+12125550144", was_name: avery.name }],
@@ -1238,7 +1238,7 @@ describe("a press for who is on call", () => {
     const pressed = await louPressOne(kept(1), p.as);
     expect(pressed.outcome).not.toBe("done");
     expect(p.sent).toEqual([]);
-    expect(p.asked.filter((query) => query.text.includes(" as lou_twin from ")).map((query) => query.values)).toEqual([[SAMS_SHIFT]]);
+    expect(p.asked.filter((query) => query.text.includes(' as "lou_written_twice" from ')).map((query) => query.values)).toEqual([[SAMS_SHIFT]]);
   });
 
   it("is an owner's or an admin's press, whoever the card was kept for", async () => {

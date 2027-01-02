@@ -51,6 +51,8 @@ declare
     'contact_addresses', 'contact_field_defs', 'contact_phones',
     'pending_notifications',
     'appointment_reminder_rules', 'on_call_shifts',
+    -- D368: the list of who is rung, as Lou reads it. A view, and only Lou's role may read it.
+    'on_call_rota',
     'feature_flag_overrides', 'number_health',
     'retention_notices', 'prepayments', 'referrals', 'saved_views',
     'scheduled_messages',

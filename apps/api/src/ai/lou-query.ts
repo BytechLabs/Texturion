@@ -42,6 +42,11 @@ const STANDS_FOR: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   tasks: { due_on: "due_at", due_time_set: "due_at" },
 };
 
+/** Columns the server reads for its own rules. A model is not told of them and a lookup cannot name them: the app shows them to nobody. */
+export const LOU_FOR_THE_SERVER: Readonly<Record<string, readonly string[]>> = {
+  on_call_rota: ["written_twice"],
+};
+
 /** The most rows one query gives back. */
 export const LOU_QUERY_ROWS = 50;
 /**
@@ -78,7 +83,7 @@ export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   member_time_off: "days a crew member is off",
   message_attachments: "files in a text",
   messages: "texts in and out, and the crew's notes in a conversation",
-  on_call_shifts: "who is on call now or later; no phone number means every number",
+  on_call_rota: "who is rung when on call; a later start covers an earlier one; no phone number means every number",
   opt_outs: "numbers that asked for no texts",
   payment_requests: "payment requests to customers",
   phone_numbers: "the business's phone numbers",
@@ -108,7 +113,7 @@ function own<T>(of: Readonly<Record<string, T>> | undefined, key: string): T | u
 function offered(table: string): string[] {
   return Object.keys(own(LOU_READABLE, table) ?? {}).filter(
     // The workspace is always the person's own, and the model has no use for it.
-    (column) => column !== "company_id" && own(own(STANDS_FOR, table), column) === undefined,
+    (column) => column !== "company_id" && own(own(STANDS_FOR, table), column) === undefined && own(LOU_FOR_THE_SERVER, table)?.includes(column) !== true,
   );
 }
 
@@ -186,7 +191,7 @@ function known(table: string, column: unknown): string {
   if (typeof column !== "string") {
     return refuse(`A column is named by its name alone, in quotation marks, as in "${offered(table)[0] ?? "id"}". This table has: ${offered(table).join(", ")}.`);
   }
-  if (own(own(LOU_READABLE, table), column) === undefined) {
+  if (own(own(LOU_READABLE, table), column) === undefined || own(LOU_FOR_THE_SERVER, table)?.includes(column) === true) {
     return refuse(`There is no such column. This table has: ${offered(table).join(", ")}.`);
   }
   return column;

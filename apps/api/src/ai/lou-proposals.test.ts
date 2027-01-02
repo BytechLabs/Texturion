@@ -648,7 +648,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/invites/:id": "id=?",
       "DELETE /v1/members/:id": "id=company_members",
       "DELETE /v1/messages/:id": "id=messages",
-      "DELETE /v1/on-call/:id": "id=on_call_shifts",
+      "DELETE /v1/on-call/:id": "id=on_call_rota",
       "DELETE /v1/planner/time-off/:id": "id=member_time_off",
       "DELETE /v1/quotes/:id": "id=quotes",
       "DELETE /v1/saved-views/:id": "id=?",
@@ -1206,7 +1206,7 @@ describe("on call", () => {
   const rota = (now: Date): LouLedger => {
     const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now });
     made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }, { display_name: "Robin" }], more: false, ids: [USER_1, USER_2] });
-    made.record("query", { table: "on_call_shifts", columns: ["starts_at"] }, { rows: [{ starts_at: "2026-03-13T22:00:00Z" }], more: false, ids: [SHIFT] });
+    made.record("query", { table: "on_call_rota", columns: ["starts_at"] }, { rows: [{ starts_at: "2026-03-13T22:00:00Z" }], more: false, ids: [SHIFT] });
     made.record("query", { table: "phone_numbers", columns: ["label"] }, { rows: [{ label: "Main line" }], more: false, ids: [LINE] });
     return made;
   };
@@ -1449,18 +1449,20 @@ describe("what a record's own state rules out", () => {
       expect(op).toContain(`:${only.param}`);
       expect(louPathTables(op), op).toEqual([{ name: only.param, table: only.table, held: null }]);
       const columns = Object.keys((readable as Record<string, Record<string, string>>)[only.table] ?? {});
-      for (const list of [only.reads, only.twins ?? []]) {
-        expect(list.filter((column) => !columns.includes(column)), op).toEqual([]);
-        expect(new Set(list).size, op).toBe(list.length);
-      }
+      expect(only.reads.filter((column) => !columns.includes(column)), op).toEqual([]);
+      expect(new Set(only.reads).size, op).toBe(only.reads.length);
     }
-    // A shift reads the same as another where the same person holds it over the same time for the same numbers: all a card says of one.
-    expect(LOU_ONLY_WHILE["DELETE /v1/on-call/:id"]).toMatchObject({ reads: [], twins: ["user_id", "starts_at", "ends_at", "phone_number_id"] });
-    expect(LOU_ONLY_WHILE["DELETE /v1/on-call/:id"]?.rules({})).toBeNull();
+    // Whether another shift reads the same as this one is the list's to say, since the other may not be on it. Anything but a plain no keeps the card back.
+    const off = LOU_ONLY_WHILE["DELETE /v1/on-call/:id"];
+    expect(off).toMatchObject({ table: "on_call_rota", reads: ["written_twice"] });
+    expect(off?.rules({ written_twice: "false" })).toBeNull();
+    expect(off?.rules({ written_twice: "true" })).toBe("there_twice");
+    for (const unread of [null, "", "f", "no", "FALSE"]) expect(off?.rules({ written_twice: unread }), String(unread)).toBe("unclear_state");
+    expect(off?.rules({})).toBe("unclear_state");
   });
 
   it("asks of a new stretch of somebody's time whether they hold it already, by fields the request has and columns Lou may read", () => {
-    expect(LOU_ONCE_ONLY).toEqual({ "POST /v1/on-call": { table: "on_call_shifts", who: "user_id", first: "starts_at", last: "ends_at", all: "phone_number_id" } });
+    expect(LOU_ONCE_ONLY).toEqual({ "POST /v1/on-call": { table: "on_call_rota", who: "user_id", first: "starts_at", last: "ends_at", all: "phone_number_id" } });
     for (const [op, once] of Object.entries(LOU_ONCE_ONLY)) {
       const columns = Object.keys((readable as Record<string, Record<string, string>>)[once.table] ?? {});
       expect([once.who, once.first, once.last, once.all].filter((column) => !columns.includes(column)), op).toEqual([]);
