@@ -83,6 +83,8 @@ class NumbersSectionTest {
         role: String = "owner",
         fromBanner: String? = null,
         textsUs: Boolean = false,
+        buttonColor: String? = null,
+        buttonSide: String? = null,
     ) {
         server.answer("GET /v1/numbers", page(*numbers))
         val company = CompanyView(
@@ -90,6 +92,8 @@ class NumbersSectionTest {
             name = "Northside Plumbing",
             country = "CA",
             us_texting_enabled = textsUs,
+            widget_color = buttonColor,
+            widget_side = buttonSide,
             requested_area_code = "416",
             timezone = "America/Toronto",
             subscription_status = SubscriptionStatus.ACTIVE,
@@ -162,12 +166,14 @@ class NumbersSectionTest {
     @Test
     fun `the website button is one row, and asks for its code when it is opened`() {
         server.answer("GET /v1/company/widget-key", """{"widget_key":"wk_1"}""")
-        show("starter", number("+14165550142"))
+        show("starter", number("+14165550142"), buttonColor = "#f57c00", buttonSide = "left")
         waitFor("Text us button for your website")
         assertFalse("GET /v1/company/widget-key" in server.asked)
         compose.onNodeWithText("Text us button for your website").performScrollTo().performClick()
         waitFor("Copy")
         compose.onNodeWithText("wk_1", substring = true).assertExists()
+        // What was picked on the website comes with the line.
+        compose.onNodeWithText("data-accent=\"#f57c00\" data-side=\"left\"", substring = true).assertExists()
         compose.onNodeWithText("Which number website messages land on").assertDoesNotExist()
         compose.keepPicture("website-button")
 
@@ -180,7 +186,7 @@ class NumbersSectionTest {
         val message = shadowOf(compose.activity).nextStartedActivity
             .getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
             .getStringExtra(Intent.EXTRA_TEXT)!!
-        assertTrue(message, message.startsWith("Can you add this line to our website"))
+        assertTrue(message, message.startsWith("Can you add this code to our website"))
         assertTrue(message, "data-key=\"wk_1\"" in message)
     }
 

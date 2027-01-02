@@ -21,6 +21,9 @@
  * the word "catch" as user-facing copy. The guard was right to be suspicious of
  * markup in a component; the answer is for the markup not to live in one.
  */
+/** widget.js draws this where no colour was picked. */
+export const WIDGET_DEFAULT_COLOR = "#1f2421";
+
 /**
  * #228: the LOCALE rides in the snippet.
  *

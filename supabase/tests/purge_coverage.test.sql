@@ -195,6 +195,8 @@ declare
     -- business was or who its customers were.
     'after_hours_calls', 'billing_currency', 'call_screening', 'crew_size',
     'locale', 'ring_strategy', 'requested_area_code',
+    -- The website button's colour and corner. They name nobody.
+    'widget_color', 'widget_side',
     -- A pointer into `email_ledger`, which the purge deletes; the address itself
     -- is cleared by the function.
     'purge_receipt_email_id',

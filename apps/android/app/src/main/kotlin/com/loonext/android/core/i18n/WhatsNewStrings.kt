@@ -4,7 +4,7 @@ package com.loonext.android.core.i18n
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
         "whatsNew.websiteButtonLookTitle" to "Your website button, in your own color",
-        "whatsNew.websiteButtonLookBody" to "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the line to add, from the same place or from your phone.",
+        "whatsNew.websiteButtonLookBody" to "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the code to add, from the same place or from your phone.",
         "whatsNew.textCodeTitle" to "A QR code to text you",
         "whatsNew.textCodeBody" to "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens.",
         "whatsNew.passkeysTitle" to "Confirm it’s you with a touch",
@@ -31,7 +31,7 @@ object WhatsNewStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "whatsNew.websiteButtonLookTitle" to "Le bouton de votre site, à votre couleur",
-        "whatsNew.websiteButtonLookBody" to "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui la ligne à ajouter, du même endroit ou de votre téléphone.",
+        "whatsNew.websiteButtonLookBody" to "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui le code à ajouter, du même endroit ou de votre téléphone.",
         "whatsNew.textCodeTitle" to "Un code QR pour vous texter",
         "whatsNew.textCodeBody" to "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre.",
         "whatsNew.passkeysTitle" to "Confirmez votre identité d’un geste",

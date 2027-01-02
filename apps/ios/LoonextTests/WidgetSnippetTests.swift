@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Loonext
 
@@ -33,6 +34,16 @@ final class WidgetSnippetTests: XCTestCase {
                 vector.snippet,
                 "locale \(vector.locale ?? "nil")"
             )
+        }
+    }
+
+    /// D369: what was picked on the website comes with the line, and it can be sent on.
+    @MainActor
+    func testTheSheetInBothThemes() async throws {
+        try await keepPictures("website button", height: 420) { _ in
+            SettingSheet(title: AppStrings.translate("en", "settings.widgetTitle")) {
+                WidgetHandout(snippet: widgetSnippet(key: "wk_1", color: "#f57c00", side: "left"))
+            }
         }
     }
 }

@@ -85,16 +85,11 @@ private struct WidgetCode: View {
 
     @State private var error: String?
     @State private var attempt = 0
-    @State private var isCopied = false
-
-    private func t(_ key: String) -> String {
-        AppStrings.translate(appLocale, key)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let key {
-                loaded(widgetSnippet(
+                WidgetHandout(snippet: widgetSnippet(
                     key: key, locale: company.locale, color: company.widget_color, side: company.widget_side
                 ))
             } else if let error {
@@ -115,33 +110,47 @@ private struct WidgetCode: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func loaded(_ snippet: String) -> some View {
-        Text(t("settings.widgetPaste"))
-            .font(.golos(15))
-            .foregroundStyle(BrandColor.ink)
-        Text(snippet)
-            .font(.system(.footnote, design: .monospaced))
-            .foregroundStyle(BrandColor.ink)
-            .textSelection(.enabled)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .padding(.vertical, 12)
-        HStack(spacing: 8) {
-            copyButton(snippet)
-            // To whoever looks after the website, which is seldom the person holding this phone.
-            ShareLink(item: [
-                t("settings.widgetEmailAsk"), snippet, t("settings.widgetEmailWhy"),
-            ].joined(separator: "\n\n")) {
-                Text(t("settings.widgetShare"))
+/// The line, to paste or to send to whoever looks after the website.
+struct WidgetHandout: View {
+    let snippet: String
+
+    @Environment(\.appLocale) private var appLocale
+
+    @State private var isCopied = false
+
+    private func t(_ key: String) -> String {
+        AppStrings.translate(appLocale, key)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(t("settings.widgetPaste"))
+                .font(.golos(15))
+                .foregroundStyle(BrandColor.ink)
+            Text(snippet)
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundStyle(BrandColor.ink)
+                .textSelection(.enabled)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.vertical, 12)
+            HStack(spacing: 8) {
+                copyButton
+                // To whoever looks after the website, which is seldom the person holding this phone.
+                ShareLink(item: [
+                    t("settings.widgetEmailAsk"), snippet, t("settings.widgetEmailWhy"),
+                ].joined(separator: "\n\n")) {
+                    Text(t("settings.widgetShare"))
+                }
+                .buttonStyle(.secondary)
             }
-            .buttonStyle(.secondary)
         }
     }
 
-    private func copyButton(_ snippet: String) -> some View {
+    private var copyButton: some View {
         Button(t(isCopied ? "settings.widgetCopied" : "settings.widgetCopy")) {
             Haptics.tap()
             UIPasteboard.general.string = snippet

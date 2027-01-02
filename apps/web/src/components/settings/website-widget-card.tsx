@@ -21,14 +21,11 @@ import {
 import { useNumbers } from "@/lib/api/numbers";
 import { offeredBesideDefault } from "@/lib/default-choice";
 import { formatPhone } from "@/lib/format/phone";
-import { widgetSnippet } from "@/lib/marketing/widget-snippet";
+import { WIDGET_DEFAULT_COLOR, widgetSnippet } from "@/lib/marketing/widget-snippet";
 import { ApiError } from "@/lib/api/error";
 
 /** The select's value for "not chosen". Radix draws an empty string as a blank box. */
 const DEFAULT_LINE = "default";
-
-/** widget.js draws this where no colour was picked. */
-const DEFAULT_COLOR = "#1f2421";
 
 /**
  * #232: the line of code an owner pastes into their own website, behind one row. The key
@@ -89,7 +86,7 @@ function WidgetLook({ onSaved }: { onSaved: () => void }) {
   const t = useT();
   const company = useCompany();
   const update = useUpdateCompany();
-  const [color, setColor] = useState(company.data?.widget_color ?? DEFAULT_COLOR);
+  const [color, setColor] = useState(company.data?.widget_color ?? WIDGET_DEFAULT_COLOR);
   const [side, setSide] = useState<"left" | "right">(company.data?.widget_side ?? "right");
   // Dragging through the colours would load the page once for each of them.
   const [drawn, setDrawn] = useState(color);
@@ -122,7 +119,6 @@ function WidgetLook({ onSaved }: { onSaved: () => void }) {
           {t("settings.widgetSide")}
           <SegmentedControl
             ariaLabel={t("settings.widgetSide")}
-            size="sm"
             value={side}
             onChange={setSide}
             options={[
@@ -138,7 +134,7 @@ function WidgetLook({ onSaved }: { onSaved: () => void }) {
         onClick={() =>
           update.mutate(
             {
-              widget_color: color === DEFAULT_COLOR ? null : color,
+              widget_color: color === WIDGET_DEFAULT_COLOR ? null : color,
               widget_side: side === "right" ? null : side,
             },
             {
@@ -203,7 +199,7 @@ function WidgetCode({
         value={
           <span
             className="block size-5 rounded-full border border-foreground/25"
-            style={{ backgroundColor: company.data?.widget_color ?? DEFAULT_COLOR }}
+            style={{ backgroundColor: company.data?.widget_color ?? WIDGET_DEFAULT_COLOR }}
           />
         }
         onOpen={onLook}

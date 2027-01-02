@@ -3,7 +3,7 @@ import type { Translated } from "../translated";
 
 export const whatsNewEn = {
   websiteButtonLookTitle: "Your website button, in your own color",
-  websiteButtonLookBody: "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the line to add, from the same place or from your phone.",
+  websiteButtonLookBody: "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the code to add, from the same place or from your phone.",
   textCodeTitle: "A QR code to text you",
   textCodeBody: "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens.",
   passkeysTitle: "Confirm it’s you with a touch",
@@ -30,7 +30,7 @@ export const whatsNewEn = {
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   websiteButtonLookTitle: "Le bouton de votre site, à votre couleur",
-  websiteButtonLookBody: "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui la ligne à ajouter, du même endroit ou de votre téléphone.",
+  websiteButtonLookBody: "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui le code à ajouter, du même endroit ou de votre téléphone.",
   textCodeTitle: "Un code QR pour vous texter",
   textCodeBody: "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre.",
   passkeysTitle: "Confirmez votre identité d’un geste",

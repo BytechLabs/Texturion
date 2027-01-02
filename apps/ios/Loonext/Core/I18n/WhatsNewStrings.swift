@@ -4,7 +4,7 @@ enum WhatsNewStrings {
         name: "WhatsNewStrings",
         en: [
             "whatsNew.websiteButtonLookTitle": "Your website button, in your own color",
-            "whatsNew.websiteButtonLookBody": "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the line to add, from the same place or from your phone.",
+            "whatsNew.websiteButtonLookBody": "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the code to add, from the same place or from your phone.",
             "whatsNew.textCodeTitle": "A QR code to text you",
             "whatsNew.textCodeBody": "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens.",
             "whatsNew.passkeysTitle": "Confirm it’s you with a touch",
@@ -30,7 +30,7 @@ enum WhatsNewStrings {
         ],
         frCA: [
             "whatsNew.websiteButtonLookTitle": "Le bouton de votre site, à votre couleur",
-            "whatsNew.websiteButtonLookBody": "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui la ligne à ajouter, du même endroit ou de votre téléphone.",
+            "whatsNew.websiteButtonLookBody": "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui le code à ajouter, du même endroit ou de votre téléphone.",
             "whatsNew.textCodeTitle": "Un code QR pour vous texter",
             "whatsNew.textCodeBody": "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre.",
             "whatsNew.passkeysTitle": "Confirmez votre identité d’un geste",
