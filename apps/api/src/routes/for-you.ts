@@ -35,8 +35,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { firstOf, mmsMediaKind } from "@loonext/shared";
-
 import { requireCapability } from "../auth/company";
 import { resolveNumberAccess } from "../auth/number-access";
 import type { AppEnv } from "../context";
@@ -56,12 +54,6 @@ export const forYouRoutes = new Hono<AppEnv>();
 const SECTION_LIMIT = 20;
 const lineQuery = z.uuid().optional();
 
-/** The inbox list's preview length (api_list_conversations). */
-const PREVIEW_CHARS = 160;
-
-/** Which kind names a mixed set of attachments, in the inbox list's order. */
-const NAMED_KINDS = ["image", "audio", "video"] as const;
-
 interface QueueRow {
   conversation_id: string;
 }
@@ -74,24 +66,14 @@ interface Queue {
   triage: { conversations: QueueRow[] } | null;
 }
 
-interface NewestMessage {
-  id: string;
-  direction: string;
-  body: string;
-  status: string | null;
-  created_at: string;
-  message_attachments: { content_type: string | null }[];
-}
-
 interface NewestCall {
   direction: string;
   outcome: string | null;
   started_at: string;
 }
 
-interface PreviewRow {
+interface CallRow {
   id: string;
-  messages: NewestMessage[];
   calls: NewestCall[];
   conversation_unread_basis: { customer_said_at: string | null; crew_said_at: string | null } | null;
 }
@@ -102,32 +84,18 @@ const COUNTED_CALLS =
   "and(direction.eq.outbound,answered_by_user_id.not.is.null,or(outcome.eq.answered,forward_seconds.gte.10))";
 
 /** A call from the customer that nobody took, with nothing said on either side since. */
-function toMissedCall({ calls: [call], conversation_unread_basis: said }: PreviewRow) {
+function toMissedCall({ calls: [call], conversation_unread_basis: said }: CallRow) {
   if (call?.direction !== "inbound" || call.outcome === "answered") return null;
   const at = Date.parse(call.started_at);
   const since = [said?.customer_said_at, said?.crew_said_at].some((time) => time && Date.parse(time) > at);
   return since ? null : { at: call.started_at, voicemail: call.outcome === "voicemail" };
 }
 
-function toPreview(message: NewestMessage) {
-  const kinds = message.message_attachments.map((a) => mmsMediaKind(a.content_type));
-  return {
-    id: message.id,
-    direction: message.direction,
-    body: firstOf(message.body, PREVIEW_CHARS),
-    created_at: message.created_at,
-    has_attachments: kinds.length > 0,
-    attachment_count: kinds.length,
-    attachment_kind:
-      kinds.length === 0 ? null : (NAMED_KINDS.find((kind) => kinds.includes(kind)) ?? "file"),
-    failed: message.direction === "outbound" && message.status === "failed",
-  };
-}
-
-/** Adds each row's newest message, and the call nobody returned. The queue has already dropped hidden numbers. */
+/** Adds the line the inbox shows for each row, and the call nobody returned. The queue has already dropped hidden numbers. */
 async function withPreviews<T extends Queue>(
   db: ReturnType<typeof getDb>,
   companyId: string,
+  userId: string,
   queue: T,
 ): Promise<T> {
   const sections = [
@@ -140,32 +108,29 @@ async function withPreviews<T extends Queue>(
   const ids = [...new Set(sections.flat().map((row) => row.conversation_id))];
   if (ids.length === 0) return queue;
 
-  const rows = unwrap(
-    await db
+  const [said, called] = await Promise.all([
+    db.rpc("conversation_previews", { p_company: companyId, p_reader: userId, p_conversations: ids }),
+    db
       .from("conversations")
       .select(
-        `id,messages(id,direction,body,status,created_at,message_attachments(content_type)),
-         calls(direction,outcome,started_at),conversation_unread_basis(customer_said_at,crew_said_at)`,
+        "id,calls(direction,outcome,started_at),conversation_unread_basis(customer_said_at,crew_said_at)",
       )
       .eq("company_id", companyId)
       .in("id", ids)
-      .is("messages.deleted_at", null)
-      .order("created_at", { referencedTable: "messages", ascending: false })
-      .order("id", { referencedTable: "messages", ascending: false })
-      .limit(1, { referencedTable: "messages" })
       .is("calls.deleted_at", null)
       .or(COUNTED_CALLS, { referencedTable: "calls" })
       .order("started_at", { referencedTable: "calls", ascending: false })
       .limit(1, { referencedTable: "calls" }),
-    "for-you previews",
-  ) as unknown as PreviewRow[];
+  ]);
+  const previews = unwrap<{ conversation_id: string; last_message: unknown }[]>(said, "for-you previews");
+  const messages = new Map(previews.map((row) => [row.conversation_id, row.last_message]));
+  const rows = unwrap(called, "for-you calls") as unknown as CallRow[];
   const read = new Map(rows.map((row) => [row.id, row]));
   const add = <R extends QueueRow>(row: R) => {
     const found = read.get(row.conversation_id);
-    const message = found?.messages[0];
     return {
       ...row,
-      last_message: message ? toPreview(message) : null,
+      last_message: messages.get(row.conversation_id) ?? null,
       missed_call: found ? toMissedCall(found) : null,
     };
   };
@@ -230,7 +195,7 @@ forYouRoutes.get("/for-you", requireCapability("conversations.read"), async (c) 
     .filter((text) => !lineId || text.phone_number_id === lineId);
 
   const [previewed, not_told] = await Promise.all([
-    withPreviews(db, c.get("companyId"), queue), textOffers(db, c.get("companyId"), notTold),
+    withPreviews(db, c.get("companyId"), c.get("userId"), queue), textOffers(db, c.get("companyId"), notTold),
   ]);
   return c.json({ ...previewed, not_told, has_teammates: hasTeammates });
 });

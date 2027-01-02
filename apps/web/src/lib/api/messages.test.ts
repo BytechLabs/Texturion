@@ -101,6 +101,7 @@ describe("sentConversationPatch", () => {
       id: "msg-new",
       direction: "outbound",
       automated: false,
+      sent_by_user_id: "user-1",
       body: "On my way!",
       created_at: T2,
       has_attachments: false,
