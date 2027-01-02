@@ -296,6 +296,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.announceFailed" to "Message not delivered. Retry is on the message.",
         "thread.photoUnavailable" to "Photo unavailable. Tap to retry.",
         "thread.copyText" to "Copy text",
+        "thread.selectMessageText" to "Select text",
         "thread.done" to "Done",
 
         // --- Make a task (#214) ------------------------------------------------
@@ -1137,6 +1138,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.announceFailed" to "Message non livré. Le bouton Réessayer est sur le message.",
         "thread.photoUnavailable" to "Photo indisponible. Touchez pour réessayer.",
         "thread.copyText" to "Copier le texte",
+        "thread.selectMessageText" to "Sélectionner le texte",
         "thread.done" to "Fait",
 
         // --- Make a task (#214) ------------------------------------------------

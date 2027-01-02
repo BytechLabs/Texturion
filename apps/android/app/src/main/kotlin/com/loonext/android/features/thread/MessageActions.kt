@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
@@ -25,11 +26,16 @@ import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -86,6 +92,7 @@ fun MessageActionsSheet(
 ) {
     val clipboard = LocalClipboardManager.current
     val haptics = rememberHaptics()
+    var selecting by remember { mutableStateOf(false) }
     AppSheet(onDismissRequest = onDismiss) {
         // #180 contract: sheet roots scroll so rows are reachable at ANY
         // viewport height (inert on tall screens).
@@ -96,6 +103,17 @@ fun MessageActionsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
+            if (selecting) {
+                SelectionContainer {
+                    Text(
+                        message.body,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                return@Column
+            }
             // #712: the rows ARE the message's action list. The long-press sheet is
             // the only surface a bubble has, and it draws what messageActions says.
             messageActions(message, viewer, meUserId)
@@ -113,6 +131,10 @@ fun MessageActionsSheet(
                                 clipboard.setText(AnnotatedString(message.body))
                                 onCopied()
                                 onDismiss()
+                            }
+                            MessageActionId.SELECT_TEXT -> {
+                                haptics.tap()
+                                selecting = true
                             }
                             MessageActionId.EDIT -> {
                                 haptics.tap()
@@ -199,6 +221,7 @@ internal fun AddFilesSheet(picker: AttachmentPicker, onDismiss: () -> Unit) {
 
 private fun messageActionIcon(id: String): ImageVector = when (id) {
     MessageActionId.COPY_TEXT -> Icons.Outlined.ContentCopy
+    MessageActionId.SELECT_TEXT -> Icons.Outlined.SelectAll
     MessageActionId.EDIT -> Icons.Outlined.Edit
     MessageActionId.RETRY -> Icons.Outlined.Refresh
     MessageActionId.DONE -> Icons.Outlined.CheckCircle
