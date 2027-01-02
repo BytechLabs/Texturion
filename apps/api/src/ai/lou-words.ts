@@ -747,6 +747,14 @@ export function louHasSign(text: string): boolean {
 export const LOU_OVER_DRAFT_PROBLEM =
   'The line over a draft says that it is a draft and nothing else, such as "Here is a draft:". What it is a draft of goes in the draft.';
 
+/**
+ * A list's number is let through as no fact because it numbers what stands after it on its
+ * line. With nothing after it, it is the whole line, and the person reads a count.
+ */
+export const LOU_BARE_NUMBER = /(?:^|\n)[ \t>]*\d{1,2}[.)][ \t]*(?=\n|$)/u;
+export const LOU_BARE_NUMBER_PROBLEM =
+  'A number alone on a line, such as "3." or "3)", reads as a count, and a count is shown by reference, as in [[count L1]]. Number a list only with something after each number on its line.';
+
 export const LOU_SIGN_PROBLEM = "Your own words hold a sign or an emoji. After a lookup a tick, a cross or a picture would say how a record stands: leave it out.";
 
 export function louOwnWordsProblem(words: readonly string[]): string {

@@ -251,7 +251,8 @@ const UNCLEAR_CREW =
 
 const NOTE =
   "Nothing has changed. Loonext lists these under your answer, and the person presses Confirm or not. " +
-  "Where this is all the person asked for, write [[proposed]] as your whole answer and Loonext words it. Write no sentence of your own about the change.";
+  "Where this is all the person asked for, write [[proposed]] as your whole answer and Loonext words it. Write no sentence of your own about the change. " +
+  "What else they asked still gets its answer, by reference, on the lines before it.";
 const LEFT_OUT_NOTE =
   " left_out names fields whose row held nothing: they are left out of that request, and the card says so. If the change is wrong without them, withdraw it.";
 const JOINED_NOTE =
@@ -312,6 +313,7 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
       if (stands > LOU_PROPOSALS_AT_ONCE) throw new LouToolRefusalError(`${LOU_PROPOSAL_REFUSALS.too_many} None of these changes was kept.`);
       const follow = proposing.following(reader);
       const made: LouProposal[][] = [];
+      const named = new Set<string>();
       for (const [at, one] of written.entries()) {
         const resolved = await louResolveChange(one, ledger, { role, userId }, follow);
         if (!resolved.ok) {
@@ -335,9 +337,12 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
           if ([...people].some((id) => unclear.has(id))) throw new LouToolRefusalError(`Change ${at + 1}: ${UNCLEAR_CREW} None of these changes was kept.`);
         }
         made.push([...resolved.proposals]);
+        for (const ref of resolved.used) named.add(ref);
       }
       const taken = proposing.take(made, withdraw, (earlier, later) => louJoinProposals(earlier, later, role));
       if (taken === null) throw new LouToolRefusalError(`${LOU_PROPOSAL_REFUSALS.too_many} None of these changes was kept.`);
+      // The lookups these changes name a row of were steps on the way to their cards, once the changes are kept.
+      for (const ref of named) ledger.steps.add(ref);
       const proposed = made.map((_, at): Told => {
         const change = taken.changes[at] ?? "";
         // What is told is what waits: a request that holds an earlier change too has the press and the gaps of both.

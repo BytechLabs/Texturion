@@ -46,6 +46,8 @@ import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
 import {
   LOU_AGREE_PROBLEM,
   LOU_AGREES_SHORT,
+  LOU_BARE_NUMBER,
+  LOU_BARE_NUMBER_PROBLEM,
   LOU_CONVERT_ALONE_PROBLEM,
   LOU_FLAG_ALONE_PROBLEM,
   LOU_FLAG_BEFORE_DRAFT_PROBLEM,
@@ -690,6 +692,12 @@ export class LouLedger {
    * stands over a card is never a sentence of Lou's own about a change.
    */
   proposed: string | null = null;
+  /**
+   * The lookups a kept change names a row of. Such a lookup was a step on the way to the
+   * card, which names its records itself, so an answer need not show it again. Every other
+   * lookup answers something the person asked, and is shown by Lou or by the server.
+   */
+  readonly steps = new Set<string>();
 
   constructor(showing: LouShowing) {
     this.showing = showing;
@@ -1003,6 +1011,15 @@ function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
     }
   }
   return lookup.rows.every((row) => typeof row.id === "string" && asked.has(row.id.toLowerCase()));
+}
+
+/**
+ * Whether a lookup was only a step on the way: a kept change names a row of it, so a card
+ * shows its record, or every row of it was asked by in another lookup. Any other lookup
+ * answers something, and what it found or did not find is shown.
+ */
+export function louIsStep(ledger: LouLedger, lookup: LouLookup): boolean {
+  return ledger.steps.has(lookup.ref) || steppedOn(lookup, ledger.lookups);
 }
 
 /** The column that is the text of a record somebody wrote or said, for the records that are one: a text, a voicemail, a comment, what a search found. */
@@ -2648,9 +2665,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (rows.size === 1 && lookup.input.limit === 1 && Array.isArray(lookup.input.order) && lookup.input.order.length > 0) continue;
     // A lookup whose every row another lookup then asked by was a step on the way, and that lookup's words name it.
     if (rows.size === 0 && steppedOn(lookup, ledger.lookups)) continue;
-    // So was a lookup that shows nothing in an answer which points at a sentence of the server's: the cards under it
-    // name their own records, and where the person does something is no finding. One shown in part still says so.
-    if (rows.size === 0 && theirsShown) continue;
+    // So was a lookup a kept change names a row of: the card under the answer names its records itself.
+    if (rows.size === 0 && ledger.steps.has(ref)) continue;
     const found = lookup.more ? WORDS[showing.locale].moreThan(counted) : String(counted);
     const filled = rowsDrafted.get(ref)?.size ?? 0;
     if (rows.size === 0 && filled > 0) {
@@ -2798,12 +2814,22 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
     for (const sum of louSums(text, ledger.showing.locale)) if (!sum.right) told([louSumProblem(sum)]);
   }
   if (ledger.lookups.length > 0 && [plain, ...voiced(template, "own")].some((text) => louHasSign(text))) told([LOU_SIGN_PROBLEM]);
+  // Read off the answer as it was written, where a reference still stands after the number of its line.
+  if (LOU_BARE_NUMBER.test(template)) told([LOU_BARE_NUMBER_PROBLEM]);
   for (const draft of voiced(template, "draft")) told(louWordProblems("draft", draft, read, known));
-  // After a lookup that found nothing, "none" is the server's to say. An answer that tells the person where they do the
-  // thing themselves is not about what was found: the server's sentence is the answer, and Lou's words are still read as ever.
+  // After a lookup that found nothing, "none" is the server's to say.
   const empty = ledger.lookups.filter((lookup) => foundBy(lookup) === 0 && lookup.rows.length === 0);
   if (rendered.ok && rendered.pointed) {
-    // Nothing more is asked of it.
+    // The server's sentence over a card, or on where the person does something, answers for the lookups that were steps
+    // on the way to it and for no other. A lookup that found something and is not shown has the server's line under
+    // the answer. One that found nothing would leave no trace at all, and "none" may be the answer to what was asked:
+    // it is said, with [[none L1]].
+    const unsaid = empty.filter((lookup) => !louIsStep(ledger, lookup) && !rendered.used.includes(lookup.ref));
+    if (unsaid.length > 0) {
+      told([
+        `A lookup found nothing (${unsaid.map((lookup) => lookup.ref).join(", ")}), and your answer does not say so. Put [[none ${unsaid[0]?.ref}]] on a line of its own before the rest: the person may have asked exactly that.`,
+      ]);
+    }
   } else if (empty.length > 0 && rendered.used.length === 0) {
     const refs = empty.map((lookup) => lookup.ref).join(", ");
     told([
@@ -2866,10 +2892,10 @@ export function louNotesKept(template: string, ledger: LouLedger, heard: LouHear
  * be shown. Null when nothing was looked up. A draft that {@link louDraftKept} let through
  * goes under it, marked as a draft.
  */
-export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): LouFound | null {
+export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only: (lookup: LouLookup) => boolean = () => true): LouFound | null {
   const { showing } = ledger;
   const words = WORDS[showing.locale];
-  const last = ledger.lookups.slice(-LOU_FOUND_LOOKUPS);
+  const last = ledger.lookups.filter((lookup) => only(lookup)).slice(-LOU_FOUND_LOOKUPS);
   if (last.length === 0) return null;
   const parts: LouPart[] = [server(words.found)];
   for (const lookup of last) {

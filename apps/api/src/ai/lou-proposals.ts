@@ -179,7 +179,8 @@ export interface LouProposal {
 }
 
 export type LouResolved =
-  | { readonly ok: true; readonly proposals: readonly LouProposal[] }
+  /** `used` are the lookups the change named a row of, by their references. */
+  | { readonly ok: true; readonly proposals: readonly LouProposal[]; readonly used: readonly string[] }
   /** `problems` are the route's schema's own words, for the model and nobody else. */
   /**
    * `at` is where in the change it went wrong, by the route's own name for the id or the
@@ -379,12 +380,14 @@ export async function louResolveChange(
     if (Object.keys(written).some((name) => !params.includes(name))) throw new RefusedError("not_a_row");
     const { over, times } = sized(change, ledger);
 
+    const used = new Set<string>();
     const pointed = (found: RegExpExecArray, row: number): Pointed => {
       const lookup = lookupOf(ledger, `L${found[1] ?? ""}`);
       const at = found[2] === "*" ? row : Number(found[2]) - 1;
       // Only a row that is one record, with the table and the id the server kept for it.
       const one = lookup === undefined ? null : recordOf(lookup, at);
       if (lookup === undefined || one === null) throw new RefusedError("not_a_row");
+      used.add(lookup.ref);
       return { lookup, table: one.table, at, id: one.id };
     };
 
@@ -516,7 +519,7 @@ export async function louResolveChange(
         more: over?.more === true,
       });
     }
-    return { ok: true, proposals };
+    return { ok: true, proposals, used: [...used] };
   } catch (error) {
     if (error instanceof RefusedError) {
       const told = error.why === "not_a_row" || error.why === "wrong_kind_of_row";

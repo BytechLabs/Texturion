@@ -18,7 +18,7 @@ import { louActionAreas, louActionsTool } from "./lou-actions";
 import type { LouActionsContext } from "./lou-actions";
 import { louQuestionEmbedder } from "./lou-embed";
 import type { LouQuestionEmbedder } from "./lou-embed";
-import { louCheckAnswer, louDraftKept, louFound, louKept, LouLedger, louNotesKept } from "./lou-facts";
+import { louCheckAnswer, louDraftKept, louFound, louIsStep, louKept, LouLedger, louNotesKept } from "./lou-facts";
 import type { LouFound, LouLocale, LouLookedAt, LouPart } from "./lou-facts";
 import { runLouLoop } from "./lou-loop";
 import type { LouOutcome, LouTool } from "./lou-loop";
@@ -481,6 +481,8 @@ export async function louAnswer(
       accept: (text) => {
         // What stands over the cards can be pointed at while something proposed is kept, and only then.
         ledger.proposed = proposing.proposals.length > 0 ? LOU_PROPOSED_WORDS[who.locale === "fr" ? "fr" : "en"] : null;
+        // With nothing kept there is no card, so no lookup was a step on the way to one.
+        if (proposing.proposals.length === 0) ledger.steps.clear();
         const checked = louCheckAnswer(text, ledger, heard);
         if (checked.ok) shown = checked.parts;
         // The draft of an answer that is not shown is kept for the plain list, when the draft itself was sound.
@@ -524,7 +526,13 @@ export async function louAnswer(
     }
     // Its words could not be stood behind, and what it proposed is written down and waits. Then the cards are the
     // answer: each names its records itself. A list of everything that was looked at on the way would stand over them.
-    if (waits) return { outcome: "answered", answer: text, parts: [{ kind: "server", text }], ...told };
+    // Under the sentence goes what was looked up and was no step on the way to a card: it may answer something else the
+    // person asked, a lookup that found nothing above all, and the sentence alone would read as if it had.
+    if (waits) {
+      const beside = louFound(ledger, [], (lookup) => !louIsStep(ledger, lookup));
+      const parts: LouPart[] = beside === null ? [{ kind: "server", text }] : [{ kind: "server", text: `${text}\n\n` }, ...beside.parts];
+      return { outcome: "answered", answer: beside === null ? text : `${text}\n\n${beside.text}`, parts, ...told };
+    }
     // Its words could not be stood behind. What it found can be: the person gets that, as it is.
     const found = louFound(ledger, draft);
     const sum = worked as LouFound | null;

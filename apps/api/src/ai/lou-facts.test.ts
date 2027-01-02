@@ -11,6 +11,7 @@ import {
   louDraftKept,
   louFound,
   louFoundText,
+  louIsStep,
   louKept,
   LouLedger,
   louLookupWords,
@@ -19,6 +20,7 @@ import {
   louShown,
 } from "./lou-facts";
 import type { LouPart, LouShowing } from "./lou-facts";
+import { LOU_BARE_NUMBER_PROBLEM } from "./lou-words";
 import type { LouHeard } from "./lou-words";
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
@@ -2500,6 +2502,7 @@ const IN_A_NOTE = "A note in double round brackets holds a sum and no reference.
 
 describe("where the person does something themselves", () => {
   const PLAN = 'Changing the plan: Settings, Billing, "Plan".';
+  const PLAN_AS_PATTERN = String.raw`Changing the plan: Settings, Billing, "Plan"\.`;
   const HEARD = { person: ["Change our plan to the cheaper one."], names: ["Sam", "Sample Shop"] };
   /** A ledger on which Lou was told of one thing, with or without a lookup that found nothing. */
   const told = (looked = false): LouLedger => {
@@ -2516,11 +2519,18 @@ describe("where the person does something themselves", () => {
     expect(check("I can't do that here.\n[[where T9]]")).toMatchObject({ ok: true, text: `I can't do that here.\n${PLAN}`, parts: [{ kind: "lou" }, { kind: "server", text: PLAN }] });
   });
 
-  it("is an answer after a lookup too, which was made on the way and says nothing of it", () => {
-    const after = check("[[where T9]]", told(true));
-    expect(after.ok).toBe(true);
-    expect(after.ok ? after.text : "").toBe(PLAN);
-    // The same answer without it is not one: it shows nothing of what was found.
+  it("does not stand in for a lookup: one that found nothing is said, and one that found something has its line", () => {
+    // The person may have asked two things. A lookup that found nothing leaves no trace unless it is said.
+    const silent = check("[[where T9]]", told(true));
+    expect(silent.ok ? [] : silent.problems).toEqual(["A lookup found nothing (L1), and your answer does not say so. Put [[none L1]] on a line of its own before the rest: the person may have asked exactly that."]);
+    const said = check("[[none L1]]\n[[where T9]]", told(true));
+    expect(said.ok ? said.text : "").toMatch(new RegExp(`^Nothing found for .+\n${PLAN_AS_PATTERN}$`, "u"));
+    // One that found something and is not shown is named under the answer, by the server.
+    const found = withTasks();
+    found.theirs.set(9, PLAN);
+    const under = louCheckAnswer("[[where T9]]", found, HEARD);
+    expect(under.ok ? under.text : "").toMatch(new RegExp(`\n\nNot shown: ${TASK_ROWS.length} found`, "u"));
+    // An answer with neither is not one: it shows nothing of what was found.
     expect(check("I can't do that here.", told(true)).ok).toBe(false);
   });
 
@@ -2572,12 +2582,37 @@ describe("where the person does something themselves", () => {
   });
 });
 
+describe("a number alone on a line", () => {
+  const HEARD = { person: ["How many open tasks, and where do I change my plan?"], names: [] };
+  const told = (): LouLedger => {
+    const ledger = withTasks();
+    ledger.theirs.set(9, "Changing the plan: Settings, Billing, \"Plan\".");
+    return ledger;
+  };
+
+  it("is no list's numbering, and is refused as the count it reads as", () => {
+    for (const written of ["3.\n[[where T9]]", "3)\n[[where T9]]", "12.\n[[where T9]]", "[[count L1]]\n3.", "3. \n[[where T9]]", "[[rows L1: title]]\n 3.", "Here is a draft:\n> 3.", "3."]) {
+      const checked = louCheckAnswer(written, told(), HEARD);
+      expect(checked.ok ? [] : checked.problems, written).toContain(LOU_BARE_NUMBER_PROBLEM);
+    }
+  });
+
+  it("numbers a list where something stands after it on its line, as before", () => {
+    const listed = louCheckAnswer("1. [[L1.1.title]]\n2. [[L1.2.title]]", withTasks(), HEARD);
+    expect(listed.ok ? [] : listed.problems).toEqual([]);
+    const counted = louCheckAnswer("[[count L1]]\n[[where T9]]", told(), HEARD);
+    expect(counted.ok ? [] : counted.problems).toEqual([]);
+  });
+});
+
 describe("what stands over a change Lou proposed", () => {
   const OVER = "Here is what I would change.";
   const HEARD = { person: ["Give the Order filters task to Alex."], names: ["Sam", "Sample Shop"] };
-  const kept = (over: string | null = OVER): LouLedger => {
+  /** A ledger whose one lookup a kept change names a row of, as after a proposal, or does not. */
+  const kept = (over: string | null = OVER, step = true): LouLedger => {
     const ledger = withTasks();
     ledger.proposed = over;
+    if (step) ledger.steps.add("L1");
     return ledger;
   };
 
@@ -2588,6 +2623,28 @@ describe("what stands over a change Lou proposed", () => {
     const bare = new LouLedger(TORONTO);
     bare.proposed = OVER;
     expect(louCheckAnswer("[[proposed]]", bare, HEARD)).toMatchObject({ ok: true, text: OVER });
+  });
+
+  it("answers for the lookups a kept change names a row of, and for no other", () => {
+    // The tasks were looked up for the change, and something else was asked too: whether a customer has paid.
+    const asked = (rows: Record<string, unknown>[]): LouLedger => {
+      const ledger = kept();
+      ledger.record("query", { table: "payment_requests", columns: ["description"], where: [{ column: "status", op: "=", value: "paid" }] }, { rows, more: false }, rows.length);
+      return ledger;
+    };
+    // Nothing was found: the sentence alone would read as a yes, so "none" is said first.
+    const silent = louCheckAnswer("[[proposed]]", asked([]), HEARD);
+    expect(silent.ok ? [] : silent.problems).toEqual(["A lookup found nothing (L2), and your answer does not say so. Put [[none L2]] on a line of its own before the rest: the person may have asked exactly that."]);
+    const said = louCheckAnswer("[[none L2]]\n[[proposed]]", asked([]), HEARD);
+    expect(said.ok ? said.text : "").toMatch(new RegExp(`^Nothing found for .+\n${OVER}$`, "u"));
+    // Something was found and is not shown: the server names it under the answer.
+    const under = louCheckAnswer("[[proposed]]", asked([{ id: "10000000-0000-4000-8000-0000000000a1", description: "Duct cleaning" }]), HEARD);
+    expect(under.ok ? under.text : "").toMatch(new RegExp(`^${OVER}\n\nNot shown: 1 found`, "u"));
+    // A lookup no kept change names is no step, whatever it is of.
+    const loose = louCheckAnswer("[[proposed]]", kept(OVER, false), HEARD);
+    expect(loose.ok ? loose.text : "").toMatch(new RegExp(`^${OVER}\n\nNot shown: ${TASK_ROWS.length} found`, "u"));
+    expect(louIsStep(kept(), kept().lookups[0] as never)).toBe(true);
+    expect(louIsStep(kept(OVER, false), kept(OVER, false).lookups[0] as never)).toBe(false);
   });
 
   it("says of a lookup only what an answer that shows some of it leaves out", () => {
