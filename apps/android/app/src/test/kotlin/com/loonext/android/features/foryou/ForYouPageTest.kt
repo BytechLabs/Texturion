@@ -47,6 +47,7 @@ import com.loonext.android.core.model.ForYouCovering
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.core.model.ForYouDispute
 import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
@@ -377,6 +378,18 @@ class ForYouPageTest {
         shoot("for-you-not-told")
         compose.onNodeWithText("Ana Whitfield").performClick()
         assertEquals("conversation c8", pressed.last())
+    }
+
+    @Test
+    fun `a dispute is on top, with until when to answer`() {
+        val day = fullDay()
+        val by = ZonedDateTime.now().plusDays(9)
+        val maria = ContactSummary("p9", "Maria Alvarez", "+14155560111")
+        open(day.copy(forYou = day.forYou.copy(disputes = listOf(ForYouDispute("c9", by.toInstant().toString(), maria)))))
+        val said = TimestampFormat.shortDate(by.toLocalDate(), "en").replace(' ', '\u00A0')
+        shoot("for-you-dispute")
+        compose.onNodeWithText("Disputed, answer by $said").performClick()
+        assertEquals("conversation c9", pressed.last())
     }
 
     @Test

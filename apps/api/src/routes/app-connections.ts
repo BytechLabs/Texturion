@@ -1,11 +1,13 @@
 /**
- * The connected apps somebody is shown, and the presses that pause one, turn
- * it back on and disconnect it (D275).
+ * The connected apps somebody is shown, the presses that pause one, turn it
+ * back on and disconnect it (D275), and the switch that lets crew connect apps
+ * of their own (D364).
  *
- *   GET  /v1/app-connections                   the list
+ *   GET  /v1/app-connections                   the list, and the switch
  *   POST /v1/app-connections/:id/pause
  *   POST /v1/app-connections/:id/turn-on
  *   POST /v1/app-connections/:id/disconnect
+ *   POST /v1/app-connections/crew-apps         the switch, on or off
  *
  * The database holds every rule: who is shown which connection, who may change
  * it, and what stands in the way. The list carries its answer for each row, so
@@ -22,6 +24,12 @@
  * that nothing else used, a workspace that takes changes, and room in the
  * workspace's count of changes that take proof. The database asks for all
  * three in its own step, and says which one is missing.
+ *
+ * The switch for crew apps is changed by whoever runs the workspace. Off, it
+ * holds every crew member's app the way a pause does, and the list says so.
+ * Switching it off takes away and asks nothing. Switching it on gives those
+ * apps back and lets crew connect more, so it asks what turning one app back
+ * on asks.
  *
  * Who is pressing is the person this sign-in belongs to, and where is the
  * workspace the sign-in is in. Nothing in the address, the body or a header
@@ -48,7 +56,7 @@ import { getDb } from "../db";
 import { getEnv } from "../env";
 import { secondsLeftInTheHour } from "./app-requests";
 import { resolveActorNames } from "./core/attribution";
-import { pathUuid } from "./core/http";
+import { parseJsonBody, pathUuid } from "./core/http";
 
 export const appConnectionRoutes = new Hono<AppEnv>();
 
@@ -60,7 +68,7 @@ export const APP_CONNECTION_REFUSALS = Object.freeze({
   own_app: 409,
   /** We paused it, and nobody in the workspace turns it back on. */
   ours: 409,
-  /** Somebody else paused it, and it is theirs to turn back on. */
+  /** Somebody else paused it, and it is theirs to turn back on. Or the switch, which is not this person's to change. */
   not_yours: 403,
   /** This workspace made as many changes that take proof as one may in an hour. */
   too_many_changes: 429,
@@ -98,6 +106,21 @@ const turnedOn = z.enum([
   "email",
 ]);
 const ended = z.enum(["done", "gone", "own_app"]);
+const switched = z.enum([
+  "done",
+  "gone",
+  "not_yours",
+  "changes_stopped",
+  "too_many_changes",
+  "authenticator",
+  "email",
+]);
+
+/** The one row of `app_crew_switch_seen`: the switch, and what stands in the way of changing it. */
+const switchRow = z.strictObject({ is_on: z.boolean(), change: z.enum(["go", "not_yours", "gone"]) });
+
+/** What the page sends to change the switch, and nothing else. */
+const switchPress = z.strictObject({ on: z.boolean() });
 
 /** One row of `app_connections_seen`, and nothing else. */
 const seenRow = z.strictObject({
@@ -115,6 +138,7 @@ const seenRow = z.strictObject({
   paused: z.boolean(),
   paused_by_us: z.boolean(),
   paused_by_person: z.boolean(),
+  held_by_switch: z.boolean(),
   last_used_at: z.string().nullable(),
   pause: standsForPause,
   turn_on: standsForTurnOn,
@@ -122,7 +146,8 @@ const seenRow = z.strictObject({
 });
 type SeenRow = z.infer<typeof seenRow>;
 
-const BUSY: ReadonlySet<unknown> = new Set(["55P03", "57014"]);
+// A lock not had in time, a statement that ran out, and a deadlock the database ended: nothing was written, and the next try can work.
+const BUSY: ReadonlySet<unknown> = new Set(["55P03", "57014", "40P01"]);
 
 /** The database failed a step: its code only, since its own sentence can quote what it was sent. */
 function failed(step: string, error: { code?: unknown }): Error {
@@ -149,10 +174,18 @@ function whoseAndWhich(row: SeenRow, lookingId: string) {
   return { whose, kind, name } as const;
 }
 
-/** How a connection stands, in one word: the one thing the screen says about it. */
-function stateOf(row: SeenRow): "ran_out" | "paused_by_us" | "paused" | "on" {
+/**
+ * How a connection stands, in one word: the one thing the screen says about it.
+ * The switch comes before a pause of somebody's here, because no pause is
+ * lifted by its person while the switch holds their app.
+ */
+function stateOf(row: SeenRow): "ran_out" | "paused_by_us" | "crew_apps_off" | "paused" | "on" {
+  if (row.held_by_switch && row.person_id === null) {
+    throw new TypeError("app_connections_seen answered a row this server does not understand");
+  }
   if (row.ran_out) return "ran_out";
   if (row.paused_by_us) return "paused_by_us";
+  if (row.held_by_switch) return "crew_apps_off";
   return row.paused ? "paused" : "on";
 }
 
@@ -179,9 +212,14 @@ appConnectionRoutes.get("/app-connections", async (c) => {
   if (!appTokenKeyring(env)) return c.notFound();
   const db = getDb(env);
   const step = "app_connections_seen";
-  const { data, error } = await db.rpc(step, { p_company_id: c.get("companyId"), p_person_id: c.get("userId") });
+  const switchStep = "app_crew_switch_seen";
+  const asked = { p_company_id: c.get("companyId"), p_person_id: c.get("userId") };
+  const [{ data, error }, shown] = await Promise.all([db.rpc(step, asked), db.rpc(switchStep, asked)]);
   if (error) throw failed(step, error);
+  if (shown.error) throw failed(switchStep, shown.error);
   const rows = z.array(seenRow).parse(data);
+  // Always one row, which says so when there is nothing to show.
+  const [crewSwitch] = z.tuple([switchRow]).parse(shown.data);
 
   const lookingId = c.get("userId");
   const crew = rows.flatMap((row) => (row.person_id !== null && row.person_id !== lookingId ? [row.person_id] : []));
@@ -189,6 +227,8 @@ appConnectionRoutes.get("/app-connections", async (c) => {
 
   c.header("Cache-Control", "no-store");
   return c.json({
+    // Only a plain "go" is a yes.
+    crew_apps: { on: crewSwitch.is_on, can_change: crewSwitch.change === "go" },
     connections: rows.map((row) => {
       const { whose, kind, name } = whoseAndWhich(row, lookingId);
       return {
@@ -255,6 +295,30 @@ appConnectionRoutes.post("/app-connections/:id/turn-on", async (c) => {
   if (word === "authenticator" || word === "email") return signInProofRefusal(c, "connect_app", word);
   // The answer every change gets while changes are stopped, which says until
   // when. When it is over in the moment between, the press can be made again.
+  if (word === "changes_stopped") return (await refusedWhileStopped(c)) ?? refuse(c, "busy");
+  return refuse(c, word);
+});
+
+appConnectionRoutes.post("/app-connections/crew-apps", async (c) => {
+  const env = getEnv(c.env);
+  if (!appTokenKeyring(env)) return c.notFound();
+  const press = await parseJsonBody(c, switchPress);
+  const step = "app_crew_switch_set";
+  const { data, error } = await getDb(env).rpc(step, {
+    p_company_id: c.get("companyId"),
+    p_person_id: c.get("userId"),
+    p_session_id: c.get("sessionId") ?? null,
+    p_on: press.on,
+  });
+  if (error) {
+    if (BUSY.has(error.code)) return refuse(c, "busy");
+    throw failed(step, error);
+  }
+  const said = switched.safeParse(data);
+  if (!said.success) throw new TypeError(`${step} answered a word this server does not understand`);
+  const word = said.data;
+  if (word === "done") return c.body(null, 204);
+  if (word === "authenticator" || word === "email") return signInProofRefusal(c, "connect_app", word);
   if (word === "changes_stopped") return (await refusedWhileStopped(c)) ?? refuse(c, "busy");
   return refuse(c, word);
 });

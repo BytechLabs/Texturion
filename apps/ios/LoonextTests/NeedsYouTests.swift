@@ -95,6 +95,19 @@ final class NeedRowsTests: XCTestCase {
         XCTAssertEqual(day.waitingNotSent, 0)
     }
 
+    func testADisputeToAnswerIsFirstAndItsConversationIsThereOnce() throws {
+        let day: ForYou = try decode(#"""
+        {"text_alerts":[{"conversation_id":"c1","kind":"text_failed",
+          "contact":{"id":"p1","name":"Jake Thompson","phone_e164":"+14155560144"}}],
+         "disputes":[{"conversation_id":"c1","answer_by":"\#(time(22))",
+          "contact":{"id":"p1","name":"Jake Thompson","phone_e164":"+14155560144"}}]}
+        """#)
+        let rows = day.needsYou(clock)
+        XCTAssertEqual(rows.count, 1)
+        guard case .dispute(let dispute) = rows.first else { return XCTFail("\(rows)") }
+        XCTAssertEqual(dispute.contact.name, "Jake Thompson")
+    }
+
     func testACustomerNobodyToldAboutAChangeStandsWithTheTextsThatDidNotGo() throws {
         let day: ForYou = try decode(#"""
         {"text_alerts":[{"conversation_id":"c1","kind":"text_failed",

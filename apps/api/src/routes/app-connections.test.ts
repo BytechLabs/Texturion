@@ -1,6 +1,6 @@
 /**
- * The list of connected apps and the presses that pause one, turn it back on
- * and disconnect it. The router behind
+ * The list of connected apps, the presses that pause one, turn it back on and
+ * disconnect it, and the switch that lets crew connect their own. The router behind
  * the real sign-in and workspace checks, over a stubbed database and a list
  * that holds the two sample apps.
  *
@@ -132,6 +132,7 @@ const seen = (over: Rpc = {}) => ({
   paused: false,
   paused_by_us: false,
   paused_by_person: false,
+  held_by_switch: false,
   last_used_at: null,
   pause: "go",
   turn_on: "done",
@@ -140,9 +141,15 @@ const seen = (over: Rpc = {}) => ({
 });
 /** The same with the person signed in put where the row says so. */
 const forMe = (row: Rpc) => ({ ...row, person_id: row.person_id === "the person signed in" ? auth.subject : row.person_id });
-const lists = (...rows: Rpc[]): Answers => ({ app_connections_seen: () => rows.map(forMe) });
+/** The switch for crew apps as the database answers it: one row. Off, and not this person's to change. */
+const switchSeen = (over: Rpc = {}) => [{ is_on: false, change: "not_yours", ...over }];
+const lists = (...rows: Rpc[]): Answers => ({
+  app_connections_seen: () => rows.map(forMe),
+  app_crew_switch_seen: () => switchSeen(),
+});
 
 interface Shown {
+  crew_apps: { on: boolean; can_change: boolean };
   connections: {
     id: string;
     app: { name: string | null; kind: string };
@@ -176,14 +183,16 @@ describe("while nothing connects", () => {
     ["POST", `/${CONNECTION_ID}/pause`],
     ["POST", `/${CONNECTION_ID}/turn-on`],
     ["POST", `/${CONNECTION_ID}/disconnect`],
+    ["POST", "/crew-apps"],
   ] as const)("%s /v1/app-connections%s is not there without the keys of the check", async (method, path) => {
     const sb = world("owner", {
       ...lists(seen()),
       app_connection_pause: () => "done",
       app_connection_turn_on: () => "done",
       app_connection_end: () => "done",
+      app_crew_switch_set: () => "done",
     });
-    const res = await call(sb, method, path, completeEnv());
+    const res = await call(sb, method, path, completeEnv(), method === "POST" ? { body: { on: false } } : {});
     expect(res.status).toBe(404);
     expect(reached(sb)).toEqual([]);
   });
@@ -199,9 +208,10 @@ describe("GET /v1/app-connections", () => {
     const sb = world("member", lists());
     const res = await call(sb, "GET", "");
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ connections: [] });
-    expect(reached(sb)).toEqual(["app_connections_seen"]);
+    await expect(res.json()).resolves.toEqual({ crew_apps: { on: false, can_change: false }, connections: [] });
+    expect(reached(sb).toSorted()).toEqual(["app_connections_seen", "app_crew_switch_seen"]);
     expect(sentTo(sb, "app_connections_seen")).toEqual([{ p_company_id: COMPANY_ID, p_person_id: auth.subject }]);
+    expect(sentTo(sb, "app_crew_switch_seen")).toEqual([{ p_company_id: COMPANY_ID, p_person_id: auth.subject }]);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     // Nobody's name is looked up for an empty list.
     expect(sb.find("GET", "/rest/v1/profiles")).toEqual([]);
@@ -212,12 +222,14 @@ describe("GET /v1/app-connections", () => {
     const res = await call(sb, "GET", `?person=${CREW_ID}&p_person_id=${CREW_ID}&company=${CREW_ID}`);
     expect(res.status).toBe(200);
     expect(sentTo(sb, "app_connections_seen")).toEqual([{ p_company_id: COMPANY_ID, p_person_id: auth.subject }]);
+    expect(sentTo(sb, "app_crew_switch_seen")).toEqual([{ p_company_id: COMPANY_ID, p_person_id: auth.subject }]);
   });
 
   it("shows somebody's own app with the name from our list, and what a press would do", async () => {
     const sb = world("member", lists(seen()));
     const res = await call(sb, "GET", "");
     await expect(res.json()).resolves.toEqual({
+      crew_apps: { on: false, can_change: false },
       connections: [
         {
           id: CONNECTION_ID,
@@ -287,6 +299,12 @@ describe("GET /v1/app-connections", () => {
     [{ ran_out: true, paused: true, paused_by_us: true }, "ran_out", true],
     [{ disconnect: "gone" }, "on", false],
     [{ paused: true, disconnect: "own_app" }, "paused", false],
+    // The switch comes before a pause of somebody's here, and after ours and an app that ran out.
+    [{ held_by_switch: true }, "crew_apps_off", true],
+    [{ held_by_switch: true, paused: true }, "crew_apps_off", true],
+    [{ held_by_switch: true, paused: true, paused_by_person: true }, "crew_apps_off", true],
+    [{ held_by_switch: true, paused: true, paused_by_us: true }, "paused_by_us", true],
+    [{ held_by_switch: true, ran_out: true }, "ran_out", true],
   ])("reads %j as %s, and offers a disconnect only where the database said it would go", async (over, state, can) => {
     const sb = world("owner", lists(seen(over)));
     const { connections } = await (await call(sb, "GET", "")).json<Shown>();
@@ -320,6 +338,9 @@ describe("GET /v1/app-connections", () => {
     ["a row that does not say whether it can be paused", [Object.fromEntries(Object.entries({ ...seen(), person_id: CREW_ID }).filter(([name]) => name !== "pause"))]],
     ["a row that does not say whether it can be turned back on", [Object.fromEntries(Object.entries({ ...seen(), person_id: CREW_ID }).filter(([name]) => name !== "turn_on"))]],
     ["a row that does not say whose pause it is", [Object.fromEntries(Object.entries({ ...seen(), person_id: CREW_ID }).filter(([name]) => name !== "paused_by_person"))]],
+    ["a row that does not say whether the switch holds it", [Object.fromEntries(Object.entries({ ...seen(), person_id: CREW_ID }).filter(([name]) => name !== "held_by_switch"))]],
+    ["a bot the switch holds, which is nobody's", [{ ...seen(), person_id: null, held_by_switch: true }]],
+    ["a word for whether the switch holds it", [{ ...seen(), person_id: CREW_ID, held_by_switch: "yes" }]],
     ["a word for a pause that is no word of ours", [{ ...seen(), person_id: CREW_ID, pause: "yes" }]],
     ["a word for a pause that only turning back on has", [{ ...seen(), person_id: CREW_ID, pause: "ours" }]],
     ["a word for turning back on that is no word of ours", [{ ...seen(), person_id: CREW_ID, turn_on: "yes" }]],
@@ -337,18 +358,71 @@ describe("GET /v1/app-connections", () => {
     ["a name for an app that is not the workspace's own", [{ ...seen(), person_id: CREW_ID, own_app_name: "Booking helper" }]],
     ["a workspace's own app that works for one person", [{ ...seen(), person_id: CREW_ID, registered_app: null, company_app_id: OWN_APP_ID, own_app_name: "Booking helper" }]],
   ])("throws on %s, and shows nothing of it", async (_what, answer) => {
-    const sb = world("owner", { app_connections_seen: () => answer });
+    const sb = world("owner", { app_connections_seen: () => answer, app_crew_switch_seen: () => switchSeen() });
     const res = await call(sb, "GET", "");
     expect(res.status).toBe(500);
     expect(failure()).toHaveLength(1);
     await expect(res.text()).resolves.not.toContain("Booking helper");
   });
 
+  it("holds that a bot on its own is shown, so the row above is refused for the switch alone", async () => {
+    const sb = world("owner", lists({ ...seen(), person_id: null }));
+    const res = await call(sb, "GET", "");
+    expect(res.status).toBe(200);
+  });
+
   it("throws with the database's code only when the database fails", async () => {
-    const sb = world("owner", { app_connections_seen: () => fails("42883", "function app_connections_seen(sample) does not exist") });
+    const sb = world("owner", {
+      app_connections_seen: () => fails("42883", "function app_connections_seen(sample) does not exist"),
+      app_crew_switch_seen: () => switchSeen(),
+    });
     const res = await call(sb, "GET", "");
     expect(res.status).toBe(500);
     expect(failure()).toEqual(["app_connections_seen failed (42883)"]);
+  });
+
+  it.each([
+    [{ is_on: true, change: "go" }, { on: true, can_change: true }],
+    [{ is_on: false, change: "go" }, { on: false, can_change: true }],
+    [{ is_on: true, change: "not_yours" }, { on: true, can_change: false }],
+    [{ is_on: false, change: "not_yours" }, { on: false, can_change: false }],
+    [{ is_on: false, change: "gone" }, { on: false, can_change: false }],
+  ])("reads the switch %j as %j: only a plain go is a yes", async (row, shown) => {
+    // Whatever the role of the sign-in says: the database's word is the answer.
+    for (const role of ["owner", "member"]) {
+      const sb = world(role, { ...lists(seen()), app_crew_switch_seen: () => [row] });
+      const { crew_apps: crewApps } = await (await call(sb, "GET", "")).json<Shown>();
+      expect(crewApps).toEqual(shown);
+    }
+  });
+
+  it.each([
+    ["no answer", null],
+    ["no row", []],
+    ["two rows", [...switchSeen(), ...switchSeen()]],
+    ["a row that is no row", ["sample"]],
+    ["a row and not a list", switchSeen()[0]],
+    ["a row with a value too many", switchSeen({ changed_by: CREW_ID })],
+    ["a row that does not say whether it is on", [{ change: "go" }]],
+    ["a row that does not say whether it can be changed", [{ is_on: true }]],
+    ["a word for on", switchSeen({ is_on: "yes" })],
+    ["a word for the change that is no word of ours", switchSeen({ change: "yes" })],
+    ["a word for the change that only the press answers", switchSeen({ change: "done" })],
+    ["true for the change", switchSeen({ change: true })],
+  ])("throws on %s for the switch, and shows no list either", async (_what, answer) => {
+    const sb = world("owner", { ...lists(seen()), app_crew_switch_seen: () => answer });
+    const res = await call(sb, "GET", "");
+    expect(res.status).toBe(500);
+    expect(failure()).toHaveLength(1);
+    await expect(res.text()).resolves.not.toContain(SAMPLE_PERSON_APP.name);
+  });
+
+  it("throws with the database's code only when the switch cannot be read", async () => {
+    const sb = world("owner", { ...lists(seen()), app_crew_switch_seen: () => fails("42883", "a sample sentence of the database") });
+    const res = await call(sb, "GET", "");
+    expect(res.status).toBe(500);
+    expect(failure()).toEqual(["app_crew_switch_seen failed (42883)"]);
+    await expect(res.text()).resolves.not.toContain("sample sentence");
   });
 });
 
@@ -398,7 +472,7 @@ describe("POST /v1/app-connections/:id/pause", () => {
     expect(sb.find("GET", "/rest/v1/companies")).toEqual([]);
   });
 
-  it.each(["55P03", "57014"])("says to come back in a moment when the database could not take the turn (%s)", async (code) => {
+  it.each(["55P03", "57014", "40P01"])("says to come back in a moment when the database could not take the turn (%s)", async (code) => {
     const sb = world("owner", { app_connection_pause: () => fails(code) });
     const res = await call(sb, "POST", path);
     expect(res.status).toBe(503);
@@ -543,7 +617,7 @@ describe("POST /v1/app-connections/:id/turn-on", () => {
     expect(sb.find("GET", "/rest/v1/companies")).toEqual([]);
   });
 
-  it.each(["55P03", "57014"])("says to come back in a moment when the database could not take the turn (%s)", async (code) => {
+  it.each(["55P03", "57014", "40P01"])("says to come back in a moment when the database could not take the turn (%s)", async (code) => {
     const sb = world("owner", { app_connection_turn_on: () => fails(code) });
     const res = await call(sb, "POST", path);
     expect(res.status).toBe(503);
@@ -592,6 +666,167 @@ describe("POST /v1/app-connections/:id/turn-on", () => {
   });
 });
 
+describe("POST /v1/app-connections/crew-apps", () => {
+  const path = "/crew-apps";
+  const step = "app_crew_switch_set";
+  const forMeAsked = (on: boolean) => ({
+    p_company_id: COMPANY_ID,
+    p_person_id: auth.subject,
+    p_session_id: auth.sessionId,
+    p_on: on,
+  });
+
+  it.each([true, false])("asks the database for the person and the sign-in of the request, in its workspace, with on as %s", async (on) => {
+    const sb = world("owner", { [step]: () => "done" });
+    const res = await call(sb, "POST", path, env, { body: { on } });
+    expect(res.status).toBe(204);
+    await expect(res.text()).resolves.toBe("");
+    expect(reached(sb)).toEqual([step]);
+    expect(sentTo(sb, step)).toEqual([forMeAsked(on)]);
+  });
+
+  it("asks for nobody, nowhere and no sign-in that the address or a header names", async () => {
+    const sb = world("owner", { [step]: () => "done" });
+    const res = await call(sb, "POST", `${path}${NAMING_SOMEBODY_ELSE.query}&on=true`, env, {
+      headers: NAMING_SOMEBODY_ELSE.more.headers,
+      body: { on: false },
+    });
+    expect(res.status).toBe(204);
+    expect(sentTo(sb, step)).toEqual([forMeAsked(false)]);
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["an empty body", {}],
+    ["a word for on", { on: "true" }],
+    ["a number for on", { on: 1 }],
+    ["nothing for on", { on: null }],
+    ["a list", [{ on: true }]],
+    ["somebody named beside it", { on: true, person_id: CREW_ID }],
+    ["a workspace named beside it", { on: true, p_company_id: other }],
+    ["a sign-in named beside it", { on: true, p_session_id: other }],
+  ])("asks nothing of the database when it is sent %s", async (_what, body) => {
+    const sb = world("owner", { [step]: () => "done" });
+    const res = await call(sb, "POST", path, env, { body });
+    expect(res.status).toBe(422);
+    expect(reached(sb)).toEqual([]);
+  });
+
+  it.each(["gone", "not_yours"] as const)("tells the page %s as the database said it, by that word and its status", async (word) => {
+    const sb = world("owner", { [step]: () => word });
+    const res = await call(sb, "POST", path, env, { body: { on: true } });
+    expect(res.status).toBe(APP_CONNECTION_REFUSALS[word]);
+    await expect(res.json()).resolves.toEqual({ refused: word });
+    expect(res.headers.get("Retry-After")).toBeNull();
+    expect(reached(sb)).toEqual([step]);
+  });
+
+  it.each([
+    ["email", "confirmation_code_required"],
+    ["authenticator", "mfa_reprove_required"],
+  ])("asks this sign-in for the proof the database says is owed (%s), and says what it is for", async (missing, code) => {
+    const sb = world("owner", { [step]: () => missing });
+    const res = await call(sb, "POST", path, env, { body: { on: true } });
+    expect(res.status).toBe(403);
+    expect((await res.json<{ error: { code: string; prove?: string } }>()).error).toMatchObject({ code, prove: "connect_app" });
+    // The database asked for it. This server asks no question of its own about proof.
+    expect(reached(sb)).toEqual([step]);
+  });
+
+  it("tells a workspace that made too many changes when its next hour starts", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-02T10:59:30Z") });
+    try {
+      const sb = world("owner", { [step]: () => "too_many_changes" });
+      const res = await call(sb, "POST", path, env, { body: { on: true } });
+      expect(res.status).toBe(429);
+      await expect(res.json()).resolves.toEqual({ refused: "too_many_changes" });
+      expect(res.headers.get("Retry-After")).toBe("30");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is not switched on while changes are stopped, and says until when as every stopped change does", async () => {
+    const sb = world("owner", { [step]: () => "changes_stopped" }, new Date(Date.now() + 3_600_000).toISOString());
+    const res = await call(sb, "POST", path, env, { body: { on: true } });
+    expect(res.status).toBe(409);
+    expect((await res.json<{ error: { code: string; message_key?: string } }>()).error).toMatchObject({
+      code: "conflict",
+      message_key: "apiRefusals.changesStopped",
+    });
+  });
+
+  it("says to try again when the stop is over by the time it is read", async () => {
+    const sb = world("owner", { [step]: () => "changes_stopped" }, new Date(Date.now() - 1000).toISOString());
+    const res = await call(sb, "POST", path, env, { body: { on: true } });
+    expect(res.status).toBe(503);
+    await expect(res.json()).resolves.toEqual({ refused: "busy" });
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
+  it.each([true, false])("does not ask whether changes are stopped itself, with on as %s: the database says so, under its own lock", async (on) => {
+    const sb = world("owner", { [step]: () => "done" }, new Date(Date.now() + 3_600_000).toISOString());
+    const res = await call(sb, "POST", path, env, { body: { on } });
+    expect(res.status).toBe(204);
+    expect(sb.find("GET", "/rest/v1/companies")).toEqual([]);
+  });
+
+  it.each(["55P03", "57014", "40P01"])("says to come back in a moment when the database could not take the turn (%s)", async (code) => {
+    const sb = world("owner", { [step]: () => fails(code) });
+    const res = await call(sb, "POST", path, env, { body: { on: false } });
+    expect(res.status).toBe(503);
+    await expect(res.json()).resolves.toEqual({ refused: "busy" });
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["the list's word for a press that would go", "go"],
+    ["a word that is no word of ours", "yes"],
+    ["a word only one app's press answers", "own_app"],
+    ["a word only a pause of ours answers", "ours"],
+    ["a refusal the database never says", "busy"],
+    ["nothing", null],
+    ["true", true],
+    ["a row", [{ outcome: "done" }]],
+    ["a list of words", ["done"]],
+  ])("throws on %s and changes its answer into nothing", async (_what, answer) => {
+    const sb = world("owner", { [step]: () => answer });
+    const res = await call(sb, "POST", path, env, { body: { on: true } });
+    expect(res.status).toBe(500);
+    expect(failure()).toEqual([`${step} answered a word this server does not understand`]);
+  });
+
+  it("throws with the database's code only when the database fails, whatever it says", async () => {
+    const sb = world("owner", { [step]: () => fails("23514", "a sample sentence of the database") });
+    const res = await call(sb, "POST", path, env, { body: { on: true } });
+    expect(res.status).toBe(500);
+    expect(failure()).toEqual([`${step} failed (23514)`]);
+    await expect(res.text()).resolves.not.toContain("sample sentence");
+  });
+
+  it("asks the database whoever is signed in: this server decides nothing by role", async () => {
+    for (const role of ["owner", "admin", "member"]) {
+      const sb = world(role, { [step]: () => "not_yours" });
+      const res = await call(sb, "POST", path, env, { body: { on: true } });
+      expect(res.status).toBe(403);
+      expect(reached(sb)).toEqual([step]);
+    }
+  });
+
+  it.each(["GET", "PUT", "PATCH", "DELETE"])("%s /v1/app-connections/crew-apps is not there", async (method) => {
+    const sb = world("owner", { [step]: () => "done" });
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await app.request(
+      "/v1/app-connections/crew-apps",
+      { method, headers: { Authorization: `Bearer ${await auth.token()}`, "X-Company-Id": COMPANY_ID } },
+      env,
+      { waitUntil: () => {}, passThroughOnException: () => {}, props: {} },
+    );
+    expect(res.status).toBe(404);
+    expect(reached(sb)).toEqual([]);
+  });
+});
+
 describe("POST /v1/app-connections/:id/disconnect", () => {
   const path = `/${CONNECTION_ID}/disconnect`;
   const asked = { p_connection_id: CONNECTION_ID, p_person_id: "the person signed in", p_company_id: COMPANY_ID };
@@ -629,7 +864,7 @@ describe("POST /v1/app-connections/:id/disconnect", () => {
     expect(sb.find("GET", "/rest/v1/companies")).toEqual([]);
   });
 
-  it.each(["55P03", "57014"])("says to come back in a moment when the database could not take the turn (%s)", async (code) => {
+  it.each(["55P03", "57014", "40P01"])("says to come back in a moment when the database could not take the turn (%s)", async (code) => {
     const sb = world("owner", { app_connection_end: () => fails(code) });
     const res = await call(sb, "POST", path);
     expect(res.status).toBe(503);

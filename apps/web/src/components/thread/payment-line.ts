@@ -20,7 +20,7 @@ import type { ConversationEvent, ConversationEventType } from "@/lib/api/types";
  *
  * ## The rule is hand-ported, so it is written to be portable
  *
- * `Timeline.kt` and `Timeline.swift` narrate the same five events from the same
+ * `Timeline.kt` and `Timeline.swift` narrate the same events from the same
  * payload, and nothing connects the three implementations — see
  * `media-refused-parity.test.ts` for what that costs. So this is a pure
  * function over the payload with no web-specific input, and every branch is one
@@ -122,7 +122,7 @@ export function paymentEventAmount(event: ConversationEvent, locale: Locale): st
 /**
  * What the money was for, when the crew typed one.
  *
- * ONE trailing clause for all five lines rather than five branches.
+ * ONE trailing clause for all lines rather than a branch each.
  * `payment_cancelled` is the only payload the API writes without a description,
  * so its line simply never gets one — a fact about the writer, not a rule about
  * the sentence, and not a fourth thing to keep in step across three clients.
@@ -135,7 +135,7 @@ export function paymentEventDescription(event: ConversationEvent): string | null
 }
 
 /**
- * The five `conversation_event_type` labels this timeline narrates.
+ * The `conversation_event_type` labels this timeline narrates.
  *
  * `PAYMENT_EVENT_TYPES` in `lib/realtime/events.ts` is what the database
  * broadcasts, this is what the timeline reads. A row nobody narrates is the A3
@@ -152,6 +152,8 @@ export const NARRATED_PAYMENT_EVENT_TYPES = [
   "payment_cancelled",
   "payment_refunded",
   "payment_disputed",
+  "payment_dispute_won",
+  "payment_dispute_lost",
 ] as const satisfies readonly ConversationEventType[];
 
 export type NarratedPaymentEventType =
@@ -171,8 +173,7 @@ export type NarratedPaymentEventType =
  * and the strip one product rather than two glossaries: "asked for" is the
  * composer's own button (`payments.askFor`), "called off" is what the customer
  * page calls cancelling an ask, "went back to them" is what a refund
- * does, and the strip's dispute row already says their
- * bank pulled it back (`payments.disputedNote`).
+ * does, and "pulled back" is what the push says when their bank takes it.
  *
  * ## Who each line credits
  *
@@ -248,6 +249,16 @@ function paymentHeadline(
       return amount
         ? t("thread.sysPaymentDisputed", { amount })
         : t("thread.sysPaymentDisputedGeneric");
+    }
+    case "payment_dispute_won": {
+      return amount
+        ? t("thread.sysPaymentDisputeWon", { amount })
+        : t("thread.sysPaymentDisputeWonGeneric");
+    }
+    case "payment_dispute_lost": {
+      return amount
+        ? t("thread.sysPaymentDisputeLost", { amount })
+        : t("thread.sysPaymentDisputeLostGeneric");
     }
   }
 }

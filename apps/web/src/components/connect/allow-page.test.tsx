@@ -507,6 +507,7 @@ describe("the press", () => {
     ["ran_out", 410, "This link has run out"],
     ["link", 422, "This link doesn't work"],
     ["ask_an_admin", 403, "Only an owner or admin can connect an app"],
+    ["crew_apps_off", 403, "Crew members' apps are off"],
   ])("ends the page on %s, at the store or at the press", async (word, status, title) => {
     world.answers["/v1/app-requests"] = refused(status, word);
     open();
@@ -568,6 +569,7 @@ describe("what is asked", () => {
     ["ran_out", 410, "This link has run out", "A link lasts 10 minutes. Go back to the app and start again."],
     ["link", 422, "This link doesn't work", "Go back to the app you want to connect and start again."],
     ["ask_an_admin", 403, "Only an owner or admin can connect an app", "Ask an owner or admin of Brightside Plumbing to connect it."],
+    ["crew_apps_off", 403, "Crew members' apps are off", "Ask an owner or admin of Brightside Plumbing to switch them on."],
   ])("says what to do when the look answers %s", async (word, status, title, detail) => {
     world.answers["/v1/app-requests/look"] = refused(status, word);
     open();
@@ -810,13 +812,16 @@ describe("somebody in several workspaces", () => {
     expect(screen.getByText("At Brightside Plumbing")).toBeDefined();
   });
 
-  it("can try another workspace when this one does not let them", async () => {
+  it.each([
+    ["ask_an_admin", "Only an owner or admin can connect an app"],
+    ["crew_apps_off", "Crew members' apps are off"],
+  ])("can try another workspace when this one says %s", async (word, title) => {
     world.answers["/v1/app-requests/look"] = ([, options]) => {
-      if (options?.companyId === HOME.company_id) return refused(403, "ask_an_admin")();
+      if (options?.companyId === HOME.company_id) return refused(403, word)();
       return { request: ASSISTANT };
     };
     open();
-    await screen.findByRole("heading", { name: "Only an owner or admin can connect an app" });
+    await screen.findByRole("heading", { name: title });
     fireEvent.keyDown(screen.getByRole("button", { name: /Change workspace/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Northgate Electric" }));
     await screen.findByRole("button", { name: "Allow" });

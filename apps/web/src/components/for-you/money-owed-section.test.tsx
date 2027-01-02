@@ -31,6 +31,7 @@ vi.mock("@/lib/api/payments", () => ({
       to_bill: world.toBill,
     },
   }),
+  useStripeDashboardLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePayoutAccount: () => ({ data: { charges_enabled: world.canCharge } }),
   useRecordPayment: () => ({
     isPending: false,

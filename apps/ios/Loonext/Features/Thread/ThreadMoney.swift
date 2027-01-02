@@ -14,6 +14,8 @@ final class ThreadMoneyState {
     /// The payment form is open, and the work it asks for, when that is known (D223, D345).
     var isAsking = false
     var agreed: PaymentPrefill?
+    /// The customer whose texts and calls are being saved, for the bank that asks (D365).
+    var exportingFor: String?
     /// The work whose money somebody asked for on another screen, once its form has opened here.
     private var askedFor: PaymentPrefill?
 
@@ -100,8 +102,11 @@ extension ThreadMoney {
 
         let isAccountRead = state.payments?.account != nil
         let canCharge = state.payments?.canCharge == true
-        let owed = (state.payments?.visibleRequests ?? []).map {
-            paymentLine($0, changer: canAct ? state.changer : nil, locale: locale, onWrite: onWrite)
+        let owed = (state.payments?.visibleRequests ?? []).map { row in
+            paymentLine(
+                row, changer: canAct ? state.changer : nil, locale: locale, onWrite: onWrite,
+                onExport: { state.exportingFor = row.contact_id }
+            )
         }
         let quoted = quotes.map { quote in
             quoteLine(
