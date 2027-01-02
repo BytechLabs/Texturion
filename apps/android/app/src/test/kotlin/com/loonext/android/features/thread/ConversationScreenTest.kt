@@ -58,11 +58,11 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.TimeZone
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
 import com.loonext.android.core.model.TextOffer
+import com.loonext.android.core.time.LocalWorkspaceZone
 import mockwebserver3.MockResponse
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -221,7 +221,7 @@ class ConversationScreenTest {
         if (given.blocked) server.answer("GET /v1/blocked-senders", """{"data":[{"id":"b1","phone_e164":"+14155560111","created_at":"${at(1, "09:00")}"}]}""")
     }
 
-    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f, askFor: PaymentPrefill? = null) {
+    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f, zone: ZoneId? = null, askFor: PaymentPrefill? = null) {
         serve(given)
         var asks by mutableStateOf(askFor)
         compose.setContent {
@@ -229,6 +229,7 @@ class ConversationScreenTest {
                 CompositionLocalProvider(
                     LocalAppLocale provides locale,
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    LocalWorkspaceZone provides (zone ?: LocalWorkspaceZone.current),
                 ) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         ThreadScreen(
@@ -808,8 +809,12 @@ class ConversationScreenTest {
         val coming = ours("m10", from(0.0), "On my way - about 20 minutes.", by = SAM)
         show(Given(listOf(coming) + firstTexts.drop(2), tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME))))
         waitFor("Sam Rivera arrives about ")
-        waitFor("Mark done")
+        // Nobody is there yet, so there is nothing to mark done either.
+        assertFalse(shows("Mark done"))
         compose.onNode(hasText("On my way") and hasClickAction()).assertDoesNotExist()
+        press("arrives about")
+        waitFor("Sam Rivera arrives about ")
+        assertTrue("the list says the same", shows("Swap the water heater"))
     }
 
     @Test fun `everything they owe is said once, and each is marked paid where it is listed`() {
@@ -1365,6 +1370,63 @@ class ConversationScreenTest {
         shoot("thread-night-put-off-menu")
     }
 
+    @Test fun `somebody on the road says that they are late, and sees what the customer still expects`() {
+        val zone = TaskTestServer.zoneWhereItIsMorning()
+        val before = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        try {
+            val title = "Swap the water heater"
+            val promised = server.runsLate(zone, title)
+            fun visit(minutes: Long) = task("t1", title, ""","scheduled_at":"${promised.plusMinutes(minutes).toInstant()}"""", who = ME)
+            fun trip(said: String) = TaskTestServer.task(title, """"on_my_way":{"conversation_id":"c1","late":true,$said}""")
+            val choices = """"choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]"""
+            server.task = trip(choices)
+            show(Given(firstTexts.drop(2), tasks = listOf(visit(-15))), zone = zone)
+            press("On my way")
+            waitFor("Running late")
+            shoot("thread-late-menu")
+            server.task = trip(""""coming":{"by":"$ME","there_at":"${promised.toInstant()}"}""")
+            server.answer("POST /v1/messages/send", ours("m20", from(0.0), "On my way - about 20 minutes."))
+            press("20")
+            waitFor("You arrive about ")
+            assertFalse("nobody is there yet", shows("Mark done"))
+            shoot("thread-late-on-the-way")
+            press("Running late")
+            waitFor("Push back visits")
+            shoot("thread-late-sheet")
+            serve(Given(listOf(ours("m20", from(0.0), "On my way - about 20 minutes.")) + firstTexts.drop(2), tasks = listOf(visit(30))))
+            server.task = trip("""$choices,"expected":{"by":"$ME","there_at":"${promised.toInstant()}"}""")
+            press("Push back visits")
+            press("Don't send")
+            waitFor("Still expects you about ")
+            shoot("thread-still-expects")
+            press("Still expects you")
+            waitFor("Booked today")
+            assertTrue("the list says it too", shows("Still expects you about "))
+            shoot("thread-still-expects-list")
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    @Test fun `picture of a customer who still expects a colleague, in French with large text`() {
+        val promised = LocalDate.now().atTime(23, 30).atZone(ZoneId.systemDefault()).toInstant()
+        val moved = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
+        server.task = TaskTestServer.task(
+            "Swap the water heater",
+            """"on_my_way":{"conversation_id":"c1","late":false,"choices":[],"expected":{"by":"$SAM","there_at":"$promised"}}""",
+        )
+        val visit = task("t1", "Swap the water heater", ""","scheduled_at":"$moved"""")
+        show(Given(listOf(ours("m20", from(0.0), "On my way - about 20 minutes.", by = SAM)) + firstTexts, tasks = listOf(visit)), dark = true, locale = "fr-CA", fontScale = 2f)
+        waitFor("Attend encore Sam Rivera vers ")
+        // Only whoever drives there can say how much later it gets.
+        assertFalse(shows("Signaler un retard"))
+        shoot("thread-still-expects-large")
+        press("Attend encore")
+        waitFor("Planifiée")
+        shoot("thread-still-expects-large-list")
+    }
+
     @Test fun `picture of a visit today, from somebody blocked and urgent`() {
         val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         val urgent = ""","emergency_at":"${at(0, "08:27")}","assigned_user_id":"$SAM""""
@@ -1375,7 +1437,7 @@ class ConversationScreenTest {
         shoot("thread-on-my-way")
         server.answer("POST /v1/messages/send", ours("m20", from(0.0), "On my way - about 20 minutes."))
         press("20")
-        waitFor("Mark done")
+        waitFor("You arrive about ")
         shoot("thread-after-on-my-way")
     }
 

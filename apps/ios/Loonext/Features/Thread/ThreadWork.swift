@@ -11,8 +11,8 @@ struct LeadLine: Identifiable {
     var isQuiet = false
     /// Somebody is expected at the customer's, rather than having something to finish.
     var isVisit = false
-    /// The detail is a reason to look before pressing.
-    var warns = false
+    /// The title is what the customer was told about today.
+    var told: ToldCustomer.State?
     let tone: LeadTone
     let title: String
     let detail: String
@@ -44,12 +44,41 @@ final class ThreadWorkState {
     var seenNote: String?
     /// "On my way" went out, so it isn't offered again.
     var saidOnMyWay = false
+    /// The visit knows what the customer still expects, and whether this person can say that they run late (D313).
+    private(set) var trip: (taskId: String, told: TaskOnMyWay)?
 
     func keepTime() async {
         while !Task.isCancelled {
             now = Date()
             try? await Task.sleep(for: .seconds(60))
         }
+    }
+
+    /// Until it is read, and when it can't be, the line says what the texts do.
+    func readTrip(_ about: TripToRead, companyId: String, api: ApiClient) async {
+        guard let taskId = about.taskId else { return }
+        // What was kept for when there is no signal can be about another day.
+        let task: TaskDetail? = try? await api.get("/v1/tasks/\(taskId)", companyId: companyId, useOfflineFallback: false)
+        guard let task else { return }
+        trip = task.on_my_way.map { (taskId, $0) }
+    }
+}
+
+/// Read again with every change of the task and every text of ours.
+struct TripToRead: Equatable {
+    /// The visit of today that the line is about.
+    let taskId: String?
+    let changes: Int
+    let text: String?
+    let didFail: Bool
+
+    @MainActor
+    init(_ work: ThreadWork, _ controller: ThreadController) {
+        let ours = controller.messages.first { $0.direction == MessageDirection.outbound }
+        taskId = work.visitToday
+        changes = controller.taskChangedTick
+        text = ours?.id
+        didFail = ours?.status == MessageStatus.failed
     }
 }
 
@@ -70,6 +99,8 @@ struct ThreadWork {
     let notes: [Message]
     /// To where it was written. From then on it is no news.
     let openNote: @MainActor (_ noteId: String) -> Void
+    /// The task of the visit that the line is about, when it is today's.
+    let visitToday: String?
 }
 
 /// Who is looking, and what they may do from here.
@@ -90,15 +121,14 @@ extension ThreadWork {
         viewer: WorkViewer,
         locale: String?,
         zone: TimeZone,
-        /// Opens the planner with this task's booking up.
-        onBookTask: @escaping @MainActor (_ taskId: String) -> Void,
+        onLate: (@MainActor () -> Void)? = nil,
         onShowNote: @escaping @MainActor (_ noteId: String) -> Void
     ) {
         let clock = TaskClock(now: state.now, in: zone)
         let offers = controller.offers.byTask
         let words = LeadWords(
-            state: state, controller: controller, money: money, viewer: viewer, offers: offers, locale: locale,
-            clock: clock, onBookTask: onBookTask
+            state: state, controller: controller, money: money, viewer: viewer, locale: locale, clock: clock,
+            onLate: onLate
         )
         var all: [TaskItem] = []
         if case .ready(let rows)? = controller.conversationTasks { all = rows }
@@ -139,7 +169,10 @@ extension ThreadWork {
                 offers[row.id].map { LeadOffer(task_id: row.id, picked: $0.picked != nil) }
             }
         )
-        if let found = conversationLead(facts) {
+        let found = conversationLead(facts)
+        let isToday = found?.kind == .today && open.first { $0.id == found?.id }?.when?.booked == true
+        visitToday = isToday ? found?.id : nil
+        if let found {
             if let news, found.id == news.id {
                 lead = words.note(news)
             } else {
@@ -223,7 +256,7 @@ private struct LeadWords {
     let offers: [String: VisitOffer]
     let locale: String?
     let clock: TaskClock
-    let onBookTask: @MainActor (_ taskId: String) -> Void
+    let onLate: (@MainActor () -> Void)?
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
@@ -391,16 +424,32 @@ private struct LeadWords {
             ? said.prefix(1).uppercased() + said.dropFirst()
             : t("contactsTasks.dueWhen", ["when": said])
         let isMine = row.task.assigneeIds.isEmpty || row.task.assigneeIds.contains(viewer.userId)
+        let trip = state.trip.flatMap { $0.taskId == row.id ? $0.told : nil }
+        let late = trip?.late == true ? onLate : nil
+        if let trip, let said = told(trip), said.state == .outdated {
+            return LeadLine(
+                id: row.id, isVisit: true, told: .outdated, tone: .late, title: said.words,
+                // The time it has now, which is what they don't know.
+                detail: row.line,
+                step: (trip.choices.isEmpty ? nil : onMyWay(late: late, again: true)) ?? runningLate(late)
+            )
+        }
         // Whoever told them so in a text, which everybody here can see.
         let coming = OnMyWay.onTheWay(controller.messages, now: clock.now)
-        let goes = isMine && coming == nil && lead.under_way != true ? onMyWay() : nil
-        // Nobody has been there yet, so there is nothing to mark done.
+        if let words = onTheWay(coming) {
+            // Nobody is there yet, so there is nothing to mark done.
+            return LeadLine(
+                id: row.id, isVisit: isVisit, told: .holds, tone: .today, title: words,
+                detail: row.task.title, step: runningLate(late)
+            )
+        }
+        let goes = isMine && coming == nil && lead.under_way != true ? onMyWay(late: late) : nil
         let isAhead = isVisit && lead.under_way != true && coming == nil
         return LeadLine(
             id: row.id,
             isVisit: isVisit,
             tone: .today,
-            title: onTheWay(coming) ?? [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
+            title: [day, crew(row.task)].compactMap { $0 }.joined(separator: ", "),
             detail: row.task.title,
             step: goes ?? (isAhead ? nil : done(row.task)),
             isFinishing: goes == nil
@@ -435,6 +484,19 @@ private struct LeadWords {
         return t("thread.leadOnTheWay", ["name": name(coming.by), "time": time])
     }
 
+    private func told(_ trip: TaskOnMyWay) -> ToldCustomer? {
+        ToldCustomer(trip, clock: clock, locale: locale, meUserId: viewer.userId) { viewer.memberNames[$0] }
+    }
+
+    private func lateAction(_ onLate: (@MainActor () -> Void)?) -> LineAction? {
+        onLate.map { LineAction(id: "late", label: t("contactsTasks.planLate"), onSelect: $0) }
+    }
+
+    /// All that is left to say on the road.
+    private func runningLate(_ onLate: (@MainActor () -> Void)?) -> NextStep? {
+        lateAction(onLate).map { NextStep(label: $0.label, actions: [$0]) }
+    }
+
     private func done(_ task: TaskItem) -> NextStep? {
         guard viewer.canWrite, task.doneToggleAllowed else { return nil }
         let label = t("contactsTasks.markDone")
@@ -447,8 +509,8 @@ private struct LeadWords {
     /// #520: "On my way, about 20 minutes", sent while walking to the van. On the day of
     /// the work it is the button on the line: one press, then how far off they are, and
     /// that press sends it. Nil once it went, or when they can't be texted.
-    private func onMyWay() -> NextStep? {
-        guard viewer.canText, !state.saidOnMyWay else { return nil }
+    private func onMyWay(late: (@MainActor () -> Void)?, again: Bool = false) -> NextStep? {
+        guard viewer.canText, again || !state.saidOnMyWay else { return nil }
         let (state, controller) = (state, controller)
         // The customer reads this one, so it is in their language.
         let body = OnMyWay.bodyFor(
@@ -464,7 +526,8 @@ private struct LeadWords {
                 }
             },
             // It says that pressing one sends a text, so that is no surprise.
-            heading: t(OnMyWay.Copy.prompt)
+            heading: t(OnMyWay.Copy.prompt),
+            instead: lateAction(late)
         )
     }
 }

@@ -288,30 +288,7 @@ private fun TaskDetailContent(
     val nameOf: (String?) -> String? = { id -> members?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null } }
 
     var isLate by remember { mutableStateOf(false) }
-    if (isLate) {
-        val monday = mondayOf(workspaceNow().toLocalDate())
-        val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
-        RunningLateSheet(
-            people = listOf(me.user_id),
-            meUserId = me.user_id,
-            nameOf = nameOf,
-            busy = false,
-            load = planner::late,
-            onDismiss = { isLate = false },
-            onMove = { change, message ->
-                isLate = false
-                graph.finish {
-                    try {
-                        graph.saveVisits(planner, companyId, monday, change, message, locale, editor::refresh)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (cause: Exception) {
-                        graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
-                    }
-                }
-            },
-        )
-    }
+    if (isLate) RunLateSheet(graph, companyId, me.user_id, nameOf, onDismiss = { isLate = false }, onChanged = editor::refresh)
     var booking by remember { mutableStateOf<OpenBooking?>(null) }
     booking?.let { chosen ->
         BookTaskSheet(

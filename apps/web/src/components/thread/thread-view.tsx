@@ -57,6 +57,7 @@ import { useIsBelowMd } from "@/lib/use-is-below-md";
 import { useHasPanelBeside } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
 import { uuidOrNull } from "@/lib/uuid";
+import { RunningLateDialog } from "@/components/tasks/running-late-dialog";
 import { TaskDetailPanel } from "@/components/tasks/task-detail-panel";
 import { LoadError } from "@/components/ui/load-error";
 
@@ -508,6 +509,7 @@ function ThreadLoaded({
   return (
     <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden">
       {money.dialog}
+      {work.handleCloseLate && <RunningLateDialog people={[userId]} onClose={work.handleCloseLate} />}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-app-thread">
         <ThreadHeader
           conversation={conversation}

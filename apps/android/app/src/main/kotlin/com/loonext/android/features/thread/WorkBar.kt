@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -89,9 +90,12 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The customer was told another time than the one it has, which is then never cut off.
+            val isOutdated = line.told == Told.OUTDATED
             // Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read.
             if (line.visit) {
-                Icon(Icons.Outlined.Event, contentDescription = null, tint = colors.ink, modifier = Modifier.size(IconSize.Default))
+                val sign = if (isOutdated) Icons.Outlined.WarningAmber else Icons.Outlined.Event
+                Icon(sign, contentDescription = null, tint = colors.ink, modifier = Modifier.size(IconSize.Default))
             }
             // With large text the button goes under the words rather than squeezing them.
             FlowRow(
@@ -107,10 +111,8 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
                         colors.ink,
                         fontWeight = if (line.quiet) FontWeight.Normal else FontWeight.SemiBold,
                     )
-                    if (line.warns) {
-                        WarningLine(line.detail, ink = colors.ink)
-                    } else if (line.detail.isNotEmpty()) {
-                        LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA))
+                    if (line.detail.isNotEmpty()) {
+                        LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA), maxLines = if (isOutdated) 2 else 1)
                     }
                 }
                 line.step?.let { NextStepButton(it, line.tone) }

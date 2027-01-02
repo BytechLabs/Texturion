@@ -7,6 +7,10 @@ import com.loonext.android.core.auth.Session
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.ChecklistChange
 import com.loonext.android.core.model.ChecklistLine
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
@@ -69,6 +73,33 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
 
     fun answer(route: String, body: String) {
         answers[route] = MockResponse(body = body)
+    }
+
+    /**
+     * "Running late" by half an hour, for the visit of a customer who was told a quarter of an hour
+     * after its time. Answers what they were told.
+     */
+    fun runsLate(zone: ZoneId, title: String = "Fix the sink"): ZonedDateTime {
+        val promised = Instant.ofEpochSecond((Instant.now().epochSecond / 900 + 2) * 900).atZone(zone)
+        val day = promised.toLocalDate()
+        fun clock(minutes: Long) = promised.plusMinutes(minutes).toLocalTime().toString()
+        answer(
+            "GET /v1/planner/late",
+            """{"to":"$day","visits":[{"task_id":"t1","title":"$title","date":"$day","start":"${clock(30)}","end":"${clock(90)}",
+                "was":{"start":"${clock(-15)}","end":"${clock(45)}"},"assignee_ids":["usr_1"]}],
+                "save":[{"id":"b1","task_id":"t1","assignee_id":"usr_1","date":"$day","start":"${clock(30)}","end":"${clock(90)}"}],"texts":["t1"]}""",
+        )
+        answer(
+            "PUT /v1/planner/bookings",
+            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]},"offers":[
+                {"id":"s1","task_id":"t1","conversation_id":"th1","recipient":"Maria Alvarez",
+                 "visit":{"at":"${promised.plusMinutes(30).toInstant()}","on":null,"timezone":"UTC"},
+                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about ${clock(30).trimStart('0')} AM. Reply here if you need a different time."}
+            ]}""",
+        )
+        answer("POST /v1/scheduled-messages/send", """{"sent":[{"id":"s1","sends_at":null}]}""")
+        answers["POST /v1/scheduled-messages/drop"] = MockResponse(code = 204)
+        return promised
     }
 
     override fun before() {
@@ -164,6 +195,9 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
     }
 
     companion object {
+        /** Where it is some time after eight, so that no time of a test is on another day. */
+        fun zoneWhereItIsMorning(): ZoneOffset = ZoneOffset.ofHours(8 - ZonedDateTime.now(ZoneOffset.UTC).hour)
+
         const val EMPTY_PAGE = """{"data":[],"next_cursor":null}"""
 
         /** [fields] is JSON, such as `"done":true`. */

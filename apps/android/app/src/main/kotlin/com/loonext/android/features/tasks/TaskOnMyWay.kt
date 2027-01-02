@@ -26,11 +26,10 @@ import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.thread.LeadTone
 import com.loonext.android.features.thread.NextStep
 import com.loonext.android.features.thread.NextStepButton
-import com.loonext.android.features.thread.onTheWayTime
 import com.loonext.android.features.thread.onTheWayWords
+import com.loonext.android.features.thread.stillExpects
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LineAction
-import java.time.Instant
 import java.time.ZonedDateTime
 
 /**
@@ -94,11 +93,4 @@ internal fun OnMyWayLine(said: TaskOnMyWay, now: ZonedDateTime, choices: TaskCho
             fontWeight = if (coming == null) FontWeight.Medium else null,
         )
     }
-}
-
-/** "Still expects Sam about 9:20 AM". */
-@Composable
-private fun stillExpects(thereAt: Instant, now: ZonedDateTime, name: String, isMe: Boolean): String {
-    val time = "time" to onTheWayTime(thereAt, now)
-    return if (isMe) t("contactsTasks.stillExpectsYou", time) else t("contactsTasks.stillExpects", "name" to name, time)
 }

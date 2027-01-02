@@ -177,6 +177,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import androidx.compose.ui.platform.LocalView
+import com.loonext.android.features.tasks.RunLateSheet
 
 /**
  * One conversation: header (identity → contact panel, Call button, status,
@@ -882,7 +883,10 @@ private fun ThreadLoaded(
         askFor = askFor,
         onAsked = onAsked,
     )
+    var isLate by remember { mutableStateOf(false) }
+    if (isLate) RunLateSheet(graph, companyId, me.user_id, { names[it] }, onDismiss = { isLate = false }, onChanged = controller::workChanged)
     val work = rememberThreadWork(
+        graph = graph,
         controller = controller,
         money = money,
         meUserId = me.user_id,
@@ -890,7 +894,7 @@ private fun ThreadLoaded(
         canWrite = canWrite,
         canText = canContactPhone && banner == null,
         onText = { controller.sendText(it, emptyList()) },
-        onBookTask = { bookingTask = it },
+        onLate = { isLate = true },
         onShowNote = ::jumpTo,
     )
     val workTasks = work.tasks.associateBy { it.task.id }

@@ -446,27 +446,9 @@ class TaskDetailTest {
 
     /** Booked for a quarter of an hour before the time the customer was told, and then half an hour later. */
     private fun lateAfterAPromise(answer: String, then: (pushedBack: (String) -> JsonObject) -> Unit) {
-        // Where it is some time after eight, so that no time here is on another day.
-        val zone = ZoneOffset.ofHours(8 - ZonedDateTime.now(ZoneOffset.UTC).hour)
-        val promised = Instant.ofEpochSecond((Instant.now().epochSecond / 900 + 2) * 900).atZone(zone)
+        val zone = TaskTestServer.zoneWhereItIsMorning()
+        val promised = server.runsLate(zone)
         val day = promised.toLocalDate()
-        fun clock(minutes: Long) = promised.plusMinutes(minutes).toLocalTime().toString()
-        server.answer(
-            "GET /v1/planner/late",
-            """{"to":"$day","visits":[{"task_id":"t1","title":"Fix the sink","date":"$day","start":"${clock(30)}","end":"${clock(90)}",
-                "was":{"start":"${clock(-15)}","end":"${clock(45)}"},"assignee_ids":["usr_1"]}],
-                "save":[{"id":"b1","task_id":"t1","assignee_id":"usr_1","date":"$day","start":"${clock(30)}","end":"${clock(90)}"}],"texts":["t1"]}""",
-        )
-        server.answer(
-            "PUT /v1/planner/bookings",
-            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]},"offers":[
-                {"id":"s1","task_id":"t1","conversation_id":"th1","recipient":"Maria Alvarez",
-                 "visit":{"at":"${promised.plusMinutes(30).toInstant()}","on":null,"timezone":"UTC"},
-                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about ${clock(30).trimStart('0')} AM. Reply here if you need a different time."}
-            ]}""",
-        )
-        server.answer("POST /v1/scheduled-messages/send", """{"sent":[{"id":"s1","sends_at":null}]}""")
-        server.answers["POST /v1/scheduled-messages/drop"] = MockResponse(code = 204)
         val due = """"due_on":"$day","reminders":{"state":"none"}"""
         val told = """{"by":"usr_1","there_at":"${promised.toInstant()}"}"""
         fun pushedBack(more: String) = TaskTestServer.task(
