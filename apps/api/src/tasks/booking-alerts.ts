@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Env } from "../env";
 import { deliverPush } from "../notifications/deliver";
+import { whenFor } from "../notifications/when";
 import { reportHandledFailure } from "../observability/capture";
 import { unwrap } from "../routes/core/http";
 import type { DispatchTask } from "./dispatch";
@@ -26,12 +27,6 @@ export async function upcomingBookings(
       .order("starts_at"),
     "upcoming bookings",
   );
-}
-
-function startLabel(startsAt: string, timeZone: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === "fr-CA" ? "fr-CA" : "en-US", {
-    timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-  }).format(new Date(startsAt));
 }
 
 export function localDay(instant: string, timeZone: string): string {
@@ -77,7 +72,7 @@ export async function tellBooked(env: Env, db: SupabaseClient, change: {
         };
       }
       return {
-        title: first ? copy.bookedTitle(startLabel(first.starts_at, timezone, locale), rest.length) : copy.notBookedTitle,
+        title: first ? copy.bookedTitle(whenFor(first.starts_at, timezone, locale), rest.length) : copy.notBookedTitle,
         body: task.title,
         url: `${env.APP_ORIGIN}/tasks/${task.id}`,
       };

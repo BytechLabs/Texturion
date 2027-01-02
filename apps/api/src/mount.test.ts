@@ -36,6 +36,7 @@ import { runPendingInboundNotifications } from "./notifications/pending-inbound"
 import { runBatchFlush } from "./notifications/batch-flush";
 import { runDailySummary } from "./notifications/daily-summary";
 import { runEscalationSweep } from "./notifications/escalation-sweep";
+import { notifyOnCallJob } from "./notifications/on-call-notice";
 import { runSubscriptionReconcileJob } from "./billing/reconcile";
 import { reconcileOptOuts } from "./messaging/opt-out-reconcile";
 import { reconcileOutboundReceipts } from "./messaging/receipt-reconcile";
@@ -573,6 +574,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       sweepLiveUpdates,
       runLeadChaseJob,
       runEscalationSweep,
+      notifyOnCallJob,
       runBatchFlush,
       runPendingInboundNotifications,
       runFrontDeskJob,

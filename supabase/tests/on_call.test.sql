@@ -612,4 +612,52 @@ begin
   end if;
 end $$;
 
+-- OC-13 (D373): whoever the phone passes to is handed out once, whatever passed it on.
+do $$
+declare
+  v_company constant uuid := '6a000000-0000-4000-8000-0000000000c2';
+  v_dana uuid;
+  v_sam uuid;
+  v_six constant timestamptz := '2031-03-04T18:00:00Z';
+  v_week uuid;
+  v_night uuid;
+  v_told text;
+begin
+  select min(m.user_id::text)::uuid, max(m.user_id::text)::uuid into v_dana, v_sam
+    from public.company_members m
+   where m.company_id = v_company and m.deactivated_at is null and m.role in ('owner', 'admin', 'member');
+  if v_dana is not distinct from v_sam then raise exception 'OC-13: two people were expected'; end if;
+  delete from public.on_call_shifts where company_id = v_company;
+  insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at)
+  values (v_company, v_sam, v_six - interval '2 days', v_six + interval '5 days') returning id into v_week;
+  insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at)
+  values (v_company, v_dana, v_six, v_six + interval '14 hours') returning id into v_night;
+
+  select string_agg(t.user_id::text, ',') into v_told from public.claim_on_call_starts(v_six - interval '1 hour', v_company) t;
+  if v_told is distinct from v_sam::text then raise exception 'OC-13: Sam has the week: %', v_told; end if;
+  select string_agg(t.user_id::text, ',') into v_told from public.claim_on_call_starts(v_six - interval '1 minute', v_company) t;
+  if v_told is not null then raise exception 'OC-13: told twice: %', v_told; end if;
+  select string_agg(t.user_id::text, ',') into v_told from public.claim_on_call_starts(v_six, v_company) t;
+  if v_told is distinct from v_dana::text then raise exception 'OC-13: Dana has tonight: %', v_told; end if;
+  select string_agg(t.user_id::text, ',') into v_told from public.claim_on_call_starts(v_six + interval '14 hours', v_company) t;
+  if v_told is distinct from v_sam::text then raise exception 'OC-13: it is Sam''s again in the morning: %', v_told; end if;
+
+  -- Taken off in the evening: it is Sam's again at once.
+  update public.on_call_shifts set is_rung = (id = v_night) where company_id = v_company;
+  delete from public.on_call_shifts where id = v_night;
+  select string_agg(t.user_id::text, ',') into v_told from public.claim_on_call_starts(v_six + interval '1 hour', v_company) t;
+  if v_told is distinct from v_sam::text then raise exception 'OC-13: nobody was told it is theirs again: %', v_told; end if;
+
+  -- A night of their own within their own week changes nothing for them.
+  insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at)
+  values (v_company, v_sam, v_six + interval '1 day', v_six + interval '38 hours');
+  if exists (select 1 from public.claim_on_call_starts(v_six + interval '1 day', v_company))
+     or exists (select 1 from public.claim_on_call_starts(v_six + interval '38 hours', v_company)) then
+    raise exception 'OC-13: somebody who was on call all along was told';
+  end if;
+  if exists (select 1 from public.claim_on_call_starts(v_six + interval '9 days', v_company)) then
+    raise exception 'OC-13: a shift that is over was handed out';
+  end if;
+end $$;
+
 rollback;

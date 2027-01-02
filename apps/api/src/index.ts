@@ -43,6 +43,7 @@ import { runPendingInboundNotifications } from "./notifications/pending-inbound"
 import { runBatchFlush } from "./notifications/batch-flush";
 import { runDailySummary } from "./notifications/daily-summary";
 import { runEscalationSweep } from "./notifications/escalation-sweep";
+import { notifyOnCallJob } from "./notifications/on-call-notice";
 import { runNumberHealthJob } from "./messaging/number-health";
 import { runIdentityRetentionJob } from "./telnyx/identity-retention";
 import {
@@ -724,6 +725,8 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // the crew's own phones, while a scheduled send fans out to the CARRIER. A
     // Telnyx stall must not eat into somebody's ten-minute grace period.
     job("job:escalation-sweep", runEscalationSweep),
+    // D373: whoever the phone has just passed to hears that it is theirs now.
+    job("job:notify-on-call", notifyOnCallJob),
     // #297: flush the grouped notifications whose window has closed. Every
     // minute because the shortest window a member can choose is five, and a
     // coarser scan would make "every 5 minutes" mean "every 5 to 10". The

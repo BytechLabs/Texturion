@@ -17,6 +17,7 @@
 import { roleHasCapability } from "@loonext/shared";
 import type { MemberRole } from "@loonext/shared";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { z } from "zod";
 
 import { requireCapability } from "../auth/company";
@@ -24,7 +25,21 @@ import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
 import { ApiError } from "../http/errors";
-import { parseJsonBody, pathUuid, unwrap } from "./core/http";
+import { onCallRota, tellOnCallChanged } from "../notifications/on-call-notice";
+import type { OnCallShiftRow } from "../notifications/on-call-notice";
+import { reportHandledFailure } from "../observability/capture";
+import { executionCtxOf, parseJsonBody, pathUuid, unwrap } from "./core/http";
+
+/** The shift is saved either way, so a notice that fails is ours to hear about. */
+async function tellAfter(c: Context<AppEnv>, before: OnCallShiftRow[]): Promise<void> {
+  const env = getEnv(c.env);
+  const telling = tellOnCallChanged(env, getDb(env), {
+    companyId: c.get("companyId"), actorId: c.get("userId"), before,
+  }).catch((error: unknown) => reportHandledFailure(env, "on-call-notice", error));
+  const ctx = executionCtxOf(c);
+  if (ctx) ctx.waitUntil(telling);
+  else await telling;
+}
 
 export const onCallRoutes = new Hono<AppEnv>();
 
@@ -60,15 +75,8 @@ export const shiftSchema = z
  * database picks one person at a time, so a list that named two would be wrong about
  * one of them (D368). Ids are the shifts' own, so a listed one can be ended.
  */
-onCallRoutes.get("/on-call", requireCapability("conversations.read"), async (c) => {
-  const db = getDb(getEnv(c.env));
-  const shifts = unwrap<Record<string, unknown>[]>(
-    await db.rpc("api_on_call_rota", { p_company_id: c.get("companyId") }),
-    "on-call shifts",
-  );
-
-  return c.json({ data: shifts });
-});
+onCallRoutes.get("/on-call", requireCapability("conversations.read"), async (c) =>
+  c.json({ data: await onCallRota(getDb(getEnv(c.env)), c.get("companyId")) }));
 
 /**
  * POST /v1/on-call — put somebody on call.
@@ -111,9 +119,10 @@ onCallRoutes.post("/on-call", requireCapability("team.manage"), async (c) => {
     );
   }
 
+  const before = await onCallRota(db, companyId);
   const now = Date.now();
   const begun = Date.parse(body.starts_at) < now && now < Date.parse(body.ends_at);
-  const inserted = unwrap<Record<string, unknown>[]>(
+  const [shift] = unwrap<OnCallShiftRow[]>(
     await db
       .from("on_call_shifts")
       .insert({
@@ -130,13 +139,15 @@ onCallRoutes.post("/on-call", requireCapability("team.manage"), async (c) => {
     "create on-call shift",
   );
 
-  return c.json({ data: inserted[0] }, 201);
+  await tellAfter(c, before);
+  return c.json({ data: shift }, 201);
 });
 
 /** DELETE /v1/on-call/:id — take somebody off call. */
 onCallRoutes.delete("/on-call/:id", requireCapability("team.manage"), async (c) => {
   const db = getDb(getEnv(c.env));
 
+  const before = await onCallRota(db, c.get("companyId"));
   const deleted = unwrap<{ id: string }[]>(
     await db
       .from("on_call_shifts")
@@ -150,6 +161,7 @@ onCallRoutes.delete("/on-call/:id", requireCapability("team.manage"), async (c) 
     throw new ApiError("not_found", "That shift is already gone.", { key: "apiRefusals.shiftGone" });
   }
 
+  await tellAfter(c, before);
   return c.body(null, 204);
 });
 

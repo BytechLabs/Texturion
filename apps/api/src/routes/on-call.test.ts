@@ -11,7 +11,12 @@ import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from '../
 import type { SupabaseStub } from '../test/routes-harness';
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { TestAuth } from '../test/support';
+import { tellOnCallChanged } from "../notifications/on-call-notice";
 import { onCallRoutes } from "./on-call";
+
+vi.mock(import("../notifications/on-call-notice"), async (original) => ({
+  ...await original(), tellOnCallChanged: vi.fn(async () => undefined),
+}));
 
 const env = completeEnv();
 const COMPANY_ID = "5c1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
@@ -127,6 +132,18 @@ describe("#244 the rota", () => {
     });
 
     expect(res.status).toBe(422);
+  });
+
+  it("ON-4c: the person put on call is told, and a notice that fails doesn't undo the shift", async () => {
+    const shift = { id: "shift-1", ...TONIGHT };
+    world({ shifts: [shift] });
+    vi.mocked(tellOnCallChanged).mockClear().mockRejectedValueOnce(new Error("push is down"));
+    vi.spyOn(console, "error").mockReturnValue(undefined);
+
+    expect((await call("POST", "", TONIGHT)).status).toBe(201);
+    expect(vi.mocked(tellOnCallChanged).mock.calls[0][2]).toEqual({
+      companyId: COMPANY_ID, actorId: expect.any(String), before: [shift],
+    });
   });
 
   it("ON-4b: a shift that has begun starts now, so it covers the one before it", async () => {

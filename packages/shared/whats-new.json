@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "onCallNotice",
+      "date": "2027-01-02",
+      "href": "/settings/business-hours",
+      "en": {
+        "title": "Know when you’re on call",
+        "body": "Whoever you put on call gets a notification with the hours. They hear again when it starts, and if you take them off."
+      },
+      "fr": {
+        "title": "Sachez quand vous êtes de garde",
+        "body": "La personne que vous mettez de garde reçoit une notification avec les heures. Elle en reçoit une autre au début de son quart, et aussi si vous le retirez."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",

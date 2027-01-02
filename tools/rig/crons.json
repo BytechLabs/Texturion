@@ -20,7 +20,7 @@
       "config": "apps/api/wrangler.jsonc",
       "cron": "* * * * *",
       "class": "run",
-      "jobs": ["job:live-updates", "job:lead-chase", "job:escalation-sweep", "job:batch-flush", "job:pending-inbound-notifications", "job:front-desk", "job:scheduled-send", "job:support-work"],
+      "jobs": ["job:live-updates", "job:lead-chase", "job:escalation-sweep", "job:notify-on-call", "job:batch-flush", "job:pending-inbound-notifications", "job:front-desk", "job:scheduled-send", "job:support-work"],
       "note": "Database scans plus pushes and texts through the guard. Scheduled sends and the front desk pass the outbound destination gate, which refuses a destination outside the partition with rig_destination_refused before any request leaves. Support work finds nothing, since no workspace here has a support request. S05 and S25 depend on this cron."
     },
     {

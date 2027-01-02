@@ -4,6 +4,7 @@ import type { Locale } from "@loonext/shared";
 import { getDb } from "../db";
 import type { Env } from "../env";
 import { deliverPush } from "../notifications/deliver";
+import { withoutLeadingZero } from "../notifications/when";
 import { unwrap } from "../routes/core/http";
 import { dueNoticeLink } from "./due-notice";
 import { TASK_DUE_COPY } from "./due-notice-copy";
@@ -25,8 +26,8 @@ interface VisitNotice {
 }
 
 function clock(instant: string, timeZone: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === "fr-CA" ? "fr-CA" : "en-US", { timeZone, hour: "numeric", minute: "2-digit" })
-    .format(new Date(instant));
+  return withoutLeadingZero(new Intl.DateTimeFormat(locale === "fr-CA" ? "fr-CA" : "en-US", { timeZone, hour: "numeric", minute: "2-digit" })
+    .format(new Date(instant)));
 }
 
 /**

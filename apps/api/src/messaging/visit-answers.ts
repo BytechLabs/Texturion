@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Env } from "../env";
 import { isKilled } from "../flags/evaluate";
+import { whenFor } from "../notifications/when";
 import { reportHandledFailure } from "../observability/capture";
 import { unwrap } from "../routes/core/http";
 import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
@@ -111,9 +112,7 @@ export async function answerVisitOffer(env: Env, db: SupabaseClient, input: {
     }
   }
   const locale = resolveLocale(null, input.company?.locale ?? null);
-  const when = new Intl.DateTimeFormat(locale === "fr-CA" ? "fr-CA" : "en-US", {
-    timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-  }).format(new Date(answer.starts_at));
+  const when = whenFor(answer.starts_at, timezone, locale);
   let end: keyof (typeof ALERT_ENDS)["en"] = answer.outcome;
   if (answer.nobody) end = "nobody";
   else if (answer.clash) end = "clash";

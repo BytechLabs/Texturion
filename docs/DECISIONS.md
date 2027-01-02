@@ -13021,3 +13021,20 @@ on it and nobody's phone: the call rang everyone, and the list said otherwise.
   start wins (D368), whoever had been put on call on Friday night kept the phone. The server holds older apps to it too.
 - **Where everyone is rung either way, "Nobody is on call." is the whole line.** "So after-hours calls ring everyone" read as
   if putting somebody on call would keep the other phones quiet.
+
+## D373 - whoever is put on call is told, and again when it starts
+
+An owner put somebody on call and had to call them to say so. Nothing told the person, and nothing told them on Friday
+evening that the weekend they were given on Monday had begun.
+
+- **Put on call, for later:** "You'll be on call", with the start and the end under it.
+- **When the phone passes to somebody:** "You're on call now". That is a shift that starts, and also one that counts again
+  because the shift over it ended or was taken off (D368). Somebody who covers themselves hears nothing twice.
+- **Taken off:** the person hears it, with the times if the shift hadn't started. So does somebody whose whole shift was given to
+  another person: the list drops them, and they had been told that it is theirs.
+- **Nobody hears about what they did themselves a moment ago.** A shift somebody gave themselves for later is still said when it
+  starts.
+- **It follows the settings of "Conversations and tasks assigned to me"**, quiet hours included. Being given the phone is
+  being given work, so it is no switch of its own.
+- Somebody who has the week and is covered for a night isn't told. The list says it, and a notice would be about work that they don't have.
+- Once a minute the database compares who is on call with whom it told last, so a notice comes once, whatever passed the phone on.
