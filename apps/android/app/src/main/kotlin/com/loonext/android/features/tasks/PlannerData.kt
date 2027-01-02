@@ -288,12 +288,16 @@ internal data class DayMove(
     fun change() = BookingChange(save, remove, texts = texts)
 }
 
-/** What the sheet asks for. Without [to], the server picks the day. The visits of the bookings in [keep] stay where they are. */
+/**
+ * What the sheet asks for. Without [to], the server picks the day. The visits of the bookings in [keep] stay where they are.
+ * With [isShared], each visit of [person] goes to whoever is free.
+ */
 internal data class DayMoveAsk(
     val from: String,
     val to: String? = null,
     val person: String? = null,
     val giveTo: String? = null,
+    val isShared: Boolean = false,
     val keep: List<String> = emptyList(),
 )
 
@@ -377,7 +381,10 @@ internal class PlannerApi(
 
     suspend fun dayMove(ask: DayMoveAsk): DayMove = api.get(
         "/v1/planner/move",
-        mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo, "keep" to ask.keep.joinToString(",").ifEmpty { null }),
+        mapOf(
+            "from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo,
+            "share" to "true".takeIf { ask.isShared }, "keep" to ask.keep.joinToString(",").ifEmpty { null },
+        ),
         companyId,
     )
 
@@ -454,6 +461,10 @@ internal fun PlannerWeek.movableOn(date: String): List<PlannerBooking> =
 
 /** The days off this one is part of. A weekday they never work isn't one. */
 internal fun PlannerPerson.awayOn(date: String): TimeOff? = time_off.firstOrNull { date in it.from..it.to }
+
+/** Whether somebody is off that day while others work, so that their visits start with whoever is free. */
+internal fun PlannerWeek.needsCover(personId: String?, date: String): Boolean =
+    people.any { it.id == personId && it.awayOn(date) != null } && people.any { it.id != personId && it.days[date]?.off != true }
 
 /**
  * Whether something booked that day still needs somebody, or a problem looked at.
@@ -636,6 +647,33 @@ internal fun PlannerWeek.clashOf(choice: BookingChoice, editing: List<PlannerBoo
     val picked = task?.offer?.picked ?: return late
     if (choice.dates.singleOrNull() == picked.date && choice.start == picked.start) return late
     return PlannerWarning("picked", pickedAt = task.offer.picked_at, customer = task.customer_text?.customer)
+}
+
+/** What keeps somebody from going, and nobody else. */
+private val THEIR_OWN = setOf("overlap", "off", "hours", "offered")
+
+/** Who can go, in place of somebody who can't. */
+internal data class StandIn(val goes: PlannerPerson, val instead: PlannerPerson)
+
+private fun PlannerWeek.ownClash(choice: BookingChoice, person: PlannerPerson) =
+    clashOf(choice.copy(assigneeIds = listOf(person.id)))?.takeIf { it.reason in THEIR_OWN }
+
+/** Whether something keeps [person] from going then. */
+internal fun PlannerWeek.isKept(choice: BookingChoice, person: PlannerPerson): Boolean = ownClash(choice, person) != null
+
+/**
+ * Who can go at the same time in place of the one the warning is about: somebody on the task, else whoever goes on
+ * visits, with the least to do on those days.
+ */
+internal fun PlannerWeek.standIn(choice: BookingChoice): StandIn? {
+    val clash = clashOf(choice) ?: return null
+    val instead = people.firstOrNull { it.id in choice.assigneeIds && ownClash(choice, it) == clash } ?: return null
+    val onTask = task(choice.taskId)?.assignee_ids.orEmpty()
+    fun visitsOf(person: PlannerPerson) = bookings.filter { it.assignee_id == person.id }
+    fun minutesOn(person: PlannerPerson) = visitsOf(person).filter { it.date in choice.dates }.sumOf { minutesBetween(it.start, it.end) }
+    return people.filter { it.id !in choice.assigneeIds && !isKept(choice, it) }
+        .minWithOrNull(compareBy({ it.id !in onTask }, { visitsOf(it).isEmpty() }, ::minutesOn))
+        ?.let { StandIn(it, instead) }
 }
 
 /** The visit its customer picked, which isn't booked yet. */

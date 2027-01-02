@@ -51,7 +51,7 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * Moves everything on one day, or gives one person's day to somebody else. Shows where each visit lands first.
- * Any of them can stay, or go somewhere else.
+ * Any of them can stay, or go somewhere else. Somebody who is off that day has theirs go to whoever is free.
  */
 @Composable
 internal fun MoveDaySheet(
@@ -73,7 +73,7 @@ internal fun MoveDaySheet(
         opened.people.filter { person -> (people.isEmpty() || person.id in people) && bookings.any { it.assignee_id == person.id } }
     }
     val onePerson = remember { onIt.singleOrNull()?.takeIf { people.isNotEmpty() || bookings.all { it.assignee_id != null } } }
-    var ask by remember { mutableStateOf(DayMoveAsk(date, person = onePerson?.id)) }
+    var ask by remember { mutableStateOf(DayMoveAsk(date, person = onePerson?.id, isShared = opened.needsCover(onePerson?.id, date))) }
     var answer by remember { mutableStateOf<Pair<DayMoveAsk, DayMove>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -101,10 +101,10 @@ internal fun MoveDaySheet(
         ?: AppStrings.translate(locale, "contactsTasks.teammate")
 
     val move = answer?.second
-    val going = ask.giveTo ?: ask.person
+    val going = if (ask.isShared) null else ask.giveTo ?: ask.person
     // Nobody is named on a visit when only those chosen above go to it.
     fun namesOn(ids: List<String>): List<String> =
-        if (opened.people.size == 1 || ids.all { if (going == null) it in people else it == going }) emptyList()
+        if (opened.people.size == 1 || !ask.isShared && ids.all { if (going == null) it in people else it == going }) emptyList()
         // A line ends between two names and not inside one.
         else ids.map { nameOf(it).replace(' ', '\u00A0') }
 
@@ -155,6 +155,7 @@ internal fun MoveDaySheet(
     val givesAll = moving.all { (crew, visit) -> crew.first().id !in chosen || ask.giveTo in visit.assignee_ids }
 
     fun message(): String {
+        if (ask.isShared) return AppStrings.translate(locale, "common.saved")
         ask.giveTo?.let {
             return if (givesAll) AppStrings.translate(locale, "contactsTasks.planGiven", mapOf("name" to nameOf(it)))
             else AppStrings.translate(locale, "common.saved")
@@ -245,18 +246,19 @@ internal fun MoveDaySheet(
                         Modifier.weight(1f),
                     ) {
                         // Nothing chosen so far is about somebody else's visits.
-                        ask = ask.copy(person = it, giveTo = null, keep = emptyList())
+                        ask = ask.copy(person = it, giveTo = null, isShared = opened.needsCover(it, date), keep = emptyList())
                         chosen = emptyMap()
                     }
                 }
                 if (mover != null) {
                     Choices(
                         t("contactsTasks.planWhoGoes"),
-                        (listOf(mover) + opened.people.map { it.id }.filter { it != mover }).map { SelectOption(it, nameOf(it)) },
+                        listOf(SelectOption<String?>(mover, nameOf(mover)), SelectOption<String?>(null, t("contactsTasks.planWhoeverIsFree"))) +
+                            opened.people.filter { it.id != mover }.map { SelectOption<String?>(it.id, nameOf(it.id)) },
                         chosen = going,
                         Modifier.weight(1f),
                     ) {
-                        ask = ask.copy(giveTo = it.takeIf { id -> id != mover })
+                        ask = ask.copy(giveTo = it.takeIf { id -> id != mover }, isShared = it == null)
                         chosen = emptyMap()
                     }
                 }
@@ -264,9 +266,9 @@ internal fun MoveDaySheet(
         }
         BookingDays(
             opened, more, loadWeek,
-            people = going?.let(::listOf) ?: onIt.map { it.id },
+            people = going?.let(::listOf) ?: (if (ask.isShared) opened.people else onIt).map { it.id },
             dates = listOfNotNull(ask.to ?: move?.to),
-            isOpen = { it >= opened.today && (it != date || ask.giveTo != null) && move?.full?.contains(it) != true },
+            isOpen = { it >= opened.today && (it != date || ask.giveTo != null || ask.isShared) && move?.full?.contains(it) != true },
         ) { ask = ask.copy(to = it) }
         // What is still being worked out keeps its place, and a visit that is over by now has none.
         val rows = crews.map { it to placeOf(it) }.filter { (crew, visit) -> visit != null || isKept(crew) || answer?.first != ask }
@@ -299,6 +301,7 @@ internal fun MoveDaySheet(
                                 namesOn(visit.assignee_ids),
                                 repeats = opened.task(task)?.repeats == true,
                                 day = dayName(visit.date).takeIf { isElsewhere(visit) },
+                                isShared = ask.isShared,
                             )
                         } else {
                             val time = TimestampFormat.timeRange(LocalTime.parse(begins), LocalTime.parse(ends), locale)
@@ -346,19 +349,25 @@ private fun WhereItLands(
     repeats: Boolean = false,
     /** Said where the day isn't plain. */
     day: String? = null,
+    /** Somebody else goes, so the names are what is new. The time is too only when it changed. */
+    isShared: Boolean = false,
 ) {
     val locale = LocalAppLocale.current
     fun range(start: String, end: String) = TimestampFormat.timeRange(LocalTime.parse(start), LocalTime.parse(end), locale)
     val was = visit.was
     val quiet = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
     val small = MaterialTheme.typography.bodySmall
+    val strong = SpanStyle(fontWeight = FontWeight.SemiBold)
     Text(visit.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(listOfNotNull(day?.replaceFirstChar(Char::titlecase), range(visit.start, visit.end)).joinToString(", ")) }
-                    if (was == null) names.forEach { append(", $it") }
+                    withStyle(if (isShared && was == null && day == null) SpanStyle() else strong) { append(listOfNotNull(day?.replaceFirstChar(Char::titlecase), range(visit.start, visit.end)).joinToString(", ")) }
+                    if (was == null && names.isNotEmpty()) {
+                        append(", ")
+                        withStyle(if (isShared) strong else SpanStyle()) { append(names.joinToString(", ")) }
+                    }
                 },
                 style = small,
                 modifier = Modifier.weight(1f, fill = false),
@@ -369,7 +378,7 @@ private fun WhereItLands(
         }
         if (was != null) Text(t("contactsTasks.planWas", "time" to range(was.start, was.end)), style = small, color = quiet)
     }
-    if (was != null && names.isNotEmpty()) Text(names.joinToString(", "), style = small)
+    if (was != null && names.isNotEmpty()) Text(names.joinToString(", "), style = small, fontWeight = FontWeight.SemiBold.takeIf { isShared })
     if (visit.assignee_ids.isEmpty()) WarningLine(t("contactsTasks.planNobody"))
     visit.warning?.let { WarningRow(it) }
     if (visit.untold) {

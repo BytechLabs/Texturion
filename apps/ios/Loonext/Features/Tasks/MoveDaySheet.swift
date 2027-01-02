@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Moves everything on one day, or gives one person's day to somebody else. Shows where each visit
 /// lands before anything is saved. Any of them can stay, or go somewhere else than the rest.
+/// Somebody who is off that day has theirs go to whoever is free.
 struct MoveDaySheet: View {
     let opened: PlannerWeek
     let date: String
@@ -57,11 +58,14 @@ struct MoveDaySheet: View {
         self.onIt = onIt
         self.isOnePerson = isOnePerson
         self.people = people
-        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : nil, keep: keep))
+        let mover = isOnePerson ? onIt[0].id : nil
+        _ask = State(initialValue: DayMoveAsk(
+            from: date, person: mover, isShared: week.needsCover(mover, on: date), keep: keep
+        ))
         _chosen = State(initialValue: chosen)
     }
 
-    private var going: String? { ask.giveTo ?? ask.person }
+    private var going: String? { ask.isShared ? nil : ask.giveTo ?? ask.person }
     private var ready: Bool {
         guard let move, failure == nil, answered == ask else { return false }
         let change = day.change(move)
@@ -79,7 +83,7 @@ struct MoveDaySheet: View {
                             opened: opened,
                             more: $more,
                             loadWeek: loadWeek,
-                            people: going.map { [$0] } ?? onIt.map(\.id),
+                            people: going.map { [$0] } ?? (ask.isShared ? opened.people : onIt).map(\.id),
                             dates: (ask.to ?? move?.to).map { [$0] } ?? [],
                             isOpen: canGoOn
                         ) { ask.to = $0 }
@@ -112,7 +116,7 @@ struct MoveDaySheet: View {
 
     /// One without room for any of the visits can't be pressed.
     private func canGoOn(_ day: String) -> Bool {
-        if day < opened.today || (day == date && ask.giveTo == nil) { return false }
+        if day < opened.today || (day == date && ask.giveTo == nil && !ask.isShared) { return false }
         return !(move?.full ?? []).contains(day)
     }
 
@@ -192,6 +196,7 @@ struct MoveDaySheet: View {
     private func choose(_ person: String?) {
         ask.person = person
         ask.giveTo = nil
+        ask.isShared = opened.needsCover(person, on: date)
         // Nothing chosen so far is about somebody else's visits.
         ask.keep = []
         chosen = [:]
@@ -199,14 +204,17 @@ struct MoveDaySheet: View {
 
     private func whoGoesField(_ person: String) -> some View {
         let others = opened.people.map(\.id).filter { $0 != person }
+        let anybody = SelectOption<String?>(nil, title: text("contactsTasks.planWhoeverIsFree"))
         return field("contactsTasks.planWhoGoes") {
             SelectField(
-                options: ([person] + others).map { SelectOption($0, title: name($0)) },
-                selected: going ?? person,
+                options: [SelectOption<String?>(person, title: name(person)), anybody]
+                    + others.map { SelectOption<String?>($0, title: name($0)) },
+                selected: going,
                 label: text("contactsTasks.planWhoGoes"),
                 fillsWidth: true
             ) { id in
                 ask.giveTo = id == person ? nil : id
+                ask.isShared = id == nil
                 chosen = [:]
             }
         }
@@ -268,7 +276,8 @@ struct MoveDaySheet: View {
             if let visit, !stays {
                 WhereItLands(
                     visit: day.warned(visit, crew), names: names(on: visit.assignee_ids),
-                    repeats: opened.task(visit.task_id)?.repeats == true, day: isElsewhere(visit) ? shortDay(visit.date) : nil
+                    repeats: opened.task(visit.task_id)?.repeats == true, day: isElsewhere(visit) ? shortDay(visit.date) : nil,
+                    isShared: ask.isShared
                 )
             } else {
                 Text(title)
@@ -297,7 +306,7 @@ struct MoveDaySheet: View {
     /// names and not inside one.
     private func names(on ids: [String]) -> [String] {
         let known = going.map { [$0] } ?? people
-        if opened.people.count == 1 || ids.allSatisfy(known.contains) { return [] }
+        if opened.people.count == 1 || (!ask.isShared && ids.allSatisfy(known.contains)) { return [] }
         return ids.map { name($0).replacingOccurrences(of: " ", with: "\u{00A0}") }
     }
 
@@ -367,6 +376,7 @@ struct MoveDaySheet: View {
     }
 
     private func message(_ move: DayMove) -> String {
+        if ask.isShared { return text("common.saved") }
         if let giveTo = ask.giveTo {
             return givesAll(to: giveTo) ? text("contactsTasks.planGiven", ["name": name(giveTo)]) : text("common.saved")
         }
@@ -408,6 +418,8 @@ struct WhereItLands: View {
     var repeats = false
     /// Said where the day isn't plain.
     var day: String? = nil
+    /// Somebody else goes, so the names are what is new. The time is too only when it changed.
+    var isShared = false
 
     @Environment(\.appLocale) private var appLocale
 
@@ -429,7 +441,7 @@ struct WhereItLands: View {
         }
         if visit.was != nil, !names.isEmpty {
             Text(names.joined(separator: ", "))
-                .font(.golos(13))
+                .font(.golos(13, weight: isShared ? .semibold : .regular))
         }
         if visit.assignee_ids.isEmpty { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
         if let warning = visit.warning?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
@@ -446,10 +458,13 @@ struct WhereItLands: View {
 
     @ViewBuilder
     private var times: some View {
-        let who = visit.was == nil ? names.map { ", " + $0 }.joined() : ""
+        let who = visit.was == nil ? names.joined(separator: ", ") : ""
+        let isMoved = visit.was != nil || day != nil
         let when = [day?.capitalizedFirst, range(visit.start, visit.end)].compactMap { $0 }.joined(separator: ", ")
         HStack(spacing: 5) {
-            (Text(when).font(.golos(13, weight: .semibold)) + Text(who).font(.golos(13)))
+            (Text(when).font(.golos(13, weight: isMoved || !isShared ? .semibold : .regular))
+                + Text(who.isEmpty ? "" : ", ").font(.golos(13))
+                + Text(who).font(.golos(13, weight: isShared ? .semibold : .regular)))
                 .monospacedDigit()
             if repeats {
                 Image(systemName: "repeat")

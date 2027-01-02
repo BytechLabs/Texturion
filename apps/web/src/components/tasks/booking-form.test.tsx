@@ -38,12 +38,12 @@ const weekly: TaskRepeat = {
   ends: { kind: "never", on: null, after: null }, paused: false, stopped: false,
 };
 
-function open(start: BookingStart, repeats = false, more: PlannerTask[] = []) {
+function open(start: BookingStart, repeats = false, more: PlannerTask[] = [], people = week.people) {
   const onBook = vi.fn();
   const onRemove = vi.fn();
   const onOpenTask = vi.fn();
   const onClose = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, tasks: [{ ...week.tasks[0], repeats, repeat: repeats ? weekly : null }, ...more] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={onOpenTask} onClose={onClose} /></Dialog></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Dialog open><BookingForm week={{ ...week, people, tasks: [{ ...week.tasks[0], repeats, repeat: repeats ? weekly : null }, ...more] }} start={start} saving={false} onBook={onBook} onRemove={onRemove} onOpenTask={onOpenTask} onClose={onClose} /></Dialog></QueryClientProvider>);
   return { onBook, onRemove, onOpenTask, onClose };
 }
 
@@ -65,6 +65,28 @@ describe("booking a task", () => {
     expect(screen.getByRole("status").textContent).toBe("Overlaps Paint the hall");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "12:00" } });
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("offers who is free then, and keeps the time when they go instead", () => {
+    const { onBook } = open({ taskId: "order", assigneeIds: ["sam"], date: "2026-12-23" }, false, [{ ...week.tasks[0], id: "order", title: "Order paint" }]);
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "10:30" } });
+    press("Replace with Mia");
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.queryByRole("button", { name: /^Replace/ })).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Mia");
+    press("Book");
+    expect(onBook).toHaveBeenCalledWith({ taskId: "order", assigneeIds: ["mia"], dates: ["2026-12-23"], start: "10:30", end: "12:30" }, expect.anything());
+  });
+
+  it("marks who can't go where several do, and replaces only them", () => {
+    const ana = { ...week.people[1], id: "ana", name: "Ana" };
+    const order = { ...week.tasks[0], id: "order", title: "Order paint", assignee_ids: [] };
+    const { onBook } = open({ taskId: "order", assigneeIds: ["sam", "ana"], date: "2026-12-23" }, false, [order], [...week.people, ana]);
+    expect(screen.getByRole("button", { name: /^Sam/ }).textContent).toBe("Sam");
+    expect(screen.getAllByRole("img", { name: "Needs a look" })).toHaveLength(1);
+    press("Replace Sam with Mia");
+    press("Book");
+    expect(onBook).toHaveBeenCalledWith(expect.objectContaining({ assigneeIds: ["mia", "ana"] }), expect.anything());
   });
 
   it("says whose times they are where the reader's clock says something else", () => {

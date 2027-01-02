@@ -205,7 +205,7 @@ class PlannerTest {
                 MockResponse(body = json.encodeToString(laterWeek?.takeIf { it.days.first() == day } ?: week))
             }
             "GET /v1/planner/move" -> {
-                moveAsks += listOf("to", "person", "give_to", "keep").associateWith { request.url.queryParameter(it) }
+                moveAsks += listOf("to", "person", "give_to", "share", "keep").associateWith { request.url.queryParameter(it) }
                 val keep = request.url.queryParameter("keep").orEmpty().split(",").toSet()
                 val answer = move.copy(visits = move.visits.filter { visit -> visit.ids.none { it in keep } }, save = move.save.filter { it.id !in keep })
                 MockResponse(body = json.encodeToString(answer))
@@ -1292,7 +1292,7 @@ class PlannerTest {
         )
         show()
         shoot("planner-day", compose.onRoot())
-        compose.onNodeWithContentDescription("Time off for Sam, Day off").assertExists()
+        compose.onNodeWithContentDescription("Time off for Sam, Day off, Needs a look").assertExists()
         compose.onNodeWithText("Nothing booked").assertExists()
         compose.onNodeWithText("Not working: Ada").performScrollTo().performClick()
         compose.onNodeWithText("Not working").assertExists()
@@ -1305,22 +1305,104 @@ class PlannerTest {
         compose.onNodeWithText("Nobody yet").assertExists()
         // The day off is said once, over the visit it is about.
         compose.onNodeWithText("Day off").assertExists()
-        compose.onNodeWithContentDescription("Needs a look").assertExists()
+        compose.onNodeWithText("Not working that day").assertDoesNotExist()
         // Nobody books somebody who is away. Their visits can be moved.
         name("Sam").performClick()
         compose.onNodeWithText("Book a task").assertDoesNotExist()
-        compose.onNodeWithText("Move visits").assertExists()
         shootAll("planner-name")
-        compose.onNodeWithText("Move visits").performClick()
+        compose.onAllNodesWithText("Move visits").assertCountEquals(2).onLast().performClick()
         waitFor("Who goes")
         compose.waitUntil(10_000) { moveAsks.any { it["person"] == "sam" } }
         closeSheet()
         compose.onNodeWithContentDescription("${TimestampFormat.fullDay(LocalDate.parse(today), "en")}, Needs a look").assertExists()
 
-        compose.onNodeWithContentDescription("Time off for Sam, Day off").performClick()
+        compose.onNodeWithContentDescription("Time off for Sam, Day off, Needs a look").performClick()
         waitFor("Pick a day")
         inSheet("Sam").assertExists()
         shoot("planner-time-off")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `the visits of somebody who is off go to whoever is free, from beside their day off`() {
+        val titles = mapOf("sink" to "Inspect sink leak", "gate" to "Hang the garden gate", "fence" to "Mend the fence")
+        val theirs = listOf(
+            PlannerBooking("b1", "sink", "sam", today, "08:00", "10:00", warning = PlannerWarning("off")),
+            PlannerBooking("b2", "gate", "sam", today, "10:30", "12:00", warning = PlannerWarning("off")),
+            PlannerBooking("b3", "fence", "sam", today, "13:00", "15:00", warning = PlannerWarning("off")),
+        )
+        val shut = PlannerDay(off = true, start = "08:00", end = "17:00", free = "08:00")
+        week = week.copy(
+            people = week.people.map {
+                if (it.id == "sam") it.copy(time_off = listOf(TimeOff("off-1", today, today)), days = it.days + (today to shut)) else it
+            } + PlannerPerson("mia", "Mia", days = days.associateWith { open }),
+            tasks = titles.map { (id, title) -> PlannerTask(id, title, booked = true) } + PlannerTask("paint", "Paint the porch"),
+            bookings = theirs,
+        )
+        // Nobody is free for the last one, so they do it themselves once they are back.
+        val given = theirs.zip(listOf("dana" to today, "mia" to today, "sam" to days[7])) { visit, (who, date) ->
+            visit.copy(assignee_id = who, date = date, warning = null)
+        }
+        move = DayMove(
+            to = today,
+            visits = given.map { MovedVisit(it.task_id, titles.getValue(it.task_id), it.date, it.start, it.end, listOf(it.assignee_id!!), ids = listOf(it.id)) },
+            save = given,
+        )
+        show()
+        shoot("somebody is off, planner", compose.onRoot())
+        compose.onNodeWithText("Move visits").performClick()
+        waitFor("Whoever is free")
+        compose.waitUntil(10_000) { moveAsks.any { it["share"] == "true" && it["person"] == "sam" && it["give_to"] == null } }
+        waitFor("12:00 PM, Mia")
+        waitFor("1 – 3 PM, Sam")
+        shoot("somebody is off, whoever is free")
+        compose.waitUntil(10_000) { runCatching { inSheet("Move").assertIsEnabled() }.isSuccess }
+        inSheet("Move").performClick()
+        waitFor("Saved")
+        assertEquals(given, change(0).save)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `a visit somebody can't go to is given to who can, at the same time`() {
+        week = week.copy(
+            people = week.people.map { if (it.id == "sam") it.copy(days = it.days + (today to open.copy(off = true))) else it },
+            bookings = listOf(booked.copy(warning = PlannerWarning("off"))),
+        )
+        show()
+        compose.onNodeWithText("Inspect sink leak").performScrollTo().performClick()
+        waitFor("Replace with Dana")
+        shoot("a visit somebody can't go to")
+        inSheet("Replace with Dana").performClick()
+        compose.onNode(hasText("Not working that day") and hasAnyAncestor(hasTestTag("planner-sheet"))).assertDoesNotExist()
+        shoot("a visit given to who can go")
+        inSheet("Save").performClick()
+        waitFor("Undo")
+        assertEquals(listOf(booked.copy(assignee_id = "dana")), change(0).save)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `where several go, the one who is busy is marked and is the only one replaced`() {
+        val long = "Replace the 50 gallon water heater"
+        val theirs = booked.copy(id = "b2", assignee_id = "dana", warning = PlannerWarning("overlap", title = long))
+        week = week.copy(
+            people = week.people + PlannerPerson("mia", "Mia", days = days.associateWith { open }),
+            tasks = week.tasks + PlannerTask("heater", long, booked = true),
+            bookings = listOf(booked, theirs, PlannerBooking("b3", "heater", "dana", today, "14:00", "16:00")),
+        )
+        show()
+        compose.onAllNodes(hasText("Inspect sink leak"))[0].performScrollTo().performClick()
+        waitFor("Replace Dana with Mia")
+        compose.onNode(hasText("Dana") and hasContentDescription("Needs a look") and hasAnyAncestor(hasTestTag("planner-sheet"))).assertIsDisplayed()
+        shoot("a visit one of a crew is too busy for")
+        inSheet("Replace Dana with Mia").performClick()
+        inSheet("Save").performClick()
+        waitFor("Undo")
+        assertEquals(setOf("sam", "mia"), change(0).save.map { it.assignee_id }.toSet())
     }
 
     @Test

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -70,6 +71,7 @@ import com.loonext.android.features.settings.toFormState
 import com.loonext.android.features.settings.usualWeek
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.AppSheet
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.FieldLabel
 import com.loonext.android.ui.common.IconSize
@@ -177,7 +179,9 @@ internal fun BookingSheet(
     val left = week.visitsLeft(visit)
     // The drive there is only known to the server, so what it said counts until something changes.
     val isAsPlanned = planned?.copy(warning = null) == PlannedTime(dates, begins, ends) && people == start.assigneeIds
-    val clash = planned?.warning?.takeIf { isAsPlanned } ?: week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
+    val choice = BookingChoice(taskId, people, dates, begins, ends)
+    val clash = planned?.warning?.takeIf { isAsPlanned } ?: week.clashOf(choice, visit)
+    val swap = clash?.let { week.standIn(choice) }
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
     // The late ones come first. What has a day already comes up when it is searched for.
@@ -290,11 +294,14 @@ internal fun BookingSheet(
                     verticalArrangement = Arrangement.spacedBy(wrappedGap()),
                 ) {
                     for (person in week.people) {
+                        val isOff = dates.isNotEmpty() && dates.all { person.days[it]?.off == true }
+                        // The warning says what is wrong, and with several going this says for whom.
+                        val isStuck = !isOff && people.size > 1 && person.id in people && week.isKept(choice, person)
                         ChoiceChip(
                             label = person.name ?: t("contactsTasks.teammate"),
                             chosen = person.id in people,
-                            mark = Icons.Outlined.EventBusy.takeIf { dates.isNotEmpty() && dates.all { person.days[it]?.off == true } },
-                            markDescription = t("contactsTasks.planOff"),
+                            mark = if (isStuck) Icons.Outlined.WarningAmber else Icons.Outlined.EventBusy.takeIf { isOff },
+                            markDescription = t(if (isStuck) "contactsTasks.planNeedsLook" else "contactsTasks.planOff"),
                             onClick = { people = if (adding || hadCrew) people.toggled(person.id) else listOf(person.id) },
                         )
                     }
@@ -320,7 +327,31 @@ internal fun BookingSheet(
                 BookingTime(t("contactsTasks.planTo"), ends, Modifier.weight(1f)) { typedTimes = begins to it }
             }
             ZoneLine()
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { clash?.let { WarningRow(it) } }
+            BesideOrUnderIfNeeded(
+                trail = {
+                    swap?.let { (goes, instead) ->
+                        SecondaryButton(
+                            onClick = {
+                                // They go at the same time.
+                                typedTimes = begins to ends
+                                people = people.map { if (it == instead.id) goes.id else it }
+                            },
+                            compact = true,
+                        ) {
+                            val name = goes.name ?: t("contactsTasks.teammate")
+                            // With several going, it says who stays home.
+                            Text(
+                                if (people.size > 1) {
+                                    t("contactsTasks.planReplaceOneWith", "who" to (instead.name ?: t("contactsTasks.teammate")), "name" to name)
+                                } else {
+                                    t("contactsTasks.planReplaceWith", "name" to name)
+                                },
+                            )
+                        }
+                    }
+                },
+                isMeasured = true,
+            ) { place -> Box(place.semantics { liveRegion = LiveRegionMode.Polite }) { clash?.let { WarningRow(it) } } }
         }
         if (task?.repeats == true) {
             // How it does is changed on its own page.

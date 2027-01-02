@@ -278,6 +278,14 @@ export function withOfferedTimes(plan: StoredPlan): StoredPlan {
   return { ...plan, blocks: [...plan.blocks, ...held].toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)) };
 }
 
+/** Who tasks are shared between when nobody has said: whoever has been going on visits, or everybody when nobody has. */
+export function whoGoesOut({ members, blocks }: StoredPlan, recent: StoredPlan["blocks"], except?: string): string[] {
+  const everybody = members.map(({ id }) => id).filter((id) => id !== except);
+  const busy = new Set([...blocks, ...recent].map((block) => block.assignee_id));
+  const usual = everybody.filter((id) => busy.has(id));
+  return usual.length > 0 ? usual : everybody;
+}
+
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
   const taken = withOfferedTimes(plan);
   const offers = new Map(plan.offers?.map((offer) => [offer.task_id, offer]));

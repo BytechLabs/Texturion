@@ -166,6 +166,66 @@ describe("giving somebody's day away", () => {
   });
 });
 
+describe("sharing the day of somebody who can't come", () => {
+  const share = ["dana", "mia"];
+  const ask = { from: TUESDAY, person: "sam", share };
+
+  it("gives each visit to whoever is free at its time, so no customer hears about it", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", TUESDAY, 8, 10), visit("2", "sink", "sam", TUESDAY, 10, 12), visit("3", "roof", "sam", TUESDAY, 13, 16),
+      visit("4", "fence", "dana", TUESDAY, 9, 11), visit("5", "gate", "mia", TUESDAY, 13, 15),
+    ]);
+    const move = dayMove(stored, ask, NOW);
+    expect(move.visits.map(({ title, start, was, assignee_ids }) => [title, start, was, ...assignee_ids])).toEqual([
+      ["paint", "08:00", null, "mia"], ["sink", "10:00", null, "mia"], ["roof", "13:00", null, "dana"],
+    ]);
+    expect(move).toMatchObject({ to: TUESDAY, remove: [], texts: [], save: [{ id: "1", assignee_id: "mia" }, { id: "2", assignee_id: "mia" }, { id: "3", assignee_id: "dana" }] });
+  });
+
+  it("keeps a job with one person, whoever is on it already, and then shares the work", () => {
+    const twice = [visit("1", "paint", "sam", TUESDAY, 8, 10), visit("2", "sink", "sam", TUESDAY, 10, 11), visit("3", "paint", "sam", TUESDAY, 13, 16)];
+    expect(landing(plan(twice), ask)).toEqual([
+      `paint ${TUESDAY} 08:00 10:00 dana`, `sink ${TUESDAY} 10:00 11:00 mia`, `paint ${TUESDAY} 13:00 16:00 dana`,
+    ]);
+    expect(landing(plan(twice, { paint: { assignee_ids: ["sam", "mia"] } }), ask)).toEqual([
+      `paint ${TUESDAY} 08:00 10:00 mia`, `sink ${TUESDAY} 10:00 11:00 dana`, `paint ${TUESDAY} 13:00 16:00 mia`,
+    ]);
+  });
+
+  it("looks for a gap that day when nobody is free then, and for a later day after that, with the same person", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "sam", TUESDAY, 8, 14),
+      visit("3", "fence", "dana", TUESDAY, 8, 12), visit("4", "gate", "mia", TUESDAY, 8, 13),
+    ]);
+    const move = dayMove(stored, ask, NOW);
+    expect(move.visits).toMatchObject([
+      { title: "paint", date: TUESDAY, start: "12:00", was: { start: "09:00" }, assignee_ids: ["dana"] },
+      { title: "sink", date: WEDNESDAY, start: "08:00", was: null, assignee_ids: ["sam"] },
+    ]);
+    expect(move.remove).toEqual([]);
+  });
+
+  it("replaces only them in a crew, and with nobody whose time is out with a customer, who is off, or whose day is over", () => {
+    const crew = [visit("1", "paint", "sam", TUESDAY, 9, 12), visit("2", "paint", "dana", TUESDAY, 9, 12)];
+    expect(landing(plan(crew), ask)).toEqual([`paint ${TUESDAY} 09:00 12:00 mia dana`]);
+    const alone = plan([visit("1", "paint", "sam", TUESDAY, 15, 17)]);
+    const offers = [{ task_id: "x", times: [{ starts_at: at(TUESDAY, 15), ends_at: at(TUESDAY, 16) }], assignee_ids: ["dana"], picked: null }];
+    expect(landing({ ...alone, offers }, ask)).toEqual([`paint ${TUESDAY} 15:00 17:00 mia`]);
+    const hours = (start: string | null, end: string | null) => ({ availability: { [TUESDAY]: { start, end, breaks: [] } } });
+    const members = [
+      { id: "dana", name: "dana", ...hours(null, null) }, { id: "mia", name: "mia", ...hours(at(TUESDAY, 8), at(TUESDAY, 16)) }, { id: "sam", name: "sam" },
+    ];
+    expect(landing({ ...alone, members }, ask)).toEqual([`paint ${TUESDAY} 08:00 10:00 mia`]);
+  });
+
+  it("goes to the day that is picked, by themselves when they can", () => {
+    const stored = plan([visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "sink", "sam", TUESDAY, 13, 14), visit("3", "roof", "sam", WEDNESDAY, 8, 12)]);
+    expect(landing(stored, { ...ask, to: WEDNESDAY })).toEqual([
+      `paint ${WEDNESDAY} 09:00 11:00 dana`, `sink ${WEDNESDAY} 13:00 14:00 sam`,
+    ]);
+  });
+});
+
 describe("running late", () => {
   const noon = Date.parse(at(TUESDAY, 12));
   const later = (blocks: Block[], minutes: number, now = noon, fields: Record<string, Partial<DispatchTask>> = {}, told?: Promised) =>

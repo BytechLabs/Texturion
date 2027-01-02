@@ -1,0 +1,78 @@
+[
+  {
+    "name": "somebody who is off is swapped for whoever goes on visits and is free",
+    "people": [{ "id": "office" }, { "id": "sam", "off": ["2026-12-28"] }, { "id": "ana" }],
+    "visits": [{ "who": "ana", "task": "fence", "date": "2026-12-29", "start": "08:00", "end": "10:00" }],
+    "going": ["sam"], "dates": ["2026-12-28"], "start": "10:00", "end": "12:00",
+    "can": { "id": "ana", "instead": "sam" }
+  },
+  {
+    "name": "who is already on the task comes before who has less to do",
+    "people": [{ "id": "sam" }, { "id": "ana" }, { "id": "ben" }],
+    "visits": [
+      { "who": "sam", "task": "fence", "date": "2026-12-28", "start": "09:00", "end": "11:00" },
+      { "who": "ana", "task": "fence", "date": "2026-12-28", "start": "13:00", "end": "14:00" },
+      { "who": "ben", "task": "fence", "date": "2026-12-28", "start": "13:00", "end": "16:00" }
+    ],
+    "onTask": ["sam", "ben"],
+    "going": ["sam"], "dates": ["2026-12-28"], "start": "10:00", "end": "12:00",
+    "can": { "id": "ben", "instead": "sam" }
+  },
+  {
+    "name": "then whoever has the least that day",
+    "people": [{ "id": "sam" }, { "id": "ana" }, { "id": "ben" }],
+    "visits": [
+      { "who": "sam", "task": "fence", "date": "2026-12-28", "start": "09:00", "end": "11:00" },
+      { "who": "ana", "task": "fence", "date": "2026-12-28", "start": "13:00", "end": "16:00" },
+      { "who": "ben", "task": "fence", "date": "2026-12-28", "start": "13:00", "end": "14:00" }
+    ],
+    "going": ["sam"], "dates": ["2026-12-28"], "start": "10:00", "end": "12:00",
+    "can": { "id": "ben", "instead": "sam" }
+  },
+  {
+    "name": "in a crew only the one who can't go is swapped",
+    "people": [{ "id": "sam" }, { "id": "ana", "off": ["2026-12-28"] }, { "id": "ben" }],
+    "visits": [],
+    "going": ["sam", "ana"], "dates": ["2026-12-28"], "start": "10:00", "end": "12:00",
+    "can": { "id": "ben", "instead": "ana" }
+  },
+  {
+    "name": "when two can't go, the one the warning is about is swapped first",
+    "people": [{ "id": "sam", "off": ["2026-12-29"] }, { "id": "ana" }, { "id": "ben" }],
+    "visits": [{ "who": "ana", "task": "fence", "date": "2026-12-28", "start": "08:00", "end": "10:00" }],
+    "going": ["sam", "ana"], "dates": ["2026-12-28", "2026-12-29"], "start": "08:00", "end": "16:00",
+    "can": { "id": "ben", "instead": "ana" }
+  },
+  {
+    "name": "they have to be free on every day",
+    "people": [{ "id": "sam", "off": ["2026-12-28"] }, { "id": "ana", "off": ["2026-12-29"] }, { "id": "ben" }],
+    "visits": [{ "who": "ana", "task": "fence", "date": "2026-12-30", "start": "08:00", "end": "10:00" }],
+    "going": ["sam"], "dates": ["2026-12-28", "2026-12-29"], "start": "08:00", "end": "16:00",
+    "can": { "id": "ben", "instead": "sam" }
+  },
+  {
+    "name": "nobody else is free then",
+    "people": [{ "id": "sam", "off": ["2026-12-28"] }, { "id": "ana" }],
+    "visits": [{ "who": "ana", "task": "fence", "date": "2026-12-28", "start": "08:00", "end": "11:00" }],
+    "going": ["sam"], "dates": ["2026-12-28"], "start": "10:00", "end": "12:00",
+    "can": null
+  },
+  {
+    "name": "whoever goes can go",
+    "people": [{ "id": "sam" }, { "id": "ana" }],
+    "visits": [],
+    "going": ["sam"], "dates": ["2026-12-28"], "start": "10:00", "end": "12:00",
+    "can": null
+  },
+  {
+    "name": "a time a customer is asked about counts as taken",
+    "people": [{ "id": "sam" }, { "id": "ana" }, { "id": "ben" }],
+    "visits": [],
+    "held": [
+      { "who": "sam", "task": "fence", "date": "2026-12-28", "start": "10:00", "end": "12:00" },
+      { "who": "ana", "task": "fence", "date": "2026-12-28", "start": "11:00", "end": "13:00" }
+    ],
+    "going": ["sam"], "dates": ["2026-12-28"], "start": "10:00", "end": "12:00",
+    "can": { "id": "ben", "instead": "sam" }
+  }
+]

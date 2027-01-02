@@ -198,16 +198,16 @@ final class BookingSheetTests: XCTestCase {
                 week: week, from: "2026-12-28", load: { _, _ in filled }, loadWeek: { _ in week }, onBook: { _, _ in }, skipped: ["t2"]
             )
         }
-        // A customer picked Tuesday at 8, when nobody is free. It gets another time by hand.
+        // A customer picked Wednesday at 8, when nobody is free. It gets another time by hand.
         var answered = week
         answered.tasks[2] = PlannerTask(
             id: "t3", title: "Paint hallway", due: nil, done: false, booked: false, minutes: 120, assignee_ids: [],
             offer: OfferedDay(
-                picked_at: "2026-12-29T08:00:00Z", picked: PickedVisit(date: "2026-12-29", start: "08:00", end: "10:00")
+                picked_at: "2026-12-30T08:00:00Z", picked: PickedVisit(date: "2026-12-30", start: "08:00", end: "10:00")
             ),
             customer_text: CustomerText(customer: "Rita Moreau")
         )
-        let noon = BookingChoice(taskId: "t3", assigneeIds: [], dates: ["2026-12-29"], times: BookingTimes(start: "12:00", end: "14:00"))
+        let noon = BookingChoice(taskId: "t3", assigneeIds: ["Sam"], dates: ["2026-12-30"], times: BookingTimes(start: "12:00", end: "14:00"))
         for (name, chosen) in [("has no room", [:]), ("goes to another time", ["t3": ChosenVisit(choice: noon, looked: answered)])] {
             try await keepPictures("book everything, what a customer picked \(name)", height: 844) { _ in
                 FillWeekSheet(
@@ -265,9 +265,6 @@ final class BookingSheetTests: XCTestCase {
         var offered = week
         offered.held = [HeldTime(task_id: "t9", assignee_id: "Sam", date: day, start: "08:00", end: "10:00", customer: "Rita Moreau")]
         let warning = PlannerWarning(reason: "offered", customer: "Rita Moreau")
-        offered.bookings.append(PlannerBooking(
-            id: "b2", task_id: "t1", assignee_id: "Sam", date: day, start: "09:00", end: "12:00", warning: warning
-        ))
         try await keepPictures("book a visit also offered to somebody", height: 844) { [offered] _ in
             BookingSheet(
                 week: offered, start: BookingStart(taskId: "t2", date: day), loadWeek: { _ in offered },
@@ -275,6 +272,9 @@ final class BookingSheetTests: XCTestCase {
                 offers: noOffers, onOffered: { _ in }
             )
         }
+        offered.bookings.append(PlannerBooking(
+            id: "b2", task_id: "t1", assignee_id: "Sam", date: day, start: "09:00", end: "12:00", warning: warning
+        ))
         try await keepPictures("a visit also offered to somebody", height: 300) { [offered] _ in
             VStack {
                 PlannerDayCard(
@@ -506,19 +506,101 @@ final class BookingSheetTests: XCTestCase {
             .padding(18)
             .background(BrandColor.canvas)
         }
-        try await keepPictures("a day in the planner in large text", height: 1100, locale: MessageLocale.frCA) { _ in
-            VStack(spacing: 20) {
-                ToBookLine(week: week, onBookAll: {}, onPick: { _ in })
-                PlannerDayCard(
-                    week: week, date: date, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
-                    onTimeOff: { _ in }, onOpen: { _ in }
-                )
-                Spacer()
+        var busier = week
+        busier.tasks.append(task("t6", "Replace the rotten boards on the back porch", booked: true))
+        busier.bookings.append(PlannerBooking(
+            id: "b4", task_id: "t6", assignee_id: "Sam Rivera", date: date, start: "15:30", end: "17:00",
+            warning: PlannerWarning(reason: "off")
+        ))
+        try await keepPictures("a day in the planner in large text", height: 1300, locale: MessageLocale.frCA) { _ in
+            // As in the Planner, where nothing has to share the height of the screen.
+            ScrollView {
+                VStack(spacing: 20) {
+                    ToBookLine(week: busier, onBookAll: {}, onPick: { _ in })
+                    PlannerDayCard(
+                        week: busier, date: date, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
+                        onTimeOff: { _ in }, onOpen: { _ in }
+                    )
+                }
+                .padding(18)
             }
-            .padding(18)
             .background(BrandColor.canvas)
             .dynamicTypeSize(.accessibility2)
         }
+    }
+
+    /// Somebody can't come. Their visits go to whoever is free, from beside their day off.
+    func testTheVisitsOfSomebodyWhoIsOffGoToWhoeverIsFree() async throws {
+        let date = "2026-12-28"
+        let days = (0 ..< 14).map { PlannerClock.shift(date, by: $0) }
+        func hours(off: Bool) -> PlannerDay { PlannerDay(off: off, start: "08:00", end: "17:00", free: "08:00") }
+        func person(_ name: String, off: [TimeOff] = []) -> PlannerPerson {
+            let plan = Dictionary(uniqueKeysWithValues: days.map { ($0, hours(off: $0 == date && !off.isEmpty)) })
+            return PlannerPerson(id: name, name: name, hours: [:], own_hours: false, days: plan, time_off: off)
+        }
+        // Nobody is free for the last one, so they do it themselves once they are back.
+        let work: [(id: String, title: String, start: String, end: String, who: String, on: String)] = [
+            ("heater", "Swap the water heater", "08:00", "10:00", "Dana", date),
+            ("gate", "Mend the fence", "10:30", "12:00", "Mia", date),
+            ("faucet", "Paint the porch", "13:00", "15:00", "Sam", days[1]),
+        ]
+        let week = PlannerWeek(
+            today: date, days: days,
+            people: [person("Dana"), person("Sam", off: [TimeOff(id: "off-1", from: date, to: date)]), person("Mia")],
+            tasks: work.map { PlannerTask(id: $0.id, title: $0.title, due: nil, done: false, booked: true, minutes: nil, assignee_ids: ["Sam"]) },
+            bookings: work.map {
+                PlannerBooking(
+                    id: $0.id, task_id: $0.id, assignee_id: "Sam", date: date, start: $0.start, end: $0.end,
+                    warning: PlannerWarning(reason: "off")
+                )
+            },
+            more_tasks: false
+        )
+        let shared = DayMove(
+            to: date,
+            visits: work.map {
+                MovedVisit(
+                    ids: [$0.id], task_id: $0.id, title: $0.title, date: $0.on, start: $0.start, end: $0.end, assignee_ids: [$0.who]
+                )
+            },
+            save: work.map { SavedBooking(id: $0.id, task_id: $0.id, assignee_id: $0.who, date: $0.on, start: $0.start, end: $0.end) },
+            remove: [], texts: []
+        )
+        func card() -> some View {
+            PlannerDayCard(
+                week: week, date: date, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
+                onTimeOff: { _ in }, onOpen: { _ in }
+            )
+            .padding(18)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(BrandColor.canvas)
+        }
+        try await keepPictures("somebody is off, planner", height: 520) { _ in card() }
+        try await keepPictures("somebody is off, planner, narrow in French", width: 320, height: 560, locale: MessageLocale.frCA) { _ in card() }
+        // One visit alone is given away in its own form, and in a crew it says who makes room.
+        let late = BookingTimes(start: "15:00", end: "16:30")
+        func visit(_ people: [String]? = nil) -> some View {
+            BookingSheet(
+                week: week, start: people.map { BookingStart(taskId: "gate", assigneeIds: $0, planned: PlannedTime(dates: [date], times: late)) } ?? BookingStart(booking: week.bookings[1]),
+                loadWeek: { _ in week }, onBook: { _, _ in nil }, onRemove: { _, _ in nil }, onOpenTask: nil, offers: nil
+            )
+        }
+        try await keepPictures("a visit somebody can't go to", height: 844) { _ in visit() }
+        try await keepPictures("a visit one of a crew can't go to, narrow in French", width: 320, height: 760, locale: MessageLocale.frCA) { _ in
+            visit(["Sam", "Mia"])
+        }
+        var asked: [DayMoveAsk] = []
+        try await keepPictures("somebody is off, whoever is free", height: 844) { _ in
+            MoveDaySheet(
+                week: week, date: date, people: ["Sam"], loadWeek: { _ in week },
+                loadMove: { ask in
+                    asked.append(ask)
+                    return shared
+                },
+                onMove: { _, _ in }
+            )
+        }
+        XCTAssertEqual(asked.first, DayMoveAsk(from: date, person: "Sam", isShared: true))
     }
 
     func testATaskWhoseCustomerIsPickingATimeStandsBelowTheOthers() async throws {

@@ -90,7 +90,8 @@ private val LINES_APART = 6.dp
 /**
  * [BesideOrUnder] for something that is there once, such as a page's title and its buttons: in
  * large text [trail] goes under [lead] only when the two don't fit side by side. The rows of a
- * list use [BesideOrUnder], so that they all look the same.
+ * list use [BesideOrUnder], so that they all look the same. In text of the usual size too with
+ * [isMeasured], for words that must stay on one line.
  */
 @Composable
 internal fun BesideOrUnderIfNeeded(
@@ -100,9 +101,10 @@ internal fun BesideOrUnderIfNeeded(
     /** The room around [trail] when it is under [lead]. */
     underStart: Dp = 0.dp,
     underBottom: Dp = 0.dp,
+    isMeasured: Boolean = isLargeText(),
     lead: @Composable (Modifier) -> Unit,
 ) {
-    if (!isLargeText()) {
+    if (!isMeasured) {
         BesideOrUnder(trail, modifier, gap, isUnder = false, lead)
         return
     }

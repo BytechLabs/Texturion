@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "coverADayOff",
+      "date": "2027-01-02",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Somebody can’t come in? Share their day",
+        "body": "Save their day off, then press Move visits beside it in the Planner. Each visit goes to whoever is free at the same time. Change any of them before you save."
+      },
+      "fr": {
+        "title": "Quelqu’un est absent? Répartissez ses visites",
+        "body": "Enregistrez son jour de congé, puis touchez Déplacer les visites dans le Planificateur. Chaque visite va à une personne libre à la même heure. Vous pouvez tout changer avant d’enregistrer."
+      }
+    },
+    {
       "id": "textCode",
       "date": "2027-01-02",
       "href": "/settings/numbers",

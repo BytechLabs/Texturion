@@ -14,7 +14,7 @@ import { fillWeek } from "../tasks/fill-week";
 import { dayLater, dayMove, joinedPlans, mayExpectThem } from "../tasks/move-day";
 import type { Promised } from "../tasks/move-day";
 import { promisedArrival } from "../tasks/on-my-way";
-import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } from "../tasks/planner";
+import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings, whoGoesOut } from "../tasks/planner";
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { visitTexts } from "../tasks/visit-texts";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
@@ -94,9 +94,11 @@ const moveRequest = z.object({
   to: date.optional(),
   person: id.optional(),
   give_to: id.optional(),
+  /** Each of this person's visits goes to whoever is free. */
+  share: z.literal("true").optional(),
   /** Bookings whose visits stay where they are. */
   keep: z.string().transform((ids) => ids.split(",")).pipe(z.array(id).max(200)).optional(),
-}).refine((ask) => !ask.give_to || (ask.person && ask.person !== ask.give_to));
+}).refine((ask) => !(ask.give_to || ask.share) || (ask.person && ask.person !== ask.give_to && !(ask.give_to && ask.share)));
 
 const lateRequest = z.object({
   /** Whose visits of today. */
@@ -202,16 +204,19 @@ plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c)
 
 /** Where a day's visits would land on another day or with another person. Saving it is a plain save of its answer. */
 plannerRoutes.get("/planner/move", requireCapability("conversations.note"), async (c) => {
-  const { from, to, person, give_to: giveTo, keep } = parseWith(moveRequest, c.req.query());
+  const { from, to, person, give_to: giveTo, share, keep } = parseWith(moveRequest, c.req.query());
   const now = Date.now();
   // The two weeks on screen, to say which of their days are full, and two weeks from the first day to try.
   const monday = shiftDay(from, -((new Date(from).getUTCDay() + 6) % 7));
-  const [shown, following] = await Promise.all([readWeek(c, { day: monday, days: 14 }), readPlan(c, { day: to ?? from, days: 14 })]);
+  const [shown, following, before] = await Promise.all([
+    readWeek(c, { day: monday, days: 14 }), readPlan(c, { day: to ?? from, days: 14 }),
+    share && readPlan(c, { day: shiftDay(monday, -14), days: 14 }),
+  ]);
   const { today } = plannerWeek(shown, now);
   if (from < today || (to && to < today)) throw refusal("hours");
   if ([person, giveTo].some((asked) => asked && !shown.members.some((member) => member.id === asked))) throw refusal("not_found");
   const plan = joinedPlans(shown, following);
-  return c.json(dayMove(plan, { from, to, person, giveTo, keep }, now));
+  return c.json(dayMove(plan, { from, to, person, giveTo, share: before && whoGoesOut(plan, before.blocks, person), keep }, now));
 });
 
 /** Where the visits somebody still has today land when they run late. Saving it is a plain save of its answer. */

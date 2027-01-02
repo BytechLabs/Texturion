@@ -18,6 +18,7 @@ struct PlannerDayCard: View {
     /// The day the people who aren't working are shown for.
     @State private var openIdleOn: String?
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var isIdleOpen: Bool { openIdleOn == date }
     private var isAlone: Bool { week.people.count == 1 }
@@ -137,7 +138,7 @@ struct PlannerDayCard: View {
         }
         if !isFree {
             VStack(alignment: .leading, spacing: 8) {
-                if let off { band(person, off) }
+                if let off { dayOff(row, off, isBooked: canMove) }
                 cards(bookings, isUnderOff: off != nil)
             }
             .padding(.horizontal, 15)
@@ -229,17 +230,47 @@ struct PlannerDayCard: View {
         .contentShape(Rectangle())
     }
 
-    /// Somebody's day off. Pressing it changes it.
+    /// A day off with visits still booked has the way to move them beside it, or under it where both don't fit.
     @ViewBuilder
-    private func band(_ person: PlannerPerson, _ off: TimeOff) -> some View {
+    private func dayOff(_ row: PlannerRow, _ off: TimeOff, isBooked: Bool) -> some View {
+        if isBooked, let onMove {
+            let move = Button(text("contactsTasks.planMoveVisits")) { onMove(row.people) }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .frame(minHeight: 44)
+                .fixedSize()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    band(row.people[0], off, isBooked: true)
+                    move
+                }
+                VStack(alignment: .leading, spacing: textSize.isAccessibilitySize ? 10 : 4) {
+                    band(row.people[0], off, isBooked: true)
+                    move
+                }
+            }
+            // The height of whichever of the two stands there, so the visits under it keep theirs.
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            band(row.people[0], off, isBooked: isBooked)
+        }
+    }
+
+    /// Somebody's day off. Pressing it changes it. It has the warning sign while visits are still theirs.
+    @ViewBuilder
+    private func band(_ person: PlannerPerson, _ off: TimeOff, isBooked: Bool) -> some View {
         let label = offLabel(off)
+        let needsLook = isBooked ? text("contactsTasks.planNeedsLook") : nil
+        let words = AwayBand(label: label, symbol: isBooked ? "exclamationmark.triangle" : "calendar.badge.minus", isWarning: isBooked)
         if canSetOff(person) {
             let change = text("contactsTasks.planTimeOffTitle", ["name": person.shownName(locale: appLocale)])
-            Button { onTimeOff(person) } label: { AwayBand(label: label, symbol: "calendar.badge.minus") }
+            Button { onTimeOff(person) } label: { words }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(change), \(label)")
+                .accessibilityLabel([change, label, needsLook].compactMap { $0 }.joined(separator: ", "))
         } else {
-            AwayBand(label: label, symbol: "calendar.badge.minus")
+            words
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([label, needsLook].compactMap { $0 }.joined(separator: ", "))
         }
     }
 
@@ -259,7 +290,7 @@ struct PlannerDayCard: View {
         }
     }
 
-    /// Under a day off that is said right above, a visit has only the sign.
+    /// A day off that is said right above isn't said again on each visit.
     @ViewBuilder
     private func card(_ booking: PlannerBooking, _ task: PlannerTask, isUnderOff: Bool) -> some View {
         if canOpen(booking) {
@@ -277,7 +308,7 @@ struct PlannerDayCard: View {
 
     private func words(_ booking: PlannerBooking, _ task: PlannerTask, isUnderOff: Bool) -> some View {
         let warning = booking.warning ?? week.pastDue(task.id, on: booking.date)
-        let isSaidAbove = isUnderOff && warning?.reason == "off"
+        let shown = isUnderOff && warning?.reason == "off" ? nil : warning
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Text(TimestampFormat.clockRange(
@@ -290,12 +321,6 @@ struct PlannerDayCard: View {
                         .font(.scaled(IconSize.small, weight: .medium))
                         .accessibilityLabel(text("contactsTasks.repeatingTask"))
                 }
-                if isSaidAbove {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.scaled(IconSize.small))
-                        .foregroundStyle(BrandColor.overdueAmber)
-                        .accessibilityLabel(text("contactsTasks.planNeedsLook"))
-                }
             }
             Text(task.title)
                 .font(.golos(15, weight: .medium))
@@ -306,7 +331,7 @@ struct PlannerDayCard: View {
                     .font(.golos(13))
                     .multilineTextAlignment(.leading)
             }
-            if !isSaidAbove, let warning = warning?.text(locale: appLocale) {
+            if let warning = shown?.text(locale: appLocale) {
                 PlannerWarningRow(text: warning)
             }
         }
@@ -354,12 +379,14 @@ private struct StripeLines: Shape {
 struct AwayBand: View {
     let label: String
     var symbol: String?
+    var isWarning = false
 
     var body: some View {
         HStack(spacing: 8) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.scaled(IconSize.small, weight: .medium))
+                    .foregroundStyle(isWarning ? BrandColor.overdueAmber : BrandColor.ink)
                     .accessibilityHidden(true)
             }
             Text(label)

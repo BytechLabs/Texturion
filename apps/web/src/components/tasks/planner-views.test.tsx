@@ -134,11 +134,21 @@ describe("a day on a phone", () => {
     expect(screen.getByRole("button", { name: /Paint the hall/ }).textContent).toContain("Maria Alvarez, 1214 Cypress Ave");
   });
 
-  it("says a visit on a day off needs a look, without saying the day off twice", () => {
+  it("says once that somebody is off with a visit to make, and moves their visits from there", () => {
     const booked = { ...week, bookings: [visit("b3", "mia", WED, { warning: { reason: "off" } })] };
-    render(<DayList week={booked} date={WED} {...actions()} onDate={vi.fn()} />);
+    const { onMoveDay, ...rest } = actions();
+    const { rerender } = render(<DayList week={booked} date={WED} {...rest} onMoveDay={onMoveDay} onDate={vi.fn()} />);
     expect(screen.getAllByText(/Day off/)).toHaveLength(1);
-    expect(within(screen.getByRole("button", { name: /Paint the hall/ })).getByRole("img", { name: "Needs a look" })).toBeInstanceOf(Element);
+    expect(within(screen.getByRole("button", { name: /^Day off, Time off for Mia, Needs a look/ })).getByRole("img", { name: "Needs a look" })).toBeInstanceOf(Element);
+    expect(within(screen.getByRole("button", { name: /Paint the hall/ })).queryByRole("img", { name: "Needs a look" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Move visits" }));
+    expect(onMoveDay).toHaveBeenCalledWith([WED], ["mia"]);
+    // Nothing to move for somebody who can only look, or with nothing booked.
+    rerender(<DayList week={booked} date={WED} {...rest} onMoveDay={onMoveDay} canBook={false} onDate={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Move visits" })).toBeNull();
+    rerender(<DayList week={{ ...week, bookings: [] }} date={WED} {...rest} onMoveDay={onMoveDay} onDate={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Move visits" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "Needs a look" })).toBeNull();
   });
 
   it("folds the people who never work that day into one line, which opens to them", () => {
@@ -173,6 +183,26 @@ describe("the week", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tue 8, Move day" }));
     expect(onMoveDay).toHaveBeenCalledWith([TUE]);
     expect(screen.queryByRole("button", { name: "Mon 7, Move day" })).toBeNull();
+  });
+
+  it("says it again over visits that are still theirs later on, beside the way to move them", () => {
+    const { onMoveDay, ...rest } = actions();
+    const booked = { ...week, bookings: [visit("b3", "mia", WED, { warning: { reason: "off" } }), visit("b4", "mia", WED, { warning: { reason: "off" } })] };
+    render(<WeekGrid week={booked} onMoveDay={onMoveDay} {...rest} onDropTask={vi.fn()} onMove={vi.fn()} />);
+    expect(screen.getAllByText(/Day off/)).toHaveLength(2);
+    expect(screen.getAllByRole("img", { name: "Needs a look" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Move visits" }));
+    expect(onMoveDay).toHaveBeenCalledWith([WED], ["mia"]);
+  });
+
+  it("has one way to move them for all the days somebody is off in a row", () => {
+    const { onMoveDay, ...rest } = actions();
+    const booked = { ...week, bookings: [TUE, WED].map((day) => visit(day, "mia", day, { warning: { reason: "off" } })) };
+    render(<WeekGrid week={booked} onMoveDay={onMoveDay} {...rest} onDropTask={vi.fn()} onMove={vi.fn()} />);
+    expect(screen.getAllByText(/Day off/)).toHaveLength(2);
+    expect(screen.getAllByRole("img", { name: "Needs a look" })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Move visits" }));
+    expect(onMoveDay).toHaveBeenCalledWith([TUE, WED], ["mia"]);
   });
 
   it("moves what somebody has on one of their days from their name", () => {

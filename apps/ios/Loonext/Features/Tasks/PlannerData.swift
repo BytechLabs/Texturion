@@ -105,6 +105,14 @@ struct PlannerPerson: Decodable, Identifiable, Sendable {
     func away(on date: String) -> TimeOff? { time_off?.first { $0.from <= date && date <= $0.to } }
 }
 
+extension PlannerWeek {
+    /// Whether somebody is off that day while others work, so that their visits start with whoever is free.
+    func needsCover(_ id: String?, on date: String) -> Bool {
+        people.contains { $0.id == id && $0.away(on: date) != nil }
+            && people.contains { $0.id != id && $0.days[date]?.off != true }
+    }
+}
+
 extension [PlannerPerson] {
     /// Whether nobody of these can work that day. One of them being off is said beside
     /// their name, and on their visit.
@@ -187,6 +195,15 @@ struct PlannerWeek: Decodable, Sendable {
     /// Whoever has a visit today they can still be late for.
     var can_run_late: [String]? = nil
     var held: [HeldTime]? = nil
+}
+
+/// Who can go, in place of somebody who can't.
+struct StandIn {
+    /// What keeps somebody from going, and nobody else.
+    static let theirOwn: Set<String> = ["overlap", "off", "hours", "offered"]
+
+    let goes: PlannerPerson
+    let instead: PlannerPerson
 }
 
 /// A time that is out with a customer who hasn't answered.
@@ -437,16 +454,20 @@ struct DayMove: Decodable, Equatable, Sendable {
 }
 
 /// What the sheet asks for. Without `to`, the server picks the day. The visits of the bookings in
-/// `keep` stay where they are.
+/// `keep` stay where they are. Shared, each visit of `person` goes to whoever is free.
 struct DayMoveAsk: Equatable, Sendable {
     let from: String
     var to: String? = nil
     var person: String? = nil
     var giveTo: String? = nil
+    var isShared = false
     var keep: [String] = []
 
     var query: [String: String?] {
-        ["from": from, "to": to, "person": person, "give_to": giveTo, "keep": keep.isEmpty ? nil : keep.joined(separator: ",")]
+        [
+            "from": from, "to": to, "person": person, "give_to": giveTo,
+            "share": isShared ? "true" : nil, "keep": keep.isEmpty ? nil : keep.joined(separator: ","),
+        ]
     }
 }
 
@@ -978,6 +999,31 @@ extension PlannerWeek {
         guard let task = task(choice.taskId), let picked = task.offer?.picked,
               choice.dates != [picked.date] || times.start != picked.start else { return late }
         return PlannerWarning(reason: "picked", pickedAt: task.offer?.picked_at, customer: task.customer_text?.customer)
+    }
+
+    /// What keeps this person from going then, when something does.
+    func ownClash(of choice: BookingChoice, _ person: PlannerPerson) -> PlannerWarning? {
+        let alone = BookingChoice(taskId: choice.taskId, assigneeIds: [person.id], dates: choice.dates, times: choice.times)
+        return clash(of: alone).flatMap { StandIn.theirOwn.contains($0.reason) ? $0 : nil }
+    }
+
+    /// Who can go at the same time in place of the one the warning is about: somebody on the
+    /// task, else whoever goes on visits, with the least to do on those days.
+    func standIn(for choice: BookingChoice) -> StandIn? {
+        guard let clash = self.clash(of: choice),
+              let instead = people.first(where: { choice.assigneeIds.contains($0.id) && ownClash(of: choice, $0) == clash })
+        else { return nil }
+        let onTask = task(choice.taskId)?.assignee_ids ?? []
+        // The lower comes first.
+        func rank(_ person: PlannerPerson) -> (Int, Int, Int) {
+            let visits = bookings.filter { $0.assignee_id == person.id }
+            let minutes = visits.filter { choice.dates.contains($0.date) }
+                .reduce(0) { $0 + PlannerClock.minutes(from: $1.start, to: $1.end) }
+            return (onTask.contains(person.id) ? 0 : 1, visits.isEmpty ? 1 : 0, minutes)
+        }
+        return people.filter { !choice.assigneeIds.contains($0.id) && ownClash(of: choice, $0) == nil }
+            .min { rank($0) < rank($1) }
+            .map { StandIn(goes: $0, instead: instead) }
     }
 
     private func clash(of person: PlannerPerson, on date: String, _ times: BookingTimes, taskId: String) -> PlannerWarning? {

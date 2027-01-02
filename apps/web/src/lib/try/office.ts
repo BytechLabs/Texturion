@@ -778,21 +778,22 @@ export class Office {
     return { people, visits: save.map((one) => this.visitOf(one)), save, texts: [], left: waiting.length - save.length };
   }
 
-  /** "Move day": each visit keeps its time on the new day if it can, and else gets the first free hours. */
+  /** "Move day": each visit keeps its time on the new day if it can, and else gets the first free hours. Shared, it goes to whoever is free. */
   private move(params: Params): DayMove {
     const from = params.get("from") ?? today();
     const giveTo = params.get("give_to");
-    const days = params.get("to") ? [params.get("to")!] : (giveTo ? [from] : nextDays(shiftDay(from, 1), 7));
+    const isShared = params.get("share") === "true";
+    const days = params.get("to") ? [params.get("to")!] : (giveTo || isShared ? [from] : nextDays(shiftDay(from, 1), 7));
     const kept = params.get("keep")?.split(",") ?? [];
     const leaving = this.bookings.filter(({ id, date, assignee_id, task_id }) =>
       date === from && !kept.includes(id) && rowOf(this.tasks, task_id).done_at === null && (!params.get("person") || assignee_id === params.get("person")));
     const taken = this.bookings.filter((one) => !leaving.includes(one));
     const save: Booking[] = [];
     for (const one of leaving) {
-      const person = giveTo ?? one.assignee_id;
+      const crew = isShared ? this.people.flatMap(({ user_id }) => (user_id === one.assignee_id ? [] : [user_id])) : [giveTo ?? one.assignee_id];
       const place = [...days.map((date) => ({ date, start: one.start, end: one.end })), ...slotsOn(days)]
-        .map((slot) => ({ ...slot, assignee_id: person })).find((slot) => isFree(taken, slot));
-      const moved = { ...one, ...(place ?? { date: days[0], assignee_id: person }) };
+        .flatMap((slot) => crew.map((assignee_id) => ({ ...slot, assignee_id }))).find((slot) => isFree(taken, slot));
+      const moved = { ...one, ...(place ?? { date: days[0], assignee_id: crew[0] ?? one.assignee_id }) };
       taken.push(moved);
       save.push(moved);
     }
