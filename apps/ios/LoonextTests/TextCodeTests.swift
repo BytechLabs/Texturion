@@ -14,7 +14,9 @@ final class TextCodeTests: XCTestCase {
             let reader = try XCTUnwrap(CIDetector(ofType: CIDetectorTypeQRCode, context: nil))
             let found = reader.features(in: try XCTUnwrap(CIImage(image: picture)))
             XCTAssertEqual(found.compactMap { ($0 as? CIQRCodeFeature)?.messageString }, ["sms:+14155550100"])
-            XCTAssertEqual(picture.size, CGSize(width: 1188, height: 1488))
+            // 21 or 25 squares of 36 across: which of the two is up to the system that draws it.
+            XCTAssertTrue([21, 25].contains((picture.size.width - 288) / 36), "\(picture.size)")
+            XCTAssertEqual(picture.size.height - picture.size.width, 300)
         }
     }
 
