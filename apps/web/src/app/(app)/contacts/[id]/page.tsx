@@ -80,7 +80,7 @@ function ContactBody({ contact }: { contact: ContactDetail }) {
             // with no name is titled by its number.
             <div className="flex flex-wrap items-center gap-2">
               {named ? (
-                <p className="text-xl font-medium">{contactDisplayName(contact, t)}</p>
+                <p className="min-w-0 text-xl font-medium">{contactDisplayName(contact, t)}</p>
               ) : (
                 <CopyablePhoneNumber number={contact.phone_e164} className="text-xl font-medium tabular-nums" />
               )}

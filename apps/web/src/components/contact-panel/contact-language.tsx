@@ -101,6 +101,7 @@ export function ContactLanguage({
   return (
     <SimpleSelect
       id={id}
+      wraps
       value={current ?? INHERIT}
       onValueChange={(value) => choose(isLocale(value) ? value : null)}
       options={choices.map((choice) => ({

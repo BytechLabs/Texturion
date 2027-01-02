@@ -31,9 +31,9 @@ export function TaskSource({ task }: { task: TaskDetail }) {
       className={cn("text-sm", (words ?? call) && "space-y-2 rounded-app-card bg-app-inset p-3")}
     >
       {link && (
-        <Link href={link.href} className="inline-flex items-center gap-1 text-[13px] text-app-muted hover:text-app-ink">
+        <Link href={link.href} className="inline-flex items-center gap-1 text-[13px] wrap-anywhere text-app-muted hover:text-app-ink">
           {link.label}
-          <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+          <ArrowUpRight className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
         </Link>
       )}
       {words && (
