@@ -214,3 +214,29 @@ describe("a row beside the conversation it is for", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 });
+
+it("names the colleague whose text arrived while the list was open", () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.me, { user_id: "user-1" });
+  const row = (by: string | null) => ({
+    ...ROW,
+    last_message: {
+      id: "m1", direction: "outbound" as const, body: "On my way", created_at: AT, sent_by_user_id: by,
+      has_attachments: false, attachment_count: 0, attachment_kind: null,
+    },
+  });
+  const show = (by: string | null) => (
+    <QueryClientProvider client={client}>
+      <LocaleProvider userLocale="en">
+        <ConversationRow conversation={row(by)} active={false} spamView={false} />
+      </LocaleProvider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(show("member-1"));
+  const label = () => screen.getByRole("link").getAttribute("aria-label");
+  expect(label()).toContain(". Sam: On my way");
+  rerender(show("user-1"));
+  expect(label()).toContain(". You: On my way");
+  rerender(show("somebody-who-left"));
+  expect(label()).toContain(". Teammate: On my way");
+});

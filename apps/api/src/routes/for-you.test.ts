@@ -114,14 +114,13 @@ function newestMessage(over: Record<string, unknown> = {}) {
     direction: "inbound",
     body: "Water is coming through the ceiling",
     created_at: "2026-07-02T10:00:00+00:00",
-    message_attachments: [],
     ...over,
   };
 }
 
 interface Preview {
   id: string;
-  messages: ReturnType<typeof newestMessage>[];
+  said?: ReturnType<typeof newestMessage>;
   calls?: { direction: string; outcome: string; started_at: string }[];
   conversation_unread_basis?: { customer_said_at: string | null; crew_said_at: string | null } | null;
 }
@@ -146,8 +145,11 @@ function forYouStub(
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => payload);
   sb.on("POST", "/rest/v1/rpc/api_for_you_by_line", () => payload);
   sb.on("GET", "/rest/v1/company_members", () => crew.map((id) => ({ user_id: id })));
+  sb.on("POST", "/rest/v1/rpc/conversation_previews", () =>
+    previews.filter((row) => row.said).map(({ id, said }) => ({ conversation_id: id, last_message: said })),
+  );
   sb.on("GET", "/rest/v1/conversations", () =>
-    previews.map((row) => ({ calls: [], conversation_unread_basis: null, ...row })),
+    previews.map(({ id, calls = [], conversation_unread_basis = null }) => ({ id, calls, conversation_unread_basis })),
   );
   return sb;
 }
@@ -293,22 +295,14 @@ describe("GET /v1/for-you", () => {
     expect(body.my_tasks[0].overdue).toBe(true);
   });
 
-  it("puts each conversation's newest message on its row, in every section", async () => {
+  it("says on each row what the inbox says for that conversation, in every section", async () => {
     const followUp = { ...UNREAD, conversation_id: WAITING.conversation_id, note: null };
+    const asked = newestMessage();
+    const sent = newestMessage({ body: "On my way", direction: "outbound", sent_by_name: "Sam Rivera", failed: true });
     const sb = forYouStub("member", { ...MEMBER_PAYLOAD, follow_ups: [followUp] }, [], [
-      { id: WAITING.conversation_id, messages: [newestMessage({ body: `${"a".repeat(159)}😀 and more` })] },
-      {
-        id: UNREAD.conversation_id,
-        messages: [
-          newestMessage({
-            body: "",
-            direction: "outbound",
-            status: "failed",
-            message_attachments: [{ content_type: "application/pdf" }, { content_type: "image/jpeg" }],
-          }),
-        ],
-      },
-      { id: LEAD.conversation_id, messages: [] },
+      { id: WAITING.conversation_id, said: asked },
+      { id: UNREAD.conversation_id, said: sent },
+      { id: LEAD.conversation_id },
     ]);
     stubFetch(jwksRoute(auth), sb.route);
 
@@ -319,33 +313,20 @@ describe("GET /v1/for-you", () => {
       triage: { conversations: { last_message: unknown }[] };
     }>();
 
-    expect(body.waiting_on_you[0].last_message).toEqual({
-      id: "b1000000-0000-4000-8000-0000000000aa",
-      direction: "inbound",
-      // Half an emoji in one row and an iPhone can't read the whole answer.
-      body: "a".repeat(159),
-      created_at: "2026-07-02T10:00:00+00:00",
-      has_attachments: false,
-      attachment_count: 0,
-      attachment_kind: null,
-      failed: false,
-    });
-    expect(body.follow_ups[0].last_message).toEqual(body.waiting_on_you[0].last_message);
-    expect(body.unread[0].last_message).toMatchObject({
-      has_attachments: true,
-      attachment_count: 2,
-      attachment_kind: "image",
-      failed: true,
-    });
+    expect(body.waiting_on_you[0].last_message).toEqual(asked);
+    expect(body.follow_ups[0].last_message).toEqual(asked);
+    expect(body.unread[0].last_message).toEqual(sent);
     expect(body.triage.conversations[0].last_message).toBeNull();
 
-    const reads = sb.find("GET", "/rest/v1/conversations");
-    expect(reads).toHaveLength(1);
-    const query = reads[0].url.searchParams;
-    expect(query.get("company_id")).toBe(`eq.${COMPANY_ID}`);
-    expect(query.get("messages.deleted_at")).toBe("is.null");
-    expect(query.get("messages.limit")).toBe("1");
-    expect(query.get("messages.order")).toBe("created_at.desc,id.desc");
+    const [{ body: read }] = sb.find("POST", "/rest/v1/rpc/conversation_previews");
+    expect(read).toEqual({
+      p_company: COMPANY_ID,
+      p_reader: auth.subject,
+      p_conversations: [WAITING.conversation_id, UNREAD.conversation_id, LEAD.conversation_id],
+    });
+    const calls = sb.find("GET", "/rest/v1/conversations");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
   });
 
   it.each([
@@ -358,7 +339,7 @@ describe("GET /v1/for-you", () => {
     const sb = forYouStub("member", MEMBER_PAYLOAD, [], [
       {
         id: WAITING.conversation_id,
-        messages: [newestMessage()],
+        said: newestMessage(),
         calls: [{ direction: "inbound", outcome, started_at: at }],
         conversation_unread_basis: { customer_said_at: `2026-07-02T${said}:00+00:00`, crew_said_at: null },
       },
@@ -378,7 +359,7 @@ describe("GET /v1/for-you", () => {
     const sb = forYouStub("member", MEMBER_PAYLOAD, [], [
       {
         id: WAITING.conversation_id,
-        messages: [newestMessage()],
+        said: newestMessage(),
         calls: [{ direction: "inbound", outcome: "missed", started_at: "2026-07-02T10:00:00+00:00" }],
         conversation_unread_basis: { customer_said_at: null, crew_said_at: "2026-07-02T10:05:00+00:00" },
       },
@@ -393,7 +374,7 @@ describe("GET /v1/for-you", () => {
   it("says what the customers of somebody who is off today want too", async () => {
     const off = { ...WAITING, assignee_name: "Sam Rivera" };
     const sb = forYouStub("member", { ...MEMBER_PAYLOAD, waiting_on_you: [], covering: [off] }, [], [
-      { id: off.conversation_id, messages: [newestMessage()], calls: [], conversation_unread_basis: null },
+      { id: off.conversation_id, said: newestMessage(), calls: [], conversation_unread_basis: null },
     ]);
     stubFetch(jwksRoute(auth), sb.route);
 

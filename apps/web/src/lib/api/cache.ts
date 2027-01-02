@@ -68,6 +68,7 @@ export function snippetFromMessage(message: Message): ConversationSnippet {
     id: message.id,
     direction: message.direction,
     automated: message.automated === true,
+    sent_by_user_id: message.sent_by_user_id,
     body: message.body,
     created_at: message.created_at,
     has_attachments: kinds.length > 0,

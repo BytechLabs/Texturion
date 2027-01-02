@@ -18,4 +18,12 @@ describe(previewLine, () => {
     expect(line({ automated: true }, "fr-CA")).toBe("Automatique : On our way");
     expect(line({ direction: "inbound" })).toBe("On our way");
   });
+
+  it("names the colleague who sent it, and keeps \"You\" for the reader", () => {
+    expect(line({ sent_by_name: "Sam Rivera" })).toBe("Sam: On our way");
+    expect(line({ sent_by_name: "Sam Rivera" }, "fr-CA")).toBe("Sam : On our way");
+    expect(line({ sent_by_name: "" })).toBe("Teammate: On our way");
+    expect(line({ sent_by_name: null })).toBe("You: On our way");
+    expect(line({ sent_by_name: "Sam Rivera", automated: true })).toBe("Automatic: On our way");
+  });
 });

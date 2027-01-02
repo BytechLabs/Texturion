@@ -446,7 +446,9 @@ class IssueEvidenceScreenshotTest {
         return listOf(
             row("1", "Dana Whitcomb", "Can you come by Tuesday morning?", 0, unread = true),
             row("2", "Sam Ortiz", "The faucet is leaking again.", 1, unread = true, by = "usr_1"),
-            row("3", "Priya Raman", "Sounds good, see you then.", 3, by = "usr_2"),
+            row("3", "Priya Raman", "Parts are in, see you at 2.", 3, by = "usr_3").let {
+                it.copy(last_message = it.last_message?.copy(direction = "outbound", sent_by_name = "Sam Okafor"))
+            },
             row("4", null, "Do you do gutters?", 5, unread = true),
             row("5", "Birch Lane Property Group", "The quote looks fine. When could you start on the third floor?", 26, by = "usr_1"),
             row("6", "Marcus Bell", "Please stop texting me.", 50).copy(opted_out = true),

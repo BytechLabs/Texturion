@@ -704,7 +704,7 @@ begin
         select coalesce(array_agg(j), '{}') into olds
           from pg_temp.old_list_conversations(co, u, 50, null, null, null, false,
                  unr, null, null, null, null, hidden, 'all', null) j;
-        select coalesce(array_agg((j - 'first_text_at') #- '{last_message,automated}'), '{}') into news
+        select coalesce(array_agg((j - 'first_text_at') #- '{last_message,automated}' #- '{last_message,sent_by_name}' #- '{last_message,failed}'), '{}') into news
           from public.api_list_conversations(co, u, 50, null, null, null, false,
                  unr, null, null, null, null, hidden, 'all', null) j;
         if olds is distinct from news then

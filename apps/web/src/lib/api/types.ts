@@ -807,6 +807,10 @@ export interface ConversationSnippet {
   attachment_kind: MmsMediaKind | null;
   /** The app sent it by itself, so nobody on the crew has answered. */
   automated?: boolean;
+  /** The colleague who texted, empty without a name. Null when it was the reader, the customer or the app. */
+  sent_by_name?: string | null;
+  /** Who texted, when the row was made here out of a message. */
+  sent_by_user_id?: string | null;
   /** It never reached them. Only /v1/for-you says so. */
   failed?: boolean;
 }

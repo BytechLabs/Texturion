@@ -977,6 +977,7 @@
     "contact_ids_matching": [{"args":[["p_company","uuid",false],["p_q","text",false]],"set":true,"saves":false,"returns":"value","table":null}],
     "contact_matches_search": [{"args":[["ct","contacts",false],["q","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "contact_owning_number": [{"args":[["p_company_id","uuid",false],["p_phone_e164","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
+    "conversation_previews": [{"args":[["p_company","uuid",false],["p_reader","uuid",false],["p_conversations","uuid[]",false]],"set":true,"saves":false,"returns":"row","table":null}],
     "conversation_visibility": [{"args":[["p_is_spam","boolean",false],["p_deleted_at","timestamp with time zone",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "convert_prepayment": [{"args":[["p_company_id","uuid",false],["p_to_plan","text",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "copy_tags_for_merge": [{"args":[["p_company","uuid",false],["p_from","uuid",false],["p_into","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
