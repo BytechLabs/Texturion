@@ -15,6 +15,7 @@ import {
   LOU_HELD_PARTS,
   LOU_NEVER_ONESELF,
   LOU_NOT_OVER,
+  LOU_ONCE_ONLY,
   LOU_ONE_THING,
   LOU_ONLY_WHILE,
   LOU_OWN_OR_ROLE,
@@ -23,6 +24,7 @@ import {
   LOU_PROPOSAL_REFUSALS,
   LOU_PROPOSALS_AT_ONCE,
   LOU_REACH,
+  LOU_STILL_ON_THE_TEAM,
   LOU_UP_TO_THE_PROPOSAL,
   louChangeSize,
   louDropped,
@@ -1440,15 +1442,34 @@ describe("what a record's own state rules out", () => {
   const dropped = { ...asked, status: "cancelled", cancelled_by: id(3) };
   const A_TIME = "2027-03-02 10:00:00+00";
 
-  it("is asked of the two changes the app decides by the record, with columns Lou may read", () => {
-    expect(Object.keys(LOU_ONLY_WHILE).toSorted()).toEqual([UNPAID, SETTLED].toSorted());
+  it("is asked of the changes the app decides by the record, with columns Lou may read", () => {
+    expect(Object.keys(LOU_ONLY_WHILE).toSorted()).toEqual([UNPAID, SETTLED, "DELETE /v1/on-call/:id"].toSorted());
     for (const [op, only] of Object.entries(LOU_ONLY_WHILE)) {
       expect(louOperation(op), op).toBeDefined();
       expect(op).toContain(`:${only.param}`);
       expect(louPathTables(op), op).toEqual([{ name: only.param, table: only.table, held: null }]);
       const columns = Object.keys((readable as Record<string, Record<string, string>>)[only.table] ?? {});
-      expect(only.reads.filter((column) => !columns.includes(column)), op).toEqual([]);
-      expect(new Set(only.reads).size, op).toBe(only.reads.length);
+      for (const list of [only.reads, only.twins ?? []]) {
+        expect(list.filter((column) => !columns.includes(column)), op).toEqual([]);
+        expect(new Set(list).size, op).toBe(list.length);
+      }
+    }
+    // A shift reads the same as another where the same person holds it over the same time for the same numbers: all a card says of one.
+    expect(LOU_ONLY_WHILE["DELETE /v1/on-call/:id"]).toMatchObject({ reads: [], twins: ["user_id", "starts_at", "ends_at", "phone_number_id"] });
+    expect(LOU_ONLY_WHILE["DELETE /v1/on-call/:id"]?.rules({})).toBeNull();
+  });
+
+  it("asks of a new stretch of somebody's time whether they hold it already, by fields the request has and columns Lou may read", () => {
+    expect(LOU_ONCE_ONLY).toEqual({ "POST /v1/on-call": { table: "on_call_shifts", who: "user_id", first: "starts_at", last: "ends_at", all: "phone_number_id" } });
+    for (const [op, once] of Object.entries(LOU_ONCE_ONLY)) {
+      const columns = Object.keys((readable as Record<string, Record<string, string>>)[once.table] ?? {});
+      expect([once.who, once.first, once.last, once.all].filter((column) => !columns.includes(column)), op).toEqual([]);
+      const operation = louOperation(op);
+      const shape = (operation === undefined ? {} : (louRequestShape(operation).body ?? {})) as { properties?: Record<string, unknown> };
+      const fields = Object.keys(shape.properties ?? {});
+      expect([once.who, once.first, once.last].filter((field) => !fields.includes(field)), op).toEqual([]);
+      // It is said of the person, so the same operation has to be one that names who it is for.
+      expect(LOU_STILL_ON_THE_TEAM[op], op).toBe(once.who);
     }
   });
 

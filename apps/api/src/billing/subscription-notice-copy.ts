@@ -49,7 +49,7 @@ interface SubscriptionNoticeCopy {
 const EN: SubscriptionNoticeCopy = {
   cancellationTitle: (releaseDate) => releaseDate
     ? `Your number will be released on ${releaseDate}`
-    : `Number release: ${CANCELLATION_GRACE_DAYS} days after the plan ends`,
+    : `Your number will be released ${CANCELLATION_GRACE_DAYS} days after your plan ends`,
   cancellationBody: "You can undo this yourself. Open Loonext to keep your number.",
   numbersHeldTitle: (count) =>
     count === 1
@@ -73,8 +73,8 @@ const FR: SubscriptionNoticeCopy = {
   // body opens by naming it. A body is not truncated, which is exactly why
   // the fact that will not fit above belongs there.
   cancellationTitle: (releaseDate) => releaseDate
-    ? `Numéro libéré le ${releaseDate}`
-    : `Numéro libéré ${CANCELLATION_GRACE_DAYS} jours après la fin du forfait`,
+    ? `Votre numéro sera libéré le ${releaseDate}`
+    : `Votre numéro sera libéré ${CANCELLATION_GRACE_DAYS} jours après la fin du forfait`,
   // « revenir en arrière » rather than « annuler l'annulation », which is what
   // a literal reading produces and is unreadable. Loonext is a product name.
   cancellationBody:

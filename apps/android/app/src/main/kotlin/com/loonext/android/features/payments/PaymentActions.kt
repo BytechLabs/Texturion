@@ -116,6 +116,9 @@ class PaymentChanger(
         onUndoable,
     )
 
+    /** Where a dispute is answered. */
+    fun openStripe(row: PaymentRequest, open: (url: String) -> Unit) = change(row.id) { open(repo.dashboardLink(companyId).url) }
+
     fun markUnpaid(id: String) = change(id) { repo.markUnpaid(companyId, id) }
 
     fun canSendAgain(row: PaymentRequest): Boolean = textAgain != null && row.failed_text?.send_again == true

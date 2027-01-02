@@ -47,6 +47,7 @@ struct NeedsYouList: View {
     @ViewBuilder
     private func row(_ need: NeedRow) -> some View {
         switch need {
+        case .dispute(let dispute): disputeRow(dispute)
         case .textAlert(let alert): textAlertRow(alert)
         case .visit(let task), .work(let task):
             TaskQueueRow(
@@ -57,6 +58,18 @@ struct NeedsYouList: View {
         case .reminder(let reminder): reminderRow(reminder)
         case .waiting(let customer): waitingRow(customer)
         }
+    }
+
+    private func disputeRow(_ dispute: ForYouDispute) -> some View {
+        let day = answerDay(dispute.answer_by, locale: appLocale) ?? ""
+        return PersonRow(
+            name: dispute.contact.name,
+            phone: dispute.contact.phone_e164.isBlank ? nil : dispute.contact.phone_e164,
+            detail: plainText(text("inbox.forYouDispute", ["date": day])),
+            detailColor: BrandColor.overdueAmber,
+            sign: RowSign(symbol: "exclamationmark.triangle", color: BrandColor.overdueAmber),
+            onOpen: { actions.openConversation(dispute.conversation_id) }
+        )
     }
 
     private func textAlertRow(_ alert: ForYouTextAlert) -> some View {

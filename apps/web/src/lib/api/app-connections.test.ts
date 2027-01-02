@@ -46,22 +46,29 @@ function serverRefusals(): string[] {
   return [...list.matchAll(/^ {2}(?<word>[a-z_]+): \d{3},$/gm)].map((found) => found.groups?.word ?? "");
 }
 
+/** The switch for crew apps, as the server says it to somebody who may not change it. */
+const CREW_APPS = { on: false, can_change: false };
+/** The server's whole answer: the switch, and the apps. */
+const listOf = (...connections: unknown[]) => ({ crew_apps: CREW_APPS, connections });
+/** What the page is handed for it. */
+const read = (...connections: unknown[]) => ({ connections, crewApps: CREW_APPS });
+
 beforeEach(() => {
   apiFetch.mockReset();
 });
 
 describe("the list", () => {
   it("asks for the workspace it was given, and reads a row as the server writes it", async () => {
-    apiFetch.mockResolvedValue({ connections: [row] });
-    await expect(listAppConnections(COMPANY)).resolves.toEqual([row]);
+    apiFetch.mockResolvedValue(listOf(row));
+    await expect(listAppConnections(COMPANY)).resolves.toEqual(read(row));
     expect(apiFetch.mock.calls).toEqual([["/v1/app-connections", { companyId: COMPANY }]]);
   });
 
   it("reads somebody else's app with who it works for, also when their name is not known", async () => {
     const theirs = { ...row, whose: "crew", person: { id: "7a6b5c4d-3e2f-4b3c-9e8f-3f2b7c1e6d5a", name: null } };
-    apiFetch.mockResolvedValue({ connections: [theirs, { ...row, app: { name: null, kind: "own" }, whose: "company" }] });
-    const read = await listAppConnections(COMPANY);
-    expect(read.map(({ person, app }) => [person?.name, app.name])).toEqual([[null, "Sample Assistant"], [undefined, null]]);
+    apiFetch.mockResolvedValue(listOf(theirs, { ...row, app: { name: null, kind: "own" }, whose: "company" }));
+    const { connections } = await listAppConnections(COMPANY);
+    expect(connections.map(({ person, app }) => [person?.name, app.name])).toEqual([[null, "Sample Assistant"], [undefined, null]]);
   });
 
   it("has nothing connected when the server has no such list yet, in the server's own words for that", async () => {
@@ -70,7 +77,8 @@ describe("the list", () => {
     expect(said).toBe(SAID);
     expect(said).toMatch(NO_SUCH_ROUTE);
     apiFetch.mockRejectedValue(parseErrorBody(404, { error: { code: "not_found", message: said } }));
-    await expect(listAppConnections(COMPANY)).resolves.toEqual([]);
+    // Nothing connected, and no switch: the page has no card for it.
+    await expect(listAppConnections(COMPANY)).resolves.toEqual({ connections: [], crewApps: null });
   });
 
   it.each([
@@ -108,9 +116,10 @@ describe("the list", () => {
     ["a paused app that we paused", { state: "paused", paused_by: "us" }],
     ["a bot paused by the person it works for", { whose: "company", app: { name: "Sample Connector", kind: "company" }, state: "paused", paused_by: "person" }],
     ["an app at work that can be turned back on", { can_turn_on: true }],
+    ["a bot that the switch for crew apps holds", { whose: "company", app: { name: "Sample Connector", kind: "company" }, state: "crew_apps_off" }],
     ["an app we stopped that can be turned back on", { state: "paused_by_us", paused_by: "us", can_turn_on: true }],
   ])("fails on %s, a row that does not agree with itself", async (_name, changes) => {
-    apiFetch.mockResolvedValue({ connections: [{ ...row, ...changes }] });
+    apiFetch.mockResolvedValue(listOf({ ...row, ...changes }));
     await expect(listAppConnections(COMPANY)).rejects.toThrow(ZodError);
   });
 
@@ -128,24 +137,29 @@ describe("the list", () => {
   it.each([
     ["no list at all", {}],
     ["a list under another name", { data: [row] }],
-    ["something beside the list", { connections: [row], more: true }],
-    ["a field nobody wrote here", { connections: [{ ...row, secret: "sample" }] }],
-    ["a missing field", { connections: [{ ...row, can_disconnect: undefined }] }],
-    ["a state this page has no sign for", { connections: [{ ...row, state: "asleep" }] }],
-    ["an owner this page has no place for", { connections: [{ ...row, whose: "theirs" }] }],
-    ["a kind this page does not know", { connections: [{ ...row, app: { name: "Sample Assistant", kind: "robot" } }] }],
-    ["a kind this page does not know, for the company", { connections: [{ ...row, whose: "company", app: { name: "Sample Assistant", kind: "robot" } }] }],
-    ["an app with an empty name", { connections: [{ ...row, app: { name: "", kind: "person" } }] }],
-    ["an app with more said about it", { connections: [{ ...row, app: { name: "Sample Assistant", kind: "person", client_id: "sample" } }] }],
-    ["an id that is not one", { connections: [{ ...row, id: "1" }] }],
-    ["a time that is not one", { connections: [{ ...row, connected_at: "yesterday" }] }],
-    ["a word where yes or no goes", { connections: [{ ...row, can_disconnect: "yes" }] }],
-    ["a row that does not say whether it can be paused", { connections: [{ ...row, can_pause: undefined }] }],
-    ["a row that does not say whether it can be turned back on", { connections: [{ ...row, can_turn_on: undefined }] }],
-    ["a row that does not say whose pause it is", { connections: [{ ...row, paused_by: undefined }] }],
-    ["a pause by somebody this page has no words for", { connections: [{ ...row, state: "paused", paused_by: "owner" }] }],
-    ["numbers that are not ids", { connections: [{ ...row, number_ids: ["+14165550134"] }] }],
-    ["a person with more said about them", { connections: [{ ...row, person: { id: row.id, name: "Sam", email: "sam@example.com" } }] }],
+    ["something beside the list", { ...listOf(row), more: true }],
+    ["no switch for crew apps", { connections: [row] }],
+    ["a switch that does not say whether it is on", { crew_apps: { can_change: true }, connections: [row] }],
+    ["a switch that does not say whether it can be changed", { crew_apps: { on: true }, connections: [row] }],
+    ["a switch with a word where yes or no goes", { crew_apps: { on: "yes", can_change: true }, connections: [row] }],
+    ["a switch with more said about it", { crew_apps: { on: true, can_change: true, changed_by: "Sam" }, connections: [row] }],
+    ["a field nobody wrote here", listOf({ ...row, secret: "sample" })],
+    ["a missing field", listOf({ ...row, can_disconnect: undefined })],
+    ["a state this page has no sign for", listOf({ ...row, state: "asleep" })],
+    ["an owner this page has no place for", listOf({ ...row, whose: "theirs" })],
+    ["a kind this page does not know", listOf({ ...row, app: { name: "Sample Assistant", kind: "robot" } })],
+    ["a kind this page does not know, for the company", listOf({ ...row, whose: "company", app: { name: "Sample Assistant", kind: "robot" } })],
+    ["an app with an empty name", listOf({ ...row, app: { name: "", kind: "person" } })],
+    ["an app with more said about it", listOf({ ...row, app: { name: "Sample Assistant", kind: "person", client_id: "sample" } })],
+    ["an id that is not one", listOf({ ...row, id: "1" })],
+    ["a time that is not one", listOf({ ...row, connected_at: "yesterday" })],
+    ["a word where yes or no goes", listOf({ ...row, can_disconnect: "yes" })],
+    ["a row that does not say whether it can be paused", listOf({ ...row, can_pause: undefined })],
+    ["a row that does not say whether it can be turned back on", listOf({ ...row, can_turn_on: undefined })],
+    ["a row that does not say whose pause it is", listOf({ ...row, paused_by: undefined })],
+    ["a pause by somebody this page has no words for", listOf({ ...row, state: "paused", paused_by: "owner" })],
+    ["numbers that are not ids", listOf({ ...row, number_ids: ["+14165550134"] })],
+    ["a person with more said about them", listOf({ ...row, person: { id: row.id, name: "Sam", email: "sam@example.com" } })],
     ["nothing", null],
   ])("fails on %s", async (_what, answer) => {
     apiFetch.mockResolvedValue(answer);
@@ -159,10 +173,24 @@ describe("a row that is paused", () => {
     ["by somebody who runs the workspace, which is not this person's to lift", { state: "paused", paused_by: "admin", can_pause: false, can_turn_on: false }],
     ["by us", { state: "paused_by_us", paused_by: "us", can_pause: false, can_turn_on: false }],
     ["and ran out", { state: "ran_out", paused_by: "admin", can_pause: false, can_turn_on: true }],
+    ["in effect, held by the switch for crew apps", { state: "crew_apps_off", paused_by: null, can_pause: true, can_turn_on: false }],
+    ["by its person and held by the switch as well", { state: "crew_apps_off", paused_by: "person", can_pause: false, can_turn_on: false }],
     ["by a crew member, over which this person may pause", { whose: "crew", person: { id: "7a6b5c4d-3e2f-4b3c-9e8f-3f2b7c1e6d5a", name: "Sam Carter" }, state: "paused", paused_by: "person", can_pause: true, can_turn_on: false }],
   ])("is read %s", async (_name, changes) => {
-    apiFetch.mockResolvedValue({ connections: [{ ...row, ...changes }] });
-    await expect(listAppConnections(COMPANY)).resolves.toEqual([{ ...row, ...changes }]);
+    apiFetch.mockResolvedValue(listOf({ ...row, ...changes }));
+    await expect(listAppConnections(COMPANY)).resolves.toEqual(read({ ...row, ...changes }));
+  });
+});
+
+describe("the switch for crew apps", () => {
+  it.each([
+    { on: true, can_change: true },
+    { on: false, can_change: true },
+    { on: true, can_change: false },
+    { on: false, can_change: false },
+  ])("is read as the server says it: %j", async (crewApps) => {
+    apiFetch.mockResolvedValue({ crew_apps: crewApps, connections: [] });
+    await expect(listAppConnections(COMPANY)).resolves.toEqual({ connections: [], crewApps });
   });
 });
 

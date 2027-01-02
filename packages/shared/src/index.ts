@@ -1415,3 +1415,4 @@ export { formatPhone } from "./phone-format";
 export { FORMER_SUBPROCESSORS, SUBPROCESSORS } from "./subprocessors";
 export { foldTapbacks, parseTapback, type Tapback } from "./tapback";
 export { registrationPhone, registrationPostalCode, registrationTaxId } from "./registration-details";
+export { TEXT_CODE_SIZE, textCode, textCodeLink } from "./text-code";

@@ -111,6 +111,13 @@ it("opens a matched contact's thread and shows separate task and voicemail hits"
       conversation_id: null,
       done: false,
       matched_at: time,
+    }, {
+      id: "furnace",
+      title: "Service the furnace",
+      conversation_id: null,
+      done: true,
+      matched_at: time,
+      matched_line: "Key at 81 Maple Street",
     }],
     voicemails: [{
       id: "voicemail",
@@ -126,6 +133,7 @@ it("opens a matched contact's thread and shows separate task and voicemail hits"
     "/inbox/pat-thread?q=Maple",
   );
   expect(screen.getByRole("link", { name: "Maple installation" }).getAttribute("href")).toBe("/tasks?task=task");
+  expect(screen.getByRole("link", { name: /Service the furnace.*Done.*Key at 81 Maple Street/ }).getAttribute("href")).toBe("/tasks?task=furnace");
   expect(screen.getByRole("link", { name: /Voicemail.*Maple Street/ }).getAttribute("href")).toBe("/calls/call");
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).not.toContain(
     "/inbox/new?q=Maple&contact=pat",

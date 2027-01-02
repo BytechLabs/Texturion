@@ -91,7 +91,7 @@ describe(budgetAlertCopy, () => {
       channel: "email",
       threshold: 100,
       limit: 100,
-    });
+    })("en");
     expect(copy.text).toContain("still buzzing");
     expect(copy.text).not.toMatch(/push (alerts )?(are|will be) paused/i);
     expect(copy.text).toMatch(/email alerts are paused/i);
@@ -103,7 +103,7 @@ describe(budgetAlertCopy, () => {
       channel: "push",
       threshold: 100,
       limit: 2000,
-    });
+    })("en");
     expect(copy.subject).toContain("stopped buzzing");
     expect(copy.text).toMatch(/push alerts for new texts are paused/i);
     expect(copy.text).toContain("2000");
@@ -114,7 +114,7 @@ describe(budgetAlertCopy, () => {
     // the rest survivable, and the one an alarmed reader forgets.
     for (const channel of ["email", "push"] as const) {
       for (const threshold of [80, 100] as const) {
-        const copy = budgetAlertCopy({ ...base, channel, threshold, limit: 100 });
+        const copy = budgetAlertCopy({ ...base, channel, threshold, limit: 100 })("en");
         expect(copy.text, `${channel}/${threshold}`).toContain(
           "still lands in your Loonext inbox",
         );
@@ -129,7 +129,7 @@ describe(budgetAlertCopy, () => {
     // real — the limits are ops-overridable per company, a column write.
     for (const channel of ["email", "push"] as const) {
       expect(
-        budgetAlertCopy({ ...base, channel, threshold: 80, limit: 100 }).text,
+        budgetAlertCopy({ ...base, channel, threshold: 80, limit: 100 })("en").text,
       ).toContain("we will raise your limit");
     }
   });
@@ -138,7 +138,7 @@ describe(budgetAlertCopy, () => {
     // A company with an ops override must be told its own number, or the email
     // is arguing from a figure that is not theirs.
     expect(
-      budgetAlertCopy({ ...base, channel: "email", threshold: 80, limit: 700 })
+      budgetAlertCopy({ ...base, channel: "email", threshold: 80, limit: 700 })("en")
         .text,
     ).toContain("700");
   });
@@ -151,7 +151,7 @@ describe(budgetAlertCopy, () => {
       channel: "email",
       threshold: 100,
       limit: 100,
-    });
+    })("en");
     expect(copy.text).toContain("midnight");
   });
 });

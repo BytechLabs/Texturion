@@ -126,16 +126,20 @@ const FR: NoticeCopy = {
 
 const NUMBER_NOTICES: Record<Locale, NoticeCopy> = { en: EN, "fr-CA": FR };
 
-/** `day` is when the number moves. Carriers move numbers in the North American day, so UTC names the right date. */
+/** The day a number moves, or "" when it isn't known. Carriers move numbers in the North American day, so UTC names the right date. */
+export function dayOfMove(locale: Locale, day: string | null): string {
+  const moment = day === null ? Number.NaN : Date.parse(day);
+  return Number.isNaN(moment)
+    ? ""
+    : new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" }).format(moment);
+}
+
+/** `day` is when the number moves. */
 export function numberNoticeWords(
   locale: Locale,
   kind: NumberNoticeKind,
   number = "",
   day: string | null = null,
 ): NoticeWords {
-  const moment = day === null ? Number.NaN : Date.parse(day);
-  const date = Number.isNaN(moment)
-    ? ""
-    : new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "UTC" }).format(moment);
-  return NUMBER_NOTICES[locale][kind](number, date);
+  return NUMBER_NOTICES[locale][kind](number, dayOfMove(locale, day));
 }

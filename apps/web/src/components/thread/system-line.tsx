@@ -182,7 +182,7 @@ export function eventSentence(
     case "note_attachment_removed": {
       return t("thread.sysNoteAttachmentRemoved", { by });
     }
-    // #224/#607 A3 — money moved. Five arms, delegated to one function so the
+    // #224/#607 A3 — money moved. Delegated to one function so the
     // shared trailing clause is written once (`paymentEventLine` below).
     //
     // Before this, every payment row fell off the end of this switch and
@@ -193,7 +193,9 @@ export function eventSentence(
     case "payment_paid":
     case "payment_cancelled":
     case "payment_refunded":
-    case "payment_disputed": {
+    case "payment_disputed":
+    case "payment_dispute_won":
+    case "payment_dispute_lost": {
       return paymentEventLine(event, event.type, by, t, locale);
     }
     case "quote_sent":

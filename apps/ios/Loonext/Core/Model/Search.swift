@@ -36,6 +36,8 @@ struct SearchTaskHit: Codable, Sendable {
     let matched_at: String
     /// #690: the task number, nil from a server that predates numbers.
     var number: Int? = nil
+    /// The line it was found by: a note on it, its description or address. Nil when the title says it.
+    var matched_line: String? = nil
 }
 
 struct SearchAttachmentHit: Codable, Sendable {

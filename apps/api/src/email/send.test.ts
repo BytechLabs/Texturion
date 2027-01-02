@@ -36,6 +36,7 @@ describe(sendEmail, () => {
     stubFetch(harness.route);
 
     const result = await sendEmail(env, {
+      locale: "en",
       to: "owner@example.com",
       subject: "Hello",
       html: "<p>Hi there</p>",
@@ -53,7 +54,7 @@ describe(sendEmail, () => {
       // #252: the body as given, plus the footer this layer appends so the two
       // MIME parts cannot disagree. Asserted whole rather than with `toContain`
       // because this is the one test that pins the ENTIRE payload shape.
-      text: `Hi there${  emailTextFooter()}`,
+      text: `Hi there${  emailTextFooter("en")}`,
       reply_to: "support@loonext.com",
     });
   });
@@ -64,7 +65,7 @@ describe(sendEmail, () => {
     ]);
     stubFetch(harness.route);
 
-    await sendEmail(env, { to: ["a@example.com", "b@example.com"], subject: "s", html: "h", text: "t" });
+    await sendEmail(env, { locale: "en", to: ["a@example.com", "b@example.com"], subject: "s", html: "h", text: "t" });
 
     const event = { event: "email_sent", distinctId: "loonext-api", properties: {} };
     expect(eventsCaptured("email_sent")).toEqual([event, event]);
@@ -77,7 +78,7 @@ describe(sendEmail, () => {
     stubFetch(harness.route);
 
     await expect(
-      sendEmail(env, { to: "x@example.com", subject: "s", html: "h", text: "t" }),
+      sendEmail(env, { locale: "en", to: "x@example.com", subject: "s", html: "h", text: "t" }),
     ).rejects.toThrow(/HTTP 422/);
     expect(eventsCaptured("email_sent")).toEqual([]);
   });
@@ -96,7 +97,7 @@ describe(sendEmail, () => {
     ]);
     stubFetch(harness.route);
     await expect(
-      sendEmail(env, { to: "x@example.com", subject: "s", html: "h", text: "t" }),
+      sendEmail(env, { locale: "en", to: "x@example.com", subject: "s", html: "h", text: "t" }),
     ).rejects.toThrow(/HTTP 422/);
   });
 
@@ -106,7 +107,7 @@ describe(sendEmail, () => {
     ]);
     stubFetch(harness.route);
     await expect(
-      sendEmail(env, { to: "x@example.com", subject: "s", html: "h", text: "t" }),
+      sendEmail(env, { locale: "en", to: "x@example.com", subject: "s", html: "h", text: "t" }),
     ).rejects.toThrow(/no message id/);
   });
 
@@ -125,7 +126,7 @@ describe(sendEmail, () => {
       endpoint("POST", AMAZON_EMAIL, () => ({ MessageId: "em_1" })),
     ]);
     stubFetch(harness.route);
-    await sendEmail(env, { to: "x@example.com", subject: "s", html: "h", text: "t" });
+    await sendEmail(env, { locale: "en", to: "x@example.com", subject: "s", html: "h", text: "t" });
     const body = emailIn(harness.callsTo("POST", AMAZON_EMAIL)[0].json());
     expect(body.reply_to).toBe("support@loonext.com");
     expect(body).not.toHaveProperty("headers");
@@ -138,6 +139,7 @@ describe(sendEmail, () => {
     ]);
     stubFetch(harness.route);
     await sendEmail(env, {
+      locale: "en",
       to: "x@example.com",
       subject: "s",
       html: "h",
@@ -159,6 +161,7 @@ describe(sendEmail, () => {
     ]);
     stubFetch(harness.route);
     await sendEmail(replyEnv, {
+      locale: "en",
       to: "x@example.com",
       subject: "s",
       html: "h",
@@ -179,6 +182,7 @@ describe(sendEmail, () => {
     ]);
     stubFetch(harness.route);
     await sendEmail(replyEnv, {
+      locale: "en",
       to: "support@loonext.com",
       subject: "s",
       html: "h",
@@ -196,6 +200,7 @@ describe(sendEmail, () => {
     ]);
     stubFetch(harness.route);
     await sendEmail(env, {
+      locale: "en",
       to: "x@example.com",
       subject: "s",
       html: "h",
@@ -234,7 +239,7 @@ describe("suppression (#386)", () => {
   it("still reaches our own inbox", async () => {
     const w = world([SUPPORT_EMAIL]);
     stubFetch(...w.routes);
-    await sendEmail(env, { to: SUPPORT_EMAIL, subject: "Contact form:\n Dana", text: "hi", html: "<p>hi</p>" });
+    await sendEmail(env, { locale: "en", to: SUPPORT_EMAIL, subject: "Contact form:\n Dana", text: "hi", html: "<p>hi</p>" });
     expect(w.sent).toMatchObject([{ to: [SUPPORT_EMAIL], subject: "Contact form: Dana" }]);
   });
 
@@ -246,6 +251,7 @@ describe("suppression (#386)", () => {
     stubFetch(...w.routes);
 
     await sendEmail(env, {
+      locale: "en",
       to: ["dead@example.com", "alive@example.com"],
       subject: "New text",
       text: "hi",
@@ -263,6 +269,7 @@ describe("suppression (#386)", () => {
     stubFetch(...w.routes);
 
     const result = await sendEmail(env, {
+      locale: "en",
       to: ["dead@example.com"],
       subject: "New text",
       text: "hi",
@@ -277,7 +284,7 @@ describe("suppression (#386)", () => {
     const w = world(["dead@example.com"]);
     stubFetch(...w.routes);
 
-    await sendEmail(env, { to: ["DEAD@Example.COM"], subject: "s", text: "t", html: "<p>t</p>" });
+    await sendEmail(env, { locale: "en", to: ["DEAD@Example.COM"], subject: "s", text: "t", html: "<p>t</p>" });
 
     expect(w.sent).toHaveLength(0);
   });
@@ -300,7 +307,7 @@ describe("suppression (#386)", () => {
       },
     );
 
-    await sendEmail(env, { to: ["someone@example.com"], subject: "s", text: "t", html: "<p>t</p>" });
+    await sendEmail(env, { locale: "en", to: ["someone@example.com"], subject: "s", text: "t", html: "<p>t</p>" });
 
     expect(sent).toHaveLength(1);
   });
@@ -336,6 +343,7 @@ describe("#252 the critical stream", () => {
     const senderEnv = { ...completeEnv(), EMAIL_FROM_CRITICAL: "billing@send2.loonext.com" };
     const w = sender(senderEnv);
     await sendEmail(senderEnv, {
+      locale: "en",
       to: ["owner@example.com"],
       subject: "A customer texted you",
       text: "Open Loonext to reply.",
@@ -349,6 +357,7 @@ describe("#252 the critical stream", () => {
     const senderEnv = { ...completeEnv(), EMAIL_FROM_CRITICAL: "billing@send2.loonext.com" };
     const w = sender(senderEnv);
     await sendEmail(senderEnv, {
+      locale: "en",
       to: ["owner@example.com"],
       subject: "Your number is released in 3 days",
       text: "Resubscribe to keep it.",
@@ -366,6 +375,7 @@ describe("#252 the critical stream", () => {
     expect(senderEnv.EMAIL_FROM_CRITICAL).toBeUndefined();
     const w = sender(senderEnv);
     await sendEmail(senderEnv, {
+      locale: "en",
       to: ["owner@example.com"],
       subject: "Your number is released in 3 days",
       text: "Resubscribe to keep it.",

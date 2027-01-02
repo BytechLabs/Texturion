@@ -42,6 +42,8 @@ data class SearchTaskHit(
     val matched_at: String,
     /** #690: the task number, so a picker can write `#T-142`. */
     val number: Int? = null,
+    /** The line it was found by: a note on it, its description or address. Null when the title says it. */
+    val matched_line: String? = null,
 )
 
 @Serializable

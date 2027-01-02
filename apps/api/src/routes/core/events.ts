@@ -83,6 +83,8 @@ export type ConversationEventType =
   | "payment_cancelled"
   | "payment_refunded"
   | "payment_disputed"
+  | "payment_dispute_won"
+  | "payment_dispute_lost"
   | "quote_sent"
   | "quote_accepted"
   | "quote_declined"

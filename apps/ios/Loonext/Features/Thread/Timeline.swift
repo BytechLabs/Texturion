@@ -429,6 +429,8 @@ let paymentTimelineEventTypes: Set<String> = [
     "payment_cancelled",
     "payment_refunded",
     "payment_disputed",
+    "payment_dispute_won",
+    "payment_dispute_lost",
 ]
 
 /// An event type read as words — the line for something this build does not
@@ -556,7 +558,9 @@ func eventLine(
          "payment_paid",
          "payment_cancelled",
          "payment_refunded",
-         "payment_disputed":
+         "payment_disputed",
+         "payment_dispute_won",
+         "payment_dispute_lost":
         return paymentEventLine(event, actor: actor, locale: locale)
     case "quote_sent",
          "quote_accepted",
@@ -696,6 +700,15 @@ func paymentEventLine(
     case "payment_disputed":
         head = money(cents).map { say("thread.sysPaymentDisputed", ["amount": $0]) }
             ?? say("thread.sysPaymentDisputedGeneric")
+
+    // How it ended (D365).
+    case "payment_dispute_won":
+        head = money(cents).map { say("thread.sysPaymentDisputeWon", ["amount": $0]) }
+            ?? say("thread.sysPaymentDisputeWonGeneric")
+
+    case "payment_dispute_lost":
+        head = money(cents).map { say("thread.sysPaymentDisputeLost", ["amount": $0]) }
+            ?? say("thread.sysPaymentDisputeLostGeneric")
 
     default:
         // Unreachable through `eventLine`, which routes only the five above.

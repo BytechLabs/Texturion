@@ -144,7 +144,6 @@ enum InboxStrings {
             "inbox.searchHeadingVoicemails": "Voicemails",
             "inbox.searchHeadingTemplates": "Saved replies",
             "inbox.taskDone": "Done",
-            "inbox.taskOpen": "Open task",
             "inbox.voicemailFallback": "Voicemail",
 
             // --- The multi-select bar (#275) ----------------------------------------
@@ -261,6 +260,7 @@ enum InboxStrings {
             "inbox.forYouAllCaughtUp": "No texts or tasks waiting for you",
             "inbox.forYouSectionSpamReview": "Marked spam, still texting",
             "inbox.forYouSectionUnassigned": "Unassigned tasks",
+            "inbox.forYouDispute": "Disputed, answer by {date}",
             "inbox.forYouNotTold": "Doesn’t know about the change",
             "inbox.forYouNotToldOptedOut": "Opted out, doesn’t know about the change",
             "inbox.forYouOptOutHint": "May want to stop getting texts",
@@ -544,7 +544,6 @@ enum InboxStrings {
             "inbox.searchHeadingVoicemails": "Messages vocaux",
             "inbox.searchHeadingTemplates": "Réponses enregistrées",
             "inbox.taskDone": "Terminée",
-            "inbox.taskOpen": "Tâche ouverte",
             "inbox.voicemailFallback": "Message vocal",
 
             // --- The multi-select bar (#275) ----------------------------------------
@@ -653,6 +652,7 @@ enum InboxStrings {
             "inbox.forYouAllCaughtUp": "Aucun texto ni tâche ne vous attend",
             "inbox.forYouSectionSpamReview": "Marquées comme pourriel, textent encore",
             "inbox.forYouSectionUnassigned": "Tâches non assignées",
+            "inbox.forYouDispute": "Contesté, répondre d'ici le {date}",
             "inbox.forYouNotTold": "Pas au courant du changement",
             "inbox.forYouNotToldOptedOut": "Désabonné, pas au courant du changement",
             "inbox.forYouOptOutHint": "Ne veut peut-être plus de textos",

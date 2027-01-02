@@ -150,6 +150,7 @@ import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.SearchContactHit
 import com.loonext.android.core.model.SearchConversationHit
 import com.loonext.android.core.model.SearchResult
+import com.loonext.android.core.model.SearchTaskHit
 import com.loonext.android.core.model.ScheduledMessage
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.scheduled.ScheduledSend
@@ -3052,34 +3053,7 @@ private fun SearchResultsPane(
                 SectionHeader(t("inbox.searchHeadingTasks"))
                 PaperCard {
                     result.tasks.forEachIndexed { index, task ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenTask(task.id) }
-                                .padding(horizontal = 15.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TaskRing(done = task.done)
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    task.title,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 13.sp,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    if (task.done) t("inbox.taskDone") else t("inbox.taskOpen"),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 1.dp),
-                                )
-                            }
-                        }
+                        SearchTaskRow(task, onClick = { onOpenTask(task.id) })
                         if (index != result.tasks.lastIndex) RowDivider()
                     }
                 }
@@ -3234,6 +3208,36 @@ private fun SearchAvatar(name: String, size: androidx.compose.ui.unit.Dp) {
         container = MaterialTheme.colorScheme.surfaceContainerHigh,
         content = MaterialTheme.colorScheme.onSurface,
     )
+}
+
+/** The ring says whether it is done. The line under the title is what it was found by, when the title doesn't say it. */
+@Composable
+internal fun SearchTaskRow(task: SearchTaskHit, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TaskRing(done = task.done)
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            task.matched_line?.let { line ->
+                Text(
+                    line,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 1.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 /** 22dp outline ring; done = lime fill + check (spec 00 task rows). */

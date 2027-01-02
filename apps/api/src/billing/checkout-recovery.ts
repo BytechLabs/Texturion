@@ -102,6 +102,7 @@ export async function remindAbandonedCheckout(
       `<p>${escapeHtml(sender).replaceAll("\n", "<br>")}</p>` +
       `<p><a href="${escapeHtml(unsubscribe)}">${escapeHtml(unsubscribeLabel)}</a></p>`,
     kind: "commercial",
+    locale,
     idempotencyKey: `checkout-recovery:${companyId}:${session.id}`,
     headers: {
       "List-Unsubscribe": `<${oneClick}>`,

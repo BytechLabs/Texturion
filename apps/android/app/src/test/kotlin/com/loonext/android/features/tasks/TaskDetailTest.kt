@@ -604,8 +604,9 @@ class TaskDetailTest {
     fun `one person working alone isn't told that nobody is going`() {
         server.answer("GET /v1/members", ONE_PERSON)
         show(visits(emptyList()))
-        waitUntil { !shows("Assign someone") }
-        compose.onNodeWithText("nobody yet", substring = true).assertDoesNotExist()
+        // Who works here is known a moment after the task is on screen.
+        waitUntil { !shows("Assign someone") && compose.onAllNodesWithText("nobody yet", substring = true).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Booked", substring = true).assertExists()
     }
 
     @Test

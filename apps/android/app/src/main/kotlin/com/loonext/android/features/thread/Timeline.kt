@@ -658,11 +658,17 @@ private fun paymentEventLine(
             }
         }
 
-        // Same words as `payments.disputedNote` on the strip, which says "Their
-        // bank has pulled this back": one event, one vocabulary.
         "payment_disputed" ->
             if (amount != null) say("thread.sysPaymentDisputed", "amount" to amount)
             else say("thread.sysPaymentDisputedGeneric")
+
+        // How it ended (D365).
+        "payment_dispute_won" ->
+            if (amount != null) say("thread.sysPaymentDisputeWon", "amount" to amount)
+            else say("thread.sysPaymentDisputeWonGeneric")
+        "payment_dispute_lost" ->
+            if (amount != null) say("thread.sysPaymentDisputeLost", "amount" to amount)
+            else say("thread.sysPaymentDisputeLostGeneric")
 
         // Unreachable — `PAYMENT_EVENT_TYPES` is the set of arms above and
         // `PaymentTimelineTest` holds the two to each other in both directions.
@@ -738,6 +744,8 @@ val PAYMENT_EVENT_TYPES = setOf(
     "payment_cancelled",
     "payment_refunded",
     "payment_disputed",
+    "payment_dispute_won",
+    "payment_dispute_lost",
 )
 
 /**

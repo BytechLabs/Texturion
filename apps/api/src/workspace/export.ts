@@ -18,8 +18,9 @@ import { unwrap } from "../routes/core/http";
 import { EXPORT_TABLES } from "./export-tables";
 import type { ExportTable } from "./export-tables";
 import { buildUsageExport } from './usage-export';
-import { emailLayout } from "../email/html";
-import { sendEmail } from "../email/send";
+import { emailButton, emailLayout, toHtml } from "../email/html";
+import { readerOf, sendWords } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
 import { EXPORTS_BUCKET } from "../storage/buckets";
@@ -434,6 +435,27 @@ async function putObject(
   if (error) throw new Error(`export upload ${path} failed: ${error.message}`);
 }
 
+export const readyWords = (link: string): WriteEmail => (locale) => {
+  const [subject, body, note, press] = locale === "fr-CA"
+    ? [
+        "Vos données Loonext sont prêtes",
+        "Votre exportation est prête.",
+        "Nous la supprimons après 7 jours. Vous pouvez en faire une autre en tout temps.",
+        "Télécharger vos données",
+      ]
+    : [
+        "Your Loonext data export is ready",
+        "Your export is ready.",
+        "We delete it after 7 days. You can make a new one any time.",
+        "Download your data",
+      ];
+  return {
+    subject,
+    text: `${body}\n\n${press}${locale === "fr-CA" ? " " : ""}: ${link}\n\n${note}\n`,
+    html: emailLayout(toHtml(body) + emailButton(press, link) + toHtml(note), locale),
+  };
+};
+
 /** Tell the person who asked. A right nobody is told about is not served. */
 async function notifyReady(
   env: Env,
@@ -441,22 +463,11 @@ async function notifyReady(
   row: ExportRow,
 ): Promise<void> {
   try {
-    const { data, error } = await db.auth.admin.getUserById(row.requested_by);
-    if (error || !data.user?.email) return;
-    const link = `${env.APP_ORIGIN}/settings/workspace`;
-    const { id: emailId } = await sendEmail(env, {
-      to: [data.user.email],
-      subject: "Your Loonext data export is ready",
-      text:
-        "Your export is ready to download.\n\n" +
-        `Get it here: ${link}\n\n` +
-        "We delete it after 7 days. You can make a new one any time.\n",
-      html: emailLayout(
-        `<p>Your export is ready to download.</p>` +
-          `<p><a href="${link}" style="color:#66801F;text-decoration:underline;">Get your export</a></p>` +
-          `<p style="font-size:14px;color:#6E7163;">We delete it after 7 days. You can make a new one any time.</p>`,
-      ),
-    });
+    const reader = await readerOf(db, row.requested_by);
+    if (!reader) return;
+    const { id: emailId } = await sendWords(
+      env, [reader.email], reader.locale, readyWords(`${env.APP_ORIGIN}/settings/workspace`),
+    );
 
     // #386 ask 4: keep the id the delivery outcome is recorded against. An
     // access request asks whether the person actually got their data — an

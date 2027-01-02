@@ -10,6 +10,32 @@
   ],
   "entries": [
     {
+      "id": "searchTaskNotes",
+      "date": "2027-01-02",
+      "href": "/tasks",
+      "en": {
+        "title": "Search finds what you wrote on a task",
+        "body": "A model number, a gate code or a measurement in a note on a task now comes up in search, and the result shows the line it is in."
+      },
+      "fr": {
+        "title": "La recherche trouve vos notes de tâche",
+        "body": "Un numéro de modèle, un code d’entrée ou une mesure notés sur une tâche apparaissent maintenant dans la recherche, avec la ligne où ils se trouvent."
+      }
+    },
+    {
+      "id": "textCode",
+      "date": "2027-01-02",
+      "href": "/settings/numbers",
+      "en": {
+        "title": "A QR code to text you",
+        "body": "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens."
+      },
+      "fr": {
+        "title": "Un code QR pour vous texter",
+        "body": "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",
@@ -1194,6 +1220,10 @@
     }
   ],
   "quietReleases": [
+    {
+      "date": "2027-01-02",
+      "reason": "A disputed card payment says until when to answer and how it ended; card payments aren't switched on for anyone yet."
+    },
     {
       "date": "2027-01-01",
       "reason": "A sample business on the website for people who have no workspace yet; nothing in the app changed."
