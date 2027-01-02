@@ -210,7 +210,9 @@ final class MoneyLineTests: XCTestCase {
         state.payments = payments
         state.quotes = quotes
         XCTAssertFalse(state.canAsk)
+        XCTAssertFalse(payments.canStart, "nobody knows yet what was finished last")
         await payments.load()
+        XCTAssertTrue(payments.canStart)
         await quotes.load()
         return state
     }

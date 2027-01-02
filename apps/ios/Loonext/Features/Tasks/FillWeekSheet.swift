@@ -13,7 +13,7 @@ struct FillWeekSheet: View {
     @State private var ask = FillAsk()
     @State private var answered: FillAsk?
     @State private var loaded: FilledWeek?
-    @State private var skipped: Set<String> = []
+    @State var skipped: Set<String> = []
     /// What somebody changed, by task.
     @State var chosen: [String: ChosenVisit] = [:]
     @State private var changing: BookingStart?
@@ -188,7 +188,7 @@ struct FillWeekSheet: View {
                 PlannerSheetHeading(title: text("contactsTasks.planNoRoom"))
                 ForEach(left) { task in
                     Button { changing = BookingStart(taskId: task.id) } label: {
-                        opens {
+                        OpensRow {
                             Text(task.title)
                                 .font(.golos(15, weight: .medium))
                                 .foregroundStyle(BrandColor.ink)
@@ -205,63 +205,22 @@ struct FillWeekSheet: View {
 
     private func row(_ job: [FilledVisit], lines: [String]) -> some View {
         let visit = job[0]
-        return HStack(spacing: 0) {
-            tick(visit)
-            // The days of one job can differ in their hours or people. Those are booked as they are, or left out.
-            if job.alike.count == 1 {
-                Button { change(job) } label: { opens { words(visit, lines) } }
-                    .buttonStyle(.plain)
-            } else {
-                VStack(alignment: .leading, spacing: 2) { words(visit, lines) }
-                    .multilineTextAlignment(.leading)
-                    .padding(.vertical, 10)
-                    .padding(.trailing, 14)
-                Spacer(minLength: 0)
+        // The days of one job can differ in their hours or people. Those are booked as they are, or left out.
+        var onOpen: (@MainActor () -> Void)?
+        if job.alike.count == 1 { onOpen = { change(job) } }
+        return VisitRow(
+            title: visit.title, isOn: !skipped.contains(visit.task_id), onToggle: { toggle(visit.task_id) }, onOpen: onOpen
+        ) {
+            Text(visit.title)
+                .font(.golos(15, weight: .medium))
+            ForEach(lines, id: \.self) { line in
+                Text(line)
+                    .font(.golos(13))
+                    .monospacedDigit()
             }
+            if let warning = warning(visit)?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
         }
-        .foregroundStyle(BrandColor.ink)
-        .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .id(visit.task_id)
-    }
-
-    @ViewBuilder
-    private func words(_ visit: FilledVisit, _ lines: [String]) -> some View {
-        Text(visit.title)
-            .font(.golos(15, weight: .medium))
-        ForEach(lines, id: \.self) { line in
-            Text(line)
-                .font(.golos(13))
-                .monospacedDigit()
-        }
-        if let warning = warning(visit)?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
-    }
-
-    /// Words that open something, with the arrow that says so.
-    private func opens<Words: View>(@ViewBuilder _ words: () -> Words) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) { words() }
-                .multilineTextAlignment(.leading)
-                .padding(.vertical, 10)
-            Spacer(minLength: 0)
-            RowChevron()
-        }
-        .padding(.trailing, 14)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-    }
-
-    private func tick(_ visit: FilledVisit) -> some View {
-        let isBooked = !skipped.contains(visit.task_id)
-        return Button { toggle(visit.task_id) } label: {
-            Image(systemName: isBooked ? "checkmark.square.fill" : "square")
-                .font(.scaled(IconSize.large))
-                .foregroundStyle(isBooked ? BrandColor.ink : BrandColor.muted600)
-                .frame(minWidth: 48, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(visit.title)
-        .accessibilityAddTraits(isBooked ? [.isToggle, .isSelected] : .isToggle)
     }
 
     // MARK: - Changing one before it is booked
@@ -315,12 +274,12 @@ struct FillWeekSheet: View {
             wallClockDate(visit.start), wallClockDate(visit.end), locale: appLocale, timeZone: .gmt
         )
         if week.people.count == 1 { return time }
-        let names = visit.assignee_ids.map(name)
+        // A line ends between two names and not inside one.
+        let names = visit.assignee_ids.map { name($0).replacingOccurrences(of: " ", with: "\u{00A0}") }
         return "\(time), \(names.isEmpty ? text("contactsTasks.planNobody") : listed(names, locale: appLocale))"
     }
 
     private func toggle(_ task: String) {
-        Haptics.tap()
         if skipped.contains(task) { skipped.remove(task) } else { skipped.insert(task) }
     }
 

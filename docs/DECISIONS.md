@@ -2083,8 +2083,8 @@ native parity — calls, texts, settings, teams, invites, tasks, notifications,
 auth, everything. Standing decisions:
 
 - **Stack.** Android: Kotlin + Jetpack Compose, `MaterialExpressiveTheme`
-  (material3 1.5.0-alpha24 — the Expressive APIs are internal in 1.4.0 stable),
-  AGP 9.3 / compileSdk 37 / minSdk 28, no DI framework (one hand-rolled
+  (material3 1.5.0 stable),
+  AGP 9.5 / compileSdk 37.2 / minSdk 28, no DI framework (one hand-rolled
   `AppGraph`). iOS: Swift 6 + SwiftUI, deployment target iOS 26 so Liquid
   Glass is native everywhere, XcodeGen (`project.yml`), SPM only. Both apps
   bundle Golos Text (OFL) and the calm-petrol G11 identity.
@@ -12838,6 +12838,10 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **Taking access away is Lou's to propose, and giving it is not.** Taking somebody off the team or taking back an invitation takes a press of its own. Inviting somebody and giving a role stay the person's.
 - **What is only a person's own is theirs to ask for:** what they have read, mute and follow, a task they follow, their saved views, their For you page and their notifications.
 - **A press covers what the card showed and nothing that came after.** Marking a conversation as read takes in every text in it and says that a text which failed was seen, and the Trash and spam take along whatever is in it by then. So when a text, a note, a call, a voicemail or a failed text comes in after the card, the press finds the card changed and does nothing, even where the two are a fraction of a second apart. A set that writes a note in the conversation itself goes on, and still stops where anybody else wrote in it while it ran: the customer, a colleague, or a text that went out by itself. Marking notifications as read is kept with the time Lou proposed it, which the server reads and Lou never writes, and the card says up to when. It takes a press of its own, because nothing read can be made unread.
+- **Taking somebody off the team has a card, and is never about the person asking.** The card names the person by their name and role, always says who gets their open work and says "Nobody" where nobody does, and says in the app's own words that they lose access now and their messages stay. It is pressed alone, and Lou cannot undo it. Lou does not propose it for the person asking, and a press does not run it on the row of whoever presses: leaving the workspace is theirs to do in the app. Nobody is given their own work as they leave. Somebody who is already off the team gets no card, since there is nothing to do, and neither does the owner, whom the app never lets go: Lou is told so where it proposes it, and a press stops at both before the app is asked.
+- **Time off has a card.** Adding days off says who is off and the first and the last day. Taking them back says whose days they are and which. Lou proposes it for anybody's own days, and for a colleague's only where the person asking is an owner or an admin, as the app keeps it: the app still decides at the press. What such a request asks for beyond the change, which week of the planner its answer shows and whether it is the app's own Undo, is written by the server and never by Lou. Lou is not told of those fields, they are on no card, and a kept request that holds anything else there is not sent. It is never the app's own Undo, so the crew is told as for a change a person makes. Where the person whose days they are reads like another of the crew, nothing is proposed. The card for adding days says that visits already booked on those days stay booked, which the app says only once the days are saved. Days that are over where the workspace is are not proposed, and neither are days for somebody who is off the team.
+- **Why a change was not kept reaches the person in the server's words.** Some changes Lou asks for are not kept for a reason Lou cannot mend: two of the crew read alike, it is about the person asking, they have left already, it is the owner, it is a colleague's to do, or no card can show it whole. Lou is then handed a mark, and the server shows its own sentence in the mark's place, in the person's language. Lou writes none of it, since a sentence of Lou's own about it has no record behind it and the check of an answer drops those. A mark the tool did not give in that answer shows nothing. The sentence says itself what it is about, from the change that was refused: the person by name and role as a card names them ("Sample Roofer (Member, no longer on the crew) is already off the team, so there is nothing to change."), or the title its card would have had ("Add time off: only an owner or an admin can do this for somebody else."). What is said of a person is worded for the change it stops. Where the person or the title cannot be read, Lou gets no mark. Each refusal has a number of its own, the mark stands alone on its line, and the line over it may not end in a colon, so nothing Lou writes can make it read as being about somebody else.
+- **A change that is one yes or no has a title that is true for both answers.** "Say whether anything is left to bill" stands over the request that says so and over the one that takes it back, and its line says which: "Left to bill: Nothing more" or "Left to bill: Still something". A yes or no whose label names a thing has a name for each answer, and one with a name for only one of the two is on no card. Making money owed again says on its card that a link the customer was sent to pay it works again, unless it has run out.
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
 
@@ -12949,6 +12953,34 @@ A new business pays, and then gives the details US carriers register it under. W
 - **Nothing is sent until the last step is done, so until then somebody can go back.** The last step shows the business's name to carriers in full, and that is where a typing mistake is seen.
 - **One sentence for one fault.** A phone number that is too short says that it needs 10 digits, wherever it is typed.
 - In French a carrier is a "fournisseur", the number customers text is the "numéro d'affaires", and the tax number is the "numéro d'entreprise de l'ARC", because one word stood for two of them. A company's legal name is its "dénomination sociale", so that "nom légal" is only ever a person's.
+
+## D359 - a row names the colleague who texted last
+
+In a crew "You: On my way" stood in front of a text Sam had sent. Dana read that they had answered, or wondered when they did.
+
+- **"You" is the reader.** Another person's text has their first name, "Sam: On my way", in the inbox and on For you. The customer's own name keeps its room, so the last name stays out. A colleague without a name is "Teammate". The app's own texts keep "Automatic:".
+- **Notes stay as they are.** Their sign says that the crew wrote it, and a name beside it would be a second thing to read.
+- **Both lists read the line from one place**, `conversation_previews` in the database. For you had its own way: somebody who wrote after hours stood there as "You: Thanks, we are closed", as if the reader had answered. It shows what the customer wrote now, as the inbox does.
+
+## D355 - a visit can stay, or go somewhere else, when its day moves (amends D218, D246, D354)
+
+"Move day" took everything along. Rain stops the fence and not the kitchen, and somebody who is sick can hand over two
+visits and keep the third. So far that meant moving the day and then putting visits back one by one, or never using it.
+
+- **Each visit has a tick.** Without it the visit stays, in the same row, which turns grey and says so: "Stays
+  12:30 – 2 PM". The server works the day out again without it, so the others can use the room it leaves or keeps.
+- **Pressing a visit opens the form it is booked with**, as in "Book all" (D354). It takes another day, time or person for
+  that visit alone. Only the list saves it, together with everything else, so one Undo takes all of it back.
+- **On another day a booked visit keeps its own time**, unless somebody going is busy then and another time is free. The
+  customer said yes to ten o'clock, so a new time has to solve something. "Book all" has no such promise and takes the
+  first time that is free.
+- **Put back exactly where it was, it stays.** That is the same as taking the tick off, and nobody is asked about a text.
+- **The rows keep the order of the day.** D246 put the ones to look at first, under a heading for each day. Rows that can
+  be pressed must not jump away under a thumb, so a problem is said in its own row.
+- **The day that is marked is the one most visits go to**, and not the first one with room for any. Only a visit that goes
+  somewhere else says its day, so the exception is what stands out.
+- Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
+- One visit alone has no tick. Leaving it out would be the same as Cancel.
 
 ## D362 - a Canadian mobile number moves without a PIN, and its owner hears about the carrier's text
 

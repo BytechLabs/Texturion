@@ -25,7 +25,7 @@ import type { MemberRole } from "@loonext/shared";
 import words from "./lou-card-words.json";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
-import { louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
+import { LOU_SERVER_SETS, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 import { LOU_ONE_THING, louFieldTable, louIsCustomerOf, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
@@ -44,8 +44,10 @@ interface CardWords {
   readonly valuesOf: Readonly<Record<string, Pairs>>;
   readonly reaches: Readonly<Record<LouReach, Pair>>;
   /** What a record is called where its name is made of others: "Text to {who}". */
-  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper" | "leftCrew", Pair>>;
+  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor" | "daysThrough" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper" | "leftCrew", Pair>>;
   readonly says: Readonly<Record<"yes" | "no" | "nothing" | "nobody" | "lous" | "leftOut" | "more" | "hidden", Pair>>;
+  /** What else a change does that its lines do not say, by operation, in the app's own words for it. */
+  readonly also: Pairs;
 }
 
 export const LOU_CARD_WORDS: CardWords = words as unknown as CardWords;
@@ -121,7 +123,12 @@ function kindOf(op: string, field: string, shape: unknown): LouCardKind | null {
     const names = valueNames(op, field);
     return names !== undefined && listed.every((one) => Object.hasOwn(names, one)) ? "choice" : null;
   }
-  if (node.type === "boolean") return "yes_no";
+  if (node.type === "boolean") {
+    // Yes and no answer a label that asks a question. Where the label names a thing, each of the two has a name of its own.
+    const names = valueNames(op, field);
+    if (names === undefined) return "yes_no";
+    return Object.hasOwn(names, "true") && Object.hasOwn(names, "false") ? "choice" : null;
+  }
   if (node.type === "integer" || node.type === "number") return field.endsWith("_cents") ? "amount" : "number";
   if (node.type !== "string") return null;
   if (node.format === "date-time") return "time";
@@ -175,6 +182,14 @@ export const LOU_SENDS_THE_SERVERS_WORDS: readonly string[] = [
  */
 export const LOU_SHOWN_WITH: Readonly<Record<string, readonly string[]>> = {
   "PATCH /v1/scheduled-messages/:id": ["body"],
+};
+
+/**
+ * Fields a card says whether or not the request holds them. Taking somebody off the team
+ * always says who gets their open work, and says "Nobody" where the request names nobody.
+ */
+export const LOU_ALWAYS_SAID: Readonly<Record<string, readonly string[]>> = {
+  "DELETE /v1/members/:id": ["reassign_to"],
 };
 
 /**
@@ -253,11 +268,12 @@ function anyNames(): LouNames {
  * that nothing is kept that nobody could be shown: whatever stops a card for a reason that
  * is in the request stops it here, while Lou can still write it another way.
  */
+/** What Lou is told of a change no card can show whole: nothing Lou can mend, so the person hears it. */
+export const LOU_CARD_NOT_IN_FULL = "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.";
+
 export function louCardRefusal(proposal: LouProposal): string | null {
   const operation = louOperation(proposal.op);
-  if (operation === undefined || !louCardFields(operation).offered || LOU_CARD_NOT_YET.includes(operation.op)) {
-    return "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.";
-  }
+  if (operation === undefined || !louCardFields(operation).offered || LOU_CARD_NOT_YET.includes(operation.op)) return LOU_CARD_NOT_IN_FULL;
   const unshown = [...new Set([...louCardUnshown(operation, proposal.body, proposal.query), ...proposal.leftOut.filter((field) => !louCardFields(operation).shown.has(field))])].toSorted();
   if (unshown.length > 0) return `Loonext cannot show these fields to the person yet, so leave them out or leave the change to the person: ${unshown.join(", ")}.`;
   // What the card takes from the record stands in here: only what the request itself holds is tried.
@@ -271,8 +287,19 @@ export function louCardRefusal(proposal: LouProposal): string | null {
 /** The fields of a request that a card cannot show, by name. Empty where it can show all of it. */
 export function louCardUnshown(operation: LouOperation, body: unknown, query: unknown = null): string[] {
   const { shown } = louCardFields(operation);
-  const held = [...(isRecord(body) ? Object.keys(body) : []), ...(isRecord(query) ? Object.keys(query) : [])];
+  const held = [...said(operation.op, "body", body), ...said(operation.op, "query", query)].map(([field]) => field);
   return [...new Set(held.filter((field) => !shown.has(field)))].toSorted();
+}
+
+/**
+ * The fields of one part of a request that are the change, each with its value. What the
+ * server writes itself there is not the change and is on no card: the check of the
+ * request holds it to the one value the server writes.
+ */
+function said(op: string, part: "body" | "query", held: unknown): [string, unknown][] {
+  const sets = own(LOU_SERVER_SETS, op);
+  const servers = sets?.in === part ? sets.names : [];
+  return Object.entries(isRecord(held) ? held : {}).filter(([field]) => !servers.includes(field));
 }
 
 /**
@@ -466,7 +493,9 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     }
     if (kind === "choice") {
       // A choice can be a word or yes and no: each has a name of its own.
-      const name = typeof value === "string" || typeof value === "boolean" ? own(valueNames(proposal.op, field) ?? {}, String(value))?.[at] : undefined;
+      // The words "true" and "false" are not a yes and a no: only the values themselves have those names.
+      const isWord = typeof value === "string" && value !== "true" && value !== "false";
+      const name = typeof value === "boolean" || isWord ? own(valueNames(proposal.op, field) ?? {}, String(value))?.[at] : undefined;
       if (name === undefined) throw new NoCardError();
       return [plain(name)];
     }
@@ -528,12 +557,20 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
       if (label === undefined) throw new NoCardError();
       return { label, now: [named(proposal.ids[one.name], one.table)], was: null, words: false, kept: false };
     });
-    const held = [...Object.entries(body), ...Object.entries(isRecord(proposal.query) ? proposal.query : {})];
+    const held = [...said(proposal.op, "body", body), ...said(proposal.op, "query", proposal.query)];
     for (const [field, value] of held) {
       const kind = fields.shown.get(field);
       const label = labelPair(proposal.op, field)?.[at];
       if (kind === undefined || label === undefined) throw new NoCardError();
       lines.push({ label, now: written(field, kind, value, nowIn), was: wasOf(field), words: kind === "words" && typeof value === "string" && value !== "", kept: false });
+    }
+    for (const field of own(LOU_ALWAYS_SAID, proposal.op) ?? []) {
+      if (held.some(([name]) => name === field)) continue;
+      const kind = fields.shown.get(field);
+      const label = labelPair(proposal.op, field)?.[at];
+      if (kind === undefined || label === undefined) throw new NoCardError();
+      // Nothing is said for it in the request, and the card says that in words.
+      lines.push({ label, now: written(field, kind, null, nowIn), was: null, words: false, kept: false });
     }
     for (const field of own(LOU_SHOWN_WITH, proposal.op) ?? []) {
       if (Object.hasOwn(body, field)) continue;
@@ -543,6 +580,8 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
       lines.push({ label, now: [plain(readable(saved))], was: null, words: true, kept: true });
     }
     const notes: string[] = [];
+    const also = own(LOU_CARD_WORDS.also, proposal.op)?.[at];
+    if (also !== undefined) notes.push(also);
     if (proposal.leftOut.length > 0) {
       const labels = proposal.leftOut.map((field) => {
         const label = labelPair(proposal.op, field)?.[at];

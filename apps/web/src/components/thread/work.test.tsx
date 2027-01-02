@@ -263,6 +263,20 @@ it("D345: a new payment starts with the work finished last", async () => {
   await waitFor(() => expect(panel.getByLabelText("What for")).toHaveProperty("value", "Swap the water heater"));
 });
 
+it("offers a new payment only once it knows what was finished last", async () => {
+  const answer = apiFetch.getMockImplementation() as (path: string, options?: object) => Promise<unknown>;
+  const known = Promise.withResolvers<null>();
+  apiFetch.mockImplementation((path: string, options?: object) =>
+    path.endsWith("/payment-requests") ? known.promise.then(() => answer(path, options)) : answer(path, options));
+  const { panel } = await show({ done: [{ task_id: "t1", title: "Swap the water heater" }] });
+  const both = { name: "Send a quote or ask for a payment" };
+  expect(panel.queryByRole("button", both)).toBeNull();
+  known.resolve(null);
+  fireEvent.keyDown(await panel.findByRole("button", both), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "New payment" }));
+  await waitFor(() => expect(panel.getByLabelText("What for")).toHaveProperty("value", "Swap the water heater"));
+});
+
 it("offers On my way on the day of a visit, and says what the press will send", async () => {
   const { bar } = await show({ tasks: [task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" })] });
   await expect(bar.findByText(/^Today 1/)).resolves.toBeInstanceOf(Element);

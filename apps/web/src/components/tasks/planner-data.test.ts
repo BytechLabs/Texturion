@@ -232,6 +232,15 @@ describe("what a save sends", () => {
     expect([when("sam"), when("sam", "mia"), when()]).toEqual(Array.from({ length: 3 }, () => ({ start: "13:00", end: "14:00" })));
     expect(when("mia")).toEqual({ start: "11:00", end: "12:00" });
     expect(timesInPlan(crew, { ...planned, dates: ["2026-12-23"] }, ["sam"], planned.dates)).toEqual({ start: "08:00", end: "09:00" });
+    // One that is booked keeps the time it has, unless somebody is busy then and another time is free.
+    const moves = { ...planned, booking: booking("b1", { task_id: "quote", date: "2026-12-21", start: "10:00", end: "11:30" }) };
+    expect(timesInPlan(crew, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
+    const busy = { ...crew, bookings: [booking("b2", { assignee_id: "mia", start: "11:00", end: "12:00" })] };
+    expect(timesInPlan(busy, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
+    const later = { ...busy, people: [person("mia", { "2026-12-22": free("12:00") })] };
+    expect(timesInPlan(later, moves, ["mia"], planned.dates)).toEqual({ start: "12:00", end: "13:00" });
+    const full = { ...crew, people: [person("mia")], bookings: [booking("b2", { assignee_id: "mia", start: "08:00", end: "16:00" })] };
+    expect(timesInPlan(full, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
   });
 
   it("has work on a day when one of those asked about is booked, or anybody when nobody is named", () => {

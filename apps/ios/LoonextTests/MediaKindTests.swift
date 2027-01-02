@@ -74,6 +74,21 @@ final class MediaKindTests: XCTestCase {
         XCTAssertEqual(messagePreview(snippet, locale: "fr-CA"), "Message audio")
     }
 
+    func testAPreviewNamesTheColleagueWhoTexted() throws {
+        func line(_ sender: String, locale: String = "en", automated: Bool = false) throws -> String {
+            let json = """
+            {"id":"m1","direction":"outbound","body":"On my way","created_at":"2026-07-24T00:00:00Z",
+             "has_attachments":false,"automated":\(automated),"sent_by_name":\(sender)}
+            """
+            return messagePreview(try JSONDecoder().decode(ConversationSnippet.self, from: Data(json.utf8)), locale: locale)
+        }
+        XCTAssertEqual(try line("\"Sam Rivera\""), "Sam: On my way")
+        XCTAssertEqual(try line("\"Sam Rivera\"", locale: "fr-CA"), "Sam : On my way")
+        XCTAssertEqual(try line("\"\""), "Teammate: On my way")
+        XCTAssertEqual(try line("null"), "You: On my way")
+        XCTAssertEqual(try line("null", automated: true), "Automatic: On my way")
+    }
+
     func testSharedKindIsNilForAMixedSet() {
         XCTAssertEqual(sharedMediaKind([.image, .image]), .image)
         XCTAssertNil(sharedMediaKind([.image, .audio]))

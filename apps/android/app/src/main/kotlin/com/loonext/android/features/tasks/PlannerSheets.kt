@@ -37,7 +37,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,7 +137,7 @@ internal fun BookingSheet(
     val week = remember(looked, besides) { if (besides == null) looked else looked.withVisits(besides) }
 
     // A visit already booked is moved: another day or person takes the place of the one chosen.
-    var adding by remember { mutableStateOf(editing == null) }
+    var adding by remember { mutableStateOf(editing == null || besides != null) }
     // One that is only planned moves to another day too, unless the job has several.
     val addsDays = adding && (besides == null || (planned?.dates?.size ?: 0) > 1)
     var taskId by remember { mutableStateOf(start.taskId.orEmpty()) }
@@ -149,7 +148,7 @@ internal fun BookingSheet(
     }
     val hadCrew = remember { people.size > 1 }
     var typedTimes by remember {
-        mutableStateOf((editing ?: start.after)?.let { it.start to it.end } ?: planned?.takeIf { addsDays }?.let { it.start to it.end })
+        mutableStateOf((editing ?: start.after)?.takeIf { besides == null }?.let { it.start to it.end } ?: planned?.takeIf { addsDays }?.let { it.start to it.end })
     }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
@@ -172,11 +171,13 @@ internal fun BookingSheet(
     // What the sheet was opened for. Its name leads to its own page.
     val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
-        ?: planned?.let { week.timesInPlan(it, start.assigneeIds, people, dates) }
+        ?: planned?.let { week.timesInPlan(it, start.assigneeIds, people, dates, editing) }
         ?: week.usualTimes(task, people.firstOrNull(), dates)
     val visit = editing?.let(week::visitOf).orEmpty()
     val left = week.visitsLeft(visit)
-    val clash = week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
+    // The drive there is only known to the server, so what it said counts until something changes.
+    val isAsPlanned = planned?.copy(warning = null) == PlannedTime(dates, begins, ends) && people == start.assigneeIds
+    val clash = planned?.warning?.takeIf { isAsPlanned } ?: week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
     // The late ones come first. What has a day already comes up when it is searched for.
@@ -224,7 +225,7 @@ internal fun BookingSheet(
         subtitle = named?.placeLine,
         onTitle = onOpenTask?.takeIf { named != null && !changed }?.let { open -> { open(taskId) } },
         menu = {
-            if (editing != null && task != null) {
+            if (editing != null && task != null && besides == null) {
                 VisitMenu(
                     listOfNotNull(
                         moreKey?.takeIf { !adding }?.let { LineAction(t(it)) { adding = true } },
@@ -238,7 +239,7 @@ internal fun BookingSheet(
             }
         },
         footer = {
-            if (editing != null && task?.repeats == true) {
+            if (editing != null && task?.repeats == true && besides == null) {
                 SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
             }
             InlineError(error)
@@ -528,7 +529,6 @@ internal fun PlannerSheet(
 ) {
     AppSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         closesOnTouch = closesOnTouch,
     ) {
         BackHandler(enabled = onBack != null) { onBack?.invoke() }

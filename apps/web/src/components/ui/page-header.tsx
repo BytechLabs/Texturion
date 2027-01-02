@@ -49,7 +49,8 @@ export function PageHeader({
       </div>
       {views && <div className="order-last w-full md:order-none md:w-auto">{views}</div>}
       <div className="contents" style={picking ? { visibility: "hidden" } : undefined}>
-        {secondary && <div className="flex flex-wrap items-center gap-2">{secondary}</div>}
+        {/* A long name beside them is cut before the buttons go to a second line. */}
+        {secondary && <div className={cn("flex items-center gap-2", shown === undefined ? "flex-wrap" : "shrink-0 max-[339px]:gap-0")}>{secondary}</div>}
         {primary}
       </div>
     </header>

@@ -66,7 +66,7 @@ describe("booking everything that waits", () => {
     apiFetch.mockResolvedValue({ ...filled, visits: [...visits, ...filled.visits], save: [...save, ...filled.save] });
     const onBook = open();
     const section = await screen.findByRole("region", { name: /^Dec 7\s–\s11, same as the week before$/ });
-    const lines = [...section.querySelectorAll("li span span")].map((line) => line.textContent.replaceAll(/\s/gu, " "));
+    const lines = [...section.querySelectorAll("li div > span")].map((line) => line.textContent.replaceAll(/\s/gu, " "));
     expect(lines).toStrictEqual(["Paint the house", "Mon – Tue, 8 AM – 4 PM, Mia and Sam", "Wed and Fri, 8 AM – 4 PM, Sam"]);
     expect(button("Book 6 visits").isConnected).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: /Paint the house/ }));

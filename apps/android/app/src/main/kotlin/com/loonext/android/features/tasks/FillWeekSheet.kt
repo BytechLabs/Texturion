@@ -1,24 +1,15 @@
 package com.loonext.android.features.tasks
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,12 +20,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.AppStrings
@@ -44,7 +30,6 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.features.thread.joinNames
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.FieldLabel
-import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.SkeletonList
@@ -56,7 +41,7 @@ import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
 
 /** What somebody chose instead for a task, with every day that was looked at for it. */
-private data class Chosen(val choice: BookingChoice, val looked: PlannerWeek) {
+internal data class Chosen(val choice: BookingChoice, val looked: PlannerWeek) {
     val visits: List<FilledVisit>
         get() = choice.dates.map {
             FilledVisit(choice.taskId, looked.task(choice.taskId)?.title.orEmpty(), it, choice.start, choice.end, choice.assigneeIds)
@@ -168,7 +153,8 @@ internal fun FillWeekSheet(
         val nobody = t("contactsTasks.planNobody")
         fun said(visit: FilledVisit) = listOfNotNull(
             TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale),
-            (joinNames(visit.assignee_ids.map(::nameOf), locale) ?: nobody).takeIf { week.people.size > 1 },
+            // A line ends between two names and not inside one.
+            (joinNames(visit.assignee_ids.map { nameOf(it).replace(' ', '\u00A0') }, locale) ?: nobody).takeIf { week.people.size > 1 },
         ).joinToString(", ")
 
         /** Nothing else of this list is in the way of a visit that was worked out, only of one that somebody chose. */
@@ -187,14 +173,20 @@ internal fun FillWeekSheet(
             val (task, title) = visits.first()
             // The days of one job can differ in their hours or people. Those are booked as they are, or left out.
             val alike = visits.groupBy { Triple(it.start, it.end, it.assignee_ids) }.values
-            VisitToBook(
+            VisitRow(
                 title,
-                lines = alike.map { days -> if (isOneDay) said(days.first()) else "${weekdays(days, locale)}, ${said(days.first())}" },
-                isBooked = task !in skipped,
-                warning = if (visits.first().carried) null else warningOf(visits.first()),
+                isOn = task !in skipped,
+                onToggle = { skipped = if (it) skipped - task else skipped + task },
                 onOpen = { change(visits) }.takeIf { alike.size == 1 },
                 isShown = task == changed,
-            ) { skipped = if (it) skipped - task else skipped + task }
+            ) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                for (days in alike) {
+                    val line = if (isOneDay) said(days.first()) else "${weekdays(days, locale)}, ${said(days.first())}"
+                    Text(line, style = MaterialTheme.typography.bodySmall)
+                }
+                visits.first().takeIf { !it.carried }?.let(::warningOf)?.let { WarningRow(it) }
+            }
         }
         if (again.isNotEmpty() && error == null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -273,58 +265,6 @@ private fun weekdays(visits: List<FilledVisit>, locale: String): String {
 private fun daysOf(visits: List<FilledVisit>, locale: String): String {
     val (first, last) = LocalDate.parse(visits.first().date) to LocalDate.parse(visits.last().date)
     return if (first == last) TimestampFormat.shortDate(first, locale) else TimestampFormat.dayRange(first, last, locale)
-}
-
-@Composable
-private fun VisitToBook(
-    title: String,
-    lines: List<String>,
-    isBooked: Boolean,
-    warning: PlannerWarning?,
-    /** Changes its day, its time or who goes. */
-    onOpen: (() -> Unit)?,
-    /** Scrolls until it is in view. */
-    isShown: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(isShown) {
-        if (!isShown) return@LaunchedEffect
-        withFrameNanos { }
-        place.bringIntoView()
-    }
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(place),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = isBooked, onCheckedChange = onChange, modifier = Modifier.semantics { contentDescription = title })
-            OpensRow(onOpen) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                for (line in lines) Text(line, style = MaterialTheme.typography.bodySmall)
-                warning?.let { WarningRow(it) }
-            }
-        }
-    }
-}
-
-/** Words that open something, with the arrow that says so. */
-@Composable
-private fun OpensRow(onOpen: (() -> Unit)?, modifier: Modifier = Modifier, words: @Composable ColumnScope.() -> Unit) {
-    val opens = onOpen?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
-    Row(modifier.fillMaxWidth().then(opens).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = words)
-        if (onOpen != null) {
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.Default),
-            )
-        }
-    }
 }
 
 /** Over the visits of one day. */

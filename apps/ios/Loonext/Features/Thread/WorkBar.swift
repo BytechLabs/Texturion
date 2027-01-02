@@ -15,6 +15,7 @@ struct WorkBar: View {
     let onOpen: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var spoken: String {
         let line = [lead.title, lead.detail].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -60,12 +61,13 @@ struct WorkBar: View {
                     .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
                     .foregroundStyle(lead.tone.ink)
                     // A time somebody was told is never cut off.
-                    .lineLimit(lead.told == nil ? 2 : nil)
+                    .lineLimit(lead.told == nil && !textSize.isAccessibilitySize ? 2 : nil)
                 if lead.warns {
                     PlannerWarningRow(text: lead.detail).foregroundStyle(lead.tone.ink)
                 } else if !lead.detail.isEmpty {
                     LineUnder(
-                        text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity), lines: isOutdated ? nil : 1
+                        text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity),
+                        lines: isOutdated || textSize.isAccessibilitySize ? nil : 1
                     )
                 }
             }
@@ -96,13 +98,16 @@ struct WordsAndStep<Words: View>: View {
 
     /// Narrower than this and the words are hard to read. It grows with the text.
     @ScaledMetric(relativeTo: .body) private var least: CGFloat = 150
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         if let step {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    words.frame(minWidth: least, idealWidth: least, maxWidth: .infinity)
-                    NextStepButton(step: step, tone: tone)
+                if !textSize.isAccessibilitySize {
+                    HStack(spacing: 8) {
+                        words.frame(minWidth: least, idealWidth: least, maxWidth: .infinity)
+                        NextStepButton(step: step, tone: tone)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     words
