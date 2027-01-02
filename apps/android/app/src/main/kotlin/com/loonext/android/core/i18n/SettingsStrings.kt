@@ -49,7 +49,7 @@ object SettingsStrings : AppStrings.Section {
 private val CLOSED_DATES_EN = mapOf(
     "settings.closedDatesTitle" to "Closed dates",
     "settings.textCodeTitle" to "QR code to text you",
-    "settings.textCodeHint" to "For your truck, cards or flyers. People point their camera at it and text you.",
+    "settings.textCodeHint" to "For your truck, cards or flyers.",
     "settings.textCodeNumber" to "Number",
     "settings.textCodeWords" to "Scan to text us",
     "settings.textCodeAlt" to "QR code that starts a text to {number}",
@@ -82,8 +82,7 @@ private val CLOSED_DATES_EN = mapOf(
 private val CLOSED_DATES_FR = mapOf(
     "settings.closedDatesTitle" to "Dates de fermeture",
     "settings.textCodeTitle" to "Code QR pour vous texter",
-    "settings.textCodeHint" to
-        "Pour votre camion, vos cartes ou vos dépliants. Les gens le balaient avec leur téléphone et vous textent.",
+    "settings.textCodeHint" to "Pour votre camion, vos cartes ou vos dépliants.",
     "settings.textCodeNumber" to "Numéro",
     "settings.textCodeWords" to "Balayez pour nous texter",
     "settings.textCodeAlt" to "Code QR qui commence un texto au {number}",

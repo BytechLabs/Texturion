@@ -535,7 +535,7 @@ export const settingsEn = {
 
   /* D367: the QR code people scan to text a number. */
   textCodeTitle: "QR code to text you",
-  textCodeHint: "For your truck, cards or flyers. People point their camera at it and text you.",
+  textCodeHint: "For your truck, cards or flyers.",
   textCodeNumber: "Number",
   textCodeWords: "Scan to text us",
   textCodeAlt: "QR code that starts a text to {number}",
@@ -1058,7 +1058,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planChangeFailed: "Impossible de changer le forfait. Réessayez.",
 
   textCodeTitle: "Code QR pour vous texter",
-  textCodeHint: "Pour votre camion, vos cartes ou vos dépliants. Les gens le balaient avec leur téléphone et vous textent.",
+  textCodeHint: "Pour votre camion, vos cartes ou vos dépliants.",
   textCodeNumber: "Numéro",
   textCodeWords: "Balayez pour nous texter",
   textCodeAlt: "Code QR qui commence un texto au {number}",

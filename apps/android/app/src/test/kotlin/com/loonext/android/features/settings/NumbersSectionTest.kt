@@ -172,8 +172,8 @@ class NumbersSectionTest {
     }
 
     @Test
-    fun `a crew member can share the code people scan to text the number`() {
-        show("starter", number("+14165550142"), role = "member")
+    fun `the code people scan to text a number is shared as a picture`() {
+        show("starter", number("+14165550142"), number("+14165550177"))
         waitFor("QR code to text you")
         compose.onNodeWithText("QR code to text you").performScrollTo().performClick()
         waitFor("Share picture")

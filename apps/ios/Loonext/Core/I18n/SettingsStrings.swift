@@ -126,7 +126,7 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
 private let settingsClosedDatesEn: [String: String] = [
     "settings.closedDatesTitle": "Closed dates",
     "settings.textCodeTitle": "QR code to text you",
-    "settings.textCodeHint": "For your truck, cards or flyers. People point their camera at it and text you.",
+    "settings.textCodeHint": "For your truck, cards or flyers.",
     "settings.textCodeNumber": "Number",
     "settings.textCodeWords": "Scan to text us",
     "settings.textCodeAlt": "QR code that starts a text to {number}",
@@ -160,7 +160,7 @@ private let settingsClosedDatesEn: [String: String] = [
 private let settingsClosedDatesFr: [String: String] = [
     "settings.closedDatesTitle": "Dates de fermeture",
     "settings.textCodeTitle": "Code QR pour vous texter",
-    "settings.textCodeHint": "Pour votre camion, vos cartes ou vos dépliants. Les gens le balaient avec leur téléphone et vous textent.",
+    "settings.textCodeHint": "Pour votre camion, vos cartes ou vos dépliants.",
     "settings.textCodeNumber": "Numéro",
     "settings.textCodeWords": "Balayez pour nous texter",
     "settings.textCodeAlt": "Code QR qui commence un texto au {number}",
