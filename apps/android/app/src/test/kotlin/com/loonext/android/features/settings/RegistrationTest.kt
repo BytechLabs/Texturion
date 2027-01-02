@@ -199,6 +199,7 @@ class RegistrationTest {
     fun `one person without an EIN gives one phone number, then enters the code sent to it`() {
         show()
         waitForText("Legal business name")
+        compose.waitUntil(10_000) { shows("Texas") && shows("jo@example.test") }
         press("No")
         waitForText("Without one, carriers allow you a single phone number.")
         entry("Legal first name").assertTextContains("Jo")
