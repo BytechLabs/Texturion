@@ -42,9 +42,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
+import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.contacts.samplePhoto
+import com.loonext.android.features.payments.PaymentRequestPage
 import com.loonext.android.features.tasks.TaskNoticeHost
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.tasks.askToText
@@ -595,6 +597,8 @@ class ConversationScreenTest {
     @Test fun `a new payment starts with the work finished last, and other words make it for something else`() {
         show(Given(firstTexts, happened, done = """{"task_id":"t9","title":"Replace the blower motor"}"""))
         waitFor("Sounds good")
+        val requests = server.graph.storeCache.flowOf<PaymentRequestPage>(CacheKeys.paymentRequests("co_1", "c1"))
+        waitUntil { requests.value != null }
         pressName()
         press("Send a quote or ask for a payment")
         press("New payment")
