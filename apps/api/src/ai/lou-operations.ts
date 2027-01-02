@@ -862,6 +862,7 @@ export const LOU_NO_ACTION: readonly string[] = [
   "DELETE /v1/push-subscriptions/:id",
   "POST /v1/ring-beacons",
   "POST /v1/tasks/enrich",
+  "POST /v1/tasks/:id/late-text",
   "POST /v1/visit-offers/preview",
 ];
 

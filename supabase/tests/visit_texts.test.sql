@@ -148,6 +148,24 @@ begin
     'Harbour Painting a du retard, toutes nos excuses. Votre rendez-vous est maintenant vers 10 h 30. '
     || 'Répondez à ce texto si ce moment ne vous convient pas.');
 
+  -- Somebody pressed "Don't send", and the customer still expects them earlier. The text can be had again, once.
+  perform pg_temp.expect('a text that waits is the one', public.api_offer_late_text(company, owner_id, porch, 'America/Toronto', 'company')
+    -> 0 ->> 'id', (select id::text from public.scheduled_messages where task_id = porch and status = 'held'));
+  foreach late_task in array array[porch, stairs] loop
+    update public.scheduled_messages set status = 'canceled', canceled_at = now() where task_id = late_task and status = 'held';
+    saved := public.api_offer_late_text(company, owner_id, late_task, 'America/Toronto', 'company');
+    perform pg_temp.expect('the text that came back', saved -> 0 ->> 'body', pg_temp.waiting(late_task));
+  end loop;
+  perform pg_temp.expect('a text that came back', pg_temp.waiting(porch),
+    'Harbour Painting is running late, sorry. Your appointment is now at about 10:30 AM. Reply here if you need a different time.');
+  perform pg_temp.expect('a French text that came back', saved -> 0 ->> 'body',
+    'Harbour Painting a du retard, toutes nos excuses. Votre rendez-vous est maintenant vers 10 h 30. '
+    || 'Répondez à ce texto si ce moment ne vous convient pas.');
+  update public.scheduled_messages set status = 'pending', approved_at = now(), approved_by = owner_id where task_id = porch and status = 'held';
+  perform pg_temp.expect('a text on its way', public.api_offer_late_text(company, owner_id, porch, 'America/Toronto', 'company')::text, '[]');
+  perform pg_temp.expect('somebody who may not text them', public.api_offer_late_text(company, gen_random_uuid(), stairs, 'America/Toronto', 'company')::text, '[]');
+  perform pg_temp.expect('another workspace', public.api_offer_late_text(gen_random_uuid(), owner_id, stairs, 'America/Toronto', 'company')::text, '[]');
+
   -- Coming back is a visit of its own, however soon. It isn't news about the one they were told of.
   insert into public.task_schedule_blocks(id, company_id, task_id, assignee_id, starts_at, ends_at, booked_at)
   values (gen_random_uuid(), company, fence, owner_id, arrived, arrived + interval '6 hours', now() - interval '5 days');

@@ -615,7 +615,7 @@ describe("#224 calling it off", () => {
     );
     expect(response.status).toBe(409);
     const body = await response.json<{ error: { message: string } }>();
-    expect(body.error.message).toContain("Refund it from your Stripe dashboard");
+    expect(body.error.message).toContain("A refund is made in your Stripe dashboard");
   });
 
   it("is idempotent on one that is already cancelled", async () => {

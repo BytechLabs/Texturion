@@ -113,10 +113,16 @@ class TextQuestion {
     /** The key of what went wrong with the last answer. */
     internal var problem by mutableStateOf<String?>(null)
 
-    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val changes = MutableSharedFlow<Set<String>>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** Something it asked about was answered, or it is gone: conversations and For you say what still waits. */
-    val answered: SharedFlow<Unit> = changes.asSharedFlow()
+    /**
+     * Something it asked about was answered, or it is gone: conversations and For you say what still waits.
+     * With the tasks whose text goes now, which say so before they are read again.
+     */
+    val answered: SharedFlow<Set<String>> = changes.asSharedFlow()
+
+    /** Somebody is being asked right now about the text for this task, so nothing else asks as well. */
+    internal fun isAbout(taskId: String?): Boolean = taskId != null && offers.any { it.task_id == taskId }
 
     internal fun ask(companyId: String, changed: Set<String?>, offers: List<TextOffer>, done: TaskNotice?) {
         fun still(before: List<TextOffer>) =
@@ -130,14 +136,21 @@ class TextQuestion {
         if (this.offers.isEmpty()) close()
     }
 
-    /** These have an answer. The others are still asked about. */
-    fun settle(ids: Collection<String>) {
+    /** These have an answer. The others are still asked about. Somebody pressed Send for [sent]. */
+    fun settle(ids: Collection<String>, sent: Collection<String> = emptyList()) {
+        val told = offers.filter { it.id in sent }.mapNotNull { it.task_id }.toSet()
         offers = offers.filterNot { it.id in ids }
-        if (offers.isEmpty()) close() else changes.tryEmit(Unit)
+        if (offers.isEmpty()) clear()
+        changes.tryEmit(told)
     }
 
     /** No answer: nothing is sent, and each text waits in its conversation. */
     fun close() {
+        clear()
+        changes.tryEmit(emptySet())
+    }
+
+    private fun clear() {
         offers = emptyList()
         optedOut = emptyList()
         done = null
@@ -145,7 +158,6 @@ class TextQuestion {
         skipped = emptySet()
         opened = null
         problem = null
-        changes.tryEmit(Unit)
     }
 }
 
@@ -272,7 +284,7 @@ private fun Question(graph: AppGraph, companyId: String, question: TextQuestion)
             val sent = repository.sendOffers(companyId, texts)
             // The others are on their way by now, so this failing leaves these waiting and says nothing.
             if (left.isNotEmpty()) runCatching { repository.dropOffers(companyId, left.map { it.id }) }
-            question.settle(offers.map { it.id })
+            question.settle(offers.map { it.id }, sent)
             val news = when {
                 sent.isEmpty() -> AppStrings.translate(locale, "contactsTasks.askTextGone")
                 sendsAt != null -> goesOut(sendsAt, locale, "thread.scheduledGoesOut")

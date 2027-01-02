@@ -28,7 +28,7 @@ function areaCodeJson(hint: AreaCodeHint) {
 areaCodesRoutes.get("/", (c) => {
   const parsed = querySchema.safeParse(c.req.query());
   if (!parsed.success) {
-    return errorResponse(c, "validation_failed", "Search for a city, a province, a state or an area code.");
+    return errorResponse(c, "validation_failed", "Search for a city, a province, a state or an area code.", { key: "apiRefusals.areaCodeSearchEmpty" });
   }
   const { q, country, locale } = parsed.data;
   const { cf } = c.req.raw;

@@ -48,7 +48,7 @@ struct TaskDetailView: View {
                     after: open.after, onSaved: model.refresh, onOffered: offered
                 )
             }
-            .sheet(isPresented: $isLate) { runningLateSheet }
+            .sheet(isPresented: $isLate) { lateSheet }
             .referencePickerSheet(
                 isPresented: $linkingOpen,
                 search: referenceSearchClosure(graph: graph, companyId: companyId, includeRecords: false),
@@ -61,6 +61,7 @@ struct TaskDetailView: View {
             .onChange(of: model.isDeleted) { _, isDeleted in
                 if isDeleted { dismiss() }
             }
+            .onChange(of: AskToText.shared.answers) { model.textAnswered() }
             .task(id: model.refreshes) {
                 await model.load()
                 async let offer: Void = model.loadOffer()
@@ -265,41 +266,11 @@ struct TaskDetailView: View {
         .id(model.resets)
     }
 
-    private var runningLateSheet: some View {
-        RunningLateSheet(
-            people: [me.user_id], meUserId: me.user_id, nameOf: { model.name(of: $0) }, load: model.loadLate
-        ) { change, message in
-            isLate = false
-            pushBack(change, message: message)
-        }
-    }
-
-    private func pushBack(_ change: BookingChange, message: String) {
-        let today = clock.today
-        Task {
-            do {
-                let saved = try await model.saveVisits(change, today: today)
-                let tasks = saved.tasks(of: change)
-                tell(saved, tasks: tasks, done: Toast.undoable(
-                    id: AppRouter.newNoticeId(), text: saved.news(message, locale: appLocale), locale: appLocale
-                ) {
-                    Task {
-                        do {
-                            tell(try await model.saveVisits(saved.undo, today: today), tasks: tasks)
-                        } catch {
-                            AppRouter.shared.say(error.userMessage)
-                        }
-                    }
-                })
-            } catch {
-                AppRouter.shared.say(error.userMessage)
-            }
-        }
-    }
-
-    private func tell(_ saved: SavedBookings, tasks: [String], done: ThreadNotice? = nil) {
-        model.refresh()
-        AskToText.shared.changed(tasks: tasks, offers: saved.offers, done: done, api: graph.api, companyId: companyId)
+    private var lateSheet: some View {
+        RunLateSheet(
+            graph: graph, companyId: companyId, meUserId: me.user_id, nameOf: { model.name(of: $0) },
+            today: clock.today, onChanged: model.refresh
+        )
     }
 
     /// Only while there is no visit ahead: the times offered are about the next one.
@@ -341,7 +312,8 @@ struct TaskDetailView: View {
         guard !task.isHidden else { return actions }
         if canWriteNotes {
             actions.sayOnMyWay = { model.sayOnMyWay($0) }
-            if task.on_my_way?.late == true { actions.runLate = { isLate = true } }
+            actions.runLate = { isLate = true }
+            actions.tellThem = { model.tellThem() }
         }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 

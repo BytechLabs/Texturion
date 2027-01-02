@@ -378,6 +378,7 @@ registrationRoutes.post("/otp", requireCapability("numbers.manage"), async (c) =
         c,
         "validation_failed",
         "That code is wrong or has expired. Request a new one and try again.",
+        { key: "apiRefusals.codeWrongOrOld" },
       );
     }
     throw error;
@@ -485,13 +486,14 @@ registrationRoutes.post("/enable-us", requireCapability("workspace.own"), async 
     );
   }
   if (company.us_texting_enabled) {
-    return errorResponse(c, "conflict", "US texting is already enabled.");
+    return errorResponse(c, "conflict", "US texting is already enabled.", { key: "apiRefusals.usTextingAlreadyOn" });
   }
   if (!company.stripe_customer_id) {
     return errorResponse(
       c,
       "conflict",
       "Complete checkout before enabling US texting.",
+      { key: "apiRefusals.usTextingPayFirst" },
     );
   }
 

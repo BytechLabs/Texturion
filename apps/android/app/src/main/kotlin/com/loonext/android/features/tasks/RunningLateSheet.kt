@@ -16,9 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.Segment
@@ -28,6 +30,41 @@ import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 
 private val DELAYS = listOf(30, 60, 120)
+
+/** The same for somebody about themselves, from the page they are on: the visit's or the conversation's. */
+@Composable
+internal fun RunLateSheet(
+    graph: AppGraph,
+    companyId: String,
+    meUserId: String,
+    nameOf: (String) -> String?,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val locale = LocalAppLocale.current
+    val monday = mondayOf(workspaceNow().toLocalDate())
+    val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
+    RunningLateSheet(
+        people = listOf(meUserId),
+        meUserId = meUserId,
+        nameOf = nameOf,
+        busy = false,
+        load = planner::late,
+        onDismiss = onDismiss,
+        onMove = { change, message ->
+            onDismiss()
+            graph.finish {
+                try {
+                    graph.saveVisits(planner, companyId, monday, change, message, locale, onChanged)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (cause: Exception) {
+                    graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
+                }
+            }
+        },
+    )
+}
 
 /**
  * Pushes what somebody still has today back, shows the new times first, and then offers to text the customers (D313).

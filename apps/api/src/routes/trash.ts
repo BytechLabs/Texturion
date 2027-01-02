@@ -111,7 +111,7 @@ async function mayMoveMessage(c: Ctx, id: string, deleted: boolean): Promise<boo
 }
 
 function notInTrash(c: Ctx) {
-  return errorResponse(c, "not_found", "That item is not in the Trash.");
+  return errorResponse(c, "not_found", "That item is not in the Trash.", { key: "apiRefusals.notInTrash" });
 }
 
 /** DELETE /v1/messages/:id — one message or internal note into the Trash. */
@@ -430,6 +430,7 @@ trashRoutes.post(
       throw new ApiError(
         "conflict",
         "Its conversation is in the Trash. Restore the conversation first.",
+        { key: "apiRefusals.conversationInTrashFirst" },
       );
     }
     if (result.outcome !== "restored") {
@@ -472,6 +473,7 @@ trashRoutes.delete(
       throw new ApiError(
         "conflict",
         "This workspace is under a legal hold, so nothing can be erased yet.",
+        { key: "apiRefusals.legalHold" },
       );
     }
     if (result.outcome !== "purged") {

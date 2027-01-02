@@ -565,6 +565,7 @@ export async function assertImportWithinRateLimit(
       "rate_limited",
       "Too many imports in a row. Wait a minute and upload the file again. " +
         "An import that was interrupted picks up where it left off.",
+      { key: "apiRefusals.tooManyImports" },
     );
   }
 }
@@ -1274,9 +1275,8 @@ async function liveContactIds(
  * edit stands or falls whole.
  */
 export const CONSENT_ATTEST_REFUSED_OPTED_OUT =
-  "This customer has asked this business to stop texting them, so consent " +
-  "cannot be recorded against them. Only they can lift that, by texting " +
-  "START from their own phone. Nothing in this edit was saved.";
+  "This customer is opted out of texts, so consent cannot be recorded for " +
+  "them. Nothing was saved.";
 
 /**
  * And the other rule the importer already follows: an existing basis is never
@@ -1288,9 +1288,8 @@ export const CONSENT_ATTEST_REFUSED_OPTED_OUT =
  * to overwrite, on the same three columns, from the same product.
  */
 export const CONSENT_ATTEST_ALREADY_RECORDED =
-  "This customer's consent is already on record and it stands. Recording it " +
-  "again would replace what actually happened with today's date. Nothing in " +
-  "this edit was saved.";
+  "This customer's consent is already on record and still counts. Recording " +
+  "it again would replace the real date with today's. Nothing was saved.";
 
 /** #246: which contact survives the merge. */
 export const mergeSchema = z.object({ into_contact_id: z.uuid() });
@@ -2521,10 +2520,10 @@ contactsRoutes.patch("/contacts/:id", requireCapability("conversations.note"), a
     // message itself), so asking about the basis first would answer the wrong
     // question with the wrong sentence.
     if (optOuts.length > 0) {
-      throw new ApiError("validation_failed", CONSENT_ATTEST_REFUSED_OPTED_OUT);
+      throw new ApiError("validation_failed", CONSENT_ATTEST_REFUSED_OPTED_OUT, { key: "apiRefusals.consentAfterOptOut" });
     }
     if (contact.consent_at !== null || contact.consent_source !== null) {
-      throw new ApiError("validation_failed", CONSENT_ATTEST_ALREADY_RECORDED);
+      throw new ApiError("validation_failed", CONSENT_ATTEST_ALREADY_RECORDED, { key: "apiRefusals.consentAlreadyKept" });
     }
   }
 
@@ -2612,7 +2611,7 @@ async function customerErasure(c: Context<AppEnv>, start: boolean) {
   );
   if (result.state === "not_found") return errorResponse(c, "not_found", "No such contact.");
   if (result.state === "legal_hold") {
-    return errorResponse(c, "conflict", "This workspace is under a legal hold, so nothing can be erased yet.");
+    return errorResponse(c, "conflict", "This workspace is under a legal hold, so nothing can be erased yet.", { key: "apiRefusals.legalHold" });
   }
   return c.json(result, start && result.state === "erasing" ? 202 : 200);
 }
@@ -3568,6 +3567,7 @@ contactsRoutes.post(
         c,
         "validation_failed",
         "Pick a different contact to merge into.",
+        { key: "apiRefusals.mergeSameContact" },
       );
     }
     if (result.outcome === "already_merged") {
@@ -3576,6 +3576,7 @@ contactsRoutes.post(
         "conflict",
         "One of these has already been merged. Open the surviving contact and " +
           "merge from there.",
+        { key: "apiRefusals.mergeAlreadyDone" },
       );
     }
 
@@ -3660,7 +3661,7 @@ contactsRoutes.post(
       return errorResponse(c, "not_found", "No such contact.");
     }
     if (result.outcome === "not_merged") {
-      return errorResponse(c, "conflict", "That contact was not merged.");
+      return errorResponse(c, "conflict", "That contact was not merged.", { key: "apiRefusals.contactNotMerged" });
     }
     if (result.outcome === "number_taken" && result.existing_contact_id) {
       return contactNumberTaken(c, result.existing_contact_id);
@@ -3732,6 +3733,7 @@ contactsRoutes.post(
             "conflict",
             `This workspace has hit its ${TAGS_PER_WORKSPACE}-tag limit. Merge ` +
               "the duplicates in Settings, under Saved replies and tags.",
+            { key: "apiRefusals.tagLimit", vars: { limit: String(TAGS_PER_WORKSPACE) } },
           );
         }
         return errorResponse(
@@ -3739,6 +3741,7 @@ contactsRoutes.post(
           "forbidden",
           "Your workspace keeps a set list of tags. Pick an existing one, or " +
             "ask an owner or admin to add this.",
+          { key: "apiRefusals.tagListIsSet" },
         );
       }
       if (!rows[0]) throw new Error("tag find-or-create: no row returned");
@@ -4038,12 +4041,14 @@ contactsRoutes.post(
       throw new ApiError(
         "validation_failed",
         "That does not look like a phone number.",
+        { key: "apiRefusals.notAPhoneNumber" },
       );
     }
     if (phone === contact.phone_e164) {
       throw new ApiError(
         "validation_failed",
         "That is already this customer's main number.",
+        { key: "apiRefusals.alreadyMainNumber" },
       );
     }
 
@@ -4069,6 +4074,7 @@ contactsRoutes.post(
       throw new ApiError(
         "validation_failed",
         `A contact can hold ${CONTACT_PHONE_CAP} extra numbers.`,
+        { key: "apiRefusals.contactNumberLimit", vars: { limit: String(CONTACT_PHONE_CAP) } },
       );
     }
 
@@ -4204,6 +4210,7 @@ contactsRoutes.post(
       throw new ApiError(
         "validation_failed",
         `A contact can hold ${ADDRESS_CAP} addresses.`,
+        { key: "apiRefusals.contactAddressLimit", vars: { limit: String(ADDRESS_CAP) } },
       );
     }
 
@@ -4411,12 +4418,14 @@ contactsRoutes.put(
         throw new ApiError(
           "validation_failed",
           `${field.label} is a dropdown, so it needs some choices.`,
+          { key: "apiRefusals.fieldNeedsChoices", vars: { name: field.label } },
         );
       }
       if (field.kind !== "select" && options !== null && options.length > 0) {
         throw new ApiError(
           "validation_failed",
           `${field.label} is not a dropdown, so it cannot have choices.`,
+          { key: "apiRefusals.fieldCantHaveChoices", vars: { name: field.label } },
         );
       }
     }

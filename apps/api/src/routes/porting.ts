@@ -284,6 +284,7 @@ async function portabilityRateLimit(
     c,
     "rate_limited",
     "Too many portability checks. Wait a minute and try again.",
+    { key: "apiRefusals.tooManyPortChecks" },
   );
 }
 

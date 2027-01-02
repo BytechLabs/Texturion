@@ -92,7 +92,7 @@ export async function assertNumberLevel(
     throw new ApiError("not_found", "No such conversation.");
   }
   if (args.need === "text" && level !== "text") {
-    throw new ApiError("forbidden", NOTE_ONLY_MESSAGE);
+    throw new ApiError("forbidden", NOTE_ONLY_MESSAGE, { key: "apiRefusals.numberReadOnly" });
   }
   return level;
 }
@@ -161,7 +161,7 @@ export async function requireConversationAccess(
   const level = await resolveConversationLevel(db, args);
   if (level === "none") throw noSuchConversation();
   if (args.need === "text" && level !== "text") {
-    throw new ApiError("forbidden", NOTE_ONLY_MESSAGE);
+    throw new ApiError("forbidden", NOTE_ONLY_MESSAGE, { key: "apiRefusals.numberReadOnly" });
   }
 }
 

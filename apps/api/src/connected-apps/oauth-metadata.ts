@@ -6,7 +6,7 @@
  * different things: the ways an app proves itself are the ones the token route
  * takes, and the permissions are the list in packages/shared.
  */
-import { APP_SCOPES, appScopeKind, PUBLIC_API_BASE } from "@loonext/shared";
+import { APP_SCOPES, appMayHold, appScopeKind, PUBLIC_API_BASE } from "@loonext/shared";
 
 import type { Env } from "../env";
 import type { AppAudience } from "./door";
@@ -18,6 +18,12 @@ export const APP_OAUTH_PATHS = Object.freeze({
   authorize: "/oauth/authorize",
   token: "/oauth/token",
 } as const);
+
+/**
+ * Where an app reads who issues the tokens for `/mcp` (RFC 9728): the
+ * well-known name, then the path of the place it is about.
+ */
+export const MCP_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource/mcp";
 
 /** The two things a token request can ask for. */
 export const APP_GRANT_TYPES = Object.freeze(["authorization_code", "refresh_token"] as const);
@@ -63,4 +69,40 @@ export function appAuthorizationServerMetadata(env: Origins): Readonly<Record<st
     // Every answer of the Allow page says who it is from (RFC 9207).
     authorization_response_iss_parameter_supported: true,
   });
+}
+
+/**
+ * What an app is asked to ask for at `/mcp`: every permission an app for one
+ * person may hold that only reads, by the one rule for who may hold what.
+ * Writing a draft is asked for once there is something here that writes one.
+ */
+export function mcpScopes(): readonly string[] {
+  const aPerson = { kind: "person", subscribesWebhooks: false } as const;
+  return Object.freeze(
+    [...new Set(APP_SCOPES.map((row) => (row as { scope?: unknown } | null)?.scope))].filter(
+      (scope): scope is string =>
+        typeof scope === "string" && appScopeKind(scope) === "read" && appMayHold(aPerson, scope),
+    ),
+  );
+}
+
+/** The document at `MCP_RESOURCE_METADATA_PATH`: this place, and the one server whose tokens work at it. */
+export function mcpResourceMetadata(env: Origins): Readonly<Record<string, unknown>> {
+  return Object.freeze({
+    resource: appResource(env, "mcp"),
+    authorization_servers: [appIssuer(env)],
+    scopes_supported: [...mcpScopes()],
+    // A token comes in the Authorization header and nowhere else.
+    bearer_methods_supported: ["header"],
+    resource_name: "Loonext",
+  });
+}
+
+/**
+ * What `/mcp` answers somebody it does not know (RFC 6750, RFC 9728): where
+ * the document above is, and what to ask for. Both are our own words, so
+ * neither can carry a quote.
+ */
+export function mcpChallenge(env: Origins): string {
+  return `Bearer resource_metadata="${env.API_ORIGIN}${MCP_RESOURCE_METADATA_PATH}", scope="${mcpScopes().join(" ")}"`;
 }

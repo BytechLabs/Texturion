@@ -35,6 +35,10 @@ struct TaskFieldValues {
     var customer: TaskCustomer?
     /// What they can be told on the day of the visit.
     var onMyWay: [OnMyWayChoice] = []
+    /// They go there today themselves, and may get there later.
+    var canRunLate = false
+    /// They still expect somebody earlier, and this person can text them the new time.
+    var canTell = false
     /// What they were told about today.
     var told: ToldCustomer?
     var reminder: TaskReminder?
@@ -81,6 +85,7 @@ struct TaskFieldActions {
     var sayOnMyWay: (@MainActor (OnMyWayChoice) -> Void)?
     /// Pushes back what they still have today. Nil when somebody else goes there.
     var runLate: (@MainActor () -> Void)?
+    var tellThem: (@MainActor () -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
@@ -137,6 +142,7 @@ struct TaskFields: View {
     @State private var typing: Typed?
     @Environment(\.appLocale) private var appLocale
     @Environment(\.workspaceZone) private var workspaceZone
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -349,13 +355,17 @@ struct TaskFields: View {
     private var customer: some View {
         if let customer = values.customer {
             TaskRowWithActions {
-                customerName(customer)
+                VStack(alignment: .leading, spacing: 0) {
+                    customerName(customer)
+                    // The button stands under the name there, and this belongs to the name.
+                    if typeSize.isAccessibilitySize { told }
+                }
             } actions: {
-                if let say = actions.sayOnMyWay, !values.onMyWay.isEmpty {
-                    NextStepButton(
-                        step: onMyWayStep(values.onMyWay, locale: appLocale, onLate: actions.runLate, onChoose: say),
-                        tone: .plain
-                    )
+                if let say = actions.sayOnMyWay, let step = onMyWayStep(
+                    values.onMyWay, locale: appLocale, onTell: values.canTell ? actions.tellThem : nil,
+                    onLate: values.canRunLate ? actions.runLate : nil, onChoose: say
+                ) {
+                    NextStepButton(step: step, tone: .plain)
                 }
                 if let openConversation = actions.openConversation {
                     TaskRowIconButton(
@@ -366,13 +376,7 @@ struct TaskFields: View {
                     TaskRowIconButton(title: text("contactsTasks.removeCustomer"), icon: "xmark") { setCustomer(nil) }
                 }
             }
-            if let told = values.told {
-                TaskRow(icon: nil, verticalPadding: 0) {
-                    Text(told.words)
-                        .font(.golos(13, weight: told.hasFailed ? .medium : .regular))
-                        .foregroundStyle(told.hasFailed ? BrandColor.destructive : BrandColor.ink)
-                }
-            }
+            if !typeSize.isAccessibilitySize { told }
         }
         if let reminder = values.reminder, let setReminder = actions.setReminder {
             Toggle(isOn: Binding(get: { reminder.isOn }, set: { setReminder($0) })) {
@@ -388,6 +392,28 @@ struct TaskFields: View {
                 }
             }
             .tint(BrandColor.accentMark)
+        }
+    }
+
+    @ViewBuilder
+    private var told: some View {
+        if let told = values.told {
+            // Close under the name, so it is about them and not about the address.
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if let sign = told.sign {
+                    Image(systemName: sign)
+                        .font(.scaled(IconSize.small))
+                        .accessibilityHidden(true)
+                }
+                Text(told.words)
+                    .font(.golos(13, weight: told.state == .holds ? .regular : .medium))
+            }
+            .foregroundStyle(told.ink)
+            .multilineTextAlignment(.leading)
+            .padding(.leading, TypeScale.scaledValue(for: 22) + 12)
+            .padding(.top, -3)
+            .padding(.bottom, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

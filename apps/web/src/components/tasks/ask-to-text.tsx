@@ -2,7 +2,7 @@
 
 import { SCHEDULED_BODY_MAX } from "@loonext/shared";
 import { ChevronDown, MessageCircleOff } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import type { UndoableToastOptions } from "@/components/ui/optimistic-undo";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/translate";
-import { useDropOfferedTexts, useSendOfferedTexts } from "@/lib/api/scheduled-messages";
+import { useDropOfferedTexts, useRefreshOffers, useSendOfferedTexts } from "@/lib/api/scheduled-messages";
 import type { TextOffer } from "@/lib/api/types";
 import { useCompanyId } from "@/lib/company/provider";
 import { formatPhone } from "@/lib/format/phone";
@@ -31,6 +31,25 @@ const QUESTION = "ask-to-text";
 interface Asked { offers: readonly TextOffer[]; optedOut: readonly TextOffer[]; done?: UndoableToastOptions }
 const NOTHING: Asked = { offers: [], optedOut: [] };
 let asked = NOTHING;
+const watchers = new Set<() => void>();
+
+function setAsked(next: Asked) {
+  asked = next;
+  for (const tell of watchers) tell();
+}
+
+function watch(tell: () => void) {
+  watchers.add(tell);
+  return () => { watchers.delete(tell); };
+}
+
+const nowAsked = () => asked.offers;
+const noneAsked = () => NOTHING.offers;
+
+/** What somebody is being asked about right now, so that nothing else asks it as well. */
+export function useAskedNow(): readonly TextOffer[] {
+  return useSyncExternalStore(watch, nowAsked, noneAsked);
+}
 
 /**
  * D317: nothing texts a customer until somebody has read it and pressed Send. Whatever
@@ -74,10 +93,10 @@ function whoOptedOut(offers: readonly TextOffer[], t: Translate): string | null 
 function show(next: Asked) {
   if (next.offers.length === 0) {
     if (asked.offers.length > 0) toast.dismiss(QUESTION);
-    asked = NOTHING;
+    setAsked(NOTHING);
     return;
   }
-  asked = next;
+  setAsked(next);
   const { offers, optedOut, done: change } = next;
   toast.custom(() => (
     <Question
@@ -97,7 +116,7 @@ function show(next: Asked) {
     // It grows upward, so its buttons stay where they are.
     style: { height: "auto" },
     // Swiped away is no answer: the texts stay where they are, in their conversations.
-    onDismiss: () => { asked = NOTHING; },
+    onDismiss: () => setAsked(NOTHING),
   });
 }
 
@@ -151,13 +170,17 @@ function Question({ offers, optedOut, done }: Asked) {
     if (companyId !== askedIn.current) toast.dismiss(QUESTION);
   }, [companyId]);
 
+  // Without an answer they wait in their conversations, which have said nothing of them until now.
+  const refresh = useRefreshOffers();
+  useEffect(() => refresh, [refresh]);
+
   const close = () => toast.dismiss(QUESTION);
 
   function onSend() {
     setProblem(null);
     const left = offers.filter((offer) => !chosen.includes(offer));
     send.mutate({
-      texts: chosen.map(({ id, body }) => ({ id, body: drafts[id] === body ? undefined : drafts[id] })),
+      texts: chosen.map(({ id, body, task_id }) => ({ id, task_id, body: drafts[id] === body ? undefined : drafts[id] })),
       drop: left.map(({ id }) => id),
     }, {
       onSuccess: ({ sent }) => {

@@ -155,7 +155,7 @@ leadSourcesRoutes.post(
     if (error) {
       // Somebody else added the same name between the lookup and the insert.
       if (error.code === "23505") {
-        throw new ApiError("validation_failed", `You already have a source called "${name}".`);
+        throw new ApiError("validation_failed", `You already have a source called "${name}".`, { key: "apiRefusals.leadSourceExists", vars: { name } });
       }
       throw new Error(`lead_sources insert failed: ${error.message}`);
     }
@@ -213,6 +213,7 @@ leadSourcesRoutes.patch(
         throw new ApiError(
           "validation_failed",
           `You already have a source called "${body.name}".`,
+          { key: "apiRefusals.leadSourceExists", vars: { name: body.name ?? "" } },
         );
       }
       throw new Error(`lead_sources update failed: ${error.message}`);
@@ -277,6 +278,7 @@ export async function assertOwnLeadSource(
     throw new ApiError(
       "validation_failed",
       "That source is archived. Bring it back first, or pick another.",
+      { key: "apiRefusals.leadSourceArchived" },
     );
   }
 }

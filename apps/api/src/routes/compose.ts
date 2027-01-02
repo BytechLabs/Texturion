@@ -489,7 +489,7 @@ async function prepareCompose(
     need: "text",
   });
   if (!number.number_e164 || number.status !== "active") {
-    throw new ApiError("conflict", "This number is not ready to send yet.");
+    throw new ApiError("conflict", "This number is not ready to send yet.", { key: "apiRefusals.numberNotReadyToText" });
   }
 
   // Company (business name — merge fields + audit; #393 identification setting;

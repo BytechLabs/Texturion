@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
 import { mmsMediaKind } from "@loonext/shared";
@@ -15,6 +16,7 @@ import { apiFetch } from "./client";
 import type { ApiError } from "./error";
 import { keys } from "./keys";
 import type { OutboundMedia } from "./messages";
+import type { TaskDetail, TextOffer } from "./types";
 import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
 import { useCompanyId } from "@/lib/company/provider";
 
@@ -205,18 +207,37 @@ export function useUpdateScheduledMessage() {
   });
 }
 
+/** Writes the text with a visit's new time again, for a customer who still expects somebody earlier (D313). */
+export function useOfferLateText() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) => apiFetch<{ offers: TextOffer[] }>(`/v1/tasks/${taskId}/late-text`, { method: "POST", companyId }),
+    // With nothing to offer somebody has told them in the meantime, and the task says so.
+    onSettled: () => refreshOffers(queryClient, companyId),
+  });
+}
+
 /** Send: lets offered texts go. The ones left out go nowhere. `sent` misses what a teammate settled first. */
 export function useSendOfferedTexts() {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ texts, drop }: { texts: { id: string; body?: string }[]; drop: string[] }) => {
+    mutationFn: async ({ texts, drop }: { texts: { id: string; body?: string; task_id?: string | null }[]; drop: string[] }) => {
       const answer = await apiFetch<{ sent: { id: string; sends_at: string | null }[] }>("/v1/scheduled-messages/send", {
-        method: "POST", companyId, body: { texts },
+        method: "POST", companyId, body: { texts: texts.map(({ id, body }) => ({ id, body })) },
       });
       // The others are on their way by now, so this failing leaves these waiting and says nothing.
       if (drop.length > 0) await dropOffers(companyId, drop).catch(() => undefined);
       return answer;
+    },
+    // A task says at once that they are being told, and not only when it is read again.
+    onSuccess: ({ sent }, { texts }) => {
+      for (const { id, task_id } of texts) {
+        if (!task_id || !sent.some((text) => text.id === id)) continue;
+        queryClient.setQueryData<TaskDetail>(keys.tasks.detail(companyId, task_id), (task) =>
+          task?.on_my_way ? { ...task, on_my_way: { ...task.on_my_way, sending: true } } : task);
+      }
     },
     onSettled: () => refreshOffers(queryClient, companyId),
   });
@@ -235,10 +256,18 @@ export function useDropOfferedTexts() {
 const dropOffers = (companyId: string, ids: string[]) =>
   apiFetch<undefined>("/v1/scheduled-messages/drop", { method: "POST", companyId, body: { ids } });
 
-/** They wait in the conversation and on For you, which must stop saying so. */
+/** For when the question about them is gone, however it was answered. */
+export function useRefreshOffers() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useCallback(() => refreshOffers(queryClient, companyId), [queryClient, companyId]);
+}
+
+/** They wait in the conversation and on For you, which must stop saying so, and a task says what its customer expects. */
 function refreshOffers(queryClient: QueryClient, companyId: string) {
   void queryClient.invalidateQueries({ queryKey: scheduledKeys.all(companyId) });
   void queryClient.invalidateQueries({ queryKey: keys.forYou(companyId) });
+  void queryClient.invalidateQueries({ queryKey: keys.tasks.details(companyId) });
 }
 
 export function useCancelScheduledMessage() {

@@ -762,7 +762,7 @@ async function resolveBusinessNumber(
   if (wanted) {
     const match = rows.find((r) => r.id === wanted);
     if (!match) {
-      return errorResponse(c, "conflict", "That number isn't active right now.");
+      return errorResponse(c, "conflict", "That number isn't active right now.", { key: "apiRefusals.numberInactiveNow" });
     }
     // The explicit choice's #106 access is enforced by the caller's downstream
     // 'text'-level gate; here we only resolve the id.
@@ -780,13 +780,14 @@ async function resolveBusinessNumber(
   });
   const usable = rows.filter((r) => access.levelFor(r.id) === "text");
   if (usable.length === 0) {
-    return errorResponse(c, "conflict", "You have no active number to call from.");
+    return errorResponse(c, "conflict", "You have no active number to call from.", { key: "apiRefusals.noNumberToCallFrom" });
   }
   if (usable.length > 1) {
     return errorResponse(
       c,
       "validation_failed",
       "Choose which of your numbers to call from.",
+      { key: "apiRefusals.chooseNumberToCallFrom" },
     );
   }
   return { phoneNumberId: usable[0].id, businessNumber: usable[0].number_e164 };
@@ -850,10 +851,11 @@ async function authorizeOutboundCall(
         c,
         "conflict",
         "This conversation has no callable number.",
+        { key: "apiRefusals.conversationCantBeCalled" },
       );
     }
     if (conversation.phone_numbers.status !== "active") {
-      return errorResponse(c, "conflict", "This number isn't active right now.");
+      return errorResponse(c, "conflict", "This number isn't active right now.", { key: "apiRefusals.numberInactiveNow" });
     }
     customer = conversation.contact_phone_e164;
     businessNumber = conversation.phone_numbers.number_e164;
@@ -1087,6 +1089,7 @@ callsRoutes.post("/calls/browser", requireCapability("conversations.send"), asyn
       c,
       "service_unavailable",
       "Calling is paused while we fix a problem. Texting still works.",
+      { key: "apiRefusals.callingPausedByUs" },
     );
   }
 
@@ -1146,6 +1149,7 @@ callsRoutes.post("/calls/browser", requireCapability("conversations.send"), asyn
       c,
       "conflict",
       "This number is on another call right now.",
+      { key: "apiRefusals.numberOnAnotherCall" },
     );
   }
 

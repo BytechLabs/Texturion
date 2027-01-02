@@ -171,32 +171,51 @@ export function dayMove(plan: StoredPlan, ask: {
     place(crew, start ?? sameTime(to, crew));
   }
 
-  const landed = landing(plan, placed, now, giveTo ? { from: person, to: giveTo } : undefined);
+  const landed = landing(plan, placed, now, { given: giveTo ? { from: person, to: giveTo } : undefined });
   // With no day asked for, it is the first one there was room on.
   const day = ask.to ?? landed.visits.at(0)?.date ?? to;
   return { ...landed, to: day, full: full.filter((date) => date !== day) };
 }
 
+/** When a customer was told that somebody would be there, and whether they are still on the road. */
+export interface Promised {
+  at: number;
+  driving: boolean;
+}
+
+interface Late {
+  date: string;
+  person: string;
+  /** By the customer's conversation. */
+  promised?: ReadonlyMap<string, Promised>;
+}
+
 /**
- * Where somebody's visits land when they run late. The next one moves by all of it. After that, free time between
- * two visits takes up the delay, so one far enough away stays where it is. Work that is under way stays too.
+ * Where somebody's visits land when they run late. The next one moves by all of it. When its customer was told a
+ * later time than the one it is booked for, that is the time they know, so it counts from there and is what it was.
+ * After that, free time between two visits takes up the delay, so one far enough away stays where it is. Work that
+ * is under way stays too.
  */
-export function dayLater(plan: StoredPlan, ask: { date: string; person: string; minutes: number }, now: number): LateDay {
-  const visits = visitsOn(plan, ask.date, ask.person, (block) => canBeLateFor(block, now))
-    .toSorted(([a], [b]) => ms(a.starts_at) - ms(b.starts_at));
+export function dayLater(plan: StoredPlan, ask: Late & { minutes: number }, now: number): LateDay {
+  const visits = visitsToBeLateFor(plan, ask, now);
   const placed = new Map<Block[], Times>();
+  const known = new Map<Block[], Times>();
   let delay = ask.minutes * MINUTE;
   let free: number | null = null;
   for (const crew of visits) {
     const start = ms(crew[0].starts_at);
-    if (free !== null) {
+    if (free === null) {
+      const told = Math.max(ask.promised?.get(conversationOf(plan, crew) ?? "")?.at ?? start, start);
+      delay += told - start;
+      known.set(crew, timesFrom(told, crew));
+    } else {
       const left = Math.max(delay - Math.max(start - free - ROAD, 0), 0);
       delay = Math.min(Math.ceil(left / QUARTER_HOUR) * QUARTER_HOUR, delay);
     }
     placed.set(crew, timesFrom(start + delay, crew));
     free = Math.max(free ?? 0, start + lengthOf(crew));
   }
-  const { visits: landed, ...change } = landing(plan, placed, now);
+  const { visits: landed, ...change } = landing(plan, placed, now, { known });
   // One that keeps its time would only be read as one that moves.
   const moved = landed.filter((visit) => visit.was).map((visit) => {
     const task = plan.tasks.find(({ id }) => id === visit.task_id);
@@ -206,10 +225,39 @@ export function dayLater(plan: StoredPlan, ask: { date: string; person: string; 
   return { ...change, visits: moved, to: ask.date, full: [] };
 }
 
+const conversationOf = (plan: StoredPlan, [{ task_id }]: Block[]) =>
+  plan.tasks.find(({ id }) => id === task_id)?.conversation_id ?? null;
+
+/** What somebody has that day, soonest first: what should have begun a while ago, and what they can still be late for. */
+function visitsByTheClock(plan: StoredPlan, { date, person }: Late, now: number): [begun: Block[][], ahead: Block[][]] {
+  const visits = visitsOn(plan, date, person, () => true).toSorted(([a], [b]) => ms(a.starts_at) - ms(b.starts_at));
+  return [visits.filter(([block]) => !canBeLateFor(block, now)), visits.filter(([block]) => canBeLateFor(block, now))];
+}
+
+/** Whoever is still driving to the one that should have begun last hasn't started there, whatever the calendar says. */
+function visitsToBeLateFor(plan: StoredPlan, ask: Late, now: number): Block[][] {
+  const [begun, ahead] = visitsByTheClock(plan, ask, now);
+  const last = begun.at(-1);
+  const conversation = last && conversationOf(plan, last);
+  const isOnTheRoad = conversation && ask.promised?.get(conversation)?.driving
+    && !ahead.some((crew) => conversationOf(plan, crew) === conversation);
+  return last && isOnTheRoad ? [last, ...ahead] : ahead;
+}
+
+/** The conversations with the customers somebody may have told when they'd come, before running late for them. */
+export function mayExpectThem(plan: StoredPlan, ask: Late, now: number): string[] {
+  const [begun, ahead] = visitsByTheClock(plan, ask, now);
+  return [...new Set([begun.at(-1), ahead.at(0)].flatMap((crew) => (crew && conversationOf(plan, crew)) ?? []))];
+}
+
 /** What the visits look like where they were placed, and what to send to save it. */
 function landing(
   plan: StoredPlan, placed: ReadonlyMap<Block[], Times>, now: number,
-  given?: { from?: string; to: string },
+  { given, known }: {
+    given?: { from?: string; to: string };
+    /** The time a customer knows, where that isn't the one in the calendar. */
+    known?: ReadonlyMap<Block[], Times>;
+  },
 ): Pick<DayMove, "visits" | "save" | "remove" | "texts"> {
   const remove: string[] = [];
   const moved = new Map<string, Block>();
@@ -245,7 +293,8 @@ function landing(
   const visits = [...placed.keys()].map((crew) => {
     const kept = crew.flatMap(({ id }) => booked.get(id) ?? []);
     const [{ task_id, date, start, end }] = kept;
-    const [was, until] = [crew[0].starts_at, crew[0].ends_at].map((time) => wallClock(ms(time), plan.timezone));
+    const before = known?.get(crew) ?? crew[0];
+    const [was, until] = [before.starts_at, before.ends_at].map((time) => wallClock(ms(time), plan.timezone));
     return {
       task_id, title: titles.get(task_id) ?? "", date, start, end,
       was: was.time === start && until.time === end ? null : { start: was.time, end: until.time },
