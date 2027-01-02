@@ -971,11 +971,15 @@ describe("on call", () => {
       about: t("Robin Diaz on call", "Friday to Monday"),
       lines: [],
       hears: [],
-      notes: [],
+      // What happens to a call with nobody on call hangs on settings Lou does not read: the card says what may.
+      notes: ["After hours, calls may ring everyone or go to voicemail, depending on your settings."],
       written: null,
       press: "careful",
     });
-    expect(louCard(proposal(OFF, { id: SHIFT_1 }, null, { press: "careful" }), seen, FR)).toMatchObject({ title: "Retirer un quart de garde" });
+    expect(louCard(proposal(OFF, { id: SHIFT_1 }, null, { press: "careful" }), seen, FR)).toMatchObject({
+      title: "Retirer un quart de garde",
+      notes: ["En dehors des heures, les appels peuvent faire sonner tout le monde ou aller à la messagerie vocale, selon vos réglages."],
+    });
     expect(louCard(proposal(OFF, { id: TASK_1 }, null, { press: "careful" }), seen, EN)).toBeNull();
   });
 });

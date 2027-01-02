@@ -319,7 +319,9 @@ export type LouRuledOut =
   /** It was called off with nobody's name on that: the app does not take such a one back. */
   | "called_off"
   /** The app may remove the record: it is for a quote, and no text of it is kept. */
-  | "would_remove";
+  | "would_remove"
+  /** Another record reads the same, so the change would leave one like it standing and no card could say which. */
+  | "there_twice";
 
 /**
  * Operations a record's own state decides. The app refuses one, does nothing, or does
@@ -327,13 +329,16 @@ export type LouRuledOut =
  * tool reads the record as the person, and a press reads it again before it sends
  * anything. `param` is the part of the path that names the record, `reads` the columns
  * read of it, each as text or as nothing, and `rules` says why not, as the route itself
- * decides it.
+ * decides it. `twins` are the columns that say all a person reads of such a record: where
+ * another record of the table holds the same in each, taking this one away changes nothing
+ * a person would see, and it is not proposed.
  */
 export interface LouOnlyWhile {
   readonly param: string;
   readonly table: string;
   readonly reads: readonly string[];
   readonly rules: (held: Readonly<Record<string, string | null>>) => LouRuledOut | null;
+  readonly twins?: readonly string[];
 }
 
 const BY_HAND: ReadonlySet<string> = new Set(PAID_BY_HAND);
@@ -366,6 +371,33 @@ export const LOU_ONLY_WHILE: Readonly<Record<string, LouOnlyWhile>> = {
       return null;
     },
   },
+  // The app keeps two shifts that read the same side by side. With one of them gone the person is on call as before.
+  "DELETE /v1/on-call/:id": {
+    param: "id",
+    table: "on_call_shifts",
+    reads: [],
+    rules: () => null,
+    twins: ["user_id", "starts_at", "ends_at", "phone_number_id"],
+  },
+};
+
+/**
+ * Operations that give somebody a stretch of time, where the app would keep a second one
+ * over a stretch they hold already: such a one adds nothing, and taking it away later would
+ * change nothing either, so it is not proposed. `who`, `first` and `last` name the fields of
+ * the body and the columns of the table alike, and a row counts only where `all` holds
+ * nothing: a shift for one number does not cover the others.
+ */
+export interface LouOnceOnly {
+  readonly table: string;
+  readonly who: string;
+  readonly first: string;
+  readonly last: string;
+  readonly all: string;
+}
+
+export const LOU_ONCE_ONLY: Readonly<Record<string, LouOnceOnly>> = {
+  "POST /v1/on-call": { table: "on_call_shifts", who: "user_id", first: "starts_at", last: "ends_at", all: "phone_number_id" },
 };
 
 /** One request, ready to be written down for its person's press. */
