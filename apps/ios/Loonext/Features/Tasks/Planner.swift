@@ -372,6 +372,7 @@ struct Planner: View {
     }
 
     private func pick(_ task: PlannerTask) {
+        if task.offer != nil { return openTask(task.id) }
         form = BookingStart(taskId: task.id, from: max(date, today))
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { registrationPhone } from "@loonext/shared";
+import { needsTransferPin, registrationPhone } from "@loonext/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -49,7 +49,11 @@ export default function PortCarrierPage() {
   if (!ready || !onboarding.snapshot) return <StepLoading />;
 
   const isWireless = port.isWireless === true;
-  const progress = stepProgress("number");
+  const needsPin = needsTransferPin({
+    country: onboarding.company?.country ?? "US",
+    is_wireless: isWireless,
+  });
+  const progress = stepProgress("number", { port: "carrier" });
 
   function onContinue() {
     const isWrong = findWrong([
@@ -61,7 +65,7 @@ export default function PortCarrierPage() {
         billingPhoneNumber.trim() === "" || registrationPhone(billingPhoneNumber) !== null,
         t("apiRefusals.registrationPhone"),
       ],
-      ["pin", !isWireless || pinPasscode.trim() !== "", t("onboarding.portPinError")],
+      ["pin", !needsPin || pinPasscode.trim() !== "", t("onboarding.portPinError")],
     ]);
     if (isWrong) return;
     onboarding.savePortDraft({
@@ -159,21 +163,26 @@ export default function PortCarrierPage() {
 
         {isWireless ? (
           <div className="space-y-2">
-            <Label htmlFor="pin">{t("onboarding.portPinLabel")}</Label>
+            <Label htmlFor="pin" className="block">
+              {t("onboarding.portPinLabel")}
+              {needsPin ? null : (
+                <span className="font-normal text-muted-foreground"> {t("onboarding.ifYouHaveOne")}</span>
+              )}
+            </Label>
             <Input
               id="pin"
               value={pinPasscode}
               onChange={(e) => setPinPasscode(e.target.value)}
               autoComplete="off"
               inputMode="numeric"
-              aria-describedby="pin-note"
+              aria-describedby={needsPin ? "pin-note" : undefined}
               {...wrong("pin")}
             />
-            {problems.pin ? null : (
+            {needsPin && !problems.pin ? (
               <p id="pin-note" className="text-sm text-muted-foreground">
                 {t("onboarding.portWirelessNote")}
               </p>
-            )}
+            ) : null}
             <StepProblem of="pin" problems={problems} />
           </div>
         ) : null}

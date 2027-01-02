@@ -1,3 +1,5 @@
+import { formatNanpNumber } from "@loonext/shared";
+
 import { renderEmailHtml } from "../email/html";
 import type { Env } from "../env";
 
@@ -231,10 +233,20 @@ export function otpNudgeCopy(companyName: string, env: Env): EmailCopy {
 // ---------------------------------------------------------------------------
 
 /** PORTING.md §9: submitted to the losing carrier. */
-export function portSubmittedCopy(number: string, env: Env): EmailCopy {
+export function portSubmittedCopy(number: string, env: Env, asksByText = false): EmailCopy {
+  if (asksByText) {
+    return copy(
+      "Reply Yes to your carrier's text within 90 minutes",
+      `Hi,\n\nWe've asked your carrier to move ${formatNanpNumber(number)} to Loonext. They will text ` +
+        `that number. Reply Yes within 90 minutes, or they cancel the transfer.\n\n` +
+        `Leave your current SIM in your phone until the number moves. Your number works as ` +
+        `before until then.\n\n` +
+        `Track it: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
+    );
+  }
   return copy(
     "Your number transfer is underway",
-    `Hi,\n\nTransfer in progress. We've sent the request to move ${number} to ` +
+    `Hi,\n\nTransfer in progress. We've sent the request to move ${formatNanpNumber(number)} to ` +
       `Loonext to your current carrier. They usually respond within a couple ` +
       `of business days. Your number still works on your old carrier for now; ` +
       `nothing changes for your customers until the switch-over date.\n\n` +
@@ -251,7 +263,7 @@ export function portFocConfirmedCopy(
   const when = focDate ? `on ${focDate}` : "soon (date confirmed by your carrier)";
   return copy(
     "Your number transfer date is locked in",
-    `Hi,\n\nLocked in. ${number} switches to Loonext ${when}. Nothing works ` +
+    `Hi,\n\nLocked in. ${formatNanpNumber(number)} switches to Loonext ${when}. Nothing works ` +
       `differently until then. We'll email you the moment it switches.\n\n` +
       `Details: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
   );
@@ -265,7 +277,7 @@ export function portExceptionCopy(
 ): EmailCopy {
   return copy(
     "Your number transfer needs a quick fix",
-    `Hi,\n\nYour carrier flagged something on the transfer of ${number}:\n\n` +
+    `Hi,\n\nYour carrier flagged something on the transfer of ${formatNanpNumber(number)}:\n\n` +
       `${reason}\n\nFix it and resubmit. It usually takes a couple of ` +
       `minutes, and there's no fee to try again:\n` +
       `${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
@@ -276,7 +288,7 @@ export function portExceptionCopy(
 export function portMessagingExceptionCopy(number: string): EmailCopy {
   return copy(
     "Your number moved, but texting is taking a little longer",
-    `Hi,\n\n${number} moved over to Loonext, but texting is taking a bit ` +
+    `Hi,\n\n${formatNanpNumber(number)} moved over to Loonext, but texting is taking a bit ` +
       `longer. Your old provider hasn't released the texting routing yet. ` +
       `We're escalating with the carrier on your behalf; this usually clears ` +
       `within a business day or two and there's nothing you need to do.\n\nLoonext`,
@@ -295,9 +307,9 @@ export function portMessagingExceptionCopy(number: string): EmailCopy {
 export function portAssignmentBlockedCopy(number: string, env: Env): EmailCopy {
   return copy(
     "Action needed to finish activating texting",
-    `Hi,\n\n${number} moved over to Loonext. One more step finishes ` +
+    `Hi,\n\n${formatNanpNumber(number)} moved over to Loonext. One more step finishes ` +
       `activating texting: ask your previous texting provider to remove ` +
-      `${number} from their carrier campaign, then we'll finish connecting ` +
+      `${formatNanpNumber(number)} from their carrier campaign, then we'll finish connecting ` +
       `it. We'll retry automatically once they do.\n\n` +
       `Details: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
   );
@@ -307,7 +319,7 @@ export function portAssignmentBlockedCopy(number: string, env: Env): EmailCopy {
 export function portCompletedCopy(number: string, env: Env): EmailCopy {
   return copy(
     "🎉 Your number is live on Loonext",
-    `Hi,\n\nGreat news: ${number} is now live on Loonext. You can text your ` +
+    `Hi,\n\nGreat news: ${formatNanpNumber(number)} is now live on Loonext. You can text your ` +
       `customers straight from your inbox.\n\nOpen your inbox: ${env.APP_ORIGIN}\n\n` +
       `Loonext`,
   );
@@ -323,7 +335,7 @@ export function portCompletedCopy(number: string, env: Env): EmailCopy {
 export function portDocumentsNeededCopy(number: string, env: Env): EmailCopy {
   return copy(
     "Next step: two documents start your number transfer",
-    `Hi,\n\nYou're in. One step starts the transfer of ${number}: upload a ` +
+    `Hi,\n\nYou're in. One step starts the transfer of ${formatNanpNumber(number)}: upload a ` +
       `signed authorization (LOA) and a recent bill from your current ` +
       `carrier. The transfer can't move until we have both; it takes about ` +
       `two minutes, and your number keeps working the whole time.\n\n` +
@@ -361,8 +373,8 @@ export function portBridgeAfterCancelCopy(
 ): EmailCopy {
   return copy(
     "Your temporary number is still yours",
-    `Hi,\n\nThe transfer of ${attemptedNumber} has been cancelled, so the ` +
-      `temporary number we set up (${bridgeNumber}) is now your only number ` +
+    `Hi,\n\nThe transfer of ${formatNanpNumber(attemptedNumber)} has been cancelled, so the ` +
+      `temporary number we set up (${formatNanpNumber(bridgeNumber)}) is now your only number ` +
       `here. It still works and it still counts against your plan.\n\n` +
       `Keep it if your customers have it, or release it if you no longer ` +
       `need it:\n\n${env.APP_ORIGIN}/settings/numbers\n\n` +
@@ -378,8 +390,8 @@ export function portBridgeReleaseNudgeCopy(
 ): EmailCopy {
   return copy(
     "Your real number is live, so you can release the temporary one",
-    `Hi,\n\n${portedNumber} is live on Loonext, so the temporary number we ` +
-      `set up (${bridgeNumber}) has done its job. Conversations stay right ` +
+    `Hi,\n\n${formatNanpNumber(portedNumber)} is live on Loonext, so the temporary number we ` +
+      `set up (${formatNanpNumber(bridgeNumber)}) has done its job. Conversations stay right ` +
       `where they are. Releasing it just frees the number slot on your ` +
       `plan. Keep it if you're still using it; release it whenever you're ` +
       `ready:\n\n${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,

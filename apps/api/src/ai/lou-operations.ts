@@ -314,7 +314,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/notifications/:id/read", "crew_change", "workspace.access", "Mark one of this person's notifications as read.", notificationsMarkOneReadSchema),
   // What was read cannot be made unread again, so it is pressed by itself, like marking all of them.
   row("POST /v1/notifications/mark-read", "careful", "workspace.access", "Mark this person's notifications up to now as read.", notificationsMarkReadSchema),
-  row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
+  // The app puts somebody on call for every number at once, and shows a shift as that. One for a single number is not Lou's to write.
+  row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call from one time to another.", onCallShiftSchema, null, { withheld: ["phone_number_id"] }),
   row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
   row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Money is still owed after all: take back a payment marked by hand, or a request somebody called off.", null),

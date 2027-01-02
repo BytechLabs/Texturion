@@ -45,7 +45,7 @@ describe("per-step onboarding tab titles", () => {
     await expect(businessMetadata()).resolves.toEqual({ title: "About your business" });
     await expect(textingMetadata()).resolves.toEqual({ title: "How you'll text" });
     await expect(planMetadata()).resolves.toEqual({ title: "Choose your plan" });
-    await expect(settingUpMetadata()).resolves.toEqual({ title: "Setting up your number" });
+    await expect(settingUpMetadata()).resolves.toEqual({ title: "Setting up Loonext" });
     await expect(portMetadata()).resolves.toEqual({ title: "Port your number" });
   });
 

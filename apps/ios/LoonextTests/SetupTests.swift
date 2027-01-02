@@ -120,7 +120,7 @@ final class SetupTests: XCTestCase {
         form.locality = "Austin"
         form.adminArea = "TX"
         form.postalCode = "78701"
-        XCTAssertTrue(form.isComplete(asksForPin: true))
+        XCTAssertTrue(form.isComplete(needsPin: true))
 
         let body = form.createBody(
             e164: "+15125550177", wireless: true, wantsBridgeNumber: true, day: "2027-01-12"
