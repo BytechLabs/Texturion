@@ -24,14 +24,14 @@
  * Without that this file never runs, which is why the deploy reference carries
  * it as a step rather than a footnote.
  */
+import { formatNanpNumber } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { recordAudit } from '../audit/log';
 import type { AuditAction } from '../audit/log';
-import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
-import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/send";
+import { emailTeam, inBothLanguages } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import { pushNumberNotice } from "../notifications/number-notice";
 import { opsNotice } from '../observability/capture';
 import type { OpsNotice } from '../observability/capture';
@@ -91,38 +91,43 @@ export function parsePortOutEvent(event: TelnyxEvent): PortOutNotice | null {
   };
 }
 
-function customerCopy(
-  companyName: string,
-  phone: string,
-  status: string,
-  appOrigin: string,
-): { subject: string; text: string } {
+export function numberLeavesCopy(companyName: string, e164: string, status: string): WriteEmail {
+  const number = formatNanpNumber(e164);
   if (status === "ported") {
-    return {
-      subject: `${phone} has left ${companyName}`,
-      text:
-        `Hi,\n\nThe number ${phone} has now moved to another provider, so it ` +
-        `no longer sends or receives here. Your conversation history stays in ` +
-        `your account and nothing has been deleted.\n\n` +
-        `If you did not ask for this, contact us straight away and also ` +
-        `contact the provider the number moved to. A number moved without ` +
-        `permission needs to be dealt with by both.\n\n` +
-        `${appOrigin}/settings/numbers\n\nLoonext`,
-    };
+    return inBothLanguages({
+      en: [
+        `${number} has left ${companyName}`,
+        `${number} is with another provider now, so it gets no texts or calls in Loonext any more. ` +
+          "Your conversations stay, and nothing was deleted.",
+        "If you didn't ask for this, reply to this email today. Call the provider it moved to as well, " +
+          "because both have to deal with it.",
+      ],
+      "fr-CA": [
+        `Le ${number} a quitté ${companyName}`,
+        `Le ${number} est maintenant chez un autre fournisseur. Il ne reçoit donc plus de textos ni ` +
+          "d’appels dans Loonext. Vos conversations restent, et rien n’a été supprimé.",
+        "Si vous ne l’avez pas demandé, répondez à ce courriel aujourd’hui. Appelez aussi le " +
+          "fournisseur qui a maintenant le numéro, car les deux doivent s’en occuper.",
+      ],
+    });
   }
-  return {
-    subject: `Someone has requested to move ${phone} away from ${companyName}`,
-    text:
-      `Hi,\n\nWe have been told that ${phone} is being moved to another ` +
-      `provider. Nothing has changed yet and the number still works here.\n\n` +
-      `If this is you, no action is needed and we are sorry to see you go. ` +
-      `Reply and tell us what went wrong if you have a minute.\n\n` +
-      `IF THIS IS NOT YOU, act today. A phone number moved without permission ` +
-      `is how a business gets impersonated, and once the move completes every ` +
-      `text and call from your customers goes to whoever asked for it. Reply ` +
-      `to this email and contact your provider to dispute it.\n\n` +
-      `${appOrigin}/settings/numbers\n\nLoonext`,
-  };
+  return inBothLanguages({
+    en: [
+      `Somebody asked to move ${number} away from ${companyName}`,
+      `Another provider asked for ${number}. Nothing has changed yet, and the number still works here.`,
+      "If this wasn't you, reply to this email today. Once the number has moved, every text and call " +
+        "from your customers goes to whoever asked for it.",
+      "If it was you, there is nothing to do.",
+    ],
+    "fr-CA": [
+      `Quelqu’un veut transférer le ${number} hors de ${companyName}`,
+      `Un autre fournisseur demande le ${number}. Rien n’a encore changé, et le numéro fonctionne ` +
+        "toujours ici.",
+      "Si ce n’est pas vous, répondez à ce courriel aujourd’hui. Une fois le numéro transféré, tous " +
+        "les textos et les appels de vos clients iront à la personne qui l’a demandé.",
+      "Si c’est vous, vous n’avez rien à faire.",
+    ],
+  });
 }
 
 /** Ids only: the number itself and the company's name stay out of telemetry. */
@@ -259,13 +264,9 @@ async function handleOneNumber(
     number: phone,
   });
 
-  const to = await billingRecipients(env, companyId, db, "numbers.manage");
-  if (to.length === 0) return;
-  const copy = customerCopy(companyName, phone, notice.status, env.APP_ORIGIN);
-  await sendEmail(env, {
-    to,
-    subject: copy.subject,
-    text: copy.text,
-    html: renderEmailHtml(copy.text),
-  });
+  await emailTeam(
+    env, db, companyId, "numbers.manage",
+    numberLeavesCopy(companyName, phone, notice.status),
+    { critical: true },
+  );
 }

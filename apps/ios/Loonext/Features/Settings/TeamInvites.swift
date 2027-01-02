@@ -387,7 +387,7 @@ struct InviteForm: View {
             .fieldBox(t("settingsMore.inviteNoteLabel"))
             ReadOnlyLine(t("settingsMore.inviteNoteOneShot"))
         }
-        .onAppear { isNoteFocused = true }
+        .startsFocused($isNoteFocused)
     }
 
     private func send() {

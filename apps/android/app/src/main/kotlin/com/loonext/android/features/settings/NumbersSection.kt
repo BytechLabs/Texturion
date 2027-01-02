@@ -287,7 +287,9 @@ fun NumbersSection(
             if (canAdd) {
                 AddNumberCard(scope, company, inUse.size, onOpenPlans, onChanged = refresh)
             }
+            val reachable = inUse.filter { it.status == NumberStatus.ACTIVE && !it.number_e164.isNullOrBlank() }
             RowsCard(
+                if (reachable.isEmpty()) null else ({ TextCodeRow(company, reachable) }),
                 if (MemberRole.has(scope.role, Capability.SETTINGS_MANAGE)) {
                     { WebsiteWidgetRow(scope, company, data.numbers, onCompanyUpdated = { onRefreshCompany() }) }
                 } else {

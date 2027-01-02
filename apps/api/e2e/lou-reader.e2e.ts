@@ -4276,6 +4276,28 @@ describe("what a card is told, on the real database", () => {
         });
         return { answer, told: told.join("\n") };
       };
+      /** One answer in which Lou looks up that person's shifts and proposes to remove the first of them. */
+      const removes = async (about: string, says = "[[rows L1: starts_at]]") => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "on_call_shifts", columns: ["starts_at"], where: [{ column: "user_id", op: "=", value: about }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: OFF, ids: { id: "L1.1" } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: says, toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Person", workspace: "Sample Plumbing" }, [{ role: "user", content: "Take them off call." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        return { answer, told: told.join("\n") };
+      };
       /** What Lou reads of the rota as this person. */
       const reads = async (role: "owner" | "member") => {
         const reader = await louReaderFor(env, getDb(env), { companyId: OURS, userId: role === "owner" ? OWNER_ID : MEMBER_ID, role });
@@ -4312,13 +4334,37 @@ describe("what a card is told, on the real database", () => {
         // Everybody who may open the inbox reads the rota, as in the app.
         await expect(reads("member")).resolves.toEqual([`${MEMBER_ID} ${FROM.replace("Z", ".000Z")}`]);
 
+        // The same again adds nothing, and taking one of the two away later would change nothing: no card, and the person reads why.
+        for (const times of [[FROM, UNTIL], ["2031-06-02T23:00:00Z", "2031-06-03T06:00:00Z"]] as const) {
+          const twice = await asks("owner", MEMBER_ID, times, "[[why W1]]");
+          expect(twice.told).toContain("Change 1: That person already holds that for the whole of that time, so there is nothing to add. None of these changes was kept. To tell the person why, write [[why W1]]");
+          expect(twice.answer.parts[0]).toEqual({ kind: "server", text: "Sample Member (Member) is already on call for the whole of that time, so there is nothing to add." });
+          expect(twice.answer.waiting.cards).toEqual([]);
+        }
+        // A card shows a time to the minute, and the app starts "Tonight" at the second its button was pressed: seconds make nothing new.
+        h.sql(`update public.on_call_shifts set starts_at = starts_at + interval '1 minute 46.5 seconds' where id = '${row}';`);
+        const seconds = await asks("owner", MEMBER_ID, ["2031-06-02T22:01:00Z", "2031-06-03T12:00:30Z"], "[[why W1]]");
+        expect(seconds.answer.parts[0]).toEqual({ kind: "server", text: "Sample Member (Member) is already on call for the whole of that time, so there is nothing to add." });
+        expect(seconds.answer.waiting.cards).toEqual([]);
+        // A minute is a minute: one that starts a minute sooner is new for that minute.
+        const sooner = await asks("owner", MEMBER_ID, ["2031-06-02T22:00:59Z", UNTIL]);
+        expect(sooner.answer.waiting.cards).toHaveLength(1);
+        h.sql(`update public.on_call_shifts set starts_at = '${FROM}' where id = '${row}'; delete from lou_private.proposals where company_id = '${OURS}';`);
+        // A stretch that reaches past what they hold is new for a part of it, and has a card.
+        const longer = await asks("owner", MEMBER_ID, [FROM, "2031-06-03T18:00:00Z"]);
+        expect(longer.answer.waiting.cards).toHaveLength(1);
+        // However a second one for the same time came to be kept, a press adds no second row.
+        const [second] = await waiting("owner", [{ ...proposal(PUT, {}, { user_id: MEMBER_ID, starts_at: FROM, ends_at: UNTIL }), press: "careful" }]);
+        await expect(through(`proposals/${second?.id}/press`, OWNER_ID)).resolves.not.toMatchObject({ json: { outcome: "done" } });
+        expect(shiftsOf(MEMBER_ID).split("\n")).toHaveLength(1);
+
         // Removing it: the card says whose shift and when it runs, and is only an owner's or an admin's. (Written down here with Toronto's time, four hours behind.)
         const [back] = await waiting("owner", [{ ...proposal(OFF, { id: row ?? "" }, null), press: "careful" }]);
         expect(back?.card).toMatchObject({
           title: "Remove an on-call shift",
           about: { text: "Sample Member on call", which: "Monday, June 2, 2031 at 6:00 p.m. to Tuesday, June 3, 2031 at 8:00 a.m." },
           lines: [],
-          notes: [],
+          notes: ["After hours, calls may ring everyone or go to voicemail, depending on your settings."],
           press: "careful",
         });
         // Somebody else removed it and put one like it there in the meantime: the card is about a shift that is gone, and the new one stays.
@@ -4329,6 +4375,33 @@ describe("what a card is told, on the real database", () => {
         await expect(through(`proposals/${back?.id}/press`, OWNER_ID)).resolves.not.toMatchObject({ json: { outcome: "done" } });
         const [again] = shiftsOf(MEMBER_ID).split("\t");
         expect(again).not.toBe(row);
+        // The app keeps two shifts that read the same. With one gone the person would be on call as before, and no card could
+        // say which of the two it means: Lou has none, the person reads why, and a press for one that was kept sends nothing.
+        // They read the same where only seconds tell them apart, as two made with the app's own button do.
+        h.sql(`insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at) values ('${OURS}', '${MEMBER_ID}', '${FROM}'::timestamptz + interval '21.5 seconds', '${UNTIL}');`);
+        const twin = await removes(MEMBER_ID, "[[why W1]]");
+        expect(twin.told).toContain("Change 1: Another one reads the same as that one, so taking one away would leave the other. It is theirs to do in the app. None of these changes was kept. To tell the person why, write [[why W1]]");
+        expect(twin.answer.parts[0]).toEqual({
+          kind: "server",
+          text: "Sample Member on call (Monday, June 2, 2031 at 10:00 p.m. to Tuesday, June 3, 2031 at 12:00 p.m.) is there twice, so removing one would leave the other in place. That one is yours to do in the app.",
+        });
+        expect(twin.answer.waiting.cards).toEqual([]);
+        const [oneOfTwo] = await waiting("owner", [{ ...proposal(OFF, { id: again ?? "" }, null), press: "careful" }]);
+        await expect(through(`proposals/${oneOfTwo?.id}/press`, OWNER_ID)).resolves.not.toMatchObject({ json: { outcome: "done" } });
+        expect(shiftsOf(MEMBER_ID).split("\n")).toHaveLength(2);
+        // A shift for one number only reads otherwise, and so does one at another time: neither is a twin.
+        h.sql(`update public.on_call_shifts set phone_number_id = '${OPEN_LINE}' where company_id = '${OURS}' and id <> '${again}';`);
+        const alone = await removes(MEMBER_ID);
+        expect(alone.answer.waiting.cards).toHaveLength(1);
+        // And a shift for one number does not cover the others: the same stretch for every number is new beside it.
+        h.sql(`delete from public.on_call_shifts where id = '${again}';`);
+        const beside = await asks("owner", MEMBER_ID);
+        expect(beside.answer.waiting.cards).toHaveLength(1);
+        h.sql(`
+          delete from public.on_call_shifts where company_id = '${OURS}';
+          insert into public.on_call_shifts (id, company_id, user_id, starts_at, ends_at) values ('${again}', '${OURS}', '${MEMBER_ID}', '${FROM}', '${UNTIL}');
+          delete from lou_private.proposals where company_id = '${OURS}';
+        `);
         const [off] = await waiting("owner", [{ ...proposal(OFF, { id: again ?? "" }, null), press: "careful" }]);
         await expect(through(`proposals/${off?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
         expect(shiftsOf(MEMBER_ID)).toBe("");

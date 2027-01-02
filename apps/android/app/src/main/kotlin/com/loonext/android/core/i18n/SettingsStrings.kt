@@ -48,6 +48,12 @@ object SettingsStrings : AppStrings.Section {
 
 private val CLOSED_DATES_EN = mapOf(
     "settings.closedDatesTitle" to "Closed dates",
+    "settings.textCodeTitle" to "QR code to text you",
+    "settings.textCodeHint" to "For your truck, cards or flyers.",
+    "settings.textCodeNumber" to "Number",
+    "settings.textCodeWords" to "Scan to text us",
+    "settings.textCodeAlt" to "QR code that starts a text to {number}",
+    "settings.textCodeShare" to "Share picture",
     "settings.widgetTitle" to "Text us button for your website",
     "settings.widgetStepCopy" to "Copy the line below.",
     "settings.widgetStepPaste" to "Paste it into your website, just before </body>.",
@@ -75,6 +81,12 @@ private val CLOSED_DATES_EN = mapOf(
 
 private val CLOSED_DATES_FR = mapOf(
     "settings.closedDatesTitle" to "Dates de fermeture",
+    "settings.textCodeTitle" to "Code QR pour vous texter",
+    "settings.textCodeHint" to "Pour votre camion, vos cartes ou vos dépliants.",
+    "settings.textCodeNumber" to "Numéro",
+    "settings.textCodeWords" to "Balayez pour nous texter",
+    "settings.textCodeAlt" to "Code QR qui commence un texto au {number}",
+    "settings.textCodeShare" to "Partager l'image",
     "settings.widgetTitle" to "Bouton « Écrivez-nous » pour votre site Web",
     "settings.widgetStepCopy" to "Copiez la ligne ci-dessous.",
     "settings.widgetStepPaste" to "Collez-la dans votre site, juste avant </body>.",

@@ -111,7 +111,7 @@ describe("one email an hour", () => {
     const w = await exportTen({ send: true, count: 340, actions: 12 });
     const email = w.emails[0] as { subject: string; text: string };
     expect(email.subject).toContain("340");
-    expect(email.text).toContain("downloaded 340 contacts (12 times since the last email)");
+    expect(email.text).toContain("downloaded 340 contacts from Acme Plumbing (12 times since the last email)");
   });
 });
 
@@ -215,7 +215,7 @@ describe("who gets told", () => {
     const mail = w.emails[0] as { subject: string; text: string };
     expect(mail.subject).toContain("full export");
     // Says what happened, never how much or which customers.
-    expect(mail.text).toContain("full export of this workspace");
+    expect(mail.text).toContain("full export of Acme Plumbing");
     expect(mail.text).not.toContain("0 contacts");
   });
 
