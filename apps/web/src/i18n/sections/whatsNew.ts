@@ -30,7 +30,7 @@ export const whatsNewEn = {
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
   onCallInPlannerTitle: "Voyez qui est de garde en planifiant",
-  onCallInPlannerBody: "Le Planificateur le dit pour chaque personne : de garde dès 18 h, ou toute la journée. Vous voyez ainsi qui a eu le téléphone la nuit dernière avant de lui confier la première visite.",
+  onCallInPlannerBody: "Le Planificateur le dit pour chaque personne : de garde dès 18 h, ou toute la journée. Vous voyez ainsi qui avait le téléphone la nuit dernière avant de lui confier la première visite.",
   passkeysTitle: "Confirmez votre identité d’un geste",
   passkeysBody: "Activez la double authentification avec une clé d’accès : votre visage, votre empreinte ou le verrouillage de l’écran remplace le code à six chiffres. Elle marche sur le site et dans les apps.",
   partOfADayTitle: "Déplacez une partie de la journée",

@@ -66,7 +66,7 @@ export interface PlannerPerson {
   /** `rest` is a weekend nobody said they work. */
   days: Record<string, {
     off: boolean; rest?: boolean; start: string; end: string; free: string;
-    /** When they are on call that day: no `from` is since before it, no `until` is past its end. An older server doesn't say. */
+    /** When they are on call that day: no `from` is from its start on, no `until` is to its end or past it. An older server doesn't say. */
     on_call?: { from: string | null; until: string | null }[];
   }>;
 }
@@ -435,11 +435,13 @@ export function awayOn(person: PlannerPerson, date: string): TimeOff | undefined
  * night ends on, where the day it started stands next to it.
  */
 export function onCallWords(person: PlannerPerson, date: string, t: Translate, besideDayBefore = false): string | null {
-  return person.days[date]?.on_call?.filter(({ from, until }) => !(besideDayBefore && !from && until && until <= "12:00")).map(({ from, until }) => {
+  const times = person.days[date]?.on_call?.filter(({ from, until }) => !(besideDayBefore && !from && until && until <= "12:00")) ?? [];
+  if (times.length === 0) return null;
+  return times.map(({ from, until }) => {
     if (from && until) return t("tasks.planOnCallTimes", { times: formatWallTimes(from, until, t.locale) });
     if (from) return t("tasks.planOnCallFrom", { time: formatWallTime(from, t.locale) });
     return until ? t("tasks.planOnCallUntil", { time: formatWallTime(until, t.locale) }) : t("tasks.planOnCall");
-  }).join("\n") || null;
+  }).join("\n");
 }
 
 /**
@@ -451,7 +453,7 @@ export function rowsOf(week: PlannerWeek, dates: string[]): PlannerPerson[][] {
   const rows = new Map<string, PlannerPerson[]>();
   for (const person of week.people) {
     const visits = week.bookings.filter((booking) => booking.assignee_id === person.id && dates.includes(booking.date));
-    const isOwn = visits.length === 0 || dates.some((date) => awayOn(person, date) || person.days[date]?.on_call?.length);
+    const isOwn = visits.length === 0 || dates.some((date) => awayOn(person, date) !== undefined || (person.days[date]?.on_call ?? []).length > 0);
     const key = isOwn ? person.id : JSON.stringify([
       dates.map((date) => person.days[date]?.off ?? false),
       visits.map(({ task_id, date, start, end, warning }) =>

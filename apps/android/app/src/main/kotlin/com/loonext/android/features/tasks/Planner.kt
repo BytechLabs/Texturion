@@ -751,7 +751,9 @@ private fun RowDay(
     val canBeLate = onLate != null && date.toString() == week.today && person.id in week.can_run_late
     RowNames(
         people,
-        note = person.onCallWords(date.toString(), LocalAppLocale.current) ?: note.takeIf { isFree },
+        note = person.onCallWords(date.toString(), LocalAppLocale.current)
+            ?.let { if (isFree && person.days[date.toString()]?.off == true) "${t("contactsTasks.planNeverWorks")}\n$it" else it }
+            ?: note.takeIf { isFree },
         actions = listOf(
             RecordAction(ROW_BOOK, "contactsTasks.planBookTask", ActionGroup.PRIMARY, allowed = onBook != null && off == null),
             RecordAction(ROW_LATE, "contactsTasks.planLate", ActionGroup.PRIMARY, allowed = canBeLate),

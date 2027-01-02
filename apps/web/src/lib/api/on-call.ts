@@ -4,6 +4,7 @@
  * #244 — the rota, and claiming an alert.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 
 import { apiFetch } from "./client";
 import { keys } from "./keys";
@@ -33,6 +34,11 @@ export function useOnCallShifts() {
   });
 }
 
+/** Settings lists who is on call, and the Planner says it on their day. */
+const refreshOnCall = (client: QueryClient, companyId: string) => Promise.all(
+  [keys.onCall(companyId), keys.tasks.plannerWeeks(companyId)].map((queryKey) => client.invalidateQueries({ queryKey })),
+);
+
 export function useCreateOnCallShift() {
   const companyId = useCompanyId();
   const client = useQueryClient();
@@ -48,8 +54,7 @@ export function useCreateOnCallShift() {
         method: "POST",
         body,
       }),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: keys.onCall(companyId) }),
+    onSuccess: () => refreshOnCall(client, companyId),
   });
 }
 
@@ -59,8 +64,7 @@ export function useEndOnCallShift() {
   return useMutation({
     mutationFn: (id: string) =>
       apiFetch<null>(`/v1/on-call/${id}`, { companyId, method: "DELETE" }),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: keys.onCall(companyId) }),
+    onSuccess: () => refreshOnCall(client, companyId),
   });
 }
 

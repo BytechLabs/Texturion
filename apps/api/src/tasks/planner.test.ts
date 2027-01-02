@@ -246,10 +246,19 @@ describe("who is on call", () => {
     });
   });
 
+  it("says midnight where one hands over to another, and not for a whole day", () => {
+    expect(onCall(
+      shift("sam", "2026-12-22T02:00:00Z", "2026-12-22T08:00:00Z"), shift("mia", "2026-12-22T08:00:00Z", "2026-12-22T16:00:00Z"),
+    )).toEqual({ sam: { "2026-12-21": ["18:00 00:00"] }, mia: { "2026-12-22": ["00:00 08:00"] } });
+    expect(onCall(shift("sam", "2026-12-21T08:00:00Z", "2026-12-23T08:00:00Z"))).toEqual({
+      sam: { "2026-12-21": ["null null"], "2026-12-22": ["null null"] }, mia: {},
+    });
+  });
+
   it("takes off what somebody else covers", () => {
     expect(onCall(
       shift("sam", "2026-12-21T16:00:00Z", "2026-12-23T08:00:00Z"), shift("mia", "2026-12-22T01:00:00Z", "2026-12-22T21:00:00Z"),
-    )).toEqual({ sam: { "2026-12-21": ["08:00 17:00"], "2026-12-22": ["13:00 null"] }, mia: { "2026-12-21": ["17:00 null"], "2026-12-22": ["null 13:00"] } });
+    )).toEqual({ sam: { "2026-12-21": ["08:00 17:00"], "2026-12-22": ["13:00 00:00"] }, mia: { "2026-12-21": ["17:00 null"], "2026-12-22": ["null 13:00"] } });
   });
 
   it("keeps somebody on call for the other numbers, and says two shifts that meet once", () => {

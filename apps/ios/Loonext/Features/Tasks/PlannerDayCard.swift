@@ -122,7 +122,10 @@ struct PlannerDayCard: View {
         let bookings = week.bookings(for: person.id, on: date)
         let off = person.away(on: date)
         let isFree = bookings.isEmpty && off == nil
-        let said = person.onCallWords(on: date, locale: appLocale) ?? (isFree ? note : nil)
+        let isRest = isFree && person.days[date]?.off == true
+        let said = person.onCallWords(on: date, locale: appLocale).map { words in
+            isRest ? [text("contactsTasks.planNeverWorks"), words].joined(separator: "\n") : words
+        } ?? (isFree ? note : nil)
         let canMove = week.movable(on: date).contains { $0.assignee_id == person.id }
         let actions = actions(for: row, isOff: off != nil, canMove: canMove)
         if actions.visible.isEmpty {

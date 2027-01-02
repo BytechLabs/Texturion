@@ -13082,8 +13082,9 @@ Who is on call was said in Settings only. Whoever planned the week couldn't see 
 - **The morning after counts.** Tuesday's list says "On call until 8 AM" for whoever had Monday night, because that is who
   shouldn't get the first visit. In the week it is left out: Monday's "from 6 PM" stands in the square before it.
 - **It follows the phone that rings.** What a later shift covers is taken off, so a day never names two people for one number.
-- **Somebody on call isn't folded into "Not working"**, and somebody on call on a day off shows both. That is the one
-  worth noticing.
+- **Somebody on call isn't folded into "Not working"**, and a day they don't work says both: "Not working" and
+  "On call". That is the one worth noticing.
+- **Midnight is said where a night changes hands**: "On call 6 PM – 12 AM" for one and "On call 12 – 8 AM" for the other.
 - **Nothing is refused or warned about.** Crews do work the morning after a night on call. They only have to see it.
 - It is words and no badge, and no day has a mark for it in the list of days. It is changed where it was, in Settings:
   the Planner is for the work. Where nobody is on call, nothing is shown, and no row says so.

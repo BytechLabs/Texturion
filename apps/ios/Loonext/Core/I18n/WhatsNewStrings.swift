@@ -30,7 +30,7 @@ enum WhatsNewStrings {
         ],
         frCA: [
             "whatsNew.onCallInPlannerTitle": "Voyez qui est de garde en planifiant",
-            "whatsNew.onCallInPlannerBody": "Le Planificateur le dit pour chaque personne : de garde dès 18 h, ou toute la journée. Vous voyez ainsi qui a eu le téléphone la nuit dernière avant de lui confier la première visite.",
+            "whatsNew.onCallInPlannerBody": "Le Planificateur le dit pour chaque personne : de garde dès 18 h, ou toute la journée. Vous voyez ainsi qui avait le téléphone la nuit dernière avant de lui confier la première visite.",
             "whatsNew.passkeysTitle": "Confirmez votre identité d’un geste",
             "whatsNew.passkeysBody": "Activez la double authentification avec une clé d’accès : votre visage, votre empreinte ou le verrouillage de l’écran remplace le code à six chiffres. Elle marche sur le site et dans les apps.",
             "whatsNew.partOfADayTitle": "Déplacez une partie de la journée",

@@ -67,7 +67,8 @@ export interface PlannerWeek {
     /**
      * By date: whether they're off, their working day, and when they're next free.
      * `rest` is a weekend nobody said they work, so it isn't offered unless asked for.
-     * `on_call` is when they are rung that day: null `from` is since before it, null `until` is past its end.
+     * `on_call` is when they are rung that day. A null `from` or `until` is a side it has no end on: since before the day,
+     * past it, or all of it.
      */
     days: Record<string, {
       off: boolean; rest: boolean; start: string; end: string; free: string; on_call: { from: string | null; until: string | null }[];
@@ -309,12 +310,15 @@ function timesOnCall(shifts: OnCallShift[]): Map<string, { from: number; until: 
   return people;
 }
 
-/** When somebody is rung on a day. */
+/**
+ * When somebody is rung on a day. One that starts or ends at midnight says so, or a night that is somebody else's from
+ * midnight would read as theirs.
+ */
 function onCallOn(day: DispatchDay, times: { from: number; until: number }[] | undefined, timeZone: string) {
   const [opens, closes] = [ms(day.start), ms(day.end)];
   return (times ?? []).flatMap(({ from, until }) => from >= closes || until <= opens ? [] : [{
-    from: from <= opens ? null : wallClock(from, timeZone).time,
-    until: until >= closes ? null : wallClock(until, timeZone).time,
+    from: from < opens || (from === opens && until >= closes) ? null : wallClock(from, timeZone).time,
+    until: until > closes || (until === closes && from <= opens) ? null : wallClock(until, timeZone).time,
   }]);
 }
 

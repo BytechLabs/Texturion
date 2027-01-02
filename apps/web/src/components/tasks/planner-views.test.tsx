@@ -84,8 +84,8 @@ describe("a day on a phone", () => {
     expect(screen.getByRole("button", { name: /Ali/ }).textContent).toMatch(/Ali.*On call from 6\sPM$/);
     expect(screen.queryByText("Nothing booked")).toBeNull();
     rerender(<DayList week={rota} date={SAT} {...actions()} onDate={vi.fn()} />);
-    expect(screen.getByText("On call")).toBeTruthy();
-    expect(screen.getByText("Not working: Sam, Mia")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ali/ }).textContent).toMatch(/Not working\nOn call$/);
+    screen.getByText("Not working: Sam, Mia");
     rerender(<WeekGrid week={rota} {...actions()} onDropTask={vi.fn()} onMove={vi.fn()} />);
     expect(screen.getAllByText(/^On call/).map((note) => note.closest("td")?.cellIndex)).toEqual([2, 6]);
   });

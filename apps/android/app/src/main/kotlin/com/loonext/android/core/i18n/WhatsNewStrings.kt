@@ -31,7 +31,7 @@ object WhatsNewStrings : AppStrings.Section {
 
     override val frCA = mapOf(
         "whatsNew.onCallInPlannerTitle" to "Voyez qui est de garde en planifiant",
-        "whatsNew.onCallInPlannerBody" to "Le Planificateur le dit pour chaque personne : de garde dès 18 h, ou toute la journée. Vous voyez ainsi qui a eu le téléphone la nuit dernière avant de lui confier la première visite.",
+        "whatsNew.onCallInPlannerBody" to "Le Planificateur le dit pour chaque personne : de garde dès 18 h, ou toute la journée. Vous voyez ainsi qui avait le téléphone la nuit dernière avant de lui confier la première visite.",
         "whatsNew.passkeysTitle" to "Confirmez votre identité d’un geste",
         "whatsNew.passkeysBody" to "Activez la double authentification avec une clé d’accès : votre visage, votre empreinte ou le verrouillage de l’écran remplace le code à six chiffres. Elle marche sur le site et dans les apps.",
         "whatsNew.partOfADayTitle" to "Déplacez une partie de la journée",

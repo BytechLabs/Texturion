@@ -1280,6 +1280,22 @@ class PlannerTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w390dp-h1100dp-xhdpi")
+    fun `a day says who is on call, also for somebody who never works it`() {
+        fun day(off: Boolean, time: OnCallTime) = PlannerDay(off = off, start = "08:00", end = "17:00", free = "08:00", on_call = listOf(time))
+        week = week.copy(
+            people = week.people.map { if (it.id == "sam") it.copy(days = it.days + (today to day(false, OnCallTime(until = "08:00")))) else it } +
+                PlannerPerson("ada", "Ada", days = days.associateWith { day(true, OnCallTime(from = "18:00")) }) +
+                PlannerPerson("lee", "Lee", days = days.associateWith { PlannerDay(off = true, start = "08:00", end = "17:00", free = "08:00") }),
+        )
+        show(waitsFor = "On call until 8 AM")
+        shoot("planner on call", compose.onRoot())
+        compose.onNodeWithText("Not working\nOn call from 6 PM").assertExists()
+        compose.onNodeWithText("Not working: Lee").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi")
     fun `a day off looks like one, and a free day says nothing is booked`() {
         val off = TimeOff("off-1", today, today)
         val visit = PlannerBooking("b9", "fence", null, today, "09:00", "11:00")

@@ -205,9 +205,7 @@ async function tellLater(c: Context<AppEnv>, name: string, tell: () => Promise<v
 
 export const plannerRoutes = new Hono<AppEnv>();
 
-plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c) => {
-  return c.json(await shownWeek(c, parseWith(range, c.req.query())));
-});
+plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c) => c.json(await shownWeek(c, parseWith(range, c.req.query()))));
 
 /** Where a day's visits would land on another day or with another person. Saving it is a plain save of its answer. */
 plannerRoutes.get("/planner/move", requireCapability("conversations.note"), async (c) => {
