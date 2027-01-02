@@ -263,11 +263,12 @@ function anyNames(): LouNames {
  * that nothing is kept that nobody could be shown: whatever stops a card for a reason that
  * is in the request stops it here, while Lou can still write it another way.
  */
+/** What Lou is told of a change no card can show whole: nothing Lou can mend, so the person hears it. */
+export const LOU_CARD_NOT_IN_FULL = "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.";
+
 export function louCardRefusal(proposal: LouProposal): string | null {
   const operation = louOperation(proposal.op);
-  if (operation === undefined || !louCardFields(operation).offered || LOU_CARD_NOT_YET.includes(operation.op)) {
-    return "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.";
-  }
+  if (operation === undefined || !louCardFields(operation).offered || LOU_CARD_NOT_YET.includes(operation.op)) return LOU_CARD_NOT_IN_FULL;
   const unshown = [...new Set([...louCardUnshown(operation, proposal.body, proposal.query), ...proposal.leftOut.filter((field) => !louCardFields(operation).shown.has(field))])].toSorted();
   if (unshown.length > 0) return `Loonext cannot show these fields to the person yet, so leave them out or leave the change to the person: ${unshown.join(", ")}.`;
   // What the card takes from the record stands in here: only what the request itself holds is tried.

@@ -166,7 +166,7 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
     "Every row you named for a list holds nothing there, so the list would come out empty and clear what is saved. Leave the field out, or write [] yourself to empty it on purpose.",
   not_lous: "This holds something only the person can say or set, so it is not yours to propose. Leave that field out.",
   ones_own: "That is the person asking, and this is only ever done to somebody else. Leaving the workspace is theirs to do: the actions tool says where.",
-  someone_elses: "That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else. Say so.",
+  someone_elses: "That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else.",
   not_valid: "The operation would not take this. Ask the actions tool what it takes.",
 };
 

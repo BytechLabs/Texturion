@@ -3502,7 +3502,7 @@ describe("what a card is told, on the real database", () => {
         const turns: LouTurn[] = [
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "company_members", columns: ["role"], where: [{ column: "user_id", op: "=", value: ROOFER_ID }] } }], usage, costCents: 0.2 },
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: OFF, ids: { id: "L1.1" } }] } }], usage, costCents: 0.2 },
-          { model: LOU_DEFAULT_MODELS.first, text: "[[rows L1: role]]", toolCalls: [], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[why W4]]", toolCalls: [], usage, costCents: 0.2 },
         ];
         const told: string[] = [];
         const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Take the roofer off the team." }], {
@@ -3516,8 +3516,11 @@ describe("what a card is told, on the real database", () => {
           proposes: true,
           currency: () => Promise.resolve("usd"),
         });
-        expect(told.join("\n")).toContain("Change 1: That person is already off the team, so there is nothing to do. Say so. None of these changes was kept.");
+        expect(told.join("\n")).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W4]] on a line of its own");
         expect(answer.waiting.cards).toEqual([]);
+        // The person reads why, in the server's own sentence, and nothing else is made up around it.
+        expect(answer.outcome).toBe("answered");
+        expect(answer.parts[0]).toEqual({ kind: "server", text: "They are already off the team, so there is nothing to change." });
         // However one came to be kept, the press sends nothing: nothing about them is written down a second time.
         const [again] = await waiting("owner", [off(rowOf(ROOFER_ID), {})]);
         await expect(through(`proposals/${again?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });

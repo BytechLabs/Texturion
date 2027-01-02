@@ -5,7 +5,7 @@ import { LouToolRefusalError } from "./lou-loop";
 import { LOU_UNDO_WORDS } from "./lou-operations";
 import { LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
-import { LOU_CHANGES_AT_ONCE, LOU_NOT_TO_THEM, louFollowWith, louProposeTool, LouProposing } from "./lou-propose";
+import { LOU_CHANGES_AT_ONCE, LOU_NOT_TO_THEM, LOU_WHY_NOT, louFollowWith, louProposeTool, LouProposing, louWhyNumber } from "./lou-propose";
 import type { LouQuery, LouReader } from "./lou-reader";
 
 /** Sample ids, each plainly made up. */
@@ -211,17 +211,18 @@ describe("the propose tool", () => {
 describe("two of the crew who read alike", () => {
   const twin = (more: Partial<Crew> = {}): Crew => ({ lou_id: "dddddddd-0000-4000-8000-000000000002", name: "Jo Sample", role: "member", gone: false, ...more });
   const asked = (crew: readonly Crew[]) => {
-    const { proposing, run } = setUp(2, [], false, crew);
-    return { proposing, told: run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check the pump" } }, ASSIGN] }) };
+    const { proposing, run, ledger } = setUp(2, [], false, crew);
+    return { proposing, ledger, told: run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check the pump" } }, ASSIGN] }) };
   };
 
   it("are not proposed, and Lou is told so in fixed words with nobody's name", async () => {
-    const { proposing, told } = asked([...CREW, twin()]);
+    const { proposing, told, ledger } = asked([...CREW, twin()]);
     await expect(told).rejects.toThrow(
-      /^Change 2: Two people of the crew have the same name and role, so Loonext cannot show the person which of them this means\. Say that in your answer, and that this change is theirs to make in the app\. None of these changes was kept\.$/u,
+      /^Change 2: Two people of the crew have the same name and role, so Loonext cannot show the person which of them this means, and the change is theirs to make in the app\. None of these changes was kept\. To tell the person why, write \[\[why W1\]\] on a line of its own, and no sentence of your own about it\.$/u,
     );
     await expect(told).rejects.not.toThrow(/Jo|Sample/u);
     expect(proposing.proposals).toEqual([]);
+    expect([...ledger.whys]).toEqual([[1, "Two people on the team have the same name and role, so I can't show you which of them this would change. This one is yours to do in the app."]]);
   });
 
   it("are alike however the name was typed", async () => {
@@ -262,13 +263,13 @@ describe("what a card cannot show in full", () => {
   it("is not kept where the whole operation cannot be shown, though the route would take it", async () => {
     const { proposing, run } = setUp();
     const asked = run({ changes: [{ op: "POST /v1/scheduled-messages/:id/restore", ids: { id: "L6.1" }, body: { canceled_at: "2026-03-10T14:00:00Z" } }] });
-    await expect(asked).rejects.toThrow(/^Change 1: Loonext cannot show this change to the person in full yet, so it is theirs to do in the app\. None of these changes was kept\.$/u);
+    await expect(asked).rejects.toThrow(/^Change 1: Loonext cannot show this change to the person in full yet, so it is theirs to do in the app\. None of these changes was kept\. To tell the person why, write \[\[why W7\]\] on a line of its own, and no sentence of your own about it\.$/u);
     expect(proposing.proposals).toEqual([]);
   });
 });
 
 describe("nothing waits that no card could be made of", () => {
-  const WHOLE = /^Change 1: Loonext cannot show this change to the person in full yet, so it is theirs to do in the app\. None of these changes was kept\.$/u;
+  const WHOLE = /^Change 1: Loonext cannot show this change to the person in full yet, so it is theirs to do in the app\. None of these changes was kept\. To tell the person why, write \[\[why W7\]\] on a line of its own, and no sentence of your own about it\.$/u;
 
   it("a set of records in one request is not kept: Lou writes one request a record", async () => {
     const { proposing, run } = setUp();
@@ -629,13 +630,15 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
   const OFF = { op: "DELETE /v1/members/:id", ids: { id: "L2.1" } };
   const on = (more: Record<string, unknown> = {}) => ({ lou_whose: USER_1, lou_left: false, lou_stays: "member", ...more });
   /** The crew member's row on the team as the tool reads it before anything is kept. */
-  const asked = (row: Record<string, unknown> | null, changes: unknown[] = [OFF]) => {
+  const asked = (row: Record<string, unknown> | null, changes: unknown[] = [OFF], more?: (ledger: LouLedger) => void) => {
     const selects: LouQuery[] = [];
     const usual = reader(selects);
     const reads: LouReader = { read: (query) => (query.text.includes(" as lou_whose,") ? (selects.push(query), Promise.resolve(row === null ? [] : [row])) : usual.read(query)) };
     const proposing = new LouProposing();
-    const told = louProposeTool(ledgerOf(2), proposing).run({ changes }, { role: "owner", userId: USER_ME, reader: reads });
-    return { proposing, told, selects };
+    const ledger = ledgerOf(2);
+    more?.(ledger);
+    const told = louProposeTool(ledger, proposing).run({ changes }, { role: "owner", userId: USER_ME, reader: reads });
+    return { proposing, told, selects, ledger };
   };
 
   it("keeps taking a colleague off the team, and reads whose row it is as the person", async () => {
@@ -646,14 +649,57 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
   });
 
   it.each([
-    ["somebody who is already off the team", on({ lou_left: true }), "That person is already off the team, so there is nothing to do. Say so."],
-    ["the owner", on({ lou_stays: "owner" }), "That is the owner, who cannot be taken off the team. Say so."],
-    ["a row that cannot be read", null, "Loonext could not read who that is, so this change is theirs to make in the app. Say so."],
-  ])("keeps nothing for %s, and tells Lou why in fixed words", async (_who, row, words) => {
-    const { proposing, told } = asked(row, [ASSIGN, OFF]);
+    ["somebody who is already off the team", on({ lou_left: true }), "That person is already off the team, so there is nothing to do.", 4, "They are already off the team, so there is nothing to change."],
+    ["the owner", on({ lou_stays: "owner" }), "That is the owner, who cannot be taken off the team.", 5, "The owner can't be removed."],
+    ["a row that cannot be read", null, "Loonext could not read who that is, so this change is theirs to make in the app.", 2, "I couldn't read who this is about, so this one is yours to do in the app."],
+  ])("keeps nothing for %s, tells Lou why in fixed words, and keeps the server's sentence for the person", async (_who, row, words, number, sentence) => {
+    const { proposing, told, ledger } = asked(row, [ASSIGN, OFF]);
     await expect(told).rejects.toBeInstanceOf(LouToolRefusalError);
-    await expect(told).rejects.toThrow(`Change 2: ${words} None of these changes was kept.`);
+    await expect(told).rejects.toThrow(`Change 2: ${words} None of these changes was kept. To tell the person why, write [[why W${number}]] on a line of its own, and no sentence of your own about it.`);
     expect(proposing.proposals).toEqual([]);
+    expect([...ledger.whys]).toEqual([[number, sentence]]);
+  });
+
+  it("hands no mark for what Lou can mend itself, and none where the change is kept", async () => {
+    const same = asked(on(), [{ ...OFF, query: { reassign_to: "L2.1" } }]);
+    await expect(same.told).rejects.toThrow(/Name somebody else/u);
+    await expect(same.told).rejects.not.toThrow(/\[\[why/u);
+    expect([...same.ledger.whys]).toEqual([]);
+    // The same where whose row it is changed between the two reads: the second read finds the same person named twice.
+    const ROBIN = "dddddddd-0000-4000-8000-000000000003";
+    const moved = asked(on({ lou_whose: ROBIN }), [{ ...OFF, query: { reassign_to: "L7.1" } }], (ledger) => {
+      ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Robin" }], more: false, ids: [ROBIN] });
+    });
+    await expect(moved.told).rejects.toThrow("Change 1: It names the same person twice. Name somebody else for the second, or leave it out. None of these changes was kept.");
+    await expect(moved.told).rejects.not.toThrow(/\[\[why/u);
+    expect([...moved.ledger.whys]).toEqual([]);
+    const kept = asked(on());
+    await kept.told;
+    expect([...kept.ledger.whys]).toEqual([]);
+  });
+
+  it("keeps the person's sentence in their language, and the same number for a reason whatever the language", async () => {
+    const french = new LouLedger({ timezone: "America/Toronto", locale: "fr", now: new Date("2026-03-10T15:00:00Z") });
+    french.record("query", { table: "tasks", columns: ["title"] }, { rows: [{ title: "Task 1" }], more: false, ids: [TASK(1)] });
+    french.record("query", { table: "company_members", columns: ["role"] }, { rows: [{ role: "member" }], more: false, ids: [MEMBER_1] });
+    const usual = reader();
+    const reads: LouReader = { read: (query) => (query.text.includes(" as lou_whose,") ? Promise.resolve([on({ lou_left: true })]) : usual.read(query)) };
+    await expect(louProposeTool(french, new LouProposing()).run({ changes: [OFF] }, { role: "owner", userId: USER_ME, reader: reads })).rejects.toThrow(/\[\[why W4\]\]/u);
+    expect([...french.whys]).toEqual([[4, "Cette personne ne fait déjà plus partie de l'équipe. Il n'y a rien à changer."]]);
+  });
+
+  it("lists every reason a person hears, so that one only joins it on purpose and keeps its number", () => {
+    expect(Object.keys(LOU_WHY_NOT)).toEqual(["unclear_crew", "unreadable", "ones_own", "already_left", "stays", "someone_elses", "not_shown"]);
+    expect(louWhyNumber("unclear_crew")).toBe(1);
+    expect(louWhyNumber("not_shown")).toBe(7);
+    for (const [english, french] of Object.values(LOU_WHY_NOT)) {
+      for (const words of [english, french]) {
+        // A whole sentence of the server's own: nothing to fill in, no mark, no dash, nobody's name.
+        expect(words).toMatch(/^[A-ZÀ-Ý].*\.$/u);
+        expect(words).not.toMatch(/[{}[\]$—–·]|Loonext|Lou\b|undefined|null/u);
+      }
+      expect(french).not.toBe(english);
+    }
   });
 
   it("has words for every reason, with nothing of a request in them", () => {
@@ -680,7 +726,7 @@ describe("time off at the propose tool", () => {
       },
     };
     const proposing = new LouProposing();
-    return { proposing, selects, told: louProposeTool(ledger, proposing).run({ changes: [GONE] }, { role, userId: USER_ME, reader: reads }) };
+    return { proposing, selects, ledger, told: louProposeTool(ledger, proposing).run({ changes: [GONE] }, { role, userId: USER_ME, reader: reads }) };
   };
 
   it("keeps taking days off back, with the week and no Undo written by the server", async () => {
@@ -702,8 +748,11 @@ describe("time off at the propose tool", () => {
   });
 
   it("keeps nothing for a colleague's days where the person asking is neither an owner nor an admin", async () => {
-    const { proposing, told } = asked(CREW, "member");
-    await expect(told).rejects.toThrow("Change 1: That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else. Say so. None of these changes was kept.");
+    const { proposing, told, ledger } = asked(CREW, "member");
+    await expect(told).rejects.toThrow(
+      "Change 1: That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else. None of these changes was kept. To tell the person why, write [[why W6]] on a line of its own, and no sentence of your own about it.",
+    );
     expect(proposing.proposals).toEqual([]);
+    expect([...ledger.whys]).toEqual([[6, "Only an owner or an admin can do this for somebody else."]]);
   });
 });

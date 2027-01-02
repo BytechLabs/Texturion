@@ -1164,6 +1164,6 @@ describe("time off", () => {
     // Whose it is cannot be read: it cannot be told from a colleague's.
     await expect(as("member", { op: GONE, ids: { id: "L2.3" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
     // The words say who does it for somebody else, and nothing of the request.
-    expect(LOU_PROPOSAL_REFUSALS.someone_elses).toBe("That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else. Say so.");
+    expect(LOU_PROPOSAL_REFUSALS.someone_elses).toBe("That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else.");
   });
 });

@@ -700,6 +700,13 @@ export class LouLedger {
    */
   proposed: string | null = null;
   /**
+   * Why a change Lou wanted was not kept, where the reason is the person's to hear: for
+   * each number, the server's own sentence, as the propose tool gave it in this request.
+   * `[[why W3]]` shows one of these and nothing else, so the reason is never a sentence of
+   * Lou's own, which the check of an answer would have no record to hold it to.
+   */
+  readonly whys = new Map<number, string>();
+  /**
    * The rows of each lookup that a kept change names. A lookup whose every row is named was
    * a step on the way to the cards, which name their records themselves, so an answer need
    * not show it again. Every other lookup answers something the person asked, or found more
@@ -963,6 +970,7 @@ const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_.]{0,79})$/;
 const COUNT_OF = /^count (L\d{1,2})$/;
 const NONE_OF = /^none (L\d{1,2})$/;
 const WHERE_OF = /^where T(\d{1,3})$/;
+const WHY_OF = /^why W(\d{1,2})$/;
 const FLAG_OF = /^flag (L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
 /** A line that holds such a note, and one that holds it and nothing else. */
 const FLAG_ON_LINE = /\[\[\s*flag\b/iu;
@@ -2505,6 +2513,19 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const told = ledger.theirs.get(Number(theirs[1]));
       if (told === undefined) {
         problem(`[[${reference}]] is no number the actions tool gave you. Ask actions about elsewhere, and write the number of the line that fits, as in [[where T9]].`);
+        return;
+      }
+      nothing = true;
+      theirsShown = true;
+      parts.push(server(told));
+      return;
+    }
+    // Why a change was not kept is the server's sentence as well, and only one the propose tool gave in this request.
+    const why = WHY_OF.exec(reference);
+    if (why !== null) {
+      const told = ledger.whys.get(Number(why[1]));
+      if (told === undefined) {
+        problem(`[[${reference}]] is no number the propose tool gave you in this answer. Write the one it gave, or answer without it.`);
         return;
       }
       nothing = true;

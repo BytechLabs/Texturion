@@ -2582,6 +2582,53 @@ describe("where the person does something themselves", () => {
   });
 });
 
+describe("why a change was not kept", () => {
+  const LEFT = "They are already off the team, so there is nothing to change.";
+  const HEARD = { person: ["Take Robin off the team."], names: ["Sam", "Sample Shop"] };
+  /** A ledger on which the propose tool gave one reason, after a lookup of the crew that found somebody. */
+  const told = (): LouLedger => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.whys.set(4, LEFT);
+    return ledger;
+  };
+  const check = (written: string, ledger = told()) => louCheckAnswer(written, ledger, HEARD);
+
+  it("is the server's sentence, whole, where Lou wrote only the number it was given", () => {
+    expect(check("[[why W4]]")).toEqual({ ok: true, text: LEFT, parts: [{ kind: "server", text: LEFT }] });
+    expect(louRender("[[why W4]]", told())).toMatchObject({ ok: true, pointed: true, used: [] });
+    // A lookup that found something and is not shown is named under it, by the server.
+    const found = withTasks();
+    found.whys.set(4, LEFT);
+    const under = louCheckAnswer("[[why W4]]", found, HEARD);
+    expect(under.ok ? under.text : "").toMatch(new RegExp(`^They are already off the team, so there is nothing to change\\.\n\nNot shown: ${TASK_ROWS.length} found`, "u"));
+  });
+
+  it("shows nothing for a number the propose tool did not give in this request", () => {
+    for (const written of ["[[why W3]]", "[[why W0]]", "[[why W99]]"]) {
+      const checked = check(written);
+      expect(checked.ok ? [] : checked.problems, written).toEqual([`${written} is no number the propose tool gave you in this answer. Write the one it gave, or answer without it.`]);
+    }
+    expect(louCheckAnswer("[[why W4]]", new LouLedger(TORONTO), HEARD).ok).toBe(false);
+    // A place is not a reason, and a reason is not a place.
+    const both = told();
+    both.theirs.set(9, 'Changing the plan: Settings, Billing, "Plan".');
+    expect(check("[[why W9]]", both).ok).toBe(false);
+    expect(check("[[where T4]]", both).ok).toBe(false);
+    for (const written of ["[[why already left]]", "[[why W4: gone]]", "[[why 4]]", "[[why W4 W5]]", "[[why W100]]"]) expect(check(written).ok, written).toBe(false);
+  });
+
+  it("leaves Lou's own words beside it held to what they are held to anywhere, and goes in no draft or note", () => {
+    for (const written of ["Done, I took them off. [[why W4]]", "Robin left in March.\n[[why W4]]"]) expect(check(written).ok, written).toBe(false);
+    for (const [written, why] of [
+      ["Here is a draft:\n> [[why W4]]", IN_A_DRAFT],
+      ["(([[why W4]]))", IN_A_NOTE],
+    ] as const) {
+      const checked = check(written);
+      expect(checked.ok ? [] : checked.problems, written).toContain(why);
+    }
+  });
+});
+
 describe("a search that had nothing to look through", () => {
   const HEARD = { person: ["Has anybody complained about a leak? If yes, give the valve task to me."], names: [] };
   const searched = (): LouLedger => {
