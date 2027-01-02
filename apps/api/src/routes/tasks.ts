@@ -290,6 +290,8 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
 
   if (filters.effectiveStatus === "open") {
     q = q.is(doneAtCol, null);
+    // A date of its own means it is finished, and the database finds the others by index.
+    if (doneAtCol === TASK_DONE_AT) q = q.is("done_at", null);
   } else if (filters.effectiveStatus === "done") {
     q = q.not(doneAtCol, "is", null);
   }

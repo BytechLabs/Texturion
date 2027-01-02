@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.36.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.35.0...shared-v0.36.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a customer picks the time by answering a text ([746569b](https://github.com/BytechLabs/Texturion/commit/746569b8eef4dd0f8363691ff9916c25647e0b32))
+* **clients:** a text that went to others too says so ([#1674](https://github.com/BytechLabs/Texturion/issues/1674)) ([ebf595d](https://github.com/BytechLabs/Texturion/commit/ebf595d935a7b9f2134d404644a45ad7279791bb))
+* **clients:** new customers are asked your questions by text ([35ab06d](https://github.com/BytechLabs/Texturion/commit/35ab06d1c9a18b211c012cdb8cdb5ddee4025527))
+* **clients:** new texts and tasks wait for a signal ([#1688](https://github.com/BytechLabs/Texturion/issues/1688)) ([30c4b61](https://github.com/BytechLabs/Texturion/commit/30c4b61e57e54234ec61bba76b0b46f6eeebf07a))
+
+
+### Bug Fixes
+
+* **clients:** imports find the mobile, pasted numbers work ([#1676](https://github.com/BytechLabs/Texturion/issues/1676)) ([88b3731](https://github.com/BytechLabs/Texturion/commit/88b37313bc49003b84fa9b56b9aeb1d3b270f21a))
+* **clients:** numbers and Lou's drafts read right in French ([#1695](https://github.com/BytechLabs/Texturion/issues/1695)) ([d9272fc](https://github.com/BytechLabs/Texturion/commit/d9272fccf1d1e3c2e2921eee05a415ca9aa6febf))
+
 ## [0.35.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.34.0...shared-v0.35.0) (2027-01-01)
 
 

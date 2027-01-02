@@ -55,6 +55,7 @@ const SUITES = [
   "calendar_shares_and_follows_people",
   "voice_wave",
   "global_search",
+  "years_of_work_stay_quick",
   "storage_accounting",
   "deleted_files",
   "message_pinning",
