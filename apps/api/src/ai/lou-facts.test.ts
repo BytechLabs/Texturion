@@ -4105,7 +4105,7 @@ describe("money that went back, and a payment that is disputed", () => {
     );
     // A payment nothing happened to reads as before.
     expect(shown("[[L1.3.description]] is [[L1.3.status]].", paid(), asked)).toBe("“New filter” is “paid” (customer: “Riley Marsh”).");
-    // Of a record the row leads to, what is said is that record's own and not the row's. (No link leads to a payment today: the rows here are made up.)
+    // Of a record the row leads to, what is said is that record's own. (No link leads to a payment today: the rows here are made up.)
     const led = new LouLedger(TORONTO);
     led.record(
       "query",
@@ -4118,6 +4118,51 @@ describe("money that went back, and a payment that is disputed", () => {
     // Nothing went back: $0.00 is what the record holds, and is said.
     const none = paid(TORONTO, [{ ...ROWS[0], amount_refunded_cents: 0 }]);
     expect(shown("[[L1.1.description]] is [[L1.1.status]].", none, asked)).toContain("amount refunded: $0.00)");
+  });
+
+  it("stands beside a payment that is shown only by who it is from, or by what it leads to", () => {
+    // "Who has paid?" is asked for as names. A name is the customer's and not the payment's, and alone it would read as money kept.
+    const who = new LouLedger(TORONTO);
+    who.record(
+      "query",
+      { table: "payment_requests", columns: ["contact_id.name"], where: [{ column: "status", op: "=", value: "paid" }] },
+      {
+        rows: [
+          { "contact_id.name": "Riley Marsh", "contact_id.phone_e164": "+14165550123", amount_refunded_cents: 18_000, currency: "cad", refunded_at: "2027-03-01T15:00:00.000Z", disputed_at: null },
+          { "contact_id.name": "Jo Lee", "contact_id.phone_e164": "+14165550124", amount_refunded_cents: null, currency: "cad", refunded_at: null, disputed_at: "2027-03-03T16:30:00.000Z" },
+          { "contact_id.name": "Max Roy", "contact_id.phone_e164": "+14165550125", amount_refunded_cents: null, currency: "cad", refunded_at: null, disputed_at: null },
+        ],
+        more: false,
+      },
+    );
+    const heard = ["Who has paid?"];
+    expect(shown("[[L1.1.contact_id.name]], [[L1.2.contact_id.name]] and [[L1.3.contact_id.name]] have paid.", who, heard)).toBe(
+      "“Riley Marsh” (amount refunded: $180.00), “Jo Lee” (disputed: Wednesday, March 3, 2027 at 11:30 a.m.) and “Max Roy” have paid.",
+    );
+    expect(shown("They paid:\n[[rows L1: contact_id.name]]", who, heard).split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- customer: “Riley Marsh” (amount refunded: $180.00)",
+      "- customer: “Jo Lee” (disputed: Wednesday, March 3, 2027 at 11:30 a.m.)",
+      "- customer: “Max Roy”",
+    ]);
+    // The same for every record on the way to what is shown: the row's own, and one in between. (Made up: no link leads to a payment today.)
+    const far = new LouLedger(TORONTO);
+    far.record(
+      "query",
+      { table: "payment_requests", columns: ["quote_id.contact_id.name"] },
+      { rows: [{ "quote_id.contact_id.name": "Riley Marsh", "quote_id.disputed_at": "2027-03-03T16:30:00.000Z", "quote_id.contact_id.disputed_at": "2027-03-04T16:30:00.000Z", refunded_at: "2027-03-02T15:00:00.000Z" }], more: false },
+    );
+    const told = shown("It is [[L1.1.quote_id.contact_id.name]]'s.", far, ["Whose is the furnace payment?"]);
+    expect(told).toContain("refunded: Tuesday, March 2, 2027 at 10:00 a.m.");
+    expect(told).toContain("disputed: Wednesday, March 3, 2027 at 11:30 a.m.");
+    expect(told).toContain("disputed: Thursday, March 4, 2027 at 11:30 a.m.");
+    // And not of a record beside the way.
+    const beside = new LouLedger(TORONTO);
+    beside.record(
+      "query",
+      { table: "payment_requests", columns: ["contact_id.name"] },
+      { rows: [{ "contact_id.name": "Riley Marsh", "quote_id.disputed_at": "2027-03-03T16:30:00.000Z", refunded_at: null }], more: false },
+    );
+    expect(shown("It is [[L1.1.contact_id.name]]'s.", beside, ["Whose is the furnace payment?"])).not.toContain("disputed");
   });
 
   it("stands on every line of a list, each line with its own", () => {

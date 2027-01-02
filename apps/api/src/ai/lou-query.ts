@@ -691,12 +691,18 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
       if (!wanted.has(keyOf(status))) wanted.set(keyOf(status), status);
     }
     // Nor anything of a record that money came in for without what happened to that money since: "paid" beside a
-    // payment that was refunded, or that the customer's bank is asking about, would read as money kept.
-    for (const what of LOU_SINCE_PAID) {
-      const kind = own(own(LOU_READABLE, read.table), what);
-      if (kind === undefined) continue;
-      const after = { ...read, column: what, kind };
-      sinceOf.set(keyOf(after), after);
+    // payment that was refunded, or that the customer's bank is asking about, would read as money kept. That goes
+    // for the record looked up and for each one on the way to the column, not only the one the column is in:
+    // "who has paid" is asked for as a customer's name, and a name is the customer's, not the payment's.
+    for (let upTo = 0; upTo <= read.links.length; upTo += 1) {
+      const links = read.links.slice(0, upTo);
+      const holder = links.at(-1)?.table ?? table;
+      for (const what of LOU_SINCE_PAID) {
+        const kind = own(own(LOU_READABLE, holder), what);
+        if (kind === undefined) continue;
+        const after = { links, table: holder, column: what, kind };
+        sinceOf.set(keyOf(after), after);
+      }
     }
     // Nor a customer's name without the link it was reached by, and the customer's number. An empty name alone
     // would not say which it is: no customer, a customer saved with no name, or one this person cannot read.

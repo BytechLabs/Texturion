@@ -1675,13 +1675,19 @@ function labelsOf(row: Row, shown: readonly string[], found = false): string[] {
 
 /**
  * "Paid" does not say that the money stayed. The columns of a row that say what happened to money
- * after it came in, for each record something is shown of, its amount, how it stands or what it
- * is for: how much went back, or when where the amount is not known, and when the payment was
- * disputed. Without those shown already, and none for nearly every record.
+ * after it came in, for each record something is shown of, its amount, how it stands, what it is
+ * for or who it is from: how much went back, or when where the amount is not known, and when the
+ * payment was disputed. Without those shown already, and none for nearly every record.
  */
 function sincePaid(row: Row, shown: readonly string[]): string[] {
   const out: string[] = [];
-  for (const of of new Set(shown.map((column) => column.slice(0, column.lastIndexOf(".") + 1)))) {
+  // The record a column is in, and every record on the way to it: a customer's name shown of a payment is shown of that payment.
+  const ways = new Set<string>();
+  for (const column of shown) {
+    const steps = column.split(".").slice(0, -1);
+    for (let upTo = 0; upTo <= steps.length; upTo += 1) ways.add(steps.slice(0, upTo).map((step) => `${step}.`).join(""));
+  }
+  for (const of of ways) {
     const held = LOU_SINCE_PAID.map((column) => `${of}${column}`).filter((column) => (row[column] ?? null) !== null);
     // The amount that went back says more than the day it did, and one of the two is enough.
     const telling = held.some((column) => column.endsWith("_cents")) ? held.filter((column) => ownName(column) !== "refunded_at") : held;

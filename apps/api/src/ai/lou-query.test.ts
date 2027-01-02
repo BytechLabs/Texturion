@@ -159,7 +159,14 @@ describe("the select Lou's query tool writes", () => {
     expect(late.query.text).toBe('select "status", "disputed_at", "currency", "amount_refunded_cents", "refunded_at" from "payment_requests" limit $1');
     expect(late.since).toEqual(["amount_refunded_cents", "refunded_at"]);
     expect(late.sinceIn).toEqual([]);
-    // The list is the three columns that say so, and today only a payment request has them.
+    // Asked for only by who it is from, the payment is still the record looked up: a customer's name says nothing of the money.
+    const whose = louQuerySql({ table: "payment_requests", columns: ["contact_id.name"] });
+    expect(whose.query.text).toMatch(/ as "followed_3", "amount_refunded_cents", "currency", "refunded_at", "disputed_at" from "payment_requests" limit \$1$/u);
+    expect(whose.since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(whose.sinceIn).toEqual(["currency"]);
+    // The same by the quote it was written down for. A record that is not a payment and leads to none is read as asked.
+    expect(louQuerySql({ table: "payment_requests", columns: ["quote_id.description"] }).since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(louQuerySql({ table: "quotes", columns: ["contact_id.name"] })).toMatchObject({ since: [], sinceIn: [] });
     expect(LOU_SINCE_PAID).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
     expect(Object.keys(LOU_READABLE).filter((table) => LOU_SINCE_PAID.some((column) => Object.hasOwn(LOU_READABLE[table] ?? {}, column)))).toEqual(["payment_requests"]);
     for (const column of LOU_SINCE_PAID) expect(LOU_READABLE.payment_requests).toHaveProperty(column);
