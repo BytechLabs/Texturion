@@ -27,7 +27,7 @@ import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { LOU_SERVER_SETS, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, louFieldTable, louIsCustomerOf, louPathTables } from "./lou-proposals";
+import { LOU_ONE_THING, LOU_UNSEEN, louFieldTable, louIsCustomerOf, louPathTables, louSeenAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 
 type Pair = readonly [string, string];
@@ -221,7 +221,7 @@ function fieldsOf(operation: LouOperation): LouCardFields {
   let offered = Object.hasOwn(LOU_CARD_WORDS.operations, operation.op) && !LOU_SENDS_THE_SERVERS_WORDS.includes(operation.op);
   const path = louPathTables(operation.op);
   // The first id is what the card is about. Each one after it is a line, and needs a word.
-  if (path.some((one, at) => one.table === null || (at > 0 && !Object.hasOwn(LOU_CARD_WORDS.ids, one.name)))) offered = false;
+  if (path.some((one, at) => (one.table === null && one.held === null) || (at > 0 && !Object.hasOwn(LOU_CARD_WORDS.ids, one.name)))) offered = false;
   for (const part of [shape.body, shape.query]) {
     const ways = variants(part);
     for (const way of ways) {
@@ -410,12 +410,6 @@ class NoCardError extends Error {
   }
 }
 
-/**
- * A character nobody can see, or one that turns the words around it: whatever a screen is
- * told to leave out, a character that only directs the ones beside it, a control character,
- * a line or paragraph separator, a blank braille cell.
- */
-const UNSEEN = /\r\n|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
 const BEFORE_A_JOINER = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*$/u;
 const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
 
@@ -426,8 +420,8 @@ const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
  * picture in colour.
  */
 export function louMarked(text: string): string {
-  return text.replaceAll(UNSEEN, (one: string, at: number) => {
-    if (one === "\n" || one === "\r\n" || one === "\t" || one === "\uFE0F") return one;
+  return text.replaceAll(LOU_UNSEEN, (one: string, at: number) => {
+    if (one === "\n" || one === "\t" || one === "\uFE0F" || (one === "\r" && text[at + 1] === "\n")) return one;
     if (one === "\u200D" && BEFORE_A_JOINER.test(text.slice(0, at)) && AFTER_A_JOINER.test(text.slice(at + 1))) return one;
     return `[U+${(one.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`;
   });
@@ -439,7 +433,7 @@ export function louMarked(text: string): string {
  * alike are one name to a person, whatever the bytes say.
  */
 export function louReadsAs(name: string): string {
-  return name.normalize("NFKC").replaceAll(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").replaceAll(/\s+/gu, " ").trim().toLowerCase();
+  return louSeenAs(name).toLowerCase();
 }
 
 const isCurrency = (one: unknown): one is string => typeof one === "string" && /^[a-z]{3}$/iu.test(one);
@@ -578,7 +572,8 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     const lines: LouCardLine[] = rest.map((one) => {
       const label = own(LOU_CARD_WORDS.ids, one.name)?.[at];
       if (label === undefined) throw new NoCardError();
-      return { label, now: [named(proposal.ids[one.name], one.table)], was: null, words: false, kept: false };
+      // An entry of a list is of no table: it is one of that list's, and read as such beside another of them.
+      return { label, now: [named(proposal.ids[one.name], one.held === null ? one.table : `${one.held.table}.${one.held.column}`)], was: null, words: false, kept: false };
     });
     const held = [...said(proposal.op, "body", body), ...said(proposal.op, "query", proposal.query)];
     for (const [field, value] of held) {
@@ -605,6 +600,11 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     const notes: string[] = [];
     const also = own(LOU_CARD_WORDS.also, proposal.op)?.[at];
     if (also !== undefined) notes.push(also);
+    // What comes with one field of a change, said only where the request sets that field.
+    for (const [field] of held) {
+      const withIt = own(LOU_CARD_WORDS.also, `${proposal.op} ${field}`)?.[at];
+      if (withIt !== undefined) notes.push(withIt);
+    }
     if (proposal.leftOut.length > 0) {
       const labels = proposal.leftOut.map((field) => {
         const label = labelPair(proposal.op, field)?.[at];

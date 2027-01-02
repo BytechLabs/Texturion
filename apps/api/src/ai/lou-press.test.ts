@@ -48,6 +48,8 @@ interface Task {
   priority: string;
   /** Everybody on it, the first of them first. */
   crew: string[];
+  /** Its checklist, for the tasks that have one. */
+  checklist?: { id: string; text: string; done: boolean }[];
 }
 
 /** A sample workspace: two tasks, two people, one label. What a press sends changes it, as the app's routes would. */
@@ -89,6 +91,7 @@ function world() {
             was_priority: task.priority,
             was_assigned_user_id: task.crew[0] ?? null,
             was_assignee_ids: [...task.crew],
+            lou_held: JSON.stringify(task.checklist ?? []),
           })),
         profiles: () => people.map((one) => ({ ...one })),
         member_time_off: () => [{ lou_id: SAMS_DAYS, lou_part: null, who: "Sam Sample", first: "2027-03-12", last: "2027-03-14", lou_from: [SAM], lou_crew: SAM }],
@@ -103,7 +106,8 @@ function world() {
       };
       const rows = Object.hasOwn(held, table) ? (held[table]?.() ?? []) : [];
       // A read is answered with what it asked for and nothing more, as the database does.
-      const only = (row: LouRow) => Object.fromEntries(Object.entries(row).filter(([name]) => !name.startsWith("was_") || query.text.includes(`"${name}"`)));
+      const only = (row: LouRow) =>
+        Object.fromEntries(Object.entries(row).filter(([name]) => (name === "lou_held" ? query.text.includes("lou_held") : !name.startsWith("was_") || query.text.includes(`"${name}"`))));
       return Promise.resolve(rows.filter((row) => all || wanted.includes(String(row.lou_id))).map((row) => only(row)));
     },
   };
@@ -123,6 +127,21 @@ function world() {
       if (typeof body.priority === "string") task.priority = body.priority;
       if (Object.hasOwn(body, "assigned_user_id")) task.crew = typeof body.assigned_user_id === "string" ? [body.assigned_user_id] : [];
       if (Array.isArray(body.assignee_ids)) task.crew = body.assignee_ids as string[];
+    }
+    // One item of a task's checklist: the route changes the list and answers all of it, and the press reads what stands there.
+    const [, holder = "", line = ""] = /^\/v1\/tasks\/([0-9a-f-]+)\/checklist\/([0-9a-f-]+)$/u.exec(request.path) ?? [];
+    const list = tasks.get(holder)?.checklist;
+    if (list !== undefined && answer === undefined) {
+      const at = list.findIndex((item) => item.id === line);
+      if (request.method === "PATCH" && at === -1) return Promise.resolve({ status: 404, code: "not_found", did: null });
+      if (request.method === "PATCH") list[at] = { ...(list[at] ?? { id: line, text: "", done: false }), ...(body as { text?: string; done?: boolean }) };
+      if (request.method === "DELETE" && at !== -1) list.splice(at, 1);
+      const did = (request.stands?.each ?? []).filter((due) => {
+        const found = list.find((item) => item.id === due.by) as Record<string, unknown> | undefined;
+        const { holds } = due;
+        return holds === null ? found === undefined : found !== undefined && Object.keys(holds).every((field) => found[field] === holds[field]);
+      }).length;
+      return Promise.resolve({ status: 200, code: null, did });
     }
     if (request.method === "PATCH" && request.path === `/v1/templates/${REPLY}` && typeof body.name === "string") reply.name = body.name;
     if (request.method === "PATCH" && request.path === `/v1/contacts/${AVERY}` && typeof body.name === "string") avery.name = body.name;
@@ -796,14 +815,15 @@ describe("a press that adds items to a task's checklist", () => {
   };
 
   it("asks what stands in the list the route answers with: each item under its id, with its words, not ticked", () => {
-    expect(LOU_SAYS_WHAT_STANDS).toEqual({ [LINES]: { at: ["checklist"], of: "items", by: "id", same: "text", not: "done" } });
+    expect(LOU_SAYS_WHAT_STANDS[LINES]).toEqual({ at: ["checklist"], by: "id", adds: { of: "items", same: "text", not: "done" } });
     expect(louSentFor(adding(), kept(1))?.stands).toEqual({
       at: ["checklist"],
       by: "id",
-      same: "text",
-      not: "done",
-      // As the database keeps an id, and as the route keeps words.
-      each: [{ by: VALVE.toLowerCase(), same: "Shut the valve" }, { by: PUMP, same: "Check the pump" }],
+      // As the database keeps an id, and as the route keeps words. Each of them not ticked.
+      each: [
+        { by: VALVE.toLowerCase(), holds: { text: "Shut the valve", done: false } },
+        { by: PUMP, holds: { text: "Check the pump", done: false } },
+      ],
     });
     // A request that does not say what it adds, or an item with no id or no words, is not sent at all.
     for (const items of [[], [{ id: PUMP }], [{ text: "Check the pump" }], [{ id: 5, text: "Check the pump" }], ["Check the pump"]]) {
@@ -834,6 +854,161 @@ describe("a press that adds items to a task's checklist", () => {
     // A refusal is a refusal, whatever stands beside it.
     const full = await answered({ status: 409, code: "conflict", did: 2 });
     await expect(louPressOne(kept(1), full.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: "conflict", undo: false });
+  });
+});
+
+describe("a press for one item of a task's checklist", () => {
+  const CHANGE = "PATCH /v1/tasks/:id/checklist/:lineId";
+  const OFF = "DELETE /v1/tasks/:id/checklist/:lineId";
+  const VALVE = "aaaaaaaa-1111-8111-8111-000000000001";
+  const PUMP = "aaaaaaaa-1111-8111-8111-000000000002";
+  const TASK = id(1);
+  const item = (op: string, lineId: string, body: unknown = null): LouProposal => ({ op, ids: { id: TASK, lineId }, body, query: null, press: "crew_change", reaches: [], leftOut: [], more: false });
+  const tick = (lineId = VALVE) => item(CHANGE, lineId, { done: true });
+  const list = () => [
+    { id: VALVE, text: "Shut the valve", done: false },
+    { id: PUMP, text: "Check the pump", done: false },
+  ];
+  /** The task's list as it stands. */
+  const held = (p: Awaited<ReturnType<typeof pressing>>) => p.tasks.get(TASK)?.checklist ?? [];
+  /** A press of these, on a task that holds the list when their cards are made. */
+  const withList = async (proposals: LouProposal[]) => {
+    const p = await pressing(proposals, { role: "owner" });
+    const task = p.tasks.get(TASK);
+    if (task !== undefined) task.checklist = list();
+    // The cards were made of a task with no list: make them again of this one, as the propose tool would have.
+    const seen = await louSee(proposals, { reader: p.reader, showing, currency: "usd" });
+    for (const [at, row] of p.rows.entries()) row.saw = seen[at]?.mark ?? "";
+    p.asked.length = 0;
+    return p;
+  };
+  const meanwhile = (p: Awaited<ReturnType<typeof pressing>>, after: number, colleague: () => void): LouPressing["send"] => {
+    let gone = 0;
+    return async (request) => {
+      const took = await p.send(request);
+      gone += 1;
+      if (gone === after) colleague();
+      return took;
+    };
+  };
+
+  it("asks what stands in the list the route answers with: the item as the request sets it, or not there at all", () => {
+    expect(LOU_SAYS_WHAT_STANDS[CHANGE]).toEqual({ at: ["checklist"], by: "id", sets: "lineId" });
+    expect(LOU_SAYS_WHAT_STANDS[OFF]).toEqual({ at: ["checklist"], by: "id", gone: "lineId" });
+    expect(Object.keys(LOU_SAYS_WHAT_STANDS)).toEqual(["POST /v1/tasks/:id/checklist", CHANGE, OFF]);
+    expect(louSentFor(tick(), kept(1))).toMatchObject({ method: "PATCH", path: `/v1/tasks/${TASK}/checklist/${VALVE}`, stands: { at: ["checklist"], by: "id", each: [{ by: VALVE, holds: { done: true } }] } });
+    // Words are kept without the spaces around them, as the route reads them.
+    expect(louSentFor(item(CHANGE, VALVE, { text: " Shut both valves " }), kept(1))?.stands?.each).toEqual([{ by: VALVE, holds: { text: "Shut both valves" } }]);
+    expect(louSentFor(item(OFF, VALVE), kept(1))).toMatchObject({ method: "DELETE", path: `/v1/tasks/${TASK}/checklist/${VALVE}`, body: null, stands: { each: [{ by: VALVE, holds: null }] } });
+    // A change that sets nothing, or something that is neither words nor a yes or no, is not sent at all.
+    for (const body of [null, {}, "done", { done: 1 }, { text: null }, { done: true, at: { to: 2 } }]) expect(louSentFor(item(CHANGE, VALVE, body), kept(1)), JSON.stringify(body)).toBeNull();
+  });
+
+  it("ticks, rewords and takes off the item, and says done when the list the route answers with holds it so", async () => {
+    const p = await withList([tick()]);
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(held(p)).toEqual([{ id: VALVE, text: "Shut the valve", done: true }, list()[1]]);
+    expect(p.problems).toEqual([]);
+    const q = await withList([item(CHANGE, PUMP, { text: "Check the sump pump" })]);
+    await expect(louPressOne(kept(1), q.as)).resolves.toMatchObject({ outcome: "done" });
+    expect(held(q)[1]).toEqual({ id: PUMP, text: "Check the sump pump", done: false });
+    const r = await withList([item(OFF, VALVE)]);
+    await expect(louPressOne(kept(1), r.as)).resolves.toMatchObject({ outcome: "done" });
+    expect(held(r)).toEqual([list()[1]]);
+  });
+
+  it("does not say done where the route says yes and the list does not hold it so", async () => {
+    const answered = async (proposal: LouProposal, took: LouTook) => {
+      const p = await withList([proposal]);
+      p.as = {
+        ...p.as,
+        send(request) {
+          p.sent.push(request);
+          return Promise.resolve(took);
+        },
+      };
+      return p;
+    };
+    for (const proposal of [tick(), item(OFF, VALVE)]) {
+      const none = await answered(proposal, { status: 200, code: null, did: 0 });
+      await expect(louPressOne(kept(1), none.as), proposal.op).resolves.toEqual({ id: kept(1), outcome: "refused", code: LOU_NONE_DONE, undo: false });
+      expect([none.status(1), none.result(1)]).toEqual(["refused", LOU_PRESS_STATUS.notDone]);
+      // A yes that holds no list, or a number that cannot be, is not called either.
+      for (const did of [undefined, null, 2, -1, "1"]) {
+        const p = await answered(proposal, { status: 200, code: null, did: did as number });
+        await expect(louPressOne(kept(1), p.as), String(did)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+      }
+      const gone = await answered(proposal, { status: 404, code: "not_found", did: null });
+      await expect(louPressOne(kept(1), gone.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: "not_found", undo: false });
+    }
+  });
+
+  it("sends nothing for an item that is no longer what its card showed", async () => {
+    const since: [string, (items: { id: string; text: string; done: boolean }[]) => void][] = [
+      ["ticked by somebody else", (items) => void (items[0] = { ...list()[0], done: true } as (typeof items)[number])],
+      ["reworded", (items) => void (items[0] = { id: VALVE, text: "Shut the gas valve", done: false })],
+      ["taken off", (items) => void items.shift()],
+      ["taken off and added again under another id", (items) => void items.splice(0, 1, { id: id(99), text: "Shut the valve", done: false })],
+    ];
+    for (const proposal of [tick(), item(CHANGE, VALVE, { text: "Shut both valves" }), item(OFF, VALVE)]) {
+      for (const [what, theirs] of since) {
+        const p = await withList([proposal]);
+        theirs(held(p));
+        const after = structuredClone(held(p));
+        await expect(louPressOne(kept(1), p.as), `${proposal.op} ${what}`).resolves.toMatchObject({ outcome: "changed" });
+        expect(p.sent, what).toEqual([]);
+        expect(held(p), what).toEqual(after);
+      }
+      // Another item changing is not this one's business.
+      const p = await withList([proposal]);
+      held(p)[1] = { id: PUMP, text: "Rinse", done: true };
+      await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "done" });
+    }
+  });
+
+  it("runs a set over several items of one task, each read again at its turn", async () => {
+    const p = await withList([tick(VALVE), tick(PUMP), item(CHANGE, PUMP, { text: "Prime the pump" })]);
+    const pressed = await louPressSet(SET, [kept(1), kept(2), kept(3)], p.as);
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done", "done"]);
+    expect(held(p)).toEqual([
+      { id: VALVE, text: "Shut the valve", done: true },
+      { id: PUMP, text: "Prime the pump", done: true },
+    ]);
+  });
+
+  it("stops at an item a colleague changed while the changes before it ran, though the set itself changed that task", async () => {
+    const theirs: [string, (items: { id: string; text: string; done: boolean }[]) => void][] = [
+      ["reworded", (items) => void (items[1] = { id: PUMP, text: "Check the sump pump", done: false })],
+      ["ticked", (items) => void (items[1] = { id: PUMP, text: "Check the pump", done: true })],
+      ["taken off", (items) => void items.pop()],
+    ];
+    for (const second of [tick(PUMP), item(CHANGE, PUMP, { text: "Prime the pump" }), item(OFF, PUMP)]) {
+      for (const [what, colleague] of theirs) {
+        const p = await withList([tick(VALVE), second]);
+        const pressed = await louPressSet(SET, [kept(1), kept(2)], { ...p.as, send: meanwhile(p, 1, () => colleague(held(p))) });
+        expect(pressed.results.map((one) => one.outcome), `${second.op} ${what}`).toEqual(["done", "changed"]);
+        expect(p.sent, what).toHaveLength(1);
+        expect([p.status(2), p.result(2)], what).toEqual(["refused", LOU_PRESS_STATUS.changed]);
+      }
+    }
+  });
+
+  it("runs a second change of the same item only while it holds what the first one put there", async () => {
+    const twice = () => [item(CHANGE, VALVE, { text: "Shut both valves" }), tick(VALVE)];
+    const p = await withList(twice());
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], p.as);
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done"]);
+    expect(held(p)[0]).toEqual({ id: VALVE, text: "Shut both valves", done: true });
+    // A colleague words it again in between: the tick would be of another item than the card showed.
+    const q = await withList(twice());
+    const stopped = await louPressSet(SET, [kept(1), kept(2)], { ...q.as, send: meanwhile(q, 1, () => void (held(q)[0] = { id: VALVE, text: "Shut the gas valve", done: false })) });
+    expect(stopped.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(held(q)[0]).toEqual({ id: VALVE, text: "Shut the gas valve", done: false });
+    // Taken off by the set itself, it is not there to tick.
+    const r = await withList([item(OFF, VALVE), tick(VALVE)]);
+    const off = await louPressSet(SET, [kept(1), kept(2)], r.as);
+    expect(off.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(r.sent).toHaveLength(1);
   });
 });
 

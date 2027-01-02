@@ -64,6 +64,68 @@ export const LOU_PATH_TABLES: Readonly<Record<string, Readonly<Record<string, st
   templates: { id: "templates" },
 };
 
+/**
+ * A part of a record that is no row of its own: one entry of a list the record holds, as an
+ * item of a task's checklist is. Lou has no row to name it by, so it writes the entry's
+ * words as the list holds them, and the server finds the entry in the list as the person
+ * reads it. `under` is the path id of the record that holds the list, `by` what names an
+ * entry there and `words` what it reads as.
+ */
+export interface LouHeldPart {
+  readonly under: string;
+  readonly table: string;
+  readonly column: string;
+  readonly by: string;
+  readonly words: string;
+}
+
+export const LOU_HELD_PARTS: Readonly<Record<string, Readonly<Record<string, LouHeldPart>>>> = {
+  tasks: { lineId: { under: "id", table: "tasks", column: "checklist", by: "id", words: "text" } },
+};
+
+/** One entry of a list a record holds: what names it, its words, and all of it as it was read. */
+export interface LouHeldEntry {
+  readonly id: string;
+  readonly words: string;
+  readonly entry: Readonly<Record<string, unknown>>;
+}
+
+/** The entries of a list a record holds. Null where what was read is no list of such entries. */
+export function louHeldEntries(held: unknown, part: LouHeldPart): readonly LouHeldEntry[] | null {
+  if (!Array.isArray(held)) return null;
+  const entries: LouHeldEntry[] = [];
+  for (const one of held as unknown[]) {
+    if (typeof one !== "object" || one === null || Array.isArray(one)) return null;
+    const entry = one as Record<string, unknown>;
+    const id = entry[part.by];
+    const words = entry[part.words];
+    if (typeof id !== "string" || typeof words !== "string") return null;
+    entries.push({ id, words, entry });
+  }
+  return entries;
+}
+
+/**
+ * A character nobody can see, or one that turns the words around it: whatever a screen is
+ * told to leave out, a character that only directs the ones beside it, a control character,
+ * a line or paragraph separator, a blank braille cell. A card writes each as its code, and
+ * words are compared without them: one list, so the two cannot come apart.
+ */
+export const LOU_UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
+
+/** What stands between two words: a space of any width, a tab, a line break. */
+const BETWEEN_WORDS = /(?:\r\n|[\t\n\p{Zs}])+/gu;
+
+/**
+ * Words as a person sees them, in the case they are in: one space between two words, nothing
+ * that cannot be seen, one form of each letter. What cannot be seen comes out before the
+ * letters are put in one form, so a mark hidden between a letter and its accent changes
+ * nothing. Two that differ only in what nobody sees are the same words to whoever reads a card.
+ */
+export function louSeenAs(text: string): string {
+  return text.replaceAll(BETWEEN_WORDS, " ").replaceAll(LOU_UNSEEN, "").normalize("NFKC").replaceAll(/\s+/gu, " ").trim();
+}
+
 /** The table a body field's id is of, by the field's name, wherever in the body it stands. */
 export const LOU_FIELD_TABLES: Readonly<Record<string, string>> = {
   contact_id: "contacts",
@@ -140,6 +202,10 @@ export type LouProposalRefusal =
   | "not_a_row"
   | "wrong_kind_of_row"
   | "cannot_name_that_yet"
+  /** An entry of a list was named by a row, or by nothing. */
+  | "not_the_words"
+  | "no_such_part"
+  | "parts_read_alike"
   | "typed_an_id"
   | "rows_of_two_lookups"
   | "search_is_no_list"
@@ -158,6 +224,9 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
   not_a_row: "A record is named by a row you looked up, such as L1.2: a row of a query, or one thing a search found. A count names none.",
   wrong_kind_of_row: "That row is not the kind of record this takes: a task where a task goes, a customer where a customer goes, a crew member where a person goes.",
   cannot_name_that_yet: "This takes a record you cannot name here yet. Tell the person where they do it in the app.",
+  not_the_words: "An item of a list is no row. Name it by its own words, written out as the list on its record holds them.",
+  no_such_part: "No item of that list reads so. Read the list on its record, and write the item's words as they stand there.",
+  parts_read_alike: "Two items of that list read the same, so nobody could tell which is meant. That one is the person's to do in the app.",
   typed_an_id: "Never type an id. Name a record by the row you looked up, such as L1.2.",
   rows_of_two_lookups: "L1.* stands for each row of one lookup. One change cannot run over the rows of two.",
   search_is_no_list: "A search hands back what is nearest, and some of it is about something else. Name its rows one at a time, such as L1.1, or read the list with query and use that.",
@@ -634,11 +703,47 @@ export async function louResolveChange(
       return value;
     };
 
+    /**
+     * The entry of a list that a record holds, found by its words in the list as the person
+     * reads it now. The words as a person sees them first, then whatever case they are in. One
+     * entry, or none is named: two that read the same are not told apart by guessing, and two
+     * that differ only in what nobody can see read the same.
+     */
+    const entryOf = async (part: LouHeldPart, value: unknown, holder: string | undefined, at: string): Promise<LouHeldEntry> => {
+      if (typeof value !== "string" || louSeenAs(value) === "" || ROW.test(value) || VALUE.test(value)) throw new RefusedError("not_the_words", at);
+      if (holds === undefined || holder === undefined) throw new RefusedError("cannot_name_that_yet");
+      const entries = louHeldEntries(await holds({ table: part.table, param: part.under, column: part.column }, holder), part);
+      // A list that could not be read, or holds what the app never writes, names nothing.
+      if (entries === null) throw new RefusedError("cannot_name_that_yet");
+      const wanted = louSeenAs(value);
+      for (const reads of [(text: string): string => louSeenAs(text), (text: string): string => louSeenAs(text).toLowerCase()]) {
+        const found = entries.filter((entry) => reads(entry.words) === reads(wanted));
+        if (found.length > 1) throw new RefusedError("parts_read_alike", at);
+        const [one] = found;
+        if (one === undefined) continue;
+        // The route takes an id in its path. An entry named by anything else is not sent there.
+        // It is sent in small letters, and the list is asked for it as written: one kept in any other way is not found.
+        const sent = one.id.toLowerCase();
+        if (!WHOLE_ID.test(one.id) || one.id !== sent || entries.filter((entry) => entry.id.toLowerCase() === sent).length !== 1) throw new RefusedError("cannot_name_that_yet");
+        return one;
+      }
+      throw new RefusedError("no_such_part", at);
+    };
+
     const tables = Object.hasOwn(LOU_PATH_TABLES, first) ? (LOU_PATH_TABLES[first] ?? {}) : {};
+    const parts = Object.hasOwn(LOU_HELD_PARTS, first) ? (LOU_HELD_PARTS[first] ?? {}) : {};
     const proposals: LouProposal[] = [];
     for (let row = 0; row < times; row += 1) {
       const ids: Record<string, string> = {};
+      const entries: LouHeldEntry[] = [];
       for (const param of params) {
+        const part = Object.hasOwn(parts, param) ? parts[param] : undefined;
+        if (part !== undefined) {
+          const entry = await entryOf(part, written[param], ids[part.under], `ids.${param}`);
+          entries.push(entry);
+          ids[param] = entry.id;
+          continue;
+        }
         const want = Object.hasOwn(tables, param) ? tables[param] : undefined;
         if (want === undefined) throw new RefusedError("cannot_name_that_yet");
         const id = await record(written[param], want, row, `ids.${param}`);
@@ -697,6 +802,13 @@ export async function louResolveChange(
         if (typeof whose !== "string") throw new RefusedError("not_a_row", others.of === undefined ? `body.${others.field ?? ""}` : `ids.${others.of.param}`, others.of?.table ?? null);
         if (whose !== who.userId) throw new RefusedError("someone_elses");
       }
+      // An entry that holds already what the request would set: there is nothing to change, and no card for it.
+      const [entry] = entries;
+      const sets = entry === undefined || !kept.op.startsWith("PATCH ") || !isRecord(checked.body) ? [] : Object.entries(checked.body);
+      const asItIs = sets.filter(([field, value]) => entry?.entry[field] === value);
+      if (sets.length > 0 && asItIs.length === sets.length) {
+        return { ok: false, why: "not_valid", problems: asItIs.map(([field]) => `body.${field}: the item holds that already, so there is nothing to change`) };
+      }
       const twice = louNamedTwice(kept.op, checked.body);
       if (twice !== null) return { ok: false, why: "not_valid", problems: [`${twice.join(" and ")} are two names for one thing. Give one of them`] };
       proposals.push({
@@ -729,13 +841,25 @@ export function louFieldTable(field: string, op: string): string | undefined {
   return table === PERSON ? "profiles" : table;
 }
 
-/** The table each id of an operation's path is of, in the path's order. Null where Lou cannot name one yet. */
-export function louPathTables(op: string): readonly { readonly name: string; readonly table: string | null }[] {
+/** One id of an operation's path: the table it is a row of, or the list of another record it is an entry of. */
+export interface LouPathId {
+  readonly name: string;
+  readonly table: string | null;
+  readonly held: LouHeldPart | null;
+}
+
+/** What each id of an operation's path names, in the path's order. Neither a table nor a list where Lou cannot name one yet. */
+export function louPathTables(op: string): readonly LouPathId[] {
   const segments = (op.split(" ")[1] ?? "").split("/").slice(2);
   const tables = Object.hasOwn(LOU_PATH_TABLES, segments[0] ?? "") ? (LOU_PATH_TABLES[segments[0] ?? ""] ?? {}) : {};
+  const parts = Object.hasOwn(LOU_HELD_PARTS, segments[0] ?? "") ? (LOU_HELD_PARTS[segments[0] ?? ""] ?? {}) : {};
   return segments
     .filter((part) => part.startsWith(":"))
-    .map((part) => ({ name: part.slice(1), table: Object.hasOwn(tables, part.slice(1)) ? (tables[part.slice(1)] ?? null) : null }));
+    .map((part) => ({
+      name: part.slice(1),
+      table: Object.hasOwn(tables, part.slice(1)) ? (tables[part.slice(1)] ?? null) : null,
+      held: Object.hasOwn(parts, part.slice(1)) ? (parts[part.slice(1)] ?? null) : null,
+    }));
 }
 
 /** How Lou reads `row_of` in what an operation takes. Said once, where Lou is told how to propose, and not on every field. */
@@ -786,14 +910,12 @@ export function louRowsShape(shape: Record<string, unknown> | null, op: string):
 }
 
 /** What goes in each id of a route's path. */
-export function louPathRows(op: string): Record<string, { row_of: string } | { cannot_name_yet: true }> {
-  const segments = (op.split(" ")[1] ?? "").split("/").slice(2);
-  const tables = Object.hasOwn(LOU_PATH_TABLES, segments[0] ?? "") ? (LOU_PATH_TABLES[segments[0] ?? ""] ?? {}) : {};
-  const into: Record<string, { row_of: string } | { cannot_name_yet: true }> = {};
-  for (const part of segments) {
-    if (!part.startsWith(":")) continue;
-    const table = Object.hasOwn(tables, part.slice(1)) ? tables[part.slice(1)] : undefined;
-    into[part.slice(1)] = table === undefined ? { cannot_name_yet: true } : { row_of: table };
+export function louPathRows(op: string): Record<string, { row_of: string } | { words_of_one_item_of: string } | { cannot_name_yet: true }> {
+  const into: Record<string, { row_of: string } | { words_of_one_item_of: string } | { cannot_name_yet: true }> = {};
+  for (const one of louPathTables(op)) {
+    // An entry of a list has no row: Lou writes its words, as the list on the record holds them.
+    if (one.held === null) into[one.name] = one.table === null ? { cannot_name_yet: true } : { row_of: one.table };
+    else into[one.name] = { words_of_one_item_of: one.held.column };
   }
   return into;
 }

@@ -244,7 +244,9 @@ function standOf(answer: unknown, stands: LouStands): number | null {
   }
   return stands.each.filter((asked) => {
     const found = there.get(asked.by);
-    return found !== undefined && found[stands.same] === asked.same && found[stands.not] === false;
+    if (asked.holds === null) return found === undefined;
+    const { holds } = asked;
+    return found !== undefined && Object.keys(holds).every((field) => found[field] === holds[field]);
   }).length;
 }
 
