@@ -786,6 +786,7 @@ export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
   "The account that customers' payments are paid into": ["The account that customers' payments are paid into", "Le compte sur lequel les paiements des clients sont versés"],
   "API keys": ["API keys", "Les clés API"],
   "Letting another app connect": ["Letting another app connect", "Autoriser une autre application à se connecter"],
+  "Disconnecting a connected app": ["Disconnecting a connected app", "Déconnecter une application connectée"],
   "Connecting a calendar, or taking one off": ["Connecting a calendar, or taking one off", "Connecter un calendrier, ou en retirer un"],
   "The link that shows their visits in a calendar app": ["The link that shows your visits in a calendar app", "Le lien qui affiche vos visites dans une application de calendrier"],
   "The key of the website's Text us button": ["The key of the website's Text us button", "La clé du bouton de textos de votre site web"],
