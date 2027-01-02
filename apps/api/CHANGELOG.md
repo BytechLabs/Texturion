@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.43.0](https://github.com/BytechLabs/Texturion/compare/api-v0.42.0...api-v0.43.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a short video in a note ([#1696](https://github.com/BytechLabs/Texturion/issues/1696)) ([8d6d489](https://github.com/BytechLabs/Texturion/commit/8d6d489b30f34b34a3f5dabbdea4d5f0921b941d))
+* **clients:** ask for payment from any finished task ([40f4630](https://github.com/BytechLabs/Texturion/commit/40f4630aa48011e05088417066d641675f7df9ac))
+* **clients:** finished work that was quoted asks for its money ([476d635](https://github.com/BytechLabs/Texturion/commit/476d6351cdcd0490352efa52ab551922a7a7c1d0))
+
+
+### Bug Fixes
+
+* **api:** a press covers what its card showed ([#1709](https://github.com/BytechLabs/Texturion/issues/1709)) ([c7c4f91](https://github.com/BytechLabs/Texturion/commit/c7c4f91f251310d8fbb0e14a19ef4d3cd4b3d0ba))
+* **clients:** money that is no longer owed can come back ([5b004a6](https://github.com/BytechLabs/Texturion/commit/5b004a6a4a99a3a044b9b36769a18f02dfa8ca48))
+* **clients:** refusals say what to do in French too ([#1712](https://github.com/BytechLabs/Texturion/issues/1712)) ([39a1411](https://github.com/BytechLabs/Texturion/commit/39a14110aa342e91418dfccd7a695d36fda20622))
+* **clients:** running late works while you are on the road ([9dcaf52](https://github.com/BytechLabs/Texturion/commit/9dcaf5244c4f1abe78c3ba09fc2a29dc02eb965f))
+* **clients:** tell a customer who still expects the old time ([7c53056](https://github.com/BytechLabs/Texturion/commit/7c53056c74d6b50fcc0b35b3196d4edf53188b1a))
+* **web:** a customer's page names the business that sent it ([#1720](https://github.com/BytechLabs/Texturion/issues/1720)) ([424c4ae](https://github.com/BytechLabs/Texturion/commit/424c4aeaedbd3eef16c77419b357e507af3e1945))
+
+
+### Performance
+
+* **db:** search and reports stay quick with years of work ([#1704](https://github.com/BytechLabs/Texturion/issues/1704)) ([9107e31](https://github.com/BytechLabs/Texturion/commit/9107e3151c01b413f342ee0d8741532b85ad69c0))
+
 ## [0.42.0](https://github.com/BytechLabs/Texturion/compare/api-v0.41.0...api-v0.42.0) (2027-01-02)
 
 
