@@ -117,13 +117,88 @@ class ApiClient(
         path: String,
         query: Map<String, String?> = emptyMap(),
         companyId: String? = null,
-    ): T = readGet(path, query, companyId) { value -> decodeBody(path, value) }
+        /** Fails with no signal, where others get what the phone kept. */
+        onlyFresh: Boolean = false,
+    ): T = readGet(path, query, companyId, onlyFresh) { value -> decodeBody(path, value) }
+
+    /** What the phone kept of this, without asking the server. */
+    internal suspend inline fun <reified T> kept(path: String, query: Map<String, String?>, companyId: String): T? =
+        keptBody(path, query, companyId)?.let { body -> runCatching { decodeBody<T>(path, body) }.getOrNull() }
+
+    @PublishedApi
+    internal suspend fun keptBody(path: String, query: Map<String, String?>, companyId: String): String? {
+        val userId = sessionStore.current()?.userId ?: return null
+        val body = offlineReads?.read(keptKey(userId, companyId, path, query)) ?: return null
+        return showSavedTicks(body, query, savedTicks()).takeIf { sessionStore.current()?.userId == userId }
+    }
+
+    /** Whether this opens with no signal. */
+    internal suspend fun isKept(path: String, companyId: String): Boolean {
+        val userId = sessionStore.current()?.userId ?: return false
+        return offlineReads?.has(keptKey(userId, companyId, path, emptyMap())) == true
+    }
+
+    /** Each changes when what the phone kept of it is gone, or may be old. */
+    internal val keptClears get() = offlineReads?.clears ?: 0
+    internal val plannerChanges get() = offlineReads?.plannerChanges ?: 0
+    internal val contactChanges get() = offlineReads?.contactChanges ?: 0
+
+    internal suspend fun forgetContactsBefore(time: Long, companyId: String, needed: Collection<String>) {
+        val userId = sessionStore.current()?.userId ?: return
+        offlineReads?.forgetContactsBefore(time, needed.map { keptKey(userId, companyId, "/v1/contacts/${pathSegment(it)}", emptyMap()) })
+    }
+
+    /**
+     * What the phone keeps is for somebody who [sees] these numbers in this role. When one of them is
+     * gone, all of it goes. Returns whether it did. This is asked each time the numbers are read, because
+     * the word that they changed doesn't reach a phone in a pocket.
+     */
+    suspend fun keepOnlyFor(companyId: String, sees: List<String>): Boolean {
+        val cache = offlineReads ?: return false
+        val userId = sessionStore.current()?.userId ?: return false
+        val key = keptKey(userId, companyId, "sees", emptyMap())
+        val before = cache.read(key)?.split(',').orEmpty()
+        val isLess = !sees.containsAll(before)
+        if (isLess) cache.clear()
+        cache.write(key, sees.joinToString(",")) { sessionStore.current()?.userId == userId }
+        return isLess
+    }
+
+    /**
+     * Reads a changed customer again where the phone keeps them. Null is several at once. A customer who
+     * is gone is also in their tasks and visits, so then everything goes, and this returns true.
+     */
+    suspend fun renewKeptContact(companyId: String, contactId: String?): Boolean {
+        val cache = offlineReads ?: return false
+        if (contactId == null) {
+            cache.forgetContacts()
+            return true
+        }
+        val path = "/v1/contacts/${pathSegment(contactId)}"
+        val userId = sessionStore.current()?.userId ?: return false
+        val key = keptKey(userId, companyId, path, emptyMap())
+        val used = cache.doubt(key) ?: return false
+        try {
+            readGet(path, emptyMap(), companyId, onlyFresh = true) { }
+            cache.setUsed(key, used)
+        } catch (failure: ApiException) {
+            if (failure.httpStatus !in setOf(403, 404, 410)) return false
+            cache.clear()
+            return true
+        }
+        return false
+    }
+
+    private fun keptKey(userId: String, companyId: String, path: String, query: Map<String, String?>): String = json.encodeToString(
+        listOf(userId, companyId, path) + query.toSortedMap().mapNotNull { (name, value) -> value?.let { listOf(name, it) } }.flatten(),
+    )
 
     @PublishedApi
     internal suspend fun <T> readGet(
         path: String,
         query: Map<String, String?>,
         companyId: String?,
+        onlyFresh: Boolean,
         decode: (String) -> T,
     ): T {
         val cache = offlineReads
@@ -131,10 +206,10 @@ class ApiClient(
         if (cache == null || companyId == null || userId == null || !isOfflineRead(path, query, userId)) {
             return decode(showSavedTicks(raw("GET", path, query = query, companyId = companyId), query, savedTicks()))
         }
-        val keyParts = listOf(userId, companyId, path) +
-            query.toSortedMap().mapNotNull { (name, value) -> value?.let { listOf(name, it) } }.flatten()
-        val key = json.encodeToString(keyParts)
+        val key = keptKey(userId, companyId, path, query)
+        val asked = cache.mark(key)
         suspend fun fromCache(): T? {
+            if (onlyFresh) return null
             val saved = cache.read(key) ?: return null
             if (sessionStore.current()?.userId != userId) return null
             return runCatching { decode(showSavedTicks(saved, query, savedTicks())) }.getOrNull()
@@ -143,7 +218,7 @@ class ApiClient(
         return try {
             val body = raw("GET", path, query = query, companyId = companyId, expectedUserId = userId)
             val response = decode(showSavedTicks(body, query, savedTicks()))
-            cache.write(key, body) { sessionStore.current()?.userId == userId }
+            cache.write(key, body) { sessionStore.current()?.userId == userId && asked == cache.mark(key) }
             response
         } catch (failure: ApiException) {
             if (failure.httpStatus in setOf(401, 403, 404, 410)) cache.remove(key)
@@ -255,22 +330,28 @@ class ApiClient(
         companyId: String? = null,
         idempotencyKey: String? = null,
         expectedUserId: String? = null,
-    ): String = try {
-        send(method, path, query, body, companyId, idempotencyKey, expectedUserId)
-    } catch (refusal: ApiException) {
-        val userId = sessionStore.current()?.userId
-        if (refusal.prove == null || companyId == null || userId == null) throw refusal
-        proofs.outlastingTheScreen {
-            prove(refusal, companyId, userId)
-            // An authenticator set up during this sign-in is followed by the emailed code.
-            try {
-                send(method, path, query, body, companyId, idempotencyKey, userId)
-            } catch (next: ApiException) {
-                if (next.prove == null || next.code == refusal.code) throw next
-                prove(next, companyId, userId)
-                send(method, path, query, body, companyId, idempotencyKey, userId)
+    ): String {
+        val isPlannerChange = method != "GET" && path.startsWith("/v1/planner")
+        val answer = try {
+            send(method, path, query, body, companyId, idempotencyKey, expectedUserId)
+        } catch (refusal: ApiException) {
+            if (isPlannerChange && refusal.code == ApiErrorCode.NETWORK) offlineReads?.doubtPlanner()
+            val userId = sessionStore.current()?.userId
+            if (refusal.prove == null || companyId == null || userId == null) throw refusal
+            proofs.outlastingTheScreen {
+                prove(refusal, companyId, userId)
+                // An authenticator set up during this sign-in is followed by the emailed code.
+                try {
+                    send(method, path, query, body, companyId, idempotencyKey, userId)
+                } catch (next: ApiException) {
+                    if (next.prove == null || next.code == refusal.code) throw next
+                    prove(next, companyId, userId)
+                    send(method, path, query, body, companyId, idempotencyKey, userId)
+                }
             }
         }
+        if (isPlannerChange) offlineReads?.forgetPlanner()
+        return answer
     }
 
     /** Returns once the person proved it. Throws [refusal] when nobody can be asked. */

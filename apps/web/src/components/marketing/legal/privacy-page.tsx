@@ -86,7 +86,7 @@ export function PrivacyPageBody({ locale = "en" }: { locale?: MarketingLocale })
       title={copy.title}
       summary={copy.summary}
       lastUpdated={copy.lastUpdated}
-      lastUpdatedIso="2026-12-27"
+      lastUpdatedIso="2027-01-02"
       breadcrumbLabel={copy.breadcrumbLabel}
       path={french ? PRIVACY_FR_PATH : PRIVACY_EN_PATH}
       sections={sections}
@@ -168,6 +168,7 @@ export function PrivacyPageBody({ locale = "en" }: { locale?: MarketingLocale })
         <ul>
           <li><LegalRichText text={copy.phoneSignIn} /></li>
           <li><LegalRichText text={copy.phoneRecent} /></li>
+          <li><LegalRichText text={copy.phoneDay} /></li>
           <li><LegalRichText text={copy.phoneOffline} /></li>
         </ul>
         <p><LegalRichText text={copy.phoneDeleted} /></p>

@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "dayWithNoSignal",
+      "date": "2027-01-02",
+      "href": "/tasks",
+      "en": {
+        "title": "Your day opens with no signal",
+        "body": "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before."
+      },
+      "fr": {
+        "title": "Votre journée, même sans réseau",
+        "body": "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées."
+      }
+    },
+    {
       "id": "workToBill",
       "date": "2027-01-02",
       "href": "/for-you",

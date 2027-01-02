@@ -159,6 +159,7 @@ import com.loonext.android.ui.common.aboveNoticeFloor
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.currentCoroutineContext
@@ -177,6 +178,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.loonext.android.ui.common.ConnectionNotice
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.noticeHost
 
@@ -929,6 +931,11 @@ private fun ReadyShell(
                 it.count,
             )
         }
+        // D352: not part of this effect, which starts again at every change.
+        if (MemberRole.canReadConversations(hydratedMe.memberships.firstOrNull { it.company_id == companyId }?.role)) {
+            val today = LocalDate.now(workspaceZone(hydratedMe.company?.timezone))
+            graph.appScope.launch { graph.myDay.keep(companyId, me.user_id, today) }
+        }
     }
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
@@ -937,6 +944,11 @@ private fun ReadyShell(
             when (event.event.substringBefore('.')) {
                 "message", "conversation", "task", "call", "registration", "port" -> countsKey++
                 "read" -> if (myRead) countsKey++
+                // D352: a customer kept for no signal is read again, and goes when they were deleted.
+                "contact" -> {
+                    val id = (event.payload["contact_id"] as? JsonPrimitive)?.contentOrNull
+                    graph.appScope.launch { if (graph.api.renewKeptContact(companyId, id)) graph.myDay.keepAgain() }
+                }
                 else -> Unit
             }
             if (myRead && event.event == "read.conversation" &&
@@ -1441,21 +1453,7 @@ private fun ReadyShell(
 
 @Composable
 private fun ReadyShellFrame(connectionNotice: String?, content: @Composable BoxScope.() -> Unit) {
-    val insets = if (connectionNotice != null) Modifier.statusBarsPadding() else Modifier
-    Column(Modifier.fillMaxSize().then(insets)) {
-        if (connectionNotice != null) {
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text(
-                    connectionNotice,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), content = content)
-    }
+    ConnectionNotice(connectionNotice, if (connectionNotice != null) Modifier.statusBarsPadding() else Modifier, content)
 }
 
 @Composable

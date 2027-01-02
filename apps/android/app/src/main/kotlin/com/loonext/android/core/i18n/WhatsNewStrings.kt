@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.dayWithNoSignalTitle" to "Your day opens with no signal",
+        "whatsNew.dayWithNoSignalBody" to "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
         "whatsNew.workToBillTitle" to "Finished work asks for its money",
         "whatsNew.workToBillBody" to "When work for a customer is done, its task has Ask for payment. If they said yes to a quote, the amount is filled in, and the conversation and For you say how much is left to bill.",
         "whatsNew.newCustomerQuestionsTitle" to "New customers tell you what you need to know",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.changesShowRightAwayBody" to "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
         "whatsNew.bothKeepTheirWordsTitle" to "Write notes at the same time",
         "whatsNew.bothKeepTheirWordsBody" to "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
-        "whatsNew.numberAnswersAtAGlanceTitle" to "See how each number answers",
-        "whatsNew.numberAnswersAtAGlanceBody" to "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.dayWithNoSignalTitle" to "Votre journée, même sans réseau",
+        "whatsNew.dayWithNoSignalBody" to "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
         "whatsNew.workToBillTitle" to "Le travail terminé réclame son paiement",
         "whatsNew.workToBillBody" to "Quand le travail pour un client est terminé, sa tâche offre Demander le paiement. S’il a accepté une soumission, le montant est inscrit, et la conversation et Pour vous disent le reste à facturer.",
         "whatsNew.newCustomerQuestionsTitle" to "Vos nouveaux clients vous disent l’essentiel",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.changesShowRightAwayBody" to "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
         "whatsNew.bothKeepTheirWordsTitle" to "Écrivez des notes en même temps",
         "whatsNew.bothKeepTheirWordsBody" to "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
-        "whatsNew.numberAnswersAtAGlanceTitle" to "Voyez comment chaque numéro répond",
-        "whatsNew.numberAnswersAtAGlanceBody" to "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
     )
 }

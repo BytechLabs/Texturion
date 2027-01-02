@@ -12818,6 +12818,17 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
 
+## D352 - your day opens on the phone with no signal (extends D226)
+
+A phone showed with no signal only what somebody had opened before. The visit at nine is usually opened for the first time in the customer's driveway or basement, and then the address, the gate code and the customer's number were not there.
+
+- **The phone apps keep somebody's own visits of today and tomorrow by themselves**, each with its task, its notes and its customer, and the Planner's week. Late in the week the next one comes along, for a Monday that starts with no signal.
+- **Only their own visits, and at most twelve.** Nothing is read that they could not open themselves, and the whole day is read at most every half hour while the app is in use, or again after two minutes when the server was in trouble. What changed in between is read sooner.
+- **The Planner says so at the top when it can't be read**, because a colleague may have changed the week since. Then it only shows: what would change it is gone. A visit whose task is on the phone opens it, and the others have no green and can't be pressed. A week the phone doesn't have says that, so it is never taken for a free one.
+- After somebody changes the Planner on this phone, its old weeks are gone at once. When the answer to that change got lost, the week stays and is read again as soon as it can be.
+- **What is kept is encrypted, and leaves the phone** when the session ends, and when a line or a role was taken away, as soon as the app is connected again. A deleted customer goes at once while the app is open, otherwise the next time the day is read. Tasks of earlier visits can still name them for up to two weeks. What nobody opened for two weeks goes the next time the app is used.
+- Booking or moving a visit still needs a signal (D351). The website is unchanged (D118).
+
 ## D338 - finished work that was quoted asks for its money (amends D223, D243 and D259)
 
 A customer said yes to $450. The work was booked, done and ticked off, and then nothing said that nobody had asked for the $450. The green line went, and the quote left the conversation a week later. For a painter at six in the evening that is the easiest money to forget.
