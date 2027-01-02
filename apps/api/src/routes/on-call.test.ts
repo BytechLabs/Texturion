@@ -136,7 +136,7 @@ describe("#244 the rota", () => {
 
     expect(res.status).toBe(422);
     const body = await res.json<{ error: { message: string } }>();
-    expect(body.error.message).toContain("not in this crew");
+    expect(body.error.message).toContain("not on your team");
   });
 });
 

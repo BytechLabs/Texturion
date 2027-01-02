@@ -78,6 +78,7 @@ import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
 import { taskSheet } from "../workspace/tasks-export";
 import { csvResponse } from "./core/csv";
+import { previewFlag } from "./core/attachments";
 import {
   assertNumberLevel,
   requireConversationAccess,
@@ -94,7 +95,7 @@ import { doneToggleAction, taskAllowedActions } from "./task-actions";
 import { ApiError, errorResponse, usedKeyResponse } from "../http/errors";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
 import { captureUnusableModelOutput } from "../ai/output";
-import { storedOffers, withOffers } from "../messaging/offers";
+import { storedOffers, textOffers, withOffers } from "../messaging/offers";
 import type { StoredOffer } from "../messaging/offers";
 import { syncTaskReminders } from "../messaging/appointment-reminders";
 import { mayHoldReference, syncReferences } from "../tasks/references";
@@ -102,6 +103,7 @@ import { assigneeIdsSchema, MAX_ASSIGNEES, requestedAssignees } from "../tasks/a
 import { afterTaskCreated, afterTasksCompleted, notifyAssignedTask, notifyBulkAssignees, syncRemindersAfterWrite } from "../tasks/follow-ups";
 import type { TaskCompletion } from "../tasks/follow-ups";
 import { loadOnMyWay } from "../tasks/on-my-way";
+import { visitTexts } from "../tasks/visit-texts";
 import { VISITS_EMBED, visitsOf } from "../tasks/visits-ahead";
 import type { TaskBooking } from "../tasks/visits-ahead";
 import { NO_MONEY, workMoney } from "../tasks/work-money";
@@ -2349,6 +2351,7 @@ interface TaskAttachmentItem {
   added_by_user_id: string | null;
   /** Who uploaded the file, and so may delete it. Null for a customer's own media. */
   uploaded_by_user_id: string | null;
+  has_preview?: true;
   /** Set while a reported file is on hold: it is shown, and its link is refused (D349). */
   quarantined_at: string | null;
 }
@@ -2395,7 +2398,7 @@ async function loadTaskAttachments(
   // Arms (b) + (c) share the generic table; each is a separate live-rows read
   // because their owner scoping differs (note ids vs task ids).
   const genericSelect =
-    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id,quarantined_at";
+    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id,quarantined_at,preview_path";
   interface GenericRow {
     id: string;
     owner_id: string;
@@ -2404,6 +2407,7 @@ async function loadTaskAttachments(
     size_bytes: number | null;
     created_at: string;
     uploaded_by_user_id: string | null;
+    preview_path: string | null;
     quarantined_at: string | null;
   }
   interface NoteRow {
@@ -2529,6 +2533,7 @@ async function loadTaskAttachments(
       work_phase: note?.work_phase ?? null,
       added_by_user_id: note?.sent_by_user_id ?? null,
       uploaded_by_user_id: row.uploaded_by_user_id,
+      ...previewFlag(row.preview_path),
       quarantined_at: row.quarantined_at,
     });
   };
@@ -2704,6 +2709,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     on_my_way: done ? null : await loadOnMyWay(getEnv(c.env), db, {
       companyId,
       userId: c.get("userId"),
+      task: row,
       conversationId: theirConversationId,
       canText,
       visits,
@@ -3437,6 +3443,7 @@ tasksRoutes.post("/tasks/:id/tags", requireCapability("conversations.note"), asy
         c,
         "forbidden",
         "Your workspace keeps a set list of tags. Pick an existing one, or ask an owner or admin to add this.",
+        { key: "apiRefusals.tagListIsSet" },
       );
     }
     if (!rows[0]) throw new Error("tag find-or-create: no row returned");
@@ -3586,6 +3593,27 @@ tasksRoutes.put(
     return c.json(withSource(result.task));
   },
 );
+
+/**
+ * The text with a visit's new time, written again for a customer who still expects somebody
+ * earlier (D313). It is offered like every other one: nobody gets it before Send (D317).
+ */
+tasksRoutes.post("/tasks/:id/late-text", requireCapability("conversations.send"), async (c) => {
+  const companyId = c.get("companyId");
+  const db = getDb(getEnv(c.env));
+  const task = unwrapOptional<{ id: string; conversation_id: string | null }>(
+    await db.from("tasks").select("id,conversation_id").eq("company_id", companyId).eq("id", pathUuid(c, "id"))
+      .is("deleted_at", null).maybeSingle(),
+    "task to write about",
+  );
+  if (!task) return errorResponse(c, "not_found", "No such task.", { key: "apiRefusals.bookingNotFound" });
+  const [text] = await visitTexts(db, companyId, [task]);
+  const offers = text ? unwrap<StoredOffer[]>(await db.rpc("api_offer_late_text", {
+    p_company_id: companyId, p_user_id: c.get("userId"), p_task_id: task.id,
+    p_clock_timezone: text.clock_timezone, p_clock_source: text.clock_source,
+  }), "offer a text again") : [];
+  return c.json({ offers: await textOffers(db, companyId, offers) });
+});
 
 /**
  * DELETE /v1/tasks/:id — into the Trash for 30 days, for whoever may delete records (#691).

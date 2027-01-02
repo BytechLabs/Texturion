@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
-import { AttachmentItem, isImageAttachment } from "@/components/attachments/attachment-item";
+import { AttachmentItem } from "@/components/attachments/attachment-item";
+import { isImageAttachment, isVideoAttachment } from "@/components/attachments/derived-attachments";
+import { NoteUploads } from "@/components/attachments/note-uploads";
 import { MemberAvatar } from "@/components/inbox/member-avatar";
 import { EditNoteDialog } from "@/components/thread/edit-note-dialog";
 import { Button } from "@/components/ui/button";
@@ -104,9 +106,11 @@ function Files({ files, taskFileIds }: { files: TaskCommentFile[]; taskFileIds: 
   const t = useT();
   const listed = files.filter((file) => taskFileIds.includes(file.id));
   const others = files.filter((file) => !taskFileIds.includes(file.id));
-  const arePhotos = listed.every(isImageAttachment);
-  const one = arePhotos ? "tasks.addedPhoto" : "tasks.addedFile";
-  const many = arePhotos ? "tasks.addedPhotos" : "tasks.addedFiles";
+  const [one, many] = listed.every(isImageAttachment)
+    ? (["tasks.addedPhoto", "tasks.addedPhotos"] as const)
+    : (listed.every(isVideoAttachment)
+      ? (["tasks.addedVideo", "tasks.addedVideos"] as const)
+      : (["tasks.addedFile", "tasks.addedFiles"] as const));
   return (
     <>
       {listed.length > 0 && (
@@ -165,6 +169,7 @@ function Entry({ item, actions, isJustPosted, taskFileIds, children }: Pick<Entr
           </div>
           {children}
           <Files files={item.attachments} taskFileIds={taskFileIds} />
+          <NoteUploads noteId={item.id} />
         </div>
       </RecordPressMenu>
     </div>

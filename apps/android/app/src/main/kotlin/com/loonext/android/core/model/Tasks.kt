@@ -162,6 +162,10 @@ data class TextOffer(
 @Serializable
 data class OfferedVisit(val at: String? = null, val on: String? = null, val timezone: String? = null)
 
+/** POST /v1/tasks/:id/late-text answer: the text somebody may send now. */
+@Serializable
+data class LateText(val offers: List<TextOffer> = emptyList())
+
 /** POST /v1/scheduled-messages/send answer: the texts that go. */
 @Serializable
 data class SentOffers(val sent: List<SentOffer> = emptyList())
@@ -283,6 +287,8 @@ data class TaskFeedFile(
     val content_type: String? = null,
     val size_bytes: Long? = null,
     val created_at: String,
+    /** A smaller picture stands in for it: for a video, one still of it. */
+    val has_preview: Boolean = false,
 )
 
 /**
@@ -346,6 +352,8 @@ data class TaskAttachmentItem(
     val added_by_user_id: String? = null,
     /** Who added the file itself: they may delete it. Null for a customer's own media. */
     val uploaded_by_user_id: String? = null,
+    /** A smaller picture stands in for it: for a video, one still of it. */
+    val has_preview: Boolean = false,
     /** Set while a reported file is on hold (D349). */
     val quarantined_at: String? = null,
 ) : JobPhotoLike {
@@ -407,8 +415,14 @@ data class ComingNow(val by: String, val there_at: String)
 @Serializable
 data class TaskOnMyWay(
     val coming: ComingNow? = null,
+    /** The same, once the visit got a later time that nobody has written to them about. */
+    val expected: ComingNow? = null,
     /** Somebody told them so just now, and it never arrived. */
     val failed: Boolean = false,
+    /** The text with the new time goes within a minute, so they are as good as told. */
+    val sending: Boolean = false,
+    /** This member can bring back that text, for a customer who still expects the old time. */
+    val tell: Boolean = false,
     /** What this member can tell them now. */
     val choices: List<OnMyWayChoice> = emptyList(),
     /** They go there themselves, so they can push it back when they run late. */

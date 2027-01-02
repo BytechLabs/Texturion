@@ -9,10 +9,10 @@ val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
     WhatsNewEntry("2027-01-02", "whatsNew.newCustomerQuestionsTitle", "whatsNew.newCustomerQuestionsBody"),
     WhatsNewEntry("2027-01-02", "whatsNew.customerPicksTitle", "whatsNew.customerPicksBody"),
     WhatsNewEntry("2027-01-02", "whatsNew.startWithNoSignalTitle", "whatsNew.startWithNoSignalBody"),
+    WhatsNewEntry("2027-01-02", "whatsNew.videoInNotesTitle", "whatsNew.videoInNotesBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.textsToSeveralTitle", "whatsNew.textsToSeveralBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.runningLateTitle", "whatsNew.runningLateBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.worksAloneTitle", "whatsNew.worksAloneBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.shortTaskNamesTitle", "whatsNew.shortTaskNamesBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.dueBeforeVisitTitle", "whatsNew.dueBeforeVisitBody"),
-    WhatsNewEntry("2027-01-01", "whatsNew.changesShowRightAwayTitle", "whatsNew.changesShowRightAwayBody"),
 )

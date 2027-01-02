@@ -48,6 +48,7 @@ import { getDb } from "../src/db";
 import { resetFlagCache } from "../src/flags/evaluate";
 import { ownApp, setOwnApp } from "../src/http/own-app";
 import { app as worker } from "../src/index";
+import { syncTaskReminders } from "../src/messaging/appointment-reminders";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
@@ -3378,7 +3379,229 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
-    it("moves a voicemail to the Trash with a press of its own and leaves the call, and marks every notification read the same way", async () => {
+    it("does not mark as read a text that came after the card: the press finds the card changed", async () => {
+      clear();
+      restore();
+      const read = () => h.sql(`copy (select count(*) from public.conversation_reads where conversation_id = '${OPEN_TALK}' and user_id = '${MEMBER_ID}') to stdout;`).trim();
+      const LATER = "a text that came after the card";
+      const wipe = () =>
+        h.sql(`
+          delete from public.conversation_reads where conversation_id = '${OPEN_TALK}';
+          delete from public.messages where conversation_id = '${OPEN_TALK}' and body = '${LATER}';
+        `);
+      wipe();
+      try {
+        const [card] = await waiting("member", [proposal("POST /v1/conversations/:id/read", { id: OPEN_TALK })]);
+        expect(card?.card.title).toBe("Mark a conversation as read");
+        // The customer writes again before anybody presses.
+        h.sql(`
+          insert into public.messages (company_id, conversation_id, direction, status, body, created_at)
+          values ('${OURS}', '${OPEN_TALK}', 'inbound', 'received', '${LATER}', now() + interval '2 seconds');
+        `);
+        await expect(through(`sets/${card?.set}/press`, MEMBER_ID, { proposals: [card?.id] })).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(read()).toBe("0");
+        // Proposed again with that text in view, it goes through.
+        const [again] = await waiting("member", [proposal("POST /v1/conversations/:id/read", { id: OPEN_TALK })]);
+        await expect(through(`sets/${again?.set}/press`, MEMBER_ID, { proposals: [again?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(read()).toBe("1");
+      } finally {
+        wipe();
+      }
+    });
+
+    it("leaves a reminder in the words somebody gave it when a press names its task anew", async () => {
+      clear();
+      restore();
+      const BOOKED = "d31c0a11-0031-4031-8031-000000000031";
+      const waits = () => h.sql(`copy (select body || ' / ' || coalesce(edited_by::text, 'as planned') from public.scheduled_messages where task_id = '${BOOKED}' and origin = 'reminder' and status in ('pending', 'held') order by send_at, id) to stdout;`).trim();
+      const wipe = () =>
+        h.sql(`
+          delete from public.scheduled_messages where task_id = '${BOOKED}';
+          delete from public.tasks where id = '${BOOKED}';
+          delete from public.appointment_reminder_rules where company_id = '${OURS}';
+        `);
+      wipe();
+      try {
+        h.sql(`
+          insert into public.appointment_reminder_rules (company_id, offset_minutes, body, created_by) values ('${OURS}', 1440, 'We are booked for tomorrow.', '${OWNER_ID}');
+          insert into public.tasks (id, company_id, conversation_id, title, visit_at, created_by_user_id)
+          values ('${BOOKED}', '${OURS}', '${OPEN_TALK}', 'Fix the tap', date_trunc('hour', now()) + interval '3 days', '${OWNER_ID}');
+          update public.tasks set reminders_off = false where id = '${BOOKED}';
+        `);
+        await syncTaskReminders(getDb(env), { companyId: OURS, taskId: BOOKED, userId: OWNER_ID });
+        expect(waits()).toBe("We are booked for tomorrow. / as planned");
+        // Somebody adds a line of their own to the reminder that waits, in the app.
+        const own = h.sql(`copy (select id from public.scheduled_messages where task_id = '${BOOKED}' and origin = 'reminder' and status = 'pending') to stdout;`).trim();
+        const saved = await h.call("PATCH", `/v1/scheduled-messages/${own}`, { token: await h.token(OWNER_ID), companyId: OURS, body: { body: "We are booked for tomorrow. Please move your car." } });
+        expect(saved.status).toBe(200);
+        expect(waits()).toBe(`We are booked for tomorrow. Please move your car. / ${OWNER_ID}`);
+        // Lou proposes a new title, a change inside the crew that no customer hears of, and the person presses.
+        const [card] = await waiting("owner", [rename(BOOKED, "Fix the tap and the valve")]);
+        expect(card?.card).toMatchObject({ press: "crew_change", hears: [] });
+        await expect(through(`sets/${card?.set}/press`, OWNER_ID, { proposals: [card?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(task(BOOKED).title).toBe("Fix the tap and the valve");
+        // Their words still wait, once.
+        expect(waits()).toBe(`We are booked for tomorrow. Please move your car. / ${OWNER_ID}`);
+        // And so after the Undo, which is one more change of the task.
+        await expect(through(`proposals/${card?.id}/undo`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "undone" } });
+        expect(task(BOOKED).title).toBe("Fix the tap");
+        expect(waits()).toBe(`We are booked for tomorrow. Please move your car. / ${OWNER_ID}`);
+      } finally {
+        wipe();
+      }
+    });
+
+    describe("a press that takes in what is in a conversation stops at what came in after its card", () => {
+      const READ = "POST /v1/conversations/:id/read";
+      const TRASH = "DELETE /v1/conversations/:id";
+      const SET = "POST /v1/conversations/delete";
+      const SPAM = "PATCH /v1/conversations/:id";
+      /** What comes in between the card and the press. */
+      const CAME = {
+        // A text in the very second of the newest one on the card: a tenth of a second in, and nine tenths.
+        "a text in the same second": (talk: string) => `insert into public.messages (company_id, conversation_id, direction, status, body, created_at) values ('${OURS}', '${talk}', 'inbound', 'received', 'in the same second', date_trunc('second', now()) - interval '1 hour' + interval '900 milliseconds');`,
+        // No new text: one the person sent fails. For you says so until the conversation is read.
+        "their own text failing": (talk: string) => `update public.messages set status = 'failed' where conversation_id = '${talk}' and direction = 'outbound';`,
+        // A colleague writes a note for the crew: unread for the person too, and nothing they were shown.
+        "a colleague's note": (talk: string) => `insert into public.messages (company_id, conversation_id, direction, body, sent_by_user_id) values ('${OURS}', '${talk}', 'note', 'a note after the card', '${MEMBER_ID}');`,
+        "a call": (talk: string) => `insert into public.calls (company_id, call_session_id, phone_number_id, caller_e164, outcome, conversation_id) select '${OURS}', '${h.runId}-lou-after-' || '${talk}', '${OPEN_LINE}', c.contact_phone_e164, 'missed', c.id from public.conversations c where c.id = '${talk}';`,
+      } as const;
+      let made = 0;
+      /** A conversation of its own, with a text from the customer and one the owner sent, both an hour old. */
+      const talk = (): string => {
+        // Sample numbers this workspace's other tests leave free: 0163 to 0176 and 0178 to 0198.
+        const free = made < 14 ? 63 + made : 64 + made;
+        made += 1;
+        if (free > 98) throw new Error("no sample number is left for another conversation");
+        const own = `d31c0a11-00${free}-4000-8000-0000000000${free}`;
+        const phone = `+121255501${free}`;
+        h.sql(`
+          insert into public.contacts (company_id, phone_e164, name) values ('${OURS}', '${phone}', 'Sample Customer After ${made}');
+          insert into public.conversations (id, company_id, contact_id, phone_number_id) select '${own}', '${OURS}', id, '${OPEN_LINE}' from public.contacts where company_id = '${OURS}' and phone_e164 = '${phone}';
+          insert into public.messages (company_id, conversation_id, direction, status, body, sent_by_user_id, created_at) values
+            ('${OURS}', '${own}', 'outbound', 'sent', 'we will come by', '${OWNER_ID}', date_trunc('second', now()) - interval '2 hours'),
+            ('${OURS}', '${own}', 'inbound', 'received', 'the newest on the card', null, date_trunc('second', now()) - interval '1 hour' + interval '100 milliseconds');
+        `);
+        return own;
+      };
+      const request = (op: string, ids: Record<string, string>, body: unknown = null): LouProposal => {
+        const operation = louProposable("owner").find((each) => each.op === op);
+        const check = operation === undefined ? { ok: false as const } : louCheckRequest(operation, body, null);
+        if (!check.ok) throw new Error(`${op} is no longer Lou's to propose`);
+        return { ...proposal(op, ids, check.body), press: check.press, reaches: check.reaches };
+      };
+      const press = (card: { id: string; set: string; card: { press: string } } | undefined) =>
+        card?.card.press === "crew_change" ? through(`sets/${card.set}/press`, OWNER_ID, { proposals: [card.id] }) : through(`proposals/${card?.id}/press`, OWNER_ID);
+      /** Read by the owner, in the Trash, marked as spam. */
+      const state = (own: string) =>
+        h.sql(`copy (select (select count(*) from public.conversation_reads r where r.conversation_id = c.id and r.user_id = '${OWNER_ID}'), c.deleted_at is not null, c.is_spam from public.conversations c where c.id = '${own}') to stdout;`).trim();
+
+      it.each([
+        [READ, "1\tf\tf"],
+        [TRASH, "0\tt\tf"],
+        [SET, "0\tt\tf"],
+        [SPAM, "0\tf\tt"],
+      ])("%s", async (op, after) => {
+        for (const [what, comes] of Object.entries(CAME)) {
+          clear();
+          const own = talk();
+          const beside = op === SET ? talk() : null;
+          const proposed = () => (op === SET ? request(op, {}, { ids: [beside ?? "", own] }) : request(op, { id: own }, op === SPAM ? { is_spam: true } : null));
+          const [card] = await waiting("owner", [proposed()]);
+          h.sql(comes(own));
+          await expect(press(card), what).resolves.toMatchObject({ json: { outcome: "changed" } });
+          expect([own, ...(beside === null ? [] : [beside])].map((each) => state(each)).join(" "), what).toMatch(/^0\tf\tf(?: 0\tf\tf)?$/u);
+          // Proposed again with that in view, it goes through.
+          const [again] = await waiting("owner", [proposed()]);
+          await expect(press(again), what).resolves.toMatchObject({ json: { outcome: "done" } });
+          expect(state(own), what).toBe(after);
+        }
+      });
+
+      it("stops at a voicemail left on a call that the card had already counted", async () => {
+        for (const op of [READ, TRASH]) {
+          clear();
+          const own = talk();
+          h.sql(CAME["a call"](own));
+          const [card] = await waiting("owner", [request(op, { id: own })]);
+          // The caller is still talking when the card is made. The voicemail is there a minute later.
+          h.sql(`update public.calls set outcome = 'voicemail', voicemail_seconds = 9 where conversation_id = '${own}';`);
+          await expect(press(card), op).resolves.toMatchObject({ json: { outcome: "changed" } });
+          expect(state(own), op).toBe("0\tf\tf");
+        }
+      });
+
+      it("stops a later change of a set at what a customer or a colleague wrote while the set ran, and not at the set's own note", async () => {
+        const NOTE = "POST /v1/conversations/:id/notes";
+        const LANDS = "the set wrote this";
+        // What lands in the conversation just as the set's note is saved: a customer's text, or a colleague's note.
+        const LANDED = {
+          customer: `(company_id, conversation_id, direction, status, body) values (new.company_id, new.conversation_id, 'inbound', 'received', 'landed while the set ran')`,
+          colleague: `(company_id, conversation_id, direction, body, sent_by_user_id) values (new.company_id, new.conversation_id, 'note', 'landed while the set ran', '${MEMBER_ID}')`,
+        };
+        const lands = (from: keyof typeof LANDED | null) =>
+          h.sql(
+            from === null
+              ? `
+          drop trigger if exists lou_e2e_lands on public.messages;
+          drop function if exists public.lou_e2e_lands();`
+              : `
+          create or replace function public.lou_e2e_lands() returns trigger language plpgsql as $$
+          begin
+            if new.direction = 'note' and new.body = '${LANDS}' then
+              insert into public.messages ${LANDED[from]};
+            end if;
+            return null;
+          end $$;
+          drop trigger if exists lou_e2e_lands on public.messages;
+          create trigger lou_e2e_lands after insert on public.messages for each row execute function public.lou_e2e_lands();`,
+          );
+        const outcomes = async (own: string, second: LouProposal) => {
+          const cards = await waiting("owner", [request(NOTE, { id: own }, { body: LANDS }), second]);
+          const pressed = await through(`sets/${cards[0]?.set}/press`, OWNER_ID, { proposals: cards.map((card) => card.id) });
+          return (pressed.json as { results: { outcome: string }[] }).results.map((each) => each.outcome);
+        };
+        try {
+          // Nothing lands: the note moves the card of the change after it, and the set knows its own note.
+          lands(null);
+          clear();
+          const quiet = talk();
+          await expect(outcomes(quiet, request(READ, { id: quiet }))).resolves.toEqual(["done", "done"]);
+          expect(state(quiet)).toBe("1\tf\tf");
+          clear();
+          const calm = talk();
+          await expect(outcomes(calm, request(SPAM, { id: calm }, { is_spam: true }))).resolves.toEqual(["done", "done"]);
+          expect(state(calm)).toBe("0\tf\tt");
+          // Somebody else writes just as the note is saved: what comes after the note in the set does not take it in.
+          for (const from of ["customer", "colleague"] as const) {
+            lands(from);
+            clear();
+            const read = talk();
+            await expect(outcomes(read, request(READ, { id: read })), from).resolves.toEqual(["done", "changed"]);
+            expect(state(read), from).toBe("0\tf\tf");
+            clear();
+            const spam = talk();
+            await expect(outcomes(spam, request(SPAM, { id: spam }, { is_spam: true })), from).resolves.toEqual(["done", "changed"]);
+            expect(state(spam), from).toBe("0\tf\tf");
+          }
+        } finally {
+          lands(null);
+        }
+      });
+
+      it("goes through where nothing came in, and a change that takes nothing in is not stopped by a new text", async () => {
+        clear();
+        const own = talk();
+        const [card] = await waiting("owner", [request(READ, { id: own })]);
+        await expect(press(card)).resolves.toMatchObject({ json: { outcome: "done" } });
+        const assigned = talk();
+        const [give] = await waiting("owner", [request(SPAM, { id: assigned }, { assigned_user_id: MEMBER_ID })]);
+        h.sql(CAME["a text in the same second"](assigned));
+        await expect(press(give)).resolves.toMatchObject({ json: { outcome: "done" } });
+      });
+    });
+
+    it("moves a voicemail to the Trash with a press of its own and leaves the call, and marks notifications read only up to when it was proposed", async () => {
       clear();
       restore();
       // A call of its own, from a number: a card needs something to call it by.
@@ -3398,9 +3621,26 @@ describe("what a card is told, on the real database", () => {
         await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
         expect(voicemail()).toBe("t\tf");
 
-        const [all] = await waiting("member", [{ ...proposal("POST /v1/notifications/mark-all-read", {}), press: "careful" }]);
-        expect(all?.card).toMatchObject({ title: "Mark all your notifications as read", about: null });
-        await expect(through(`proposals/${all?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+        // The member's own mark, put back as it was afterwards.
+        const seen = () => h.sql(`copy (select to_char(last_seen_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from public.notification_reads where company_id = '${OURS}' and user_id = '${MEMBER_ID}') to stdout;`).trim();
+        const was = seen();
+        h.sql(`delete from public.notification_reads where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+        try {
+          // Kept for everything, with no time, it is never pressed: it would take in what came after its card.
+          const [all] = await waiting("member", [{ ...proposal("POST /v1/notifications/mark-all-read", {}), press: "careful" }]);
+          await expect(through(`proposals/${all?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "changed", code: null, undo: false } });
+          expect(seen()).toBe("");
+          // Kept with the time of the proposal, the press marks up to then and no later.
+          const AT = "2026-03-10T15:00:00.000Z";
+          const [upTo] = await waiting("member", [{ ...proposal("POST /v1/notifications/mark-read", {}, { before: AT }), press: "careful" }]);
+          expect(upTo?.card).toMatchObject({ title: "Mark your notifications as read", about: null, press: "careful" });
+          await expect(through(`sets/${upTo?.set}/press`, MEMBER_ID, { proposals: [upTo?.id] })).resolves.toMatchObject({ json: { outcome: "gone" } });
+          await expect(through(`proposals/${upTo?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+          expect(seen()).toBe(AT);
+        } finally {
+          h.sql(`delete from public.notification_reads where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+          if (was !== "") h.sql(`insert into public.notification_reads (user_id, company_id, last_seen_at) values ('${MEMBER_ID}', '${OURS}', '${was}');`);
+        }
       } finally {
         h.sql(`delete from public.calls where id = '${VOICEMAIL_CALL}';`);
       }

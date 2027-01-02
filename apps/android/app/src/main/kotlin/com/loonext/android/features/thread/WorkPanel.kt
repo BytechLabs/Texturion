@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -274,7 +275,7 @@ private fun TaskLine(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                Modifier.weight(1f).widthIn(min = WORDS_MIN).padding(vertical = 8.dp).heightIn(min = 32.dp),
+                Modifier.weight(1f).widthIn(min = wordsMin()).padding(vertical = 8.dp).heightIn(min = 32.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,21 +298,36 @@ private fun TaskLine(
                 if (!task.done || row.line.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!task.done && blocker == null) PriorityMark(task.priority, look?.ink ?: priorityInk(task.priority))
-                        if (row.line.isNotEmpty()) {
+                        val line = when (lead?.told) {
+                            Told.HOLDS -> lead.title
+                            Told.OUTDATED -> row.day
+                            null -> row.line
+                        }
+                        if (line.isNotEmpty()) {
                             LineUnder(
-                                row.line,
+                                line,
                                 visit = row.visit,
                                 color = quiet,
-                                maxLines = 2,
+                                maxLines = if (lead?.told == null) 2 else Int.MAX_VALUE,
                             )
                         }
                     }
                     if (row.offer?.clash == true) WarningLine(t("contactsTasks.offerBusy"), ink = look?.ink ?: MaterialTheme.colorScheme.onSurface)
                 }
+                lead?.takeIf { it.told == Told.OUTDATED }?.let { OutdatedLine(it.title, it.tone.colors().ink) }
             }
             step?.let { NextStepButton(it, lead.tone) }
         }
         if (onOpen != null && step == null) arrow(Modifier.align(Alignment.CenterVertically))
+    }
+}
+
+/** They were told another time than the one over it. */
+@Composable
+private fun OutdatedLine(words: String, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = color, modifier = Modifier.size(IconSize.Small))
+        Text(words, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = color)
     }
 }
 

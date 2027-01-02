@@ -84,6 +84,9 @@ enum ContactsTasksStrings {
             "contactsTasks.planLateHour": "1 hour",
             "contactsTasks.planLateHours": "{count} hours",
             "contactsTasks.planLateNone": "No visits left to push back today.",
+            "contactsTasks.stillExpects": "Still expects {name} about\u{00A0}{time}",
+            "contactsTasks.stillExpectsYou": "Still expects you about\u{00A0}{time}",
+            "contactsTasks.tellThem": "Tell them",
             "contactsTasks.planLateSavedOne": "1 visit pushed back.",
             "contactsTasks.planLateSavedMany": "{count} visits pushed back.",
             "contactsTasks.planLateMove": "Push back visits",
@@ -311,6 +314,8 @@ enum ContactsTasksStrings {
             "contactsTasks.files": "Photos and files",
             "contactsTasks.addedPhoto": "Added a photo",
             "contactsTasks.addedPhotos": "Added {count} photos",
+            "contactsTasks.addedVideo": "Added a video",
+            "contactsTasks.addedVideos": "Added {count} videos",
             "contactsTasks.addedFile": "Added a file",
             "contactsTasks.addedFiles": "Added {count} files",
             "contactsTasks.activity": "Activity",
@@ -332,7 +337,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentEdit": "Edit",
             "contactsTasks.commentDelete": "Delete",
             "contactsTasks.commentSave": "Save",
-            "contactsTasks.removeNamed": "Remove {name}",
             "contactsTasks.noteFileTooBig": "Files must be 25 MB or less.",
 
             // The visit a strip of photos arrived on (#294)
@@ -933,6 +937,9 @@ enum ContactsTasksStrings {
             "contactsTasks.planLateHour": "1 heure",
             "contactsTasks.planLateHours": "{count} heures",
             "contactsTasks.planLateNone": "Aucune visite à repousser aujourd’hui.",
+            "contactsTasks.stillExpects": "Attend encore {name} vers\u{00A0}{time}",
+            "contactsTasks.stillExpectsYou": "Vous attend encore vers\u{00A0}{time}",
+            "contactsTasks.tellThem": "Aviser",
             "contactsTasks.planLateSavedOne": "1 visite repoussée.",
             "contactsTasks.planLateSavedMany": "{count} visites repoussées.",
             "contactsTasks.planLateMove": "Repousser les visites",
@@ -1159,6 +1166,8 @@ enum ContactsTasksStrings {
             "contactsTasks.files": "Photos et fichiers",
             "contactsTasks.addedPhoto": "A ajouté une photo",
             "contactsTasks.addedPhotos": "A ajouté {count} photos",
+            "contactsTasks.addedVideo": "A ajouté une vidéo",
+            "contactsTasks.addedVideos": "A ajouté {count} vidéos",
             "contactsTasks.addedFile": "A ajouté un fichier",
             "contactsTasks.addedFiles": "A ajouté {count} fichiers",
             "contactsTasks.activity": "Activité",
@@ -1180,7 +1189,6 @@ enum ContactsTasksStrings {
             "contactsTasks.commentEdit": "Modifier",
             "contactsTasks.commentDelete": "Supprimer",
             "contactsTasks.commentSave": "Enregistrer",
-            "contactsTasks.removeNamed": "Retirer {name}",
             "contactsTasks.noteFileTooBig": "Les fichiers doivent faire 25 Mo ou moins.",
 
             // La visite dont provient une bande de photos (#294)

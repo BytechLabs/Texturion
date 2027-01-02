@@ -115,6 +115,7 @@ function scheduledRow(result: ScheduleOutcome, clock: DestinationClock): Record<
       throw new ApiError(
         "validation_failed",
         "That time has already passed. Pick one in the future.",
+        { key: "apiRefusals.timeAlreadyPassed" },
       );
     }
     case "too_far_out": {
@@ -124,12 +125,14 @@ function scheduledRow(result: ScheduleOutcome, clock: DestinationClock): Record<
       throw new ApiError(
         "validation_failed",
         `This conversation already has ${result.limit} messages waiting to send.`,
+        { key: "apiRefusals.conversationWaitingLimit", vars: { limit: String(result.limit) } },
       );
     }
     case "company_cap": {
       throw new ApiError(
         "validation_failed",
         `Your workspace already has ${result.limit} messages waiting to send.`,
+        { key: "apiRefusals.workspaceWaitingLimit", vars: { limit: String(result.limit) } },
       );
     }
     default: {

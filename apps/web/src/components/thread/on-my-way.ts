@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import {
   copyFor,
@@ -61,5 +61,7 @@ export function useOnMyWay(conversationId: string, choices: readonly OnMyWayChoi
       onSelect: () => void say(text),
     })),
   };
-  return { action, sent };
+  /** What was said no longer holds, so it can be said again. */
+  const forget = useCallback(() => setSent(false), []);
+  return { action, sent, forget };
 }

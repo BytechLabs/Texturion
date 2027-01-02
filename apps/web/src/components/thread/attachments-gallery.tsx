@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileText, ImageOff, Images, Play } from "lucide-react";
+import { Download, FileText, ImageOff, Images } from "lucide-react";
 import { useMemo, useState } from "react";
 import { mmsMediaKind } from "@loonext/shared";
 
@@ -26,6 +26,7 @@ import { LoadError } from "@/components/ui/load-error";
 
 import { fileLabel, itemsForTab } from './gallery-grouping';
 import type { GalleryTab } from './gallery-grouping';
+import { VideoRowStill } from "./attachment-image";
 import { AttachmentViewer } from "./attachment-viewer";
 
 /**
@@ -191,7 +192,7 @@ export function GalleryItemViewer({
       kind={image ? "image" : "video"}
       label={fileLabel(item, t)}
       fileName={attachmentFileName(item)}
-      preview={image ? item.url : undefined}
+      preview={item.url || undefined}
       onClose={onClose}
     />
   );
@@ -256,20 +257,20 @@ export function GalleryFileRow({ item, onOpen }: { item: GalleryItem; onOpen: ()
   const className = "flex w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-app-hover";
   const inner = (
     <>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <FileText className="size-4" strokeWidth={1.75} aria-hidden />
-      </span>
+      {video ? (
+        <VideoRowStill src={item.url || undefined} />
+      ) : (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <FileText className="size-4" strokeWidth={1.75} aria-hidden />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-foreground">{label}</span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">
           <Timestamp at={item.created_at} style="short" />
         </span>
       </span>
-      {video ? (
-        <Play className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      ) : (
-        <Download className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      )}
+      {!video && <Download className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
     </>
   );
   return (

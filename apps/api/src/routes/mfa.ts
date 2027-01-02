@@ -219,6 +219,7 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
       c,
       "conflict",
       "Set up a passkey or an authenticator app first. Recovery codes are for getting back in past it.",
+      { key: "apiRefusals.recoveryCodesNeedSecondStep" },
     );
   }
 
@@ -272,12 +273,13 @@ mfaRoutes.post("/mfa/recover", async (c) => {
       c,
       "rate_limited",
       "Too many wrong codes. Try again in an hour.",
+      { key: "apiRefusals.tooManyWrongCodes" },
     );
   }
   if (result.outcome !== "ok") {
     // Deliberately identical whether the code is wrong or already spent:
     // telling the difference would let somebody enumerate which codes exist.
-    return errorResponse(c, "forbidden", "That code is not valid.");
+    return errorResponse(c, "forbidden", "That code is not valid.", { key: "apiRefusals.codeNotValid" });
   }
 
   // The code buys REMOVAL of the factor, never elevation of this session.
@@ -367,6 +369,7 @@ mfaRoutes.put("/company/mfa", requireCapability("workspace.own"), async (c) => {
       c,
       "forbidden",
       "Only the owner can require two-factor authentication.",
+      { key: "apiRefusals.ownerOnlySecondStep" },
     );
   }
 

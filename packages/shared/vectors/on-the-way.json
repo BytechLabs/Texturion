@@ -158,5 +158,104 @@
     ],
     "now": "2026-11-12T15:01:00Z",
     "way": null
+  },
+  {
+    "name": "then told that it gets later",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "Brightside Plumbing is running late, sorry. Your appointment is now at about 11:00 AM. Reply here if you need a different time.",
+        "created_at": "2026-11-12T15:12:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      },
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:13:00Z",
+    "way": null
+  },
+  {
+    "name": "told so in French, oldest first",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "Plomberie Roy : En route - environ 45 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "lou",
+        "status": "delivered"
+      },
+      {
+        "direction": "outbound",
+        "body": "Plomberie Roy a du retard, toutes nos excuses. Votre rendez-vous est maintenant vers 11 h. Répondez à ce texto si ce moment ne vous convient pas.",
+        "created_at": "2026-11-12T15:30:00Z",
+        "sent_by_user_id": "lou",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:31:00Z",
+    "way": null
+  },
+  {
+    "name": "the text that it gets later never arrived",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "Brightside Plumbing is running late, sorry. Your appointment is now at about 11:00 AM. Reply here if you need a different time.",
+        "created_at": "2026-11-12T15:12:00Z",
+        "sent_by_user_id": "sam",
+        "status": "failed"
+      },
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:13:00Z",
+    "way": {
+      "by": "sam",
+      "there_at": "2026-11-12T15:20:00Z",
+      "driving": true
+    }
+  },
+  {
+    "name": "on the way again after running late",
+    "texts": [
+      {
+        "direction": "outbound",
+        "body": "On my way - about 10 minutes.",
+        "created_at": "2026-11-12T15:40:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      },
+      {
+        "direction": "outbound",
+        "body": "Brightside Plumbing is running late, sorry. Your appointment is now at about 11:00 AM. Reply here if you need a different time.",
+        "created_at": "2026-11-12T15:12:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      },
+      {
+        "direction": "outbound",
+        "body": "On my way - about 20 minutes.",
+        "created_at": "2026-11-12T15:00:00Z",
+        "sent_by_user_id": "sam",
+        "status": "delivered"
+      }
+    ],
+    "now": "2026-11-12T15:41:00Z",
+    "way": {
+      "by": "sam",
+      "there_at": "2026-11-12T15:50:00Z",
+      "driving": true
+    }
   }
 ]

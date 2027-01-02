@@ -64,6 +64,13 @@ describe("a photo of the work, opened", () => {
     expect(screen.getByRole("dialog").isConnected).toBe(true);
   });
 
+  it("shows a video between the photos, and plays it (D343)", () => {
+    openPhoto({ kind: "file", file_name: "VID_20270101.mp4", content_type: "video/mp4", has_preview: true });
+    expect(screen.getByRole("heading", { name: /^Priya, / }).isConnected).toBe(true);
+    expect(document.querySelector("video")?.hasAttribute("autoplay")).toBe(true);
+    expect(screen.queryByText("VID_20270101.mp4")).toBeNull();
+  });
+
   it("offers no label and no delete for one the customer sent", () => {
     openPhoto({ source: "mms", note_id: null, work_phase: null });
     expect(screen.queryByRole("button", { name: "Before" })).toBeNull();

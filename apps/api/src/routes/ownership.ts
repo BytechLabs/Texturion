@@ -186,20 +186,22 @@ ownershipRoutes.post(
         return errorResponse(c, "not_found", "No such workspace.");
       }
       case "forbidden": {
-        return errorResponse(c, "forbidden", "Only the owner can name a backup.");
+        return errorResponse(c, "forbidden", "Only the owner can name a backup.", { key: "apiRefusals.ownerOnlyBackup" });
       }
       case "no_member": {
         return errorResponse(
           c,
           "validation_failed",
           "Name someone who is still on the team.",
+          { key: "apiRefusals.personNotOnTeam" },
         );
       }
       case "self": {
         return errorResponse(
           c,
           "validation_failed",
-          "A backup who is you is not a backup. Name somebody else.",
+          "You cannot be your own backup. Choose somebody else.",
+          { key: "apiRefusals.backupIsYou" },
         );
       }
     }
@@ -302,6 +304,7 @@ ownershipRoutes.post(
           c,
           "rate_limited",
           "Too many code requests. Wait a minute and try again.",
+          { key: "apiRefusals.tooManyCodeRequests" },
         );
       }
     }
@@ -428,23 +431,25 @@ ownershipRoutes.post(
         return errorResponse(c, "not_found", "No such workspace.");
       }
       case "forbidden": {
-        return errorResponse(c, "forbidden", "Only the owner can hand it over.");
+        return errorResponse(c, "forbidden", "Only the owner can hand it over.", { key: "apiRefusals.ownerOnlyHandOver" });
       }
       case "no_member": {
         return errorResponse(
           c,
           "validation_failed",
           "Hand it to someone who is still on the team.",
+          { key: "apiRefusals.personNotOnTeam" },
         );
       }
       case "self": {
-        return errorResponse(c, "validation_failed", "You already own it.");
+        return errorResponse(c, "validation_failed", "You already own it.", { key: "apiRefusals.alreadyOwner" });
       }
       case "in_flight": {
         return errorResponse(
           c,
           "conflict",
           "A handover is already in progress. Cancel that one first.",
+          { key: "apiRefusals.handoverRunning" },
         );
       }
     }
@@ -513,6 +518,7 @@ ownershipRoutes.post(
           c,
           "forbidden",
           "Only the person the owner named as backup can do this.",
+          { key: "apiRefusals.backupOnly" },
         );
       }
       case "in_flight": {
@@ -520,6 +526,7 @@ ownershipRoutes.post(
           c,
           "conflict",
           "A handover is already in progress.",
+          { key: "apiRefusals.handoverInProgress" },
         );
       }
     }
@@ -588,16 +595,17 @@ ownershipRoutes.post(
 
     switch (result.outcome) {
       case "none": {
-        return errorResponse(c, "not_found", "There is nothing to accept.");
+        return errorResponse(c, "not_found", "There is nothing to accept.", { key: "apiRefusals.nothingToAccept" });
       }
       case "forbidden": {
-        return errorResponse(c, "forbidden", "This handover is not yours to take.");
+        return errorResponse(c, "forbidden", "This handover is not yours to take.", { key: "apiRefusals.handoverNotYours" });
       }
       case "expired": {
         return errorResponse(
           c,
           "conflict",
           "That offer has expired. Ask the owner to make it again.",
+          { key: "apiRefusals.handoverExpired" },
         );
       }
       case "not_yet": {
@@ -605,6 +613,7 @@ ownershipRoutes.post(
           c,
           "conflict",
           "The waiting period has not finished yet.",
+          { key: "apiRefusals.waitingPeriodRunning" },
         );
       }
       case "no_member": {

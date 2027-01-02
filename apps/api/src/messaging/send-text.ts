@@ -106,12 +106,14 @@ export function requireActiveSendingNumber(view: ConversationSendView): string {
     throw new ApiError(
       "conflict",
       "This conversation's number is still provisioning.",
+      { key: "apiRefusals.conversationNumberNotReady" },
     );
   }
   if (view.phone_numbers.status !== "active") {
     throw new ApiError(
       "conflict",
       "This conversation's number is not active, so it can't send texts.",
+      { key: "apiRefusals.conversationNumberInactive" },
     );
   }
   return fromNumber;

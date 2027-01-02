@@ -16,8 +16,11 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.model.Message
+import com.loonext.android.core.model.MessageDirection
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TaskOnMyWay
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.compose.mmsKindOf
@@ -32,6 +35,7 @@ import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.TaskGroup
+import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TaskWhen
 import com.loonext.android.features.tasks.VisitOffer
 import com.loonext.android.features.tasks.assigneeIdList
@@ -39,12 +43,16 @@ import com.loonext.android.features.tasks.doneTiming
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
 import com.loonext.android.features.tasks.offerLine
+import com.loonext.android.features.tasks.parseInstant
 import com.loonext.android.features.tasks.taskClock
+import com.loonext.android.features.tasks.tellThemStep
+import com.loonext.android.features.tasks.whileAsking
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 
@@ -60,6 +68,8 @@ internal class LeadLine(
     val visit: Boolean = false,
     /** The detail is a reason to look before pressing. */
     val warns: Boolean = false,
+    /** The title is what the customer was told about today. */
+    val told: Told? = null,
     val tone: LeadTone,
     val title: String,
     val detail: String,
@@ -67,6 +77,9 @@ internal class LeadLine(
     /** The step is finishing the task, which the circle beside it in the list does too. */
     val finishes: Boolean = false,
 )
+
+/** Whether somebody still arrives when the customer was told. */
+internal enum class Told { HOLDS, OUTDATED }
 
 /**
  * Everything about a customer that is not a text: the money, the tasks and the
@@ -96,6 +109,8 @@ internal class TaskRow(
     val line: String,
     /** The times they were texted for it, while it still waits for one. */
     val offer: VisitOffer? = null,
+    /** The same without who has it, for under a line that names them. */
+    val day: String = line,
 ) {
     /** Its line says when somebody is going. */
     val visit: Boolean get() = offer == null && time?.booked == true
@@ -260,6 +275,7 @@ internal fun rememberThreadMoney(
 
 @Composable
 internal fun rememberThreadWork(
+    graph: AppGraph,
     controller: ThreadController,
     money: ThreadMoney,
     meUserId: String,
@@ -269,6 +285,7 @@ internal fun rememberThreadWork(
     canText: Boolean,
     onText: suspend (String) -> Boolean,
     onBookTask: (taskId: String) -> Unit,
+    onLate: () -> Unit,
     onShowNote: (noteId: String) -> Unit,
 ): ThreadWork {
     val locale = LocalAppLocale.current
@@ -296,7 +313,8 @@ internal fun rememberThreadWork(
     fun row(task: Task, time: TaskWhen?, group: TaskGroup): TaskRow {
         val late = group == TaskGroup.Overdue
         val offer = offers[task.id]
-        return TaskRow(task, time, late, offer?.let { offerLine(it, now, locale) } ?: taskLine(time, late, crewOf(task), now, locale), offer)
+        val day = offer?.let { offerLine(it, now, locale) } ?: taskLine(time, late, emptyList(), now, locale)
+        return TaskRow(task, time, late, if (offer == null) taskLine(time, late, crewOf(task), now, locale) else day, offer, day)
     }
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
@@ -331,25 +349,36 @@ internal fun rememberThreadWork(
         offers = open.mapNotNull { row -> row.offer?.let { LeadOffer(row.task.id, picked = it.picked != null) } },
         note = newestNote?.let { LeadNote(it.id, it.created_at, linesSince(it.created_at)) },
     )
+    val lead = conversationLead(facts)
+    val visitToday = lead?.takeIf { it.kind == LeadKind.TODAY }?.let { today -> open.firstOrNull { it.task.id == today.id && it.time?.booked == true } }
+    val read = rememberTrip(graph, controller, visitToday?.task?.id)
+    val trip = read?.whileAsking(graph.textQuestion.isAbout(visitToday?.task?.id))
+    val isVoid = read?.expected != null
+    val tellThem = tellThemStep(graph, controller.companyId, visitToday?.task?.id)
+    val late = if (trip?.late == true) LineAction(t("contactsTasks.planLate"), onSelect = onLate) else null
+    val expected = trip?.expected?.let { told -> parseInstant(told.there_at)?.let { told.by to it } }
     // Whoever told them so in a text, which everybody here can see.
-    val coming = OnMyWay.onTheWay(controller.messages, now.toInstant())
+    val coming = if (isVoid) null else OnMyWay.onTheWay(controller.messages, now.toInstant())
     val say = LeadWords(
         money = money,
         tasks = open,
         now = now,
         coming = coming?.takeIf { it.driving }?.let { onTheWayWords(it.thereAt, now, names[it.by] ?: teammate, isMe = it.by == meUserId) },
+        expects = expected?.let { (by, at) -> stillExpects(at, now, names[by] ?: t("thread.sysATeammate"), isMe = by == meUserId) },
         left = coming != null,
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
         onBookPicked = controller::bookPicked.takeIf { canWrite && canText },
         onBookTask = onBookTask,
         bookingPicked = controller.bookingPicked,
-        onMyWay = onMyWayStep(controller, onText).takeIf { canText && coming == null },
+        onMyWay = onMyWayStep(controller, late, isVoid, onText)
+            .takeIf { canText && (if (expected == null) coming == null else trip.choices.isNotEmpty()) },
+        late = late?.let { NextStep(it.label, listOf(it)) },
+        tellThem = tellThem.takeIf { trip?.tell == true },
         isMine = { task -> task.assigneeIdList.isEmpty() || meUserId in task.assigneeIdList },
         crewOf = ::crewOf,
         canSee = { id -> controller.messages.any { it.id == id && linesSince(it.created_at) < LINES_IN_SIGHT } },
     )
-    val lead = conversationLead(facts)
     val line = when {
         lead == null -> null
         newestNote != null && lead.id == newestNote.id -> LeadLine(
@@ -385,6 +414,8 @@ private class LeadWords(
     private val now: ZonedDateTime,
     /** Who is on the way there, and about when they said they'd arrive. Null when nobody is. */
     private val coming: String?,
+    /** When the customer still expects somebody, once the visit got a later time that nobody told them. */
+    private val expects: String?,
     /** Somebody said they were going, whether or not they are still on the way. */
     private val left: Boolean,
     private val canWrite: Boolean,
@@ -395,6 +426,10 @@ private class LeadWords(
     private val bookingPicked: Boolean,
     /** Null once it went out, or when they can't be texted. */
     private val onMyWay: NextStep?,
+    /** Null for who doesn't drive there themselves. */
+    private val late: NextStep?,
+    /** Null where no text can tell them. */
+    private val tellThem: NextStep?,
     private val isMine: (Task) -> Boolean,
     private val crewOf: (Task) -> List<String>,
     /** The text itself says that it failed and offers to send it again, so while it can be seen nothing else does. */
@@ -530,14 +565,29 @@ private class LeadWords(
             )
         }
         val day = if (visit) said.replaceFirstChar { it.titlecase() } else t("contactsTasks.dueWhen", "when" to said)
+        if (expects != null) {
+            return LeadLine(
+                id = task.id,
+                visit = true,
+                told = Told.OUTDATED,
+                tone = LeadTone.LATE,
+                title = expects,
+                // The time it has now, which is what they don't know. Whoever goes there is in the line above.
+                detail = row.day,
+                step = tellThem ?: onMyWay ?: late,
+            )
+        }
+        if (coming != null) {
+            // Nobody is there yet, so there is nothing to mark done.
+            return LeadLine(task.id, visit = visit, told = Told.HOLDS, tone = LeadTone.TODAY, title = coming, detail = task.title, step = late)
+        }
         val goes = onMyWay?.takeIf { isMine(task) && lead.underWay != true }
-        // Nobody has been there yet, so there is nothing to mark done.
         val ahead = visit && lead.underWay != true && !left
         return LeadLine(
             id = task.id,
             visit = visit,
             tone = LeadTone.TODAY,
-            title = coming ?: (listOf(day) + listOfNotNull(joinNames(crewOf(task), LocalAppLocale.current))).joinToString(", "),
+            title = (listOf(day) + listOfNotNull(joinNames(crewOf(task), LocalAppLocale.current))).joinToString(", "),
             detail = task.title,
             step = goes ?: done.takeUnless { ahead },
             finishes = goes == null,
@@ -551,7 +601,13 @@ private class LeadWords(
  * and that press sends it. Null once it went.
  */
 @Composable
-private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -> Boolean): NextStep? {
+private fun onMyWayStep(
+    controller: ThreadController,
+    late: LineAction?,
+    /** What was said no longer holds, so it can be said again. */
+    isVoid: Boolean,
+    onText: suspend (String) -> Boolean,
+): NextStep? {
     var sent by remember(controller) { mutableStateOf(false) }
     var sending by remember(controller) { mutableStateOf<Int?>(null) }
     LaunchedEffect(sending) {
@@ -561,6 +617,7 @@ private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -
         )
         sending = null
     }
+    LaunchedEffect(isVoid) { if (isVoid) sent = false }
     if (sent) return null
     return NextStep(
         label = t(OnMyWay.Copy.ACTION),
@@ -568,15 +625,57 @@ private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -
         // It says that pressing one sends a text, so that is no surprise.
         heading = t(OnMyWay.Copy.PROMPT),
         actions = OnMyWay.PRESETS.map { minutes -> LineAction(OnMyWay.presetLabel(minutes)) { sending = minutes } },
+        instead = late,
     )
+}
+
+/**
+ * The visit knows what the customer still expects, and whether this person can say that they run late (D313).
+ * Read again with every change of the task and every text of ours. Until then the line says what the texts do.
+ */
+@Composable
+private fun rememberTrip(graph: AppGraph, controller: ThreadController, taskId: String?): TaskOnMyWay? {
+    var trip by remember(controller, taskId) { mutableStateOf<TaskOnMyWay?>(null) }
+    var answers by remember { mutableIntStateOf(0) }
+    LaunchedEffect(graph, taskId) {
+        graph.textQuestion.answered.collect { told ->
+            // One that goes now is as good as told, before the task is read again.
+            if (taskId in told) trip = trip?.copy(sending = true)
+            answers++
+        }
+    }
+    val ours = controller.messages.firstOrNull { it.direction == MessageDirection.OUTBOUND }
+    LaunchedEffect(controller, taskId, controller.taskChangedTick, answers, ours?.id, ours?.status == MessageStatus.FAILED) {
+        if (taskId == null) return@LaunchedEffect
+        try {
+            trip = TaskMutations(graph.api).detail(controller.companyId, taskId).on_my_way
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The line has what the texts say.
+        }
+    }
+    return trip
 }
 
 /** "Sam arrives about 9:20 AM". */
 @Composable
 internal fun onTheWayWords(thereAt: Instant, now: ZonedDateTime, name: String, isMe: Boolean): String {
-    val time = "time" to taskClock(thereAt.atZone(now.zone), LocalAppLocale.current).replace(' ', '\u00A0')
+    val time = "time" to onTheWayTime(thereAt, now)
     return if (isMe) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to name, time)
 }
+
+/** "Still expects Sam about 9:20 AM". */
+@Composable
+internal fun stillExpects(thereAt: Instant, now: ZonedDateTime, name: String, isMe: Boolean): String {
+    val time = "time" to onTheWayTime(thereAt, now)
+    return if (isMe) t("contactsTasks.stillExpectsYou", time) else t("contactsTasks.stillExpects", "name" to name, time)
+}
+
+/** "9:20 AM", on one line. */
+@Composable
+internal fun onTheWayTime(thereAt: Instant, now: ZonedDateTime): String =
+    taskClock(thereAt.atZone(now.zone), LocalAppLocale.current).replace(' ', '\u00A0')
 
 /** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
 @Composable

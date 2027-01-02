@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -217,7 +218,10 @@ internal fun AddFilesSheet(picker: AttachmentPicker, onDismiss: () -> Unit) {
     AppSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             ActionRow(Icons.Outlined.PhotoCamera, t("thread.takePhoto")) { pick(picker.takePhoto) }
-            ActionRow(Icons.Outlined.Photo, t("thread.photoLibrary")) { pick(picker.pickPhotos) }
+            picker.recordVideo?.let { record ->
+                ActionRow(Icons.Outlined.Videocam, t("thread.recordVideo")) { pick(record) }
+            }
+            ActionRow(Icons.Outlined.Photo, t("thread.photosAndVideos")) { pick(picker.pickPhotos) }
             ActionRow(Icons.Outlined.AttachFile, t("thread.attachFiles")) { pick(picker.pickFiles) }
         }
     }

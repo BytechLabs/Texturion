@@ -14,6 +14,8 @@ export const whatsNewEn = {
   customerPicksBody: "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so.",
   startWithNoSignalTitle: "No signal? Keep working",
   startWithNoSignalBody: "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list.",
+  videoInNotesTitle: "Put a short video in a note",
+  videoInNotesBody: "Show the crew a leak, or let them hear the pump. Record about a minute from the paperclip of a note, or pick a video you have. Only your crew sees it.",
   textsToSeveralTitle: "See who else got a text",
   textsToSeveralBody: "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
   runningLateTitle: "Running late? Move the rest of your day",
@@ -24,8 +26,6 @@ export const whatsNewEn = {
   shortTaskNamesBody: "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
   dueBeforeVisitTitle: "See when a visit comes too late",
   dueBeforeVisitBody: "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
-  changesShowRightAwayTitle: "See a colleague’s changes right away",
-  changesShowRightAwayBody: "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
@@ -41,6 +41,8 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   customerPicksBody: "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme.",
   startWithNoSignalTitle: "Pas de réseau ? Continuez",
   startWithNoSignalBody: "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste.",
+  videoInNotesTitle: "Mettez une courte vidéo dans une note",
+  videoInNotesBody: "Montrez une fuite à l’équipe, ou faites-lui entendre la pompe. Filmez environ une minute avec le trombone d’une note, ou choisissez une vidéo que vous avez. Seule votre équipe la voit.",
   textsToSeveralTitle: "Voyez qui d’autre a reçu un texto",
   textsToSeveralBody: "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
   runningLateTitle: "En retard ? Repoussez le reste de la journée",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   shortTaskNamesBody: "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
   dueBeforeVisitTitle: "Voyez quand une visite arrive trop tard",
   dueBeforeVisitBody: "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
-  changesShowRightAwayTitle: "Voyez tout de suite les changements d’un collègue",
-  changesShowRightAwayBody: "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
 };

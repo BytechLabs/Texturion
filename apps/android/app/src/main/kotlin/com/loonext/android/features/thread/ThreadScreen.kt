@@ -146,6 +146,7 @@ import com.loonext.android.features.compose.rememberAttachmentPicker
 import com.loonext.android.features.compose.rememberComposerState
 import com.loonext.android.features.compose.selectComposerBanner
 import com.loonext.android.features.compose.stageNoteFiles
+import com.loonext.android.features.compose.prepareNoteFiles
 import com.loonext.android.features.compose.usSendApproved
 import com.loonext.android.features.compose.usSuspended
 import com.loonext.android.features.compose.usTextingOff
@@ -166,6 +167,7 @@ import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.accentMark
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -175,6 +177,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import androidx.compose.ui.platform.LocalView
+import com.loonext.android.features.tasks.RunLateSheet
 
 /**
  * One conversation: header (identity → contact panel, Call button, status,
@@ -611,7 +614,9 @@ private fun ThreadLoaded(
     }
 
     // They come after the newest text, so a window that stops short of it has none.
-    val waiting = if (controller.awayFromNewest) emptyList() else controller.scheduled
+    // One that is being asked about waits here once that is over.
+    val askedNow = graph.textQuestion.offers.map { it.id }
+    val waiting = if (controller.awayFromNewest) emptyList() else controller.scheduled.filterNot { it.id in askedNow }
     LaunchedEffect(waiting.map { it.id }) {
         // The list holds on to the row it was at, which would leave a new one below the edge.
         if (waiting.isNotEmpty() && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
@@ -786,15 +791,20 @@ private fun ThreadLoaded(
     var addingFilesTo by rememberSaveable { mutableStateOf<String?>(null) }
     val noteIsFull = t("thread.attachLimitNote")
     val photoReadFailed = t("thread.photoReadFailed")
+    val preparingVideo = t("thread.videoPreparing")
     val filePicker = rememberAttachmentPicker(
         mimeTypes = arrayOf("*/*"),
         onCameraError = { onNotice(photoReadFailed) },
+        forNote = true,
         onPick = { uris ->
             addingFilesTo?.let { noteId ->
-                val alreadyOnNote = controller.messages.find { it.id == noteId }?.attachments?.size ?: 0
-                val staged = stageNoteFiles(context, uris, alreadyOnNote, locale)
-                staged.problems.forEach(onNotice)
-                controller.addFiles(noteId, staged.files)
+                graph.appScope.launch(Dispatchers.Main.immediate) {
+                    val (ready, problems) = prepareNoteFiles(context, uris, locale, { if (it) onNotice(preparingVideo) })
+                    val alreadyOnNote = controller.messages.find { it.id == noteId }?.attachments?.size ?: 0
+                    val staged = stageNoteFiles(context, ready, alreadyOnNote, locale)
+                    (problems + staged.problems).forEach(onNotice)
+                    controller.addFiles(noteId, staged.files)
+                }
             }
         },
     )
@@ -875,7 +885,10 @@ private fun ThreadLoaded(
         askFor = askFor,
         onAsked = onAsked,
     )
+    var isLate by remember { mutableStateOf(false) }
+    if (isLate) RunLateSheet(graph, companyId, me.user_id, { names[it] }, onDismiss = { isLate = false }, onChanged = controller::workChanged)
     val work = rememberThreadWork(
+        graph = graph,
         controller = controller,
         money = money,
         meUserId = me.user_id,
@@ -884,6 +897,7 @@ private fun ThreadLoaded(
         canText = canContactPhone && banner == null,
         onText = { controller.sendText(it, emptyList()) },
         onBookTask = { bookingTask = it },
+        onLate = { isLate = true },
         onShowNote = ::jumpTo,
     )
     val workTasks = work.tasks.associateBy { it.task.id }

@@ -49,6 +49,7 @@ import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.RecordAction
 import com.loonext.android.ui.common.RecordMenu
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.wrappedGap
 import java.time.LocalDate
@@ -233,8 +234,8 @@ internal fun TaskFields(
             onOpen = onOpenCustomer,
             onOpenConversation = onOpenConversation,
             onMyWay = onMyWay,
+            told = told,
         )
-        told?.invoke()
         reminder?.invoke()
         if (values.address.isNotEmpty() || typing == Typed.Address) FieldRow(
             Icons.Outlined.Place,
@@ -461,8 +462,11 @@ private fun CustomerRow(
     onOpen: (() -> Unit)?,
     onOpenConversation: (() -> Unit)?,
     onMyWay: (@Composable () -> Unit)?,
+    told: (@Composable () -> Unit)?,
 ) {
     val press = onOpen ?: onPick
+    // The button stands under the name there, and this belongs to the name.
+    val isToldFirst = isLargeText()
     FieldRow(
         Icons.Outlined.Person,
         wideAction = onMyWay,
@@ -481,6 +485,10 @@ private fun CustomerRow(
             val style = MaterialTheme.typography.bodyLarge
             Text(customer, style = style, modifier = Modifier.padding(vertical = fieldLinePadding(style)))
         }
+        if (isToldFirst) told?.invoke()
+    }
+    if (!isToldFirst && told != null) {
+        Box(Modifier.padding(start = TASK_ROW_START + TASK_TOUCH, end = TASK_SIDE)) { told() }
     }
 }
 

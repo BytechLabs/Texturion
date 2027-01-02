@@ -1204,6 +1204,24 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
         expect(gone.answer).toMatch(/^Changing the plan: Settings, Billing, "Plan"\.\n\nNot shown: 2 found/u);
       });
 
+      it("counts a lookup as a step no longer once one of its two changes is withdrawn", async () => {
+        // Two tasks were found and a change kept for each. One is taken back: the card that is left names one of the
+        // two, so the person is told that two were found, by Lou's mark and by the server's own fallback alike.
+        const each = call("propose", { changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "me" } }, { op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { assigned_user_id: "me" } }] });
+        const back = call("propose", { changes: [], withdraw: ["C2"] });
+        for (const last of ["[[proposed]]", "Done."]) {
+          const model = scripted(turn(null, [lookUp], 0.2), turn(null, [each], 0.2), turn(null, [back], 0.2), ...Array.from({ length: 5 }, () => turn(last, [], 0.2)));
+          const one = await louAnswer(env(), database().db, WHO, WANTS, { ask: model.ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+          expect(one.proposals, last).toHaveLength(1);
+          expect(one.waiting.cards, last).toHaveLength(1);
+          expect(one.answer, last).toMatch(/^Here is what I would change\.\n\n/u);
+          expect(one.answer, last).toMatch(last === "Done." ? /Change the filters/u : /Not shown: 2 found/u);
+        }
+        // With both kept, the cards name everything found and the sentence stands alone.
+        const model = scripted(turn(null, [lookUp], 0.2), turn(null, [each], 0.2), turn("[[proposed]]", [], 0.2));
+        await expect(louAnswer(env(), database().db, WHO, WANTS, { ask: model.ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true })).resolves.toMatchObject({ answer: "Here is what I would change." });
+      });
+
       it("stands alone again where the change is all that was looked up for", async () => {
         const model = scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), turn("Done.", [], 0.2), turn("Done.", [], 0.2), turn("Done.", [], 0.2), turn("Done.", [], 0.2));
         await expect(louAnswer(env(), database().db, WHO, WANTS, { ask: model.ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true })).resolves.toMatchObject({ answer: "Here is what I would change." });

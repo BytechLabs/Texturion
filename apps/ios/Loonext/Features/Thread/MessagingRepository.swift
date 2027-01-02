@@ -544,6 +544,12 @@ struct MessagingRepository: Sendable {
         return answer.sent
     }
 
+    /// The text with a visit's new time, written again for a customer who still expects somebody earlier (D313).
+    func offerLateText(companyId: String, taskId: String) async throws -> [TextOffer] {
+        let answer: LateText = try await api.post("/v1/tasks/\(taskId)/late-text", companyId: companyId)
+        return answer.offers
+    }
+
     /// Don't send.
     func dropOffered(companyId: String, _ ids: [String]) async throws {
         _ = try await api.raw(

@@ -4,13 +4,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { useT } from "@/i18n/provider";
-import { uploadFilesSequentially } from '@/lib/attachments/upload-chain';
-import type { StagedUploadResult } from '@/lib/attachments/upload-chain';
+import { useCallback } from "react";
+
+import { uploadToNote } from "@/lib/attachments/note-uploads";
 import { makeAttachmentPreview } from "@/lib/attachments/preview";
 import { buildAttachmentForm } from "@/lib/attachments/validate";
 import { useCompanyId } from "@/lib/company/provider";
 
+import { useTellFailedUploads } from "./attachments";
 import { apiFetch } from "./client";
 import type { ApiError } from "./error";
 import { keys } from "./keys";
@@ -94,35 +95,21 @@ export function useDeleteTaskComment(taskId: string) {
   });
 }
 
-/**
- * The staged files of a new comment, uploaded one after another once the
- * comment exists. Never rejects: the result lists what failed.
- */
+/** The files picked for a comment, one after another once it is posted. Never rejects. */
 export function useUploadCommentFiles(taskId: string) {
-  const t = useT();
   const companyId = useCompanyId();
   const refresh = useRefreshActivity(taskId);
-  return useMutation<
-    StagedUploadResult,
-    never,
-    { commentId: string; files: File[] }
-  >({
-    mutationFn: ({ commentId, files }) =>
-      uploadFilesSequentially(
-        async (file) =>
-          apiFetch<Attachment>("/v1/attachments", {
-            method: "POST",
-            companyId,
-            formData: buildAttachmentForm(
-              "task_comment",
-              commentId,
-              file,
-              await makeAttachmentPreview(file),
-            ),
-          }),
-        files,
-        t,
-      ),
-    onSettled: () => void refresh(),
-  });
+  const tellFailed = useTellFailedUploads();
+  return useCallback(async (commentId: string, files: readonly File[]) => {
+    const failed = await uploadToNote(commentId, files, async (file) => {
+      await apiFetch<Attachment>("/v1/attachments", {
+        method: "POST",
+        companyId,
+        formData: buildAttachmentForm("task_comment", commentId, file, await makeAttachmentPreview(file)),
+      });
+      // First, so the file doesn't leave the note before the server's own copy is there.
+      await refresh();
+    });
+    tellFailed(commentId, failed);
+  }, [companyId, refresh, tellFailed]);
 }

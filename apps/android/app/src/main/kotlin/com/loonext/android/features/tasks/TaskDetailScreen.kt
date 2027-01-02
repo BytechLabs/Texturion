@@ -66,6 +66,8 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.addressProvenanceLabel
@@ -81,6 +83,7 @@ import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
 import com.loonext.android.features.thread.FileHoldHost
 import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.features.thread.NextStep
 import com.loonext.android.features.thread.PAYMENT_UPDATED
 import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.features.thread.QueuedKind
@@ -171,16 +174,24 @@ internal fun TaskDetailScreen(
                     val conversation = id("conversation_id")
                     if (conversation == null || shown?.conversation_id == null || conversation == shown.conversation_id) editor.refresh()
                 }
+                // Who is driving there, and when they arrive, is read from our texts (D296).
+                "message.created" -> {
+                    val conversation = shown?.conversation_id ?: shown?.customer_conversation_id
+                    if (id("direction") == MessageDirection.OUTBOUND && id("conversation_id") == conversation) editor.refresh()
+                }
                 "contact.changed" -> if (event.changesContact(shown?.contact_id)) editor.refresh()
                 // What is left to ask for on finished work.
                 "quote.updated", PAYMENT_UPDATED ->
                     if (shown?.done == true && id("conversation_id") == shown.conversation_id) editor.refresh()
-                "message.status" -> if (shown == null || id("message_id") == shown.message_id) editor.refresh()
+                // One that failed may be what the customer was told about the visit.
+                "message.status" -> if (shown == null || id("message_id") == shown.message_id || id("status") == MessageStatus.FAILED) editor.refresh()
             }
         }
     }
     // #215: a frame missed while the channel or the app was away.
     LaunchedEffect(editor) { graph.realtime.reconnected.collect { editor.refresh() } }
+    // What the customer was told about the visit.
+    LaunchedEffect(editor) { graph.textQuestion.answered.collect { told -> editor.textAnswered(taskId in told) } }
     ResyncOnResume(taskId) { editor.refresh() }
 
     // These start beside the task rather than after it, so the screen fills in once.
@@ -280,30 +291,7 @@ private fun TaskDetailContent(
     val nameOf: (String?) -> String? = { id -> members?.firstOrNull { it.user_id == id }?.display_name?.ifBlank { null } }
 
     var isLate by remember { mutableStateOf(false) }
-    if (isLate) {
-        val monday = mondayOf(workspaceNow().toLocalDate())
-        val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
-        RunningLateSheet(
-            people = listOf(me.user_id),
-            meUserId = me.user_id,
-            nameOf = nameOf,
-            busy = false,
-            load = planner::late,
-            onDismiss = { isLate = false },
-            onMove = { change, message ->
-                isLate = false
-                graph.finish {
-                    try {
-                        graph.saveVisits(planner, companyId, monday, change, message, locale, editor::refresh)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (cause: Exception) {
-                        graph.taskNotices.tryEmit(TaskNotice(cause.userMessage(locale)))
-                    }
-                }
-            },
-        )
-    }
+    if (isLate) RunLateSheet(graph, companyId, me.user_id, nameOf, onDismiss = { isLate = false }, onChanged = editor::refresh)
     var booking by remember { mutableStateOf<OpenBooking?>(null) }
     booking?.let { chosen ->
         BookTaskSheet(
@@ -489,6 +477,8 @@ private fun TaskDetailContent(
                     references = references,
                     onBook = if (canWrite) ({ visit, after -> booking = OpenBooking(visit, after) }) else null,
                     onLate = { isLate = true },
+                    tellThem = tellThemStep(graph, companyId, task.id),
+                    isAsked = graph.textQuestion.isAbout(task.id),
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
                     money = { TaskMoney(graph, companyId, task, editor::refresh, onAskForPayment) },
@@ -770,6 +760,9 @@ private fun TaskDetailFields(
     /** Null for somebody who can only read. */
     onBook: ((visit: VisitAhead?, after: VisitAhead?) -> Unit)?,
     onLate: () -> Unit,
+    tellThem: NextStep,
+    /** About the text to the customer, which is on screen right now. */
+    isAsked: Boolean,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
     money: @Composable () -> Unit,
@@ -812,7 +805,7 @@ private fun TaskDetailFields(
         parseInstant(one.done_at)?.let { one.id to TaskWhen(it.atZone(now.zone).toLocalDate(), at = null, booked = false) }
     }
     // What was read on another day says nothing about this one.
-    val today = task.on_my_way?.takeIf { visits.any { visit -> visit.at.toLocalDate() == now.toLocalDate() } }
+    val today = task.on_my_way?.takeIf { visits.any { visit -> visit.at.toLocalDate() == now.toLocalDate() } }?.whileAsking(isAsked)
     val finisher = choices.finisherOf(task)
     TaskFields(
         values = TaskFieldValues(
@@ -866,10 +859,11 @@ private fun TaskDetailFields(
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
         onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
-        onMyWay = today?.takeIf { canWrite && it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer, onLate) { editor.sayOnMyWay(offer, it) } } },
+        onMyWay = today?.takeIf { canWrite && (it.tell || it.late || it.choices.isNotEmpty()) }
+            ?.let { offer -> { OnMyWayButton(offer, tellThem, onLate) { editor.sayOnMyWay(offer, it) } } },
         told = today?.let { said -> { OnMyWayLine(said, now, choices) } },
         // They have just heard that somebody is coming.
-        reminder = if (!canWrite || whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
+        reminder = if (!canWrite || (whoIsComing(today, now) ?: today?.expected) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
         references = references.takeUnless { noAccess },
         textingCustomer = task.contact?.name.orEmpty().takeIf { task.conversation_id != null },
         billing = billing,

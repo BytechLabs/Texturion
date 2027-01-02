@@ -259,6 +259,39 @@ final class AskToTextTests: XCTestCase {
         XCTAssertGreaterThan(asking.answers, before)
     }
 
+    func testATaskSaysAtOnceThatItsCustomerIsBeingTold() async {
+        await answered("a")
+        ask([], [maria, offer("b", "Ana")])
+        XCTAssertTrue(asking.isAbout("task-a"))
+        asking.toggle("b")
+        await asking.send()
+        XCTAssertFalse(asking.isAbout("task-a"))
+        XCTAssertEqual(asking.told, ["task-a"])
+
+        // Without a Send nobody was told.
+        ask([], [maria])
+        await asking.dontSend()
+        XCTAssertEqual(asking.told, [])
+    }
+
+    func testBringsBackTheTextWithTheNewTime() async {
+        let route = "POST /v1/tasks/task-a/late-text"
+        let api = AppGraph(sessionStore: signedInStore(), transport: server).api
+        await server.answer(route, with: #"{"offers":[{"id":"a","task_id":"task-a","conversation_id":"c1","body":"Running late.","recipient":"Maria Lopez"}]}"#)
+        await asking.tellThem("task-a", api: api, companyId: "co-1")
+        XCTAssertEqual(asking.question?.title("en"), "Text Maria Lopez about it?")
+        XCTAssertFalse(asking.isFetching)
+        let routes = await asked()
+        XCTAssertEqual(routes, [route])
+
+        // Somebody told them in the meantime, and whatever asked reads that.
+        let before = asking.answers
+        await server.answer(route, with: #"{"offers":[]}"#)
+        await asking.tellThem("task-a", api: api, companyId: "co-1")
+        XCTAssertNil(asking.question)
+        XCTAssertGreaterThan(asking.answers, before)
+    }
+
     func testTheHourIsSaidOnceWhenItIsTheSameForAll() throws {
         let morning = "2026-12-24T08:00:00Z"
         ask([], [offer("a", "Maria", sendsAt: morning), offer("b", "Ana", sendsAt: morning)])

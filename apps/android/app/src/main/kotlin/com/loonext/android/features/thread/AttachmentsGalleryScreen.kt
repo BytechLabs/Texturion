@@ -3,7 +3,6 @@ package com.loonext.android.features.thread
 import com.loonext.android.ui.common.IconSize
 import android.content.Intent
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.PlayArrow
 import com.loonext.android.ui.common.EmptyStateSize
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.SecondaryButton
@@ -268,7 +267,7 @@ internal fun rememberGalleryActions(
             label = galleryItemLabel(item, locale),
             contentType = type,
             fileName = item.file_name ?: attachmentFileName(type),
-            preview = item.url.takeIf { isGalleryImage(item) },
+            preview = item.url.ifEmpty { null },
             mintOriginal = { repo.attachmentUrl(companyId, item.id, "original").url },
             onClose = { viewing = null },
         )
@@ -448,12 +447,16 @@ internal fun GalleryFileRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val video = mmsKindOf(item.content_type) == MmsKind.Video
-            Icon(
-                if (video) Icons.Outlined.PlayArrow else Icons.AutoMirrored.Filled.InsertDriveFile,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.Large),
-            )
+            if (video) {
+                VideoStill(item.url.ifEmpty { null }, Modifier.size(36.dp))
+            } else {
+                Icon(
+                    Icons.AutoMirrored.Filled.InsertDriveFile,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp).size(IconSize.Large),
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(

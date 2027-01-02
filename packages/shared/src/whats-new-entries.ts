@@ -39,6 +39,12 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     href: "/tasks",
   },
   {
+    date: "2027-01-02",
+    title: "whatsNew.videoInNotesTitle",
+    body: "whatsNew.videoInNotesBody",
+    href: "/inbox",
+  },
+  {
     date: "2027-01-01",
     title: "whatsNew.textsToSeveralTitle",
     body: "whatsNew.textsToSeveralBody",
@@ -67,11 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.dueBeforeVisitTitle",
     body: "whatsNew.dueBeforeVisitBody",
     href: "/tasks",
-  },
-  {
-    date: "2027-01-01",
-    title: "whatsNew.changesShowRightAwayTitle",
-    body: "whatsNew.changesShowRightAwayBody",
-    href: "/contacts",
   },
 ];

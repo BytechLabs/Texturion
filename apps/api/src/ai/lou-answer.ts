@@ -481,8 +481,6 @@ export async function louAnswer(
       accept: (text) => {
         // What stands over the cards can be pointed at while something proposed is kept, and only then.
         ledger.proposed = proposing.proposals.length > 0 ? LOU_PROPOSED_WORDS[who.locale === "fr" ? "fr" : "en"] : null;
-        // With nothing kept there is no card, so no lookup was a step on the way to one.
-        if (proposing.proposals.length === 0) ledger.steps.clear();
         const checked = louCheckAnswer(text, ledger, heard);
         if (checked.ok) shown = checked.parts;
         // The draft of an answer that is not shown is kept for the plain list, when the draft itself was sound.

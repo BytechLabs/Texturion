@@ -3,22 +3,32 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { WEBHOOK_EVENT_TYPES } from "@loonext/shared";
+import type { OfferedApp } from "@loonext/shared";
 
 import type { RequestOptions } from "@/lib/api/core";
-import { ApiError } from "@/lib/api/error";
+import type { AppConnection } from "@/lib/api/app-connections";
+import { ApiError, parseErrorBody } from "@/lib/api/error";
 import type { WebhookEndpoint } from "@/lib/api/webhooks";
 
 import WebhooksPage from "./page";
 
-const { apiFetch, toast } = vi.hoisted(() => ({
+const { apiFetch, toast, listed, server } = vi.hoisted(() => ({
   apiFetch: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
+  // The apps we list. Nobody, as in the repository, until a test lists some.
+  listed: { apps: [] as OfferedApp[] },
+  server: { base: "https://api.loonext.test" },
 }));
 vi.mock("@/lib/api/client", () => ({
   apiFetch: (path: string, options?: RequestOptions) => apiFetch(path, options),
+  getApiBaseUrl: () => server.base,
+}));
+vi.mock("@loonext/shared", async (original) => ({
+  ...(await original<object>()),
+  registeredAppsOffered: () => listed.apps,
 }));
 vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "co-1" }));
 vi.mock("sonner", () => ({ toast }));
@@ -72,7 +82,10 @@ const sent = () =>
     .map(([path, options]) => ({ route: `${options.method} ${path}`, body: options.body }));
 
 beforeEach(() => {
-  answers = {};
+  // A server that lists no connected apps yet, which is every server today.
+  answers = { "GET /v1/app-connections": parseErrorBody(404, { error: { code: "not_found", message: "No such route." } }) };
+  listed.apps = [];
+  server.base = "https://api.loonext.test";
   vi.clearAllMocks();
   apiFetch.mockImplementation(async (path: string, options: RequestOptions = {}) => {
     const answer = answers[`${options.method ?? "GET"} ${path}`];
@@ -126,9 +139,9 @@ describe("the list of connections", () => {
     const row = await screen.findByRole("button", { name: /Scheduling tool/ });
     expect(within(row).queryAllByRole("button")).toEqual([]);
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Add a connection",
       "Scheduling toolStopped",
       "Accounting tool",
-      "Add a connection",
     ]);
   });
 
@@ -393,5 +406,760 @@ describe("the form", () => {
       description: "",
       events: ["task.created"],
     });
+  });
+});
+
+const ASSISTANT: AppConnection = {
+  id: "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e01",
+  app: { name: "Sample Assistant", kind: "person" },
+  whose: "yours",
+  person: null,
+  scopes: ["conversations:read", "messages:read", "drafts:write"],
+  all_numbers: true,
+  number_ids: [],
+  connected_at: "2026-12-30T14:05:09.123456+00:00",
+  expires_at: new Date(Date.now() + 90 * 24 * 3_600_000).toISOString().replace("Z", "+00:00"),
+  last_used_at: null,
+  state: "on",
+  can_disconnect: true,
+};
+const ZAP: AppConnection = {
+  ...ASSISTANT,
+  id: "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e02",
+  app: { name: "Sample Zaps", kind: "company" },
+  whose: "company",
+  scopes: ["contacts:read", "contacts:write", "messages:send"],
+  expires_at: null,
+  last_used_at: "2026-12-02T14:00:00+00:00",
+};
+const SAMS: AppConnection = {
+  ...ASSISTANT,
+  id: "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e03",
+  whose: "crew",
+  person: { id: "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e0a", name: "Sam Carter" },
+};
+const SOMEBODYS: AppConnection = {
+  ...SAMS,
+  id: "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e04",
+  app: { name: "Sample Notes", kind: "person" },
+  person: { id: "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e0b", name: null },
+};
+const FIRST_NUMBER = "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e11";
+const SECOND_NUMBER = "3f2b7c1e-6d5a-4b3c-9e8f-7a6b5c4d3e12";
+
+function showApps(apps: AppConnection[], ...endpoints: WebhookEndpoint[]) {
+  answers["GET /v1/app-connections"] = { connections: apps };
+  show(...endpoints);
+}
+/** The words of every row of every list on the page, card by card. */
+const cards = () =>
+  [...document.querySelectorAll(".divide-y")].map((list) => ({
+    title: list.closest("section[aria-label]")?.querySelector("h2")?.textContent ?? null,
+    rows: [...list.children].map((row) => row.textContent),
+  }));
+/** Whether one thing stands before another on the page. */
+const comesBefore = (first: Element, second: Element) =>
+  (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+const disconnectOf = (app: AppConnection) => `POST /v1/app-connections/${app.id}/disconnect`;
+
+const OFFERED_ASSISTANT: OfferedApp = {
+  id: "sample_assistant",
+  name: "Sample Assistant",
+  works_at: "mcp",
+  // With capitals, so a test sees the address go out to the letter.
+  connect_at: "https://sample-assistant.com/Settings/Connectors",
+};
+const OFFERED_BOT: OfferedApp = {
+  id: "sample_connector",
+  name: "Sample Connector",
+  works_at: "public_api",
+  connect_at: "https://sample-automation.com/apps/loonext",
+};
+/** Every button outside a dialog, in the page's order. */
+const pageButtons = () => screen.getAllByRole("button").map((button) => button.textContent);
+
+describe("connected apps on the page", () => {
+  it("is the list of addresses it always was while we list no app and none is connected", async () => {
+    show(WORKING);
+    await screen.findByRole("button", { name: /Accounting tool/ });
+    expect(cards()).toEqual([{ title: null, rows: ["Accounting tool"] }]);
+    expect(screen.queryByText("Nothing is connected yet.")).toBeNull();
+    expect(screen.getByText(/^Send what happens here/)).toBeDefined();
+    expect(screen.queryByText("Yours")).toBeNull();
+    expect(screen.queryByText("The company's")).toBeNull();
+    expect(screen.queryByText("The crew's")).toBeNull();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+  });
+
+  it("has one button that adds, in the header before every list", async () => {
+    showApps([ASSISTANT, ZAP, SAMS], WORKING);
+    await screen.findByRole("button", { name: /Sample Zaps/ });
+    expect(pageButtons().filter((name) => name === "Add a connection")).toHaveLength(1);
+    const add = screen.getByRole("button", { name: "Add a connection" });
+    expect(add.closest("header")).not.toBeNull();
+    expect(comesBefore(add, screen.getByRole("button", { name: /Sample Assistant/ }))).toBe(true);
+  });
+
+  it("has the same button in the same place with nothing connected, and no second one in the empty card", async () => {
+    show();
+    await screen.findByText("Nothing is connected yet.");
+    expect(pageButtons()).toEqual(["Add a connection"]);
+    expect(screen.getByRole("button", { name: "Add a connection" }).closest("header")).not.toBeNull();
+  });
+
+  it("has nothing to add with while the page can't be read", async () => {
+    answers["GET /v1/webhooks"] = new ApiError("internal_error", "No", 500);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <WebhooksPage />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Couldn't load your connections. Try again.");
+    expect(screen.queryByRole("button", { name: "Add a connection" })).toBeNull();
+  });
+
+  it("says what an address is for while nothing is connected and only an address can be added", async () => {
+    show();
+    await expect(screen.findByText("Nothing is connected yet.")).resolves.toBeDefined();
+    expect(screen.getByText(/^Add your app's address/)).toBeDefined();
+    expect(screen.queryByText(/^Connect an app you already use/)).toBeNull();
+  });
+
+  it("says what an app is for while nothing is connected and we list apps", async () => {
+    listed.apps = [OFFERED_ASSISTANT];
+    show();
+    await expect(screen.findByText("Nothing is connected yet.")).resolves.toBeDefined();
+    expect(screen.getByText(/^Connect an app you already use/)).toBeDefined();
+    expect(screen.queryByText(/^Add your app's address/)).toBeNull();
+    // The sentence under the title is only true of an address.
+    expect(screen.queryByText(/^Send what happens here/)).toBeNull();
+  });
+
+  it("lists each app once under whose it is, with the addresses among the company's", async () => {
+    showApps([ASSISTANT, ZAP, SAMS, SOMEBODYS], STOPPED, WORKING);
+    await screen.findByRole("button", { name: /Sample Zaps/ });
+    expect(cards()).toEqual([
+      { title: "Yours", rows: ["Sample AssistantNot used yet"] },
+      { title: "The company's", rows: [expect.stringMatching(/^Sample ZapsLast used /), "Scheduling toolStopped", "Accounting tool"] },
+      { title: null, rows: ["The crew's2"] },
+    ]);
+  });
+
+  it("puts the addresses under the company's when no bot is connected", async () => {
+    showApps([ASSISTANT], WORKING);
+    await screen.findByText("Yours");
+    expect(cards()).toEqual([
+      { title: "Yours", rows: ["Sample AssistantNot used yet"] },
+      { title: "The company's", rows: ["Accounting tool"] },
+    ]);
+  });
+
+  it("says whose the addresses are as soon as we list an app, so the page reads the same once one is connected", async () => {
+    listed.apps = [OFFERED_ASSISTANT];
+    show(WORKING);
+    await screen.findByRole("button", { name: /Accounting tool/ });
+    expect(cards()).toEqual([{ title: "The company's", rows: ["Accounting tool"] }]);
+    expect(screen.queryByText(/^Send what happens here/)).toBeNull();
+  });
+
+  it("says a failed read at once and keeps trying behind the page, instead of looking like loading", async () => {
+    let tries = 0;
+    let arrive: (answer: unknown) => void = () => {};
+    const second = new Promise((resolve) => { arrive = resolve; });
+    apiFetch.mockImplementation(async (path: string, options: RequestOptions = {}) => {
+      if (path === "/v1/app-connections") {
+        tries += 1;
+        if (tries === 1) throw new ApiError("internal_error", "No", 500);
+        return second;
+      }
+      const answer = answers[`${options.method ?? "GET"} ${path}`];
+      if (answer === undefined) throw new Error(`no answer for ${path}`);
+      return answer;
+    });
+    answers["GET /v1/webhooks"] = { endpoints: [WORKING], cap: 10 };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 0 } } });
+    render(
+      <QueryClientProvider client={client}>
+        <WebhooksPage />
+      </QueryClientProvider>,
+    );
+    // The second try is still out, and the page no longer waits for it.
+    await expect(screen.findByText("Couldn't load your connected apps.")).resolves.toBeDefined();
+    expect(screen.getByRole("button", { name: /Accounting tool/ })).toBeDefined();
+    expect(screen.queryByText("Nothing is connected yet.")).toBeNull();
+    expect(tries).toBe(2);
+    arrive({ connections: [ASSISTANT] });
+    await expect(screen.findByText("Yours")).resolves.toBeDefined();
+    expect(screen.queryByText("Couldn't load your connected apps.")).toBeNull();
+  });
+
+  it("keeps other people's apps shut, and names who each works for once opened", async () => {
+    showApps([SAMS, SOMEBODYS]);
+    await press(/The crew's/);
+    expect(cards()).toEqual([
+      { title: null, rows: ["The crew's2", "Sample AssistantSam Carter", "Sample NotesA teammate"] },
+    ]);
+    await press(/The crew's/);
+    expect(screen.queryByText("Sam Carter")).toBeNull();
+  });
+
+  it("brings what the crew's row opens into view, and doesn't move the page when it shuts", async () => {
+    const intoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = intoView;
+    onTestFinished(() => { Element.prototype.scrollIntoView = original; });
+    showApps([SAMS, SOMEBODYS]);
+    await screen.findByRole("button", { name: /The crew's/ });
+    expect(intoView).not.toHaveBeenCalled();
+    await press(/The crew's/);
+    await waitFor(() => expect(intoView).toHaveBeenCalledOnce());
+    expect(intoView.mock.contexts[0]).toBe(screen.getByText("Sam Carter").closest(".divide-y"));
+    expect(intoView.mock.calls[0][0]).toMatchObject({ block: "nearest" });
+    await press(/The crew's/);
+    await waitFor(() => expect(screen.queryByText("Sam Carter")).toBeNull());
+    expect(intoView).toHaveBeenCalledOnce();
+  });
+
+  it("leaves out a heading that has nothing under it", async () => {
+    showApps([ASSISTANT]);
+    await screen.findByText("Yours");
+    expect(screen.queryByText("The company's")).toBeNull();
+    expect(screen.queryByText("The crew's")).toBeNull();
+  });
+
+  it("doesn't say that nothing is connected when an app is", async () => {
+    showApps([ASSISTANT]);
+    await screen.findByText("Yours");
+    expect(screen.queryByText("Nothing is connected yet.")).toBeNull();
+    expect(pageButtons()).toEqual(["Add a connection", "Sample AssistantNot used yet"]);
+  });
+
+  it("drops its sentence once an app is there, since it is only true of the addresses", async () => {
+    showApps([ASSISTANT], WORKING);
+    await screen.findByText("Yours");
+    expect(screen.queryByText(/^Send what happens here/)).toBeNull();
+  });
+
+  it("waits for both lists before it shows either, so nothing is said to be empty too early", async () => {
+    let arrive: (answer: unknown) => void = () => {};
+    answers["GET /v1/app-connections"] = new Promise((resolve) => { arrive = resolve; });
+    show();
+    await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain("/v1/webhooks"));
+    // Long enough for the addresses to have arrived and been drawn, were the page not waiting.
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(screen.queryByText("Nothing is connected yet.")).toBeNull();
+    // Nothing to press while nobody knows what the button would open.
+    expect(screen.queryByText("Add a connection")).toBeNull();
+    arrive({ connections: [ASSISTANT] });
+    await expect(screen.findByText("Yours")).resolves.toBeDefined();
+    expect(screen.queryByText("Nothing is connected yet.")).toBeNull();
+  });
+
+  it("doesn't show the addresses alone while the apps are still being read", async () => {
+    answers["GET /v1/app-connections"] = new Promise(() => {});
+    show(WORKING);
+    await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain("/v1/webhooks"));
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(screen.queryByRole("button", { name: /Accounting tool/ })).toBeNull();
+  });
+
+  it("lists every one of the company's apps, not the first", async () => {
+    showApps([ZAP, { ...ZAP, id: SOMEBODYS.id, app: { name: "Booking helper", kind: "own" }, last_used_at: null }]);
+    await screen.findByRole("button", { name: /Sample Zaps/ });
+    expect(cards()).toEqual([
+      { title: "The company's", rows: [expect.stringMatching(/^Sample ZapsLast used /), "Booking helperNot used yet"] },
+    ]);
+  });
+
+  it("says so when the apps can't be read, keeps the addresses, and reads again on Retry", async () => {
+    answers["GET /v1/app-connections"] = new ApiError("internal_error", "No", 500);
+    show(WORKING);
+    await expect(screen.findByText("Couldn't load your connected apps.")).resolves.toBeDefined();
+    expect(screen.getByRole("button", { name: /Accounting tool/ })).toBeDefined();
+    // While nobody can tell, the page reads as it will with apps, so "Try again" moves nothing.
+    expect(cards()).toEqual([{ title: "The company's", rows: ["Accounting tool"] }]);
+    expect(screen.queryByText(/^Send what happens here/)).toBeNull();
+    answers["GET /v1/app-connections"] = { connections: [ASSISTANT] };
+    await press("Try again");
+    await expect(screen.findByText("Yours")).resolves.toBeDefined();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+  });
+
+  it("never says that nothing is connected when the apps can't be read", async () => {
+    answers["GET /v1/app-connections"] = new ApiError("internal_error", "No", 500);
+    show();
+    await screen.findByText("Couldn't load your connected apps.");
+    expect(screen.queryByText("Nothing is connected yet.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add a connection" })).toBeDefined();
+  });
+
+  it("takes an answer of another shape for a failure, not for an empty list", async () => {
+    answers["GET /v1/app-connections"] = { connections: [{ ...ASSISTANT, state: "asleep" }] };
+    show();
+    await expect(screen.findByText("Couldn't load your connected apps.")).resolves.toBeDefined();
+    expect(screen.queryByText("Nothing is connected yet.")).toBeNull();
+  });
+
+  it("has a sign of its own for each state that is not the ordinary one", async () => {
+    showApps([
+      ASSISTANT,
+      { ...ASSISTANT, id: SAMS.id, app: { name: "Paused One", kind: "person" }, state: "paused" },
+      { ...ASSISTANT, id: SOMEBODYS.id, app: { name: "Stopped One", kind: "person" }, state: "paused_by_us" },
+      { ...ASSISTANT, id: ZAP.id, app: { name: "Old One", kind: "person" }, state: "ran_out" },
+    ]);
+    const first = await screen.findByRole("button", { name: /Sample Assistant/ });
+    const rows = [...(first.parentElement?.children ?? [])];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Sample AssistantNot used yet",
+      "Paused OnePausedNot used yet",
+      "Stopped OneStoppedNot used yet",
+      "Old OneExpiredNot used yet",
+    ]);
+    // Ours is the triangle an address we stopped has. One that ran out has a clock, and neither has the other's.
+    expect(rows.map((row) => warningsIn(row as HTMLElement))).toEqual([0, 0, 1, 0]);
+    expect(rows.map((row) => row.querySelectorAll(".lucide-clock-alert").length)).toEqual([0, 0, 0, 1]);
+    expect(rows.map((row) => row.querySelectorAll(".lucide-pause").length)).toEqual([0, 1, 0, 0]);
+  });
+
+  it("has no buttons on a row, and names an app we no longer list", async () => {
+    showApps([{ ...ASSISTANT, app: { name: null, kind: "person" } }]);
+    const row = await screen.findByRole("button", { name: /An app we no longer list/ });
+    expect(within(row).queryAllByRole("button")).toEqual([]);
+  });
+});
+
+describe("what Add a connection opens", () => {
+  /** The rows of the open dialog and whether each can be pressed, without the "Close" every one has. */
+  const rows = async () =>
+    [...(await screen.findByRole("dialog")).querySelectorAll(".divide-y > *")].map((row) => ({
+      words: row.textContent,
+      pressable: row.tagName === "BUTTON",
+    }));
+  const copied = vi.fn(async (_text: string) => {});
+  beforeEach(() => {
+    copied.mockClear();
+    copied.mockImplementation(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText: copied } });
+    // The test's browser would really go to the other site.
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      document.removeEventListener("click", stay);
+    });
+  });
+
+  it("is the address form itself while an address is the only thing to add", async () => {
+    show(WORKING);
+    await press("Add a connection");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Add a connection");
+    expect(within(dialog).getByLabelText("Where should we send it?")).toBeDefined();
+    expect(dialog.querySelector(".divide-y")).toBeNull();
+  });
+
+  const FULL = "You've reached the limit of 1 connections. Remove one to add another.";
+
+  function showFull() {
+    answers["GET /v1/webhooks"] = { endpoints: [WORKING], cap: 1 };
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WebhooksPage />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("waits and says why on the page once the addresses are full and an address is all there is to add", async () => {
+    showFull();
+    const add = await screen.findByRole<HTMLButtonElement>("button", { name: "Add a connection" });
+    expect(add.disabled).toBe(true);
+    expect(screen.getByText(FULL)).toBeDefined();
+    expect(screen.queryByText(/Send what happens here to your other apps/)).toBeNull();
+    fireEvent.click(add);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("still adds an app once the addresses are full, and says why an address can't be", async () => {
+    listed.apps = [OFFERED_BOT];
+    showFull();
+    const add = await screen.findByRole<HTMLButtonElement>("button", { name: "Add a connection" });
+    expect(add.disabled).toBe(false);
+    expect(screen.queryByText(FULL)).toBeNull();
+    await press("Add a connection");
+    await expect(rows()).resolves.toEqual([
+      { words: "Sample Connector", pressable: true },
+      { words: "Send what happens here to an addressYou've reached the limit of 1 addresses. Remove one to add another.", pressable: false },
+    ]);
+    expect(screen.queryByLabelText("Where should we send it?")).toBeNull();
+  });
+
+  it("lists the apps we list in our order, then the address", async () => {
+    listed.apps = [OFFERED_ASSISTANT, OFFERED_BOT];
+    show();
+    await press("Add a connection");
+    expect(within(await screen.findByRole("dialog")).getByRole("heading").textContent).toBe("Add a connection");
+    await expect(rows()).resolves.toEqual([
+      { words: "Sample Assistant", pressable: true },
+      { words: "Sample Connector", pressable: true },
+      { words: "Send what happens here to an address", pressable: true },
+    ]);
+  });
+
+  it.each(["http://127.0.0.1:8787", "https://api.loonext.test/v1", "https://api.loonext.test/", "", "api.loonext.test"])(
+    "doesn't offer an app that is given our address when the address would be %j",
+    async (base) => {
+      server.base = base;
+      listed.apps = [OFFERED_ASSISTANT, OFFERED_BOT];
+      show();
+      await press("Add a connection");
+      await expect(rows()).resolves.toEqual([
+        { words: "Sample Connector", pressable: true },
+        { words: "Send what happens here to an address", pressable: true },
+      ]);
+    },
+  );
+
+  it("is the address form itself when the only app we list can't be given an address", async () => {
+    server.base = "http://127.0.0.1:8787";
+    listed.apps = [OFFERED_ASSISTANT];
+    show(WORKING);
+    await press("Add a connection");
+    await expect(screen.findByLabelText("Where should we send it?")).resolves.toBeDefined();
+    // And the page is the list of addresses again, with its sentence.
+    expect(screen.getByText(/^Send what happens here/)).toBeDefined();
+  });
+
+  it("still offers the apps when the addresses are full", async () => {
+    listed.apps = [OFFERED_BOT];
+    answers["GET /v1/webhooks"] = { endpoints: [WORKING], cap: 1 };
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WebhooksPage />
+      </QueryClientProvider>,
+    );
+    await press("Add a connection");
+    const offeredRows = await rows();
+    expect(offeredRows.map(({ pressable }) => pressable)).toEqual([true, false]);
+  });
+
+  it("gives an app that works for one person our address, and sends them to exactly its maker's page", async () => {
+    listed.apps = [OFFERED_ASSISTANT, OFFERED_BOT];
+    show();
+    await press("Add a connection");
+    await press("Sample Assistant");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Sample Assistant");
+    expect(within(dialog).getByText("In Sample Assistant, open Settings and add Loonext with this address.")).toBeDefined();
+    expect(within(dialog).getByText("https://api.loonext.test/mcp").tagName).toBe("CODE");
+    const links = within(dialog).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Copy and open Sample Assistant"]);
+    expect(links[0].getAttribute("href")).toBe("https://sample-assistant.com/Settings/Connectors");
+    expect(links[0].getAttribute("target")).toBe("_blank");
+    expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+    expect(copied).not.toHaveBeenCalled();
+    fireEvent.click(links[0]);
+    expect(copied.mock.calls).toEqual([["https://api.loonext.test/mcp"]]);
+    // They are in the other tab now, and come back to the list, not to a dialog.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("sends them to a bot's own page, with no address of ours to carry", async () => {
+    listed.apps = [OFFERED_ASSISTANT, OFFERED_BOT];
+    show();
+    await press("Add a connection");
+    await press("Sample Connector");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Add Loonext in Sample Connector. It brings you back here to allow it.")).toBeDefined();
+    expect(dialog.querySelector("code")).toBeNull();
+    expect(dialog.textContent).not.toContain("/mcp");
+    const links = within(dialog).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Open Sample Connector"]);
+    expect(links[0].getAttribute("href")).toBe("https://sample-automation.com/apps/loonext");
+    expect(links[0].getAttribute("target")).toBe("_blank");
+    expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+    fireEvent.click(links[0]);
+    expect(copied).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("still leaves for the app when the browser won't copy", async () => {
+    // A plain function: a mock answers a refusal itself, and a browser doesn't.
+    let asked = 0;
+    const refuses = (): Promise<void> => {
+      asked += 1;
+      return Promise.reject(new Error("refused"));
+    };
+    vi.stubGlobal("navigator", { clipboard: { writeText: refuses } });
+    listed.apps = [OFFERED_ASSISTANT];
+    show();
+    await press("Add a connection");
+    await press("Sample Assistant");
+    const unanswered = vi.fn();
+    process.on("unhandledRejection", unanswered);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("link"));
+    expect(asked).toBe(1);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    process.off("unhandledRejection", unanswered);
+    expect(unanswered).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the list, and starts at the list again after it was closed on an app", async () => {
+    listed.apps = [OFFERED_ASSISTANT, OFFERED_BOT];
+    show();
+    await press("Add a connection");
+    await press("Sample Connector");
+    await press("Back");
+    const back = await rows();
+    expect(back.map(({ words }) => words)).toContain("Sample Assistant");
+    await press("Sample Assistant");
+    await press("Close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await press("Add a connection");
+    await expect(rows()).resolves.toHaveLength(3);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("opens the address form in the list's place, never over it", async () => {
+    listed.apps = [OFFERED_ASSISTANT];
+    show();
+    await press("Add a connection");
+    await press("Send what happens here to an address");
+    await expect(screen.findByLabelText("Where should we send it?")).resolves.toBeDefined();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.queryByText("Sample Assistant")).toBeNull();
+  });
+});
+
+describe("a connected app that was opened", () => {
+  it("says what it can do in the Allow page's words, and offers only Disconnect", async () => {
+    showApps([ASSISTANT]);
+    await press(/Sample Assistant/);
+    const dialog = await screen.findByRole("dialog");
+    expect([...dialog.querySelectorAll("li")].map((line) => line.textContent)).toEqual([
+      "See texts",
+      "Draft texts and changes for you to confirm",
+    ]);
+    await expect(choices()).resolves.toEqual(["Disconnect"]);
+    expect(within(dialog).queryByText(/Works for/)).toBeNull();
+    expect(sent()).toEqual([]);
+  });
+
+  it("says which numbers a bot uses, and nothing about numbers for somebody's own app", async () => {
+    showApps([ZAP]);
+    await press(/Sample Zaps/);
+    const dialog = await screen.findByRole("dialog");
+    expect([...dialog.querySelectorAll("li")].map((line) => line.textContent)).toEqual([
+      "See customers",
+      "Add and change customers",
+      "Send texts to customers who texted first",
+      "Every number",
+    ]);
+    expect(apiFetch.mock.calls.map(([path]) => path)).not.toContain("/v1/numbers");
+  });
+
+  it("writes out the numbers a bot is held to, once they are read", async () => {
+    answers["GET /v1/numbers"] = {
+      data: [
+        { id: FIRST_NUMBER, number_e164: "+14165550134" },
+        { id: SECOND_NUMBER, number_e164: "+14165550188" },
+      ],
+    };
+    showApps([{ ...ZAP, all_numbers: false, number_ids: [FIRST_NUMBER, SECOND_NUMBER] }]);
+    await press(/Sample Zaps/);
+    await expect(screen.findByText("(416) 555-0134, (416) 555-0188")).resolves.toBeDefined();
+    expect(screen.queryByText("Every number")).toBeNull();
+  });
+
+  it("still writes out three numbers", async () => {
+    answers["GET /v1/numbers"] = {
+      data: [
+        { id: FIRST_NUMBER, number_e164: "+14165550134" },
+        { id: SECOND_NUMBER, number_e164: "+14165550188" },
+        { id: ZAP.id, number_e164: "+14165550121" },
+      ],
+    };
+    showApps([{ ...ZAP, all_numbers: false, number_ids: [FIRST_NUMBER, SECOND_NUMBER, ZAP.id] }]);
+    await press(/Sample Zaps/);
+    await expect(screen.findByText("(416) 555-0134, (416) 555-0188, (416) 555-0121")).resolves.toBeDefined();
+  });
+
+  it.each([
+    ["one of them is not among the workspace's", [FIRST_NUMBER, ZAP.id], "2 numbers"],
+    ["there are more than three", [FIRST_NUMBER, SECOND_NUMBER, ZAP.id, SAMS.id], "4 numbers"],
+  ])("says how many numbers when %s", async (_why, ids, words) => {
+    answers["GET /v1/numbers"] = {
+      data: [FIRST_NUMBER, SECOND_NUMBER, ZAP.id, SAMS.id].slice(0, ids.length === 2 ? 1 : 4).map((id) => ({ id, number_e164: "+14165550134" })),
+    };
+    showApps([{ ...ZAP, all_numbers: false, number_ids: ids }]);
+    await press(/Sample Zaps/);
+    await expect(screen.findByText(words)).resolves.toBeDefined();
+    await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain("/v1/numbers"));
+    await Promise.resolve();
+    expect(screen.getByText(words)).toBeDefined();
+  });
+
+  it("says how many numbers while they can't be read", async () => {
+    showApps([{ ...ZAP, all_numbers: false, number_ids: [FIRST_NUMBER] }]);
+    await press(/Sample Zaps/);
+    await expect(screen.findByText("1 number")).resolves.toBeDefined();
+  });
+
+  it("names who somebody else's app works for", async () => {
+    showApps([SAMS]);
+    await press(/The crew's/);
+    await press(/Sample Assistant/);
+    const dialog = await screen.findByRole("dialog");
+    await expect(within(dialog).findByText("Works for Sam Carter")).resolves.toBeDefined();
+    // The reader runs the workspace. The drafts are Sam's to confirm, not theirs.
+    expect(within(dialog).getByText("Draft texts and changes for Sam Carter to confirm")).toBeDefined();
+    expect(within(dialog).queryByText(/for you to confirm/)).toBeNull();
+  });
+
+  it("says you in your own app, and a teammate where a name is missing", async () => {
+    showApps([ASSISTANT, SOMEBODYS]);
+    await press(/Sample Assistant/);
+    expect(within(await screen.findByRole("dialog")).getByText("Draft texts and changes for you to confirm")).toBeDefined();
+    await press("Close");
+    await press(/The crew's/);
+    await press(/Sample Notes/);
+    expect(within(await screen.findByRole("dialog")).getByText("Draft texts and changes for a teammate to confirm")).toBeDefined();
+  });
+
+  it("never lists less than an app can do: with a permission it has no words for, it says so", async () => {
+    showApps([{ ...ASSISTANT, scopes: ["conversations:read", "everything:own"] }]);
+    await press(/Sample Assistant/);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("We can't list here what this app can do.")).toBeDefined();
+    expect(dialog.querySelectorAll("li")).toHaveLength(0);
+    await expect(choices()).resolves.toEqual(["Disconnect"]);
+  });
+
+  it("still says which numbers a bot uses when it has a permission with no words here", async () => {
+    showApps([{ ...ZAP, scopes: ["contacts:read", "everything:own"] }]);
+    await press(/Sample Zaps/);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("We can't list here what this app can do.")).toBeDefined();
+    expect([...dialog.querySelectorAll("li")].map((line) => line.textContent)).toEqual(["Every number"]);
+  });
+
+  it("says neither of those about an app somebody paused", async () => {
+    showApps([{ ...ASSISTANT, state: "paused" }]);
+    await press(/Sample Assistant/);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Paused")).toBeDefined();
+    expect(dialog.textContent).not.toContain("can't do any of this");
+  });
+
+  it("says what a stop of ours and a run-out mean, with the sign the row has", async () => {
+    showApps([
+      { ...ASSISTANT, state: "paused_by_us" },
+      { ...ZAP, state: "ran_out" },
+    ]);
+    await press(/Sample Assistant/);
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Loonext stopped this app. Until that changes, it can't do any of this.")).toBeDefined();
+    expect(warningsIn(dialog)).toBe(1);
+    await press("Close");
+    await press(/Sample Zaps/);
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Its access has run out, so it can't do any of this. To use it again, connect it from Sample Zaps.")).toBeDefined();
+    expect(warningsIn(dialog)).toBe(0);
+    expect(dialog.querySelectorAll(".lucide-clock-alert")).toHaveLength(1);
+  });
+
+  it("offers nothing to press for one the server would not disconnect", async () => {
+    showApps([{ ...ZAP, app: { name: "Our Own Helper", kind: "own" }, can_disconnect: false }]);
+    await press(/Our Own Helper/);
+    await expect(choices()).resolves.toEqual([]);
+  });
+});
+
+describe("disconnecting", () => {
+  it("asks first, sends nothing until the answer, and nothing when it is kept", async () => {
+    showApps([ZAP]);
+    await press(/Sample Zaps/);
+    await press("Disconnect");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Disconnect Sample Zaps?")).toBeDefined();
+    expect(within(dialog).getByText("It stops working right away. To use it again, connect it from Sample Zaps.")).toBeDefined();
+    await expect(choices()).resolves.toEqual(["Keep it", "Disconnect"]);
+    expect(sent()).toEqual([]);
+    await press("Keep it");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent()).toEqual([]);
+  });
+
+  it("disconnects that app and no other, says so, and reads the list again", async () => {
+    answers[disconnectOf(ZAP)] = null;
+    showApps([ASSISTANT, ZAP]);
+    await press(/Sample Zaps/);
+    await press("Disconnect");
+    answers["GET /v1/app-connections"] = { connections: [ASSISTANT] };
+    await press("Disconnect");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Sample Zaps disconnected"));
+    expect(sent()).toEqual([{ route: disconnectOf(ZAP), body: undefined }]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Sample Zaps/ })).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: /Sample Assistant/ })).toBeDefined();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("disconnects a crew member's app by the connection, never by the person", async () => {
+    answers[disconnectOf(SAMS)] = null;
+    showApps([SAMS, SOMEBODYS]);
+    await press(/The crew's/);
+    await press(/Sam Carter/);
+    await press("Disconnect");
+    await press("Disconnect");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Sample Assistant disconnected"));
+    expect(sent()).toEqual([{ route: disconnectOf(SAMS), body: undefined }]);
+    expect(disconnectOf(SAMS)).not.toContain(SAMS.person?.id);
+  });
+
+  it("asks and says it without a name for an app we no longer list", async () => {
+    const unlisted = { ...ASSISTANT, app: { name: null, kind: "person" as const }, last_used_at: null };
+    answers[disconnectOf(unlisted)] = null;
+    showApps([unlisted]);
+    await press(/An app we no longer list/);
+    await press("Disconnect");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Disconnect this app?")).toBeDefined();
+    expect(within(dialog).getByText("It stops working right away.")).toBeDefined();
+    await press("Disconnect");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("App disconnected"));
+  });
+
+  it("says that somebody else was first, closes, and reads the list again", async () => {
+    answers[disconnectOf(ZAP)] = parseErrorBody(404, { refused: "gone" });
+    showApps([ZAP]);
+    await press(/Sample Zaps/);
+    await press("Disconnect");
+    answers["GET /v1/app-connections"] = { connections: [] };
+    await press("Disconnect");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("That app is already disconnected."));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Sample Zaps/ })).toBeNull());
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the server is busy", parseErrorBody(503, { refused: "busy" })],
+    ["the server says it is a workspace's own app", parseErrorBody(409, { refused: "own_app" })],
+    ["the server fails", parseErrorBody(500, {})],
+    ["a plain 404 carries no word", parseErrorBody(404, {})],
+    ["nothing comes back", new TypeError("Failed to fetch")],
+  ])("stays open to try again when %s, and never says it is disconnected", async (_why, failure) => {
+    answers[disconnectOf(ZAP)] = failure;
+    showApps([ZAP]);
+    await press(/Sample Zaps/);
+    await press("Disconnect");
+    await press("Disconnect");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("That didn't go through. Try again."));
+    await expect(choices()).resolves.toEqual(["Keep it", "Disconnect"]);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

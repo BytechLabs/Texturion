@@ -47,7 +47,7 @@ customerDocumentRoutes.post("/contacts/:id/document", requireCapability("contact
   const contactId = pathUuid(c, "id");
   const { from, to, lang, save } = await parseJsonBody(c, requestSchema);
   if (from && to && from > to) {
-    throw new ApiError("validation_failed", "The end of the period is before its start.");
+    throw new ApiError("validation_failed", "The end of the period is before its start.", { key: "apiRefusals.periodEndsBeforeStart" });
   }
   const contact = unwrapOptional(
     await db.from("contacts").select("id").eq("company_id", companyId).eq("id", contactId).maybeSingle(),

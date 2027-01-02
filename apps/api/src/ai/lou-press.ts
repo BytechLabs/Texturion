@@ -32,7 +32,7 @@ import { louCard, louCardRefusal, louProposable } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_REACHES, louCheckRequest, louMayBeSetBack } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, LOU_REACH } from "./lou-proposals";
+import { LOU_ONE_THING, LOU_REACH, louKeptAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouReader } from "./lou-reader";
 import { louSee, louStable } from "./lou-seen";
@@ -301,11 +301,13 @@ export function louSentFor(proposal: LouProposal, key: string | null): LouSent |
  * Whether every one of these still stands as its card said, for this person, today.
  * Null when all do. All of them are read before anything runs.
  */
-async function stands(kept: readonly Kept[], pressing: LouPressing): Promise<"changed" | "not_allowed" | null> {
+async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map<string, LouSaw["outside"]>): Promise<"changed" | "not_allowed" | null> {
   const theirs = new Map(louProposable(pressing.role).map((operation): [string, LouOperation] => [operation.op, operation]));
   for (const one of kept) {
     const operation = theirs.get(one.proposal.op);
     if (operation === undefined) return "not_allowed";
+    // A change that is kept as another request is never pressed as it was proposed: it would cover what came after its card.
+    if (louKeptAs(one.proposal.op) !== one.proposal.op) return "changed";
     // The press is read off the request again. A list that changed since must not run what was shown under another press.
     const check = louCheckRequest(operation, one.proposal.body, one.proposal.query);
     if (!check.ok) return "changed";
@@ -317,12 +319,14 @@ async function stands(kept: readonly Kept[], pressing: LouPressing): Promise<"ch
   }
   const seen = await louSee(
     kept.map((one) => one.proposal),
-    { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency() },
+    { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency(), by: pressing.userId },
   );
   for (const [index, one] of kept.entries()) {
     const saw = seen[index];
     if (saw === undefined || saw.mark !== one.saw) return "changed";
     if (louCard(one.proposal, saw, pressing.showing) === null) return "changed";
+    // The mark is the card's, so this is what had come in from outside when the card was made.
+    cameIn?.set(one.id, saw.outside);
   }
   return null;
 }
@@ -413,7 +417,7 @@ async function waysBack(done: readonly Kept[], pressing: LouPressing): Promise<M
   try {
     const seen = await louSee(
       backs.map((each) => each.back),
-      { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency() },
+      { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency(), by: pressing.userId },
     );
     for (const [index, { id, pressed, back }] of backs.entries()) {
       const saw = seen[index];
@@ -524,10 +528,10 @@ interface Ran {
  * sets must hold what its card said, or what that earlier change put there.
  * Null where it stands. `unread` where it could not be read: then it is not run.
  */
-async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouPressing): Promise<"changed" | "unread" | null> {
+async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouPressing, cameIn: ReadonlyMap<string, LouSaw["outside"]>): Promise<"changed" | "unread" | null> {
   let saw: LouSaw | undefined;
   try {
-    [saw] = await louSee([one.proposal], { reader: pressing.reader, showing: pressing.showing, currency });
+    [saw] = await louSee([one.proposal], { reader: pressing.reader, showing: pressing.showing, currency, by: pressing.userId });
   } catch (error) {
     pressing.onProblem?.("read", problemOf(error));
     return "unread";
@@ -537,6 +541,9 @@ async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouP
   // What it names itself, and every record its card's words were read from: a set that renames a customer moves the name of their conversation.
   const named = idsIn([one.proposal.ids, one.proposal.body, one.proposal.query, one.before, saw.before], new Set(saw.from));
   if (![...named].some((id) => ran.touched.has(id))) return "changed";
+  // An earlier change of this press wrote a note, and that moved the mark: fine. A customer's text, a call or a
+  // failed text that came while the set ran is none of its own doing, and this change would take it in unseen.
+  if (!alike(saw.outside, cameIn.get(one.id) ?? null)) return "changed";
   // A change that sets no field of a record of its own holds nothing to compare.
   const was = one.before ?? {};
   const now = saw.before ?? {};
@@ -568,8 +575,9 @@ async function run(rows: unknown, pressing: LouPressing): Promise<LouPressedSet>
   const kept = (handed as Kept[]).toSorted((one, other) => one.place - other.place);
 
   let why: "changed" | "not_allowed" | null;
+  const cameIn = new Map<string, LouSaw["outside"]>();
   try {
-    why = await stands(kept, pressing);
+    why = await stands(kept, pressing, cameIn);
   } catch (error) {
     pressing.onProblem?.("read", problemOf(error));
     return leave("failed", LOU_PRESS_STATUS.changed);
@@ -590,7 +598,7 @@ async function run(rows: unknown, pressing: LouPressing): Promise<LouPressedSet>
       let moved: "changed" | "unread" | null = "unread";
       try {
         if (index === 1) currency = await pressing.currency();
-        moved = await turn(one, ran, currency, pressing);
+        moved = await turn(one, ran, currency, pressing, cameIn);
       } catch (error) {
         pressing.onProblem?.("read", problemOf(error));
       }

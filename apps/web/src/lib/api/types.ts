@@ -870,6 +870,8 @@ export interface AttachmentSummary {
   file_name?: string | null;
   content_type: string;
   size_bytes: number | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
   /** Set while a reported file is on hold (D349). */
   quarantined_at?: string | null;
 }
@@ -1462,6 +1464,8 @@ export interface TaskCommentFile {
   size_bytes: number | null;
   created_at: string;
   uploaded_by_user_id?: string | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
   /** Set while a reported file is on hold (D349). */
   quarantined_at?: string | null;
 }
@@ -1592,6 +1596,8 @@ export interface TaskAttachmentItem {
   added_by_user_id: string | null;
   /** Who uploaded the file itself: they may delete it. Null for a customer's own media. */
   uploaded_by_user_id?: string | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
   /** Set while a reported file is on hold (D349). */
   quarantined_at?: string | null;
 }
@@ -1622,8 +1628,14 @@ export interface OnMyWayChoice {
 export interface TaskOnMyWay {
   /** Whoever told them they are driving there, and when they said they'd arrive. */
   coming: { by: string; there_at: string } | null;
+  /** The same, once the visit got a later time that nobody has written to them about. */
+  expected?: { by: string; there_at: string } | null;
   /** Somebody told them so just now, and it never arrived. */
   failed: boolean;
+  /** The text with the new time goes within a minute, so they are as good as told. */
+  sending?: boolean;
+  /** This member can bring back that text, for a customer who still expects the old time. */
+  tell?: boolean;
   /** What this member can tell them now. */
   choices: OnMyWayChoice[];
   /** They go there themselves, so they can push it back when they run late. */
@@ -3061,6 +3073,8 @@ export interface Attachment {
   size_bytes: number | null;
   created_at: string;
   uploaded_by_user_id?: string | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
 }
 
 /**

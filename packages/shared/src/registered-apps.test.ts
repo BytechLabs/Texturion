@@ -9,6 +9,7 @@ import {
   registeredApp,
   registeredAppProblems,
   registeredAppRedirects,
+  registeredAppsOffered,
   registeredAppWebhookHost,
   RESERVED_APP_NAMES,
   reservedAppNameProblems,
@@ -102,6 +103,50 @@ describe("what the floor refuses in the list of registered apps", () => {
     ["webhooks to our other name", [bot({ webhook_hosts: ["hooks.loonext.app"] })], /webhook host/],
     ["webhooks to a name written in another alphabet", [bot({ webhook_hosts: ["hooks.xn--80ak6aa92e.com"] })], /webhook host/],
     ["hosts without subscribing", [person({ webhook_hosts: ["hooks.sample-assistant.com"] })], /does not subscribe/],
+    ["no word on where it is connected", [person({ connect_at: undefined })], /not an app/],
+    ["a place to connect longer than an address needs to be", [person({ connect_at: `https://sample-assistant.com/${"a".repeat(272)}` })], /not an app/],
+    ["a place to connect over plain http", [person({ connect_at: "http://sample-assistant.com/settings/connectors" })], /place to connect/],
+    ["a place to connect by pattern", [person({ connect_at: "https://sample-assistant.com/*" })], /place to connect/],
+    ["a place to connect with a fragment", [person({ connect_at: "https://sample-assistant.com/settings#connectors" })], /place to connect/],
+    ["a place to connect with a name and password in it", [person({ connect_at: "https://loonext.com@sample-assistant.com/settings" })], /place to connect/],
+    ["a place to connect at a port", [person({ connect_at: "https://sample-assistant.com:8443/settings" })], /place to connect/],
+    ["a place to connect that runs a script", [person({ connect_at: ["javascript", "alert(1)"].join(":") })], /place to connect/],
+    ["a place to connect that is not written as a browser sends it", [person({ connect_at: "https://Sample-Assistant.com/settings" })], /place to connect/],
+    ["a place to connect at us", [person({ connect_at: "https://app.loonext.com/settings/webhooks" })], /place to connect/],
+    ["a place to connect on somebody else's site", [person({ connect_at: "https://attacker.net/settings/connectors" })], /place to connect/],
+    ["a place to connect whose name only starts like the maker's", [person({ connect_at: "https://sample-assistant.com.attacker.net/settings" })], /place to connect/],
+    ["a place to connect whose name only ends like the maker's", [person({ connect_at: "https://evil-sample-assistant.com/settings" })], /place to connect/],
+    ["a place to connect with a question mark, which could carry a second address", [person({ connect_at: "https://sample-assistant.com/settings?next=https://attacker.net/" })], /place to connect/],
+    ["a place to connect under a name that is every maker's", [bot({ connect_at: "https://automation.com/apps/loonext" })], /place to connect/],
+    ["a place to connect under its maker's, written in another alphabet", [person({ connect_at: "https://xn--80ak6aa92e.sample-assistant.com/settings" })], /place to connect/],
+    [
+      "a place to connect at the name its maker's names stand under",
+      [bot({ maker_hosts: ["connector.sample-automation.com", "hooks.sample-automation.com"], connect_at: "https://sample-automation.com/apps/loonext" })],
+      /place to connect/,
+    ],
+    [
+      "a place to connect at a name beside its maker's",
+      [bot({ maker_hosts: ["connector.sample-automation.com", "hooks.sample-automation.com"], connect_at: "https://www.sample-automation.com/apps/loonext" })],
+      /place to connect/,
+    ],
+    ["no name of its maker", [person({ maker_hosts: [] })], /not an app/],
+    ["no word on who its maker is", [person({ maker_hosts: undefined })], /not an app/],
+    ["more names than a maker has", [person({ maker_hosts: ["sample-assistant.com", "a.sample-assistant.com", "b.sample-assistant.com", "c.sample-assistant.com"] })], /not an app/],
+    ["the same name of its maker twice", [person({ maker_hosts: ["sample-assistant.com", "sample-assistant.com"] })], /host of its maker twice/],
+    ["a maker's name by pattern", [person({ maker_hosts: ["*.sample-assistant.com"] })], /host of its maker/],
+    ["a maker's name that is a whole address", [person({ maker_hosts: ["https://sample-assistant.com"] })], /host of its maker/],
+    ["a maker's name in capitals", [person({ maker_hosts: ["Sample-Assistant.com"] })], /host of its maker/],
+    ["a maker's name rented on somebody else's host", [person({ maker_hosts: ["sample-assistant.github.io"] })], /host of its maker/],
+    ["a maker's name that is ours", [person({ maker_hosts: ["loonext.com"] })], /host of its maker/],
+    ["a maker's name that is a bare ending", [person({ maker_hosts: ["com"] })], /host of its maker/],
+    ["a redirect that is not at its maker's", [person({ redirect_uris: ["https://other-assistant.com/api/mcp/auth_callback"] })], /other-assistant\.com, which is not its maker's/],
+    ["a redirect whose name only ends like its maker's", [person({ redirect_uris: ["https://evil-sample-assistant.com/callback"] })], /not its maker's/],
+    ["a redirect whose name only starts like its maker's", [person({ redirect_uris: ["https://sample-assistant.com.attacker.net/callback"] })], /not its maker's/],
+    ["a maker's name that only ends the name it is sent back to", [bot({ maker_hosts: ["automation.com"] })], /connector\.sample-automation\.com, which is not its maker's/],
+    ["a client id that is not at its maker's", [person({ client_id: "https://other-assistant.com/oauth/client.json" })], /other-assistant\.com, which is not its maker's/],
+    ["webhooks that do not go to its maker", [bot({ webhook_hosts: ["hooks.other-automation.com"] })], /hooks\.other-automation\.com, which is not its maker's/],
+    ["a place to connect on a name rented on somebody else's host", [person({ redirect_uris: ["https://sample-assistant.github.io/callback"], connect_at: "https://sample-assistant.github.io/settings" })], /place to connect/],
+    ["a place to connect in look-alike letters", [person({ connect_at: "https://sample-assistаnt.com/settings" })], /place to connect/],
     ["the same app twice", [person(), person()], /listed twice/],
     ["the id our off switch reads as every app", [person({ id: "everything" })], /every app/],
     ["two apps with one client id", [person(), person({ id: "second_assistant", name: "Second" })], /shares its client id/],
@@ -115,7 +160,25 @@ describe("what the floor refuses in the list of registered apps", () => {
   });
 });
 
+describe("where an app is connected", () => {
+  it.each([
+    ["the name it is sent back to", person()],
+    ["a name under its maker's", person({ connect_at: "https://apps.sample-assistant.com/loonext" })],
+    ["its maker's name, over the one it is sent back to", bot()],
+    ["a name beside the one it is sent back to, under its maker's", bot({ connect_at: "https://www.sample-automation.com/apps/loonext" })],
+    ["a second name of its maker", person({ maker_hosts: ["sample-assistant.com", "sample-assistant.ai"], connect_at: "https://sample-assistant.ai/connectors" })],
+    ["nowhere, for an app that is not offered", person({ connect_at: null })],
+    ["as long as an address may be", person({ connect_at: `https://sample-assistant.com/${"a".repeat(271)}` })],
+  ])("may be %s", (_name, app) => {
+    expect(registeredAppProblems([app])).toEqual([]);
+  });
+});
+
 describe("while nobody is registered", () => {
+  it("nobody is offered", () => {
+    expect(registeredAppsOffered()).toEqual([]);
+  });
+
   it("no client id is a registered app, and nothing is its redirect address", () => {
     expect(REGISTERED_APPS).toHaveLength(0);
     for (const id of [SAMPLE_PERSON_APP.client_id, SAMPLE_BOT.client_id, "", "*", undefined, null, {}, 0]) {

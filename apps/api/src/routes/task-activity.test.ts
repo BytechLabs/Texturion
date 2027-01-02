@@ -142,8 +142,8 @@ describe("GET /v1/tasks/:id/activity", () => {
     };
     const sb = harness("member", {
       files: [
-        { ...file, owner_id: noteId },
-        { ...file, id: "a0000000-0000-4000-8000-0000000000f2", owner_id: COMMENT_ID },
+        { ...file, owner_id: noteId, preview_path: "co/note/n/preview.jpg" },
+        { ...file, id: "a0000000-0000-4000-8000-0000000000f2", owner_id: COMMENT_ID, preview_path: null },
       ],
     });
     sb.on("POST", "/rest/v1/rpc/api_task_activity", () => ({
@@ -176,7 +176,8 @@ describe("GET /v1/tasks/:id/activity", () => {
         kind: "comment",
         attachments: [{ ...file, id: "a0000000-0000-4000-8000-0000000000f2" }],
       }),
-      expect.objectContaining({ kind: "note", attachments: [file] }),
+      // Whether there is a smaller picture is said, and never where it lies.
+      expect.objectContaining({ kind: "note", attachments: [{ ...file, has_preview: true }] }),
     ]);
     const [lookup] = sb.find("GET", "/rest/v1/attachments");
     expect(lookup.url.searchParams.get("owner_type")).toBe("in.(task_comment,note)");

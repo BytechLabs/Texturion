@@ -1,12 +1,12 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient, UseQueryResult } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { MouseEvent } from 'react';
+import { toast } from "sonner";
 
 import { useT } from "@/i18n/provider";
 import { useCompanyId } from "@/lib/company/provider";
-import { uploadFilesSequentially } from '@/lib/attachments/upload-chain';
-import type { StagedUploadResult } from '@/lib/attachments/upload-chain';
+import { isNoteShown, uploadToNote } from "@/lib/attachments/note-uploads";
 import { makeAttachmentPreview } from "@/lib/attachments/preview";
 import {
   buildAttachmentForm,
@@ -267,57 +267,37 @@ export function useUploadAttachment(noteId: string) {
   });
 }
 
+/** Says that files didn't get there, when their note isn't on screen to say it. */
+export function useTellFailedUploads() {
+  const t = useT();
+  return useCallback((noteId: string, failed: number) => {
+    if (failed > 0 && !isNoteShown(noteId)) toast.error(t("thread.noteFilesFailed"));
+  }, [t]);
+}
+
 /**
- * The staged-note-upload chain (D28): after a composer creates a note, each
- * staged file POSTs to /v1/attachments with the returned note id, sequentially
- * (`uploadFilesSequentially` — the pure sequencer in
- * lib/attachments/upload-chain.ts). The owner id arrives at mutate time — unlike
- * `useUploadAttachment` the note doesn't exist when the hook mounts. Staged
- * files were already validated at admission (partitionAttachmentFiles), so no
- * client re-check here; the API remains the authority. Never rejects — the
- * result carries `failed` for the caller's plain-language toast.
- *
- * Settles by invalidating the note file's read surfaces together
- * (`invalidateAfterNoteUpload`): the note's attachment list (the note files
- * dialog), the tasks root (task-linked notes feed the D28 derived union), and
- * the conversation attachments gallery root (§5.2) so new note files appear
- * in-session.
+ * The files picked for a note, one after another once it is saved (D28). The note
+ * doesn't exist when the hook mounts, so its id comes with the files. They were
+ * checked when they were picked, and the server is the authority. Never rejects.
  */
 export function useUploadNoteFiles() {
-  const t = useT();
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
-  return useMutation<
-    StagedUploadResult,
-    never,
-    { noteId: string; files: File[] }
-  >({
-    mutationFn: ({ noteId, files }) =>
-      uploadFilesSequentially(
-        async (file) => {
-          const attachment = await apiFetch<Attachment>("/v1/attachments", {
-            method: "POST",
-            companyId,
-            // #240: generated per file, inside the sequencer, so four staged
-            // photos resize one at a time. Doing them all up front would hold
-            // four decoded bitmaps at once, which on a phone browser is the
-            // difference between a slow tab and a dead one.
-            formData: buildAttachmentForm(
-              "note",
-              noteId,
-              file,
-              await makeAttachmentPreview(file),
-            ),
-          });
-          showFileOnNote(queryClient, companyId, noteId, attachment);
-        },
-        files,
-        t,
-      ),
-    onSettled: (_result, _error, { noteId }) => {
+  const tellFailed = useTellFailedUploads();
+  return useCallback(async (noteId: string, files: readonly File[]) => {
+    const failed = await uploadToNote(noteId, files, async (file) => {
+      // #240: made as each file goes, since four decoded photos at once can end a phone's tab.
+      const preview = await makeAttachmentPreview(file);
+      const attachment = await apiFetch<Attachment>("/v1/attachments", {
+        method: "POST",
+        companyId,
+        formData: buildAttachmentForm("note", noteId, file, preview),
+      });
+      showFileOnNote(queryClient, companyId, noteId, attachment);
       invalidateAfterNoteUpload(queryClient, companyId, noteId);
-    },
-  });
+    });
+    tellFailed(noteId, failed);
+  }, [companyId, queryClient, tellFailed]);
 }
 
 /**

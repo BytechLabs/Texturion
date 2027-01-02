@@ -600,6 +600,7 @@ companiesRoutes.post("/companies", async (c) => {
       c,
       "conflict",
       `You already own ${String(company.limit)} workspaces, the most an account can create. Delete one you no longer use first.`,
+      { key: "apiRefusals.workspaceLimit", vars: { limit: String(company.limit) } },
     );
   }
   // Stage the onboarding pick on the fresh company (the create RPC signature is
@@ -1002,7 +1003,8 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
     return errorResponse(
       c,
       "forbidden",
-      "Only the owner can change the overage cap.",
+      "Only the owner can change the spending cap.",
+      { key: "apiRefusals.ownerOnlySpendingLimit" },
     );
   }
 
@@ -1018,6 +1020,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
       c,
       "forbidden",
       "Only the owner can turn per-member response times on or off.",
+      { key: "apiRefusals.ownerOnlyResponseTimes" },
     );
   }
 
@@ -1031,6 +1034,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
       c,
       "forbidden",
       "Only the owner can set what customers are told after you leave.",
+      { key: "apiRefusals.ownerOnlyAfterLeaving" },
     );
   }
 
@@ -1266,6 +1270,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
       throw new ApiError(
         "conflict",
         "Your number has already been ordered, so its country and area code are locked.",
+        { key: "apiRefusals.numberAlreadyOrdered" },
       );
     }
     const nextCountry = body.country ?? row.country;

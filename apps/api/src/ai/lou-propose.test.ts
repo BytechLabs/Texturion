@@ -61,9 +61,10 @@ function reader(selects: LouQuery[] = [], crew: readonly Crew[] = CREW): LouRead
 
 function setUp(tasks = 2, selects: LouQuery[] = [], more = false, crew: readonly Crew[] = CREW) {
   const proposing = new LouProposing();
-  const tool = louProposeTool(ledgerOf(tasks, more), proposing);
+  const ledger = ledgerOf(tasks, more);
+  const tool = louProposeTool(ledger, proposing);
   const context = { role: "owner", userId: USER_ME, reader: reader(selects, crew) } as const;
-  return { proposing, run: (input: Record<string, unknown>) => tool.run(input, context), tool };
+  return { proposing, ledger, run: (input: Record<string, unknown>) => tool.run(input, context), tool };
 }
 
 const CREW_WITH_UNDO = `one press for all of these. ${LOU_UNDO_WORDS}`;
@@ -533,6 +534,29 @@ describe("two changes to one record, and taking a change back", () => {
     expect(told.withdrawn).toBe(2);
     expect(proposing.proposals).toHaveLength(1);
     expect(bodies(proposing)).toEqual([{ priority: "high" }]);
+  });
+
+  it("counts as on a card only the rows of the changes that are still kept", async () => {
+    const { proposing, ledger, run } = setUp();
+    const on = () => Object.fromEntries([...ledger.steps].map(([ref, rows]) => [ref, [...rows].toSorted((a, b) => a - b)]));
+    await run({ changes: [priority("high", "L1.1"), priority("low", "L1.2")] });
+    expect(on()).toEqual({ L1: [0, 1] });
+    expect(proposing.rows.toSorted()).toEqual(["L1.1", "L1.2"]);
+    // One of the two is taken back: its row is on no card any more, so the lookup is no longer a step whole.
+    await run({ withdraw: ["C1"] });
+    expect(on()).toEqual({ L1: [1] });
+    // Both taken back: nothing is on a card.
+    await run({ withdraw: ["C2"] });
+    expect(on()).toEqual({});
+    expect(proposing.rows).toEqual([]);
+    // A change that names a person's row too has both on its cards, and a refused call changes nothing.
+    await run({ changes: [ASSIGN] });
+    expect(on()).toEqual({ L1: [0, 1], L2: [0] });
+    await expect(run({ withdraw: ["C3"], changes: [priority("soonish")] })).rejects.toThrow(LouToolRefusalError);
+    expect(on()).toEqual({ L1: [0, 1], L2: [0] });
+    // Taken back in the same call that keeps another, only the other's row counts.
+    await run({ withdraw: ["C3"], changes: [priority("low", "L1.2")] });
+    expect(on()).toEqual({ L1: [1] });
   });
 
   it("takes nothing back when the call is refused", async () => {

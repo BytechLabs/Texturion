@@ -1,6 +1,8 @@
 package com.loonext.android.features.compose
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -191,6 +193,8 @@ class ComposerReferencesTest {
         compose.onNode(hasSetTextAction()).performTextInput("Ready to review")
         compose.onNodeWithContentDescription("Add to message").performClick()
         compose.onNodeWithText("Take photo").assertExists()
+        // A customer's phone takes one megabyte, so a video is for a note only.
+        compose.onNodeWithText("Record video").assertDoesNotExist()
         compose.onNodeWithText("Note for the crew").performClick()
         compose.onNodeWithText("Note, only your crew sees it").assertExists()
         compose.onNodeWithContentDescription("Back to texting").performClick()
@@ -206,6 +210,19 @@ class ComposerReferencesTest {
         compose.onNodeWithContentDescription("Add to message").assertDoesNotExist()
         compose.onNodeWithContentDescription("Attach files to this note").performClick()
         compose.onNodeWithText("Take photo").assertExists()
+        compose.onNodeWithText("Record video").assertExists()
         compose.onNodeWithContentDescription("Back to texting").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a note waits for its video`() {
+        val state = ComposerState("video", NoDrafts)
+        show(state, noteOnly = true)
+        compose.onNode(hasSetTextAction()).performTextInput("Hear the pump")
+        state.preparingVideo = true
+        compose.onNodeWithText("Preparing video…").assertExists()
+        compose.onNodeWithContentDescription("Save note").assertIsNotEnabled()
+        state.preparingVideo = false
+        compose.onNodeWithContentDescription("Save note").assertIsEnabled()
     }
 }
