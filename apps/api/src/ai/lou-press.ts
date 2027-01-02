@@ -17,6 +17,9 @@
  *  4. The request goes through the app's own route with the person's own sign-in, so
  *     whatever the app asks of them it asks again. A set runs in the order Lou proposed
  *     it and stops at the first one the app does not take.
+ *     Each change after the first is read once more just before its turn, and the set
+ *     stops there when its record is no longer as its card said. Only an earlier change
+ *     of the same press may have changed it: a colleague's newer words are never written over.
  *  5. What the route answered is kept as a number. Nothing else of the answer is.
  *
  * Undo is a request of its own, kept for a change inside the crew that went through: the
@@ -33,6 +36,7 @@ import { LOU_ONE_THING, LOU_REACH } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouReader } from "./lou-reader";
 import { louSee, louStable } from "./lou-seen";
+import type { LouSaw } from "./lou-seen";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -50,6 +54,11 @@ export interface LouSent {
    * yes is the whole answer.
    */
   readonly went: readonly (readonly string[])[] | null;
+  /**
+   * For a route whose yes says how many it did (`LOU_SAYS_HOW_MANY`): where that stands in the
+   * answer, and how many this request asks for. Not there where a yes is the whole answer.
+   */
+  readonly many?: { readonly at: readonly string[]; readonly asked: number };
 }
 
 /** What the app's route answered, as much of it as is kept. */
@@ -68,6 +77,11 @@ export interface LouTook {
    * none broke off on its way to the carrier, which may have it.
    */
   readonly why?: boolean;
+  /**
+   * For a request that asked how many (`LouSent.many`): the number the route's yes holds there,
+   * or how many things a list there holds. Null where nothing was asked or neither stands there.
+   */
+  readonly did?: number | null;
 }
 
 export interface LouPressing {
@@ -146,6 +160,16 @@ export const LOU_SAYS_HOW_IT_WENT: Readonly<Record<string, readonly (readonly st
   ],
 };
 
+/**
+ * The routes whose yes says how many it did, and may have done fewer than it was asked for: what
+ * was not the person's to touch, or was gone, is left out without a word. `at` is where the
+ * number stands in the answer, or a list with one entry for each, and `of` the list in the
+ * request that says how many were asked for. Fewer than asked is not done.
+ */
+export const LOU_SAYS_HOW_MANY: Readonly<Record<string, { readonly at: readonly string[]; readonly of: string }>> = {
+  "POST /v1/conversations/delete": { at: ["deleted"], of: "ids" },
+};
+
 /** The name, beside the word, of why the thing did not happen. */
 export const LOU_SAYS_WHY = "error_code";
 
@@ -154,6 +178,40 @@ const DID_NOT_HAPPEN: ReadonlySet<string> = new Set(["failed"]);
 
 /** The kind a screen is told where the route took the request and the thing itself did not happen. */
 export const LOU_NOT_DONE = "not_done";
+
+/** How a kept proposal stands, for whatever shows one later. `unknown`: it may have happened, and nobody can tell. */
+export type LouKeptEnd = "waiting" | "done" | "undone" | "dismissed" | "refused" | "unknown";
+
+/**
+ * How a kept proposal stands, read off the state and the answer the database kept for it. Null
+ * for a state this server does not know.
+ *
+ * The database keeps `refused` for everything that was not a yes. Only a no of the app's own
+ * (a 4xx) is one: then nothing changed. No answer and any other answer may have changed
+ * something. So may one that was handed over for a press and never finished.
+ */
+export function louKeptEnd(status: unknown, answered: unknown): LouKeptEnd | null {
+  const answer = typeof answered === "number" && Number.isInteger(answered) ? answered : null;
+  switch (status) {
+    case "waiting":
+    case "dismissed":
+    case "undone": {
+      return status;
+    }
+    case "done": {
+      return answer !== null && answer >= 200 && answer <= 299 ? "done" : "unknown";
+    }
+    case "refused": {
+      return answer !== null && answer >= 400 && answer <= 499 ? "refused" : "unknown";
+    }
+    case "pressed": {
+      return "unknown";
+    }
+    default: {
+      return null;
+    }
+  }
+}
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const MARK = /^[0-9a-f]{64}$/u;
@@ -230,7 +288,13 @@ export function louSentFor(proposal: LouProposal, key: string | null): LouSent |
   }
   const asked = search.toString();
   const went = Object.hasOwn(LOU_SAYS_HOW_IT_WENT, proposal.op) ? (LOU_SAYS_HOW_IT_WENT[proposal.op] ?? null) : null;
-  return { method, path: asked === "" ? path : `${path}?${asked}`, body: proposal.body, key, went };
+  const request: LouSent = { method, path: asked === "" ? path : `${path}?${asked}`, body: proposal.body, key, went };
+  const counted = Object.hasOwn(LOU_SAYS_HOW_MANY, proposal.op) ? LOU_SAYS_HOW_MANY[proposal.op] : undefined;
+  if (counted === undefined) return request;
+  // How many it asks for is read off the request, each thing once, as the route counts them.
+  const list = isRecord(proposal.body) && Object.hasOwn(proposal.body, counted.of) ? proposal.body[counted.of] : null;
+  if (!Array.isArray(list) || list.length === 0) return null;
+  return { ...request, many: { at: counted.at, asked: new Set(list).size } };
 }
 
 /**
@@ -306,12 +370,12 @@ function backOf(one: Kept, role: MemberRole): LouProposal | null {
 }
 
 /**
- * Whether the record still holds, in each field the press set, what the press set. `now` is what
- * it holds in the fields the way back sets. Somebody else's newer change to one of them, or a
- * later change of the same set, and the way back would wipe it: then there is none.
+ * What a change leaves in its record, under the names the record is read by: each field it
+ * sets and the value it sets there. What it says of how far it reaches is no field of the record.
  */
-function holds(pressed: LouProposal, now: Readonly<Record<string, unknown>> | null): boolean {
-  if (now === null || !isRecord(pressed.body)) return false;
+function leaves(pressed: LouProposal): Map<string, unknown> {
+  const left = new Map<string, unknown>();
+  if (!isRecord(pressed.body)) return left;
   const reach = Object.hasOwn(LOU_REACH, pressed.op) ? (LOU_REACH[pressed.op] ?? {}) : {};
   const under = Object.hasOwn(LOU_BACK_UNDER, pressed.op) ? (LOU_BACK_UNDER[pressed.op] ?? {}) : {};
   for (const [field, value] of Object.entries(pressed.body)) {
@@ -320,8 +384,19 @@ function holds(pressed: LouProposal, now: Readonly<Record<string, unknown>> | nu
     // One person under the name that holds everybody reads as a list of that one, or of nobody.
     let set = value;
     if (as !== field) set = value === null || value === undefined ? [] : [value];
-    if (!Object.hasOwn(now, as) || !alike(now[as], set)) return false;
+    left.set(as, set);
   }
+  return left;
+}
+
+/**
+ * Whether the record still holds, in each field the press set, what the press set. `now` is what
+ * it holds in the fields the way back sets. Somebody else's newer change to one of them, or a
+ * later change of the same set, and the way back would wipe it: then there is none.
+ */
+function holds(pressed: LouProposal, now: Readonly<Record<string, unknown>> | null): boolean {
+  if (now === null || !isRecord(pressed.body)) return false;
+  for (const [as, set] of leaves(pressed)) if (!Object.hasOwn(now, as) || !alike(now[as], set)) return false;
   return true;
 }
 
@@ -380,6 +455,14 @@ async function sent(request: LouSent, pressing: LouPressing): Promise<Ended> {
   if (!Number.isInteger(status) || status < 100 || status > 599) return { how: "unknown", status: null, code: null };
   if (status >= 400 && status <= 499) return { how: "refused", status, code: typeof took.code === "string" && CODE.test(took.code) ? took.code : null };
   if (status < 200 || status > 299) return { how: "unknown", status, code: null };
+  if (request.many !== undefined) {
+    // The route took it and says how many it did. A number that is none, or more than was asked for, says nothing.
+    const { did } = took;
+    if (typeof did !== "number" || !Number.isInteger(did) || did < 0 || did > request.many.asked) return { how: "unknown", status: null, code: null };
+    // None of them: nothing changed. Some of them: something did, and it is not what the card said.
+    if (did === 0) return { how: "refused", status: LOU_PRESS_STATUS.notDone, code: LOU_NOT_DONE };
+    if (did < request.many.asked) return { how: "unknown", status: null, code: null };
+  }
   if (request.went === null) return { how: "done", status, code: null };
   // The route took it. Whether the thing itself happened is a word in its answer. Where no word
   // stands there, its yes is not kept as one: nothing is recorded as done that may not be.
@@ -408,6 +491,68 @@ async function finish(id: string, status: number | null, undo: Record<string, un
   }
 }
 
+/** Every id written anywhere in a value, in small letters. */
+function idsIn(value: unknown, found: Set<string> = new Set<string>()): Set<string> {
+  if (typeof value === "string") {
+    if (ID.test(value)) found.add(value.toLowerCase());
+  } else if (Array.isArray(value)) {
+    for (const one of value) idsIn(one, found);
+  } else if (isRecord(value)) {
+    for (const one of Object.values(value)) idsIn(one, found);
+  }
+  return found;
+}
+
+/** The record a change is made to, as one text: two changes with the same text change the same record by the same route. */
+const recordOf = (proposal: LouProposal): string => `${proposal.op} ${louStable(Object.entries(proposal.ids).map(([name, id]) => [name, id.toLowerCase()]))}`;
+
+/** What the changes of one press that went through have done so far. */
+interface Ran {
+  /** The records they changed, by the ids in their paths. */
+  readonly touched: Set<string>;
+  /** What they left in each record, field by field, the latest of them last. */
+  readonly left: Map<string, Map<string, unknown>>;
+}
+
+/**
+ * Whether one change of a set still stands as its card said, read again just before its turn.
+ * The changes before it took time, and a colleague may have changed its record in that time:
+ * then it would be written over theirs, and its way back would put back what stood before theirs.
+ *
+ * Its mark is the same exactly when everything its card was made from is. Where the mark moved,
+ * only an earlier change of this same press may have moved it, and then every field this change
+ * sets must hold what its card said, or what that earlier change put there.
+ * Null where it stands. `unread` where it could not be read: then it is not run.
+ */
+async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouPressing): Promise<"changed" | "unread" | null> {
+  let saw: LouSaw | undefined;
+  try {
+    [saw] = await louSee([one.proposal], { reader: pressing.reader, showing: pressing.showing, currency });
+  } catch (error) {
+    pressing.onProblem?.("read", problemOf(error));
+    return "unread";
+  }
+  if (saw === undefined || louCard(one.proposal, saw, pressing.showing) === null) return "changed";
+  if (saw.mark === one.saw) return null;
+  // What it names itself, and every record its card's words were read from: a set that renames a customer moves the name of their conversation.
+  const named = idsIn([one.proposal.ids, one.proposal.body, one.proposal.query, one.before, saw.before], new Set(saw.from));
+  if (![...named].some((id) => ran.touched.has(id))) return "changed";
+  // A change that sets no field of a record of its own holds nothing to compare.
+  const was = one.before ?? {};
+  const now = saw.before ?? {};
+  const left = ran.left.get(recordOf(one.proposal));
+  const under = Object.hasOwn(LOU_BACK_UNDER, one.proposal.op) ? (LOU_BACK_UNDER[one.proposal.op] ?? {}) : {};
+  for (const field of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    if (!Object.hasOwn(was, field) || !Object.hasOwn(now, field)) return "changed";
+    // A thing with two names is compared under the one that holds the whole of it, where that one was read too.
+    const whole = Object.hasOwn(under, field) ? under[field] : undefined;
+    if (whole !== undefined && whole !== field && Object.hasOwn(was, whole) && Object.hasOwn(now, whole)) continue;
+    const put = left?.has(field) === true;
+    if (!alike(now[field], put ? left.get(field) : was[field])) return "changed";
+  }
+  return null;
+}
+
 /** Run what the database handed over, in the order Lou proposed it. */
 async function run(rows: unknown, pressing: LouPressing): Promise<LouPressedSet> {
   if (!Array.isArray(rows)) return { outcome: "failed", results: [], waiting: [] };
@@ -431,21 +576,46 @@ async function run(rows: unknown, pressing: LouPressing): Promise<LouPressedSet>
   }
   if (why !== null) return leave(why, why === "changed" ? LOU_PRESS_STATUS.changed : LOU_PRESS_STATUS.notAllowed);
 
-  const took: (Ended | "left")[] = [];
+  const took: (Ended | "left" | "changed" | "unread")[] = [];
+  const ran: Ran = { touched: new Set<string>(), left: new Map<string, Map<string, unknown>>() };
+  let currency: string | null = null;
   let stopped = false;
-  for (const one of kept) {
+  for (const [index, one] of kept.entries()) {
     if (stopped) {
       took.push("left");
       continue;
     }
+    // The first was read a moment ago with all the others. Each one after it is read again at its turn.
+    if (index > 0) {
+      let moved: "changed" | "unread" | null = "unread";
+      try {
+        if (index === 1) currency = await pressing.currency();
+        moved = await turn(one, ran, currency, pressing);
+      } catch (error) {
+        pressing.onProblem?.("read", problemOf(error));
+      }
+      if (moved !== null) {
+        took.push(moved);
+        stopped = true;
+        continue;
+      }
+    }
     const request = louSentFor(one.proposal, one.id);
     const answer = request === null ? UNSENT : await sent(request, pressing);
     took.push(answer);
-    if (answer.how !== "done") stopped = true;
+    if (answer.how !== "done") {
+      stopped = true;
+      continue;
+    }
+    for (const id of idsIn(one.proposal.ids)) ran.touched.add(id);
+    const record = recordOf(one.proposal);
+    const left = ran.left.get(record) ?? new Map<string, unknown>();
+    for (const [field, value] of leaves(one.proposal)) left.set(field, value);
+    ran.left.set(record, left);
   }
   const went = (index: number): boolean => {
     const answer = took[index];
-    return answer !== undefined && answer !== "left" && answer.how === "done";
+    return typeof answer === "object" && answer.how === "done";
   };
   // The ways back are marked once the whole set has run: a later change of the set may have touched what an earlier one names.
   const ways = await waysBack(
@@ -458,6 +628,12 @@ async function run(rows: unknown, pressing: LouPressing): Promise<LouPressedSet>
     if (answer === "left") {
       await finish(one.id, LOU_PRESS_STATUS.notRun, null, pressing);
       results.push({ id: one.id, outcome: "not_run", code: null, undo: false });
+      continue;
+    }
+    if (answer === "changed" || answer === "unread") {
+      // Nothing of it was sent. It is kept as not done, and said as the read before the first change says it.
+      await finish(one.id, LOU_PRESS_STATUS.changed, null, pressing);
+      results.push({ id: one.id, outcome: answer === "changed" ? "changed" : "failed", code: null, undo: false });
       continue;
     }
     const way = went(index) ? (ways.get(one.id) ?? null) : null;
