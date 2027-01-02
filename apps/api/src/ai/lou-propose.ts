@@ -27,7 +27,7 @@ import {
 import type { LouChange, LouFollow, LouJoined, LouProposal, LouProposalRefusal } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
-import { louCrewBehind, louCrewNamed, louNotToThem, louUnclearCrew } from "./lou-seen";
+import { louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louUnclearCrew } from "./lou-seen";
 import type { LouNotToThem } from "./lou-seen";
 
 /** The most changes Lou writes in one call. Each may stand for many requests, one a row. */
@@ -402,6 +402,9 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
         // What is only ever done to somebody else: not to whoever asks, not to somebody who has left, not to the owner.
         const notToThem = await louNotToThem(resolved.proposals, reader, userId);
         if (notToThem !== null) throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[notToThem]} None of these changes was kept.${pointAt(ledger, NOT_TO_THEM_WHY[notToThem])}`);
+        // What the app refuses for somebody who has left is not proposed for them.
+        const gone = await louOffTheTeam(resolved.proposals, reader);
+        if (gone !== null) throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[gone]} None of these changes was kept.${pointAt(ledger, NOT_TO_THEM_WHY[gone])}`);
         made.push([...resolved.proposals]);
         used.push([...resolved.used]);
       }

@@ -741,6 +741,34 @@ describe("time off at the propose tool", () => {
     ]);
   });
 
+  it.each([
+    ["somebody who is off the team", [{ lou_left: true }], "That person is already off the team, so there is nothing to do.", 4],
+    ["somebody who cannot be read", [], "Loonext could not read who that is, so this change is theirs to make in the app.", 2],
+  ])("keeps no days off for %s, and hands Lou the server's reason for the person", async (_who, rows, words, number) => {
+    const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
+    const selects: LouQuery[] = [];
+    const usual = reader(selects);
+    const reads: LouReader = { read: (query) => (query.text.includes(" as lou_left from ") ? (selects.push(query), Promise.resolve(rows)) : usual.read(query)) };
+    const proposing = new LouProposing();
+    const days = { op: "POST /v1/planner/time-off", body: { assignee_id: "L1.1", from: "2026-03-12", to: "2026-03-14" } };
+    const told = louProposeTool(ledger, proposing).run({ changes: [days] }, { role: "owner", userId: USER_ME, reader: reads });
+    await expect(told).rejects.toThrow(`Change 1: ${words} None of these changes was kept. To tell the person why, write [[why W${number}]] on a line of its own, and no sentence of your own about it.`);
+    expect(proposing.proposals).toEqual([]);
+    expect(selects.filter((one) => one.text.includes(" as lou_left from ")).map((one) => one.values)).toEqual([[USER_1]]);
+  });
+
+  it("keeps days off for somebody who is on the team", async () => {
+    const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
+    const usual = reader();
+    const reads: LouReader = { read: (query) => (query.text.includes(" as lou_left from ") ? Promise.resolve([{ lou_left: false }]) : usual.read(query)) };
+    const proposing = new LouProposing();
+    await louProposeTool(ledger, proposing).run({ changes: [{ op: "POST /v1/planner/time-off", body: { assignee_id: "L1.1", from: "2026-03-12", to: "2026-03-14" } }] }, { role: "owner", userId: USER_ME, reader: reads });
+    expect(proposing.proposals).toMatchObject([{ op: "POST /v1/planner/time-off", body: { assignee_id: USER_1, from: "2026-03-12", to: "2026-03-14", day: "2026-03-12", days: 7, undo: false }, press: "crew_change" }]);
+    expect([...ledger.whys]).toEqual([]);
+  });
+
   it("keeps nothing where whose days they are reads like another of the crew", async () => {
     const { proposing, told } = asked([...CREW, twin]);
     await expect(told).rejects.toThrow(/^Change 1: Two people of the crew have the same name and role/u);

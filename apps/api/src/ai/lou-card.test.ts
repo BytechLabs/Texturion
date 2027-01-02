@@ -768,13 +768,15 @@ describe("time off", () => {
       about: null,
       lines: [line("Who", "Robin Diaz", "Admin"), line("First day off", "Thursday, March 12, 2026"), line("Last day off", "Saturday, March 14, 2026")],
       hears: [],
-      notes: [],
+      // The app says how many visits are still booked once the days are saved. The card says it before the press, with no count.
+      notes: ["Visits already booked on those days stay booked."],
       written: null,
       press: "crew_change",
     });
     expect(louCard(proposal(ADD, {}, body), seen, FR)).toMatchObject({
       title: "Ajouter un congé",
       lines: [{ label: "Qui" }, { label: "Premier jour de congé", now: [t("jeudi 12 mars 2026")] }, { label: "Dernier jour de congé", now: [t("samedi 14 mars 2026")] }],
+      notes: ["Les visites déjà prévues ces jours-là restent prévues."],
     });
     // No name for who is off is no card.
     expect(louCard(proposal(ADD, {}, { ...body, assignee_id: USER_1 }), seen, EN)).toBeNull();

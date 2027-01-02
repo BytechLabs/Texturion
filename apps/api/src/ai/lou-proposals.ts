@@ -28,7 +28,7 @@ import type { MemberRole } from "@loonext/shared";
 
 import type { LouLedger, LouLookup } from "./lou-facts";
 import follows from "./lou-follows.json";
-import { LOU_OPERATIONS, louCheckRequest, louOperationsFor, louServerSet, louTyped } from "./lou-operations";
+import { LOU_OPERATIONS, LOU_SERVER_SETS, louCheckRequest, louOperationsFor, louServerSet, louTyped } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 import { louOwnIdColumn } from "./lou-query";
 import { LOU_SEARCH_KIND_TABLES } from "./lou-search";
@@ -171,14 +171,6 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
 };
 
 /**
- * Operations on somebody of the crew that are never about the person asking: taking
- * somebody off the team is done to a colleague, and leaving is the person's own to do in
- * the app. `param` is the path id that names the crew member and `user` the column that
- * says whose row it is. `notAlso` is a field that cannot name that same person: nobody
- * gets their own work as they leave. `left` is the column that holds when they left: it
- * is not done twice. `stays` is who it is never done to at all, as the app itself refuses.
- */
-/**
  * Operations anybody does for themselves, and only these roles for a colleague, as the app
  * itself keeps it. `field` is the body field that names the person, and `of` the column of
  * the record in the path that says whose it is. Lou does not propose what the app would
@@ -195,6 +187,14 @@ export const LOU_OWN_OR_ROLE: Readonly<Record<string, LouOwnOrRole>> = {
   "DELETE /v1/planner/time-off/:id": { roles: ["owner", "admin"], of: { param: "id", table: "member_time_off", user: "user_id" } },
 };
 
+/**
+ * Operations on somebody of the crew that are never about the person asking: taking
+ * somebody off the team is done to a colleague, and leaving is the person's own to do in
+ * the app. `param` is the path id that names the crew member and `user` the column that
+ * says whose row it is. `notAlso` is a field that cannot name that same person: nobody
+ * gets their own work as they leave. `left` is the column that holds when they left: it
+ * is not done twice. `stays` is who it is never done to at all, as the app itself refuses.
+ */
 export interface LouNeverOneself {
   readonly param: string;
   readonly table: string;
@@ -206,6 +206,24 @@ export interface LouNeverOneself {
 
 export const LOU_NEVER_ONESELF: Readonly<Record<string, LouNeverOneself>> = {
   "DELETE /v1/members/:id": { param: "id", table: "company_members", user: "user_id", notAlso: "reassign_to", left: "deactivated_at", stays: { column: "role", is: "owner" } },
+};
+
+/**
+ * Operations for somebody of the crew that the app refuses once they are off the team, by
+ * the field of the body that names them. Lou does not propose one for somebody who has
+ * left: the propose tool reads whether they have, as the person.
+ */
+export const LOU_STILL_ON_THE_TEAM: Readonly<Record<string, string>> = {
+  "POST /v1/planner/time-off": "assignee_id",
+};
+
+/**
+ * Operations about days to come, by the field of the body that holds the last of them. The
+ * app's own picker starts at today, and a model gets a year wrong easily: days that are
+ * over where the workspace is are not proposed.
+ */
+export const LOU_NOT_OVER: Readonly<Record<string, string>> = {
+  "POST /v1/planner/time-off": "to",
 };
 
 /** One request, ready to be written down for its person's press. */
@@ -569,7 +587,8 @@ export async function louResolveChange(
       const asked = isRecord(typed.query) ? Object.fromEntries(Object.entries(typed.query).filter(([, value]) => value !== null)) : typed.query;
       const unset = asked === null && operation.query !== null ? {} : asked;
       // What the route asks for that is not the change, the server writes. Lou writing one is refused.
-      const set = louServerSet(operation, typed.body, unset, louToday(ledger.showing));
+      const today = louToday(ledger.showing);
+      const set = louServerSet(operation, typed.body, unset, today);
       if (set === null) return { ok: false, why: "not_lous" };
       const { query } = set;
       // A change that covers everything up to now is kept as one that says up to when, and the server says when.
@@ -579,7 +598,15 @@ export async function louResolveChange(
       const body = upTo === undefined ? set.body : { [upTo.field]: (ledger.showing.now ?? new Date()).toISOString() };
       const checked = louCheckRequest(kept, body, query);
       if (!checked.ok) {
-        return checked.why === "not_valid" ? { ok: false, why: "not_valid", problems: checked.problems } : { ok: false, why: "not_lous" };
+        if (checked.why !== "not_valid") return { ok: false, why: "not_lous" };
+        // A field the server writes from one of Lou's is wrong only because Lou's is: Lou is told of its own.
+        const servers = Object.hasOwn(LOU_SERVER_SETS, kept.op) ? LOU_SERVER_SETS[kept.op] : undefined;
+        const own = checked.problems.filter((problem) => servers?.names.every((name) => !problem.startsWith(`${servers.in}.${name}:`)) ?? true);
+        return { ok: false, why: "not_valid", problems: own.length > 0 ? own : checked.problems };
+      }
+      const last: unknown = Object.hasOwn(LOU_NOT_OVER, kept.op) ? (isRecord(checked.body) ? checked.body : {})[LOU_NOT_OVER[kept.op] ?? ""] : undefined;
+      if (typeof last === "string" && last < today) {
+        return { ok: false, why: "not_valid", problems: [`body.${LOU_NOT_OVER[kept.op] ?? ""}: that day is over. It is ${today} today, so give days from today on`] };
       }
       // A route that is not strict reads a request and drops what it does not know. What Lou wrote and the route
       // would not keep is never left out in silence: the request is refused, and Lou writes it as the route takes it.

@@ -3550,11 +3550,11 @@ describe("what a card is told, on the real database", () => {
       const daysOf = (user: string) => h.sql(`copy (select id, starts_on, ends_on, created_by_user_id from public.member_time_off where company_id = '${OURS}' and user_id = '${user}' and starts_on = '${FIRST}') to stdout;`).trim();
       const usage = { in: 100, cachedIn: 0, out: 20 };
       /** One answer in which Lou looks somebody of the crew up and proposes days off for them. */
-      const asks = async (role: "owner" | "member", about: string) => {
+      const asks = async (role: "owner" | "member", about: string, days: readonly [string, string] = [FIRST, LAST]) => {
         h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
         const turns: LouTurn[] = [
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "profiles", columns: ["display_name"], where: [{ column: "user_id", op: "=", value: about }] } }], usage, costCents: 0.2 },
-          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: ADD, body: { assignee_id: "L1.1", from: FIRST, to: LAST } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: ADD, body: { assignee_id: "L1.1", from: days[0], to: days[1] } }] } }], usage, costCents: 0.2 },
           { model: LOU_DEFAULT_MODELS.first, text: "[[rows L1: display_name]]", toolCalls: [], usage, costCents: 0.2 },
         ];
         const told: string[] = [];
@@ -3584,6 +3584,8 @@ describe("what a card is told, on the real database", () => {
             { label: "First day off", now: [{ text: "Monday, June 2, 2031" }] },
             { label: "Last day off", now: [{ text: "Wednesday, June 4, 2031" }] },
           ],
+          // What the app says after saving, said before the press.
+          notes: ["Visits already booked on those days stay booked."],
           press: "crew_change",
         });
         expect(card?.card.lines).toHaveLength(3);
@@ -3613,12 +3615,25 @@ describe("what a card is told, on the real database", () => {
         const own = await asks("member", MEMBER_ID);
         expect(own.answer.waiting.cards).toHaveLength(1);
         expect(own.answer.waiting.cards[0]?.card).toMatchObject({ title: "Add time off", lines: [{ label: "Who", now: [{ text: "Sample Member" }] }, {}, {}] });
+        // Days that are over get no card: Lou is told what day it is and can write them again.
+        const over = await asks("owner", MEMBER_ID, ["2020-01-06", "2020-01-07"]);
+        expect(over.told).toMatch(/Change 1: The operation would not take this\. .*body\.to: that day is over\. It is \d{4}-\d{2}-\d{2} today, so give days from today on\. None of these changes was kept\./u);
+        expect(over.answer.waiting.cards).toEqual([]);
+        // Somebody who is off the team gets none either, and the person reads why.
+        h.sql(`insert into public.company_members (company_id, user_id, role, deactivated_at) values ('${OURS}', '${ROOFER_ID}', 'member', now());`);
+        const left = await asks("owner", ROOFER_ID);
+        expect(left.told).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W4]]");
+        expect(left.answer.waiting.cards).toEqual([]);
+        expect(daysOf(ROOFER_ID)).toBe("");
         // However one for a colleague came to be kept, the app itself still says no at the press.
         const [theirs] = await waiting("member", [{ ...proposal(ADD, {}, { assignee_id: OWNER_ID, from: FIRST, to: LAST, day: FIRST, days: 7, undo: false }) }]);
         await expect(through(`proposals/${theirs?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "refused" } });
         expect(daysOf(OWNER_ID)).toBe("");
       } finally {
-        h.sql(`delete from public.member_time_off where company_id = '${OURS}' and starts_on = '${FIRST}';`);
+        h.sql(`
+          delete from public.member_time_off where company_id = '${OURS}' and starts_on in ('${FIRST}', '2020-01-06');
+          delete from public.company_members where company_id = '${OURS}' and user_id = '${ROOFER_ID}';
+        `);
       }
     });
 

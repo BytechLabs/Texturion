@@ -21,7 +21,7 @@ import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { louOperation } from "./lou-operations";
-import { LOU_NEVER_ONESELF, LOU_ONE_THING, louFieldTable, louPathTables } from "./lou-proposals";
+import { LOU_NEVER_ONESELF, LOU_ONE_THING, LOU_STILL_ON_THE_TEAM, louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import { LOU_READABLE } from "./lou-query";
 import { louName, louSql } from "./lou-reader";
@@ -219,6 +219,30 @@ export function louCrewNamed(proposals: readonly LouProposal[]): Set<string> {
     for (const table of CREW_TABLES) for (const id of named.get(table) ?? []) people.add(id);
   }
   return people;
+}
+
+/**
+ * Whether any of these is for somebody who is off the team, where the app refuses it once
+ * they are: the first reason found, or null. Read as the person, once for each person named.
+ * Whoever cannot be read cannot be told from somebody who has left.
+ */
+export async function louOffTheTeam(proposals: readonly LouProposal[], reader: LouReader): Promise<"unreadable" | "already_left" | null> {
+  const read = new Map<string, boolean | null>();
+  for (const proposal of proposals) {
+    const field = own(LOU_STILL_ON_THE_TEAM, proposal.op);
+    if (field === undefined) continue;
+    const who: unknown = isRecord(proposal.body) ? proposal.body[field] : undefined;
+    if (typeof who !== "string") return "unreadable";
+    if (!read.has(who)) {
+      const rows = await reader.read(louSql`select (r.deactivated_at is not null) as lou_left from ${louName("company_members")} as r where r.user_id = ${who}::uuid limit 1`);
+      const left = rows[0]?.lou_left;
+      read.set(who, typeof left === "boolean" ? left : null);
+    }
+    const left = read.get(who) ?? null;
+    if (left === null) return "unreadable";
+    if (left) return "already_left";
+  }
+  return null;
 }
 
 /**

@@ -317,6 +317,7 @@
     ]
   },
   "also": {
-    "DELETE /v1/members/:id": ["They lose access now. Their messages stay.", "Cette personne perd l'accès. Ses messages restent."]
+    "DELETE /v1/members/:id": ["They lose access now. Their messages stay.", "Cette personne perd l'accès. Ses messages restent."],
+    "POST /v1/planner/time-off": ["Visits already booked on those days stay booked.", "Les visites déjà prévues ces jours-là restent prévues."]
   }
 }

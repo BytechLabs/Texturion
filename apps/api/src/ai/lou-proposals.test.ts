@@ -13,6 +13,7 @@ import {
   LOU_FIELDS_NOT_YET,
   LOU_FOLLOWS_AN_ANSWER,
   LOU_NEVER_ONESELF,
+  LOU_NOT_OVER,
   LOU_ONE_THING,
   LOU_OWN_OR_ROLE,
   LOU_PATCH_VALUES,
@@ -1119,6 +1120,32 @@ describe("time off", () => {
     // One day is a first and a last day that are the same.
     await expect(as("owner", { op: ADD, body: { assignee_id: "L1.2", from: "2026-03-12", to: "2026-03-12" } })).resolves.toMatchObject({ ok: true });
     await expect(as("owner", { op: ADD, body: { assignee_id: "L1.2", from: "2026-03-14", to: "2026-03-12" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("proposes no days that are over where the workspace is, and says what day it is", async () => {
+    expect(LOU_NOT_OVER).toEqual({ [ADD]: "to" });
+    const over = { ok: false, why: "not_valid", problems: ["body.to: that day is over. It is 2026-03-10 today, so give days from today on"] };
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2020-01-06", to: "2020-01-07" } })).resolves.toEqual(over);
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-08", to: "2026-03-09" } })).resolves.toEqual(over);
+    // Days that end today or later are to come, also where they began before today.
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-10", to: "2026-03-10" } })).resolves.toMatchObject({ ok: true });
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-08", to: "2026-03-10" } })).resolves.toMatchObject({ ok: true });
+    // Today is the workspace's: late in the evening in Toronto, the ninth of March is over and the tenth is not.
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-10", to: "2026-03-10" } }, new Date("2026-03-11T03:30:00Z"))).resolves.toMatchObject({ ok: true });
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-10", to: "2026-03-10" } }, new Date("2026-03-11T05:30:00Z"))).resolves.toMatchObject({
+      ok: false,
+      problems: ["body.to: that day is over. It is 2026-03-11 today, so give days from today on"],
+    });
+    // Taking days back is for any days, also ones that are over.
+    await expect(as("owner", { op: GONE, ids: { id: "L2.1" } })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("tells Lou of a field it wrote wrong, and never of one the server writes from it", async () => {
+    const missing = await as("owner", { op: ADD, body: { assignee_id: "L1.1", to: "2026-03-14" } });
+    expect(missing).toMatchObject({ ok: false, why: "not_valid" });
+    const problems = missing.ok ? [] : (missing.problems ?? []);
+    expect(problems.some((problem) => problem.startsWith("body.from:"))).toBe(true);
+    expect(problems.filter((problem) => /^body\.(day|days|task|undo):/u.test(problem))).toEqual([]);
   });
 
   it("removes days off, with the week of the day it is where the workspace is", async () => {

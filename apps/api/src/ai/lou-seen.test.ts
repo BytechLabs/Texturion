@@ -6,7 +6,7 @@ import { louShown } from "./lou-facts";
 import { louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
-import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewBehind, louCrewNamed, louNotToThem, louSee, louUnclearCrew } from "./lou-seen";
+import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louSee, louUnclearCrew } from "./lou-seen";
 
 const showing = { timezone: "America/Toronto", locale: "en" as const };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -315,6 +315,32 @@ describe("what a record is called", () => {
     // A twin of somebody else changes nothing.
     const others = await seeing({ member_time_off: [off], profiles: [alex, pat, { lou_id: id(5), lou_row: id(15), name: "Pat Lane", role: "admin", gone: false }] });
     expect(others.card).not.toBeNull();
+  });
+
+  it("finds days off for somebody who is off the team, or who cannot be read, and reads each person once", async () => {
+    const add = (who: unknown) => proposal("POST /v1/planner/time-off", {}, { assignee_id: who, from: "2027-03-12", to: "2027-03-14", day: "2027-03-12", days: 7, undo: false });
+    const asked: LouQuery[] = [];
+    const held: Record<string, LouRow> = { [id(2)]: { lou_left: false }, [id(5)]: { lou_left: true }, [id(7)]: { lou_left: null } };
+    const reader: LouReader = {
+      read: (query) => {
+        asked.push(query);
+        const found = held[String(query.values[0])];
+        return Promise.resolve(found === undefined ? [] : [found]);
+      },
+    };
+    await expect(louOffTheTeam([add(id(2)), add(id(2)), add(id(2))], reader)).resolves.toBeNull();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.text).toBe('select (r.deactivated_at is not null) as lou_left from "company_members" as r where r.user_id = $1::uuid limit 1');
+    expect(asked[0]?.values).toEqual([id(2)]);
+    await expect(louOffTheTeam([add(id(5))], reader)).resolves.toBe("already_left");
+    await expect(louOffTheTeam([add(id(2)), add(id(5))], reader)).resolves.toBe("already_left");
+    // Nobody of the crew, a read that does not say, or nobody named at all: they cannot be told from somebody who has left.
+    for (const who of [id(6), id(7), null, 7]) await expect(louOffTheTeam([add(who)], reader), String(who)).resolves.toBe("unreadable");
+    // Any other change reads nothing, and taking days back is for anybody's days.
+    asked.length = 0;
+    const others = [proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assigned_user_id: id(5) }), { ...proposal("DELETE /v1/planner/time-off/:id", { id: id(21) }, null), query: {} }];
+    await expect(louOffTheTeam(others, reader)).resolves.toBeNull();
+    expect(asked).toEqual([]);
   });
 
   it("reads whose a time off is before anything is kept, and reads nothing for any other change", async () => {
