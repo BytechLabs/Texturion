@@ -417,9 +417,7 @@ struct TaskMutations: Sendable {
     /// Makes a task from a `taskCreateBody`. 409 = that text or call is a task already.
     func create(companyId: String, body: JSONValue, key: NewTaskKey) async throws -> TaskRowPatch {
         do {
-            let made: TaskRowPatch = try await api.post(
-                "/v1/tasks", body: body, companyId: companyId, idempotencyKey: await key.value(for: body)
-            )
+            let made = try await create(companyId: companyId, body: body, idempotencyKey: await key.value(for: body))
             await key.forget()
             return made
         } catch let error as ApiError where error.code == ApiErrorCode.conflict {
@@ -427,6 +425,14 @@ struct TaskMutations: Sendable {
             await key.forget()
             throw error
         }
+    }
+
+    func create(
+        companyId: String, body: JSONValue, idempotencyKey: String, expectedUserId: String? = nil
+    ) async throws -> TaskRowPatch {
+        try await api.post(
+            "/v1/tasks", body: body, companyId: companyId, idempotencyKey: idempotencyKey, expectedUserId: expectedUserId
+        )
     }
 
     /// #689: put a task on another customer, or on none. The conversation goes with them.

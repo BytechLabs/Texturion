@@ -8,7 +8,7 @@ import type { Translate } from '@/i18n/provider';
 import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task, TaskRelation } from "@/lib/api/types";
-import { useActiveMembers } from "@/lib/api/team";
+import { useWorkers } from "@/lib/api/team";
 import { useCanWrite } from "@/lib/hooks/use-may";
 import { useCanDeleteRecords } from "@/lib/hooks/use-records-delete";
 import type { RecordAction } from "@/lib/record-actions/types";
@@ -213,8 +213,8 @@ export function useTaskRowActions(task: Task) {
   const { tick } = useTickTask();
   const reschedule = useTaskReschedule();
   const update = useUpdateTask();
-  const members = useActiveMembers();
   const onTask = taskAssigneeIds(task);
+  const members = useWorkers(onTask);
   const { remove, isRemoving, question } = useRemoveTask(task);
   const href = hrefForTask(task.id);
   const clock = useTaskClock();

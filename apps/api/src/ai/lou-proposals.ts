@@ -30,6 +30,8 @@ import type { LouLedger, LouLookup } from "./lou-facts";
 import follows from "./lou-follows.json";
 import { LOU_OPERATIONS, louCheckRequest, louOperationsFor } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
+import { LOU_SEARCH_KIND_TABLES } from "./lou-search";
+import type { LouSearchKind } from "./lou-search";
 
 const LOU_FOLLOWS: Readonly<Record<string, Readonly<Record<string, string>>>> = follows;
 
@@ -93,10 +95,10 @@ const SET_OF: Readonly<Record<string, string>> = {
 
 /**
  * Fields that take an id and that Lou cannot fill yet: a block on the planner, a checklist
- * line, what the Trash holds. A request that needs one is not proposed. The test beside
+ * line, what the Trash holds, who is on call, who gets a leaver's work, a saved view. A request that needs one is not proposed. The test beside
  * this file fails when a body gains an id field that is in neither list.
  */
-export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id"];
+export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id", "user_id", "reassign_to", "view_id"];
 
 /** The table a body field's record is of, or undefined where the field takes no record. */
 function tableFor(field: string, first: string): string | undefined {
@@ -114,6 +116,9 @@ const ROW = /^L(\d+)\.(\d+|\*)$/u;
 const VALUE = /^L(\d+)\.(\d+|\*)\.([a-z][a-z0-9_.]*)$/u;
 const ID_NAME = /^(?:id|row)$|_ids?$/u;
 const AN_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
+const WHOLE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+/** After a row, its own record again: a found row shows an `id`, and `L1.2.id` is how a model reads that. */
+const OWN_RECORD = "id";
 
 /** Why a change cannot be proposed, in fixed words a model can act on. Nothing of the request is in them. */
 export type LouProposalRefusal =
@@ -123,6 +128,8 @@ export type LouProposalRefusal =
   | "cannot_name_that_yet"
   | "typed_an_id"
   | "rows_of_two_lookups"
+  | "search_is_no_list"
+  | "copy_from_a_query"
   | "too_many"
   | "too_much_reading"
   | "list_came_to_nothing"
@@ -131,11 +138,13 @@ export type LouProposalRefusal =
 
 export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>> = {
   no_such_operation: "There is no such operation for this person. Use a name from your list exactly as written.",
-  not_a_row: "A record is named by a row you looked up, such as L1.2, and that row must be one you were handed.",
+  not_a_row: "A record is named by a row you looked up, such as L1.2: a row of a query, or one thing a search found. A count names none.",
   wrong_kind_of_row: "That row is not the kind of record this takes: a task where a task goes, a customer where a customer goes, a crew member where a person goes.",
   cannot_name_that_yet: "This takes a record you cannot name here yet. Tell the person where they do it in the app.",
   typed_an_id: "Never type an id. Name a record by the row you looked up, such as L1.2.",
   rows_of_two_lookups: "L1.* stands for each row of one lookup. One change cannot run over the rows of two.",
+  search_is_no_list: "A search hands back what is nearest, and some of it is about something else. Name its rows one at a time, such as L1.1, or read the list with query and use that.",
+  copy_from_a_query: "A row of a search names its record and holds only the start of its words. To copy a value, read the record with query and copy from that row.",
   too_many: `That is more changes than one answer may propose. The most is ${LOU_PROPOSALS_AT_ONCE}.`,
   too_much_reading: "That takes more reading than one answer may do. Propose fewer rows at a time.",
   list_came_to_nothing:
@@ -222,8 +231,25 @@ export function louFollowOnce(follow: LouFollow, most = LOU_FOLLOWS_AN_ANSWER): 
   return once;
 }
 
-function tableOf(lookup: LouLookup): string | null {
-  return lookup.tool === "query" && lookup.kind === "rows" && typeof lookup.input.table === "string" ? lookup.input.table : null;
+const isSearchKind = (kind: unknown): kind is LouSearchKind => typeof kind === "string" && Object.hasOwn(LOU_SEARCH_KIND_TABLES, kind);
+
+/**
+ * The record one row of a lookup is: its table and its id, both the server's own. A row
+ * of a query is of the table that was asked, with the id the tool kept beside it. A row of
+ * a search is of the table its kind is read from, with the id the search read. Null for
+ * anything else: a count, a count for each value, and a row that is no record.
+ */
+function recordOf(lookup: LouLookup, at: number): { readonly table: string; readonly id: string } | null {
+  if (lookup.kind !== "rows" || at < 0 || at >= lookup.rows.length) return null;
+  if (lookup.tool === "query") {
+    const id = lookup.ids?.[at];
+    return typeof lookup.input.table === "string" && typeof id === "string" ? { table: lookup.input.table, id } : null;
+  }
+  if (lookup.tool !== "search") return null;
+  const row = lookup.rows[at] ?? {};
+  const kind = Object.hasOwn(row, "kind") ? row.kind : undefined;
+  const id = Object.hasOwn(row, "id") ? row.id : undefined;
+  return isSearchKind(kind) && typeof id === "string" && WHOLE_ID.test(id) ? { table: LOU_SEARCH_KIND_TABLES[kind], id } : null;
 }
 
 function lookupOf(ledger: LouLedger, ref: string): LouLookup | undefined {
@@ -266,6 +292,8 @@ function sized(change: LouChange, ledger: LouLedger): { readonly over: LouLookup
   const [each] = [...stars];
   const over = each === undefined ? null : (lookupOf(ledger, each) ?? null);
   if (each !== undefined && over === null) throw new RefusedError("not_a_row");
+  // What a search hands back is what is nearest, some of it about something else. It is no list to run a change over.
+  if (over?.tool === "search") throw new RefusedError("search_is_no_list");
   const times = over === null ? 1 : over.rows.length;
   if (times < 1) throw new RefusedError("not_a_row");
   if (times > LOU_PROPOSALS_AT_ONCE) throw new RefusedError("too_many");
@@ -327,14 +355,11 @@ export async function louResolveChange(
 
     const pointed = (found: RegExpExecArray, row: number): Pointed => {
       const lookup = lookupOf(ledger, `L${found[1] ?? ""}`);
-      const table = lookup === undefined ? null : tableOf(lookup);
       const at = found[2] === "*" ? row : Number(found[2]) - 1;
-      const id = lookup?.ids?.[at];
-      // Only a row a query read from one table, with the id the server kept beside it.
-      if (lookup === undefined || table === null || at >= lookup.rows.length || typeof id !== "string") {
-        throw new RefusedError("not_a_row");
-      }
-      return { lookup, table, at, id };
+      // Only a row that is one record, with the table and the id the server kept for it.
+      const one = lookup === undefined ? null : recordOf(lookup, at);
+      if (lookup === undefined || one === null) throw new RefusedError("not_a_row");
+      return { lookup, table: one.table, at, id: one.id };
     };
 
     /** The id of the record a value names, which must be of the table wanted. Null where a row points at none. */
@@ -356,6 +381,7 @@ export async function louResolveChange(
       if (through === null) throw new RefusedError("not_a_row");
       const one = pointed(through, row);
       const column = through[3] ?? "";
+      if (column === OWN_RECORD && one.table === table) return one.id;
       if (leadsTo(one.table, column) !== table) throw new RefusedError("wrong_kind_of_row");
       return read(one.table, one.id, column);
     };
@@ -389,6 +415,8 @@ export async function louResolveChange(
         const copied = VALUE.exec(value);
         if (copied === null) return value;
         const one = pointed(copied, row);
+        // A found row holds the start of a record's words under one name, whatever they are. Nothing is copied from it.
+        if (one.lookup.tool === "search") throw new RefusedError("copy_from_a_query");
         const cells = one.lookup.rows[one.at] ?? {};
         const column = copied[3] ?? "";
         const held = Object.hasOwn(cells, column) ? cells[column] : undefined;
@@ -479,7 +507,7 @@ export function louPathTables(op: string): readonly { readonly name: string; rea
 
 /** How Lou reads `row_of` in what an operation takes. Said once, where Lou is told how to propose, and not on every field. */
 export const LOU_ROWS_NOTE =
-  "row_of names a table: write the row you looked up in it, such as L1.2, never an id. rows_of takes a list of them. " +
+  "row_of names a table: write the row you looked up in it, such as L1.2, never an id. A row of a query or one thing a search found will do. rows_of takes a list of them. " +
   "For person, write a row of company_members or profiles, or me for the person asking. " +
   "L1.2.contact_id names the record that row points at. L1.* makes one change for each row of L1. " +
   "Where words go, L1.2.title copies that row's own value. cannot_name_yet marks a record you cannot name here: leave it out, or tell the person where they do it in the app.";
@@ -510,7 +538,8 @@ export function louRowsShape(shape: Record<string, unknown> | null, op: string):
         const table = tableFor(field, first);
         if (table !== undefined) {
           fields[field] = JSON.stringify(sub).includes('"type":"array"') ? { rows_of: rowOf(table) } : { row_of: rowOf(table) };
-        } else if (LOU_FIELDS_NOT_YET.includes(field) && takesId(sub)) {
+        } else if ((LOU_FIELDS_NOT_YET.includes(field) || field === "ids") && takesId(sub)) {
+          // `ids` of a route whose rows Lou cannot name is as unfillable as the fields on the list.
           fields[field] = { cannot_name_yet: true };
         } else {
           fields[field] = walk(sub);

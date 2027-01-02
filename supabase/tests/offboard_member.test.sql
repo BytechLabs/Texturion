@@ -372,4 +372,67 @@ begin
   raise notice 'OF-7 PASSED: work that reopens is free for the crew to take';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- OF-8. Somebody who stops answering customers hands their open work on like
+--       somebody who leaves (D348), and stays on the team. Their finished work
+--       is free when it opens again.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_company uuid := '0f000000-0000-4000-8000-000000000001';
+  v_member  uuid := '0f000000-0000-4000-8000-000000000011';
+  v_leaver  uuid := '0f000000-0000-4000-8000-00000000000b';
+  v_keeper  uuid := '0f000000-0000-4000-8000-00000000000c';
+  v_open    uuid := '0f000000-0000-4000-8000-000000000040';
+  v_closed  uuid := '0f000000-0000-4000-8000-000000000041';
+  v jsonb;
+begin
+  update public.company_members set deactivated_at = null, role = 'member'
+   where company_id = v_company and user_id in (v_leaver, v_keeper);
+  update public.conversations set status = 'closed', closed_at = now(), assigned_user_id = v_leaver where id = v_closed;
+  update public.conversations set status = 'open', closed_at = null, assigned_user_id = v_leaver where id = v_open;
+
+  -- A role that changed since it was read, and the owner's, are left alone.
+  v := public.change_role_and_hand_over(v_company, v_member, 'admin', 'read_only', v_keeper);
+  if v->>'outcome' is distinct from 'changed' then raise exception 'OF-8 FAILED: an old role returned %', v; end if;
+  v := public.change_role_and_hand_over(v_company, '0f000000-0000-4000-8000-000000000010', 'owner', 'read_only', v_keeper);
+  if v->>'outcome' is distinct from 'changed' then raise exception 'OF-8 FAILED: the owner returned %', v; end if;
+
+  -- Work doesn't go to somebody who can't answer either, and then the role stays too.
+  update public.company_members set role = 'bookkeeper' where company_id = v_company and user_id = v_keeper;
+  v := public.change_role_and_hand_over(v_company, v_member, 'member', 'read_only', v_keeper);
+  if v->>'outcome' is distinct from 'bad_destination' then raise exception 'OF-8 FAILED: a bookkeeper got the work: %', v; end if;
+  if (select role from public.company_members where id = v_member) is distinct from 'member' then
+    raise exception 'OF-8 FAILED: the role changed though the work had nowhere to go';
+  end if;
+  update public.company_members set role = 'member' where company_id = v_company and user_id = v_keeper;
+
+  v := public.change_role_and_hand_over(v_company, v_member, 'member', 'read_only', v_keeper);
+  if v->>'outcome' is distinct from 'done' or (v->>'conversations')::int is distinct from 1 then
+    raise exception 'OF-8 FAILED: handing over returned %', v;
+  end if;
+  if not exists (select 1 from public.company_members where id = v_member and role = 'read_only' and deactivated_at is null) then
+    raise exception 'OF-8 FAILED: they are not on the team with the new role';
+  end if;
+  if (select assigned_user_id from public.conversations where id = v_open) is distinct from v_keeper then
+    raise exception 'OF-8 FAILED: the open conversation did not move';
+  end if;
+  if (select assigned_user_id from public.conversations where id = v_closed) is distinct from v_leaver then
+    raise exception 'OF-8 FAILED: a closed conversation lost who handled it';
+  end if;
+
+  update public.conversations set status = 'closed', closed_at = now() where id = v_open;
+  update public.conversations set status = 'open', closed_at = null where id = v_closed;
+  if (select assigned_user_id from public.conversations where id = v_closed) is not null then
+    raise exception 'OF-8 FAILED: a reopened conversation belongs to somebody who can''t answer it';
+  end if;
+
+  if has_function_privilege('authenticated', 'public.change_role_and_hand_over(uuid,uuid,public.member_role,public.member_role,uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.hand_over_work(uuid,uuid,uuid)', 'execute') then
+    raise exception 'OF-8 FAILED: somebody else can call these';
+  end if;
+
+  raise notice 'OF-8 PASSED: a new role hands the work on';
+end $$;
+
 rollback;

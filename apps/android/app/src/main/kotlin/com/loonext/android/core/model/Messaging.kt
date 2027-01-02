@@ -157,6 +157,8 @@ data class ConversationSnippet(
     val attachment_kind: String? = null,
     /** It never reached them. Only /v1/for-you says so. */
     val failed: Boolean = false,
+    /** The app sent it by itself, so nobody on the crew has answered. */
+    val automated: Boolean = false,
 )
 
 /** The answer to PUT or DELETE on a thread's mute or follow (#694). */

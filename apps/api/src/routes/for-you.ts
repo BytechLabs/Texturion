@@ -16,6 +16,8 @@
  *                          the task's date, then its due date.
  *          triage          unassigned conversations that need an answer, by
  *                          the same rule, + unassigned open tasks.
+ *          covering        conversations of somebody who is off today that need an
+ *                          answer, by the same rule, with that person's name (D350).
  *          unread          always []. Installed phone apps still read the key.
  *          not_told        customers whose visit changed after they were told
  *                          about it, with the text nobody has sent (D317).
@@ -67,6 +69,7 @@ interface QueueRow {
 interface Queue {
   follow_ups?: QueueRow[];
   waiting_on_you: QueueRow[];
+  covering?: QueueRow[];
   unread: QueueRow[];
   triage: { conversations: QueueRow[] } | null;
 }
@@ -130,6 +133,7 @@ async function withPreviews<T extends Queue>(
   const sections = [
     queue.follow_ups ?? [],
     queue.waiting_on_you,
+    queue.covering ?? [],
     queue.unread,
     queue.triage?.conversations ?? [],
   ];
@@ -169,6 +173,7 @@ async function withPreviews<T extends Queue>(
     ...queue,
     ...(queue.follow_ups ? { follow_ups: queue.follow_ups.map(add) } : {}),
     waiting_on_you: queue.waiting_on_you.map(add),
+    ...(queue.covering ? { covering: queue.covering.map(add) } : {}),
     unread: queue.unread.map(add),
     triage: queue.triage
       ? { ...queue.triage, conversations: queue.triage.conversations.map(add) }

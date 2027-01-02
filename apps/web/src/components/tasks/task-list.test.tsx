@@ -28,6 +28,7 @@ const { apiFetch, openTask, mutate, undoToast, team, canDelete, sayDeleted } = v
 vi.mock("@/lib/api/client", () => ({ apiFetch }));
 vi.mock("@/lib/api/team", () => ({
   useActiveMembers: () => team.members,
+  useWorkers: () => team.members,
   useHasTeammates: () => team.members.length > 1,
   useMembers: () => ({ data: { data: team.members } }),
 }));

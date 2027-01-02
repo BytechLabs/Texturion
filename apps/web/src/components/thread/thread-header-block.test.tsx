@@ -34,6 +34,7 @@ vi.mock("@/lib/api/conversations", () => ({
 }));
 vi.mock("@/lib/api/team", () => ({
   useMembers: () => ({ data: { data: [] } }),
+  useWorkers: () => [],
   useHasTeammates: () => true,
 }));
 vi.mock("@/lib/api/blocked-senders", () => ({

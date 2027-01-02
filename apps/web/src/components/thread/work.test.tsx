@@ -81,7 +81,7 @@ function Screen({ onToggle, wide }: { onToggle: () => void; wide?: boolean }) {
   );
 }
 
-async function show({ wide, ...given }: { payments?: unknown[]; quotes?: unknown[]; tasks?: unknown[]; messages?: unknown[]; wide?: boolean }) {
+async function show({ wide, ...given }: { payments?: unknown[]; quotes?: unknown[]; tasks?: unknown[]; messages?: unknown[]; offers?: unknown[]; wide?: boolean }) {
   answers.current = given;
   const onToggle = vi.fn();
   render(
@@ -98,9 +98,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   apiFetch.mockReset();
   apiFetch.mockImplementation((path: string, options: { method?: string; searchParams?: Record<string, unknown> } = {}) => {
-    const { payments = [], quotes = [], tasks = [], messages = [] } = answers.current;
+    const { payments = [], quotes = [], tasks = [], messages = [], offers = [] } = answers.current;
     if (options.method && options.method !== "GET") return Promise.resolve({});
     if (path.endsWith("/payment-requests")) return Promise.resolve({ payment_requests: payments });
+    if (path === "/v1/visit-offers") return Promise.resolve({ offers });
     if (path.startsWith("/v1/quotes")) return Promise.resolve({ data: quotes });
     if (path.endsWith("/tasks")) return Promise.resolve({ data: tasks });
     if (path.endsWith("/messages")) {
@@ -120,6 +121,21 @@ afterEach(() => {
   onWrite.mockReset();
   openTask.mockReset();
   undoableToast.mockClear();
+});
+
+it("asks to book the time they picked, and for another one when it isn't free any more", async () => {
+  const picked = {
+    id: "o1", task_id: "t1", conversation_id: "c1", picked: 1, clash: false, times: [{ starts_at: from(48), ends_at: from(50) }],
+  };
+  const { bar } = await show({ tasks: [task({})], offers: [picked] });
+  await expect(bar.findByRole("button", { name: /^They picked .*, Swap the water heater/ })).resolves.toBeInstanceOf(Element);
+  expect(bar.getByRole("button", { name: "Book it" })).toBeInstanceOf(Element);
+  cleanup();
+  const taken = await show({ tasks: [task({})], offers: [{ ...picked, clash: true }] });
+  await expect(taken.bar.findByRole("button", { name: /^They picked .*, Not free then/ })).resolves.toBeInstanceOf(Element);
+  expect(taken.bar.queryByRole("button", { name: "Book it" })).toBeNull();
+  expect(taken.bar.getByRole("button", { name: "Book a time" })).toBeInstanceOf(Element);
+  expect(taken.panel.getByText("Not free then")).toBeInstanceOf(Element);
 });
 
 it("isn't there when nothing is open", async () => {

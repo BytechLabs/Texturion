@@ -132,6 +132,8 @@ struct ConversationSnippet: Codable, Sendable {
     var attachment_kind: String?
     /// It never reached them. Only /v1/for-you says so.
     var failed: Bool?
+    /// The app sent it by itself, so nobody on the crew has answered.
+    var automated: Bool?
 }
 
 /// GET /v1/conversations row (api_list_conversations RPC).
@@ -706,7 +708,7 @@ struct GalleryItem: Codable, Sendable {
 }
 
 /// Outbound media item for compose/send (base64 inline, jpeg/png/gif ≤1MB).
-struct OutboundMedia: Codable, Sendable {
+struct OutboundMedia: Codable, Equatable, Sendable {
     let content_type: String
     let base64: String
 }

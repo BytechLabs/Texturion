@@ -110,6 +110,7 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.customerStillHasCopy
 import com.loonext.android.core.model.shouldOfferThreadSummaryFor
 import com.loonext.android.core.model.hasTeammates
+import com.loonext.android.core.model.workers
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.features.attachments.openOriginal
 import com.loonext.android.features.compose.bannerKind
@@ -800,6 +801,7 @@ private fun ThreadLoaded(
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
             onChanged = controller::booked,
+            onOffered = controller::offered,
         )
     }
 
@@ -871,6 +873,7 @@ private fun ThreadLoaded(
         canWrite = canWrite,
         canText = canContactPhone && banner == null,
         onText = { controller.sendText(it, emptyList()) },
+        onBookTask = { bookingTask = it },
         onShowNote = ::jumpTo,
     )
     val workTasks = work.tasks.associateBy { it.task.id }
@@ -1055,7 +1058,7 @@ private fun ThreadLoaded(
                                                 reaction = reactions[message.id],
                                                 references = references,
                                                 onSelectPhone = selectMessagePhone.takeIf { canLinkPhones },
-                                                authorName = authorOf(message),
+                                                authorName = authorOf(if (item.named) message.copy(automation = null) else message),
                                                 // #101: the first question about a text of ours is
                                                 // who already answered, asked once for each run.
                                                 namesSender = item.opensRun && message.direction == MessageDirection.OUTBOUND &&
@@ -1811,7 +1814,7 @@ internal fun AssigneePickerSheet(
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            members.filter { it.deactivated_at == null }.forEach { member ->
+            members.workers(listOf(selectedUserId)).forEach { member ->
                 Row(
                     Modifier
                         .fillMaxWidth()

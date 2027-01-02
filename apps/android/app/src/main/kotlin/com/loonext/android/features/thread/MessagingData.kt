@@ -10,6 +10,7 @@ import com.loonext.android.features.inbox.SAVED_VIEW_COUNT_MAX_VIEWS
 import com.loonext.android.features.inbox.SavedView
 import com.loonext.android.features.inbox.SavedViewCounts
 import com.loonext.android.features.inbox.SavedViewPage
+import com.loonext.android.features.tasks.VisitOffersApi
 import com.loonext.android.core.model.AttachmentReport
 import com.loonext.android.core.model.AttachmentUrl
 import com.loonext.android.core.model.CarrierStanding
@@ -747,11 +748,13 @@ class MessagingRepository(private val api: ApiClient) {
         companyId: String,
         body: ComposeBody,
         idempotencyKey: String,
+        expectedUserId: String? = null,
     ): ComposeResult = api.post(
         "/v1/conversations",
         body,
         companyId = companyId,
         idempotencyKey = idempotencyKey,
+        expectedUserId = expectedUserId,
     )
 
     suspend fun retry(companyId: String, messageId: String): Message =
@@ -1072,6 +1075,9 @@ class MessagingRepository(private val api: ApiClient) {
     /** The conversation checklist (T5.2): all live tasks, created_at ASC. */
     suspend fun conversationTasks(companyId: String, conversationId: String): Page<Task> =
         api.get("/v1/conversations/${pathSegment(conversationId)}/tasks", companyId = companyId)
+
+    /** D277: the times customers were texted for a visit. */
+    internal fun visitOffers(companyId: String) = VisitOffersApi(api, companyId)
 }
 
 // ---------------------------------------------------------------------------

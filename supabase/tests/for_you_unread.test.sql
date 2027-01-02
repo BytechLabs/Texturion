@@ -629,10 +629,19 @@ as $fn$
         from public.message_attachments a
        where a.message_id = m.id
     ) att on true
-    where m.conversation_id = c.id
-      and m.deleted_at is null
-    order by m.created_at desc, m.id desc
-    limit 1
+    -- What the customer said last, when the app answered them by itself (D301).
+    where m.id = (
+      select case when newest.automated and said.direction = 'inbound'
+                   and said.created_at >= newest.created_at - interval '1 hour'
+                  then said.id else newest.id end
+        from (select t.id, t.automated, t.created_at from public.messages t
+               where t.conversation_id = c.id and t.deleted_at is null
+               order by t.created_at desc, t.id desc limit 1) newest
+        left join lateral (
+          select t.id, t.direction, t.created_at from public.messages t
+           where newest.automated and t.conversation_id = c.id and t.deleted_at is null
+             and t.automated is not true
+           order by t.created_at desc, t.id desc limit 1) said on true)
   ) lm on true
   order by (case when p_pinned = 'only' then c.pinned_at end) desc nulls last,
            c.last_message_at desc, c.id desc
@@ -695,7 +704,7 @@ begin
         select coalesce(array_agg(j), '{}') into olds
           from pg_temp.old_list_conversations(co, u, 50, null, null, null, false,
                  unr, null, null, null, null, hidden, 'all', null) j;
-        select coalesce(array_agg(j - 'first_text_at'), '{}') into news
+        select coalesce(array_agg((j - 'first_text_at') #- '{last_message,automated}'), '{}') into news
           from public.api_list_conversations(co, u, 50, null, null, null, false,
                  unr, null, null, null, null, hidden, 'all', null) j;
         if olds is distinct from news then

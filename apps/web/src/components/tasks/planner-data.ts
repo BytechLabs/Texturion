@@ -75,6 +75,8 @@ export interface PlannerTask {
   repeats: boolean;
   /** How it repeats. */
   repeat: TaskRepeat | null;
+  /** Null when there is no customer to text. */
+  customer_text?: { customer: string | null } | null;
   minutes: number | null;
   assignee_ids: string[];
 }
@@ -627,6 +629,8 @@ export function useTimeOff(monday: string, task?: string) {
   const show = ({ week }: { week: PlannerWeek }) => {
     client.setQueryData(keys.tasks.plannerWeek(companyId, monday, task), week);
     void client.invalidateQueries({ queryKey: keys.tasks.plannerWeeks(companyId) });
+    // Their customers are everybody's while they are off (D350).
+    void client.invalidateQueries({ queryKey: keys.forYou(companyId) });
   };
   const onError = (error: Error) => toast.error(error.message || t("tasks.updateFailed"));
   const add = useMutation({

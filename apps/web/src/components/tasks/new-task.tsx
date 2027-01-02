@@ -19,7 +19,7 @@ import { ApiError } from "@/lib/api/error";
 import { useMe } from "@/lib/api/me";
 import { useTags } from "@/lib/api/tags";
 import { useAddTaskLabel, useCreateTask, useSourceTasks } from "@/lib/api/tasks";
-import { useActiveMembers } from "@/lib/api/team";
+import { useWorkers } from "@/lib/api/team";
 import type { Contact, Message, TaskPriority } from "@/lib/api/types";
 import { browserTimezone } from "@/lib/format/time";
 import { useCompanyId } from "@/lib/company/provider";
@@ -133,7 +133,7 @@ function NewTaskForm({ context, onDone }: { context: NewTaskContext; onDone: () 
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const people = useActiveMembers();
+  const people = useWorkers();
   const tags = useTags().data?.data;
 
   const { message, call } = context;

@@ -4,7 +4,7 @@ import { z } from "zod";
 import snapshot from "../test/schema-snapshot.json";
 import { LouLedger } from "./lou-facts";
 import follows from "./lou-follows.json";
-import { LOU_OPERATIONS, louRequestShape } from "./lou-operations";
+import { LOU_OPERATIONS, louOperation, louRequestShape } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
 import {
   LOU_FIELD_TABLES,
@@ -24,6 +24,7 @@ import {
   louNamedTwice,
   louPathRows,
   louResolveChange,
+  louRowsShape,
   louSets,
 } from "./lou-proposals";
 import type { LouFollow } from "./lou-proposals";
@@ -248,22 +249,92 @@ describe("what is refused", () => {
     expect(made).toEqual({ ok: false, why: "too_many" });
   });
 
-  it("a search's rows name no record to change", async () => {
-    const found = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
-    found.record("search", { query: "filters" }, { found: [{ kind: "task", words: "Change the filters" }] });
-    const made = await louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check" } }, found, WHO, following());
-    expect(made).toEqual({ ok: false, why: "not_a_row" });
-  });
-
-  it("a row is a record only where a query read rows of one table", async () => {
+  it("a row is a record only where a query read rows of one table or a search found one thing", async () => {
     const odd = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
-    // Neither of these names a record, even if an id came back beside it.
-    odd.record("search", { query: "filters", table: "tasks" }, { found: [{ kind: "task", words: "Change the filters" }], ids: [TASK_1] });
+    // None of these names a record, even if an id came back beside it: a found row with no id of its own, one of no
+    // kind, one of a kind no table is read for, one whose id is no id, and a count for each value.
+    odd.record("search", { about: "filters" }, { found: [{ kind: "task", words: "Change the filters" }], ids: [TASK_1] });
     odd.record("query", { table: "tasks", count_by: "priority" }, { rows: [{ value: "high", count: 2 }], more: false, ids: [TASK_2] });
-    for (const row of ["L1.1", "L2.1", "L1.*", "L2.*"]) {
+    odd.record("search", { about: "filters" }, { found: [{ id: TASK_1, words: "Change the filters" }, { kind: "tasks", id: TASK_1, words: "Change the filters" }, { kind: "task", id: `${TASK_1} or so`, words: "Change the filters" }] });
+    // A row of a query that kept no id beside it, and a row shaped like a found one that another tool handed over.
+    odd.record("query", { table: "tasks", columns: ["title"] }, { rows: [{ title: "Change the filters" }], more: false });
+    odd.record("actions", { about: "tasks" }, { rows: [{ kind: "task", id: TASK_1, words: "Change the filters" }] });
+    for (const row of ["L1.1", "L2.1", "L2.*", "L3.1", "L3.2", "L3.3", "L3.4", "L3.0", "L4.1", "L5.1"]) {
       const made = louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { title: "Check" } }, odd, WHO, following());
       await expect(made, row).resolves.toEqual({ ok: false, why: "not_a_row" });
     }
+  });
+
+  describe("what a search found", () => {
+    const MESSAGE_1 = "99999999-0000-4000-8000-000000000001";
+    const ELSEWHERE = "ffffffff-0000-4000-8000-00000000000f";
+    /** L1 what a search found: a task, a customer and a customer's text. L2 a profile. */
+    const found = (): LouLedger => {
+      const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+      made.record("search", { about: "filters" }, {
+        found: [
+          // The row's own conversation_id is what the model reads. The server never takes it from here.
+          { kind: "task", id: TASK_1, written_by: "unknown", words: "Change the filters\nBring two", conversation_id: ELSEWHERE },
+          { kind: "contact", id: CONTACT_1, written_by: "unknown", words: "Sam Example" },
+          { kind: "message", id: MESSAGE_1, written_by: "customer", words: "Please move my visit", conversation_id: CONVERSATION_1, customer_id: CONTACT_1 },
+        ],
+      });
+      made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }], more: false, ids: [USER_1] });
+      return made;
+    };
+    const links = (reads: string[] = []): LouFollow => (table, id, column) => {
+      reads.push(`${table} ${id} ${column}`);
+      return Promise.resolve(`${table} ${id} ${column}` === `tasks ${TASK_1} conversation_id` ? CONVERSATION_1 : null);
+    };
+    const made = (change: Parameters<typeof louResolveChange>[0], reads?: string[]) => louResolveChange(change, found(), WHO, links(reads));
+
+    it("names its record, of the table its kind is read from", async () => {
+      for (const row of ["L1.1", "L1.1.id"]) {
+        const given = await made({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { assigned_user_id: "L2.1" } });
+        expect(given, row).toMatchObject({ ok: true, proposals: [{ op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { assigned_user_id: USER_1 } }] });
+      }
+      const customer = await made({ op: "PATCH /v1/contacts/:id", ids: { id: "L1.2" }, body: { notes: "Call before arriving" } });
+      expect(customer).toMatchObject({ ok: true, proposals: [{ ids: { id: CONTACT_1 } }] });
+    });
+
+    it("is refused where another kind of record goes", async () => {
+      // A customer where a task goes, and a task where a person goes.
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2.id" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L1.1" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+    });
+
+    it("leads to another record only through a link the server reads itself", async () => {
+      const reads: string[] = [];
+      const note = await made({ op: "POST /v1/conversations/:id/notes", ids: { id: "L1.1.conversation_id" }, body: { body: "She prefers a call first" } }, reads);
+      // The conversation is the one the task is in by the database, not the one the row showed.
+      expect(note).toMatchObject({ ok: true, proposals: [{ ids: { id: CONVERSATION_1 } }] });
+      expect(reads).toEqual([`tasks ${TASK_1} conversation_id`]);
+      // What a found row only shows beside it is no link of its record.
+      const beside = await made({ op: "PATCH /v1/contacts/:id", ids: { id: "L1.3.customer_id" }, body: { notes: "Call first" } });
+      expect(beside).toEqual({ ok: false, why: "wrong_kind_of_row" });
+    });
+
+    it("hands over no words to copy, since it holds only the start of them under one name", async () => {
+      for (const value of ["L1.1.words", "L1.3.words", "L1.2.customer"]) {
+        const copied = await made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: value } });
+        expect(copied, value).toEqual({ ok: false, why: "copy_from_a_query" });
+      }
+      expect(LOU_PROPOSAL_REFUSALS.copy_from_a_query).toContain("read the record with query");
+    });
+
+    it("is no list to run a change over", async () => {
+      const each = { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { priority: "high" } };
+      await expect(made(each)).resolves.toEqual({ ok: false, why: "search_is_no_list" });
+      expect(louChangeSize(each, found())).toBe("search_is_no_list");
+      expect(louChangeSize({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L2.*" } }, found())).toBe(1);
+      expect(LOU_PROPOSAL_REFUSALS.search_is_no_list).toContain("one at a time");
+    });
+
+    it("still takes no id that was typed, though a found row shows one", async () => {
+      const typed = await made({ op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { priority: "high" } });
+      expect(typed).toEqual({ ok: false, why: "typed_an_id" });
+    });
   });
 
   it("keeps the request as the route read it, not as it was written", async () => {
@@ -287,6 +358,8 @@ describe("what is refused", () => {
 describe("every id a request can hold is one the server fills in", () => {
   const tables = new Set(Object.keys(readable));
   const SETS = new Set(["tasks", "contacts", "conversations", "scheduled-messages"]);
+  /** Routes whose `ids` are rows Lou cannot name yet. */
+  const NO_SET_YET = new Set(["POST /v1/saved-views/reorder"]);
 
   /** Every field of a schema that takes an id, with the name it stands under. */
   function idFields(shape: unknown, name: string, into: Set<string>): void {
@@ -315,11 +388,21 @@ describe("every id a request can hold is one the server fills in", () => {
         if (schema !== null) idFields(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }), "(the whole body)", fields);
       }
       for (const field of fields) {
-        const known = Object.hasOwn(LOU_FIELD_TABLES, field) || (field === "ids" && SETS.has(first)) || LOU_FIELDS_NOT_YET.includes(field);
+        // `ids` of a route that is no set of records Lou can name counts as not yet, as the code treats it.
+        const known = Object.hasOwn(LOU_FIELD_TABLES, field) || (field === "ids" && (SETS.has(first) || NO_SET_YET.has(operation.op))) || LOU_FIELDS_NOT_YET.includes(field);
         if (!known) unknown.push(`${operation.op} ${field}`);
       }
     }
     expect(unknown).toEqual([]);
+  });
+
+  it("ids of a route whose rows Lou cannot name are told as such, and never as ids to type", () => {
+    const reorder = louOperation("POST /v1/saved-views/reorder");
+    const shape = louRowsShape(reorder === undefined ? null : louRequestShape(reorder).body, "POST /v1/saved-views/reorder") as { properties?: Record<string, unknown> } | null;
+    expect(shape?.properties?.ids).toEqual({ cannot_name_yet: true });
+    // Where the route is about rows Lou reads, they are rows of that table.
+    const bulk = louOperation("POST /v1/conversations/delete");
+    expect(JSON.stringify(louRowsShape(bulk === undefined ? null : louRequestShape(bulk).body, "POST /v1/conversations/delete"))).toContain("rows_of");
   });
 
   it("no field is on both lists", () => {
@@ -346,7 +429,14 @@ describe("every id a request can hold is one the server fills in", () => {
     }).map((operation) => operation.op);
     expect(cannot).toEqual([
       "DELETE /v1/blocked-senders/:id",
+      "POST /v1/calendar/attention/:id/resolve",
       "PATCH /v1/tasks/:id/photos/:noteId",
+      "DELETE /v1/members/:id",
+      "DELETE /v1/invites/:id",
+      "POST /v1/notifications/:id/read",
+      "DELETE /v1/on-call/:id",
+      "PATCH /v1/saved-views/:id",
+      "DELETE /v1/saved-views/:id",
       "PATCH /v1/tasks/:id/checklist/:lineId",
       "DELETE /v1/tasks/:id/checklist/:lineId",
     ]);
@@ -376,16 +466,24 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/attachments/:id": "id=attachments",
       "DELETE /v1/blocked-senders/:id": "id=?",
       "DELETE /v1/calls/:id": "id=calls",
+      "DELETE /v1/calls/:id/voicemail": "id=calls",
       "DELETE /v1/contacts/:id": "id=contacts",
       "DELETE /v1/contacts/:id/addresses/:addressId": "id=contacts addressId=contact_addresses",
       "DELETE /v1/contacts/:id/phones/:phoneId": "id=contacts phoneId=contact_phones",
       "DELETE /v1/contacts/:id/tags/:tag_id": "id=contacts tag_id=tags",
       "DELETE /v1/conversations/:id": "id=conversations",
+      "DELETE /v1/conversations/:id/follow": "id=conversations",
+      "DELETE /v1/conversations/:id/mute": "id=conversations",
+      "DELETE /v1/conversations/:id/read": "id=conversations",
       "DELETE /v1/conversations/:id/snooze": "id=conversations",
       "DELETE /v1/conversations/:id/tags/:tag_id": "id=conversations tag_id=tags",
+      "DELETE /v1/invites/:id": "id=?",
+      "DELETE /v1/members/:id": "id=?",
       "DELETE /v1/messages/:id": "id=messages",
+      "DELETE /v1/on-call/:id": "id=?",
       "DELETE /v1/planner/time-off/:id": "id=member_time_off",
       "DELETE /v1/quotes/:id": "id=quotes",
+      "DELETE /v1/saved-views/:id": "id=?",
       "DELETE /v1/scheduled-messages/:id": "id=scheduled_messages",
       "DELETE /v1/tags/:id": "id=tags",
       "DELETE /v1/tasks/:id": "id=tasks",
@@ -393,6 +491,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/tasks/:id/comments/:commentId": "id=tasks commentId=task_comments",
       "DELETE /v1/tasks/:id/links/:otherId": "id=tasks otherId=tasks",
       "DELETE /v1/tasks/:id/photos/share": "id=tasks",
+      "DELETE /v1/tasks/:id/subscription": "id=tasks",
       "DELETE /v1/tasks/:id/tags/:tag_id": "id=tasks tag_id=tags",
       "DELETE /v1/templates/:id": "id=templates",
       "PATCH /v1/contacts/:id": "id=contacts",
@@ -401,6 +500,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "PATCH /v1/lead-sources/:id": "id=lead_sources",
       "PATCH /v1/messages/:id": "id=messages",
       "PATCH /v1/quotes/:id": "id=quotes",
+      "PATCH /v1/saved-views/:id": "id=?",
       "PATCH /v1/scheduled-messages/:id": "id=scheduled_messages",
       "PATCH /v1/tags/:id": "id=tags",
       "PATCH /v1/tasks/:id": "id=tasks",
@@ -408,6 +508,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "PATCH /v1/tasks/:id/comments/:commentId": "id=tasks commentId=task_comments",
       "PATCH /v1/tasks/:id/photos/:noteId": "id=tasks noteId=?",
       "PATCH /v1/templates/:id": "id=templates",
+      "POST /v1/calendar/attention/:id/resolve": "id=?",
       "POST /v1/contacts/:id/addresses": "id=contacts",
       "POST /v1/contacts/:id/merge": "id=contacts",
       "POST /v1/contacts/:id/phones": "id=contacts",
@@ -417,9 +518,11 @@ describe("every id a request can hold is one the server fills in", () => {
       "POST /v1/conversations/:id/notes": "id=conversations",
       "POST /v1/conversations/:id/payment-requests": "id=conversations",
       "POST /v1/conversations/:id/payments": "id=conversations",
+      "POST /v1/conversations/:id/read": "id=conversations",
       "POST /v1/conversations/:id/snooze": "id=conversations",
       "POST /v1/conversations/:id/tags": "id=conversations",
       "POST /v1/messages/:id/retry": "id=messages",
+      "POST /v1/notifications/:id/read": "id=?",
       "POST /v1/payment-requests/:id/cancel": "id=payment_requests",
       "POST /v1/payment-requests/:id/paid": "id=payment_requests",
       "POST /v1/payment-requests/:id/remind": "id=payment_requests",
@@ -437,7 +540,10 @@ describe("every id a request can hold is one the server fills in", () => {
       "POST /v1/tasks/:id/links": "id=tasks",
       "POST /v1/tasks/:id/photos/send": "id=tasks",
       "POST /v1/tasks/:id/photos/share": "id=tasks",
+      "POST /v1/tasks/:id/subscription": "id=tasks",
       "POST /v1/tasks/:id/tags": "id=tasks",
+      "PUT /v1/conversations/:id/follow": "id=conversations",
+      "PUT /v1/conversations/:id/mute": "id=conversations",
       "PUT /v1/tasks/:id/confirmation": "id=tasks",
       "PUT /v1/tasks/:id/reminders": "id=tasks",
     });
@@ -697,7 +803,11 @@ describe("the state a request sets", () => {
     expect(sets("POST /v1/conversations/:id/snooze")).toBe(sets("DELETE /v1/conversations/:id/snooze"));
     // Looked at one by one: a new one here is a state two changes must not both set.
     const states = LOU_OPERATIONS.filter((one) => one.op.startsWith("POST ") && louSets({ op: one.op, ids: { id: TASK_1 } }) !== null).map((one) => one.op);
-    expect(states).toEqual(["POST /v1/conversations/:id/snooze", "POST /v1/tasks/:id/photos/share"]);
+    expect(states).toEqual(["POST /v1/conversations/:id/snooze", "POST /v1/conversations/:id/read", "POST /v1/tasks/:id/photos/share", "POST /v1/tasks/:id/subscription"]);
+    // Read and unread, followed and not: the later of two in one answer is the one that waits.
+    expect(sets("POST /v1/conversations/:id/read")).toBe(sets("DELETE /v1/conversations/:id/read"));
+    expect(sets("PUT /v1/conversations/:id/mute")).toBe(sets("DELETE /v1/conversations/:id/mute"));
+    expect(sets("PUT /v1/conversations/:id/follow")).not.toBe(sets("PUT /v1/conversations/:id/mute"));
   });
 });
 

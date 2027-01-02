@@ -100,6 +100,7 @@ describe("sentConversationPatch", () => {
     expect(patched.last_message).toEqual({
       id: "msg-new",
       direction: "outbound",
+      automated: false,
       body: "On my way!",
       created_at: T2,
       has_attachments: false,

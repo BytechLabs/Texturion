@@ -322,7 +322,7 @@ fun CallsScreen(
     // on every session change — refetch the first page; ditto on re-join.
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
-            if (event.event == "call.updated") refreshKey++
+            if (event.event == "call.updated" || event.event == "contact.changed") refreshKey++
         }
     }
     LaunchedEffect(companyId) {

@@ -42,6 +42,8 @@ internal sealed interface NeedRow : Need {
         val missed: ForYouMissedCall? = null,
         /** Nobody has this customer yet, and there is a crew to take them. */
         val isUntaken: Boolean = false,
+        /** Whose customer this is, when that person is off today. Blank without a name. */
+        val offToday: String? = null,
     ) : NeedRow {
         override val kind = if (isNew) NeedKind.LEAD else NeedKind.WAITING
     }
@@ -76,6 +78,13 @@ internal fun ForYou.needsYou(now: ZonedDateTime): List<NeedRow> = NeedsYou.inOrd
             val at = it.missed_call?.at ?: it.last_message_at
             NeedRow.Waiting(it.conversation_id, at, it.status == "new", it.contact, it.last_message, it.missed_call)
         }
+        covering.mapTo(this) {
+            val at = it.missed_call?.at ?: it.last_message_at
+            NeedRow.Waiting(
+                it.conversation_id, at, it.status == "new", it.contact, it.last_message, it.missed_call,
+                offToday = it.assignee_name.orEmpty(),
+            )
+        }
         triage?.conversations.orEmpty().mapTo(this) {
             val at = it.missed_call?.at ?: it.last_message_at
             NeedRow.Waiting(it.conversation_id, at, it.status == "new", it.contact, it.last_message, it.missed_call, has_teammates)
@@ -88,5 +97,6 @@ internal val ForYou.waitingNotSent: Int
     get() {
         val counted = totals ?: return 0
         return (counted.waiting_on_you - waiting_on_you.size).coerceAtLeast(0) +
+            (counted.covering - covering.size).coerceAtLeast(0) +
             (counted.triage_conversations - triage?.conversations.orEmpty().size).coerceAtLeast(0)
     }

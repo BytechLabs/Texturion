@@ -155,8 +155,16 @@ data class PendingSend(
 sealed interface TimelineItem {
     val key: String
 
-    /** [opensRun] is true on the first of several from one person in a row. */
-    data class MessageItem(val message: Message, val opensRun: Boolean = true) : TimelineItem {
+    /**
+     * [opensRun] is true on the first of several from one person in a row.
+     * [named] is true when ours before it came from the same automation, which is named there.
+     * This one only says it was sent automatically.
+     */
+    data class MessageItem(
+        val message: Message,
+        val opensRun: Boolean = true,
+        val named: Boolean = false,
+    ) : TimelineItem {
         override val key: String get() = "m:${message.id}"
     }
 
@@ -280,6 +288,7 @@ fun buildTimeline(
     val out = ArrayList<TimelineItem>(rows.size + 8)
     var last: Instant? = null
     var lastSaid: Message? = null
+    var lastOfOurs: Message? = null
     for (row in rows) {
         val at = row.at.atZone(zone)
         val before = last
@@ -291,12 +300,23 @@ fun buildTimeline(
         if (event?.type == "call_completed" && event.payloadString("kind") == null) {
             out += TimelineItem.EventItem(event, heading)
             lastSaid = null
+            lastOfOurs = null
             continue
         }
         if (heading != null) out += TimelineItem.TimeHeading(heading, row.item.key)
         val message = (row.item as? TimelineItem.MessageItem)?.message
-        out += if (message == null) row.item else TimelineItem.MessageItem(message, opensRun = starts || !sameRun(lastSaid, message))
+        if (starts || message == null) lastOfOurs = null
+        out += if (message == null) {
+            row.item
+        } else {
+            TimelineItem.MessageItem(
+                message,
+                opensRun = starts || !sameRun(lastSaid, message),
+                named = message.automated && lastOfOurs?.let(::senderOf) == senderOf(message),
+            )
+        }
         lastSaid = message
+        if (message?.direction == MessageDirection.OUTBOUND) lastOfOurs = message
     }
     return out.asReversed()
 }

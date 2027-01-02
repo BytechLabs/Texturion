@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.loonext.android.AppGraph
+import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Contact
@@ -90,6 +91,9 @@ import com.loonext.android.ui.theme.isDarkTheme
 import com.loonext.android.core.time.TwoClocks
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.tasks.TaskNotice
+import com.loonext.android.features.thread.OutboxCoordinator
+import com.loonext.android.features.thread.OutboxMediaBytes
 import java.time.Instant
 import java.time.LocalTime
 import java.util.UUID
@@ -149,7 +153,13 @@ fun NewConversationScreen(
     var bootKey by remember { mutableStateOf(0) }
     LaunchedEffect(companyId, bootKey) {
         bootstrap = try {
-            val meView = graph.meRepo.me(companyId)
+            val meView = try {
+                graph.meRepo.me(companyId)
+            } catch (cause: ApiException) {
+                // With no signal, what the app opened with is enough to write a text.
+                if (cause.code != ApiErrorCode.NETWORK || me.company == null) throw cause
+                me
+            }
             businessName = meView.company?.name
             companySignature = meView.company?.first_message_identification_suffix
             val numbers = meView.company?.numbers.orEmpty()
@@ -176,6 +186,7 @@ fun NewConversationScreen(
 
         is LoadState.Ready -> NewConversationLoaded(
             repo = repo,
+            outbox = graph.outbox,
             drafts = drafts,
             snackbar = snackbar,
             companyId = companyId,
@@ -185,9 +196,14 @@ fun NewConversationScreen(
             selectedContact = selectedContact,
             onContactChange = { selectedContact = it },
             onCreated = onCreated,
+            onKept = { isForLater ->
+                val said = if (isForLater) "thread.keptLaterText" else "thread.keptText"
+                graph.taskNotices.tryEmit(TaskNotice(AppStrings.translate(locale, said)))
+                onBack()
+            },
             onBack = onBack,
             modifier = modifier,
-            prefillRecipient = prefillPhone?.takeIf { prefillContactId == null },
+            prefillRecipient = prefillPhone?.takeIf { prefillContactId == null || selectedContact == null },
             prefillContactNumber = prefillPhone?.takeIf { prefillContactId != null && selectedContact?.id == prefillContactId },
         )
     }
@@ -197,6 +213,7 @@ fun NewConversationScreen(
 @Composable
 private fun NewConversationLoaded(
     repo: MessagingRepository,
+    outbox: OutboxCoordinator,
     drafts: ComposerDrafts,
     snackbar: SnackbarHostState,
     companyId: String,
@@ -206,6 +223,8 @@ private fun NewConversationLoaded(
     selectedContact: Contact?,
     onContactChange: (Contact?) -> Unit,
     onCreated: (String) -> Unit,
+    /** No signal: the phone keeps it and sends it later. */
+    onKept: (isForLater: Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     prefillRecipient: String? = null,
@@ -304,13 +323,20 @@ private fun NewConversationLoaded(
 
     fun dispatch(body: ComposeBody, key: String) {
         sending = true
+        val photos = composer.photos
         scope.launch {
             try {
-                val result = repo.compose(companyId, body, key)
+                val result = outbox.sendFirstText(
+                    companyId = companyId,
+                    text = body,
+                    to = selectedContact?.name?.ifBlank { null } ?: formatPhone(recipientE164),
+                    photos = photos.map { OutboxMediaBytes(it.contentType, it.bytes) },
+                    idempotencyKey = key,
+                )
                 sending = false
                 lastIntent = null
                 composer.clearForSend()
-                onCreated(result.conversation.id)
+                if (result == null) onKept(body.send_at != null) else onCreated(result.conversation.id)
             } catch (cause: Exception) {
                 handleFailure(cause, body)
             }
@@ -339,7 +365,6 @@ private fun NewConversationLoaded(
             phone_number_id = fromNumberId ?: return,
             body = bodyText,
             quiet_hours_confirmed = if (confirmedQuietHours) true else null,
-            media = photos.takeIf { it.isNotEmpty() }?.map { it.toOutboundMedia() },
             template_id = used?.templateId,
             template_edited = if (used != null) used.body.trim() != bodyText.trim() else null,
             contact_phone_e164 = alternateNumber,

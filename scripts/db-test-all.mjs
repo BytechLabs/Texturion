@@ -225,6 +225,7 @@ const SUITES = [
   "for_you_unread",
   // Who For you lists: customers who need an answer, and nobody else.
   "for_you_needs_answer",
+  "for_you_covers_who_is_off",
   // Create pressed twice makes one task.
   "task_made_once",
   // #693: task priority, labels and repeating jobs.
@@ -280,6 +281,7 @@ const SUITES = [
   "connected_app_counts",
   "connected_app_switches",
   "connected_app_did_it",
+  "connected_app_changes",
   "a_change_names_who_made_it",
   "lou_reader",
   "lou_search",
@@ -302,6 +304,8 @@ const SUITES = [
   "the_only_person_has_every_task",
   "a_text_to_several_says_so",
   "a_yes_is_about_what_they_were_told",
+  "visit_offers",
+  "front_desk",
 ];
 
 const args = process.argv.slice(2);

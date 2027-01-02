@@ -64,20 +64,22 @@ final class AccessibilityAuditUITests: XCTestCase {
             field.tap()
             if app.keyboards.firstMatch.waitForExistence(timeout: 15) {
                 field.typeText(words)
-                if !isSecret {
-                    // The last letters can still be on their way when typing returns.
-                    let arrived = XCTNSPredicateExpectation(
-                        predicate: NSPredicate(format: "value == %@", words), object: field
-                    )
-                    _ = XCTWaiter.wait(for: [arrived], timeout: 10)
-                    XCTAssertEqual(field.value as? String, words)
-                }
+                if !isSecret { assertSays(field, words) }
             } else {
                 XCTFail("\(label) on \(surface) opens no keyboard")
             }
             attach(app, "\(surface) \(label) typed", "light")
             app.terminate()
         }
+    }
+
+    /// The last letters can still be on their way when typing returns.
+    private func assertSays(_ field: XCUIElement, _ words: String, line: UInt = #line) {
+        let arrived = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", words), object: field
+        )
+        _ = XCTWaiter.wait(for: [arrived], timeout: 10)
+        XCTAssertEqual(field.value as? String, words, line: line)
     }
 
     func testSigningUpGoesFromTheFirstFieldToTheButton() {
@@ -250,7 +252,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             sleep(1)
             attach(app, "add a name", theme)
             app.typeText("Rita Gagnon")
-            XCTAssertEqual(app.textFields["Name"].firstMatch.value as? String, "Rita Gagnon")
+            assertSays(app.textFields["Name"].firstMatch, "Rita Gagnon")
             sleep(1)
             attach(app, "add a name typed", theme)
         }

@@ -47,61 +47,16 @@ struct RemoveMemberSheet: View {
             onConfirm: { remove() },
             onDismiss: onDismiss
         ) {
-            if !work.isEmpty { takesOverField }
+            TakesOver(
+                holdings: holdings, teammates: teammates, meUserId: scope.me.user_id,
+                enabled: !removing, selected: $takesOver
+            )
         }
         .task {
             // Not knowing what they hold doesn't stop the removal: the work still goes to `takesOver`.
             holdings = try? await scope.repo.memberHoldings(scope.companyId, memberId: member.id)
             loading = false
         }
-    }
-
-    private var takesOverField: some View {
-        let question = t("settingsMore.takesOver", ["work": listed(work, locale: appLocale)])
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(question)
-                .font(.golos(14, weight: .medium))
-            SelectField(
-                options: choices,
-                selected: takesOver,
-                label: question,
-                enabled: !removing
-            ) { takesOver = $0 }
-        }
-        .padding(.top, 16)
-    }
-
-    /// Everybody who can do the work, then nobody.
-    private var choices: [SelectOption<String?>] {
-        let workers = teammates.filter { MemberRole.has($0.role, Capability.conversationsNote) }
-        var choices: [SelectOption<String?>] = workers.map { mate in
-            let isMe = mate.user_id == scope.me.user_id
-            return SelectOption(mate.user_id, title: isMe ? t("settingsMore.nameYou", ["name": nameOf(mate)]) : nameOf(mate))
-        }
-        choices.append(SelectOption(nil, title: t("settingsMore.nobodyYet")))
-        return choices
-    }
-
-    private var work: [String] {
-        guard let holdings else { return [] }
-        var parts: [String] = []
-        if holdings.conversations > 0 {
-            parts.append(t(
-                holdings.conversations == 1 ? "domain.contactConversationOne" : "domain.contactConversationMany",
-                ["count": String(holdings.conversations)]
-            ))
-        }
-        if holdings.tasks > 0 {
-            parts.append(t(
-                holdings.tasks == 1 ? "settingsMore.taskOne" : "settingsMore.taskMany",
-                ["count": String(holdings.tasks)]
-            ))
-        }
-        return parts
-    }
-
-    private func nameOf(_ mate: Member) -> String {
-        mate.display_name.isBlank ? t("settingsMore.teammate") : mate.display_name
     }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {

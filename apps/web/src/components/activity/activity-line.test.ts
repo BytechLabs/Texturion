@@ -168,4 +168,18 @@ describe(latestOfEach, () => {
     ].map((item, at) => ({ ...item, id: String(at) }));
     expect(latestOfEach(newest, "contact").map((item) => item.id)).toStrictEqual(["0", "1", "2", "4", "5"]);
   });
+
+  it("says a day's texts once for each side of a customer", () => {
+    const text = (kind: string, by: string | null, day = "10", automation?: string) => ({
+      ...step(kind, { automation }),
+      occurred_at: `2026-11-${day}T18:00:00.000Z`,
+      actor: { type: by ? "member" as const : "customer" as const, user_id: by, display_name: null },
+    });
+    const newest = [
+      text("text_out", null, "10", "front_desk"), text("text_in", null), text("text_out", null, "10", "front_desk"), text("text_in", null),
+      text("text_out", "u1"), text("text_out", "u2"), text("text_out", "u1"), text("text_in", null, "09"),
+    ].map((item, at) => ({ ...item, id: String(at) }));
+    expect(latestOfEach(newest, "contact").map((item) => item.id)).toStrictEqual(["0", "1", "4", "5", "7"]);
+    expect(latestOfEach(newest)).toHaveLength(8);
+  });
 });

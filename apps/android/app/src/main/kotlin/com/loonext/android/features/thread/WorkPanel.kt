@@ -66,6 +66,7 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.features.inbox.TagChip
 import com.loonext.android.features.tasks.PriorityMark
+import com.loonext.android.features.tasks.WarningLine
 import com.loonext.android.features.tasks.priorityInk
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.CountPill
@@ -298,12 +299,13 @@ private fun TaskLine(
                         if (row.line.isNotEmpty()) {
                             LineUnder(
                                 row.line,
-                                visit = row.time?.booked == true,
+                                visit = row.visit,
                                 color = quiet,
                                 maxLines = 2,
                             )
                         }
                     }
+                    if (row.offer?.clash == true) WarningLine(t("contactsTasks.offerBusy"), ink = look?.ink ?: MaterialTheme.colorScheme.onSurface)
                 }
             }
             step?.let { NextStepButton(it, lead.tone) }

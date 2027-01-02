@@ -39,10 +39,12 @@ describe(itemsForTab, () => {
 
 describe(formatBytes, () => {
   it("scales B / KB / MB and null-guards", () => {
-    expect(formatBytes(null)).toBeNull();
-    expect(formatBytes(512)).toBe("512 B");
-    expect(formatBytes(2048)).toBe("2.0 KB");
-    expect(formatBytes(5 * 1024 * 1024)).toBe("5.0 MB");
+    expect(formatBytes(null, "en")).toBeNull();
+    expect(formatBytes(512, "en")).toBe("512 B");
+    expect(formatBytes(2048, "en")).toBe("2.0 KB");
+    expect(formatBytes(5 * 1024 * 1024, "en")).toBe("5.0 MB");
+    expect(formatBytes(5 * 1024 * 1024, "fr-CA")).toBe("5,0 Mo");
+    expect(formatBytes(412 * 1024, "fr-CA")).toBe("412 ko");
   });
 });
 

@@ -47,6 +47,18 @@ struct WaitingCustomer {
     let missed: ForYouMissedCall?
     /// Nobody has this customer yet, and there is a crew to take them.
     var isUntaken = false
+    /// Whose customer this is, when that person is off today. Blank without a name.
+    var offToday: String?
+
+    /// The call nobody took, the text they never got, the time they picked for a visit, or the last thing they wrote.
+    func why(picked: VisitOffer?, clock: TaskClock, locale: String?) -> String {
+        if let missed {
+            return AppStrings.translate(locale, missed.voicemail ? "thread.sysLeftVoicemail" : "thread.sysMissedCall")
+        }
+        if said?.failed == true { return AppStrings.translate(locale, "inbox.forYouTextFailed") }
+        guard let picked else { return messagePreview(said, locale: locale) }
+        return AppStrings.translate(locale, "inbox.forYouNotBooked", ["picked": picked.line(clock: clock, locale: locale)])
+    }
 }
 
 extension ForYouTask {
@@ -80,6 +92,13 @@ extension ForYou {
                 isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call
             )))
         }
+        for row in covering ?? [] {
+            rows.append(.waiting(WaitingCustomer(
+                conversationId: row.conversation_id, at: row.missed_call?.at ?? row.last_message_at,
+                isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call,
+                offToday: row.assignee_name ?? ""
+            )))
+        }
         for row in triage?.conversations ?? [] {
             rows.append(.waiting(WaitingCustomer(
                 conversationId: row.conversation_id, at: row.missed_call?.at ?? row.last_message_at,
@@ -101,6 +120,7 @@ extension ForYou {
     var waitingNotSent: Int {
         guard let totals else { return 0 }
         return max(0, totals.waiting_on_you - waiting_on_you.count)
+            + max(0, (totals.covering ?? 0) - (covering ?? []).count)
             + max(0, totals.triage_conversations - (triage?.conversations.count ?? 0))
     }
 }

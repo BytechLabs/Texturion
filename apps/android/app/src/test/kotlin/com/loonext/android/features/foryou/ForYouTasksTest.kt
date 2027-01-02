@@ -16,6 +16,7 @@ import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.ZonedDateTime
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -48,8 +49,8 @@ class ForYouTasksTest {
     private var opened: String? = null
     private var switchedTo: String? = null
 
-    private fun open() {
-        server.answer("GET /v1/for-you", ONE_TASK)
+    private fun open(day: String = ONE_TASK, until: String = TITLE) {
+        server.answer("GET /v1/for-you", day)
         compose.setContent {
             LoonextTheme {
                 Box(Modifier.size(390.dp, 1400.dp)) {
@@ -68,7 +69,7 @@ class ForYouTasksTest {
                 }
             }
         }
-        waitFor(TITLE)
+        waitFor(until)
     }
 
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), WAIT_MS)
@@ -82,6 +83,30 @@ class ForYouTasksTest {
         compose.onNodeWithText(PLACE).assertExists()
         compose.onNodeWithText(TITLE).performClick()
         assertEquals("t1", opened)
+    }
+
+    private fun waiting(id: String) =
+        """{"conversation_id":"$id","status":"open","contact":{"id":"p1","name":"Maria Alvarez","phone_e164":"+14155560111"},"last_message_at":"2026-01-05T09:00:00Z",
+            "last_message":{"id":"m1","direction":"inbound","body":"2","created_at":"2026-01-05T09:00:00Z","has_attachments":false}}"""
+
+    @Test
+    fun `the time a customer picked is read with the page, once`() {
+        val nine = ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0).toInstant()
+        server.answer(
+            "GET /v1/visit-offers",
+            """{"offers":[{"id":"o1","task_id":"t2","conversation_id":"c1","picked":1,"times":[{"starts_at":"$nine","ends_at":"$nine"}]}]}""",
+        )
+        open("""{"waiting_on_you":[${waiting("c1")}]}""", until = "They picked tomorrow 9 AM, not booked yet")
+        assertEquals(listOf("GET /v1/visit-offers"), server.asked.filter { "visit-offers" in it })
+    }
+
+    @Test
+    fun `without the offered times a customer's text stands as it was`() {
+        server.answers["GET /v1/visit-offers"] = MockResponse(code = 404, body = """{"error":{"code":"not_found","message":"Not found."}}""")
+        open("""{"waiting_on_you":[${waiting("c1")}]}""", until = "Maria Alvarez")
+        waitFor("2")
+        compose.waitUntil(WAIT_MS) { compose.waitForIdle(); server.asked.any { "visit-offers" in it } }
+        compose.onNodeWithText("Not found", substring = true).assertDoesNotExist()
     }
 
     @Test
