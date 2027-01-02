@@ -4,8 +4,11 @@ import { tryWords } from "@/i18n/sample-business";
 import { dayFromKey, mondayOf, shiftDay } from "@/components/tasks/day-keys";
 import type { DayMove, FilledWeek, PlannerBooking, PlannerWeek } from "@/components/tasks/planner-data";
 import type {
-  Call, ChecklistTask, CompanyAiSettings, ContactListItem, ConversationDetail, ConversationListItem, ConversationSnippet, ForYou, Me, Message, ReplySuggestions, SearchResult, Tag, Task, TaskDetail, Template,
+  Call, ChecklistTask, CompanyAiSettings, ContactListItem, ConversationDetail, ConversationListItem, ConversationSnippet, ForYou, Me, MemberThreadState, Message, OptOut, ReplySuggestions, SearchResult, Tag, Task, TaskDetail, TaskFeedPerson, TaskRelation, Template,
 } from "@/lib/api/types";
+import type { RepeatRequest } from "@/components/tasks/task-planning";
+import type { TaskAddressInput } from "@/lib/api/tasks";
+import type { ActivityItem } from "@/lib/api/record-activity";
 import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type { TrashKind, TrashRow } from "@/lib/api/trash";
 
@@ -13,6 +16,7 @@ import { isWeekend, minutesAgo, momentOf, nextThursday, today, workDay, zone } f
 import { DAY, tryCompany } from "./company";
 import { leadSources, payoutAccount, pipeline, responseTime, satisfaction, usage } from "./figures";
 import { COMPANY, FIRST, NUMBER, YOU } from "./ids";
+import { comesBackOn, repeatOf, TaskExtras } from "./task-extras";
 
 const SAM = "30000000-0000-4000-8000-000000000002";
 const JO = "30000000-0000-4000-8000-000000000003";
@@ -60,7 +64,7 @@ const newest = <T,>(rows: T[], when: (row: T) => string) => rows.toSorted((a, b)
 const NOTHING = [
   "/v1/blocked-senders", "/v1/invites/mine", "/v1/lead-sources", "/v1/notifications", "/v1/spam-review", "/v1/contacts/duplicates",
   "/v1/contacts/:id/activity", "/v1/contacts/:id/attachments", "/v1/conversations/:id/arrived", "/v1/conversations/:id/attachments",
-  "/v1/conversations/:id/events", "/v1/tasks/:id/activity", "/v1/tasks/:id/links", "/v1/tasks/:id/record-activity",
+  "/v1/conversations/:id/events",
 ];
 
 const nextDays = (from: string, count: number) =>
@@ -79,6 +83,18 @@ function lastWords(thread: Thread): ConversationSnippet | null {
 function finish(task: Work, done: boolean) {
   task.done_at = done ? minutesAgo(0) : null;
   task.done_by_user_id = done ? YOU : null;
+}
+
+/** Put aside until later. */
+const isAsleep = ({ snoozed_until }: Thread): boolean => Boolean(snoozed_until && snoozed_until > minutesAgo(0));
+
+function wake(thread: Thread) {
+  Object.assign(thread, { snoozed_until: null, snooze_note: null, snooze_kind: null });
+}
+
+function hear(thread: Thread, change: MemberThreadState): MemberThreadState {
+  const { muted, muted_until, followed } = Object.assign(thread, change);
+  return { muted, muted_until, followed };
 }
 
 /** The hours of these days that are still to come, two at a time. */
@@ -111,6 +127,9 @@ export class Office {
   private readonly threads: Thread[] = [];
   private readonly tags: Tag[];
   private readonly tasks: Work[] = [];
+  private readonly extras = new TaskExtras();
+  /** The next one of each repeating task that is done. */
+  private readonly nextTasks = new Map<string, Work>();
   private bookings: Booking[] = [];
   private readonly calls: Call[] = [];
   private readonly waiting: ScheduledMessage[] = [];
@@ -186,6 +205,7 @@ export class Office {
     const check = this.task({
       title: boiler.task, thread: yearly, assignee_ids: [JO], due_on: workDay(1), addr_street: boiler.address,
       checklist: boiler.steps.map((text) => ({ id: this.id(), text, done: false })),
+      repeat: repeatOf(this.id(), { kind: "schedule", unit: "year", every: 1, ends: { kind: "never" } }),
     });
     const garden = this.task({ title: tap, contact: owen, assignee_ids: [SAM] });
     this.task({ title: pickUp, assignee_ids: [YOU], due_on: today() });
@@ -202,6 +222,11 @@ export class Office {
       const person = index % 2 ? JO : SAM;
       const job = this.task({ title, contact: index % 2 ? owen : grace, assignee_ids: [person], done_at: minutesAgo((index + 1) * DAY) });
       visit(job, person, workDay(-1 - index), index % 2 ? "09:00" : "13:00", index % 2 ? "12:00" : "16:00");
+    }
+
+    for (const task of this.tasks) {
+      task.created_at = minutesAgo(6 * DAY);
+      if (task.done_at) this.extras.event(task.id, this.id(), "done", this.person(task.assignee_ids[0]), task.done_at);
     }
 
     this.call(ben, drains, { outcome: "missed", ended_reason: "caller_hung_up", started_at: minutesAgo(118) });
@@ -305,7 +330,7 @@ export class Office {
       : ["mark_new", "mark_open", "mark_waiting", "close"].filter((action) => action !== `mark_${row.status}`);
     return {
       ...row, contact: { id: customer.id, name: customer.name, phone_e164: customer.phone_e164 },
-      last_message: lastWords(thread), allowed_actions: actions,
+      last_message: lastWords(thread), allowed_actions: actions, opted_out: customer.opted_out,
     };
   }
 
@@ -313,7 +338,7 @@ export class Office {
     const { last_message: _last, unread: _unread, ...row } = this.threadRow(thread);
     const contact = rowOf(this.customers, thread.contact_id);
     return {
-      ...row, contact, opt_out_source: null, viewer_level: "text", open_alert: null, last_read_at: thread.read_at,
+      ...row, contact, opt_out_source: contact.opt_out_source ?? null, viewer_level: "text", open_alert: null, last_read_at: thread.read_at,
       destination_clock: { timezone: zone(), source: "area_code", local_hour: new Date().getHours(), quiet: false },
       messages: this.messagesOf(thread),
     };
@@ -352,7 +377,7 @@ export class Office {
   private taskPage(task: Work): TaskDetail {
     const source = this.threads.flatMap(({ messages }) => messages).find(({ id }) => id === task.message_id);
     return {
-      ...this.taskRow(task), visits: this.visitsOf(task), subscribed: false, next_task: null, last_task: null, on_my_way: null,
+      ...this.taskRow(task), visits: this.visitsOf(task), subscribed: this.extras.isHeard(task.id), next_task: this.nextOf(task), last_task: null, on_my_way: null,
       reminders: this.remindersOf(task), assignee: this.person(task.assignee_ids[0] ?? null), created_by: this.person(task.created_by_user_id),
       source_message: source ?? null, source_call: null, attachments: [], photo_share: null, activity: [], viewer_level: "text",
       customer_conversation_id: this.threads.find(({ contact_id }) => contact_id === task.contact_id)?.id ?? null,
@@ -402,7 +427,7 @@ export class Office {
   }
 
   private forYou(): ForYou {
-    const open = this.threads.filter(({ status }) => status !== "closed");
+    const open = this.threads.filter((thread) => thread.status !== "closed" && !isAsleep(thread));
     const isWaiting = (thread: Thread) => thread.messages.findLast(({ direction }) => direction !== "note")?.direction === "inbound" && thread.status !== "waiting";
     const row = (thread: Thread) => ({
       conversation_id: thread.id, status: thread.status, contact: this.threadRow(thread).contact, last_message_at: thread.last_message_at,
@@ -446,6 +471,7 @@ export class Office {
       setTimeout(() => {
         const answer = this.message(thread, { direction: "inbound", body: reply });
         thread.unread = true;
+        wake(thread);
         this.tell("message.created", { conversation_id: thread.id, message_id: answer.id, direction: "inbound" });
       }, ANSWERS_MS);
     }
@@ -550,9 +576,51 @@ export class Office {
     if ("due_at" in body) task.due_time_set = body.due_at !== null;
     if (typeof body.due_at === "string") task.due_on = null;
     if (typeof body.due_on === "string") task.due_at = null;
-    if ("done" in body) finish(task, body.done === true);
+    if ("address" in body) {
+      const at = body.address as TaskAddressInput | null;
+      Object.assign(task, {
+        addr_street: at?.street ?? null, addr_unit: at?.unit ?? null, addr_city: at?.city ?? null, addr_state: at?.state ?? null,
+        addr_postal_code: at?.postal_code ?? null, addr_country: at?.country ?? null, addr_provenance: at?.provenance ?? null,
+      });
+    }
+    if ("repeat" in body) task.repeat = body.repeat ? repeatOf(task.repeat?.id ?? this.id(), body.repeat as RepeatRequest) : null;
+    if ("done" in body && body.done !== (task.done_at !== null)) this.finishTask(task, body.done === true);
     task.updated_at = minutesAgo(0);
     return this.taskRow(task);
+  }
+
+  /** A repeating task comes back when it is done, and doesn't when that is taken back. */
+  private finishTask(task: Work, done: boolean) {
+    const day = done ? comesBackOn(task.repeat, task.due_on ?? null) : null;
+    const next = this.nextTasks.get(task.id);
+    if (next && !done) this.tasks.splice(this.tasks.indexOf(next), 1);
+    this.nextTasks.delete(task.id);
+    if (day) {
+      const { id: _id, number: _number, done_at: _done, done_by_user_id: _by, confirmed_at: _at, confirmed_by: _who, contact: _contact, ...same } = task;
+      this.nextTasks.set(task.id, this.task({
+        ...same, due_on: day, due_at: null, due_time_set: false, created_at: minutesAgo(0), message_id: null,
+        labels: [...task.labels], checklist: task.checklist.map(({ text }) => ({ id: this.id(), text, done: false })),
+      }));
+    }
+    finish(task, done);
+    this.extras.event(task.id, this.id(), done ? "done" : "reopened", this.person(YOU));
+  }
+
+  private nextOf(task: Work): TaskDetail["next_task"] {
+    const next = this.nextTasks.get(task.id);
+    return next && this.tasks.includes(next) && !next.done_at ? { id: next.id, due_at: next.due_at, due_on: next.due_on, scheduled_at: null } : null;
+  }
+
+  /** What was done to it, newest first. Its notes stand on their own. */
+  private historyOf(task: Work): ActivityItem[] {
+    const line = (id: string, kind: string, person: TaskFeedPerson | null, occurred_at: string): ActivityItem => ({
+      id, kind, category: "change", occurred_at, payload: {}, source: { type: "task", id: task.id, conversation_id: task.conversation_id },
+      actor: { type: "member", user_id: person?.user_id ?? null, display_name: person?.display_name ?? null },
+    });
+    return [
+      ...this.extras.feed(task.id).flatMap((item) => (item.kind === "event" ? [line(item.id, item.event === "done" ? "completed" : item.event, item.actor, item.created_at)] : [])),
+      line(task.id, "created", this.person(task.created_by_user_id), task.created_at),
+    ];
   }
 
   private book(body: Body) {
@@ -646,7 +714,7 @@ export class Office {
       return !(params.get("pinned") === "only" && !thread.pinned_at) &&
         !(params.get("is_spam") === "true" && !thread.is_spam) && !(params.get("is_spam") !== "true" && thread.is_spam) &&
         !(params.get("status") && thread.status !== params.get("status")) &&
-        !(params.get("unread") === "true" && !thread.unread) &&
+        !(params.get("unread") === "true" && !thread.unread) && (params.get("snoozed") === "all" || (params.get("snoozed") === "only") === isAsleep(thread)) &&
         !(assigned && thread.assigned_user_id !== (assigned === "me" ? YOU : assigned)) &&
         !(params.get("unassigned") === "true" && thread.assigned_user_id !== null) &&
         !(params.get("tag_id") && !thread.tags.some(({ id }) => id === params.get("tag_id"))) &&
@@ -713,6 +781,12 @@ export class Office {
     return this.threadRow(thread);
   }
 
+  /** Somebody asked for no more texts, or for them again. */
+  private optOut(id: string, out: boolean): OptOut {
+    const customer = Object.assign(rowOf(this.customers, id), { opted_out: out, opt_out_source: out ? "manual" : null });
+    return { id, phone_e164: customer.phone_e164, source: "manual", created_at: minutesAgo(0), revoked_at: out ? null : minutesAgo(0) };
+  }
+
   private messageById(id: string): Message {
     return rowOf(this.threads.flatMap(({ messages }) => messages), id);
   }
@@ -723,7 +797,7 @@ export class Office {
     if (typeof body.pinned === "boolean") Object.assign(message, { pinned_at: body.pinned ? now : null, pinned_by_user_id: body.pinned ? YOU : null });
     if (typeof body.done === "boolean") {
       Object.assign(message, { done_at: body.done ? now : null, done_by_user_id: body.done ? YOU : null });
-      for (const task of this.tasks) if (task.message_id === message.id) finish(task, body.done);
+      for (const task of this.tasks) if (task.message_id === message.id && body.done !== (task.done_at !== null)) this.finishTask(task, body.done);
     }
     return this.messageRow(message);
   }
@@ -813,6 +887,23 @@ export class Office {
     "POST /v1/conversations/:id/notes": ([id], _, body) => this.messageRow(this.message(rowOf(this.threads, id), {
       direction: "note", body: asText(body.body), sent_by_user_id: YOU, task_id: typeof body.task_id === "string" ? body.task_id : null,
     })),
+    "POST /v1/conversations/:id/snooze": ([id], _, body) => {
+      const note = asText(body.note) || null;
+      Object.assign(rowOf(this.threads, id), { snoozed_until: asText(body.until), snooze_note: note, snooze_kind: body.kind ?? "snooze" });
+      return { until: body.until, note };
+    },
+    "DELETE /v1/conversations/:id/snooze": ([id]) => wake(rowOf(this.threads, id)),
+    "PUT /v1/conversations/:id/mute": ([id], _, body) => {
+      const hours = { "1h": 1, "8h": 8, "1w": 168 }[asText(body.duration)];
+      return hear(rowOf(this.threads, id), { muted: true, muted_until: hours ? minutesAgo(-60 * hours) : null });
+    },
+    "DELETE /v1/conversations/:id/mute": ([id]) => hear(rowOf(this.threads, id), { muted: false, muted_until: null }),
+    "PUT /v1/conversations/:id/follow": ([id]) => hear(rowOf(this.threads, id), { followed: true }),
+    "DELETE /v1/conversations/:id/follow": ([id]) => hear(rowOf(this.threads, id), { followed: false }),
+    "POST /v1/conversations/:id/opt-out": ([id]) => this.optOut(rowOf(this.threads, id).contact_id, true),
+    "DELETE /v1/conversations/:id/opt-out": ([id]) => this.optOut(rowOf(this.threads, id).contact_id, false),
+    "POST /v1/contacts/:id/opt-out": ([id]) => this.optOut(id, true),
+    "POST /v1/contacts/:id/opt-out/revoke": ([id]) => this.optOut(id, false),
     "POST /v1/conversations/:id/tags": ([id], _, body) => this.tagIn(rowOf(this.threads, id).tags, body),
     "DELETE /v1/conversations/:id/tags/:id": ([id, tag]) => {
       const thread = rowOf(this.threads, id);
@@ -866,6 +957,37 @@ export class Office {
     "GET /v1/tasks/:id": ([id]) => this.taskPage(rowOf(this.tasks, id)),
     "PATCH /v1/tasks/:id": ([id], _, body) => this.changeTask(rowOf(this.tasks, id), body),
     "PUT /v1/tasks/:id/reminders": ([id], _, body) => this.taskRow(Object.assign(rowOf(this.tasks, id), { reminders_off: body.off === true })),
+    "POST /v1/tasks/:id/subscription": ([id]) => this.extras.hears(id, true),
+    "DELETE /v1/tasks/:id/subscription": ([id]) => this.extras.hears(id, false),
+    "PUT /v1/tasks/:id/confirmation": ([id], _, body) => {
+      const { confirmed_at, confirmed_by } = Object.assign(rowOf(this.tasks, id), body.confirmed === true
+        ? { confirmed_at: minutesAgo(0), confirmed_by: "crew" as const } : { confirmed_at: null, confirmed_by: null });
+      return { confirmed_at, confirmed_by };
+    },
+    "POST /v1/tasks/:id/tags": ([id], _, body) => {
+      const { labels } = rowOf(this.tasks, id);
+      return { tag: this.tagIn(labels, body), labels };
+    },
+    "DELETE /v1/tasks/:id/tags/:id": ([id, tag]) => {
+      const task = rowOf(this.tasks, id);
+      task.labels = task.labels.filter((one) => one.id !== tag);
+    },
+    "GET /v1/tasks/:id/activity": ([id]) => page(this.extras.feed(rowOf(this.tasks, id).id)),
+    "GET /v1/tasks/:id/record-activity": ([id]) => page(this.historyOf(rowOf(this.tasks, id))),
+    "POST /v1/tasks/:id/comments": ([id], _, body) => this.extras.add(rowOf(this.tasks, id).id, {
+      kind: "comment", id: this.id(), body: asText(body.body), author: this.person(YOU), edited_at: null, attachments: [], created_at: minutesAgo(0),
+    }),
+    "PATCH /v1/tasks/:id/comments/:id": ([id, note], _, body) => this.extras.editNote(id, note, asText(body.body)),
+    "DELETE /v1/tasks/:id/comments/:id": ([id, note]) => this.extras.dropNote(id, note),
+    "GET /v1/tasks/:id/links": ([id]) => this.extras.linksOf(id, this.tasks),
+    "POST /v1/tasks/:id/links": ([id], _, body) => {
+      this.extras.link(id, body.relation as TaskRelation, rowOf(this.tasks, asText(body.task_id)).id);
+      return this.extras.linksOf(id, this.tasks);
+    },
+    "DELETE /v1/tasks/:id/links/:id": ([id, other], params) => {
+      this.extras.unlink(id, params.get("relation") as TaskRelation, other);
+      return this.extras.linksOf(id, this.tasks);
+    },
     "DELETE /v1/tasks/:id": ([id]) => this.deleteTask(id),
     "POST /v1/tasks/:id/checklist": ([id], _, body) => checklist(rowOf(this.tasks, id), (lines) => [
       ...lines, ...(body.items as { id?: string; text: string }[] | string[]).map((item) =>
