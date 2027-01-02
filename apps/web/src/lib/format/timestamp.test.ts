@@ -38,7 +38,7 @@ describe("#720 formatTimestamp", () => {
     expect(label("2026-11-11T13:00:00Z", "schedule")).toBe("Wed 8 AM");
     expect(label("2026-11-20T13:00:00Z", "schedule")).toBe("Nov 20, 8 AM");
     expect(label("2027-01-04T13:00:00Z", "schedule")).toBe("Jan 4, 8 AM");
-    expect(label("2026-11-11T13:00:00Z", "schedule", fr)).toBe("mer. 08\u{A0}h");
+    expect(label("2026-11-11T13:00:00Z", "schedule", fr)).toBe("mer. 8\u{A0}h");
   });
 
   it("TS-2: yesterday and tomorrow say so, with the time when there is room", () => {
@@ -66,6 +66,12 @@ describe("#720 formatTimestamp", () => {
   it("TS-5: French words come from the catalogue and the locale", () => {
     expect(label("2026-11-09T20:42:00Z", "short", fr)).toBe("Hier");
     expect(label("2026-11-10T19:59:40Z", "short", fr)).toBe("maintenant");
+  });
+
+  it("TS-5b: a French hour has no zero in front, beside a day or alone", () => {
+    const at = (iso: string) => formatTimestamp(iso, { style: "long", now: NOW, t: fr, timeZone: "UTC" }).replaceAll("\u00A0", " ");
+    expect(at("2026-11-12T08:05:00Z")).toBe("jeu. 8 h 05");
+    expect(at("2026-11-12T10:00:00Z")).toBe("jeu. 10 h 00");
   });
 
   it("TS-6: a bad timestamp is blank", () => {

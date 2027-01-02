@@ -13012,3 +13012,12 @@ on it and nobody's phone: the call rang everyone, and the list said otherwise.
 - **A shift of somebody who may not answer counts for nothing**, like that of somebody who has left the team. So changing a
   person to "View only" takes them off the list, and whoever their shift covered is rung again. Changing them back brings it back.
 - Nothing explains who is missing from the list. Who may answer is set under Team, where the owner chose it.
+- **What is said after putting somebody on call is the line the list shows**, with its times. "Dana is on call" at noon, over a
+  card saying that nobody is, was wrong until six.
+- The list of people has no search box. A crew is short, and on a phone the box opened the keyboard over the choices.
+- **"Tonight", "This weekend" and "The next 7 days" say their own start and end.** On a Saturday the weekend read "Friday
+  6 PM until Monday 8 AM", a Friday that has passed or one a week away.
+- **A shift starts when somebody is put on it, never earlier.** The weekend counted from Friday evening, and since the later
+  start wins (D368), whoever had been put on call on Friday night kept the phone. The server holds older apps to it too.
+- **Where everyone is rung either way, "Nobody is on call." is the whole line.** "So after-hours calls ring everyone" read as
+  if putting somebody on call would keep the other phones quiet.

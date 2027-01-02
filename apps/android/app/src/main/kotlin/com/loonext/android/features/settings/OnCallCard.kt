@@ -177,7 +177,10 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
             scope,
             workers,
             rings = t(OnCall.ringsKey(hasHours, company.after_hours_calls)),
-            onPut = ::reload,
+            onPut = { shift ->
+                reload()
+                scope.showMessage(lineOf(shift))
+            },
             onDismiss = { isAdding = false },
         )
     }
@@ -221,7 +224,7 @@ private fun PutOnCallSheet(
     people: List<Member>,
     /** What being on call does under the workspace's own after-hours setting. */
     rings: String,
-    onPut: suspend () -> Unit,
+    onPut: suspend (OnCallShift) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
@@ -231,21 +234,15 @@ private fun PutOnCallSheet(
     var preset by remember { mutableStateOf(presets.first().key) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val opened = remember { Date() }
 
     fun put() {
         busy = true
         error = null
         saves.launch {
             try {
-                // getOffset(instant), NOT rawOffset. `rawOffset` is the
-                // zone's standard offset and ignores daylight saving, so all
-                // summer it would put every shift out by an hour — a "6pm"
-                // window that starts at 5pm, silently, and only for half the
-                // year.
-                val at = Date()
-                val offset = TimeZone.getDefault().getOffset(at.time) / 60_000
-                val window = OnCall.window(preset, at, offset)
-                scope.repo.createOnCallShift(
+                val window = windowFrom(preset, Date())
+                val created = scope.repo.createOnCallShift(
                     scope.companyId,
                     OnCallShiftBody(
                         user_id = person.user_id,
@@ -253,14 +250,7 @@ private fun PutOnCallSheet(
                         ends_at = window.endsAt,
                     ),
                 )
-                onPut()
-                scope.showMessage(
-                    AppStrings.translate(
-                        locale,
-                        "settingsMore.onCallNowOn",
-                        mapOf("name" to person.display_name),
-                    ),
-                )
+                onPut(created.data)
                 onDismiss()
             } catch (cause: CancellationException) {
                 throw cause
@@ -286,7 +276,9 @@ private fun PutOnCallSheet(
             onSelect = { person = it },
         )
         ChoiceCards(
-            choices = presets.map { Choice(it.key, it.label, it.detail) },
+            choices = presets.map {
+                Choice(it.key, it.label, OnCall.windowLine(windowFrom(it.key, opened), opened, locale, ::shiftTime))
+            },
             selected = preset,
             enabled = !busy,
             onSelect = { preset = it },
@@ -298,6 +290,13 @@ private fun PutOnCallSheet(
         }
     }
 }
+
+/**
+ * getOffset(instant), NOT rawOffset. `rawOffset` is the zone's standard offset and ignores
+ * daylight saving, so all summer it would put every shift out by an hour.
+ */
+private fun windowFrom(preset: String, at: Date): OnCall.Window =
+    OnCall.window(preset, at, TimeZone.getDefault().getOffset(at.time) / 60_000)
 
 private fun parseIso(value: String): Long =
     runCatching {

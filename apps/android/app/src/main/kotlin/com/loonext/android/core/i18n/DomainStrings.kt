@@ -351,11 +351,10 @@ object DomainStrings : AppStrings.Section {
 
         // ── Who is holding the phone tonight (#244) ──────────────────────────
         "domain.onCallPresetTonight" to "Tonight",
-        "domain.onCallPresetTonightDetail" to "6 PM until 8 AM tomorrow",
         "domain.onCallPresetWeekend" to "This weekend",
-        "domain.onCallPresetWeekendDetail" to "Friday 6 PM until Monday 8 AM",
         "domain.onCallPresetWeek" to "The next 7 days",
-        "domain.onCallPresetWeekDetail" to "Starting now",
+        "domain.onCallFromTo" to "{start} to {end}",
+        "domain.onCallUntilTime" to "Until {end}",
         // States the CONSEQUENCE, which is the decision.
         "domain.onCallNobody" to "Nobody is on call.",
         "domain.onCallNobodyRings" to "Nobody is on call, so after-hours calls ring everyone.",
@@ -937,11 +936,10 @@ object DomainStrings : AppStrings.Section {
         // ── Who is holding the phone tonight (#244) ──────────────────────────
         // "Quart" for a shift, as web's on-call card already says.
         "domain.onCallPresetTonight" to "Ce soir",
-        "domain.onCallPresetTonightDetail" to "De 18 h à 8 h demain",
         "domain.onCallPresetWeekend" to "Cette fin de semaine",
-        "domain.onCallPresetWeekendDetail" to "Du vendredi 18 h au lundi 8 h",
         "domain.onCallPresetWeek" to "Les 7 prochains jours",
-        "domain.onCallPresetWeekDetail" to "À partir de maintenant",
+        "domain.onCallFromTo" to "De {start} à {end}",
+        "domain.onCallUntilTime" to "Fin : {end}",
         "domain.onCallNobody" to "Personne n'est de garde.",
         "domain.onCallNobodyRings" to
             "Personne n'est de garde, alors les appels en dehors des heures font sonner tout le monde.",

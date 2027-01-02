@@ -59,7 +59,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallWho" to "Who",
         "settingsMore.onCallUpcoming" to "{name}, {start} to {end}",
         "settingsMore.onCallLater" to "Coming up",
-        "settingsMore.onCallNowOn" to "{name} is on call",
         "settingsMore.someone" to "Someone",
         "settingsMore.remove" to "Remove",
 
@@ -1144,7 +1143,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.onCallWho" to "Qui",
         "settingsMore.onCallUpcoming" to "{name}, de {start} à {end}",
         "settingsMore.onCallLater" to "À venir",
-        "settingsMore.onCallNowOn" to "{name} est de garde",
         "settingsMore.someone" to "Quelqu'un",
         "settingsMore.remove" to "Retirer",
 

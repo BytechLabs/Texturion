@@ -11,6 +11,7 @@ import {
   onCallLine,
   onCallRingsKey,
   onCallWindow,
+  onCallWindowLine,
 } from "@loonext/shared";
 import type { OnCallPreset } from "@loonext/shared";
 
@@ -28,7 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { ItemRow } from "@/components/ui/item-row";
 import { LoadError } from "@/components/ui/load-error";
-import { SearchablePicker } from "@/components/ui/searchable-picker";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sayWith, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
@@ -84,9 +85,11 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
 
   const hasHours = hasBusinessHours(company.business_hours);
 
-  const now = Date.now();
-  const isLive = (shift: OnCallShift) =>
-    new Date(shift.starts_at).getTime() <= now && new Date(shift.ends_at).getTime() > now;
+  // The clock as it is when asked: a shift that starts "now" is said after this was drawn.
+  const isLive = (shift: OnCallShift) => {
+    const now = Date.now();
+    return new Date(shift.starts_at).getTime() <= now && new Date(shift.ends_at).getTime() > now;
+  };
   const live = (shifts.data ?? []).filter(isLive);
   const later = (shifts.data ?? []).filter((shift) => !isLive(shift));
 
@@ -176,6 +179,7 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
         <PutOnCallDialog
           people={workers}
           rings={say(onCallRingsKey({ hasHours, afterHoursCalls: company.after_hours_calls }))}
+          onPut={(shift) => toast.success(lineOf(shift))}
           onClose={() => setIsAdding(false)}
         />
       )}
@@ -198,12 +202,14 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
 function PutOnCallDialog({
   people,
   rings,
+  onPut,
   onClose,
 }: {
   /** Only those who answer customers: a call rings nobody else. */
   people: Member[];
   /** What being on call does under the workspace's own after-hours setting. */
   rings: string;
+  onPut: (shift: OnCallShift) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -211,16 +217,15 @@ function PutOnCallDialog({
   const create = useCreateOnCallShift();
   const [userId, setUserId] = useState(people[0]?.user_id ?? "");
   const [preset, setPreset] = useState<OnCallPreset>("tonight");
+  const now = new Date();
 
   async function put() {
-    const person = people.find((member) => member.user_id === userId);
-    if (!person) return;
     try {
-      await create.mutateAsync({
+      const { data: shift } = await create.mutateAsync({
         user_id: userId,
         ...onCallWindow(preset, new Date(), offsetMinutesNow()),
       });
-      toast.success(t("settingsMore.onCallPersonOnCall", { name: person.display_name }));
+      onPut(shift);
       onClose();
     } catch (error) {
       toast.error(
@@ -237,7 +242,7 @@ function PutOnCallDialog({
           <DialogDescription>{rings}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <SearchablePicker
+          <SimpleSelect
             id="on-call-member"
             value={userId}
             onValueChange={setUserId}
@@ -255,7 +260,12 @@ function PutOnCallDialog({
             options={ON_CALL_PRESETS.map((option) => ({
               value: option.key,
               label: say(option.label),
-              description: say(option.detail),
+              description: onCallWindowLine(
+                onCallWindow(option.key, now, offsetMinutesNow()),
+                now,
+                (iso) => shiftTime(iso, t),
+                say,
+              ),
             }))}
           />
         </div>

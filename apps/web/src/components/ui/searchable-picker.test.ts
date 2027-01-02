@@ -99,7 +99,7 @@ describe("#746 one SearchablePicker", () => {
     expect(users).toEqual(
       expect.arrayContaining([
         "components/settings/timezone-select.tsx",
-        "components/settings/on-call-card.tsx",
+        "components/tasks/booking-form.tsx",
       ]),
     );
   });
