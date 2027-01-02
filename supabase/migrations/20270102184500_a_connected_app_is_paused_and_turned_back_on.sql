@@ -21,8 +21,8 @@
 --     Anybody else is told there is no such connection, whether there is or not.
 --   - Pausing takes away, so nothing else is asked: no proof, and it is taken
 --     while "This wasn't me" holds.
---   - A pause by whoever runs the workspace goes over the pause somebody set
---     for their own app, and is then theirs to lift.
+--   - A pause stays whose it is: pausing what is paused already changes
+--     nothing, whoever asks.
 --   - Turning back on gives back. What we paused, nobody here turns back on.
 --     What somebody paused for their own app, only they turn back on, and only
 --     while they could still let an app in for themselves. Anything else is
