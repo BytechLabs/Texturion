@@ -1768,9 +1768,8 @@ private struct ThreadBody: View {
         } else {
             onNewQuote = nil
         }
-        // The form draws once the workspace's own answer is in, so the menu waits for it too.
         let onAskForPayment: (@MainActor () -> Void)?
-        if detail.viewer_level == "text", !viewerReadOnly, moneyState.payments?.account != nil {
+        if detail.viewer_level == "text", !viewerReadOnly, moneyState.payments?.canStart == true {
             onAskForPayment = { @MainActor in moneyState.askForNewPayment() }
         } else {
             onAskForPayment = nil

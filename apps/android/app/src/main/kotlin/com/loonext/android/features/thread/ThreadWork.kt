@@ -3,6 +3,7 @@ package com.loonext.android.features.thread
 import android.icu.text.ListFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -247,6 +248,8 @@ internal fun rememberThreadMoney(
     val formOpen = onClose != null
     val openForm by rememberUpdatedState(onOpenForm)
     LaunchedEffect(formOpen) { if (formOpen) openForm() }
+    val page by graph.storeCache.flowOf<PaymentRequestPage>(CacheKeys.paymentRequests(controller.companyId, conversationId))
+        .collectAsState()
     return ThreadMoney(
         payments = payments.rows,
         quotes = quotes.rows,
@@ -256,8 +259,8 @@ internal fun rememberThreadMoney(
             agreed = null
             quoting = true
         }) else null,
-        askForPayment = if (canAct && account != null) ({
-            val page = graph.storeCache.flowOf<PaymentRequestPage>(CacheKeys.paymentRequests(controller.companyId, conversationId)).value
+        // Not before the work finished last is known, or the form would open without it.
+        askForPayment = if (canAct && account != null && (page != null || payments.failed)) ({
             ask(page?.work_done?.let { PaymentPrefill(it.title, taskId = it.task_id, isGuess = true) })
         }) else null,
         failed = payments.failed || quotes.failed,
