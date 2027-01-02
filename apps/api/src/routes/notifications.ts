@@ -137,7 +137,7 @@ const deliverySchema = z
     { error: "Unknown notification category" },
   );
 
-const prefsSchema = z.object({
+export const prefsSchema = z.object({
   email_enabled: z.boolean(),
   push_enabled: z.boolean(),
   /**
@@ -461,13 +461,13 @@ interface NotificationRow {
   unread: boolean;
 }
 
-const markReadSchema = z.object({
+export const markReadSchema = z.object({
   // A notification's created_at: advance the watermark to it, marking that
   // item and everything older read. ISO 8601 with offset (matches cursor ts).
   before: z.iso.datetime({ offset: true }),
 });
 
-const markOneReadSchema = z.object({
+export const markOneReadSchema = z.object({
   // The tapped item's created_at exactly as the feed returned it. The RPC
   // stores it beside the id so watermark advances can prune covered rows and
   // an already-covered item is a clean no-op (#188).
