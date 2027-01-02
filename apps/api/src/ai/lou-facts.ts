@@ -2446,7 +2446,6 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         problem(`[[${reference}]] is no number the actions tool gave you. Ask actions about elsewhere, and write the number of the line that fits, as in [[where T9]].`);
         return;
       }
-      if (inDraft) { problem("[[where ...]] tells the person where they do something. It does not go in a draft or a note."); return; }
       nothing = true;
       theirsShown = true;
       parts.push(server(told));
@@ -2458,7 +2457,6 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         problem("[[proposed]] stands over a change the propose tool kept in this answer, and none is kept. Propose it first, or answer without it.");
         return;
       }
-      if (inDraft) { problem("[[proposed]] tells the person that a change waits under the answer. It does not go in a draft or a note."); return; }
       nothing = true;
       theirsShown = true;
       parts.push(server(ledger.proposed));

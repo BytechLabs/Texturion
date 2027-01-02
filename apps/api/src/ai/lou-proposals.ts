@@ -407,7 +407,7 @@ export async function louResolveChange(
       // A bare row has no third part.
       const column = found[3] ?? null;
       // The row itself: written bare, or with its own id column after it.
-      if (column === null || (isOwnRecord(one.table, column) && leadsTo(one.table, column) !== table)) {
+      if (column === null || isOwnRecord(one.table, column)) {
         if (one.table === table) return one.id;
         // A row of the crew is a person, and whose it is the server reads.
         if (want !== PERSON || one.table !== "company_members") throw new RefusedError("wrong_kind_of_row", at, want);

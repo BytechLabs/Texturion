@@ -1109,9 +1109,11 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
       const points = turn("[[proposed]]", [], 0.2);
       // Nothing was proposed, so there is nothing for it to stand over, whether Lou may propose or not.
       for (const proposes of [true, false]) {
-        const { ask } = scripted(turn(null, [lookUp], 0.2), points, points, points, points);
+        const { ask, requests } = scripted(turn(null, [lookUp], 0.2), points, points, points, points);
         const none = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes });
         expect(none.outcome, String(proposes)).toBe("found_only");
+        // Lou is told why, at the first try: the check itself lets the sentence through for nothing.
+        expect(JSON.stringify(requests[2]?.messages), String(proposes)).toContain("[[proposed]] stands over a change the propose tool kept in this answer, and none is kept.");
         expect(JSON.stringify(none.parts), String(proposes)).not.toContain(LOU_PROPOSED_WORDS.en);
       }
       // Proposed, and lost on the way to being written down: the check let the sentence through, and it is not shown.

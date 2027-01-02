@@ -2495,6 +2495,9 @@ describe("an answer with nothing looked up", () => {
   });
 });
 
+const IN_A_DRAFT = "In a draft, double square brackets take one value of one row, as in [[L1.1.due_at]], and nothing else. Put a list, a count, a sum or a conversion before the draft.";
+const IN_A_NOTE = "A note in double round brackets holds a sum and no reference. Put the reference outside it, in a sentence of its own.";
+
 describe("where the person does something themselves", () => {
   const PLAN = 'Changing the plan: Settings, Billing, "Plan".';
   const HEARD = { person: ["Change our plan to the cheaper one."], names: ["Sam", "Sample Shop"] };
@@ -2547,6 +2550,18 @@ describe("where the person does something themselves", () => {
     }
   });
 
+  it("never goes in a draft or a note, which a customer or the crew would read", () => {
+    // A draft takes one value of one row and nothing else, and a note a sum: the rule that holds for every reference.
+    for (const [written, why] of [
+      ["Here is a draft:\n> [[where T9]]", IN_A_DRAFT],
+      ["Here is a draft:\n> Hi Pat,\n> [[where T9]]", IN_A_DRAFT],
+      ["(([[where T9]]))", IN_A_NOTE],
+    ] as const) {
+      const checked = check(written);
+      expect(checked.ok ? [] : checked.problems, written).toContain(why);
+    }
+  });
+
   it("is said in the words that were kept, whatever they are, and in no others", () => {
     const ledger = new LouLedger({ ...TORONTO, locale: "fr" });
     ledger.theirs.set(9, "Changer de forfait : Paramètres, Facturation, « Forfait ».");
@@ -2588,6 +2603,13 @@ describe("what stands over a change Lou proposed", () => {
     const checked = louCheckAnswer("[[proposed]]", kept(null), HEARD);
     expect(checked.ok).toBe(false);
     expect(checked.ok ? [] : checked.problems).toContain("[[proposed]] stands over a change the propose tool kept in this answer, and none is kept. Propose it first, or answer without it.");
+  });
+
+  it("never goes in a draft or a note", () => {
+    const checked = louCheckAnswer("Here is a draft:\n> [[proposed]]", kept(), HEARD);
+    expect(checked.ok ? [] : checked.problems).toContain(IN_A_DRAFT);
+    const noted = louCheckAnswer("[[L1.1.title]] (([[proposed]]))", kept(), HEARD);
+    expect(noted.ok ? [] : noted.problems).toContain(IN_A_NOTE);
   });
 
   it("leaves Lou's own words beside it held to what they are held to anywhere", () => {

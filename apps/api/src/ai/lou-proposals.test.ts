@@ -6,6 +6,7 @@ import { LouLedger } from "./lou-facts";
 import follows from "./lou-follows.json";
 import { LOU_OPERATIONS, louCheckRequest, louOperation, louRequestShape, louTyped } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
+import { louOwnIdColumn } from "./lou-query";
 import {
   LOU_FIELD_TABLES,
   LOU_FIELDS_NOT_YET,
@@ -267,6 +268,19 @@ describe("a true-or-false or a number written in quotes", () => {
     const row = (op: string, body: z.ZodType): LouOperation => ({ op, press: "crew_change", capability: "conversations.note", says: "A sample.", body, query: null, reaches: null, withheld: [] });
     const made = row("PATCH /v1/sample/:id", z.object({ on: z.boolean().nullable(), count: z.number().nullable(), either: z.union([z.boolean(), z.string()]), list: z.array(z.object({ ok: z.boolean() })) }));
     expect(louTyped(made, { on: "true", count: "2.5", either: "true", list: [{ ok: "false" }, { ok: true }] }).body).toEqual({ on: true, count: 2.5, either: "true", list: [{ ok: false }, { ok: true }] });
+    // A number with a point is written the one plain way too.
+    for (const said of [" 2.5", "2.5 ", "1.2.3", ".5", "5.", "2,5", "2.5e3", "--2", "0.1234567"]) expect(louTyped(made, { count: said }).body, said).toEqual({ count: said });
+    expect(louTyped(made, { count: "-0.25" }).body).toEqual({ count: -0.25 });
+  });
+
+  it("stands on no table keeping its own id in a column that is also a link", () => {
+    // A row with its own id column after it is the row itself. Were that column a link too, which of the two was meant
+    // would have to be decided: this fails then, and somebody decides.
+    for (const [table, links] of Object.entries(follows as Record<string, Record<string, string>>)) {
+      const own = louOwnIdColumn(table);
+      expect(own === null ? [] : Object.keys(links), table).not.toContain(own);
+      expect(Object.keys(links), table).not.toContain("id");
+    }
   });
 });
 
