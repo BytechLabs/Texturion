@@ -6,6 +6,7 @@ import com.loonext.android.core.dashboard.NeedsYou
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.ConversationSnippet
 import com.loonext.android.core.model.ForYou
+import com.loonext.android.core.model.ForYouDispute
 import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTask
@@ -16,6 +17,11 @@ import java.time.ZonedDateTime
 /** One row of the list at the top of For you. */
 internal sealed interface NeedRow : Need {
     data class TextAlert(val item: ForYouTextAlert) : NeedRow {
+        override val kind = NeedKind.TEXT_ALERT
+        override val id get() = item.conversation_id
+    }
+
+    data class Dispute(val item: ForYouDispute) : NeedRow {
         override val kind = NeedKind.TEXT_ALERT
         override val id get() = item.conversation_id
     }
@@ -67,6 +73,8 @@ private fun ForYouTask.isVisitToday(now: ZonedDateTime): Boolean {
 /** D262: everything that needs this member today, in the order to deal with it. */
 internal fun ForYou.needsYou(now: ZonedDateTime): List<NeedRow> = NeedsYou.inOrder(
     buildList {
+        // First, because it has a day after which the money is gone.
+        disputes.mapTo(this) { NeedRow.Dispute(it) }
         text_alerts.mapTo(this) { NeedRow.TextAlert(it) }
         not_told.mapTo(this) {
             val contact = ContactSummary(id = "", name = it.recipient, phone_e164 = it.phone_e164.orEmpty())

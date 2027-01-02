@@ -74,7 +74,7 @@ export default function PortTimingPage() {
   if (!ready || !onboarding.snapshot || ports.isLoading) return <StepLoading />;
 
   const { companyId } = onboarding;
-  const progress = stepProgress("number");
+  const progress = stepProgress("number", { port: "timing" });
 
   async function onSubmit() {
     setError(null);

@@ -343,6 +343,7 @@ export const LOU_WHY_NOT = {
     of: {
       "DELETE /v1/members/:id": ["{who} is already off the team, so there is nothing to change.", "{who} ne fait déjà plus partie de l'équipe. Il n'y a rien à changer."],
       "POST /v1/planner/time-off": ["{who} is no longer on the team, so I can't add time off for them.", "{who} ne fait plus partie de l'équipe, alors je ne peux pas lui ajouter de congé."],
+      "POST /v1/on-call": ["{who} is no longer on the team, so I can't put them on call.", "{who} ne fait plus partie de l'équipe, alors je ne peux pas mettre cette personne de garde."],
     },
   },
   // The second half is the app's own words for it.

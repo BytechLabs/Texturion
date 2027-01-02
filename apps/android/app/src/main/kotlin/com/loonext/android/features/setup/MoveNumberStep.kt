@@ -19,6 +19,7 @@ import com.loonext.android.features.settings.DayPicker
 import com.loonext.android.features.settings.LabeledSwitchRow
 import com.loonext.android.features.settings.PortForm
 import com.loonext.android.features.settings.PortFormFields
+import com.loonext.android.features.settings.needsTransferPin
 import com.loonext.android.features.settings.SettingsRepository
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.core.time.TimestampFormat
@@ -84,7 +85,7 @@ internal fun MoveNumberStep(
             ContinueButton(step) {
                 when {
                     !form.hasAccount() -> text("setup.moveCarrierMissing")
-                    isWireless && !form.hasPin() -> text("setup.movePinMissing")
+                    needsTransferPin(country, isWireless) && !form.hasPin() -> text("setup.movePinMissing")
                     else -> null.also { open(MovePage.ADDRESS) }
                 }
             }

@@ -1,6 +1,10 @@
 "use client";
 
-import { readRejection, RESUBMISSION_WAIT_KEY } from "@loonext/shared";
+import {
+  needsTransferPin,
+  readRejection,
+  RESUBMISSION_WAIT_KEY,
+} from "@loonext/shared";
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -121,7 +125,7 @@ function whatToFix(port: PortRequest): ReadonlySet<string> | null {
     ...fixes.keys(),
     ...(fixes.has("service_street") ? ADDRESS_REST : []),
     ...(port.has_account_number ? [] : ["account_number"]),
-    ...(port.is_wireless && !port.has_pin ? ["pin_passcode"] : []),
+    ...(needsTransferPin(port) && !port.has_pin ? ["pin_passcode"] : []),
     ...missingDocuments(port),
   ]);
 }
@@ -204,10 +208,12 @@ function PortFixForm({
   );
   // These two are never sent back to us, so an empty box keeps what is saved. Not once it
   // was turned down: the same wrong one would go out again.
-  const maySkip = (key: string) =>
+  const isOnFile = (key: string) =>
     !fixes.has(key) &&
     ((key === "account_number" && port.has_account_number) ||
       (key === "pin_passcode" && port.has_pin));
+  const isPinOptional = !fixes.has("pin_passcode") && !needsTransferPin(port);
+  const maySkip = (key: string) => isOnFile(key) || (key === "pin_passcode" && isPinOptional);
 
   function set(key: string, value: string) {
     setValues((v) => ({ ...v, [key]: value }));
@@ -254,7 +260,13 @@ function PortFixForm({
               const fix = fixes.get(field.key);
               return (
                 <div key={field.key} className="space-y-1.5">
-                  <Label htmlFor={`fix-${field.key}`}>{t(field.label(port.country))}</Label>
+                  <Label htmlFor={`fix-${field.key}`}>
+                    {t(
+                      field.key === "pin_passcode" && isPinOptional
+                        ? "settingsMore.transferPinIfAny"
+                        : field.label(port.country),
+                    )}
+                  </Label>
                   <Input
                     id={`fix-${field.key}`}
                     name={field.key}
@@ -265,7 +277,7 @@ function PortFixForm({
                     aria-invalid={fix ? true : undefined}
                     aria-describedby={fix ? `fix-${field.key}-help` : undefined}
                     placeholder={
-                      maySkip(field.key) ? t("settingsMore.portFixAccountOnFile") : undefined
+                      isOnFile(field.key) ? t("settingsMore.portFixAccountOnFile") : undefined
                     }
                   />
                   {fix && <RefusedHelp id={`fix-${field.key}-help`}>{t(fix)}</RefusedHelp>}

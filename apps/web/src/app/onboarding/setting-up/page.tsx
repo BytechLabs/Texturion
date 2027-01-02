@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  carrierAsksByText,
   SIGNUP_SOURCE_LABELS,
   SIGNUP_SOURCE_PROMPT,
   SIGNUP_SOURCES,
@@ -36,6 +37,7 @@ import {
 } from "@/lib/api/onboarding";
 import { usePortRequestsForCompany } from "@/lib/api/porting";
 import { formatPhone } from "@/lib/format/phone";
+import { cn } from "@/lib/utils";
 
 import { StepError, StepLoading } from "../step-shell";
 import { hasPaid, owesUsRegistration, pendingRegistrationStep } from "../steps";
@@ -322,6 +324,7 @@ function PortRow({
 
   // Carrier-side phases — honest §9 copy, nothing for the user to do here.
   let body;
+  let tone = "text-muted-foreground";
   if (phase === "date_confirmed") {
     body = t("settingsMore.portStateFocConfirmed", {
       date: switchDate(port.foc_date, t),
@@ -332,13 +335,18 @@ function PortRow({
     body = t("settingsMore.portStateMessagingException");
   } else {
     body = copy.inReviewWindow;
+    if (carrierAsksByText(port)) {
+      // The owner has 90 minutes to answer, so this isn't said quietly.
+      tone = "text-foreground";
+      body = t("settingsMore.portStateSubmittedMobile", { number: formatPhone(port.phone_e164) });
+    }
   }
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">{body}</p>
+      <p className={cn("text-sm", tone)}>{body}</p>
       <Link
         href="/settings/numbers"
-        className="inline-block text-[13px] font-medium text-primary underline-offset-4 hover:underline"
+        className="inline-block text-[13px] font-medium text-primary underline underline-offset-4"
       >
         {copy.trackLink}
       </Link>
@@ -641,7 +649,7 @@ function SettingUp() {
       <p className="text-sm text-muted-foreground">
         {provisionFailed
           ? t("shell.regNumberDelayed")
-          : provisioningWaitCopy(provisioningNumber?.created_at, now, t)}
+          : provisioningWaitCopy(provisioningNumber?.created_at, now, t, "onboarding.rowUnderAMinute")}
       </p>
     );
   }

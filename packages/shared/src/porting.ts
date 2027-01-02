@@ -21,3 +21,21 @@ export const PORT_DATED_ADVICE = [
   "settingsMore.cutoverKeepOld",
   "settingsMore.cutoverTextsTrail",
 ] as const;
+
+interface MobileTransfer {
+  country: string;
+  is_wireless: boolean;
+}
+
+/** US mobile carriers hand out a PIN for a transfer. Canadian ones go by the account number. */
+export function needsTransferPin(number: MobileTransfer): boolean {
+  return number.is_wireless && number.country === "US";
+}
+
+/**
+ * A Canadian mobile carrier texts the number first, and cancels without a "Yes" within
+ * 90 minutes. The text only arrives while that SIM is in the phone.
+ */
+export function carrierAsksByText(number: MobileTransfer): boolean {
+  return number.is_wireless && number.country === "CA";
+}

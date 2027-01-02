@@ -6,7 +6,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PortAddressPage from "./address/page";
 import PortCarrierPage from "./carrier/page";
 
-const { push, savePortDraft } = vi.hoisted(() => ({ push: vi.fn(), savePortDraft: vi.fn() }));
+const { push, savePortDraft, company } = vi.hoisted(() => ({
+  push: vi.fn(),
+  savePortDraft: vi.fn(),
+  company: { country: "US" },
+}));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/analytics/events", () => ({
@@ -17,11 +21,14 @@ vi.mock("./use-port-wizard", () => ({
   usePortWizardGuard: () => ({
     ready: true,
     port: { phoneE164: "+15125550121", isWireless: true },
-    onboarding: { status: "ready", company: { country: "US" }, snapshot: {}, savePortDraft },
+    onboarding: { status: "ready", company, snapshot: {}, savePortDraft },
   }),
 }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  company.country = "US";
+});
 afterEach(cleanup);
 
 function fill(label: RegExp, value: string) {
@@ -59,6 +66,17 @@ it("marks every missing or wrong field in one press, with the cursor in the firs
   fill(/^Transfer PIN/, "4321");
   enter(/^Transfer PIN/);
   expect(savePortDraft).toHaveBeenCalledWith(expect.objectContaining({ billingPhoneNumber: "+15125550100" }));
+  expect(push).toHaveBeenCalledWith("/onboarding/port/address");
+});
+
+it("lets a Canadian mobile number through without a PIN", () => {
+  company.country = "CA";
+  render(<PortCarrierPage />);
+  fill(/^Account holder/, "Harbour Painting");
+  fill(/^Authorized person/, "Jo Painter");
+  fill(/^Account number/, "1234");
+  enter(/^Transfer PIN \(if you have one\)/);
+  expect(savePortDraft).toHaveBeenCalledWith(expect.objectContaining({ pinPasscode: undefined }));
   expect(push).toHaveBeenCalledWith("/onboarding/port/address");
 });
 

@@ -103,6 +103,13 @@ final class PaymentChanger {
         }
     }
 
+    /// Where a dispute is answered.
+    func openStripe(_ row: PaymentRequest, locale: String?) {
+        carryOut(row.id, locale: locale) {
+            openExternal(try await self.payments.dashboardLink(companyId: self.companyId).url)
+        }
+    }
+
     private func carryOut(_ id: String, locale: String?, _ step: @escaping @MainActor () async throws -> Void) {
         guard busyId == nil else { return }
         busyId = id

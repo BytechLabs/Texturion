@@ -171,7 +171,7 @@ internal fun BookingSheet(
     // What the sheet was opened for. Its name leads to its own page.
     val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
-        ?: planned?.let { week.timesInPlan(it, start.assigneeIds, people, dates, editing) }
+        ?: planned?.let { week.timesInPlan(it, start.assigneeIds, people, dates, editing ?: task?.agreed) }
         ?: week.usualTimes(task, people.firstOrNull(), dates)
     val visit = editing?.let(week::visitOf).orEmpty()
     val left = week.visitsLeft(visit)
@@ -181,7 +181,7 @@ internal fun BookingSheet(
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
     // The late ones come first. What has a day already comes up when it is searched for.
-    val choices = (week.toBook() + week.tasks.filter { it.booked && !it.goes_on && !it.done }).map { choice ->
+    val choices = (week.toBook() + week.offered() + week.tasks.filter { it.booked && !it.goes_on && !it.done }).map { choice ->
         val next = week.bookings.firstOrNull { it.task_id == choice.id && it.date >= week.today }?.takeIf { choice.booked }
         PickerOption(
             choice.id, choice.title,

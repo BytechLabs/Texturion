@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { inSettingsGroupOrder, SETTINGS_GROUPS, visibleSettingsSections } from '@loonext/shared';
+import { canSeeSettingsSection, inSettingsGroupOrder, SETTINGS_GROUPS } from '@loonext/shared';
 import type { SettingsGroupId, SettingsSectionId } from '@loonext/shared';
 
 import { useT } from '@/i18n/provider';
@@ -16,6 +16,7 @@ import { LouIcon } from "@/components/ui/lou-icon";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
 import { useActiveCompany } from "@/lib/company/provider";
 import { shouldShowWhatsNewMarker } from "@/lib/whats-new/seen";
+import { useAppConnections } from "@/lib/api/app-connections";
 import { useCompany } from "@/lib/api/companies";
 import { cn } from "@/lib/utils";
 
@@ -284,10 +285,13 @@ export function SettingsNav({ asList = false }: { asList?: boolean }) {
   // authorization: the server's role gates are unchanged and still refuse the
   // writes, so a typed URL gets an honest refusal rather than a hidden one.
   const { role } = useActiveCompany();
-  const sections = visibleSettingsSections(
-    SETTINGS_SECTIONS,
-    (section) => section.id,
-    role,
+  // D364: Connections also lists the apps that work for the person looking. A
+  // role that is not shown the page gets its row while they have one there,
+  // and the list is asked only for them.
+  const ownApps = useAppConnections({ isEnabled: !canSeeSettingsSection("webhooks", role) });
+  const hasOwnApp = (ownApps.data?.connections.length ?? 0) > 0;
+  const sections = SETTINGS_SECTIONS.filter(
+    (section) => canSeeSettingsSection(section.id, role) || (section.id === "webhooks" && hasOwnApp),
   );
 
   // #321: a dot, and nothing else. The audience is holding a phone on a job
