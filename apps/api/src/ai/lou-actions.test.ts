@@ -125,13 +125,13 @@ describe("asking what an operation takes", () => {
   });
 
   it("tells of no field a card cannot show, and gives no shape for an operation it cannot show", async () => {
-    const { actions, refused } = await ask(["PATCH /v1/tasks/:id", "POST /v1/conversations", "DELETE /v1/planner/time-off/:id"]);
+    const { actions, refused } = await ask(["PATCH /v1/tasks/:id", "POST /v1/conversations", "DELETE /v1/on-call/:id"]);
     expect(actions.map((one) => one.name)).toEqual(["PATCH /v1/tasks/:id", "POST /v1/conversations"]);
     const told = JSON.stringify(actions);
     expect(told).toContain('"title"');
     expect(told).toContain('"scope"');
     expect(told).not.toMatch(/"address"|"repeat"|"media"|"template_edited"/u);
-    expect(refused).toEqual([{ name: "DELETE /v1/planner/time-off/:id", why: "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app." }]);
+    expect(refused).toEqual([{ name: "DELETE /v1/on-call/:id", why: "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app." }]);
   });
 
   it("says a text to a customer needs a press for each one", async () => {

@@ -188,6 +188,9 @@
     "text": ["Words", "Texte"]
   },
   "fieldsOf": {
+    "POST /v1/planner/time-off assignee_id": ["Who", "Qui"],
+    "POST /v1/planner/time-off from": ["First day off", "Premier jour de congé"],
+    "POST /v1/planner/time-off to": ["Last day off", "Dernier jour de congé"],
     "POST /v1/conversations/:id/snooze kind": ["When it comes back", "À son retour"],
     "PUT /v1/conversations/:id/mute duration": ["For", "Pendant"],
     "POST /v1/conversations body": ["Text", "Texto"],
@@ -283,6 +286,8 @@
     "quoteFor": ["Quote of {amount} for {who}", "Soumission de {amount} pour {who}"],
     "paymentTo": ["Payment request of {amount} to {who}", "Demande de paiement de {amount} à {who}"],
     "callWith": ["Call with {who}", "Appel avec {who}"],
+    "timeOffFor": ["Time off for {who}", "Congés de {who}"],
+    "daysThrough": ["{first} to {last}", "Du {first} au {last}"],
     "noWords": ["A text with no words", "Un texto sans mots"],
     "noWordsNote": ["A note with no words", "Une note sans mots"],
     "noWordsComment": ["A comment with no words", "Un commentaire sans mots"],

@@ -28,7 +28,7 @@ import type { MemberRole } from "@loonext/shared";
 
 import type { LouLedger, LouLookup } from "./lou-facts";
 import follows from "./lou-follows.json";
-import { LOU_OPERATIONS, louCheckRequest, louOperationsFor, louTyped } from "./lou-operations";
+import { LOU_OPERATIONS, louCheckRequest, louOperationsFor, louServerSet, louTyped } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 import { louOwnIdColumn } from "./lou-query";
 import { LOU_SEARCH_KIND_TABLES } from "./lou-search";
@@ -147,6 +147,8 @@ export type LouProposalRefusal =
   | "list_came_to_nothing"
   | "not_lous"
   | "ones_own"
+  /** It is done for a colleague, and the person asking may do it only for themselves. */
+  | "someone_elses"
   | "not_valid";
 
 export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>> = {
@@ -164,6 +166,7 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
     "Every row you named for a list holds nothing there, so the list would come out empty and clear what is saved. Leave the field out, or write [] yourself to empty it on purpose.",
   not_lous: "This holds something only the person can say or set, so it is not yours to propose. Leave that field out.",
   ones_own: "That is the person asking, and this is only ever done to somebody else. Leaving the workspace is theirs to do: the actions tool says where.",
+  someone_elses: "That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else. Say so.",
   not_valid: "The operation would not take this. Ask the actions tool what it takes.",
 };
 
@@ -175,6 +178,23 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
  * gets their own work as they leave. `left` is the column that holds when they left: it
  * is not done twice. `stays` is who it is never done to at all, as the app itself refuses.
  */
+/**
+ * Operations anybody does for themselves, and only these roles for a colleague, as the app
+ * itself keeps it. `field` is the body field that names the person, and `of` the column of
+ * the record in the path that says whose it is. Lou does not propose what the app would
+ * always refuse: the app still decides at the press.
+ */
+export interface LouOwnOrRole {
+  readonly roles: readonly MemberRole[];
+  readonly field?: string;
+  readonly of?: { readonly param: string; readonly table: string; readonly user: string };
+}
+
+export const LOU_OWN_OR_ROLE: Readonly<Record<string, LouOwnOrRole>> = {
+  "POST /v1/planner/time-off": { roles: ["owner", "admin"], field: "assignee_id" },
+  "DELETE /v1/planner/time-off/:id": { roles: ["owner", "admin"], of: { param: "id", table: "member_time_off", user: "user_id" } },
+};
+
 export interface LouNeverOneself {
   readonly param: string;
   readonly table: string;
@@ -381,6 +401,11 @@ export function louChangeSize(change: LouChange, ledger: LouLedger): number | Lo
   }
 }
 
+/** The day it is where the workspace is, written as the database writes a day. */
+function louToday(showing: { readonly timezone: string; readonly now?: Date }): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: showing.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(showing.now ?? new Date());
+}
+
 interface Pointed {
   readonly lookup: LouLookup;
   readonly table: string;
@@ -542,12 +567,16 @@ export async function louResolveChange(
       // A query string cannot say null. Left out says the same, and that is what is kept and sent. A route that
       // reads its query string reads an empty one where nothing was written.
       const asked = isRecord(typed.query) ? Object.fromEntries(Object.entries(typed.query).filter(([, value]) => value !== null)) : typed.query;
-      const query = asked === null && operation.query !== null ? {} : asked;
+      const unset = asked === null && operation.query !== null ? {} : asked;
+      // What the route asks for that is not the change, the server writes. Lou writing one is refused.
+      const set = louServerSet(operation, typed.body, unset, louToday(ledger.showing));
+      if (set === null) return { ok: false, why: "not_lous" };
+      const { query } = set;
       // A change that covers everything up to now is kept as one that says up to when, and the server says when.
       const upTo = Object.hasOwn(LOU_UP_TO_THE_PROPOSAL, operation.op) ? LOU_UP_TO_THE_PROPOSAL[operation.op] : undefined;
       const kept = upTo === undefined ? operation : louOperationsFor(who.role).find((one) => one.op === upTo.op);
       if (kept === undefined) return { ok: false, why: "no_such_operation" };
-      const body = upTo === undefined ? typed.body : { [upTo.field]: (ledger.showing.now ?? new Date()).toISOString() };
+      const body = upTo === undefined ? set.body : { [upTo.field]: (ledger.showing.now ?? new Date()).toISOString() };
       const checked = louCheckRequest(kept, body, query);
       if (!checked.ok) {
         return checked.why === "not_valid" ? { ok: false, why: "not_valid", problems: checked.problems } : { ok: false, why: "not_lous" };
@@ -564,6 +593,14 @@ export async function louResolveChange(
         if (whose === who.userId) throw new RefusedError("ones_own");
         const also = never.notAlso === undefined ? undefined : { ...(isRecord(checked.body) ? checked.body : {}), ...(isRecord(checked.query) ? checked.query : {}) }[never.notAlso];
         if (also === whose) return { ok: false, why: "not_valid", problems: [`${never.notAlso ?? ""}: it names the same person again. Name somebody else, or leave it out`] };
+      }
+      const others = Object.hasOwn(LOU_OWN_OR_ROLE, kept.op) ? LOU_OWN_OR_ROLE[kept.op] : undefined;
+      if (others !== undefined && !others.roles.includes(who.role)) {
+        const inBody: unknown = others.field === undefined ? null : (isRecord(checked.body) ? checked.body : {})[others.field];
+        const whose = others.of === undefined ? inBody : await read(others.of.table, ids[others.of.param] ?? "", others.of.user);
+        // Whose it is could not be read: it cannot be told from a colleague's.
+        if (typeof whose !== "string") throw new RefusedError("not_a_row", others.of === undefined ? `body.${others.field ?? ""}` : `ids.${others.of.param}`, others.of?.table ?? null);
+        if (whose !== who.userId) throw new RefusedError("someone_elses");
       }
       const twice = louNamedTwice(kept.op, checked.body);
       if (twice !== null) return { ok: false, why: "not_valid", problems: [`${twice.join(" and ")} are two names for one thing. Give one of them`] };

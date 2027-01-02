@@ -36,6 +36,8 @@ const AVERY = id(70);
 const SAMS_ROW = id(80);
 const OWN_ROW = id(81);
 const LEFT_ROW = id(82);
+/** Days Sam is off. */
+const SAMS_DAYS = id(85);
 const OWNERS_ROW = id(83);
 const LEE = id(72);
 const KIM = id(73);
@@ -89,6 +91,7 @@ function world() {
             was_assignee_ids: [...task.crew],
           })),
         profiles: () => people.map((one) => ({ ...one })),
+        member_time_off: () => [{ lou_id: SAMS_DAYS, lou_part: null, who: "Sam Sample", first: "2027-03-12", last: "2027-03-14", lou_from: [SAM], lou_crew: SAM }],
         tags: () => tags.map((one) => ({ ...one })),
         templates: () => [{ lou_id: REPLY, lou_part: null, name: reply.name, was_name: reply.name }],
         contacts: () => [{ lou_id: AVERY, lou_part: null, name: avery.name, number: "+12125550144", was_name: avery.name }],
@@ -888,6 +891,48 @@ describe("a press for what is only ever done to somebody else", () => {
     const p = await pressing([off(SAMS_ROW)], { role: "member" });
     await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ outcome: "not_allowed" });
     expect(p.sent).toEqual([]);
+  });
+});
+
+describe("a press for time off", () => {
+  const days = { assignee_id: SAM, from: "2027-03-12", to: "2027-03-14" };
+  const add = (more: Record<string, unknown> = {}): LouProposal => ({
+    op: "POST /v1/planner/time-off", ids: {}, body: { ...days, day: "2027-03-12", days: 7, undo: false, ...more }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false,
+  });
+  const gone = (more: Record<string, unknown> = {}): LouProposal => ({
+    op: "DELETE /v1/planner/time-off/:id", ids: { id: SAMS_DAYS }, body: null, query: { day: "2027-03-10", days: 7, undo: "false", ...more }, press: "crew_change", reaches: [], leftOut: [], more: false,
+  });
+
+  it("adds the days with what the server wrote beside them, so that the crew is told as for a person's own change", async () => {
+    const p = await pressing([add()], { role: "owner" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ id: kept(1), outcome: "done", code: null });
+    expect(p.sent).toEqual([{ method: "POST", path: "/v1/planner/time-off", body: { ...days, day: "2027-03-12", days: 7, undo: false }, key: kept(1), went: null }]);
+  });
+
+  it("removes the days, with the week and no Undo in the query string", async () => {
+    const p = await pressing([gone()], { role: "owner" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ id: kept(1), outcome: "done", code: null });
+    expect(p.sent).toEqual([{ method: "DELETE", path: `/v1/planner/time-off/${SAMS_DAYS}?day=2027-03-10&days=7&undo=false`, body: null, key: kept(1), went: null }]);
+  });
+
+  it.each([
+    ["the app's own Undo on adding, which would tell nobody", add({ undo: true })],
+    ["the app's own Undo on removing", gone({ undo: "true" })],
+    ["another week", add({ day: "2027-04-01" })],
+    ["one task's week", gone({ task: id(1) })],
+    ["more days", gone({ days: 14 })],
+  ])("sends nothing for a kept request that asks for %s", async (_what, proposal) => {
+    const p = await pressing([proposal], { role: "owner" });
+    const pressed = await louPressOne(kept(1), p.as);
+    expect(pressed.outcome).not.toBe("done");
+    expect(p.sent).toEqual([]);
+  });
+
+  it("goes in a set with other changes of the crew's own, each in its turn", async () => {
+    const p = await pressing([add(), change(1, { title: "Fix the sink" })], { role: "owner" });
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], p.as);
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done"]);
+    expect(p.sent.map((one) => `${one.method} ${one.path}`)).toEqual(["POST /v1/planner/time-off", `PATCH /v1/tasks/${id(1)}`]);
   });
 });
 

@@ -137,8 +137,6 @@ describe("what a card can show", () => {
       "POST /v1/conversations/:id/payments",
       "PUT /v1/planner/bookings",
       "PUT /v1/planner/hours",
-      "POST /v1/planner/time-off",
-      "DELETE /v1/planner/time-off/:id",
       "POST /v1/scheduled-messages/:id/restore",
       "POST /v1/tasks/:id/checklist",
       "PATCH /v1/tasks/:id/checklist/:lineId",
@@ -180,8 +178,8 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 42);
-    expect(louProposable("owner")).toHaveLength(73);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 40);
+    expect(louProposable("owner")).toHaveLength(75);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
@@ -745,5 +743,72 @@ describe("taking somebody off the team", () => {
     }
     // What else a change does is said only for an operation there is.
     for (const op of Object.keys(LOU_CARD_WORDS.also)) expect(louOperation(op), op).toBeDefined();
+  });
+});
+
+describe("time off", () => {
+  const ADD = "POST /v1/planner/time-off";
+  const GONE = "DELETE /v1/planner/time-off/:id";
+  const DAYS_1 = "aaaaaaaa-0000-4000-8000-0000000000f1";
+  const names: LouNames = {
+    get(id) {
+      if (id === USER_2) return { name: "Robin Diaz", which: "Admin", quoted: false };
+      if (id === DAYS_1) return { name: "Time off for Robin Diaz", which: "Mar 12 to Mar 14", quoted: false };
+      return undefined;
+    },
+  };
+  const seen = { names, before: null, currency: null };
+  const body = { assignee_id: USER_2, from: "2026-03-12", to: "2026-03-14", day: "2026-03-12", days: 7, undo: false };
+  const query = { day: "2026-03-10", days: 7, undo: "false" };
+  const line = (label: string, text: string, which: string | null = null) => ({ label, now: [t(text, which)], was: null, words: false, kept: false });
+
+  it("says who is off and the first and last day, and nothing the server wrote beside them", () => {
+    expect(louCard(proposal(ADD, {}, body), seen, EN)).toEqual({
+      title: "Add time off",
+      about: null,
+      lines: [line("Who", "Robin Diaz", "Admin"), line("First day off", "Thursday, March 12, 2026"), line("Last day off", "Saturday, March 14, 2026")],
+      hears: [],
+      notes: [],
+      written: null,
+      press: "crew_change",
+    });
+    expect(louCard(proposal(ADD, {}, body), seen, FR)).toMatchObject({
+      title: "Ajouter un congé",
+      lines: [{ label: "Qui" }, { label: "Premier jour de congé", now: [t("jeudi 12 mars 2026")] }, { label: "Dernier jour de congé", now: [t("samedi 14 mars 2026")] }],
+    });
+    // No name for who is off is no card.
+    expect(louCard(proposal(ADD, {}, { ...body, assignee_id: USER_1 }), seen, EN)).toBeNull();
+  });
+
+  it("says whose days are removed and which days, and has no line for what the server wrote", () => {
+    expect(louCard(proposal(GONE, { id: DAYS_1 }, null, { query }), seen, EN)).toEqual({
+      title: "Remove time off",
+      about: t("Time off for Robin Diaz", "Mar 12 to Mar 14"),
+      lines: [],
+      hears: [],
+      notes: [],
+      written: null,
+      press: "crew_change",
+    });
+    expect(louCard(proposal(GONE, { id: DAYS_1 }, null, { query }), seen, FR)).toMatchObject({ title: "Retirer un congé" });
+    expect(louCard(proposal(GONE, { id: TASK_1 }, null, { query }), seen, EN)).toBeNull();
+  });
+
+  it("counts what the server writes as shown, and nothing else that has no line", () => {
+    expect(louCardUnshown(operationOf(ADD), body)).toEqual([]);
+    expect(louCardUnshown(operationOf(GONE), null, query)).toEqual([]);
+    // The same names in the part the server does not write them in are not the server's.
+    expect(louCardUnshown(operationOf(ADD), body, { undo: "true" })).toEqual(["undo"]);
+    expect(louCardUnshown(operationOf(GONE), { day: "2026-03-10" }, query)).toEqual(["day"]);
+    expect(louCardRefusal(proposal(ADD, {}, body))).toBeNull();
+    expect(louCardRefusal(proposal(GONE, { id: DAYS_1 }, null, { query }))).toBeNull();
+  });
+
+  it("offers both to anybody who may open the inbox", () => {
+    for (const role of ["owner", "admin", "member"] as const) {
+      const offered = louProposable(role).map((one) => one.op);
+      expect(offered, role).toContain(ADD);
+      expect(offered, role).toContain(GONE);
+    }
   });
 });

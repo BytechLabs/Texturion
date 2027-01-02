@@ -661,3 +661,49 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
     for (const words of Object.values(LOU_NOT_TO_THEM)) expect(words).not.toMatch(/[{}$[\]]|undefined|null/u);
   });
 });
+
+describe("time off at the propose tool", () => {
+  const GONE = { op: "DELETE /v1/planner/time-off/:id", ids: { id: "L1.1" } };
+  const DAYS_1 = "aaaaaaaa-0000-4000-8000-0000000000f1";
+  const twin: Crew = { lou_id: "dddddddd-0000-4000-8000-000000000002", name: "jo  sample", role: "member", gone: false };
+  /** L1 one time off, which is Jo's. */
+  const asked = (crew: readonly Crew[], role: "owner" | "member" = "owner") => {
+    const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    ledger.record("query", { table: "member_time_off", columns: ["starts_on"] }, { rows: [{ starts_on: "2026-03-12" }], more: false, ids: [DAYS_1] });
+    const selects: LouQuery[] = [];
+    const usual = reader(selects, crew);
+    const reads: LouReader = {
+      read(query) {
+        if (query.text.includes(" as lou_crew from ")) return (selects.push(query), Promise.resolve([{ lou_crew: USER_1 }]));
+        if (query.text.includes('"member_time_off"."user_id" as found')) return (selects.push(query), Promise.resolve([{ found: USER_1 }]));
+        return usual.read(query);
+      },
+    };
+    const proposing = new LouProposing();
+    return { proposing, selects, told: louProposeTool(ledger, proposing).run({ changes: [GONE] }, { role, userId: USER_ME, reader: reads }) };
+  };
+
+  it("keeps taking days off back, with the week and no Undo written by the server", async () => {
+    const { proposing, told, selects } = asked(CREW);
+    await expect(told).resolves.toMatchObject({ proposed: [{ change: "C1", requests: 1 }] });
+    expect(proposing.proposals).toEqual([
+      { op: "DELETE /v1/planner/time-off/:id", ids: { id: DAYS_1 }, body: null, query: { day: "2026-03-10", days: 7, undo: "false" }, press: "crew_change", reaches: [], leftOut: [], more: false },
+    ]);
+    // Whose days they are was read once, by the row, as the person.
+    expect(selects.filter((one) => one.text.includes(" as lou_crew from ")).map((one) => [one.text, one.values])).toEqual([
+      ['select r.user_id::text as lou_crew from "member_time_off" as r where r."id" = any($1::uuid[])', [[DAYS_1]]],
+    ]);
+  });
+
+  it("keeps nothing where whose days they are reads like another of the crew", async () => {
+    const { proposing, told } = asked([...CREW, twin]);
+    await expect(told).rejects.toThrow(/^Change 1: Two people of the crew have the same name and role/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("keeps nothing for a colleague's days where the person asking is neither an owner nor an admin", async () => {
+    const { proposing, told } = asked(CREW, "member");
+    await expect(told).rejects.toThrow("Change 1: That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else. Say so. None of these changes was kept.");
+    expect(proposing.proposals).toEqual([]);
+  });
+});

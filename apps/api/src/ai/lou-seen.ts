@@ -83,6 +83,11 @@ interface Calling {
    * JSON. Not there where everything read is the row's own.
    */
   readonly from?: LouQuery;
+  /**
+   * Whose name the record is called by, where that is somebody of the crew: their id. Two of
+   * the crew who read alike cannot be told apart by it, and such a record has no name.
+   */
+  readonly crew?: LouQuery;
   readonly name: (row: LouRow, said: Said) => string | null;
   readonly which: (row: LouRow, said: Said) => string | null;
   /** The name is somebody's own words, cut short, where the record has words: what the server says of one that has none is the server's. */
@@ -105,7 +110,7 @@ const listed = (...parts: readonly (string | null)[]): string | null => {
 };
 
 /** A name made with a customer in it: "Text to Avery Stone". Nothing where the customer has no name to give. */
-function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith"): Calling["name"] {
+function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor"): Calling["name"] {
   return function named(row, said) {
     const who = words(row.who);
     if (who === null) return null;
@@ -124,6 +129,14 @@ function ownWords(empty: (row: LouRow) => "noWords" | "noWordsNote" | "noWordsCo
     const body = words(row.name);
     return body === null ? LOU_CARD_WORDS.names[empty(row)][said.at] : clipped(body);
   };
+}
+
+/** The days of the row, first to last, as the person reads a day. One day is said once. */
+function days(row: LouRow, said: Said): string | null {
+  const [first, last] = [words(row.first), words(row.last)];
+  if (first === null || last === null) return null;
+  const shown = (day: string): string => louShown(day, said.showing);
+  return first === last ? shown(first) : filled(LOU_CARD_WORDS.names.daysThrough[said.at], { first: shown(first), last: shown(last) });
 }
 
 /** Who wrote it and when. */
@@ -209,6 +222,24 @@ export function louCrewNamed(proposals: readonly LouProposal[]): Set<string> {
 }
 
 /**
+ * The people of the crew behind the records these requests name: whose time off it is.
+ * Such a record is called by that person, so where they read like another of the crew the
+ * card could not say whose it is. Read as the person, one read for each such table, and
+ * nothing is read where no request names such a record.
+ */
+export async function louCrewBehind(proposals: readonly LouProposal[], reader: LouReader): Promise<Set<string>> {
+  const people = new Set<string>();
+  const named = gathered(proposals.map((proposal) => namedBy(proposal, null)));
+  for (const [table, ids] of named) {
+    const calling = own(LOU_CALLED, table);
+    if (calling?.crew === undefined || ids.size === 0) continue;
+    const rows = await reader.read(louSql`select ${calling.crew}::text as lou_crew from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`);
+    for (const row of rows) if (typeof row.lou_crew === "string") people.add(row.lou_crew);
+  }
+  return people;
+}
+
+/**
  * Every table a proposal can name a record of. The test beside this file fails when an
  * operation that is offered names a table that is not here.
  */
@@ -252,6 +283,16 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     which: (row, said) => listed(words(row.line), at(row, said)),
   },
   lead_sources: { key: "id", read: louSql`r.name as name`, name: plain, which: none },
+  // Time off is called by whose it is, and its days say which.
+  member_time_off: {
+    key: "id",
+    read: louSql`${member(louSql`r.user_id`)} as who, r.starts_on::text as first, r.ends_on::text as last`,
+    from: louSql`jsonb_build_array(r.user_id)`,
+    crew: louSql`r.user_id`,
+    // Whose it is alone does not say which of their times off it is: without its days it has no name.
+    name: (row, said) => (days(row, said) === null ? null : withWho("timeOffFor")(row, said)),
+    which: days,
+  },
   messages: {
     key: "id",
     read: louSql`r.body as name, r.direction as direction, ${time(louSql`r.created_at`)} as at, (case when r.direction = 'inbound' then ${customerIn(louSql`r.conversation_id`)} else ${member(louSql`r.sent_by_user_id`)} end) as by`,
@@ -649,7 +690,8 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     if (calling === undefined) continue;
     const part = own(LOU_PART_OF, table);
     const whose = part === undefined ? louSql`null::text` : louSql`r.${louName(part.by)}::text`;
-    const columns = calling.from === undefined ? calling.read : louSql`${calling.read}, ${calling.from} as lou_from`;
+    const others = calling.from === undefined ? calling.read : louSql`${calling.read}, ${calling.from} as lou_from`;
+    const columns = calling.crew === undefined ? others : louSql`${others}, ${calling.crew}::text as lou_crew`;
     const rows = await reader.read(
       louSql`select r.${louName(calling.key)}::text as lou_id, ${whose} as lou_part, ${columns} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
     );
@@ -666,8 +708,12 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
   }
 
   // Somebody of the crew that reads like another has no name here: the card could not say which of them is meant.
-  if (CREW_TABLES.some((table) => (gathered(named).get(table)?.size ?? 0) > 0)) {
-    for (const id of await louUnclearCrew(reader, showing)) for (const table of CREW_TABLES) called.delete(`${table} ${id}`);
+  // The same for a record that is called by somebody of the crew.
+  const byCrew = [...read].filter(([, row]) => typeof row.lou_crew === "string");
+  if (byCrew.length > 0 || CREW_TABLES.some((table) => (gathered(named).get(table)?.size ?? 0) > 0)) {
+    const unclear = await louUnclearCrew(reader, showing);
+    for (const id of unclear) for (const table of CREW_TABLES) called.delete(`${table} ${id}`);
+    for (const [key, row] of byCrew) if (unclear.has(String(row.lou_crew))) called.delete(key);
   }
 
   const seen = proposals.map(async (proposal, index): Promise<LouSaw> => {

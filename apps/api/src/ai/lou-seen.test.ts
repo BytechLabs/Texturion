@@ -6,7 +6,7 @@ import { louShown } from "./lou-facts";
 import { louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
-import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewNamed, louNotToThem, louSee, louUnclearCrew } from "./lou-seen";
+import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewBehind, louCrewNamed, louNotToThem, louSee, louUnclearCrew } from "./lou-seen";
 
 const showing = { timezone: "America/Toronto", locale: "en" as const };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -277,6 +277,60 @@ describe("what a record is called", () => {
     expect([...louCrewNamed([take])].toSorted()).toEqual([id(4), id(11)].toSorted());
   });
 
+  it("calls a time off by whose it is and its days, and has no name for it where that person reads like another", async () => {
+    const gone = { ...proposal("DELETE /v1/planner/time-off/:id", { id: id(21) }, null), query: { day: "2027-03-10", days: 7, undo: "false" } };
+    const off = { lou_id: id(21), who: "Alex Chen", first: "2027-03-12", last: "2027-03-14", lou_from: [id(2)], lou_crew: id(2) };
+    const alex = { lou_id: id(2), lou_row: id(11), name: "Alex Chen", role: "member", gone: false };
+    const pat = { lou_id: id(4), lou_row: id(14), name: "Pat Lane", role: "admin", gone: false };
+    const day = (written: string, locale: "en" | "fr" = "en") => louShown(written, { ...showing, locale });
+    const seeing = async (tables: Record<string, LouRow[]>, locale: "en" | "fr" = "en") => {
+      const reader = reading(tables);
+      const [seen] = await louSee([gone], { reader, showing: { ...showing, locale }, currency: "usd" });
+      return { seen, reader, card: seen === undefined ? null : louCard(gone, seen, { ...showing, locale }) };
+    };
+    const clear = await seeing({ member_time_off: [off], profiles: [alex, pat] });
+    expect(clear.seen?.names.get(id(21))).toStrictEqual({ name: "Time off for Alex Chen", which: `${day("2027-03-12")} to ${day("2027-03-14")}`, quoted: false });
+    expect(clear.card).toMatchObject({ title: "Remove time off", about: { text: "Time off for Alex Chen", which: `${day("2027-03-12")} to ${day("2027-03-14")}` }, lines: [], press: "crew_change" });
+    // Whose it is and the days are read of the row itself, and a new name for that person moves the card.
+    const own = clear.reader.asked.find((query) => query.text.includes('from "member_time_off" as r where'));
+    expect(own?.text).toContain("r.starts_on::text as first, r.ends_on::text as last");
+    expect(own?.text).toContain("jsonb_build_array(r.user_id) as lou_from");
+    expect(own?.text).toContain("r.user_id::text as lou_crew");
+    // One day is said once.
+    const oneDay = await seeing({ member_time_off: [{ ...off, last: "2027-03-12" }], profiles: [alex, pat] });
+    expect(oneDay.seen?.names.get(id(21))?.which).toBe(day("2027-03-12"));
+    // In French, in the app's own words.
+    const french = await seeing({ member_time_off: [off], profiles: [alex, pat] }, "fr");
+    expect(french.seen?.names.get(id(21))).toStrictEqual({ name: "Congés de Alex Chen", which: `Du ${day("2027-03-12", "fr")} au ${day("2027-03-14", "fr")}`, quoted: false });
+    // Nobody to name, or no days: no name, and so no card.
+    for (const less of [{ who: null }, { first: null }, { last: "" }]) {
+      const none = await seeing({ member_time_off: [{ ...off, ...less }], profiles: [alex, pat] });
+      expect(none.seen?.names.get(id(21)), JSON.stringify(less)).toBeUndefined();
+      expect(none.card).toBeNull();
+    }
+    // Another of the crew who reads like the one who is off: the card could not say whose days they are.
+    const twin = await seeing({ member_time_off: [off], profiles: [alex, pat, { lou_id: id(3), lou_row: id(13), name: "alex  chen", role: "member", gone: false }] });
+    expect(twin.seen?.names.get(id(21))).toBeUndefined();
+    expect(twin.card).toBeNull();
+    // A twin of somebody else changes nothing.
+    const others = await seeing({ member_time_off: [off], profiles: [alex, pat, { lou_id: id(5), lou_row: id(15), name: "Pat Lane", role: "admin", gone: false }] });
+    expect(others.card).not.toBeNull();
+  });
+
+  it("reads whose a time off is before anything is kept, and reads nothing for any other change", async () => {
+    const gone = (off: string) => ({ ...proposal("DELETE /v1/planner/time-off/:id", { id: off }, null), query: { day: "2027-03-10", days: 7, undo: "false" } });
+    const reader = reading({ member_time_off: [{ lou_id: id(21), lou_crew: id(2) }, { lou_id: id(22), lou_crew: id(4) }, { lou_id: id(23), lou_crew: null }] });
+    await expect(louCrewBehind([gone(id(21)), gone(id(22)), gone(id(23)), gone(id(24))], reader)).resolves.toEqual(new Set([id(2), id(4)]));
+    expect(reader.asked).toHaveLength(1);
+    expect(reader.asked[0]?.text).toBe('select r.user_id::text as lou_crew from "member_time_off" as r where r."id" = any($1::uuid[])');
+    expect(reader.asked[0]?.values).toEqual([[id(21), id(22), id(23), id(24)]]);
+    const none = reading({});
+    await expect(louCrewBehind([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "x" }), proposal("DELETE /v1/members/:id", { id: id(11) }, null)], none)).resolves.toEqual(new Set());
+    expect(none.asked).toEqual([]);
+    // Only a table that says who is behind its records is read that way.
+    expect(Object.entries(LOU_CALLED).filter(([, calling]) => calling.crew !== undefined).map(([table]) => table)).toEqual(["member_time_off"]);
+  });
+
   it("finds who it is never done to: the person's own row, somebody who has left, the owner, one it cannot read, and reads nothing for any other change", async () => {
     const off = (member: string, query: unknown = {}) => ({ ...proposal("DELETE /v1/members/:id", { id: member }, null), query });
     const asked: LouQuery[] = [];
@@ -447,7 +501,7 @@ describe("what a record is called", () => {
       Object.entries(LOU_CALLED)
         .filter(([, calling]) => calling.from !== undefined)
         .map(([table]) => table),
-    ).toEqual(["attachments", "calls", "company_members", "conversations", "messages", "payment_requests", "quotes", "scheduled_messages", "task_comments"]);
+    ).toEqual(["attachments", "calls", "company_members", "conversations", "member_time_off", "messages", "payment_requests", "quotes", "scheduled_messages", "task_comments"]);
   });
 
   it("asks whose a part is in the same read as its name", async () => {

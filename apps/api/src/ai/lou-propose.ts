@@ -27,7 +27,7 @@ import {
 import type { LouChange, LouFollow, LouJoined, LouProposal } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
-import { louCrewNamed, louNotToThem, louUnclearCrew } from "./lou-seen";
+import { louCrewBehind, louCrewNamed, louNotToThem, louUnclearCrew } from "./lou-seen";
 import type { LouNotToThem } from "./lou-seen";
 
 /** The most changes Lou writes in one call. Each may stand for many requests, one a row. */
@@ -354,7 +354,7 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
         const unshown = resolved.proposals.map((request) => louCardRefusal(request)).find((why) => why !== null);
         if (unshown !== undefined) throw new LouToolRefusalError(`Change ${at + 1}: ${unshown} None of these changes was kept.`);
         // Two of the crew who read alike cannot be told apart on a card. Lou is told, so that it can say so.
-        const people = louCrewNamed(resolved.proposals);
+        const people = new Set([...louCrewNamed(resolved.proposals), ...(await louCrewBehind(resolved.proposals, reader))]);
         if (people.size > 0) {
           // Read once in an answer. The card reads it again when the answer is written down.
           crew ??= louUnclearCrew(reader, ledger.showing);

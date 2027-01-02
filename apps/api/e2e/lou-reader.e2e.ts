@@ -3540,6 +3540,85 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("adds days off for a colleague and takes them back, and only for who the app lets", async () => {
+      const ADD = "POST /v1/planner/time-off";
+      const GONE = "DELETE /v1/planner/time-off/:id";
+      const [FIRST, LAST] = ["2031-06-02", "2031-06-04"];
+      const daysOf = (user: string) => h.sql(`copy (select id, starts_on, ends_on, created_by_user_id from public.member_time_off where company_id = '${OURS}' and user_id = '${user}' and starts_on = '${FIRST}') to stdout;`).trim();
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** One answer in which Lou looks somebody of the crew up and proposes days off for them. */
+      const asks = async (role: "owner" | "member", about: string) => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "profiles", columns: ["display_name"], where: [{ column: "user_id", op: "=", value: about }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: ADD, body: { assignee_id: "L1.1", from: FIRST, to: LAST } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[rows L1: display_name]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const userId = role === "owner" ? OWNER_ID : MEMBER_ID;
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId, role, plan: "starter", name: "Sample Person", workspace: "Sample Plumbing" }, [{ role: "user", content: "Put in three days off." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        return { answer, told: told.join("\n") };
+      };
+      try {
+        // An owner asks for a colleague: the card says who and which days, and nothing of the week or of Undo.
+        const owner = await asks("owner", MEMBER_ID);
+        expect(owner.answer.waiting.cards).toHaveLength(1);
+        const [card] = owner.answer.waiting.cards;
+        expect(card?.card).toMatchObject({
+          title: "Add time off",
+          lines: [
+            { label: "Who", now: [{ text: "Sample Member", which: "Member" }] },
+            { label: "First day off", now: [{ text: "Monday, June 2, 2031" }] },
+            { label: "Last day off", now: [{ text: "Wednesday, June 4, 2031" }] },
+          ],
+          press: "crew_change",
+        });
+        expect(card?.card.lines).toHaveLength(3);
+        expect(daysOf(MEMBER_ID)).toBe("");
+        await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        const [row, from, to, by] = daysOf(MEMBER_ID).split("\t");
+        expect([from, to, by]).toEqual([FIRST, LAST, OWNER_ID]);
+
+        // Taking them back: the card says whose days and which.
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+        const gone = (days: string, query: Record<string, unknown> = {}): LouProposal => ({ ...proposal(GONE, { id: days }, null), query: { day: today, days: 7, undo: "false", ...query } });
+        // The app's own Undo tells nobody. However such a request came to be kept, it is not sent.
+        const [quiet] = await waiting("owner", [gone(row ?? "", { undo: "true" })]);
+        const unsent = await through(`proposals/${quiet?.id}/press`, OWNER_ID);
+        expect(unsent.json).not.toMatchObject({ outcome: "done" });
+        expect(daysOf(MEMBER_ID)).not.toBe("");
+        const [back] = await waiting("owner", [gone(row ?? "")]);
+        expect(back?.card).toMatchObject({ title: "Remove time off", about: { text: "Time off for Sample Member", which: "Monday, June 2, 2031 to Wednesday, June 4, 2031" }, lines: [], press: "crew_change" });
+        await expect(through(`proposals/${back?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(daysOf(MEMBER_ID)).toBe("");
+
+        // Somebody who is neither an owner nor an admin asks for a colleague: Lou is told it is not theirs to do, and no card is kept.
+        const member = await asks("member", OWNER_ID);
+        expect(member.told).toContain("Change 1: That is a colleague's, and the person asking may do this only for themselves");
+        expect(member.answer.waiting.cards).toEqual([]);
+        // For themselves it is theirs.
+        const own = await asks("member", MEMBER_ID);
+        expect(own.answer.waiting.cards).toHaveLength(1);
+        expect(own.answer.waiting.cards[0]?.card).toMatchObject({ title: "Add time off", lines: [{ label: "Who", now: [{ text: "Sample Member" }] }, {}, {}] });
+        // However one for a colleague came to be kept, the app itself still says no at the press.
+        const [theirs] = await waiting("member", [{ ...proposal(ADD, {}, { assignee_id: OWNER_ID, from: FIRST, to: LAST, day: FIRST, days: 7, undo: false }) }]);
+        await expect(through(`proposals/${theirs?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "refused" } });
+        expect(daysOf(OWNER_ID)).toBe("");
+      } finally {
+        h.sql(`delete from public.member_time_off where company_id = '${OURS}' and starts_on = '${FIRST}';`);
+      }
+    });
+
     describe("a press that takes in what is in a conversation stops at what came in after its card", () => {
       const READ = "POST /v1/conversations/:id/read";
       const TRASH = "DELETE /v1/conversations/:id";

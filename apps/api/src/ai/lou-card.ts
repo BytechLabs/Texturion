@@ -25,7 +25,7 @@ import type { MemberRole } from "@loonext/shared";
 import words from "./lou-card-words.json";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
-import { louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
+import { LOU_SERVER_SETS, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 import { LOU_ONE_THING, louFieldTable, louIsCustomerOf, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
@@ -44,7 +44,7 @@ interface CardWords {
   readonly valuesOf: Readonly<Record<string, Pairs>>;
   readonly reaches: Readonly<Record<LouReach, Pair>>;
   /** What a record is called where its name is made of others: "Text to {who}". */
-  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper" | "leftCrew", Pair>>;
+  readonly names: Readonly<Record<"textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor" | "daysThrough" | "noWords" | "noWordsNote" | "noWordsComment" | "onTask" | "inConversation" | "roleOwner" | "roleAdmin" | "roleMember" | "roleReadOnly" | "roleBookkeeper" | "leftCrew", Pair>>;
   readonly says: Readonly<Record<"yes" | "no" | "nothing" | "nobody" | "lous" | "leftOut" | "more" | "hidden", Pair>>;
   /** What else a change does that its lines do not say, by operation, in the app's own words for it. */
   readonly also: Pairs;
@@ -281,8 +281,19 @@ export function louCardRefusal(proposal: LouProposal): string | null {
 /** The fields of a request that a card cannot show, by name. Empty where it can show all of it. */
 export function louCardUnshown(operation: LouOperation, body: unknown, query: unknown = null): string[] {
   const { shown } = louCardFields(operation);
-  const held = [...(isRecord(body) ? Object.keys(body) : []), ...(isRecord(query) ? Object.keys(query) : [])];
+  const held = [...said(operation.op, "body", body), ...said(operation.op, "query", query)].map(([field]) => field);
   return [...new Set(held.filter((field) => !shown.has(field)))].toSorted();
+}
+
+/**
+ * The fields of one part of a request that are the change, each with its value. What the
+ * server writes itself there is not the change and is on no card: the check of the
+ * request holds it to the one value the server writes.
+ */
+function said(op: string, part: "body" | "query", held: unknown): [string, unknown][] {
+  const sets = own(LOU_SERVER_SETS, op);
+  const servers = sets?.in === part ? sets.names : [];
+  return Object.entries(isRecord(held) ? held : {}).filter(([field]) => !servers.includes(field));
 }
 
 /**
@@ -538,7 +549,7 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
       if (label === undefined) throw new NoCardError();
       return { label, now: [named(proposal.ids[one.name], one.table)], was: null, words: false, kept: false };
     });
-    const held = [...Object.entries(body), ...Object.entries(isRecord(proposal.query) ? proposal.query : {})];
+    const held = [...said(proposal.op, "body", body), ...said(proposal.op, "query", proposal.query)];
     for (const [field, value] of held) {
       const kind = fields.shown.get(field);
       const label = labelPair(proposal.op, field)?.[at];
