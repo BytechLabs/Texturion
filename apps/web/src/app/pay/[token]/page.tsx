@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import type { PaymentRequestState } from "@loonext/shared";
 
 import { PaymentPage } from "@/components/public/payment-page";
-import { publicPageLoader, publicPageMetadata } from "@/lib/public-page";
+import { PublicPageDown } from "@/components/public/public-page-down";
+import { customerPageMetadata, publicPageLoader, readerLocale } from "@/lib/public-page";
 
 interface Props {
   params: Promise<{ token: string }>;
@@ -23,12 +24,18 @@ const loadPayment = publicPageLoader<{
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const payment = await loadPayment((await params).token);
-  return publicPageMetadata(payment?.locale, "payments.customerPageTitle");
+  const loaded = payment === "down" ? null : payment;
+  return customerPageMetadata(
+    loaded?.locale ?? await readerLocale(),
+    "payments.customerPageTitle",
+    loaded && { title: "payments.paymentTo", business: loaded.business_name },
+  );
 }
 
 export default async function Page({ params }: Props) {
   const payment = await loadPayment((await params).token);
-  if (!payment) return <PaymentPage notAvailable />;
+  if (payment === "down") return <PublicPageDown locale={await readerLocale()} />;
+  if (!payment) return <PaymentPage notAvailable locale={await readerLocale()} />;
   return (
     <PaymentPage
       locale={payment.locale}

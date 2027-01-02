@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
 import { JobPhotoPage } from "@/components/public/job-photo-page";
-import { publicPageLoader, publicPageMetadata } from "@/lib/public-page";
+import { PublicPageDown } from "@/components/public/public-page-down";
+import { customerPageMetadata, publicPageLoader, readerLocale } from "@/lib/public-page";
 
 interface Props {
   params: Promise<{ token: string }>;
@@ -16,12 +17,18 @@ const loadPhotos = publicPageLoader<{
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const photos = await loadPhotos((await params).token);
-  return publicPageMetadata(photos?.locale, "misc.photosPageTitle");
+  const loaded = photos === "down" ? null : photos;
+  return customerPageMetadata(
+    loaded?.locale ?? await readerLocale(),
+    "misc.photosPageTitle",
+    loaded && { title: "misc.photosFrom", business: loaded.business_name },
+  );
 }
 
 export default async function Page({ params }: Props) {
   const data = await loadPhotos((await params).token);
-  if (!data) return <JobPhotoPage notAvailable />;
+  if (data === "down") return <PublicPageDown locale={await readerLocale()} />;
+  if (!data) return <JobPhotoPage notAvailable locale={await readerLocale()} />;
   return (
     <JobPhotoPage
       locale={data.locale}
