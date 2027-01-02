@@ -73,6 +73,7 @@ function Screen({ onToggle, wide, askFor: link = null, askForTask = null }: { on
   return (
     <>
       <div data-testid="bar"><WorkBar lead={work.lead} onOpen={onToggle} /></div>
+      {money.dialog}
       {work.handleCloseLate && <p data-testid="late" />}
       <div data-testid="panel">
         <WorkPanel
@@ -637,4 +638,45 @@ it("says when only part of it went back", async () => {
   });
   await panel.findByText("$100 of $450 refunded");
   expect(panel.getAllByText("Refunded, $450")).toHaveLength(1);
+});
+
+/** D365. Paid two months ago, since that is when most disputes start. */
+const disputed = (dispute: Record<string, unknown>, over: Record<string, unknown> = {}) => owed({
+  status: "paid", state: "disputed", paid_at: from(-24 * 60), created_at: from(-24 * 62), contact_id: "k1", allowed_actions: [],
+  dispute: { answer_by: null, outcome: null, closed_at: null, ...dispute }, ...over,
+});
+
+it("D365: says until when to answer a dispute, with the way to Stripe and what a bank wants to see", async () => {
+  const { bar, panel } = await show({ payments: [disputed({ answer_by: "2027-06-12T20:00:00Z" }, { allowed_actions: ["answer_dispute", "export_history"] })] });
+  const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+  await expect(bar.findByText("Disputed $450")).resolves.toBeInstanceOf(Element);
+  expect(bar.getByText(/^Answer in Stripe by Jun\s12$/)).toBeInstanceOf(Element);
+
+  const line = apiFetch.getMockImplementation();
+  apiFetch.mockImplementation((path: string, options) =>
+    path === "/v1/payments/account/dashboard" ? Promise.resolve({ url: "https://stripe.example/login" }) : line?.(path, options));
+  fireEvent.click(bar.getByRole("button", { name: "Open Stripe" }));
+  await waitFor(() => expect(assign).toHaveBeenCalledWith("https://stripe.example/login"));
+
+  fireEvent.pointerDown(panel.getByRole("button", { name: /Disputed/ }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Export texts and calls" }));
+  await expect(screen.findByRole("dialog", { name: "Export texts and calls" })).resolves.toBeInstanceOf(Element);
+});
+
+it.each([
+  { stands: {}, says: "Waiting for their bank to decide", state: "disputed", title: "Disputed, $450" },
+  { stands: { outcome: "lost", closed_at: from(-24) }, says: "You lost the dispute", state: "disputed", title: "$450 lost" },
+  { stands: { outcome: "won", closed_at: from(-24) }, says: "You won the dispute", state: "paid", title: "$450 paid" },
+])("D365: keeps a dispute with nothing to do in the list: $says", async ({ stands, says, state, title }) => {
+  const { bar, panel } = await show({ payments: [disputed(stands, { state })] });
+  await expect(panel.findByText(says)).resolves.toBeInstanceOf(Element);
+  expect(panel.getByText(title)).toBeInstanceOf(Element);
+  expect(bar.queryByText("Disputed $450")).toBeNull();
+  expect(panel.queryByRole("button", { name: "Open Stripe" })).toBeNull();
+});
+
+it("D365: lets a decided dispute go after a week", async () => {
+  const { panel } = await show({ payments: [disputed({ outcome: "lost", closed_at: from(-24 * 8) })], tasks: [task({})] });
+  await expect(panel.findByText("Swap the water heater")).resolves.toBeInstanceOf(Element);
+  expect(panel.queryByText("You lost the dispute")).toBeNull();
 });

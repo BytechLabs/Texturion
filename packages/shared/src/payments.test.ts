@@ -77,6 +77,12 @@ describe(paymentRequestState, () => {
     ).toBe("disputed");
   });
 
+  it("is paid again once the dispute is won, and stays disputed when it is lost", () => {
+    const taken = { status: "paid", paid_at: "2026-08-01T00:00:00Z", disputed_at: "2026-08-03T00:00:00Z" } as const;
+    expect(paymentRequestState({ ...taken, dispute_outcome: "won" })).toBe("paid");
+    expect(paymentRequestState({ ...taken, dispute_outcome: "lost" })).toBe("disputed");
+  });
+
   it("puts a refund above paid", () => {
     expect(
       paymentRequestState({

@@ -945,7 +945,7 @@ final class ThreadController {
         // two. Until #607 A3 that row rendered through `humanizedEventType` as
         // "Payment paid" — a column value with the underscore taken out, no
         // amount, no context — while web rendered no row for it at all. All
-        // three clients now narrate the five payment types in the same words
+        // three clients now narrate the payment types in the same words
         // (`paymentEventLine`), which is what makes this refetch a fact arriving
         // rather than a label being redrawn.
         //

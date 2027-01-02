@@ -13,7 +13,7 @@ import { useBookPickedTime } from "@/components/tasks/use-book-picked";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { onMyWayChoices, useOnMyWay } from "@/components/thread/on-my-way";
-import { isLate, owedTitle } from "@/components/thread/payment-lines";
+import { disputeNote, isLate, leadState, owedTitle } from "@/components/thread/payment-lines";
 import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { quotePrice } from "@/components/thread/quote-prices";
 import { toBillTitle } from "@/components/thread/to-bill";
@@ -168,7 +168,7 @@ export function useWork({
   const lead = conversationLead({
     now: now.toISOString(),
     seen_until: seenUntil,
-    payments: payments.map((row) => ({ id: row.id, state: row.state, paid_at: row.paid_at, late: isLate(row, now.getTime()), undelivered: Boolean(row.failed_text) })),
+    payments: payments.map((row) => ({ id: row.id, state: leadState(row), paid_at: row.paid_at, late: isLate(row, now.getTime()), undelivered: Boolean(row.failed_text) })),
     quotes: quotes.map((quote) => ({
       id: quote.id,
       status: quote.effective_status,
@@ -236,7 +236,13 @@ export function useWork({
         return { id: about, tone: "good", title: t("thread.leadPaid", { amount }), detail: payment.description };
       }
       if (kind === "disputed") {
-        return { id: about, tone: "late", title: t("thread.leadDisputed", { amount }), detail: payment.description };
+        return {
+          id: about,
+          tone: "late",
+          title: t("thread.leadDisputed", { amount }),
+          detail: payment.dispute ? disputeNote(payment.dispute, t) : payment.description,
+          action: moneyStep(about),
+        };
       }
       if (owed.length > 1 || quiet) {
         const total = owed.reduce((sum, row) => sum + row.amount_cents, 0);

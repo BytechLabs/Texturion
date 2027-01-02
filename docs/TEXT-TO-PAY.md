@@ -166,10 +166,18 @@ that into the status would destroy the fact the crew most needs.
 evidence is submitted from their dashboard, and the funds and the dispute fee
 come out of their balance. We are not a party to it.
 
-**The thread still finds out.** `charge.dispute.created` writes a
-`payment_disputed` event and stamps `disputed_at`. In the thread strip a dispute
-outranks a refund, because a chargeback is the thing somebody has to act on and a
-refund is not.
+**The thread still finds out, and says what there is to do (D365).** The first
+event about a dispute writes a `payment_disputed` line, and stamps `disputed_at`
+and the day until when Stripe takes an answer. While that day is ahead, the payment
+leads the conversation: "Answer in Stripe by Aug 21" with "Open Stripe" beside it,
+and "Export texts and calls" in its menu, because what was said and sent is what a
+bank asks for. It is also at the top of For you. Both are for whoever looks
+after billing. Once the business has answered, it says that the bank
+decides.
+
+**How it ended is said too.** `payment_dispute_won` or `payment_dispute_lost` goes
+into the thread and to whoever hears about payments. Won, the payment is paid again.
+Lost, it says "$450 lost".
 
 **What we do not do:** we do not submit evidence, contest, or advise. We have no
 standing and no facts — the business does.
@@ -178,8 +186,9 @@ standing and no facts — the business does.
 
 ## The moment it lands (#607)
 
-**The five payment events are live.** A `payment_requested`, `payment_cancelled`,
-`payment_paid`, `payment_refunded` or `payment_disputed` row landing in
+**The payment events are live.** A `payment_requested`, `payment_cancelled`,
+`payment_paid`, `payment_refunded`, `payment_disputed`, `payment_dispute_won` or
+`payment_dispute_lost` row landing in
 `conversation_events` publishes a broadcast, and the strip above the composer moves
 without anybody refreshing. The first two joined with D338, so that what is left to
 ask for about finished work is the same on everybody's screen. Until #607 it
@@ -312,7 +321,7 @@ keyboard.
 | | |
 |---|---|
 | Env | `STRIPE_CONNECT_WEBHOOK_SECRET` — Stripe registers *events on your account* and *events on connected accounts* as separate endpoints with separate secrets, even pointed at the same URL. Both are verified at `/webhooks/stripe`; a signature matching neither is still rejected and counted |
-| Connect events handled | `account.updated`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `charge.dispute.created` |
+| Connect events handled | `account.updated`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` |
 | Cron | `job:expire-payment-requests`, hourly. Its silence means the thread's wording is stale, never that money is at risk — the token has already stopped resolving |
 | Erasure | `payment_requests` and `stripe_connect_accounts` are both in `purge_workspace_step`, and `supabase/tests/purge_coverage.test.sql` derives that requirement rather than trusting it. The Stripe ACCOUNT is not deleted: it is the business's own legal entity with payout history they are required to keep |
 | Parity | `packages/shared/vectors/payments.json` pins the state machine and the amount bounds across all three clients |

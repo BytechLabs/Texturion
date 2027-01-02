@@ -12987,6 +12987,18 @@ visits and keep the third. So far that meant moving the day and then putting vis
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
 
+## D365 - a disputed payment says until when to answer, and how it ended (extends D133, D259)
+
+A customer can tell their bank that they don't know a card payment. The bank takes the money back at once, and Stripe gives the business a week or two to answer. Nobody answers in time if nobody says so, and then the money is gone. We said "Disputed" and left it there, also after the business had won.
+
+- **The payment says until when to answer, and leads the conversation until then.** "Open Stripe" stands beside it for whoever looks after billing, because the answer is given there. We still don't answer for anybody (D133).
+- **"Export texts and calls" is in its menu.** What was agreed and sent is what a bank wants to see, and it is already here.
+- **It is at the top of For you**, with the day, for whoever can answer it. A deadline that only shows inside one conversation is missed. It isn't under "Money you're owed", because the customer doesn't owe it and the business may keep it.
+- **Once it is answered, it says that the bank decides.** There is nothing to press then, so it no longer leads, and an hourglass takes the place of the triangle.
+- **Won, it is a paid payment again**: "$450 paid", and under it "You won the dispute". Lost, it says "$450 lost". Both are a line in the conversation and tell whoever hears about payments.
+- **A dispute is always shown**, however long ago the payment was. Most start weeks later, when a payment that was settled had already left the list.
+- **An app from before this reads the same row rightly.** The day of the dispute is left out of the answer once it is won, so an old app says "paid" and not "disputed".
+
 ## D364 - crew members connect their own apps once that is switched on, and the switch holds those apps (extends D275)
 
 D275 says crew members connect apps "once an owner switches it on". Nothing set that switch, and it only stopped a new app: one a crew member had connected before went on reading with the switch off.

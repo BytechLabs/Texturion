@@ -553,6 +553,21 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepBehind("conversation asked for the money behind the line", answers) { open in self.behindTheLine(open) }
     }
 
+    /// A bank took back what they paid in the autumn (D365).
+    func testAPaymentTheirBankTookBack() async throws {
+        let disputed = owed
+            .replacingOccurrences(of: #""requested""#, with: #""paid""#)
+            .replacingOccurrences(of: #"["mark_paid","remind","cancel"]"#, with: #"["answer_dispute","export_history"]"#)
+            .replacingOccurrences(
+                of: #"{"id""#,
+                with: #"{"state":"disputed","paid_at":"\#(at(60, 9, 0))","disputed_at":"\#(at(1, 9, 0))","dispute":{"answer_by":"\#(at(-9, 16, 0))"},"id""#
+            )
+        var answers = customer(tasks: [], owesMoney: false)
+        answers["GET /v1/conversations/c1/payment-requests"] = #"{"payment_requests":[\#(disputed)]}"#
+        try await keepConversation("conversation disputed payment", answers)
+        try await keepBehind("conversation disputed payment behind the line", answers) { open in self.behindTheLine(open) }
+    }
+
     func testAQuoteThatRemindsThemByItself() async throws {
         let reminds = quoted.replacingOccurrences(
             of: #""task":null"#, with: #""task":null,"auto_remind":true,"next_reminder_at":"\#(from(hours: 48))""#
@@ -751,7 +766,11 @@ private struct BehindTheConversation<Shown: View>: View {
         .background(BrandColor.paper)
         .modifier(
             ThreadPaymentsHost(
-                api: graph.api, companyId: "co1", conversationId: "c1", role: "owner", money: money,
+                api: graph.api,
+                contacts: ContactMutations(
+                    api: graph.api, multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
+                ),
+                companyId: "co1", conversationId: "c1", role: "owner", money: money,
                 messageLocale: "en", businessName: nil, country: nil, paymentChangedTick: 0, onSent: {}
             )
         )

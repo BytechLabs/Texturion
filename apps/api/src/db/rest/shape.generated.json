@@ -665,6 +665,7 @@
     "api_mark_notification_read": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_notification_id","uuid",false],["p_created_at","timestamp with time zone",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_mark_notifications_read": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false],["p_now","timestamp with time zone",true]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_mark_oriented": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
+    "api_mark_payment_request_disputed": [{"args":[["p_charge","text",false],["p_account","text",false],["p_dispute","text",false],["p_opening","boolean",false],["p_answer_by","timestamp with time zone",true],["p_outcome","text",true]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_mark_payment_request_paid": [{"args":[["p_payment_link_id","text",false],["p_account","text",false],["p_session","text",false],["p_payment_intent","text",false],["p_charge","text",false],["p_amount_received","integer",false]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_mark_payment_request_settled": [{"args":[["p_charge","text",false],["p_account","text",false],["p_kind","text",false],["p_amount","integer",true]],"set":false,"saves":true,"returns":"value","table":null}],
     "api_marketing_unsubscribe": [{"args":[["p_token","uuid",false]],"set":false,"saves":true,"returns":"value","table":null}],
