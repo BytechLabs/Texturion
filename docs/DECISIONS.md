@@ -2083,8 +2083,8 @@ native parity — calls, texts, settings, teams, invites, tasks, notifications,
 auth, everything. Standing decisions:
 
 - **Stack.** Android: Kotlin + Jetpack Compose, `MaterialExpressiveTheme`
-  (material3 1.5.0-alpha24 — the Expressive APIs are internal in 1.4.0 stable),
-  AGP 9.3 / compileSdk 37 / minSdk 28, no DI framework (one hand-rolled
+  (material3 1.5.0 stable),
+  AGP 9.5 / compileSdk 37.2 / minSdk 28, no DI framework (one hand-rolled
   `AppGraph`). iOS: Swift 6 + SwiftUI, deployment target iOS 26 so Liquid
   Glass is native everywhere, XcodeGen (`project.yml`), SPM only. Both apps
   bundle Golos Text (OFL) and the calm-petrol G11 identity.
