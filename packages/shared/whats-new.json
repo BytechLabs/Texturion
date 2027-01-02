@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "textsToSeveral",
+      "date": "2027-01-01",
+      "href": "/inbox",
+      "en": {
+        "title": "See who else got a text",
+        "body": "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only."
+      },
+      "fr": {
+        "title": "Voyez qui d’autre a reçu un texto",
+        "body": "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement."
+      }
+    },
+    {
       "id": "runningLate",
       "date": "2027-01-01",
       "href": "/tasks/planner",

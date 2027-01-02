@@ -12654,6 +12654,20 @@ A job runs over at eleven. The painter then has four more visits, each booked by
 - **Undo puts every visit back**, and a text nobody has sent yet goes with it.
 - It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.
 
+## D339 - a text that went to several people says so (amends D245)
+
+A customer can send one text to us and to others at once. It looked private here, so a crew
+could answer as if only that customer, or as if everybody, would read it.
+
+- **The line under it names the others**: "Also sent to Dana Sample and (415) 555-0102. Only Maria Alvarez gets your reply." One of the workspace's customers is named, and the name opens them. Another number can be pressed like one in a text.
+- **More than two are folded**, "Dana Sample and 6 others", and a press shows all of them.
+- **It is said once**, under the newest text that went to these people, where the answer is typed, and again where they change. The menu of an older one says it too.
+- **It takes the place of the one line a text may have.** The task a text became is also behind the line under the name.
+- **Somebody who can't write to customers isn't told who gets a reply.**
+- **A reply still goes to the one customer.** Answering everybody would text people who never wrote to this workspace (D317), and is a decision of its own.
+- Another number of the same workspace isn't somebody else.
+- The others' numbers go when the text is deleted for good, and an erased customer's number leaves the texts of others too.
+
 ## D344 - who is told when an app is let in (adds to D275)
 
 An app that somebody lets in reads what that person reads, or works in the workspace as a bot. The people who should know are told by email every time, whether the app is new or was allowed again.

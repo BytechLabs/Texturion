@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { LocaleProvider } from "@/i18n/provider";
@@ -186,4 +186,29 @@ it("names the author of a note, and of a teammate's text", () => {
   cleanup();
   bubble({ direction: "outbound", status: "sent" }, { senderName: "Sam", namesSender: true });
   expect(screen.getByText("Sam")).toBeInstanceOf(Element);
+});
+
+it("says once who else a text went to, and lets them be pressed", () => {
+  const others = [
+    { phone_e164: "+14155550101", contact_id: "k2", name: "Dana Sample" },
+    { phone_e164: "+14155550102", contact_id: null, name: null },
+    { phone_e164: "+442079460018", contact_id: null, name: null },
+    { phone_e164: "+14155550103", contact_id: null, name: null },
+  ];
+  const onSelectPhone = vi.fn();
+  const { container } = bubble({ also_to: others }, { showsOthers: true, allowFailureActions: true, onSelectPhone });
+  expect(container.textContent).toContain("Also sent to Dana Sample and 3 others. Only Maria gets your reply.");
+  fireEvent.click(screen.getByRole("button", { name: "3 others" }));
+  expect(container.textContent).toContain("Also sent to Dana Sample, (415) 555-0102, +442079460018, and (415) 555-0103. Only");
+  expect(screen.getByRole("link", { name: "Dana Sample" }).getAttribute("href")).toBe("/contacts/k2");
+  fireEvent.click(screen.getByRole("button", { name: "(415) 555-0102" }));
+  expect(onSelectPhone).toHaveBeenCalledWith("+14155550102");
+  // We can't call or text there, so it isn't a button.
+  expect(screen.queryByRole("button", { name: "+442079460018" })).toBeNull();
+  cleanup();
+
+  // Somebody who can't reply isn't told who gets a reply, and another text to them says nothing.
+  expect(bubble({ also_to: others }, { showsOthers: true }).container.textContent).not.toContain("gets your reply");
+  cleanup();
+  expect(bubble({ also_to: others }, { allowFailureActions: true }).container.textContent).not.toContain("Also sent to");
 });
