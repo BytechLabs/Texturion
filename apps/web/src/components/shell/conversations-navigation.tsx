@@ -35,7 +35,8 @@ export function ConversationsNavigation() {
       aria-label={t("shell.navInbox")}
       className="flex shrink-0 items-center justify-between gap-1 border-b border-app-line px-4 py-2 lg:hidden"
     >
-      <div className="flex min-w-0 gap-0.5">
+      {/* No shrinking: part of a pixel already cuts a label. */}
+      <div className="flex max-w-[calc(100%-3rem)] shrink-0 gap-0.5">
         {TABS.map(({ href, label }) => (
           <Link
             key={href}
