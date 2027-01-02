@@ -129,6 +129,7 @@ const CLASSIFIED: Record<string, Classification> = {
   "tasks#POST /tasks/:id/tags": "trigger:task_events",
   "tasks#DELETE /tasks/:id/tags/:tag_id": "trigger:task_events",
   "tasks#PUT /tasks/:id/reminders": "trigger:task_events",
+  "tasks#POST /tasks/:id/late-text": "none: writes a text for somebody to send, and the sending is on record",
   "tasks#PUT /tasks/:id/confirmation": "trigger:task_events",
   "tasks#DELETE /tasks/:id": "trigger:task_events",
   "task-activity#POST /tasks/:id/comments": "records",

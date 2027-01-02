@@ -614,7 +614,9 @@ private fun ThreadLoaded(
     }
 
     // They come after the newest text, so a window that stops short of it has none.
-    val waiting = if (controller.awayFromNewest) emptyList() else controller.scheduled
+    // One that is being asked about waits here once that is over.
+    val askedNow = graph.textQuestion.offers.map { it.id }
+    val waiting = if (controller.awayFromNewest) emptyList() else controller.scheduled.filterNot { it.id in askedNow }
     LaunchedEffect(waiting.map { it.id }) {
         // The list holds on to the row it was at, which would leave a new one below the edge.
         if (waiting.isNotEmpty() && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
@@ -894,6 +896,7 @@ private fun ThreadLoaded(
         canWrite = canWrite,
         canText = canContactPhone && banner == null,
         onText = { controller.sendText(it, emptyList()) },
+        onBookTask = { bookingTask = it },
         onLate = { isLate = true },
         onShowNote = ::jumpTo,
     )

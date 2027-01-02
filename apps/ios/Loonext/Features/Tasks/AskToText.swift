@@ -17,6 +17,10 @@ final class AskToText {
     private(set) var isBusy = false
     /// Goes up when a text is asked about or answered, so what lists the waiting ones reads them again.
     private(set) var answers = 0
+    /// The tasks whose text goes now, from the last answer. They say so before they are read again.
+    private(set) var told: Set<String> = []
+    /// A text is being written again.
+    private(set) var isFetching = false
     /// Where the question starts on the screen, for the notices that stand above it.
     var top: CGFloat?
 
@@ -37,7 +41,7 @@ final class AskToText {
         asked?.done = offers.isEmpty ? nil : done
         show(asked)
         if !offers.isEmpty {
-            answers += 1
+            wasAnswered()
             announce()
         } else if let missed = TextQuestion.whoOptedOut(optedOut, locale) {
             guard let done else { return AppRouter.shared.say(missed) }
@@ -68,10 +72,34 @@ final class AskToText {
         done?.action?()
     }
 
-    /// These were answered somewhere else, as in their conversation.
-    func settled(_ ids: [String]) {
+    /// Somebody is being asked right now about the text for this task, so nothing else asks as well.
+    func isAbout(_ taskId: String) -> Bool { question?.offers.contains { $0.task_id == taskId } == true }
+
+    /// Brings back the text with the time a visit has now, for a customer who still expects the old one (D313).
+    func tellThem(_ taskId: String, api: ApiClient, companyId: String) async {
+        guard !isFetching else { return }
+        isFetching = true
+        defer { isFetching = false }
+        do {
+            let offers = try await MessagingRepository(api: api).offerLateText(companyId: companyId, taskId: taskId)
+            changed(tasks: [taskId], offers: offers, api: api, companyId: companyId)
+            // Somebody told them in the meantime, and whatever asked reads that.
+            if offers.isEmpty { wasAnswered() }
+        } catch {
+            AppRouter.shared.say(error.userMessage)
+        }
+    }
+
+    /// These have an answer. Somebody pressed Send for the ones in `sent`.
+    func settled(_ ids: [String], sent: [String] = []) {
+        let told = question?.offers.filter { sent.contains($0.id) }.compactMap(\.task_id) ?? []
         question?.drop(ids: ids)
         show(question)
+        wasAnswered(told: told)
+    }
+
+    private func wasAnswered(told: [String] = []) {
+        self.told = Set(told)
         answers += 1
     }
 
@@ -101,6 +129,7 @@ final class AskToText {
             // The others are on their way by now, so this failing leaves these waiting and says nothing.
             if !left.isEmpty { try? await texts.dropOffered(companyId: asked.companyId, left) }
             AppRouter.shared.say(asked.news(sent, locale: UiLocaleStore.shared.resolved))
+            return sent.map(\.id)
         }
     }
 
@@ -108,23 +137,25 @@ final class AskToText {
         guard let asked = question else { return }
         await answer(asked, failure: "common.somethingWentWrong") {
             try await $0.dropOffered(companyId: asked.companyId, asked.offers.map(\.id))
+            return []
         }
     }
 
     /// The question goes once `work` has gone through, but for what was added to it meanwhile.
+    /// It answers with the texts that go now.
     private func answer(
-        _ asked: TextQuestion, failure key: String, _ work: @MainActor (MessagingRepository) async throws -> Void
+        _ asked: TextQuestion, failure key: String, _ work: @MainActor (MessagingRepository) async throws -> [String]
     ) async {
         guard !isBusy else { return }
         isBusy = true
         question?.failure = nil
         defer { isBusy = false }
         do {
-            try await work(MessagingRepository(api: asked.api))
-            settled(asked.offers.map(\.id))
+            let sent = try await work(MessagingRepository(api: asked.api))
+            settled(asked.offers.map(\.id), sent: sent)
         } catch {
             let failure = AppStrings.translate(UiLocaleStore.shared.resolved, key)
-            answers += 1
+            wasAnswered()
             guard question?.offers.contains(where: { asked.offers.map(\.id).contains($0.id) }) == true else {
                 // It was swiped away while it was being sent.
                 AppRouter.shared.say(failure)

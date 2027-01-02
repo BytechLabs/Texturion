@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { billingCurrencyOf, conversationLead, formatMoney, LINES_IN_SIGHT, linesOf, onTheWay, QUIET_LEADS, roleHasCapability } from "@loonext/shared";
@@ -7,6 +7,7 @@ import type { Lead } from "@loonext/shared";
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
 import { useTaskClock } from "@/components/tasks/task-clock";
 import type { TaskClock } from "@/components/tasks/task-clock";
+import { useTellThem, useTold } from "@/components/tasks/task-on-my-way";
 import { byDone, formatTaskClock, formatWhen, groupTasks, taskGroup, taskLine, taskWhen, upperFirst, visitWhen } from "@/components/tasks/task-when";
 import { useBookPickedTime } from "@/components/tasks/use-book-picked";
 import { useMemberNames } from "@/components/inbox/member-avatar";
@@ -44,6 +45,8 @@ export interface LeadLine {
   quiet?: boolean;
   /** Somebody is expected at the customer's, rather than having something to finish. */
   visit?: boolean;
+  /** The detail is a reason to look before pressing. */
+  warns?: boolean;
   /** What the customer was told about today, which is then the title. */
   told?: "holds" | "outdated";
   tone: LeadTone;
@@ -147,8 +150,6 @@ export function useWork({
   // It changes by itself: a visit gets under way while the screen is open.
   const clock = useTaskClock(new Date(useNow()));
   const { now } = clock;
-  // Whoever told them so in a text, which everybody here can see.
-  const coming = onTheWay(newest, now.toISOString());
   const tasks = checklist.data?.data ?? [];
   const open = groupTasks(tasks.filter((task) => !task.done), clock)
     .flatMap(({ rows }) => rows.map(({ task }) => task as ChecklistTask));
@@ -193,7 +194,14 @@ export function useWork({
 
   const visitToday = lead?.kind === "today" ? open.find((task) => task.id === lead.id && taskWhen(task, clock)?.booked) : undefined;
   // The visit knows what the customer still expects, and whether this person can say that they run late (D313).
-  const trip = useTask(visitToday?.id ?? "", { enabled: visitToday !== undefined }).data?.on_my_way;
+  const read = useTask(visitToday?.id ?? "", { enabled: visitToday !== undefined }).data?.on_my_way;
+  const trip = useTold(visitToday?.id ?? "", read);
+  const isVoid = Boolean(read?.expected);
+  const { forget } = goingThere;
+  useEffect(() => { if (isVoid) forget(); }, [isVoid, forget]);
+  // Whoever told them so in a text, which everybody here can see.
+  const coming = isVoid ? null : onTheWay(newest, now.toISOString());
+  const tellThem = useTellThem(visitToday?.id ?? "");
   const sayLate = trip?.late ? { id: "late", label: t("tasks.planLate"), onSelect: () => setIsLateOpen(true) } : undefined;
   const onlyLate = sayLate && { label: sayLate.label, actions: [sayLate] };
 
@@ -311,12 +319,11 @@ export function useWork({
           told: "outdated",
           tone: "late",
           title: t(expected.by === userId ? "tasks.stillExpectsYou" : "tasks.stillExpects", {
-            name: names.get(expected.by) ?? t("tasks.aTeammate").toLowerCase(),
-            time: timeOfDay(expected.there_at),
+            name: names.get(expected.by) ?? t("tasks.aTeammate").toLowerCase(), time: timeOfDay(expected.there_at),
           }),
-          // The time it has now, which is what they don't know.
-          detail: taskLine(task, crew, clock, t),
-          action: canText && trip.choices.length > 0 ? { ...goingThere.action, instead: sayLate } : onlyLate,
+          // The time it has now, which is what they don't know. Whoever goes there is in the line above.
+          detail: taskLine(task, "", clock, t),
+          action: trip.tell ? tellThem : (canText && trip.choices.length > 0 ? { ...goingThere.action, instead: sayLate } : onlyLate),
         };
       }
       if (coming?.driving) {
@@ -326,8 +333,7 @@ export function useWork({
           told: "holds",
           tone: "today",
           title: t(coming.by === userId ? "thread.leadYouOnTheWay" : "thread.leadOnTheWay", {
-            name: names.get(coming.by) ?? t("tasks.aTeammate"),
-            time: timeOfDay(coming.there_at),
+            name: names.get(coming.by) ?? t("tasks.aTeammate"), time: timeOfDay(coming.there_at),
           }),
           detail: task.title,
           // Nobody is there yet, so there is nothing to mark done.

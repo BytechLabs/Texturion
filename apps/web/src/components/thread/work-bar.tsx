@@ -40,14 +40,17 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
       {/* Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read. */}
       {lead.visit && <Sign className="pointer-events-none relative size-5 shrink-0" strokeWidth={2} aria-hidden />}
       <span key={lead.id} className="app-motion-message-in pointer-events-none min-w-0 flex-1 basis-52" role="status">
-        <span className={cn("line-clamp-2 break-words pr-4.5 tabular-nums leading-snug", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
+        <span className={cn("break-words pr-4.5 tabular-nums leading-snug", lead.told ? "block" : "line-clamp-2", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
           {lead.title}
           {/* Beside the words, as it is beside the name, so it isn't taken for more of the button.
               It takes no room of its own, so it never drops to a line by itself. */}
           <ChevronRight className="-mr-4.5 ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />
         </span>
         {lead.detail && (
-          <span className={cn("text-[13px] opacity-80", isOutdated ? "line-clamp-2" : "block truncate")}>{lead.detail}</span>
+          <span className={cn("text-[13px]", !lead.warns && "opacity-80", isOutdated ? "block" : "block truncate")}>
+            {lead.warns && <TriangleAlert className="mr-1 inline size-3.5 align-[-2px] text-warning" strokeWidth={2} aria-hidden />}
+            {lead.detail}
+          </span>
         )}
       </span>
       {lead.action && (

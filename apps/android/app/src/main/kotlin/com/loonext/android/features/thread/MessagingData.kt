@@ -28,6 +28,7 @@ import com.loonext.android.core.model.ConversationFilter
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.GalleryItem
 import com.loonext.android.core.model.Member
+import com.loonext.android.core.model.LateText
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessagesPage
 import com.loonext.android.core.model.OptOut
@@ -46,6 +47,7 @@ import com.loonext.android.core.model.TagMergeResult
 import com.loonext.android.core.model.TagUsage
 import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.Template
+import com.loonext.android.core.model.TextOffer
 import com.loonext.android.core.model.Usage
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.ApiErrorCode
@@ -417,6 +419,10 @@ class MessagingRepository(private val api: ApiClient) {
         },
         companyId = companyId,
     ).sent.map { it.id }
+
+    /** The text with a visit's new time, written again for a customer who still expects somebody earlier (D313). */
+    suspend fun offerLateText(companyId: String, taskId: String): List<TextOffer> =
+        api.post<LateText>("/v1/tasks/${pathSegment(taskId)}/late-text", companyId = companyId).offers
 
     /** Don't send. */
     suspend fun dropOffers(companyId: String, ids: List<String>) {

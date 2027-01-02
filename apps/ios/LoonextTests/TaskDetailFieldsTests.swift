@@ -194,8 +194,8 @@ final class TaskDetailFieldsTests: XCTestCase {
             let said = #""coming":{"by":"\#(name)","there_at":"\#(there)"},"failed":false,"choices":[]"#
             return rows(try task(way(said))).told?.words
         }
-        XCTAssertTrue(try XCTUnwrap(told("u2", minutesAgo: -20)).hasPrefix("Ben arrives about 10:20"))
-        XCTAssertTrue(try XCTUnwrap(told("u1", minutesAgo: 10)).hasPrefix("You arrive about 9:50"))
+        XCTAssertTrue(try XCTUnwrap(told("u2", minutesAgo: -20)).hasPrefix("Ben arrives about\u{00A0}10:20"))
+        XCTAssertTrue(try XCTUnwrap(told("u1", minutesAgo: 10)).hasPrefix("You arrive about\u{00A0}9:50"))
         XCTAssertNil(try told("u2", minutesAgo: 16))
     }
 
@@ -213,12 +213,31 @@ final class TaskDetailFieldsTests: XCTestCase {
             return rows(try task(way(said)))
         }
         let ben = try XCTUnwrap(values("u2").told)
-        XCTAssertTrue(ben.words.hasPrefix("Still expects Ben about 8"), ben.words)
+        XCTAssertTrue(ben.words.hasPrefix("Still expects Ben about\u{00A0}8"), ben.words)
         XCTAssertEqual(ben.state, .outdated)
-        XCTAssertTrue(try XCTUnwrap(values("u1").told).words.hasPrefix("Still expects you about 8"))
+        XCTAssertTrue(try XCTUnwrap(values("u1").told).words.hasPrefix("Still expects you about\u{00A0}8"))
         // They need more than a reminder now.
         XCTAssertNil(try values("u1").reminder)
         XCTAssertTrue(try values("u1").canRunLate)
+    }
+
+    @MainActor
+    func testWhoeverStillExpectsTheOldTimeCanBeToldTheNewOne() throws {
+        let there = encodeDueAt(clock.now.addingTimeInterval(-7200))
+        func values(_ more: String) throws -> TaskFieldValues {
+            let choices = #""choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]"#
+            return rows(try task(way(#""expected":{"by":"u1","there_at":"\#(there)"},"failed":false,\#(more),\#(choices)"#)))
+        }
+        let untold = try values(#""tell":true"#)
+        XCTAssertTrue(untold.canTell)
+        let step = onMyWayStep(untold.onMyWay, locale: "en", onTell: {}, onLate: {}, onChoose: { _ in })
+        XCTAssertEqual(step?.actions.map(\.label), ["Tell them"])
+
+        // Somebody pressed Send, and it goes within a minute.
+        let sending = try values(#""sending":true"#)
+        XCTAssertFalse(sending.canTell)
+        XCTAssertNil(sending.told)
+        XCTAssertEqual(sending.onMyWay.count, 1)
     }
 
     func testAHiddenTaskKeepsItsVisitToItself() throws {

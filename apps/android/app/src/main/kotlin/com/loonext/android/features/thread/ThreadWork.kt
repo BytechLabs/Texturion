@@ -42,8 +42,11 @@ import com.loonext.android.features.tasks.assigneeIdList
 import com.loonext.android.features.tasks.doneTiming
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
+import com.loonext.android.features.tasks.offerLine
 import com.loonext.android.features.tasks.parseInstant
 import com.loonext.android.features.tasks.taskClock
+import com.loonext.android.features.tasks.tellThemStep
+import com.loonext.android.features.tasks.whileAsking
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
 import java.time.Instant
@@ -63,6 +66,8 @@ internal class LeadLine(
     val quiet: Boolean = false,
     /** Somebody is expected at the customer's, rather than having something to finish. */
     val visit: Boolean = false,
+    /** The detail is a reason to look before pressing. */
+    val warns: Boolean = false,
     /** The title is what the customer was told about today. */
     val told: Told? = null,
     val tone: LeadTone,
@@ -104,6 +109,8 @@ internal class TaskRow(
     val line: String,
     /** The times they were texted for it, while it still waits for one. */
     val offer: VisitOffer? = null,
+    /** The same without who has it, for under a line that names them. */
+    val day: String = line,
 ) {
     /** Its line says when somebody is going. */
     val visit: Boolean get() = offer == null && time?.booked == true
@@ -277,6 +284,7 @@ internal fun rememberThreadWork(
     /** They can be texted from here, so "On my way" can go out. */
     canText: Boolean,
     onText: suspend (String) -> Boolean,
+    onBookTask: (taskId: String) -> Unit,
     onLate: () -> Unit,
     onShowNote: (noteId: String) -> Unit,
 ): ThreadWork {
@@ -305,7 +313,8 @@ internal fun rememberThreadWork(
     fun row(task: Task, time: TaskWhen?, group: TaskGroup): TaskRow {
         val late = group == TaskGroup.Overdue
         val offer = offers[task.id]
-        return TaskRow(task, time, late, offer?.let { offerLine(it, now, locale) } ?: taskLine(time, late, crewOf(task), now, locale), offer)
+        val day = offer?.let { offerLine(it, now, locale) } ?: taskLine(time, late, emptyList(), now, locale)
+        return TaskRow(task, time, late, if (offer == null) taskLine(time, late, crewOf(task), now, locale) else day, offer, day)
     }
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
@@ -342,11 +351,14 @@ internal fun rememberThreadWork(
     )
     val lead = conversationLead(facts)
     val visitToday = lead?.takeIf { it.kind == LeadKind.TODAY }?.let { today -> open.firstOrNull { it.task.id == today.id && it.time?.booked == true } }
-    val trip = rememberTrip(graph, controller, visitToday?.task?.id)
+    val read = rememberTrip(graph, controller, visitToday?.task?.id)
+    val trip = read?.whileAsking(graph.textQuestion.isAbout(visitToday?.task?.id))
+    val isVoid = read?.expected != null
+    val tellThem = tellThemStep(graph, controller.companyId, visitToday?.task?.id)
     val late = if (trip?.late == true) LineAction(t("contactsTasks.planLate"), onSelect = onLate) else null
     val expected = trip?.expected?.let { told -> parseInstant(told.there_at)?.let { told.by to it } }
     // Whoever told them so in a text, which everybody here can see.
-    val coming = OnMyWay.onTheWay(controller.messages, now.toInstant())
+    val coming = if (isVoid) null else OnMyWay.onTheWay(controller.messages, now.toInstant())
     val say = LeadWords(
         money = money,
         tasks = open,
@@ -356,9 +368,13 @@ internal fun rememberThreadWork(
         left = coming != null,
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
-        onMyWay = onMyWayStep(controller, late, again = expected != null, onText)
+        onBookPicked = controller::bookPicked.takeIf { canWrite && canText },
+        onBookTask = onBookTask,
+        bookingPicked = controller.bookingPicked,
+        onMyWay = onMyWayStep(controller, late, isVoid, onText)
             .takeIf { canText && (if (expected == null) coming == null else trip.choices.isNotEmpty()) },
         late = late?.let { NextStep(it.label, listOf(it)) },
+        tellThem = tellThem.takeIf { trip?.tell == true },
         isMine = { task -> task.assigneeIdList.isEmpty() || meUserId in task.assigneeIdList },
         crewOf = ::crewOf,
         canSee = { id -> controller.messages.any { it.id == id && linesSince(it.created_at) < LINES_IN_SIGHT } },
@@ -412,6 +428,8 @@ private class LeadWords(
     private val onMyWay: NextStep?,
     /** Null for who doesn't drive there themselves. */
     private val late: NextStep?,
+    /** Null where no text can tell them. */
+    private val tellThem: NextStep?,
     private val isMine: (Task) -> Boolean,
     private val crewOf: (Task) -> List<String>,
     /** The text itself says that it failed and offers to send it again, so while it can be seen nothing else does. */
@@ -554,9 +572,9 @@ private class LeadWords(
                 told = Told.OUTDATED,
                 tone = LeadTone.LATE,
                 title = expects,
-                // The time it has now, which is what they don't know.
-                detail = row.line,
-                step = onMyWay ?: late,
+                // The time it has now, which is what they don't know. Whoever goes there is in the line above.
+                detail = row.day,
+                step = tellThem ?: onMyWay ?: late,
             )
         }
         if (coming != null) {
@@ -586,8 +604,8 @@ private class LeadWords(
 private fun onMyWayStep(
     controller: ThreadController,
     late: LineAction?,
-    /** What was said no longer holds. */
-    again: Boolean,
+    /** What was said no longer holds, so it can be said again. */
+    isVoid: Boolean,
     onText: suspend (String) -> Boolean,
 ): NextStep? {
     var sent by remember(controller) { mutableStateOf(false) }
@@ -599,7 +617,8 @@ private fun onMyWayStep(
         )
         sending = null
     }
-    if (sent && !again) return null
+    LaunchedEffect(isVoid) { if (isVoid) sent = false }
+    if (sent) return null
     return NextStep(
         label = t(OnMyWay.Copy.ACTION),
         busy = sending != null,
@@ -617,8 +636,16 @@ private fun onMyWayStep(
 @Composable
 private fun rememberTrip(graph: AppGraph, controller: ThreadController, taskId: String?): TaskOnMyWay? {
     var trip by remember(controller, taskId) { mutableStateOf<TaskOnMyWay?>(null) }
+    var answers by remember { mutableIntStateOf(0) }
+    LaunchedEffect(graph, taskId) {
+        graph.textQuestion.answered.collect { told ->
+            // One that goes now is as good as told, before the task is read again.
+            if (taskId in told) trip = trip?.copy(sending = true)
+            answers++
+        }
+    }
     val ours = controller.messages.firstOrNull { it.direction == MessageDirection.OUTBOUND }
-    LaunchedEffect(controller, taskId, controller.taskChangedTick, ours?.id, ours?.status == MessageStatus.FAILED) {
+    LaunchedEffect(controller, taskId, controller.taskChangedTick, answers, ours?.id, ours?.status == MessageStatus.FAILED) {
         if (taskId == null) return@LaunchedEffect
         try {
             trip = TaskMutations(graph.api).detail(controller.companyId, taskId).on_my_way

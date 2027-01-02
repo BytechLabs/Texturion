@@ -128,3 +128,45 @@ describe("PUT /v1/tasks/:id/reminders", () => {
     expect(response.status).toBe(422);
   });
 });
+
+describe("POST /v1/tasks/:id/late-text", () => {
+  const offer = {
+    id: "eeeeeeee-1111-4222-8333-444444444444", task_id: TASK_ID, conversation_id: "dddddddd-1111-4222-8333-444444444444",
+    body: "Hale HVAC is running late, sorry. Your appointment is now at about 9:15 PM. Reply here if you need a different time.",
+    recipient: "Rita", phone_e164: null, visit: null, phone_number_id: null, contact_timezone: null,
+    expires_at: "2099-01-01T00:00:00Z", opted_out: false,
+  };
+
+  async function offerAgain({ role = "member", tasks = [{ id: TASK_ID, conversation_id: offer.conversation_id }] }: {
+    role?: "member" | "viewer"; tasks?: { id: string; conversation_id: string | null }[];
+  } = {}) {
+    const sb = supabaseStub(env);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, role));
+    sb.on("GET", "/rest/v1/tasks", () => tasks);
+    sb.on("GET", "/rest/v1/conversations", () => [
+      { contact_phone_e164: "+14165550182", contacts: { timezone: null }, companies: { timezone: "America/Toronto" } },
+    ]);
+    sb.on("POST", "/rest/v1/rpc/api_offer_late_text", () => [offer]);
+    stubFetch(jwksRoute(auth), sb.route);
+    const response = await apiRequest(app, env, await auth.token(), `/v1/tasks/${TASK_ID}/late-text`, { method: "POST", companyId: COMPANY_ID });
+    return { response, asked: sb.find("POST", "/rest/v1/rpc/api_offer_late_text") };
+  }
+
+  it("writes the text again, and leaves the sending to whoever asked", async () => {
+    const { response, asked } = await offerAgain();
+    await expect(response.json()).resolves.toMatchObject({ offers: [{ id: offer.id, recipient: "Rita", body: offer.body }] });
+    expect(asked[0].body).toEqual({
+      p_company_id: COMPANY_ID, p_user_id: auth.subject, p_task_id: TASK_ID, p_clock_timezone: "America/Toronto", p_clock_source: "company",
+    });
+  });
+
+  it("writes none for a task without a customer to text, or for somebody who only looks", async () => {
+    const alone = await offerAgain({ tasks: [{ id: TASK_ID, conversation_id: null }] });
+    await expect(alone.response.json()).resolves.toEqual({ offers: [] });
+    expect(alone.asked).toHaveLength(0);
+    const gone = await offerAgain({ tasks: [] });
+    expect(gone.response.status).toBe(404);
+    const viewer = await offerAgain({ role: "viewer" });
+    expect(viewer.response.status).toBe(403);
+  });
+});

@@ -268,6 +268,7 @@ private struct ThreadBody: View {
             if !allowed { messagePhone = nil }
         }
         .onChange(of: AskToText.shared.answers) {
+            workState.textAnswered()
             Task { try? await controller.refreshScheduled() }
         }
         // #690: a note's `#T-142` draws as a chip, resolved once per workspace.
@@ -539,6 +540,7 @@ private struct ThreadBody: View {
             ),
             locale: appLocale,
             zone: workspaceZone,
+            onBookTask: { bookingTask = BookingTask(id: $0) },
             onLate: { isLate = true },
             onShowNote: { jump(to: $0) }
         )
@@ -1087,8 +1089,10 @@ private struct ThreadBody: View {
             tasks: Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
             theirZone: theirZone(detail)
         )
-        // They come after the newest text, so a window that stops short of it has none.
-        let waiting = controller.awayFromNewest ? [] : controller.scheduled
+        // They come after the newest text, so a window that stops short of it has none. One that is
+        // being asked about waits here once that is over.
+        let asked = Set(AskToText.shared.question?.offers.map(\.id) ?? [])
+        let waiting = controller.awayFromNewest ? [] : controller.scheduled.filter { !asked.contains($0.id) }
         return ZStack(alignment: .bottom) {
             if timeline.isEmpty, waiting.isEmpty {
                 Text(AppStrings.translate(appLocale, "thread.noMessages"))

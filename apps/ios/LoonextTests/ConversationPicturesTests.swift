@@ -282,20 +282,43 @@ final class ConversationPicturesTests: XCTestCase {
 
     private var drives: String { #""coming":{"by":"u1","there_at":"\#(from(hours: 0.5))"},"choices":[],"late":true"# }
 
-    /// The visit moved to just before midnight, and nobody told them.
-    private var stillExpects: String {
+    /// The visit moved to just before midnight, and nobody told them. `more` is what can be done about it.
+    private func stillExpects(_ more: String = #""tell":true"#) -> String {
         let promised = Calendar.current.date(bySettingHour: 23, minute: 30, second: 0, of: Date()) ?? Date()
         return """
-        "expected":{"by":"u1","there_at":"\(ISO8601DateFormatter().string(from: promised))"},"late":true,
+        "expected":{"by":"u1","there_at":"\(ISO8601DateFormatter().string(from: promised))"},"late":true,\(more),
         "choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]
         """
     }
 
+    private let newTime = TextOffer(
+        id: "s1", task_id: "t1", conversation_id: "c1",
+        body: "Lee Plumbing is running late, sorry. Your appointment is now at about 11:58 PM. Reply here if you need a different time.",
+        recipient: "Maria Alvarez", phone_e164: "+14165550142"
+    )
+
+    private func ask(about offers: [TextOffer]) {
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        AskToText.shared.changed(tasks: ["t1"], offers: offers, api: api, companyId: "co1")
+    }
+
     func testSomebodyOnTheRoadAndACustomerWhoExpectsThemEarlier() async throws {
+        let waits = onTheRoad(stillExpects())
         try await keepConversation("conversation on the road", onTheRoad(drives))
-        try await keepConversation("conversation still expects", onTheRoad(stillExpects))
-        try await keepConversation("conversation still expects in large text", onTheRoad(stillExpects), size: .accessibility3)
-        try await keepBehind("conversation still expects behind the line", onTheRoad(stillExpects)) { open in self.behindTheLine(open) }
+        try await keepConversation("conversation still expects", waits)
+        try await keepConversation("conversation still expects in large text", waits, size: .accessibility3)
+        try await keepBehind("conversation still expects behind the line", waits) { open in self.behindTheLine(open) }
+        let told = onTheRoad(#""choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]"#, text: ours("m10", from(hours: 0), newTime.body))
+        try await keepConversation("conversation told the new time", told)
+        ask(about: [newTime])
+        defer { AskToText.shared.close() }
+        try await keepPictures("conversation asked about the new time", height: 844, answers: waits, until: "GET /v1/quotes") { server in
+            ThreadView(
+                graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                companyId: "co1", me: me, conversationId: "c1", onBack: {}
+            )
+            .appNotices(bottom: 90)
+        }
     }
 
     /// The line under the name, read without drawing it.
@@ -312,7 +335,7 @@ final class ConversationPicturesTests: XCTestCase {
             ThreadWork(
                 state, controller: controller, money: ThreadMoney(),
                 viewer: WorkViewer(userId: "u1", memberNames: ["u1": "Jordan Lee", "u2": "Sam Rivera"], canWrite: true, canText: true),
-                locale: "en", zone: .current, onLate: {}, onShowNote: { _ in }
+                locale: "en", zone: .current, onBookTask: { _ in }, onLate: {}, onShowNote: { _ in }
             )
         }
         await state.readTrip(TripToRead(read(), controller), companyId: "co1", api: graph.api)
@@ -329,18 +352,42 @@ final class ConversationPicturesTests: XCTestCase {
 
         // Nobody is there yet, so there is nothing to mark done.
         let driving = try await lead(onTheRoad(drives))
-        XCTAssertTrue(driving.title.hasPrefix("You arrive about "), driving.title)
+        XCTAssertTrue(driving.title.hasPrefix("You arrive about"), driving.title)
         XCTAssertEqual(driving.step?.actions.map(\.label), ["Running late"])
 
-        let moved = try await lead(onTheRoad(stillExpects))
-        XCTAssertTrue(moved.title.hasPrefix("Still expects you about 11:30"), moved.title)
+        let moved = try await lead(onTheRoad(stillExpects()))
+        XCTAssertTrue(moved.title.hasPrefix("Still expects you about\u{00A0}11:30"), moved.title)
         XCTAssertTrue(moved.detail.hasPrefix("Booked today 11:58"), moved.detail)
         XCTAssertEqual(moved.tone, .late)
-        XCTAssertEqual(moved.step?.instead?.label, "Running late")
+        XCTAssertEqual(moved.step?.actions.map(\.label), ["Tell them"])
+        XCTAssertNil(moved.step?.instead)
 
         // Somebody else drives, so there is nothing to press.
         let watching = try await lead(onTheRoad(#""coming":{"by":"u2","there_at":"\#(from(hours: 0.5))"},"choices":[],"late":false"#))
         XCTAssertNil(watching.step)
+    }
+
+    func testTheLineWaitsForTheAnswerAboutTheNewTime() async throws {
+        let waits = onTheRoad(stillExpects())
+        // Whoever can't text them that can still say that it gets later.
+        let untold = try await lead(onTheRoad(stillExpects(#""tell":false"#)))
+        XCTAssertEqual(untold.step?.label, "On my way")
+
+        // The question is the one place that asks.
+        ask(about: [newTime])
+        let asked = try await lead(waits)
+        XCTAssertTrue(asked.title.hasPrefix("Still expects you about"), asked.title)
+        XCTAssertNil(asked.step)
+
+        // Swiped away, nobody has told them.
+        AskToText.shared.close()
+        let again = try await lead(waits)
+        XCTAssertEqual(again.step?.label, "Tell them")
+
+        // Their answer goes within a minute, so they are as good as told.
+        let sending = try await lead(onTheRoad(stillExpects(#""sending":true"#)))
+        XCTAssertNil(sending.told)
+        XCTAssertEqual(sending.step?.label, "On my way")
     }
 
     func testAVisitTodayForSomebodyUrgent() async throws {
