@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { DispatchTask, StoredPlan } from "./dispatch";
-import { dayLater, dayMove } from "./move-day";
+import { dayLater, dayMove, mayExpectThem } from "./move-day";
+import type { Promised } from "./move-day";
 
 type Block = StoredPlan["blocks"][number];
 
@@ -140,8 +141,10 @@ describe("giving somebody's day away", () => {
 
 describe("running late", () => {
   const noon = Date.parse(at(TUESDAY, 12));
-  const later = (blocks: Block[], minutes: number, now = noon, fields: Record<string, Partial<DispatchTask>> = {}, promised?: number) =>
-    dayLater(plan(blocks, fields), { date: TUESDAY, person: "sam", minutes, promised }, now);
+  const later = (blocks: Block[], minutes: number, now = noon, fields: Record<string, Partial<DispatchTask>> = {}, told?: Promised) =>
+    dayLater(plan(blocks, fields), {
+      date: TUESDAY, person: "sam", minutes, promised: new Map(told ? [["their texts", told]] : []),
+    }, now);
   const times = (move: ReturnType<typeof dayLater>) =>
     move.visits.map(({ title, start, end, was }) => [title, start, end, was ? `was ${was.start}` : "stays"].join(" "));
 
@@ -157,9 +160,25 @@ describe("running late", () => {
 
   it("counts from when the customer was told they'd be there, when that is later than the visit", () => {
     const blocks = [visit("1", "sink", "sam", TUESDAY, 12.25, 13), visit("2", "tap", "sam", TUESDAY, 13.5, 14.5)];
-    expect(times(later(blocks, 30, noon, {}, Date.parse(at(TUESDAY, 12.75))))).toEqual(["sink 13:15 14:00 was 12:15", "tap 14:30 15:30 was 13:30"]);
+    const told = { at: Date.parse(at(TUESDAY, 12.5)) + 5 * 60_000, driving: true };
+    const sink = { sink: { conversation_id: "their texts" } };
+    // The next customer knows the time it is booked for, and waits for all of it.
+    expect(times(later(blocks, 30, noon, sink, told))).toEqual(["sink 13:05 13:50 was 12:35", "tap 14:20 15:20 was 13:30"]);
+    expect(later(blocks, 30, noon, sink, told).save).toMatchObject([{ id: "1", start: "13:05" }, { id: "2", start: "14:20" }]);
     // Told that they'd be early, they are late for the visit all the same.
-    expect(times(later(blocks, 30, noon, {}, noon))).toEqual(["sink 12:45 13:30 was 12:15", "tap 14:00 15:00 was 13:30"]);
+    expect(times(later(blocks, 30, noon, sink, { at: noon, driving: true }))).toEqual(["sink 12:45 13:30 was 12:15", "tap 14:00 15:00 was 13:30"]);
+  });
+
+  it("can still be late for a visit that should have begun, while somebody is driving there", () => {
+    const blocks = [visit("1", "sink", "sam", TUESDAY, 11, 12.5), visit("2", "tap", "sam", TUESDAY, 13.5, 14.5)];
+    const told = { at: Date.parse(at(TUESDAY, 12.25)), driving: true };
+    const sink = { sink: { conversation_id: "their texts" } };
+    expect(mayExpectThem(plan(blocks, { ...sink, tap: { conversation_id: "others" } }), { date: TUESDAY, person: "sam" }, noon)).toEqual(["their texts", "others"]);
+    expect(times(later(blocks, 30, noon, sink, told))).toEqual(["sink 12:45 14:15 was 12:15", "tap 14:45 15:45 was 13:30"]);
+    // Once they are there the work is under way, and only the next one gets later.
+    expect(times(later(blocks, 30, noon, sink, { ...told, driving: false }))).toEqual(["tap 14:00 15:00 was 13:30"]);
+    // They drive to the same customer again in the afternoon.
+    expect(times(later(blocks, 30, noon, { ...sink, tap: { conversation_id: "their texts" } }, told))).toEqual(["tap 14:00 15:00 was 13:30"]);
   });
 
   it("moves two at the same time by the same", () => {

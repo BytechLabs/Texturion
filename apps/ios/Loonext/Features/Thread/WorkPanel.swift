@@ -281,6 +281,9 @@ private struct TaskLine: View {
                     }
                     if let blocker { blocked(blocker) }
                     if !done || !row.line.isEmpty { under }
+                    if !done, row.clash {
+                        PlannerWarningRow(text: t("contactsTasks.offerBusy")).foregroundStyle(ink)
+                    }
                     if let lead, lead.told == .outdated { outdated(lead.title) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -327,13 +330,17 @@ private struct TaskLine: View {
             if !done, blocker == nil {
                 TaskPriorityMark(priority: row.task.priorityValue, ink: tone?.ink)
             }
-            let line = lead?.told == .holds ? lead?.title ?? "" : row.line
+            let line = switch lead?.told {
+            case .holds: lead?.title ?? ""
+            case .outdated: row.day
+            default: row.line
+            }
             if !line.isEmpty {
                 LineUnder(
                     text: line,
                     isVisit: row.when?.booked == true,
                     color: quiet,
-                    lines: 2
+                    lines: lead?.told == nil ? 2 : nil
                 )
             }
         }

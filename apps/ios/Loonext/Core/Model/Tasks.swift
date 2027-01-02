@@ -342,7 +342,7 @@ struct TaskOnMyWay: Codable, Sendable {
         let there_at: String
     }
 
-    let coming: Coming?
+    var coming: Coming?
     /// The same, once the visit got a later time that nobody has written to them about.
     var expected: Coming? = nil
     /// Somebody told them so just now, and it never arrived.
@@ -351,7 +351,16 @@ struct TaskOnMyWay: Codable, Sendable {
     var choices: [OnMyWayChoice]
     /// They go there themselves, so they can push it back when they run late.
     var late: Bool? = nil
+    /// The text with the new time goes within a minute, so they are as good as told.
+    var sending: Bool? = nil
+    /// This member can bring back that text, for a customer who still expects the old time.
+    var tell: Bool? = nil
     let conversation_id: String
+}
+
+/// POST /v1/tasks/:id/late-text answer: the text somebody may send now.
+struct LateText: Decodable, Sendable {
+    let offers: [TextOffer]
 }
 
 struct TaskDetail: Codable, Sendable {

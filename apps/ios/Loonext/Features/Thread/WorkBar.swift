@@ -39,7 +39,7 @@ struct WorkBar: View {
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
-    /// The customer was told another time than the one it has, which is then never cut off.
+    /// The customer was told another time than the one it has.
     private var isOutdated: Bool { lead.told == .outdated }
 
     /// Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read.
@@ -59,10 +59,13 @@ struct WorkBar: View {
                 titleWithArrow(lead.title, "chevron.right", color: lead.tone.ink)
                     .font(.golos(15, weight: lead.isQuiet ? .regular : .semibold))
                     .foregroundStyle(lead.tone.ink)
-                    .lineLimit(2)
-                if !lead.detail.isEmpty {
+                    // A time somebody was told is never cut off.
+                    .lineLimit(lead.told == nil ? 2 : nil)
+                if lead.warns {
+                    PlannerWarningRow(text: lead.detail).foregroundStyle(lead.tone.ink)
+                } else if !lead.detail.isEmpty {
                     LineUnder(
-                        text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity), lines: isOutdated ? 2 : 1
+                        text: lead.detail, isVisit: false, color: lead.tone.ink.opacity(underOpacity), lines: isOutdated ? nil : 1
                     )
                 }
             }
@@ -91,14 +94,14 @@ struct WordsAndStep<Words: View>: View {
     let tone: LeadTone
     @ViewBuilder let words: Words
 
-    /// Narrower than this and the words are hard to read.
-    private static var least: CGFloat { 150 }
+    /// Narrower than this and the words are hard to read. It grows with the text.
+    @ScaledMetric(relativeTo: .body) private var least: CGFloat = 150
 
     var body: some View {
         if let step {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
-                    words.frame(minWidth: Self.least, idealWidth: Self.least, maxWidth: .infinity)
+                    words.frame(minWidth: least, idealWidth: least, maxWidth: .infinity)
                     NextStepButton(step: step, tone: tone)
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -117,7 +120,8 @@ struct LineUnder: View {
     let text: String
     let isVisit: Bool
     let color: Color
-    var lines = 1
+    /// Nil for as many as it takes.
+    var lines: Int? = 1
 
     var body: some View {
         HStack(spacing: 4) {

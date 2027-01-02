@@ -37,6 +37,8 @@ struct TaskFieldValues {
     var onMyWay: [OnMyWayChoice] = []
     /// They go there today themselves, and may get there later.
     var canRunLate = false
+    /// They still expect somebody earlier, and this person can text them the new time.
+    var canTell = false
     /// What they were told about today.
     var told: ToldCustomer?
     var reminder: TaskReminder?
@@ -83,6 +85,7 @@ struct TaskFieldActions {
     var sayOnMyWay: (@MainActor (OnMyWayChoice) -> Void)?
     /// Pushes back what they still have today. Nil when somebody else goes there.
     var runLate: (@MainActor () -> Void)?
+    var tellThem: (@MainActor () -> Void)?
     var setReminder: (@MainActor (Bool) -> Void)?
     /// Left out once there is a checklist, and before the task exists.
     var addChecklist: (@MainActor () -> Void)?
@@ -359,7 +362,8 @@ struct TaskFields: View {
                 }
             } actions: {
                 if let say = actions.sayOnMyWay, let step = onMyWayStep(
-                    values.onMyWay, locale: appLocale, onLate: values.canRunLate ? actions.runLate : nil, onChoose: say
+                    values.onMyWay, locale: appLocale, onTell: values.canTell ? actions.tellThem : nil,
+                    onLate: values.canRunLate ? actions.runLate : nil, onChoose: say
                 ) {
                     NextStepButton(step: step, tone: .plain)
                 }
@@ -394,18 +398,22 @@ struct TaskFields: View {
     @ViewBuilder
     private var told: some View {
         if let told = values.told {
-            TaskRow(icon: nil, verticalPadding: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    if told.state == .outdated {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.scaled(IconSize.small))
-                            .accessibilityHidden(true)
-                    }
-                    Text(told.words)
-                        .font(.golos(13, weight: told.state == .holds ? .regular : .medium))
+            // Close under the name, so it is about them and not about the address.
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if let sign = told.sign {
+                    Image(systemName: sign)
+                        .font(.scaled(IconSize.small))
+                        .accessibilityHidden(true)
                 }
-                .foregroundStyle(told.ink)
+                Text(told.words)
+                    .font(.golos(13, weight: told.state == .holds ? .regular : .medium))
             }
+            .foregroundStyle(told.ink)
+            .multilineTextAlignment(.leading)
+            .padding(.leading, TypeScale.scaledValue(for: 22) + 12)
+            .padding(.top, -3)
+            .padding(.bottom, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

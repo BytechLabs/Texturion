@@ -275,7 +275,7 @@ private fun TaskLine(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                Modifier.weight(1f).widthIn(min = WORDS_MIN).padding(vertical = 8.dp).heightIn(min = 32.dp),
+                Modifier.weight(1f).widthIn(min = wordsMin()).padding(vertical = 8.dp).heightIn(min = 32.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -298,13 +298,17 @@ private fun TaskLine(
                 if (!task.done || row.line.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!task.done && blocker == null) PriorityMark(task.priority, look?.ink ?: priorityInk(task.priority))
-                        val line = lead?.takeIf { it.told == Told.HOLDS }?.title ?: row.line
+                        val line = when (lead?.told) {
+                            Told.HOLDS -> lead.title
+                            Told.OUTDATED -> row.day
+                            null -> row.line
+                        }
                         if (line.isNotEmpty()) {
                             LineUnder(
                                 line,
-                                visit = row.time?.booked == true,
+                                visit = row.visit,
                                 color = quiet,
-                                maxLines = 2,
+                                maxLines = if (lead?.told == null) 2 else Int.MAX_VALUE,
                             )
                         }
                     }

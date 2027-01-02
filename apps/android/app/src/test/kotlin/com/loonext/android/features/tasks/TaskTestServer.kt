@@ -86,17 +86,18 @@ internal class TaskTestServer(private val preferences: SessionPreferencesRule) :
         answer(
             "GET /v1/planner/late",
             """{"to":"$day","visits":[{"task_id":"t1","title":"$title","date":"$day","start":"${clock(30)}","end":"${clock(90)}",
-                "was":{"start":"${clock(-15)}","end":"${clock(45)}"},"assignee_ids":["usr_1"]}],
+                "was":{"start":"${clock(0)}","end":"${clock(60)}"},"assignee_ids":["usr_1"]}],
                 "save":[{"id":"b1","task_id":"t1","assignee_id":"usr_1","date":"$day","start":"${clock(30)}","end":"${clock(90)}"}],"texts":["t1"]}""",
         )
+        val offers = """[{"id":"s1","task_id":"t1","conversation_id":"th1","recipient":"Maria Alvarez",
+            "visit":{"at":"${promised.plusMinutes(30).toInstant()}","on":null,"timezone":"UTC"},
+            "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about ${clock(30).trimStart('0')} AM. Reply here if you need a different time."}]"""
         answer(
             "PUT /v1/planner/bookings",
-            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]},"offers":[
-                {"id":"s1","task_id":"t1","conversation_id":"th1","recipient":"Maria Alvarez",
-                 "visit":{"at":"${promised.plusMinutes(30).toInstant()}","on":null,"timezone":"UTC"},
-                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about ${clock(30).trimStart('0')} AM. Reply here if you need a different time."}
-            ]}""",
+            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]},"offers":$offers}""",
         )
+        // The same text, for whoever pressed "Don't send" and wants it back.
+        answer("POST /v1/tasks/t1/late-text", """{"offers":$offers}""")
         answer("POST /v1/scheduled-messages/send", """{"sent":[{"id":"s1","sends_at":null}]}""")
         answers["POST /v1/scheduled-messages/drop"] = MockResponse(code = 204)
         return promised

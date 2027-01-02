@@ -61,6 +61,7 @@ struct TaskDetailView: View {
             .onChange(of: model.isDeleted) { _, isDeleted in
                 if isDeleted { dismiss() }
             }
+            .onChange(of: AskToText.shared.answers) { model.textAnswered() }
             .task(id: model.refreshes) {
                 await model.load()
                 async let offer: Void = model.loadOffer()
@@ -312,6 +313,7 @@ struct TaskDetailView: View {
         if canWriteNotes {
             actions.sayOnMyWay = { model.sayOnMyWay($0) }
             actions.runLate = { isLate = true }
+            actions.tellThem = { model.tellThem() }
         }
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 

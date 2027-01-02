@@ -246,9 +246,9 @@ describe("booking a visit", () => {
       to: "2027-01-07", visits: [{ start: "22:30", was: { start: "21:30", end: "22:30" } }], save: [{ id: "b1", date: "2027-01-07", start: "22:30", end: "23:30" }],
     });
     expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read")[0].body).toMatchObject({ p_day: "2027-01-07", p_days: 4 });
-    // The customer was told 21:45, a quarter of an hour after the visit was to begin.
-    texts = [{ direction: "outbound", body: "On my way - about 45 minutes.", created_at: "2027-01-08T02:00:00Z", sent_by_user_id: MEMBER_ID, status: "delivered" }];
-    await expect((await ask(`person=${MEMBER_ID}&by=60`)).json()).resolves.toMatchObject({ visits: [{ start: "22:45", was: { start: "21:30" } }] });
+    // The customer was told 21:50, twenty minutes after the visit was to begin.
+    texts = [{ direction: "outbound", body: "On my way - about 45 minutes.", created_at: "2027-01-08T02:05:00Z", sent_by_user_id: MEMBER_ID, status: "delivered" }];
+    await expect((await ask(`person=${MEMBER_ID}&by=60`)).json()).resolves.toMatchObject({ visits: [{ start: "22:50", was: { start: "21:50" } }] });
     const refused = await Promise.all([ask(`person=${TASK_ID}&by=60`), ask(`person=${MEMBER_ID}&by=7`), ask("by=30")]);
     expect(refused.map(({ status }) => status)).toEqual([404, 422, 422]);
   });

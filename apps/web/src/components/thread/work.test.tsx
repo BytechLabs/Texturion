@@ -298,15 +298,15 @@ it("shows the crew who is on the way, and doesn't offer to say it again", async 
   const said20 = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
   const visit = task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" });
   const { bar } = await show({ tasks: [visit], messages: [said20] });
-  await expect(bar.findByText(/^Sam arrives about /)).resolves.toBeInstanceOf(Element);
+  await expect(bar.findByText(/^Sam arrives about\s/)).resolves.toBeInstanceOf(Element);
   // Nobody is there yet, so there is nothing to mark done either.
   expect(bar.queryByRole("button", { name: "On my way" })).toBeNull();
   expect(bar.queryByRole("button", { name: "Mark done" })).toBeNull();
   // The list says the same, for who has no line: on a computer it stands beside the conversation.
-  expect(screen.getByTestId("panel").textContent).toMatch(/Sam arrives about /);
+  expect(screen.getByTestId("panel").textContent).toMatch(/Sam arrives about\s/);
   cleanup();
   const own = await show({ tasks: [visit], messages: [{ ...said20, sent_by_user_id: "me" }] });
-  await expect(own.bar.findByText(/^You arrive about /)).resolves.toBeInstanceOf(Element);
+  await expect(own.bar.findByText(/^You arrive about\s/)).resolves.toBeInstanceOf(Element);
 });
 
 const today = (trip: Record<string, unknown>) =>
@@ -330,12 +330,19 @@ it("says that they still expect the time somebody told them, and the one it has 
   const drives = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
   const visit = task({ scheduled_at: from(1), assignee_ids: ["sam"], assigned_user_id: "sam" });
   const { bar, panel } = await show({ tasks: [visit], messages: [drives], task: [today({ late: false, expected: { by: "sam", there_at: from(1 / 3) } })] });
-  await expect(bar.findByText(/^Still expects Sam about 12:20/)).resolves.toBeInstanceOf(Element);
-  expect(bar.getByText(/^Booked today 1.*, Sam$/)).toBeInstanceOf(Element);
+  await expect(bar.findByText(/^Still expects Sam about\s12:20/)).resolves.toBeInstanceOf(Element);
+  // Who goes there is said once.
+  expect(bar.getByText(/^Booked today 1/).textContent).not.toContain("Sam");
   // Only whoever drives there can say how much later it gets.
   expect(screen.queryByRole("button", { name: "Running late" })).toBeNull();
   expect(panel.getByText(/^Booked today 1/)).toBeInstanceOf(Element);
-  expect(panel.getByText(/Still expects Sam about 12:20/)).toBeInstanceOf(Element);
+  expect(panel.getByText(/Still expects Sam about\s12:20/)).toBeInstanceOf(Element);
+  cleanup();
+  // The office can tell them as well, in the same two places.
+  const tell = await show({ tasks: [visit], messages: [drives], task: [today({ late: false, tell: true, expected: { by: "sam", there_at: from(1 / 3) } })] });
+  await expect(tell.panel.findByRole("button", { name: "Tell them" })).resolves.toBeInstanceOf(Element);
+  fireEvent.click(tell.bar.getByRole("button", { name: "Tell them" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain("/v1/tasks/t1/late-text"));
 });
 
 it("asks whether it is done once the visit is under way, and not before", async () => {

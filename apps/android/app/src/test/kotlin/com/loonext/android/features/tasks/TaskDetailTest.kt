@@ -416,8 +416,15 @@ class TaskDetailTest {
             waitForText("Still expects you about")
             // They need more than a reminder now.
             compose.onNodeWithText("Remind this customer").assertDoesNotExist()
-            compose.onNodeWithText("On my way").assertExists()
+            compose.onNodeWithText("On my way").assertDoesNotExist()
             compose.keepPicture("still-expects-you")
+            press("Tell them")
+            waitForText("Text Maria Alvarez about it?")
+            compose.onNodeWithText("Tell them").assertDoesNotExist()
+            compose.onNodeWithText("Still expects you about", substring = true).assertExists()
+            compose.keepPicture("still-expects-you-asked")
+            press("Send")
+            waitForText("Sending to Maria Alvarez")
         }
 
     @Test
@@ -463,10 +470,13 @@ class TaskDetailTest {
             press("Running late")
             waitForText("Push back visits")
             compose.keepPicture("late-after-a-promise")
-            server.task = pushedBack(""","expected":$told""")
+            server.task = pushedBack(""","tell":true,"expected":$told""")
             press("Push back visits")
             waitForText("Don't send")
+            // They do, until somebody presses Send, and the question is the one place that asks.
             waitForText("Still expects you about")
+            compose.onNodeWithText("Tell them").assertDoesNotExist()
+            compose.onNodeWithText("Running late").assertDoesNotExist()
             compose.keepPicture("late-after-a-promise-asked")
             press(answer)
             then(::pushedBack)

@@ -273,7 +273,7 @@ function TaskRow({
   const when = taskWhen(task, clock);
   const { userId } = useActiveCompany();
   const tone = leadTone ?? (!task.done && taskGroup(task, when, clock) === "overdue" ? "late" : undefined);
-  const line = offer ? offerLine(offer, clock, t) : taskLine(task, crewLine(task, names, userId, t), clock, t);
+  const line = offer ? offerLine(offer, clock, t) : taskLine(task, said?.isOutdated ? "" : crewLine(task, names, userId, t), clock, t);
   // It can't start yet, however urgent it is.
   const blocker = task.done ? null : task.blocked_by;
   return (
@@ -308,16 +308,16 @@ function TaskRow({
           </span>
         )}
         {(!task.done || line) && (
-          <span className={cn("block text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
-            {!task.done && !blocker && <PriorityMark priority={task.priority} className={cn("mr-1.5 align-[-1px] text-[13px]", tone && "text-current")} />}
-            {!task.done && when?.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />}
-            {said && !said.isOutdated ? said.words : line}
+          <span className={cn("flex gap-1 text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
+            {!task.done && !blocker && <PriorityMark priority={task.priority} className={cn("mr-0.5 shrink-0 self-start text-[13px]", tone && "text-current")} />}
+            {!task.done && when?.booked && <CalendarClock className="mt-[3px] size-3.5 shrink-0" strokeWidth={2} aria-hidden />}
+            <span className="min-w-0 break-words">{said && !said.isOutdated ? said.words : line}</span>
           </span>
         )}
         {said?.isOutdated && (
-          <span className="block text-[13px] font-medium">
-            <TriangleAlert className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />
-            {said.words}
+          <span className="flex gap-1 text-[13px] font-medium">
+            <TriangleAlert className="mt-[3px] size-3.5 shrink-0" strokeWidth={2} aria-hidden />
+            <span className="min-w-0">{said.words}</span>
           </span>
         )}
         {offer?.clash && <NotFree />}

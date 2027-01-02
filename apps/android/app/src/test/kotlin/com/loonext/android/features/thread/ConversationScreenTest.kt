@@ -58,6 +58,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.TimeZone
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
@@ -808,12 +810,12 @@ class ConversationScreenTest {
         val soon = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         val coming = ours("m10", from(0.0), "On my way - about 20 minutes.", by = SAM)
         show(Given(listOf(coming) + firstTexts.drop(2), tasks = listOf(task("t1", "Swap the water heater", ""","scheduled_at":"$soon"""", who = ME))))
-        waitFor("Sam Rivera arrives about ")
+        waitFor("Sam Rivera arrives about")
         // Nobody is there yet, so there is nothing to mark done either.
         assertFalse(shows("Mark done"))
         compose.onNode(hasText("On my way") and hasClickAction()).assertDoesNotExist()
         press("arrives about")
-        waitFor("Sam Rivera arrives about ")
+        waitFor("Sam Rivera arrives about")
         assertTrue("the list says the same", shows("Swap the water heater"))
     }
 
@@ -1388,22 +1390,54 @@ class ConversationScreenTest {
             server.task = trip(""""coming":{"by":"$ME","there_at":"${promised.toInstant()}"}""")
             server.answer("POST /v1/messages/send", ours("m20", from(0.0), "On my way - about 20 minutes."))
             press("20")
-            waitFor("You arrive about ")
+            waitFor("You arrive about")
             assertFalse("nobody is there yet", shows("Mark done"))
             shoot("thread-late-on-the-way")
             press("Running late")
             waitFor("Push back visits")
             shoot("thread-late-sheet")
             serve(Given(listOf(ours("m20", from(0.0), "On my way - about 20 minutes.")) + firstTexts.drop(2), tasks = listOf(visit(30))))
-            server.task = trip("""$choices,"expected":{"by":"$ME","there_at":"${promised.toInstant()}"}""")
+            server.task = trip("""$choices,"tell":true,"expected":{"by":"$ME","there_at":"${promised.toInstant()}"}""")
             press("Push back visits")
+            waitFor("Don't send")
+            waitFor("Still expects you about")
+            assertFalse("the question is the one place that asks", shows("Tell them") || shows("Running late"))
+            shoot("thread-late-asked")
             press("Don't send")
-            waitFor("Still expects you about ")
+            waitFor("Still expects you about")
             shoot("thread-still-expects")
             press("Still expects you")
             waitFor("Booked today")
-            assertTrue("the list says it too", shows("Still expects you about "))
+            assertTrue("the list says it too", shows("Still expects you about"))
             shoot("thread-still-expects-list")
+            press("Tell them")
+            waitFor("Text Maria Alvarez about it?")
+            assertFalse(shows("Tell them"))
+            shoot("thread-tell-them")
+            val later = promised.plusMinutes(30).toLocalTime().toString().trimStart('0')
+            val told = ours("m21", from(0.0), "Brightside Plumbing is running late, sorry. Your appointment is now at about $later AM. Reply here if you need a different time.")
+            serve(Given(listOf(told, ours("m20", from(-0.1), "On my way - about 20 minutes.")) + firstTexts.drop(2), tasks = listOf(visit(30))))
+            // It goes within a minute, so they are as good as told.
+            server.task = trip("""$choices,"sending":true,"expected":{"by":"$ME","there_at":"${promised.toInstant()}"}""")
+            press("Send")
+            waitFor("On my way")
+            assertFalse("somebody told them", shows("Still expects you about"))
+            shoot("thread-told")
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    @Test fun `a quarter of an hour after the time they said, somebody is there`() {
+        val zone = TaskTestServer.zoneWhereItIsMorning()
+        val before = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        try {
+            val visit = task("t1", "Swap the water heater", ""","scheduled_at":"${from(-0.6)}"""", who = ME)
+            show(Given(listOf(ours("m20", from(-1.0), "On my way - about 20 minutes.")) + firstTexts.drop(2), tasks = listOf(visit)), zone = zone)
+            waitFor("Mark done")
+            assertFalse(shows("You arrive about") || shows("Running late"))
+            shoot("thread-there")
         } finally {
             TimeZone.setDefault(before)
         }
@@ -1414,13 +1448,14 @@ class ConversationScreenTest {
         val moved = LocalDate.now().atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant()
         server.task = TaskTestServer.task(
             "Swap the water heater",
-            """"on_my_way":{"conversation_id":"c1","late":false,"choices":[],"expected":{"by":"$SAM","there_at":"$promised"}}""",
+            """"on_my_way":{"conversation_id":"c1","late":false,"choices":[],"tell":true,"expected":{"by":"$SAM","there_at":"$promised"}}""",
         )
         val visit = task("t1", "Swap the water heater", ""","scheduled_at":"$moved"""")
         show(Given(listOf(ours("m20", from(0.0), "On my way - about 20 minutes.", by = SAM)) + firstTexts, tasks = listOf(visit)), dark = true, locale = "fr-CA", fontScale = 2f)
-        waitFor("Attend encore Sam Rivera vers ")
+        waitFor("Attend encore Sam Rivera vers")
         // Only whoever drives there can say how much later it gets.
         assertFalse(shows("Signaler un retard"))
+        assertTrue(shows("Aviser"))
         shoot("thread-still-expects-large")
         press("Attend encore")
         waitFor("Planifiée")
@@ -1437,7 +1472,7 @@ class ConversationScreenTest {
         shoot("thread-on-my-way")
         server.answer("POST /v1/messages/send", ours("m20", from(0.0), "On my way - about 20 minutes."))
         press("20")
-        waitFor("You arrive about ")
+        waitFor("You arrive about")
         shoot("thread-after-on-my-way")
     }
 

@@ -563,10 +563,20 @@ final class BookingSheetTests: XCTestCase {
         values.canRunLate = true
         values.told = ToldCustomer(words: "You arrive about 9:20 AM")
         try await keepPictures("on the way to a task", height: 440) { _ in taskPage(values) }
-        // Pushed back, and the customer hasn't heard.
+        // Pushed back to ten, and the customer hasn't heard.
+        let ten = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: Date())
+        let later = TaskWhen(day: clock.today, at: ten, booked: true)
+        values.booked = later
+        values.visits = [VisitAhead(id: "b0", when: later, crew: [sam])]
         values.onMyWay = choices
+        values.canTell = true
         values.told = ToldCustomer(words: "Still expects you about 9:20 AM", state: .outdated)
         try await keepPictures("a customer who wasn't told", height: 440) { _ in taskPage(values) }
+        // And now they have.
+        values.canTell = false
+        values.canRunLate = false
+        values.told = nil
+        try await keepPictures("a customer who was told", height: 440) { _ in taskPage(values) }
     }
 
     private func taskPage(_ values: TaskFieldValues, actions: TaskFieldActions, isReadOnly: Bool) -> some View {
@@ -592,6 +602,7 @@ final class BookingSheetTests: XCTestCase {
         actions.again = { _ in }
         actions.sayOnMyWay = { _ in }
         actions.runLate = {}
+        actions.tellThem = {}
         actions.openConversation = {}
         return taskPage(values, actions: actions, isReadOnly: false)
     }

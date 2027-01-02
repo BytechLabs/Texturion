@@ -502,6 +502,19 @@ final class TaskDetailModel {
         })
     }
 
+    func tellThem() {
+        Task { await AskToText.shared.tellThem(taskId, api: graph.api, companyId: companyId) }
+    }
+
+    /// Somebody was asked about a text. One that goes now is as good as told, before the task is read again.
+    func textAnswered() {
+        if AskToText.shared.told.contains(taskId), var task, task.on_my_way != nil {
+            task.on_my_way?.sending = true
+            phase = .ready(task)
+        }
+        refresh()
+    }
+
     func toggleConfirmed() {
         guard let task else { return }
         let isConfirmed = task.confirmed_at == nil
