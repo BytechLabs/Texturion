@@ -2,7 +2,7 @@ import { MESSAGE_AUTOMATIONS } from "@loonext/shared";
 import type { MessageAutomation } from "@loonext/shared";
 import { describe, expect, it } from "vitest";
 
-import { brandDraftSchema, buildCampaignContent, buildCampaignContentUpdate, buildReviewSample, REVIEW_SAMPLE_LINK, TCR_UPDATE_SAMPLE_MAX_LENGTH } from './wizard';
+import { brandDraftSchema, buildCampaignContent, buildCampaignContentUpdate, buildReviewSample, refuseWrongBrandDetails, REVIEW_SAMPLE_LINK, TCR_UPDATE_SAMPLE_MAX_LENGTH } from './wizard';
 import type { CampaignDraft } from './wizard';
 
 /**
@@ -59,6 +59,53 @@ describe("a brand draft", () => {
 
   it("keeps a place it doesn't know as typed", () => {
     expect(brandDraftSchema.parse({ ...draft, country: "US", state: "Somewhere" })).toMatchObject({ state: "Somewhere" });
+  });
+
+  it("writes every detail the way the registry takes it", () => {
+    const long = "Rivera Plumbing, Heating & Air Conditioning of Newmarket ".repeat(3);
+    expect(
+      brandDraftSchema.parse({
+        ...draft,
+        country: "US",
+        state: "TX",
+        displayName: long,
+        companyName: long,
+        ein: "123456789",
+        phone: "(512) 555-0100",
+        postalCode: "78701-1234",
+        website: `https://example.test/${"a".repeat(120)}`,
+      }),
+    ).toEqual({
+      ...draft,
+      country: "US",
+      state: "TX",
+      vertical: "PROFESSIONAL",
+      displayName: long.slice(0, 100).trim(),
+      companyName: long.slice(0, 100).trim(),
+      ein: "12-3456789",
+      phone: "+15125550100",
+      postalCode: "78701",
+    });
+    expect(
+      brandDraftSchema.parse({ ...draft, country: "CA", state: "ON", ein: "123456789RT0001", postalCode: "l3y1a1" }),
+    ).toMatchObject({ ein: "123456789", postalCode: "L3Y 1A1" });
+  });
+
+  it.each([
+    ["US", { ein: "1234-ABCD" }, "registrationEin"],
+    ["US", { phone: "555-555-0100" }, "registrationPhone"],
+    ["US", { state: "Somewhere" }, "registrationRegion"],
+    ["US", { postalCode: "7870" }, "registrationZip"],
+    ["CA", { state: "ON", postalCode: "78701" }, "registrationPostalCode"],
+  ])("refuses a detail carriers in the %s would turn down: %o", (country, wrong, key) => {
+    const saved = brandDraftSchema.parse({ ...draft, state: "TX", country, ...wrong });
+    expect(() => refuseWrongBrandDetails(saved)).toThrow(
+      expect.objectContaining({ code: "validation_failed", reference: { key: `apiRefusals.${key}` } }),
+    );
+  });
+
+  it("takes right details", () => {
+    expect(() => refuseWrongBrandDetails(brandDraftSchema.parse({ ...draft, country: "US", state: "TX" }))).not.toThrow();
   });
 });
 

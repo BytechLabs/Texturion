@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { formatPhone, registrationPhone, registrationPostalCode, registrationTaxId } from "@loonext/shared";
 import { regionNames } from "@loonext/shared/area-codes";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -41,11 +42,7 @@ import { TCR_VERTICALS, verticalOptions } from "../verticals";
  * the last screen saves it.
  */
 
-const EIN_RE = /^[0-9A-Za-z][0-9A-Za-z-]{7,14}$/;
-const CONTACT_PHONE_RE = /^\+?[0-9()\-. ]{10,20}$/;
-
 function buildSchema(country: "US" | "CA", t: Translate) {
-  const einName = country === "US" ? "EIN" : "Business Number";
   return z
     .object({
       hasEin: z.enum(["yes", "no"]),
@@ -77,7 +74,10 @@ function buildSchema(country: "US" | "CA", t: Translate) {
             ? t("onboarding.bizPostalRequiredUs")
             : t("onboarding.bizPostalRequiredCa"),
         )
-        .max(10, t("onboarding.bizPostalTooLong")),
+        .refine(
+          (typed) => typed === "" || registrationPostalCode(country, typed) !== null,
+          t(country === "US" ? "apiRefusals.registrationZip" : "apiRefusals.registrationPostalCode"),
+        ),
       website: z.string().trim().max(255, t("onboarding.bizWebsiteTooLong")),
       email: z.email(t("onboarding.bizEmailInvalid")).max(320),
       phone: z.string().trim(),
@@ -92,14 +92,14 @@ function buildSchema(country: "US" | "CA", t: Translate) {
             message: t("onboarding.bizLegalNameRequired"),
           });
         }
-        if (!EIN_RE.test(v.ein)) {
+        if (registrationTaxId(country, v.ein) === null) {
           ctx.addIssue({
             code: "custom",
             path: ["ein"],
-            message: t("onboarding.bizTaxIdRequired", { id: einName }),
+            message: t(country === "US" ? "apiRefusals.registrationEin" : "settingsMore.regCraInvalid"),
           });
         }
-        if (!CONTACT_PHONE_RE.test(v.phone)) {
+        if (registrationPhone(v.phone) === null) {
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
@@ -264,7 +264,7 @@ function BusinessIdentity() {
       postalCode: asString(data.postalCode),
       website: asString(data.website),
       email,
-      phone: (sole && asString(data.mobilePhone)) || asString(data.phone),
+      phone: formatPhone((sole && asString(data.mobilePhone)) || asString(data.phone)),
       vertical: TCR_VERTICALS.includes(data.vertical as never)
         ? (data.vertical as FormValues["vertical"])
         : "PROFESSIONAL",

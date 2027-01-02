@@ -1411,3 +1411,4 @@ export * as stateMachines from "./state-machines/index";
 export { formatPhone } from "./phone-format";
 export { FORMER_SUBPROCESSORS, SUBPROCESSORS } from "./subprocessors";
 export { foldTapbacks, parseTapback, type Tapback } from "./tapback";
+export { registrationPhone, registrationPostalCode, registrationTaxId } from "./registration-details";

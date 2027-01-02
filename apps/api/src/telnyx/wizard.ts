@@ -1,9 +1,17 @@
-import { isUsCaDestination, LOCALES, trimTrailingCharacters } from "@loonext/shared";
+import {
+  isUsCaDestination,
+  LOCALES,
+  registrationPhone,
+  registrationPostalCode,
+  registrationTaxId,
+  trimTrailingCharacters,
+} from "@loonext/shared";
 import { regionNames } from "@loonext/shared/area-codes";
 import { normalizePlaceSearch } from "@loonext/shared/city-npas";
 import { z } from "zod";
 
 import type { Env } from "../env";
+import { ApiError } from "../http/errors";
 import type { TenDlcUseCase } from "@loonext/shared";
 
 /**
@@ -107,7 +115,7 @@ export const soleProprietorBrandSchema = z.strictObject({
 }).transform(({ ein: _legacyEin, ...draft }) => draft);
 
 /** "Texas" → "TX". Carriers take the postal code, people type the name. */
-function regionCode(country: "US" | "CA", typed: string): string {
+function regionCode(country: "US" | "CA", typed: string): string | null {
   const wanted = normalizePlaceSearch(typed);
   for (const locale of LOCALES) {
     const found = Object.entries(regionNames(country, locale)).find(
@@ -115,12 +123,68 @@ function regionCode(country: "US" | "CA", typed: string): string {
     );
     if (found) return found[0];
   }
-  return typed;
+  return null;
+}
+
+/** The most any text of a brand may hold at the carriers' registry. */
+const REGISTRY_TEXT_MAX = 100;
+
+function fitted(text: string): string {
+  return text.slice(0, REGISTRY_TEXT_MAX).trim();
+}
+
+/**
+ * Written the way the registry takes it. What can't be read stays as typed:
+ * saving refuses it ({@link refuseWrongBrandDetails}), and a draft saved
+ * before that check still goes out.
+ */
+function tidied<T extends z.infer<typeof standardBrandSchema> | z.infer<typeof soleProprietorBrandSchema>>(
+  draft: T,
+): T {
+  const { website, ...rest } = draft;
+  return {
+    ...rest,
+    displayName: fitted(draft.displayName),
+    phone: registrationPhone(draft.phone) ?? draft.phone,
+    street: fitted(draft.street),
+    city: fitted(draft.city),
+    state: regionCode(draft.country, draft.state) ?? draft.state,
+    postalCode: registrationPostalCode(draft.country, draft.postalCode) ?? draft.postalCode,
+    ...("ein" in draft
+      ? {
+          companyName: fitted(draft.companyName),
+          ein: registrationTaxId(draft.country, draft.ein) ?? draft.ein,
+        }
+      : {}),
+    // Optional for the carriers, so a longer address is left out.
+    ...(website && website.length <= REGISTRY_TEXT_MAX ? { website } : {}),
+  } as T;
 }
 
 export const brandDraftSchema = z
   .union([standardBrandSchema, soleProprietorBrandSchema])
-  .transform((draft) => ({ ...draft, state: regionCode(draft.country, draft.state) }));
+  .transform((draft) => tidied(draft));
+
+/** Said at once, where the carriers would say it days after the fee was paid. */
+export function refuseWrongBrandDetails(draft: BrandDraft): void {
+  const { country } = draft;
+  const refuse = (key: string, message: string): never => {
+    throw new ApiError("validation_failed", message, { key: `apiRefusals.${key}` });
+  };
+  if ("ein" in draft && registrationTaxId(country, draft.ein) === null) {
+    refuse("registrationEin", "Enter the 9 digits of your EIN.");
+  }
+  if (registrationPhone(draft.phone) === null) {
+    refuse("registrationPhone", "Enter a US or Canadian phone number.");
+  }
+  if (regionCode(country, draft.state) === null) {
+    refuse("registrationRegion", "Enter the state or province by its name or its two letters.");
+  }
+  if (registrationPostalCode(country, draft.postalCode) === null) {
+    if (country === "US") refuse("registrationZip", "Enter a ZIP code with 5 digits.");
+    refuse("registrationPostalCode", "Enter a postal code like A1A 1A1.");
+  }
+}
 
 export type BrandDraft = z.infer<typeof brandDraftSchema>;
 

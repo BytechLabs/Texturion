@@ -629,7 +629,6 @@ export const settingsMoreEn = {
     "Enter a US or Canadian mobile number; it gets the verification text.",
   regWebsiteInvalid:
     "Enter a web address (e.g. mikesplumbing.com) or leave it blank.",
-  regEinInvalid: "Enter your 9-digit EIN (numbers only, dashes ok).",
   regCraInvalid: "Enter your CRA business number.",
   regMessageFlowShort:
     "Carriers need at least 40 characters here: describe how customers ask " +
@@ -1625,8 +1624,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regWebsiteInvalid:
     "Entrez une adresse web (par exemple plomberiemichel.com) ou laissez le " +
     "champ vide.",
-  regEinInvalid:
-    "Entrez votre EIN à 9 chiffres (chiffres seulement, tirets acceptés).",
   regCraInvalid: "Entrez votre numéro d'entreprise de l'ARC.",
   regMessageFlowShort:
     "Les fournisseurs exigent au moins 40 caractères ici : décrivez comment " +

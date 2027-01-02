@@ -538,6 +538,16 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.taskCreateKeyUsed" to "Idempotency-Key was already used for a task.",
         "apiRefusals.registrationChanged" to
             "The registration changed. Refresh before editing it.",
+        "apiRefusals.registrationEin" to
+            "Enter the 9 digits of your EIN.",
+        "apiRefusals.registrationPhone" to
+            "Enter a US or Canadian phone number.",
+        "apiRefusals.registrationPostalCode" to
+            "Enter a postal code like A1A 1A1.",
+        "apiRefusals.registrationRegion" to
+            "Enter the state or province by its name or its two letters.",
+        "apiRefusals.registrationZip" to
+            "Enter a ZIP code with 5 digits.",
         "apiRefusals.registrationCheckoutRequired" to
             "Finish checkout before entering US texting registration details.",
         "apiRefusals.registrationSubmissionInProgress" to
@@ -1124,6 +1134,16 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.taskCreateKeyUsed" to "Cet en-tête Idempotency-Key a déjà servi à créer une tâche.",
         "apiRefusals.registrationChanged" to
             "L’inscription a changé. Actualisez la page avant de la modifier.",
+        "apiRefusals.registrationEin" to
+            "Entrez les 9 chiffres de votre EIN.",
+        "apiRefusals.registrationPhone" to
+            "Entrez un numéro de téléphone américain ou canadien.",
+        "apiRefusals.registrationPostalCode" to
+            "Entrez un code postal comme A1A 1A1.",
+        "apiRefusals.registrationRegion" to
+            "Entrez l’État ou la province par son nom ou ses deux lettres.",
+        "apiRefusals.registrationZip" to
+            "Entrez un code ZIP à 5 chiffres.",
         "apiRefusals.registrationCheckoutRequired" to
             "Terminez le paiement avant de fournir les renseignements pour l’inscription aux textos vers les États-Unis.",
         "apiRefusals.registrationSubmissionInProgress" to

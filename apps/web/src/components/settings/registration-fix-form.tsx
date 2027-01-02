@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { formatPhone, registrationPhone, registrationPostalCode, registrationTaxId } from "@loonext/shared";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -133,7 +134,6 @@ function isValidOptionalWebsite(value: string): boolean {
   return trimmed === "" || z.url().safeParse(normalizeWebsite(trimmed)).success;
 }
 
-const CONTACT_PHONE_RE = /^\+?[0-9()\-. ]{10,20}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface FixFormProps {
@@ -217,7 +217,7 @@ export function RegistrationFixForm({
             message: t("settingsMore.regEmailInvalid"),
           });
         }
-        if (!CONTACT_PHONE_RE.test(v.phone.trim())) {
+        if (registrationPhone(v.phone) === null) {
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
@@ -235,11 +235,18 @@ export function RegistrationFixForm({
         );
         need(
           "postalCode",
-          10,
+          Number.POSITIVE_INFINITY,
           country === "US"
             ? "settingsMore.regFieldZip"
             : "settingsMore.regFieldPostal",
         );
+        if (v.postalCode.trim() !== "" && registrationPostalCode(country, v.postalCode) === null) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["postalCode"],
+            message: t(country === "US" ? "apiRefusals.registrationZip" : "apiRefusals.registrationPostalCode"),
+          });
+        }
 
         if (soleProp) {
           need("firstName", 100, "settingsMore.regFieldFirstName");
@@ -253,13 +260,13 @@ export function RegistrationFixForm({
           }
         } else {
           need("companyName", 255, "settingsMore.regFieldCompanyName");
-          if (!/^[0-9A-Za-z][0-9A-Za-z-]{7,14}$/.test(v.ein.trim())) {
+          if (registrationTaxId(country, v.ein) === null) {
             ctx.addIssue({
               code: "custom",
               path: ["ein"],
               message:
                 country === "US"
-                  ? t("settingsMore.regEinInvalid")
+                  ? t("apiRefusals.registrationEin")
                   : t("settingsMore.regCraInvalid"),
             });
           }
@@ -313,7 +320,7 @@ export function RegistrationFixForm({
     defaultValues: {
       displayName: str(brand?.data, "displayName"),
       email: str(brand?.data, "email"),
-      phone: str(brand?.data, "phone"),
+      phone: formatPhone(str(brand?.data, "phone")),
       vertical: str(brand?.data, "vertical") || "PROFESSIONAL",
       street: str(brand?.data, "street"),
       city: str(brand?.data, "city"),
@@ -324,7 +331,7 @@ export function RegistrationFixForm({
       website: str(brand?.data, "website"),
       firstName: str(brand?.data, "firstName"),
       lastName: str(brand?.data, "lastName"),
-      mobilePhone: str(brand?.data, "mobilePhone"),
+      mobilePhone: formatPhone(str(brand?.data, "mobilePhone")),
       messageFlow: str(campaign?.data, "messageFlow"),
       sample1: str(campaign?.data, "sample1"),
       sample2: str(campaign?.data, "sample2"),
