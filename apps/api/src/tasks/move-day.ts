@@ -8,6 +8,8 @@ export interface DayMove {
   /** The day the visits go to, picked here when nobody has picked one. */
   to: string;
   visits: {
+    /** The bookings it is made of, one for each person, so an app knows which visit of the day this was. */
+    ids: string[];
     task_id: string;
     title: string;
     date: string;
@@ -83,10 +85,13 @@ export function dayMove(plan: StoredPlan, ask: {
   person?: string;
   /** Who goes in their place. */
   giveTo?: string;
+  /** Bookings whose visits stay where they are. */
+  keep?: string[];
 }, now: number): DayMove {
-  const { from, person, giveTo } = ask;
+  const { from, person, giveTo, keep = [] } = ask;
   const dateOf = (block: Block) => wallClock(ms(block.starts_at), plan.timezone).date;
-  const moving = visitsOn(plan, from, person, (block) => ms(block.ends_at) > now);
+  const moving = visitsOn(plan, from, person, (block) => ms(block.ends_at) > now)
+    .filter((crew) => !crew.some(({ id }) => keep.includes(id)));
   const busy = plan.blocks.filter((block) => block.assignee_id !== null && !moving.flat().includes(block))
     .map((block) => ({ ...block, date: dateOf(block) }));
 
@@ -172,8 +177,10 @@ export function dayMove(plan: StoredPlan, ask: {
   }
 
   const landed = landing(plan, placed, now, { given: giveTo ? { from: person, to: giveTo } : undefined });
-  // With no day asked for, it is the first one there was room on.
-  const day = ask.to ?? landed.visits.at(0)?.date ?? to;
+  // With no day asked for, it is the one most of them go to, and the first of those.
+  const landedOn = (date: string) => landed.visits.filter((visit) => visit.date === date).length;
+  const [most] = landed.visits.map(({ date }) => date).toSorted((a, b) => landedOn(b) - landedOn(a) || a.localeCompare(b));
+  const day = ask.to ?? most ?? to;
   return { ...landed, to: day, full: full.filter((date) => date !== day) };
 }
 
@@ -296,7 +303,7 @@ function landing(
     const before = known?.get(crew) ?? crew[0];
     const [was, until] = [before.starts_at, before.ends_at].map((time) => wallClock(ms(time), plan.timezone));
     return {
-      task_id, title: titles.get(task_id) ?? "", date, start, end,
+      ids: crew.map(({ id }) => id), task_id, title: titles.get(task_id) ?? "", date, start, end,
       was: was.time === start && until.time === end ? null : { start: was.time, end: until.time },
       assignee_ids: kept.flatMap(({ assignee_id }) => assignee_id ?? []),
       warning: kept.find(({ warning }) => warning)?.warning ?? null,
