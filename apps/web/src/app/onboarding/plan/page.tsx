@@ -126,7 +126,6 @@ function PlanStep() {
   const { company } = state;
   const { companyId } = state;
   const { data: planCurrencies } = currencies;
-  const progress = stepProgress("plan");
   const owes = owesUsRegistration(company);
   const priceAudience = currencyForCountry(company.country);
   const currency = planCurrencies[selectedPlan];
@@ -137,6 +136,7 @@ function PlanStep() {
   const soleProp = state.registration?.brand?.sole_proprietor === true;
   const canceledReturn = searchParams.get("checkout") === "canceled";
   const moving = openPort(ports.data?.data);
+  const progress = stepProgress("plan", { bringsNumber: moving !== undefined });
   const canChangeNumber = !moving || (moving.allowed_actions?.includes("cancel") ?? false);
   const beforeFirstCheckout =
     company.subscription_status === "incomplete" ||

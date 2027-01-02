@@ -1153,6 +1153,8 @@ export {
   PORT_DATED_ADVICE,
   PORT_DATED_STATUSES,
   isPortDated,
+  carrierAsksByText,
+  needsTransferPin,
 } from "./porting";
 
 

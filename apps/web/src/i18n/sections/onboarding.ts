@@ -153,6 +153,7 @@ export const onboardingEn = {
   ifDifferent: "(if different)",
   portWirelessNote: "Get the transfer PIN for this mobile number from your current carrier.",
   portPinLabel: "Transfer PIN",
+  ifYouHaveOne: "(if you have one)",
   portEntityNameRequired: "Enter the account holder.",
   portAuthPersonRequired: "Enter the authorized person.",
   portAccountNumberRequired: "Enter the account number.",
@@ -181,12 +182,13 @@ export const onboardingEn = {
     "We couldn't save your transfer just now. Try again in a moment.",
 
   // ── The setting-up checklist ──────────────────────────────────────────────
-  settingUpTitle: "Setting up your number",
+  settingUpTitle: "Setting up Loonext",
   numberReadyTitle: "Your number is ready!",
   rowDone: ", done",
   rowNeedsAttention: ", needs your attention",
   rowInProgress: ", in progress",
   rowCreatingNumber: "Creating your number",
+  rowUnderAMinute: "This usually takes under a minute.",
   rowRegistering: "Registering your business with carriers",
   confirmingPayment: "Confirming your payment. A few seconds.",
   chooseYourNumber: "Choose your number",
@@ -351,7 +353,7 @@ export const onboardingEn = {
   portChecklistMemberDocuments:
     "Your account owner or an admin uploads the signed authorization " +
     "and a recent phone bill to start the transfer.",
-  portChecklistTrackLink: "Track it in Settings → Numbers",
+  portChecklistTrackLink: "Track the transfer",
 
   // ── Sign up ───────────────────────────────────────────────────────────────
   createYourAccount: "Create your account",
@@ -664,6 +666,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   ifDifferent: "(s'il est différent)",
   portWirelessNote: "Demandez à votre fournisseur actuel le NIP de transfert de ce numéro de cellulaire.",
   portPinLabel: "NIP de transfert",
+  ifYouHaveOne: "(si vous en avez un)",
   portEntityNameRequired: "Entrez le titulaire du compte.",
   portAuthPersonRequired: "Entrez la personne autorisée.",
   portAccountNumberRequired: "Entrez le numéro de compte.",
@@ -693,12 +696,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Impossible d'enregistrer votre transfert pour l'instant. Réessayez dans un moment.",
 
   // ── The setting-up checklist ──────────────────────────────────────────────
-  settingUpTitle: "Configuration de votre numéro",
+  settingUpTitle: "Configuration de Loonext",
   numberReadyTitle: "Votre numéro est prêt !",
   rowDone: ", terminé",
   rowNeedsAttention: ", nécessite votre attention",
   rowInProgress: ", en cours",
   rowCreatingNumber: "Création de votre numéro",
+  rowUnderAMinute: "Cela prend généralement moins d'une minute.",
   rowRegistering: "Inscription de votre entreprise auprès des fournisseurs",
   confirmingPayment: "Confirmation de votre paiement. Quelques secondes.",
   chooseYourNumber: "Choisir votre numéro",
@@ -823,7 +827,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   portChecklistMemberDocuments:
     "Le propriétaire du compte ou un administrateur téléverse l'autorisation " +
     "signée et une facture de téléphone récente pour lancer le transfert.",
-  portChecklistTrackLink: "Suivez-le dans Réglages → Numéros",
+  portChecklistTrackLink: "Suivre le transfert",
 
   // ── Sign up ───────────────────────────────────────────────────────────────
   createYourAccount: "Créez votre compte",

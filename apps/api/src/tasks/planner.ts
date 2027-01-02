@@ -20,11 +20,23 @@ const SHORTEST_GAP = 60 * MINUTE;
 const LONGEST_BOOKING = 12 * 60 * MINUTE;
 
 export interface PlannerWarning {
-  reason: "overlap" | "off" | "hours" | "travel" | "window";
+  reason: "overlap" | "off" | "hours" | "travel" | "window" | "offered";
   /** For `travel`: how many minutes too short the gap is. */
   minutes?: number;
   /** For `overlap`: the other task. */
   title?: string;
+  /** For `offered`: who may still pick this time, when they have a name. */
+  customer?: string | null;
+}
+
+/** A time somebody going was offered at, while its customer hasn't answered. */
+export interface HeldTime {
+  task_id: string;
+  assignee_id: string;
+  date: string;
+  start: string;
+  end: string;
+  customer: string | null;
 }
 
 /** Dates and times are the workspace's own: "2026-12-24", "13:00". */
@@ -77,6 +89,8 @@ export interface PlannerWeek {
     repeat: PublicRepeat | null;
     minutes: number | null;
     assignee_ids: string[];
+    /** Its customer was texted times and picks one. `picked_at` is the one they chose, when somebody has to look at it, and `picked` the visit that makes. */
+    offer: { picked_at: string | null; picked: { date: string; start: string; end: string } | null } | null;
     /**
      * Null when there is no customer to text. A visit has to start after `from` for them to hear about it in time.
      * One after `next`, the visit they already expect, isn't told: it is another day of it.
@@ -84,6 +98,8 @@ export interface PlannerWeek {
     customer_text: { customer: string | null; on: boolean; from: string; next: string | null } | null;
   }[];
   bookings: PlannerBooking[];
+  /** Times that are out with a customer, so that nobody books over one without knowing. */
+  held: HeldTime[];
   /** Whoever has a visit today they can still be late for. */
   can_run_late: string[];
   more_tasks: boolean;
@@ -240,8 +256,47 @@ function hasWorkLeft(plan: StoredPlan, day: DispatchDay, now: number): boolean {
   });
 }
 
+/** The times customers can still pick, one for everybody who would go. */
+function heldTimes({ offers = [], tasks, timezone }: StoredPlan): (HeldTime & { from: number; until: number })[] {
+  return offers.flatMap(({ task_id, times, picked, assignee_ids }) => picked === null ? times.flatMap((time) => {
+    const [from, until] = [ms(time.starts_at), ms(time.ends_at)];
+    const { date, time: start } = wallClock(from, timezone);
+    const customer = tasks.find((task) => task.id === task_id)?.customer ?? null;
+    return assignee_ids.map((assignee_id) => ({
+      task_id, assignee_id, date, start, end: wallClock(until, timezone).time, customer, from, until,
+    }));
+  }) : []);
+}
+
+/** The plan with every time a customer can still pick, so that whoever would go isn't promised twice. */
+export function withOfferedTimes(plan: StoredPlan): StoredPlan {
+  const held = (plan.offers ?? []).flatMap(({ task_id, times, picked, assignee_ids }, offer) =>
+    (picked === null ? times : times.slice(picked - 1, picked)).flatMap((time, index) => assignee_ids.map((assignee_id) => ({
+      id: `offer ${offer} ${index} ${assignee_id}`, task_id, assignee_id, starts_at: time.starts_at, ends_at: time.ends_at,
+      locked: false, visit: false, address_confirmed: false,
+    }))));
+  return { ...plan, blocks: [...plan.blocks, ...held].toSorted((a, b) => ms(a.starts_at) - ms(b.starts_at)) };
+}
+
 export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
+  const taken = withOfferedTimes(plan);
+  const offers = new Map(plan.offers?.map((offer) => [offer.task_id, offer]));
+  const offerOf = (taskId: string) => {
+    const offer = offers.get(taskId);
+    if (!offer) return null;
+    if (offer.picked === null) return { picked_at: null, picked: null };
+    const { starts_at, ends_at } = offer.times[offer.picked - 1];
+    const { date, time: start } = wallClock(ms(starts_at), plan.timezone);
+    return { picked_at: starts_at, picked: { date, start, end: wallClock(ms(ends_at), plan.timezone).time } };
+  };
   const warned = warnings(assignedPlan(plan), now);
+  const held = heldTimes(plan);
+  const mayBePicked = (block: StoredPlan["blocks"][number]): PlannerWarning | null => {
+    if (done.has(block.task_id) || ms(block.ends_at) <= now) return null;
+    const time = held.find((other) => other.assignee_id === block.assignee_id && other.task_id !== block.task_id &&
+      other.from < ms(block.ends_at) && other.until > ms(block.starts_at));
+    return time ? { reason: "offered", customer: time.customer } : null;
+  };
   const today = wallClock(now, plan.timezone).date;
   const done = new Set(plan.tasks.flatMap((task) => (task.done ? [task.id] : [])));
   const late = plan.blocks.flatMap((block) => block.assignee_id && !done.has(block.task_id) && canBeLateFor(block, now)
@@ -261,7 +316,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
           rest: isRest(plan, day, id),
           start: opens ? wallClock(ms(opens), plan.timezone).time : USUAL_START,
           end: closes ? wallClock(ms(closes), plan.timezone).time : USUAL_END,
-          free: nextFree(plan, day, id, now),
+          free: nextFree(taken, day, id, now),
         }];
       })),
     })),
@@ -275,7 +330,7 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
         repeat: task.series ? publicRepeat(task.series) : null,
         booked, goes_on, last_day: booked && !goes_on ? null : lastDay,
         due: task.due_on ?? (task.due_at ? wallClock(ms(task.due_at), plan.timezone).date : null),
-        minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [],
+        minutes: task.dispatch_estimate, assignee_ids: task.assignee_ids ?? [], offer: offerOf(task.id),
         customer_text: task.customer_text ? {
           ...task.customer_text, from: wallTime(wallClock(now, plan.timezone)),
           next: task.next_visit_starts ? wallTime(wallClock(ms(task.next_visit_starts), plan.timezone)) : null,
@@ -283,8 +338,9 @@ export function plannerWeek(plan: StoredPlan, now: number): PlannerWeek {
       };
     }),
     bookings: plan.blocks.map((block) => ({
-      ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? null,
+      ...savedBooking(block, plan.timezone), warning: warned.get(block.id) ?? mayBePicked(block),
     })),
+    held: held.map(({ from: _from, until: _until, ...time }) => time),
     can_run_late: [...new Set(late)],
     more_tasks: plan.queue_truncated,
   };

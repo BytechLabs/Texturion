@@ -49,7 +49,7 @@ function world(
   sb.on("GET", "/rest/v1/company_members", () =>
     options.members ?? [{ user_id: TECH_ID }],
   );
-  sb.on("GET", "/rest/v1/on_call_shifts", () => options.shifts ?? []);
+  sb.on("POST", "/rest/v1/rpc/api_on_call_rota", () => options.shifts ?? []);
   sb.on("POST", "/rest/v1/on_call_shifts", () =>
     options.inserted ?? [{ id: "shift-1", user_id: TECH_ID }],
   );
@@ -105,15 +105,15 @@ describe("#244 the rota", () => {
     expect(res.status).toBe(403);
   });
 
-  it("ON-3: only finished-in-the-future shifts are listed", async () => {
+  it("ON-3: the list is the database's own answer to who is rung, for this workspace", async () => {
     const sb = world();
 
     await call("GET", "");
 
-    // A list that accumulates every past shift answers "who is on call" less
-    // clearly every week.
-    const read = sb.calls.find((c) => c.path === "/rest/v1/on_call_shifts");
-    expect(read?.url.searchParams.get("ends_at")).toMatch(/^gt\./);
+    // Every shift there is would name two people on a night when one of them is rung.
+    const read = sb.calls.find((c) => c.path === "/rest/v1/rpc/api_on_call_rota");
+    expect(read?.body).toEqual({ p_company_id: COMPANY_ID });
+    expect(sb.calls.some((c) => c.path === "/rest/v1/on_call_shifts")).toBe(false);
   });
 
   it("ON-4: a shift with no practical end is refused", async () => {

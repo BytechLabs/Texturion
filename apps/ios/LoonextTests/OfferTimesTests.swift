@@ -306,6 +306,15 @@ final class VisitOfferTests: XCTestCase {
         XCTAssertNil(offer(picked: 3).pickedTime)
     }
 
+    func testWhereNothingElseSaysWhoseItIsTheLineHasTheName() {
+        func line(_ at: String?, _ locale: String) -> String {
+            VisitOffer.line(pickedAt: at, name: "Maria", clock: clock, locale: locale, phone: utc)
+        }
+        XCTAssertEqual(line(nil, "en"), "Maria is picking a time")
+        XCTAssertEqual(line("2027-01-07T13:00:00Z", "en"), "Maria picked Thu\u{00A0}1\u{00A0}PM")
+        XCTAssertEqual(line("2027-01-07T13:00:00Z", "fr-CA"), "Maria a choisi : jeu.\u{00A0}13\u{00A0}h")
+    }
+
     func testAPhoneElsewhereIsToldTheZoneOnce() throws {
         let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
         let line = offer().timesLine(clock: clock, locale: "en", phone: tokyo)
