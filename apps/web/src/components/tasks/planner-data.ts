@@ -13,7 +13,9 @@ import { formatScheduleDay, formatWallTimes } from "@/lib/format/time";
 
 import { askToText } from "./ask-to-text";
 import { mondayOf, shiftDay } from "./day-keys";
+import type { TaskClock } from "./task-clock";
 import type { RepeatUnit } from "./task-planning";
+import { formatWhen, visitWhen } from "./task-when";
 
 /** Two weeks are loaded, so a booking can run into the next one. */
 export const LOADED_DAYS = 14;
@@ -24,11 +26,15 @@ const DAY_MINUTES = 24 * 60;
 const SHORTEST_GAP = 60;
 
 export interface PlannerWarning {
-  /** `due` is said here, the others by the server. */
-  reason: "overlap" | "off" | "hours" | "travel" | "window" | "due";
+  /** `due` and `picked` are said here, the others by the server. */
+  reason: "overlap" | "off" | "hours" | "travel" | "window" | "offered" | "due" | "picked";
   minutes?: number;
   title?: string;
   due?: string;
+  /** Who may still pick this time, for `offered`. */
+  customer?: string | null;
+  /** The time the customer chose, where the visit goes to another one. */
+  picked?: { at: string; name?: string | null };
 }
 
 /** Dates and times are the workspace's own: "2026-12-24", "13:00". */
@@ -77,6 +83,11 @@ export interface PlannerTask {
   repeats: boolean;
   /** How it repeats. */
   repeat: TaskRepeat | null;
+  /**
+   * Its customer was texted times. `picked_at` is the one they chose, when somebody has to look at it, and `picked` the
+   * visit that makes. An older server doesn't say.
+   */
+  offer?: { picked_at: string | null; picked: Pick<PlannerBooking, "date" | "start" | "end"> | null } | null;
   /** Null when there is no customer to text. */
   customer_text?: { customer: string | null } | null;
   minutes: number | null;
@@ -91,6 +102,8 @@ export interface PlannerWeek {
   people: PlannerPerson[];
   tasks: PlannerTask[];
   bookings: PlannerBooking[];
+  /** Times that are out with a customer who hasn't answered. An older server doesn't say. */
+  held?: (Pick<PlannerBooking, "task_id" | "date" | "start" | "end"> & { assignee_id: string; customer: string | null })[];
   /** Whoever has a visit today they can still be late for. An older server doesn't say. */
   can_run_late?: string[];
   more_tasks: boolean;
@@ -226,8 +239,8 @@ export interface PlannedVisit {
   start: string;
   end: string;
   assigneeIds: string[];
-  /** One that is booked already, and moves. */
-  booking?: PlannerBooking;
+  /** One that is booked already and moves, or that the customer picked. */
+  booking?: Pick<PlannerBooking, "task_id" | "start" | "end">;
 }
 
 /**
@@ -327,6 +340,17 @@ export function clashOf(
       if (open && (from < open.from || until > open.until)) return { reason: "hours" };
     }
   }
+  const held = week.held?.find((time) => {
+    const its = spanOf(time);
+    return assigneeIds.includes(time.assignee_id) && dates.includes(time.date) && time.task_id !== taskId &&
+      its.from < until && its.until > from;
+  });
+  if (held) return { reason: "offered", customer: held.customer };
+  const { offer, customer_text: customer } = week.tasks.find(({ id }) => id === taskId) ?? {};
+  const picked = offer?.picked;
+  if (offer?.picked_at && picked && (dates.length !== 1 || dates[0] !== picked.date || start !== picked.start)) {
+    return { reason: "picked", picked: { at: offer.picked_at, name: customer?.customer } };
+  }
   return late;
 }
 
@@ -362,7 +386,13 @@ export function removalOf(bookings: PlannerBooking[], later: boolean): BookingCh
   return { save: [], remove: bookings.map((booking) => booking.id), ...(later && { later }) };
 }
 
-export function warningText(warning: PlannerWarning, t: Translate): string {
+/** What a customer answered. With a name where nothing else says whose it is. A time never breaks in the middle. */
+export function pickedText(at: string, name: string | null | undefined, clock: TaskClock, t: Translate): string {
+  const when = formatWhen(visitWhen(at, clock), clock, t).replaceAll(" ", "\u00A0");
+  return name ? t("tasks.planPicked", { name, when }) : t("tasks.offerPicked", { when });
+}
+
+export function warningText(warning: PlannerWarning, clock: TaskClock, t: Translate): string {
   switch (warning.reason) {
     case "overlap": {
       return t("tasks.planWarnOverlap", { title: warning.title ?? "" });
@@ -379,8 +409,14 @@ export function warningText(warning: PlannerWarning, t: Translate): string {
     case "window": {
       return t("tasks.planWarnWindow");
     }
+    case "offered": {
+      return warning.customer ? t("tasks.planWarnOffered", { name: warning.customer }) : t("tasks.planWarnOfferedSomebody");
+    }
     case "due": {
       return t("tasks.planWarnDue", { day: formatScheduleDay(warning.due ?? "", t.locale) });
+    }
+    case "picked": {
+      return warning.picked ? pickedText(warning.picked.at, warning.picked.name, clock, t) : "";
     }
   }
 }
@@ -403,7 +439,7 @@ export function rowsOf(week: PlannerWeek, dates: string[]): PlannerPerson[][] {
     const key = isOwn ? person.id : JSON.stringify([
       dates.map((date) => person.days[date]?.off ?? false),
       visits.map(({ task_id, date, start, end, warning }) =>
-        [date, start, end, task_id, warning?.reason, warning?.minutes, warning?.title].join("\n")).toSorted(),
+        [date, start, end, task_id, warning?.reason, warning?.minutes, warning?.title, warning?.customer].join("\n")).toSorted(),
     ]);
     rows.set(key, [...rows.get(key) ?? [], person]);
   }
@@ -422,17 +458,26 @@ export function areAllOff(people: readonly PlannerPerson[], date: string): boole
 
 /**
  * Whether something booked that day still needs somebody, or a problem looked at.
- * An hour somebody chose outside the working day is said on the visit and is no problem.
+ * An hour outside the working day, or one a customer may still pick, was chosen knowing that: the visit says it.
  */
 export function needsLook(week: PlannerWeek, date: string): boolean {
-  return bookedOn(week, date).some(({ warning, assignee_id }) => assignee_id === null || (warning !== null && warning.reason !== "hours"));
+  return bookedOn(week, date).some(({ warning, assignee_id }) => assignee_id === null || (warning !== null && !["hours", "offered"].includes(warning.reason)));
 }
 
-/** Tasks waiting for a day, the first ones due first. */
-export function tasksToBook(week: PlannerWeek): PlannerTask[] {
-  return week.tasks.filter((task) => !task.done && (!task.booked || task.goes_on))
+/** Tasks without a day, the first ones due first. */
+const withoutDay = (week: PlannerWeek): PlannerTask[] =>
+  week.tasks.filter((task) => !task.done && (!task.booked || task.goes_on))
     .toSorted((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
-}
+
+/** Its customer still has to answer. */
+const isPicking = ({ offer }: PlannerTask) => Boolean(offer) && offer?.picked_at === null;
+
+/** Tasks that wait for somebody to give them a day, a customer's answer first. */
+export const tasksToBook = (week: PlannerWeek) => withoutDay(week).filter((task) => !isPicking(task))
+  .toSorted((a, b) => Number(Boolean(b.offer)) - Number(Boolean(a.offer)));
+
+/** Tasks whose day is up to the customer. */
+export const tasksOffered = (week: PlannerWeek) => withoutDay(week).filter((task) => isPicking(task));
 
 /** A job's visits, once for each hours and people, with the first and the last of the days in a row. */
 export function visitRuns(visits: readonly FilledVisit[]): { visit: FilledVisit; runs: [first: string, last: string][] }[] {

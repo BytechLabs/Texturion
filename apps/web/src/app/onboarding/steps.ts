@@ -289,15 +289,23 @@ export function businessPartHref(part: BusinessPart): string {
   return part === "legal" ? "/onboarding/business" : `/onboarding/business?part=${part}`;
 }
 
+/** Bringing a number takes four more screens, one dot each. */
+export const PORT_SUB_STEPS = ["number", "carrier", "address", "timing"] as const;
+export type PortSubStep = (typeof PORT_SUB_STEPS)[number];
+
 /** Progress-dots position: 1-based, within the half this step belongs to. */
 export function stepProgress(
   step: WizardStep,
-  part: BusinessPart = "legal",
+  at: { part?: BusinessPart; port?: PortSubStep; bringsNumber?: boolean } = {},
 ): { index: number; total: number } {
-  const screens = stepsAround(step).flatMap((s) =>
-    s === "business" ? BUSINESS_PARTS.map((p) => `business/${p}`) : [s],
-  );
-  const screen = step === "business" ? `business/${part}` : step;
+  const screens = stepsAround(step).flatMap((s) => {
+    if (s === "business") return BUSINESS_PARTS.map((p) => `business/${p}`);
+    if (s === "number" && (at.port || at.bringsNumber)) return ["number", ...PORT_SUB_STEPS.map((p) => `port/${p}`)];
+    return [s];
+  });
+  let screen: string = step;
+  if (step === "business") screen = `business/${at.part ?? "legal"}`;
+  else if (at.port) screen = `port/${at.port}`;
   return { index: screens.indexOf(screen) + 1, total: screens.length };
 }
 

@@ -522,9 +522,16 @@ fun portRowLine(port: PortRequest, locale: String? = null, zone: ZoneId = ZoneId
         port.status in PORT_DATED_STATUSES ->
             switchDate(port, locale, zone)?.let { say("portRowDate", "date" to it) }
                 ?: say("portStepDateConfirmedLabel")
+        carrierAsksByText(port.country, port.is_wireless) -> say("portRowAnswerText")
         else -> say("portRowWaiting")
     }
 }
+
+/** needsTransferPin in packages/shared/src/porting.ts. */
+fun needsTransferPin(country: String, isWireless: Boolean): Boolean = isWireless && country == "US"
+
+/** carrierAsksByText in packages/shared/src/porting.ts. */
+fun carrierAsksByText(country: String, isWireless: Boolean): Boolean = isWireless && country == "CA"
 
 /** What is happening with a transfer now, or null while the carrier's refusal says it. */
 fun portStateLine(port: PortRequest, locale: String? = null, zone: ZoneId = ZoneId.systemDefault()): String? {
@@ -541,6 +548,8 @@ fun portStateLine(port: PortRequest, locale: String? = null, zone: ZoneId = Zone
         )
         port.status == PortStatus.DRAFT ->
             if (port.has_loa && port.has_invoice) null else say("portStateDocumentsPending")
+        carrierAsksByText(port.country, port.is_wireless) ->
+            say("portStateSubmittedMobile", "number" to formatPhone(port.phone_e164))
         else -> say("portStateSubmitted")
     }
 }

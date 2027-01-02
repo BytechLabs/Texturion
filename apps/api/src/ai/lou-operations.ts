@@ -314,7 +314,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/notifications/:id/read", "crew_change", "workspace.access", "Mark one of this person's notifications as read.", notificationsMarkOneReadSchema),
   // What was read cannot be made unread again, so it is pressed by itself, like marking all of them.
   row("POST /v1/notifications/mark-read", "careful", "workspace.access", "Mark this person's notifications up to now as read.", notificationsMarkReadSchema),
-  row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
+  // The app puts somebody on call for every number at once, and shows a shift as that. One for a single number is not Lou's to write.
+  row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call from one time to another.", onCallShiftSchema, null, { withheld: ["phone_number_id"] }),
   row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
   row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Money is still owed after all: take back a payment marked by hand, or a request somebody called off.", null),
@@ -353,8 +354,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("PATCH /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Change your own comment on a task.", taskActivityCommentSchema),
   row("DELETE /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Delete your own comment on a task.", null),
   row("POST /v1/tasks/:id/checklist", "crew_change", "conversations.note", "Add items to the end of a task's checklist, each with its words.", taskChecklistAddSchema, null, { withheld: ["at"] }),
-  row("PATCH /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Tick, untick, reword or move a checklist line.", taskChecklistChangeSchema),
-  row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove a checklist line.", null),
+  row("PATCH /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Tick, untick or reword one item of a task's checklist, named by its words.", taskChecklistChangeSchema),
+  row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove one item of a task's checklist, named by its words.", null),
   row("POST /v1/tasks/:id/links", "crew_change", "conversations.note", "Link a task to another task.", taskReferencesLinkSchema),
   row("DELETE /v1/tasks/:id/links/:otherId", "crew_change", "conversations.note", "Unlink two tasks.", null),
   row("POST /v1/tasks", "crew_change", "conversations.note", "Make a task.", tasksCreateSchema, null, {
@@ -614,10 +615,13 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
   theirs("payout_account", "The account that customers' payments are paid into", "payments:payments-setup", ["POST /v1/payments/account/onboarding"], "workspace.own"),
 
   theirs("keys_and_apps", "API keys", "apiKeys:api-key-create", ["POST /v1/api-keys", "DELETE /v1/api-keys/:id"]),
+  // Who lets an app in is the database's one rule (D364). Whoever runs the workspace always may, which is what Lou says. A crew member may for an app of their own once that is switched on, and Lou does not say that yet.
   theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
-  // No app has a list of connected apps yet, so Lou names no place. Anybody may disconnect an app that works for them.
+  // Only the website lists connected apps, and Lou names a place all three apps have, so these have none yet. Anybody may disconnect an app that works for them.
   theirs("keys_and_apps", "Disconnecting a connected app", null, ["POST /v1/app-connections/:id/disconnect"]),
   theirs("keys_and_apps", "Pausing a connected app, or turning it back on", null, ["POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on"]),
+  // Changed by whoever runs the workspace, which the database decides in the step that changes it.
+  theirs("keys_and_apps", "Whether crew members may connect apps", null, ["POST /v1/app-connections/crew-apps"]),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
@@ -793,6 +797,7 @@ export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
   "Letting another app connect": ["Letting another app connect", "Autoriser une autre application à se connecter"],
   "Disconnecting a connected app": ["Disconnecting a connected app", "Déconnecter une application connectée"],
   "Pausing a connected app, or turning it back on": ["Pausing a connected app, or turning it back on", "Mettre en pause une application connectée, ou la réactiver"],
+  "Whether crew members may connect apps": ["Whether crew members may connect apps", "Si les membres de l'équipe peuvent connecter des applications"],
   "Connecting a calendar, or taking one off": ["Connecting a calendar, or taking one off", "Connecter un calendrier, ou en retirer un"],
   "The link that shows their visits in a calendar app": ["The link that shows your visits in a calendar app", "Le lien qui affiche vos visites dans une application de calendrier"],
   "The key of the website's Text us button": ["The key of the website's Text us button", "La clé du bouton de textos de votre site web"],
@@ -893,13 +898,20 @@ export function louKeptOut(op: string): LouKeptOutThing | undefined {
 }
 
 /**
+ * Changes that set fields of something that is no record of its own: an item of a task's
+ * checklist is an entry of a list the task holds. What such an entry held is not kept for
+ * a way back, so there is no Undo, and Lou is not told of one.
+ */
+export const LOU_NOT_SET_BACK: readonly string[] = ["PATCH /v1/tasks/:id/checklist/:lineId"];
+
+/**
  * Whether a change of this kind can have an Undo at all: only one that sets fields of a
  * record and stays inside the crew, because its way back is the same fields set to what
  * they held. Whether one change has it is decided at the press, from what was read then.
  * Marking read, following, a note, a comment, a tag and a link have none.
  */
 export function louMayBeSetBack(operation: Pick<LouOperation, "op" | "press">): boolean {
-  return operation.press === "crew_change" && operation.op.startsWith("PATCH ");
+  return operation.press === "crew_change" && operation.op.startsWith("PATCH ") && !LOU_NOT_SET_BACK.includes(operation.op);
 }
 
 /** What Lou is told of such a change. It promises nothing: the Undo is there after the press or it is not. */

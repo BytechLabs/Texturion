@@ -12,6 +12,7 @@ import {
   LOU_FIELD_TABLES,
   LOU_FIELDS_NOT_YET,
   LOU_FOLLOWS_AN_ANSWER,
+  LOU_HELD_PARTS,
   LOU_NEVER_ONESELF,
   LOU_NOT_OVER,
   LOU_ONE_THING,
@@ -365,7 +366,7 @@ describe("what is refused", () => {
     ["a row where words go", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2" } }, "not_a_row", {}],
     ["a value the row does not hold", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2.priority" } }, "not_a_row", {}],
     ["the rows of two lookups", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "L2.*" } }, "rows_of_two_lookups", {}],
-    ["a path id Lou cannot name yet", { op: "DELETE /v1/tasks/:id/checklist/:lineId", ids: { id: "L1.1", lineId: "L1.2" } }, "cannot_name_that_yet", {}],
+    ["a path id Lou cannot name yet", { op: "DELETE /v1/invites/:id", ids: { id: "L1.1" } }, "cannot_name_that_yet", {}],
     ["what only the person can say", { op: "POST /v1/contacts", body: { name: "Sam Example", consent_attested: true } }, "not_lous", {}],
     ["what Lou may not set", { op: "POST /v1/tasks/bulk", body: { action: "mark_done", filter: { status: "open" } } }, "not_lous", {}],
   ] as const)("%s", async (_name, change, why, where) => {
@@ -594,22 +595,16 @@ describe("every id a request can hold is one the server fills in", () => {
   });
 
   it("the routes whose path Lou cannot name yet are exactly these", () => {
-    const cannot = LOU_OPERATIONS.filter((operation) => {
-      const segments = (operation.op.split(" ")[1] ?? "").split("/").slice(2);
-      const ids = LOU_PATH_TABLES[segments[0] ?? ""] ?? {};
-      return segments.some((part) => part.startsWith(":") && !Object.hasOwn(ids, part.slice(1)));
-    }).map((operation) => operation.op);
+    // Neither a row of a table nor an entry of a list another record holds.
+    const cannot = LOU_OPERATIONS.filter((operation) => louPathTables(operation.op).some((one) => one.table === null && one.held === null)).map((operation) => operation.op);
     expect(cannot).toEqual([
       "DELETE /v1/blocked-senders/:id",
       "POST /v1/calendar/attention/:id/resolve",
       "PATCH /v1/tasks/:id/photos/:noteId",
       "DELETE /v1/invites/:id",
       "POST /v1/notifications/:id/read",
-      "DELETE /v1/on-call/:id",
       "PATCH /v1/saved-views/:id",
       "DELETE /v1/saved-views/:id",
-      "PATCH /v1/tasks/:id/checklist/:lineId",
-      "DELETE /v1/tasks/:id/checklist/:lineId",
     ]);
   });
 
@@ -630,7 +625,7 @@ describe("every id a request can hold is one the server fills in", () => {
     const told = Object.fromEntries(
       LOU_OPERATIONS.filter((operation) => operation.op.includes(":")).map((operation) => [
         operation.op,
-        Object.entries(louPathRows(operation.op)).map(([name, row]) => `${name}=${"row_of" in row ? row.row_of : "?"}`).join(" "),
+        Object.entries(louPathRows(operation.op)).map(([name, row]) => `${name}=${"row_of" in row ? row.row_of : ("words_of_one_item_of" in row ? `words in ${row.words_of_one_item_of}` : "?")}`).join(" "),
       ]),
     );
     expect(told).toEqual({
@@ -651,14 +646,14 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/invites/:id": "id=?",
       "DELETE /v1/members/:id": "id=company_members",
       "DELETE /v1/messages/:id": "id=messages",
-      "DELETE /v1/on-call/:id": "id=?",
+      "DELETE /v1/on-call/:id": "id=on_call_shifts",
       "DELETE /v1/planner/time-off/:id": "id=member_time_off",
       "DELETE /v1/quotes/:id": "id=quotes",
       "DELETE /v1/saved-views/:id": "id=?",
       "DELETE /v1/scheduled-messages/:id": "id=scheduled_messages",
       "DELETE /v1/tags/:id": "id=tags",
       "DELETE /v1/tasks/:id": "id=tasks",
-      "DELETE /v1/tasks/:id/checklist/:lineId": "id=tasks lineId=?",
+      "DELETE /v1/tasks/:id/checklist/:lineId": "id=tasks lineId=words in checklist",
       "DELETE /v1/tasks/:id/comments/:commentId": "id=tasks commentId=task_comments",
       "DELETE /v1/tasks/:id/links/:otherId": "id=tasks otherId=tasks",
       "DELETE /v1/tasks/:id/photos/share": "id=tasks",
@@ -675,7 +670,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "PATCH /v1/scheduled-messages/:id": "id=scheduled_messages",
       "PATCH /v1/tags/:id": "id=tags",
       "PATCH /v1/tasks/:id": "id=tasks",
-      "PATCH /v1/tasks/:id/checklist/:lineId": "id=tasks lineId=?",
+      "PATCH /v1/tasks/:id/checklist/:lineId": "id=tasks lineId=words in checklist",
       "PATCH /v1/tasks/:id/comments/:commentId": "id=tasks commentId=task_comments",
       "PATCH /v1/tasks/:id/photos/:noteId": "id=tasks noteId=?",
       "PATCH /v1/templates/:id": "id=templates",
@@ -1125,7 +1120,7 @@ describe("time off", () => {
   });
 
   it("proposes no days that are over where the workspace is, and says what day it is", async () => {
-    expect(LOU_NOT_OVER).toEqual({ [ADD]: "to" });
+    expect(LOU_NOT_OVER).toEqual({ [ADD]: "to", "POST /v1/on-call": "ends_at" });
     const over = { ok: false, why: "not_valid", problems: ["body.to: that day is over. It is 2026-03-10 today, so give days from today on"] };
     await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2020-01-06", to: "2020-01-07" } })).resolves.toEqual(over);
     await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-08", to: "2026-03-09" } })).resolves.toEqual(over);
@@ -1197,6 +1192,244 @@ describe("time off", () => {
   });
 });
 
+describe("on call", () => {
+  const PUT = "POST /v1/on-call";
+  const OFF = "DELETE /v1/on-call/:id";
+  const USER_2 = "dddddddd-0000-4000-8000-000000000002";
+  const SHIFT = "aaaaaaaa-0000-4000-8000-0000000000c1";
+  const LINE = "aaaaaaaa-0000-4000-8000-0000000000c2";
+  const NOON = new Date("2026-03-10T16:00:00Z");
+
+  /** L1 two of the crew. L2 one shift. L3 one of the business's numbers. */
+  const rota = (now: Date): LouLedger => {
+    const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now });
+    made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }, { display_name: "Robin" }], more: false, ids: [USER_1, USER_2] });
+    made.record("query", { table: "on_call_shifts", columns: ["starts_at"] }, { rows: [{ starts_at: "2026-03-13T22:00:00Z" }], more: false, ids: [SHIFT] });
+    made.record("query", { table: "phone_numbers", columns: ["label"] }, { rows: [{ label: "Main line" }], more: false, ids: [LINE] });
+    return made;
+  };
+  const as = (role: "owner" | "admin" | "member" | "read_only", change: Parameters<typeof louResolveChange>[0], now = NOON) =>
+    louResolveChange(change, rota(now), { role, userId: USER_ME }, () => Promise.resolve(null));
+  const tonight = { starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" };
+  const kept = { press: "careful", reaches: [], leftOut: [], more: false };
+
+  it("puts somebody on call from one time to another, and a press of its own", async () => {
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight } })).resolves.toEqual({
+      ok: true,
+      proposals: [{ ...kept, op: PUT, ids: {}, body: { user_id: USER_1, ...tonight }, query: null }],
+      used: ["L1.1"],
+    });
+    await expect(as("admin", { op: PUT, body: { user_id: "me", ...tonight } })).resolves.toMatchObject({ ok: true, proposals: [{ body: { user_id: USER_ME } }] });
+    // Who it is has to be somebody Lou looked up: a name or an id written out is neither.
+    await expect(as("owner", { op: PUT, body: { user_id: "Alex", ...tonight } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: PUT, body: { user_id: USER_1, ...tonight } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: PUT, body: { user_id: "L3.1", ...tonight } })).resolves.toEqual({
+      ok: false,
+      why: "wrong_kind_of_row",
+      at: "user_id",
+      takes: "It takes a crew member: a row of company_members or profiles, such as L1.2, or me.",
+    });
+  });
+
+  it("is for every number: a shift for one number only is not Lou's to write", async () => {
+    // The app puts somebody on call for all numbers and shows every shift as that.
+    for (const phone_number_id of ["L3.1", null]) {
+      await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight, phone_number_id } }), String(phone_number_id)).resolves.toEqual({ ok: false, why: "not_lous" });
+    }
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight, phone_number_id: LINE } })).resolves.toEqual({ ok: false, why: "typed_an_id" });
+  });
+
+  it("proposes no shift that is over, and says what time it is", async () => {
+    const over = { ok: false, why: "not_valid", problems: ["body.ends_at: that time has passed. It is 2026-03-10T16:00:00.000Z now, so give a time still to come"] };
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2025-03-10T22:00:00Z", ends_at: "2025-03-11T12:00:00Z" } })).resolves.toEqual(over);
+    // Earlier today is over too: a time has passed once it has, whatever day it is on.
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T09:00:00Z", ends_at: "2026-03-10T15:59:00Z" } })).resolves.toEqual(over);
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T09:00:00Z", ends_at: "2026-03-10T16:00:00Z" } })).resolves.toEqual(over);
+    // One that began before now and is still running is to come.
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T09:00:00Z", ends_at: "2026-03-10T16:01:00Z" } })).resolves.toMatchObject({ ok: true });
+    // Taking a shift away is for any shift Lou can read.
+    await expect(as("owner", { op: OFF, ids: { id: "L2.1" } }, new Date("2026-03-20T16:00:00Z"))).resolves.toMatchObject({ ok: true });
+  });
+
+  it("keeps the route's own rules: a shift ends after it starts and runs a month at most", async () => {
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-11T12:00:00Z", ends_at: "2026-03-10T22:00:00Z" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-04-11T22:00:00Z" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-04-10T21:00:00Z" } })).resolves.toMatchObject({ ok: true });
+    // A time is written whole. A day alone, or a clock with no place it is counted from, is not one.
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10", ends_at: "2026-03-11" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00", ends_at: "2026-03-11T12:00:00" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    await expect(as("owner", { op: PUT, body: { user_id: "L1.1", ...tonight, note: "x" } })).resolves.toMatchObject({ ok: false });
+  });
+
+  it("takes a shift away by the row Lou read it in", async () => {
+    await expect(as("owner", { op: OFF, ids: { id: "L2.1" } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, op: OFF, ids: { id: SHIFT }, body: null, query: null }], used: ["L2.1"] });
+    await expect(as("owner", { op: OFF, ids: { id: "L1.1" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row", at: "ids.id" });
+    await expect(as("owner", { op: OFF, ids: { id: SHIFT } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: OFF, ids: { id: "L2.1" }, body: { user_id: "L1.1" } })).resolves.toMatchObject({ ok: false });
+  });
+
+  it("is only an owner's or an admin's to propose, as in the app", async () => {
+    for (const role of ["member", "read_only"] as const) {
+      await expect(as(role, { op: PUT, body: { user_id: "L1.1", ...tonight } }), role).resolves.toEqual(await as(role, { op: "DELETE /v1/members/:id", ids: { id: "L1.1" } }));
+      await expect(as(role, { op: OFF, ids: { id: "L2.1" } }), role).resolves.toMatchObject({ ok: false });
+      await expect(as(role, { op: PUT, body: { user_id: "L1.1", ...tonight } }), role).resolves.toMatchObject({ ok: false });
+    }
+  });
+});
+
+describe("an item of a list is named by its words", () => {
+  const TICK = "PATCH /v1/tasks/:id/checklist/:lineId";
+  const OFF = "DELETE /v1/tasks/:id/checklist/:lineId";
+  const VALVE = "aaaaaaaa-1111-4111-8111-000000000001";
+  const PUMP = "aaaaaaaa-1111-4111-8111-000000000002";
+  const list = [
+    { id: VALVE, text: "Shut the valve", done: false },
+    { id: PUMP, text: "Check the pump", done: true },
+  ];
+  /** The list a task holds, as the person reads it. Each read is noted. */
+  const holding = (held: unknown, reads: string[] = []) => (at: { table: string; param: string; column: string }, id: string) => {
+    reads.push(`${at.table} ${id} ${at.column}`);
+    return Promise.resolve(held);
+  };
+  const named = (change: Parameters<typeof louResolveChange>[0], ...held: [unknown?, string[]?]) => louResolveChange(change, ledger(), WHO, following(), holding(held.length === 0 ? list : held[0], held[1]));
+
+  it("is told to Lou as words to write, and is no row of any table", () => {
+    expect(LOU_HELD_PARTS).toEqual({ tasks: { lineId: { under: "id", table: "tasks", column: "checklist", by: "id", words: "text" } } });
+    expect(louPathRows(TICK)).toEqual({ id: { row_of: "tasks" }, lineId: { words_of_one_item_of: "checklist" } });
+    expect(louPathTables(OFF)).toEqual([
+      { name: "id", table: "tasks", held: null },
+      { name: "lineId", table: null, held: LOU_HELD_PARTS.tasks?.lineId },
+    ]);
+    // The list it is an entry of is one Lou may read, on the record the path names first.
+    for (const parts of Object.values(LOU_HELD_PARTS)) {
+      for (const part of Object.values(parts)) expect(Object.keys((readable as Record<string, Record<string, string>>)[part.table] ?? {}), part.table).toContain(part.column);
+    }
+  });
+
+  it("finds the item in the list the task holds, and keeps the id the list names it by", async () => {
+    const reads: string[] = [];
+    const made = await named({ op: TICK, ids: { id: "L1.1", lineId: "Shut the valve" }, body: { done: true } }, list, reads);
+    expect(made).toEqual({
+      ok: true,
+      proposals: [{ op: TICK, ids: { id: TASK_1, lineId: VALVE }, body: { done: true }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false }],
+      used: ["L1.1"],
+    });
+    // The list is read on the task the row names, once.
+    expect(reads).toEqual([`tasks ${TASK_1} checklist`]);
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Check the pump" } })).resolves.toMatchObject({ ok: true, proposals: [{ op: OFF, ids: { id: TASK_1, lineId: PUMP }, body: null }] });
+    await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "Check the pump" }, body: { text: " Check the sump pump " } })).resolves.toMatchObject({
+      ok: true,
+      proposals: [{ ids: { lineId: PUMP }, body: { text: "Check the sump pump" } }],
+    });
+  });
+
+  it("takes the words in another case or with other spaces, and nothing that only reads nearly the same", async () => {
+    for (const words of ["shut the valve", "  Shut   the valve ", "SHUT THE VALVE"]) {
+      await expect(named({ op: OFF, ids: { id: "L1.1", lineId: words } }), words).resolves.toMatchObject({ ok: true, proposals: [{ ids: { lineId: VALVE } }] });
+    }
+    for (const words of ["Shut the valve.", "Shut valve", "Shut the valves", "the valve", "Shut the valve Check the pump", "valve", "Shut the", "S"]) {
+      await expect(named({ op: OFF, ids: { id: "L1.1", lineId: words } }), words).resolves.toEqual({ ok: false, why: "no_such_part", at: "ids.lineId" });
+    }
+    // The words as written win over the same words in another case.
+    const cased = [{ id: VALVE, text: "Call Sam", done: false }, { id: PUMP, text: "call sam", done: false }];
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "call sam" } }, cased)).resolves.toMatchObject({ ok: true, proposals: [{ ids: { lineId: PUMP } }] });
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "CALL SAM" } }, cased)).resolves.toEqual({ ok: false, why: "parts_read_alike", at: "ids.lineId" });
+  });
+
+  it("names none where two items read the same", async () => {
+    const twice = [...list, { id: "aaaaaaaa-1111-4111-8111-000000000003", text: "Shut the valve", done: true }];
+    await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "Shut the valve" }, body: { done: true } }, twice)).resolves.toEqual({ ok: false, why: "parts_read_alike", at: "ids.lineId" });
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Shut  the valve" } }, [...list, { id: "aaaaaaaa-1111-4111-8111-000000000003", text: "Shut the  valve", done: true }])).resolves.toEqual({
+      ok: false,
+      why: "parts_read_alike",
+      at: "ids.lineId",
+    });
+    // The other item is still named.
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Check the pump" } }, twice)).resolves.toMatchObject({ ok: true });
+  });
+
+  it("names none where two items differ only in what nobody can see", async () => {
+    const OTHER = "aaaaaaaa-1111-4111-8111-000000000003";
+    const alike = { ok: false, why: "parts_read_alike", at: "ids.lineId" };
+    // A character of no width, a soft hyphen, a mark that turns the line, a letter in its wide form, a blank braille cell,
+    // a control character: each reads as the same words on a card.
+    for (const unseen of ["Shut the valve\u200B", "Shut the val\u00ADve", "\u202EShut the valve", "\uFEFFShut the valve", "\uFF33hut the valve", "Shut\u2060 the valve\uFE0F", "Shut the valve\u2800", "Shut the\u0007 valve", "Shut\tthe\u0085 valve", "Shut \u200B the valve"]) {
+      const both = [...list, { id: OTHER, text: unseen, done: true }];
+      for (const op of [TICK, OFF]) {
+        const body = op === TICK ? { done: true } : undefined;
+        for (const lineId of ["Shut the valve", unseen, "shut the valve"]) {
+          await expect(named({ op, ids: { id: "L1.1", lineId }, body }, both), `${JSON.stringify(unseen)} ${op} ${JSON.stringify(lineId)}`).resolves.toEqual(alike);
+        }
+      }
+      // The other item is still named, and so is that one where it stands alone: by the words a person sees.
+      await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Check the pump" } }, both)).resolves.toMatchObject({ ok: true });
+      const alone = [{ id: OTHER, text: unseen, done: true }, list[1]];
+      await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Shut the valve" } }, alone)).resolves.toMatchObject({ ok: true, proposals: [{ ids: { lineId: OTHER } }] });
+    }
+    // Case is seen, so the one written as it stands is still named beside one in capitals with such a character.
+    const cased = [...list, { id: OTHER, text: "SHUT THE VALVE\u200B", done: true }];
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Shut the valve" } }, cased)).resolves.toMatchObject({ ok: true, proposals: [{ ids: { lineId: VALVE } }] });
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "shut the valve" } }, cased)).resolves.toEqual(alike);
+    // A mark hidden between a letter and its accent changes nothing: it is the same letter.
+    const accent = [{ id: VALVE, text: "Caf\u00E9 run", done: false }, { id: OTHER, text: "Cafe\u034F\u0301 run", done: false }];
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Caf\u00E9 run" } }, accent)).resolves.toEqual(alike);
+    // Words that are only what nobody can see are no words.
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "\u200B\u2060" } })).resolves.toMatchObject({ ok: false, why: "not_the_words" });
+  });
+
+  it("takes words only: no row, no copied value, nothing at all", async () => {
+    for (const lineId of ["L1.2", "L1.2.title", "L1.*", "", "   ", null, 5, ["Shut the valve"], undefined]) {
+      const reads: string[] = [];
+      await expect(named({ op: OFF, ids: { id: "L1.1", lineId } }, list, reads), JSON.stringify(lineId)).resolves.toEqual({ ok: false, why: "not_the_words", at: "ids.lineId" });
+      expect(reads).toEqual([]);
+    }
+    // An id is never typed, here as anywhere.
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: VALVE } })).resolves.toEqual({ ok: false, why: "typed_an_id" });
+    // The task is still a row.
+    await expect(named({ op: OFF, ids: { id: "Change the filters", lineId: "Shut the valve" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
+  });
+
+  it("names none in a list that cannot be read whole, or under an id the route would not find", async () => {
+    const cannot = { ok: false, why: "cannot_name_that_yet" };
+    const ask = { op: OFF, ids: { id: "L1.1", lineId: "Shut the valve" } };
+    for (const held of [undefined, null, "Shut the valve", { id: VALVE, text: "Shut the valve" }, [...list, "Shut the valve"], [...list, { text: "Rinse" }], [{ id: 5, text: "Shut the valve" }], [{ id: VALVE, text: 5 }]]) {
+      await expect(named(ask, held), JSON.stringify(held)).resolves.toEqual(cannot);
+    }
+    // Not an id, an id in capitals, or one that two items go by.
+    await expect(named(ask, [{ id: "first", text: "Shut the valve", done: false }])).resolves.toEqual(cannot);
+    await expect(named(ask, [{ id: VALVE.toUpperCase(), text: "Shut the valve", done: false }])).resolves.toEqual(cannot);
+    await expect(named(ask, [list[0], { id: VALVE, text: "Rinse", done: false }])).resolves.toEqual(cannot);
+    await expect(named(ask, [list[0], { id: VALVE.toUpperCase(), text: "Rinse", done: false }])).resolves.toEqual(cannot);
+    // With nothing to read the list by, nothing is named.
+    await expect(resolve(ask)).resolves.toEqual(cannot);
+  });
+
+  it("proposes nothing where the item holds already what the change would set", async () => {
+    const asIs = (field: string) => ({ ok: false, why: "not_valid", problems: [`body.${field}: the item holds that already, so there is nothing to change`] });
+    await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "Check the pump" }, body: { done: true } })).resolves.toEqual(asIs("done"));
+    await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "Shut the valve" }, body: { done: false } })).resolves.toEqual(asIs("done"));
+    await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "shut the valve" }, body: { text: "Shut the valve " } })).resolves.toEqual(asIs("text"));
+    // Another case is another way to write it.
+    await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "Shut the valve" }, body: { text: "Shut the VALVE" } })).resolves.toMatchObject({ ok: true });
+    await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "Check the pump" }, body: { done: false } })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("takes one of the two the route takes, and never both or neither", async () => {
+    for (const body of [{}, null, undefined, { done: true, text: "Rinse" }, { text: "" }, { text: "   " }, { done: "yes" }, { done: true, at: 0 }, { text: "x".repeat(201) }]) {
+      await expect(named({ op: TICK, ids: { id: "L1.1", lineId: "Shut the valve" }, body }), JSON.stringify(body)).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    }
+    // Taking one off takes nothing with it.
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Shut the valve" }, body: { done: true } })).resolves.toMatchObject({ ok: false });
+  });
+
+  it("makes one change for each row of a lookup, each with the item of its own task", async () => {
+    const reads: string[] = [];
+    const made = await named({ op: TICK, ids: { id: "L1.*", lineId: "Shut the valve" }, body: { done: true } }, list, reads);
+    expect(made).toMatchObject({ ok: true, proposals: [{ ids: { id: TASK_1, lineId: VALVE } }, { ids: { id: TASK_2, lineId: VALVE } }] });
+    expect(reads).toEqual([`tasks ${TASK_1} checklist`, `tasks ${TASK_2} checklist`]);
+  });
+});
+
 describe("what a record's own state rules out", () => {
   const SETTLED = "POST /v1/quotes/:id/settled";
   const UNPAID = "POST /v1/payment-requests/:id/unpaid";
@@ -1212,7 +1445,7 @@ describe("what a record's own state rules out", () => {
     for (const [op, only] of Object.entries(LOU_ONLY_WHILE)) {
       expect(louOperation(op), op).toBeDefined();
       expect(op).toContain(`:${only.param}`);
-      expect(louPathTables(op), op).toEqual([{ name: only.param, table: only.table }]);
+      expect(louPathTables(op), op).toEqual([{ name: only.param, table: only.table, held: null }]);
       const columns = Object.keys((readable as Record<string, Record<string, string>>)[only.table] ?? {});
       expect(only.reads.filter((column) => !columns.includes(column)), op).toEqual([]);
       expect(new Set(only.reads).size, op).toBe(only.reads.length);

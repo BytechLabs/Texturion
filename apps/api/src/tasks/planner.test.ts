@@ -28,6 +28,43 @@ function plan(tasks: DispatchTask[], blocks: DispatchBlock[] = [], members: Disp
 }
 
 describe("the Planner week", () => {
+  it("says which customers are picking a time, and keeps the times free they can pick", () => {
+    const times = [["2026-12-21T16:00:00Z", "2026-12-21T18:00:00Z"], ["2026-12-22T21:00:00Z", "2026-12-22T22:00:00Z"]]
+      .map(([starts_at, ends_at]) => ({ starts_at, ends_at }));
+    const week = (picked: number | null) => plannerWeek({
+      ...plan([task("a"), task("b")]), offers: [{ task_id: "a", times, assignee_ids: ["sam"], picked }],
+    }, MORNING);
+    expect(week(null).tasks.map(({ offer }) => offer)).toEqual([{ picked_at: null, picked: null }, null]);
+    expect(week(null).people[0].days["2026-12-21"].free).toBe("10:00");
+    expect(week(2).tasks[0].offer).toEqual({
+      picked_at: "2026-12-22T21:00:00Z", picked: { date: "2026-12-22", start: "13:00", end: "14:00" },
+    });
+    expect(week(2).people[0].days["2026-12-21"].free).toBe("08:00");
+    expect(week(null).bookings).toEqual([]);
+  });
+
+  it("says which times are out with a customer, and which visits of others are booked over one", () => {
+    const offer = {
+      task_id: "a", assignee_ids: ["sam"], picked: null, times: [
+        { starts_at: "2026-12-21T16:00:00Z", ends_at: "2026-12-21T18:00:00Z" }, { starts_at: "2026-12-22T21:00:00Z", ends_at: "2026-12-22T22:00:00Z" },
+      ],
+    };
+    const booked = plan([task("a", { customer: "Maria" }), task("b"), task("done", { done: true })], [
+      block("over", "b", "2026-12-21T17:00:00Z", "2026-12-21T19:00:00Z"),
+      block("after", "b", "2026-12-22T22:00:00Z", "2026-12-22T23:00:00Z"), block("finished", "done", "2026-12-22T21:00:00Z", "2026-12-22T22:00:00Z"),
+    ]);
+    const week = plannerWeek({ ...booked, offers: [offer] }, MORNING);
+    expect(week.held).toEqual([
+      { task_id: "a", assignee_id: "sam", date: "2026-12-21", start: "08:00", end: "10:00", customer: "Maria" },
+      { task_id: "a", assignee_id: "sam", date: "2026-12-22", start: "13:00", end: "14:00", customer: "Maria" },
+    ]);
+    expect(Object.fromEntries(week.bookings.map(({ id, warning }) => [id, warning]))).toEqual({
+      over: { reason: "offered", customer: "Maria" }, after: null, finished: null,
+    });
+    // Once they have answered, the other times are free again.
+    expect(plannerWeek({ ...booked, offers: [{ ...offer, picked: 2 }] }, MORNING).held).toEqual([]);
+  });
+
   it("gives every date and time on the workspace's clock", () => {
     const week = plannerWeek(plan(
       [task("faucet", { due_at: "2026-12-23T04:00:00Z", last_visit_ends: "2026-12-21T23:00:00Z" })],

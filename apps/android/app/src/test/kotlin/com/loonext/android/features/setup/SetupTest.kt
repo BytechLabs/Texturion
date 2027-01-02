@@ -412,6 +412,22 @@ class SetupTest {
     }
 
     @Test
+    fun `a Canadian mobile number moves on without a PIN`() {
+        answers["POST /v1/port-requests/check"] =
+            """{"portable":true,"country":"CA","is_wireless":true,"messaging_capable":true}"""
+        show()
+        toOwnNumber()
+        press("Continue")
+        waitForText("Your current carrier account")
+        type("Account number", "778812")
+        compose.onNode(hasText("Transfer PIN (if you have one)") and hasSetTextAction()).assertExists()
+        assertFalse(shows("Get the transfer PIN for this mobile number from your current carrier."))
+        keep("setup-move-carrier-canada")
+        press("Continue")
+        waitForText("Service address on file")
+    }
+
+    @Test
     fun `a number on its way can still be swapped, which withdraws the request`() {
         state = RootState.NeedsCheckout(me, "c1")
         answers["GET /v1/company"] = company(number = null)

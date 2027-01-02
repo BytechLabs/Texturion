@@ -23,7 +23,7 @@ import { shiftDay } from "./day-keys";
 import { AddButton } from "./field-row";
 import { addMinutes, minutesBetween, nextWorkingDay, pastDue, warningText } from "./planner-data";
 import type { PlannerTask, PlannerWeek } from "./planner-data";
-import { useZoneElsewhere } from "./task-clock";
+import { useTaskClock, useZoneElsewhere } from "./task-clock";
 import { NotFree, TimeWarning } from "./task-offer";
 
 type Row = OfferedTime & { key: string };
@@ -49,6 +49,7 @@ export function OfferTimes({ week, task, people, times, minutes, onBack, onSent 
   onSent: () => void;
 }) {
   const t = useT();
+  const clock = useTaskClock();
   const zone = useZoneElsewhere();
   /** Null until one is changed, when the suggestions aren't the server's any more. */
   const [own, setOwn] = useState<Row[] | null>(() => times?.map(keyed) ?? null);
@@ -142,7 +143,7 @@ export function OfferTimes({ week, task, people, times, minutes, onBack, onSent 
                       className="flex min-h-10 w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-app-ink/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset">
                       <span className="min-w-0 flex-1 tabular-nums">
                         {words}
-                        {shown?.times[at]?.busy ? <NotFree /> : late && <TimeWarning>{warningText(late, t)}</TimeWarning>}
+                        {shown?.times[at]?.busy ? <NotFree /> : late && <TimeWarning>{warningText(late, clock, t)}</TimeWarning>}
                       </span>
                       <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform duration-150", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
                     </button>

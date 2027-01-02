@@ -1,6 +1,6 @@
 "use client";
 
-import { normalizeNanpInput } from "@loonext/shared";
+import { needsTransferPin, normalizeNanpInput } from "@loonext/shared";
 import { Check, X } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -71,6 +71,7 @@ export function StartPortDialog({
 
   const e164 = normalizeNanpInput(raw, "us-ca");
   const isWireless = checked?.is_wireless === true;
+  const needsPin = needsTransferPin({ country, is_wireless: isWireless });
   const regionLabel: MessageKey =
     country === "US"
       ? "settingsMore.portFixState"
@@ -134,7 +135,7 @@ export function StartPortDialog({
       setError(t("settingsMore.startPortFieldsMissing"));
       return;
     }
-    if (isWireless && !pinPasscode.trim()) {
+    if (needsPin && !pinPasscode.trim()) {
       setError(t("settingsMore.startPortWirelessMissing"));
       return;
     }
@@ -149,7 +150,7 @@ export function StartPortDialog({
         service_admin_area: adminArea.trim(),
         service_postal_code: postalCode.trim(),
         wants_bridge_number: wantsBridge,
-        ...(isWireless
+        ...(isWireless && pinPasscode.trim()
           ? { pin_passcode: pinPasscode.trim() }
           : {}),
       });
@@ -232,11 +233,15 @@ export function StartPortDialog({
               <Field label={t("settingsMore.portFixAccountNumber")} value={accountNumber} onChange={setAccountNumber} />
 
               {isWireless ? (
-                <div className="grid gap-3 rounded-md border border-border bg-muted/30 p-3 sm:grid-cols-2">
-                  <Field label={t("settingsMore.startPortTransferPin")} value={pinPasscode} onChange={setPinPasscode} />
-                  <p className="text-[13px] text-muted-foreground sm:col-span-2">
-                    {t("settingsMore.startPortWirelessNote")}
-                  </p>
+                <div className="space-y-1.5">
+                  <Field
+                    label={t(needsPin ? "settingsMore.startPortTransferPin" : "settingsMore.transferPinIfAny")}
+                    value={pinPasscode}
+                    onChange={setPinPasscode}
+                  />
+                  {needsPin ? (
+                    <p className="text-[13px] text-muted-foreground">{t("settingsMore.startPortWirelessNote")}</p>
+                  ) : null}
                 </div>
               ) : null}
 

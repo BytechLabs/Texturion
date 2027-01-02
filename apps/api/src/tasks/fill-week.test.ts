@@ -68,6 +68,29 @@ describe(fillWeek, () => {
       .toContain(`quote ${MONDAY} 08:00 10:00 sam`);
   });
 
+  it("leaves work alone whose customer is picking a time, and keeps the times free they can pick", () => {
+    const times = [8, 13].map((hour) => ({ starts_at: at(MONDAY, hour), ends_at: at(MONDAY, hour + 2) }));
+    const offer = { task_id: "heater", times, assignee_ids: ["sam"], picked: null };
+    const stored = plan({ heater: { ...sam, due_on: MONDAY }, paint: sam, sink: { ...sam, dispatch_estimate: 180 }, tap: { assignee_ids: ["mia"] } });
+    expect(filled({ ...stored, offers: [offer] })).toEqual([
+      `tap ${MONDAY} 08:00 10:00 mia`, `paint ${MONDAY} 10:00 12:00 sam`, `sink ${TUESDAY} 08:00 11:00 sam`,
+    ]);
+    expect(fillWeek({ ...stored, offers: [offer] }, [], undefined, NOW).left).toBe(0);
+  });
+
+  it("books what a customer picked at that time, with somebody who is free then", () => {
+    const at13 = { starts_at: at(TUESDAY, 13), ends_at: at(TUESDAY, 16) };
+    const offer = { task_id: "heater", times: [{ starts_at: at(MONDAY, 8), ends_at: at(MONDAY, 11) }, at13], assignee_ids: ["sam"], picked: 2 };
+    const line = (stored: StoredPlan, people?: string[]) => filled({ ...stored, offers: [offer] }, people).find((visited) => visited.startsWith("heater"));
+    expect(line(plan({ heater: {} }))).toBe(`heater ${TUESDAY} 13:00 16:00 sam`);
+    const taken = [visit("roof", "sam", TUESDAY, 12, 14)];
+    expect(line(plan({ heater: {}, roof: { done: true } }, taken), ["sam", "mia"])).toBe(`heater ${TUESDAY} 13:00 16:00 mia`);
+    // Whoever is on it isn't taken off, so somebody has to look at it.
+    const stuck = plan({ heater: sam, paint: sam }, taken);
+    expect(line(stuck)).toBeUndefined();
+    expect(fillWeek({ ...stuck, offers: [offer] }, [], undefined, NOW)).toMatchObject({ left: 1, visits: [{ task_id: "paint" }] });
+  });
+
   it("keeps weekends free until somebody sets hours", () => {
     const [saturday, nextMonday] = [DATES[5], DATES[7]];
     const stored = plan({ one: sam, two: { ...sam, dispatch_estimate: 480 } }, DATES.slice(0, 5).map((date) => visit("job", "sam", date, 8, 15)), null);

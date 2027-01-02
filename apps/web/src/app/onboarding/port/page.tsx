@@ -75,7 +75,7 @@ export default function PortNumberPage() {
 
   const e164 = toE164(raw);
   const { company, companyId } = onboarding;
-  const progress = stepProgress("number");
+  const progress = stepProgress("number", { port: "number" });
 
   async function checkAndContinue() {
     setError(null);

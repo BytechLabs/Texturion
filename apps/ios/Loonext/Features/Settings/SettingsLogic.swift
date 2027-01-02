@@ -503,8 +503,14 @@ func portRowLine(_ port: PortRequest, locale: String? = nil, timeZone: TimeZone 
         return switchDate(port, locale, timeZone).map { say("portRowDate", ["date": $0]) }
             ?? say("portStepDateConfirmedLabel")
     }
-    return say("portRowWaiting")
+    return say(carrierAsksByText(port.country, isWireless: port.is_wireless) ? "portRowAnswerText" : "portRowWaiting")
 }
+
+/// needsTransferPin in packages/shared/src/porting.ts.
+func needsTransferPin(_ country: String, isWireless: Bool) -> Bool { isWireless && country == "US" }
+
+/// carrierAsksByText in packages/shared/src/porting.ts.
+func carrierAsksByText(_ country: String, isWireless: Bool) -> Bool { isWireless && country == "CA" }
 
 /// What is happening with a transfer now, or nil while the carrier's refusal says it.
 func portStateLine(_ port: PortRequest, locale: String? = nil, timeZone: TimeZone = .current) -> String? {
@@ -530,6 +536,11 @@ func portStateLine(_ port: PortRequest, locale: String? = nil, timeZone: TimeZon
     if port.status == PortStatus.draft {
         let hasDocuments = port.has_loa && port.has_invoice
         return hasDocuments ? nil : AppStrings.translate(locale, "settingsMore.portStateDocumentsPending")
+    }
+    if carrierAsksByText(port.country, isWireless: port.is_wireless) {
+        return AppStrings.translate(
+            locale, "settingsMore.portStateSubmittedMobile", ["number": formatPhone(port.phone_e164)]
+        )
     }
     return AppStrings.translate(locale, "settingsMore.portStateSubmitted")
 }

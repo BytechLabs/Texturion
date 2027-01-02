@@ -1,4 +1,3 @@
-import { REGISTERED_APPS } from "@loonext/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { supabaseStub } from "../test/routes-harness";
@@ -59,9 +58,8 @@ describe("telling somebody an authenticator was added to their account", () => {
 });
 
 describe("where an email about a connected app leads", () => {
-  it("is Settings only for as long as no app can be connected", () => {
-    // The email tells somebody to disconnect an app. Until the page where that
-    // is done exists it can only lead to Settings, and so no app is listed.
-    expect(APP_CONNECTIONS_PATH === "/settings" ? REGISTERED_APPS : []).toEqual([]);
+  it("is the page where a connection is ended", () => {
+    // The email tells somebody to disconnect an app, so it leads to where that is done.
+    expect(APP_CONNECTIONS_PATH).toBe("/settings/webhooks");
   });
 });

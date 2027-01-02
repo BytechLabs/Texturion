@@ -29,6 +29,7 @@ import {
   LOU_KEPT_OUT_WHY,
   LOU_NEVER,
   LOU_NO_ACTION,
+  LOU_NOT_SET_BACK,
   LOU_NOT_YET,
   LOU_OPERATIONS,
   LOU_PERSON_ONLY,
@@ -364,7 +365,7 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     }
     // Only the page where the whole page is the setting, and no place at all only where no app has one.
     expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting?.endsWith(":*")).map((thing) => thing.setting)).toEqual(["ai:*"]);
-    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on", "POST /v1/attachments/:id/release"]);
+    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on", "POST /v1/app-connections/crew-apps", "POST /v1/attachments/:id/release"]);
     // The places the security review named, each on its own page.
     const at = (op: string): string | null => {
       const thing = louKeptOut(op);
@@ -453,7 +454,8 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
   const INSIDE: Readonly<Record<string, { readonly file: string; readonly asks: RegExp; readonly needs: Capability | "not_the_owner" }>> = {
     // Only the owner's page at the payment provider can cancel.
     "Cancelling the subscription": { file: "billing.ts", asks: /const isOwner = c\.get\("role"\) === "owner";\n\s*const scope = isOwner \? "full" : "payment_and_invoices";/u, needs: "workspace.own" },
-    "Letting another app connect": { file: "app-requests.ts", asks: /const mayLetAppsIn = \(c: Context<AppEnv>\): boolean => roleHasCapability\(c\.get\("role"\), "settings\.manage"\);/u, needs: "settings.manage" },
+    // The database is asked who lets an app in (D364), and it always says yes to whoever runs the workspace.
+    "Letting another app connect": { file: "app-requests.ts", asks: /async function whoLetsIn\(c: Context<AppEnv>, forPerson: boolean\): Promise<Response \| null> \{\n\s*const step = "app_let_in_seen";/u, needs: "settings.manage" },
     "Leaving the workspace": { file: "team.ts", asks: /teamRoutes\.delete\("\/members\/me"[\s\S]{0,900}?if \(membership\.role === "owner"\) \{\n\s*return errorResponse\(/u, needs: "not_the_owner" },
     "Deleting their account": { file: "account.ts", asks: /if \(preview\.blocked_by === "owner"\) \{/u, needs: "not_the_owner" },
   };
@@ -536,7 +538,9 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
   it("knows an Undo only for a change that sets fields of a record and stays inside the crew", () => {
     const may = LOU_OPERATIONS.filter((row) => louMayBeSetBack(row)).map((row) => row.op);
     expect(may.length).toBeGreaterThan(3);
-    for (const row of LOU_OPERATIONS) expect(louMayBeSetBack(row), row.op).toBe(row.press === "crew_change" && row.op.startsWith("PATCH "));
+    // An item of a checklist is no record of its own: what it held is not kept, so it has no way back.
+    expect(LOU_NOT_SET_BACK).toEqual(["PATCH /v1/tasks/:id/checklist/:lineId"]);
+    for (const row of LOU_OPERATIONS) expect(louMayBeSetBack(row), row.op).toBe(row.press === "crew_change" && row.op.startsWith("PATCH ") && !LOU_NOT_SET_BACK.includes(row.op));
     // A setting is changed with a press of its own and has no Undo, and neither has what is added, marked or taken away.
     expect(louMayBeSetBack({ op: "PATCH /v1/templates/:id", press: "careful" })).toBe(false);
     expect(louMayBeSetBack({ op: "PATCH /v1/tasks/:id", press: "customer_or_money" })).toBe(false);
@@ -1369,5 +1373,28 @@ describe("the ids of new checklist items, which the server makes", () => {
     expect(louCheckRequest(rowOf(LINES), { items: [first, { ...second, id: first?.id }] })).toEqual({ ok: false, why: "not_lous", fields });
     expect(louCheckRequest(rowOf(LINES), { items: [{ text: "Shut the valve" }] })).toMatchObject({ ok: false, why: "not_valid" });
     expect(louCheckRequest(rowOf(LINES), { items: [] })).toMatchObject({ ok: false, why: "not_valid" });
+  });
+});
+
+describe("Lou's word lists", () => {
+  it("name nothing twice: of two lines with one name JSON keeps the later and says nothing", () => {
+    for (const file of ["lou-card-words.json", "lou-names.json"]) {
+      const text = readFileSync(join(import.meta.dirname, file), "utf8");
+      // The lists are written one name to a line, a list inside a list two spaces further in.
+      const open: Set<string>[] = [];
+      const twice: string[] = [];
+      for (const line of text.split("\n")) {
+        const depth = (line.length - line.trimStart().length) / 2;
+        const name = /^\s*"((?:[^"\\]|\\.)*)":/u.exec(line)?.[1];
+        if (name === undefined) continue;
+        open.length = depth;
+        const here = open[depth - 1] ?? new Set<string>();
+        open[depth - 1] = here;
+        if (here.has(name)) twice.push(`${file}: ${name}`);
+        here.add(name);
+      }
+      expect(twice).toEqual([]);
+      expect(open.length).toBeGreaterThan(0);
+    }
   });
 });
