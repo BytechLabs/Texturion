@@ -198,7 +198,7 @@ struct NumberPicker: View {
             .keyboardType(.numberPad)
             .focused($isSearchingDigits)
             .fieldBox(text("numberPicker.byDigits"))
-            .onAppear { isSearchingDigits = true }
+            .startsFocused($isSearchingDigits)
             .padding(.vertical, 8)
     }
 
