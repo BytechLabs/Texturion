@@ -26,8 +26,8 @@ struct OnCallCard: View {
     @Environment(\.appLocale) private var appLocale
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var roster: [Member] { members.filter { $0.deactivated_at == nil } }
-    private var isAlone: Bool { roster.count == 1 }
+    private var workers: [Member] { members.workers() }
+    private var isAlone: Bool { !members.hasTeammates }
     private var hasHours: Bool { hasBusinessHours(company.business_hours) }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
@@ -56,10 +56,14 @@ struct OnCallCard: View {
         .sheet(isPresented: $isAdding) {
             PutOnCallSheet(
                 scope: scope,
-                roster: roster,
+                people: workers,
                 rings: t(OnCall.ringsKey(hasHours: hasHours, afterHoursCalls: company.after_hours_calls)),
-                onPut: reload
-            ) { isAdding = false }
+                onPut: { shift in
+                    await reload()
+                    scope.showMessage(line(shift))
+                },
+                onDismiss: { isAdding = false }
+            )
         }
         .sheet(item: $ending) { shift in
             ConfirmSheet(
@@ -101,7 +105,7 @@ struct OnCallCard: View {
         if !canEdit {
             ReadOnlyLine(t(OnCall.readOnlyKey))
                 .padding(.top, 8)
-        } else if roster.count > 1 {
+        } else if !isAlone && !workers.isEmpty {
             Button(t("settingsMore.onCallPut")) { isAdding = true }
                 .buttonStyle(.secondary)
                 .padding(.top, 10)
@@ -170,20 +174,22 @@ struct OnCallCard: View {
 @MainActor
 private struct PutOnCallSheet: View {
     let scope: SettingsScope
-    let roster: [Member]
+    /// Only those who answer customers: a call rings nobody else.
+    let people: [Member]
     /// What being on call does under the workspace's own after-hours setting.
     let rings: String
-    let onPut: @MainActor () async -> Void
+    let onPut: @MainActor (OnCallShift) async -> Void
     let onDismiss: @MainActor () -> Void
 
     @State private var chosen: String?
+    @State private var opened = Date()
     @State private var chosenPreset: String?
     @State private var busy = false
     @State private var error: String?
 
     @Environment(\.appLocale) private var appLocale
 
-    private var person: String { chosen ?? roster.first?.user_id ?? "" }
+    private var person: String { chosen ?? people.first?.user_id ?? "" }
     private var presets: [OnCall.Preset] { OnCall.localisedPresets(appLocale) }
     private var preset: String { chosenPreset ?? presets.first?.key ?? "" }
 
@@ -194,7 +200,7 @@ private struct PutOnCallSheet: View {
     var body: some View {
         SettingSheet(title: t("settingsMore.onCallPut"), message: rings) {
             SelectField(
-                options: roster.map { SelectOption($0.user_id, title: $0.display_name) },
+                options: people.map { SelectOption($0.user_id, title: $0.display_name) },
                 selected: person,
                 label: t("settingsMore.onCallWho"),
                 enabled: !busy,
@@ -202,7 +208,11 @@ private struct PutOnCallSheet: View {
                 onSelect: { chosen = $0 }
             )
             ChoiceCards(
-                options: presets.map { ChoiceOption($0.key, title: $0.label, detail: $0.detail) },
+                options: presets.map {
+                    ChoiceOption($0.key, title: $0.label, detail: OnCall.windowLine(
+                        windowFrom($0.key, at: opened), now: opened, locale: appLocale, time: shiftTime
+                    ))
+                },
                 selected: preset,
                 enabled: !busy,
                 onSelect: { chosenPreset = $0 }
@@ -222,13 +232,8 @@ private struct PutOnCallSheet: View {
         error = nil
         Task {
             do {
-                // `secondsFromGMT(for:)`, NOT the zone's standard offset: that
-                // would put every shift out by an hour through the summer — a
-                // "6pm" window starting at 5pm, silently, half the year.
-                let at = Date()
-                let offset = TimeZone.current.secondsFromGMT(for: at) / 60
-                let window = OnCall.window(preset, now: at, offsetMinutes: offset)
-                _ = try await scope.repo.createOnCallShift(
+                let window = windowFrom(preset, at: Date())
+                let created = try await scope.repo.createOnCallShift(
                     scope.companyId,
                     body: OnCallShiftBody(
                         user_id: person,
@@ -236,11 +241,7 @@ private struct PutOnCallSheet: View {
                         ends_at: window.endsAt
                     )
                 )
-                await onPut()
-                let name = roster.first { $0.user_id == person }?.display_name
-                scope.showMessage(
-                    t("settingsMore.onCallNowOn", ["name": name ?? t("settingsMore.someone")])
-                )
+                await onPut(created.data)
                 onDismiss()
             } catch {
                 self.error = error.userMessage
@@ -248,6 +249,12 @@ private struct PutOnCallSheet: View {
             busy = false
         }
     }
+}
+
+/// `secondsFromGMT(for:)`, NOT the zone's standard offset: that would put every shift out by
+/// an hour through the summer.
+private func windowFrom(_ preset: String, at now: Date) -> OnCall.Window {
+    OnCall.window(preset, now: now, offsetMinutes: TimeZone.current.secondsFromGMT(for: now) / 60)
 }
 
 /// Epoch seconds from an ISO instant, or 0 when it will not parse.

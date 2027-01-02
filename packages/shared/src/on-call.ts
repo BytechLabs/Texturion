@@ -26,12 +26,10 @@ export interface OnCallWindow {
 export const ON_CALL_PRESETS: {
   key: OnCallPreset;
   label: string;
-  /** What it means, said out loud — the hours are the whole content. */
-  detail: string;
 }[] = [
-  { key: "tonight", label: "domain.onCallPresetTonight", detail: "domain.onCallPresetTonightDetail" },
-  { key: "weekend", label: "domain.onCallPresetWeekend", detail: "domain.onCallPresetWeekendDetail" },
-  { key: "week", label: "domain.onCallPresetWeek", detail: "domain.onCallPresetWeekDetail" },
+  { key: "tonight", label: "domain.onCallPresetTonight" },
+  { key: "weekend", label: "domain.onCallPresetWeekend" },
+  { key: "week", label: "domain.onCallPresetWeek" },
 ];
 
 /** When the evening shift starts and ends, in workspace-local hours. */
@@ -77,7 +75,8 @@ export function onCallWindow(
     const daysToFriday = weekday === 6 || weekday === 0 ? -(weekday === 6 ? 1 : 2) : 5 - weekday;
     const friday = startOfLocalDay + daysToFriday * 86_400_000;
     return {
-      starts_at: toUtc(friday + ON_CALL_EVENING_START_HOUR * 3_600_000),
+      // Begun already, it starts now: backdated, it would lie under a shift put down since.
+      starts_at: toUtc(Math.max(local.getTime(), friday + ON_CALL_EVENING_START_HOUR * 3_600_000)),
       ends_at: toUtc(friday + 3 * 86_400_000 + ON_CALL_MORNING_END_HOUR * 3_600_000),
     };
   }
@@ -96,6 +95,22 @@ export function onCallWindow(
 }
 
 /**
+ * When a choice starts and ends, under its name. "Friday 6 PM" on a Saturday is a day that
+ * has passed or one a week away, so the line says the times of this very window.
+ */
+export function onCallWindowLine(
+  window: OnCallWindow,
+  now: Date,
+  time: (iso: string) => string,
+  say: SayKey,
+): string {
+  const end = time(window.ends_at);
+  return new Date(window.starts_at) <= now
+    ? say("domain.onCallUntilTime").replace("{end}", end)
+    : say("domain.onCallFromTo").replace("{start}", time(window.starts_at)).replace("{end}", end);
+}
+
+/**
  * What the card says, in one place. With nobody on call it says
  * {@link nobodyOnCallKey}.
  */
@@ -110,7 +125,8 @@ export const ON_CALL_COPY = {
 /**
  * What happens to a call after hours while nobody is on call. Having no rota is
  * the default, so the line says what it means under the workspace's own setting.
- * With no hours set there is no "after hours" to talk about.
+ * With no hours set there is no "after hours" to talk about, and where everyone is rung
+ * either way, nobody being on call changes nothing about it.
  */
 export function nobodyOnCallKey(input: {
   isAlone: boolean;
@@ -121,7 +137,7 @@ export function nobodyOnCallKey(input: {
   if (input.isAlone) {
     return goesToVoicemail ? "domain.onCallAloneVoicemail" : "domain.onCallAlone";
   }
-  if (!input.hasHours) return "domain.onCallNobody";
+  if (!input.hasHours || input.afterHoursCalls === "ring_everyone") return "domain.onCallNobody";
   return goesToVoicemail ? "domain.onCallNobodyVoicemail" : "domain.onCallNobodyRings";
 }
 

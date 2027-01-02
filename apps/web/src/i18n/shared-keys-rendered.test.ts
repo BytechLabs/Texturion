@@ -131,13 +131,13 @@ describe("shared catalogue keys are translated before they render", () => {
   const keyProperties = sharedKeyProperties();
 
   it("finds the shared records that hold keys in their properties", () => {
-    expect([...(keyProperties.get("ON_CALL_PRESETS") ?? [])]).toEqual(["label", "detail"]);
+    expect([...(keyProperties.get("ON_CALL_PRESETS") ?? [])]).toEqual(["label"]);
   });
 
   it("flags a key property rendered bare, and passes one wrapped in say()", () => {
-    const file = "ON_CALL_PRESETS.map((preset) => (\n  <Button title={preset.detail}>\n    {preset.label}\n";
+    const file = "ON_CALL_PRESETS.map((preset) => (\n  <Button title={preset.label}>\n    {preset.label}\n";
     expect(bareKeyPropertyLines(file, keyProperties)).toHaveLength(2);
-    const fixed = "ON_CALL_PRESETS.map((preset) => (\n  <Button title={say(preset.detail)}>\n    {say(preset.label)}\n";
+    const fixed = "ON_CALL_PRESETS.map((preset) => (\n  <Button title={say(preset.label)}>\n    {say(preset.label)}\n";
     expect(bareKeyPropertyLines(fixed, keyProperties)).toEqual([]);
   });
 

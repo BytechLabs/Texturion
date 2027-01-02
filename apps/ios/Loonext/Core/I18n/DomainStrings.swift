@@ -299,11 +299,10 @@ enum DomainStrings {
                 + "that in Billing.",
             // ── Who is holding the phone tonight (#244/#297) — OnCall.swift ─────────
             "domain.onCallPresetTonight": "Tonight",
-            "domain.onCallPresetTonightDetail": "6 PM until 8 AM tomorrow",
             "domain.onCallPresetWeekend": "This weekend",
-            "domain.onCallPresetWeekendDetail": "Friday 6 PM until Monday 8 AM",
             "domain.onCallPresetWeek": "The next 7 days",
-            "domain.onCallPresetWeekDetail": "Starting now",
+            "domain.onCallFromTo": "{start} to {end}",
+            "domain.onCallUntilTime": "Until {end}",
             "domain.onCallNobody": "Nobody is on call.",
             "domain.onCallNobodyRings": "Nobody is on call, so after-hours calls ring everyone.",
             "domain.onCallNobodyVoicemail": "Nobody is on call, so after-hours calls go to voicemail.",
@@ -788,11 +787,10 @@ enum DomainStrings {
                 + "peut corriger cela dans Facturation.",
             // ── Who is holding the phone tonight (#244/#297) — OnCall.swift ─────────
             "domain.onCallPresetTonight": "Ce soir",
-            "domain.onCallPresetTonightDetail": "De 18 h à 8 h demain",
             "domain.onCallPresetWeekend": "Cette fin de semaine",
-            "domain.onCallPresetWeekendDetail": "Du vendredi 18 h au lundi 8 h",
             "domain.onCallPresetWeek": "Les 7 prochains jours",
-            "domain.onCallPresetWeekDetail": "À partir de maintenant",
+            "domain.onCallFromTo": "De {start} à {end}",
+            "domain.onCallUntilTime": "Fin : {end}",
             "domain.onCallNobody": "Personne n'est de garde.",
             "domain.onCallNobodyRings":
                 "Personne n'est de garde, alors les appels en dehors des heures font sonner tout le monde.",

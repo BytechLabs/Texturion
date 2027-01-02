@@ -14,6 +14,8 @@
  * information inside a crew — it is the thing that stops two people driving to
  * the same job.
  */
+import { roleHasCapability } from "@loonext/shared";
+import type { MemberRole } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -85,24 +87,34 @@ onCallRoutes.post("/on-call", requireCapability("team.manage"), async (c) => {
   // answer, and this is a form somebody is filling in. Somebody who has left
   // the team is not on it either: no alert reaches them, so a shift of theirs
   // would be a night nobody is holding the phone.
-  const members = unwrap<{ user_id: string }[]>(
+  const [member] = unwrap<{ role: MemberRole }[]>(
     await db
       .from("company_members")
-      .select("user_id")
+      .select("role")
       .eq("company_id", companyId)
       .eq("user_id", body.user_id)
       .is("deactivated_at", null)
       .limit(1),
     "on-call member check",
   );
-  if (members.length === 0) {
+  if (!member) {
     throw new ApiError(
       "validation_failed",
       "That person is not on your team.",
       { key: "apiRefusals.personNotInCrew" },
     );
   }
+  // No call ever rings them, so the shift would leave the night to nobody (D371).
+  if (!roleHasCapability(member.role, "conversations.send")) {
+    throw new ApiError(
+      "validation_failed",
+      "That person can't answer customers, so they can't be on call.",
+      { key: "apiRefusals.personCannotAnswer" },
+    );
+  }
 
+  const now = Date.now();
+  const begun = Date.parse(body.starts_at) < now && now < Date.parse(body.ends_at);
   const inserted = unwrap<Record<string, unknown>[]>(
     await db
       .from("on_call_shifts")
@@ -110,7 +122,9 @@ onCallRoutes.post("/on-call", requireCapability("team.manage"), async (c) => {
         company_id: companyId,
         user_id: body.user_id,
         phone_number_id: body.phone_number_id ?? null,
-        starts_at: body.starts_at,
+        // The later start wins (D368), so a backdated one would lie under a shift put down
+        // since. Older apps send last Friday for "This weekend" on a Saturday.
+        starts_at: begun ? new Date(now).toISOString() : body.starts_at,
         ends_at: body.ends_at,
         created_by: c.get("userId"),
       })

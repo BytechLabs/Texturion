@@ -526,6 +526,7 @@ declare
   v_six timestamptz := '2026-10-07T22:00:00Z';
   v_eight timestamptz := '2026-10-08T12:00:00Z';
   v_rota text;
+  v_role text;
 begin
   insert into public.phone_numbers (id, company_id, provisioning_key, country, number_e164, status)
   values (v_number, v_company, 'oncall-3', 'US', '+12125557303', 'active');
@@ -566,6 +567,18 @@ begin
     raise exception 'OC-10: somebody who left the team still holds the phone: %', v_rota;
   end if;
   update public.company_members set deactivated_at = null where company_id = v_company and user_id = v_dana;
+
+  -- OC-12: nor does somebody who may not answer customers.
+  foreach v_role in array array['read_only', 'bookkeeper'] loop
+    update public.company_members set role = v_role::public.member_role
+     where company_id = v_company and user_id = v_dana;
+    select string_agg(r.user_id::text, ',') into v_rota from public.api_on_call_rota(v_company, v_six) r;
+    if v_rota is distinct from v_sam::text
+       or public.api_on_call_now(v_company, v_number, v_six) is distinct from v_sam then
+      raise exception 'OC-12: a % still holds the phone: %', v_role, v_rota;
+    end if;
+  end loop;
+  update public.company_members set role = 'member' where company_id = v_company and user_id = v_dana;
 
   delete from public.on_call_shifts where company_id = v_company and user_id = v_dana;
   if public.api_on_call_now(v_company, v_number, v_six) is distinct from v_sam then

@@ -10,6 +10,7 @@ enum A11yAuditSurface: String, CaseIterable {
     case emailCode
     case newPassword
     case inbox
+    case inboxSearch
     case thread
     case threadActionCards
     case calls
@@ -87,6 +88,8 @@ struct A11yAuditHost: View {
             NewPasswordView(graph: graph, onDone: {}, onSignOut: {})
         case .inbox:
             inboxRowsFixture()
+        case .inboxSearch:
+            A11yInboxSearchSurface()
         case .thread:
             VStack(spacing: 0) {
                 threadTimelineFixture()

@@ -24,7 +24,7 @@ object OnCall {
 
     data class Window(val startsAt: String, val endsAt: String)
 
-    data class Preset(val key: String, val label: String, val detail: String)
+    data class Preset(val key: String, val label: String)
 
     /**
      * #228 — how every sentence in this object reaches a reader.
@@ -45,18 +45,26 @@ object OnCall {
         AppStrings.translate(locale, key)
 
     const val PRESET_TONIGHT_KEY = "domain.onCallPresetTonight"
-    const val PRESET_TONIGHT_DETAIL_KEY = "domain.onCallPresetTonightDetail"
     const val PRESET_WEEKEND_KEY = "domain.onCallPresetWeekend"
-    const val PRESET_WEEKEND_DETAIL_KEY = "domain.onCallPresetWeekendDetail"
     const val PRESET_WEEK_KEY = "domain.onCallPresetWeek"
-    const val PRESET_WEEK_DETAIL_KEY = "domain.onCallPresetWeekDetail"
 
     /** The three offers, in the reader's language. */
     fun presets(locale: String? = null): List<Preset> = listOf(
-        Preset("tonight", say(PRESET_TONIGHT_KEY, locale), say(PRESET_TONIGHT_DETAIL_KEY, locale)),
-        Preset("weekend", say(PRESET_WEEKEND_KEY, locale), say(PRESET_WEEKEND_DETAIL_KEY, locale)),
-        Preset("week", say(PRESET_WEEK_KEY, locale), say(PRESET_WEEK_DETAIL_KEY, locale)),
+        Preset("tonight", say(PRESET_TONIGHT_KEY, locale)),
+        Preset("weekend", say(PRESET_WEEKEND_KEY, locale)),
+        Preset("week", say(PRESET_WEEK_KEY, locale)),
     )
+
+    /** When a choice starts and ends. Mirrors `onCallWindowLine` in shared. */
+    fun windowLine(window: Window, now: Date, locale: String? = null, time: (String) -> String): String {
+        val end = time(window.endsAt)
+        // Both are written the same way, so the earlier text is the earlier time.
+        return if (window.startsAt <= iso(now.time)) {
+            AppStrings.translate(locale, "domain.onCallUntilTime", mapOf("end" to end))
+        } else {
+            AppStrings.translate(locale, "domain.onCallFromTo", mapOf("start" to time(window.startsAt), "end" to end))
+        }
+    }
 
     /**
      * What happens to a call after hours while nobody is on call, under the
@@ -68,7 +76,7 @@ object OnCall {
         return when {
             isAlone && goesToVoicemail -> "domain.onCallAloneVoicemail"
             isAlone -> "domain.onCallAlone"
-            !hasHours -> "domain.onCallNobody"
+            !hasHours || afterHoursCalls == "ring_everyone" -> "domain.onCallNobody"
             goesToVoicemail -> "domain.onCallNobodyVoicemail"
             else -> "domain.onCallNobodyRings"
         }
@@ -201,7 +209,8 @@ object OnCall {
             }
             val friday = startOfLocalDay + daysToFriday * 86_400_000L
             return Window(
-                toUtc(friday + EVENING_START_HOUR * 3_600_000L, offsetMinutes),
+                // Begun already, it starts now: backdated, it would lie under a shift put down since.
+                toUtc(maxOf(localMs, friday + EVENING_START_HOUR * 3_600_000L), offsetMinutes),
                 toUtc(
                     friday + 3 * 86_400_000L + MORNING_END_HOUR * 3_600_000L,
                     offsetMinutes,

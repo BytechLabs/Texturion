@@ -13072,6 +13072,38 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
 
+## D371 - whoever is on call may answer customers
+
+An owner could put their bookkeeper on call. No call rings a bookkeeper or somebody on "View only", so the night had a name
+on it and nobody's phone: the call rang everyone, and the list said otherwise.
+
+- **Only people who may answer customers can be chosen**, on the website, Android and iPhone. The server refuses the others.
+- **A shift of somebody who may not answer counts for nothing**, like that of somebody who has left the team. So changing a
+  person to "View only" takes them off the list, and whoever their shift covered is rung again. Changing them back brings it back.
+- Nothing explains who is missing from the list. Who may answer is set under Team, where the owner chose it.
+- **What is said after putting somebody on call is the line the list shows**, with its times. "Dana is on call" at noon, over a
+  card saying that nobody is, was wrong until six.
+- The list of people has no search box. A crew is short, and on a phone the box opened the keyboard over the choices.
+- **"Tonight", "This weekend" and "The next 7 days" say their own start and end.** On a Saturday the weekend read "Friday
+  6 PM until Monday 8 AM", a Friday that has passed or one a week away.
+- **A shift starts when somebody is put on it, never earlier.** The weekend counted from Friday evening, and since the later
+  start wins (D368), whoever had been put on call on Friday night kept the phone. The server holds older apps to it too.
+- **Where everyone is rung either way, "Nobody is on call." is the whole line.** "So after-hours calls ring everyone" read as
+  if putting somebody on call would keep the other phones quiet.
+
+## D374 - search finds what was written on a task
+
+A model number, a gate code or a measurement goes into a note on the task. A year later somebody asks for it, and no search
+looked there: not the box over everything, and not the one over the tasks.
+
+- **Both find a task by its notes**, as they do by its title, description and address. The list of tasks also takes a postal code.
+- **A hit says the line it was found by**, on two lines at most, so that the words aren't cut off: "Model GX-4471, ask for the
+  seal at the counter". A title that has the words needs no second line to explain it. Only the line is shown, not the whole note.
+- **Only "Done" is said of a task's state.** The phones said "Open task" on every row, and the website's inbox said nothing.
+- **Words that are really there come before a title that nearly has them.** An address used to come last of all.
+- One or two letters search titles and addresses only, because a note has them anyway.
+- A deleted note is never found, and who may not see a task doesn't see its notes here either.
+
 ## D370 - a workspace's own app is made, given more and given a new token by a press that proves itself (extends D275)
 
 D275 lets a workspace make an app of its own, with a token for its developer. The steps for it asked one thing, that whoever presses runs the workspace. Every other press that gives an app something asks more since (D331, D344, D364).

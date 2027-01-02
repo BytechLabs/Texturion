@@ -9,6 +9,7 @@ import {
   onCallLine,
   onCallRingsKey,
   onCallWindow,
+  onCallWindowLine,
 } from "./on-call";
 
 import { EN as WEB_EN, FR_CA as WEB_FR } from "../../../apps/web/src/i18n/catalog";
@@ -64,7 +65,9 @@ describe(onCallWindow, () => {
     // taken to cover it — the failure is silent and lands at 2am.
     const window = onCallWindow("weekend", SATURDAY_MORNING, TORONTO);
 
-    expect(local(window.starts_at)).toBe("2026-08-07T18:00");
+    // From now, like a late "tonight": the later start wins, so one dated back to Friday
+    // would leave Saturday to whoever was put on call on Friday night.
+    expect(window.starts_at).toBe(SATURDAY_MORNING.toISOString());
     expect(local(window.ends_at)).toBe("2026-08-10T08:00");
   });
 
@@ -103,10 +106,28 @@ describe(onCallWindow, () => {
   });
 });
 
+describe(onCallWindowLine, () => {
+  const line = (preset: "tonight" | "weekend" | "week", now: Date) =>
+    onCallWindowLine(onCallWindow(preset, now, TORONTO), now, (iso) => local(iso).slice(5), say);
+
+  it("says both ends of a choice that is still to come", () => {
+    expect(line("tonight", WEDNESDAY_AFTERNOON)).toBe("08-05T18:00 to 08-06T08:00");
+    expect(line("weekend", WEDNESDAY_AFTERNOON)).toBe("08-07T18:00 to 08-10T08:00");
+  });
+
+  it("says only the end of one that starts now", () => {
+    expect(line("tonight", WEDNESDAY_LATE)).toBe("Until 08-06T08:00");
+    expect(line("weekend", SATURDAY_MORNING)).toBe("Until 08-10T08:00");
+    expect(line("week", WEDNESDAY_AFTERNOON)).toBe("Until 08-12T14:00");
+  });
+});
+
 describe("#228 the on-call copy reads in both languages", () => {
   it("resolves every preset, every line and every banner state", () => {
     const keys = [
-      ...ON_CALL_PRESETS.flatMap((preset) => [preset.label, preset.detail]),
+      ...ON_CALL_PRESETS.map((preset) => preset.label),
+      "domain.onCallFromTo",
+      "domain.onCallUntilTime",
       ...Object.values(ON_CALL_COPY),
       ...Object.values(ALERT_BANNER_COPY),
     ];
@@ -115,17 +136,14 @@ describe("#228 the on-call copy reads in both languages", () => {
       expect(sayFr(key).length, key).toBeGreaterThan(0);
       expect(sayFr(key), `${key} is not translated`).not.toBe(say(key));
     }
-    expect(keys.length).toBeGreaterThan(12);
+    expect(keys.length).toBeGreaterThan(11);
   });
 
-  it("gives each preset its own label and its own hours", () => {
+  it("gives each preset its own label", () => {
     // Three presets sharing a label would satisfy every assertion above while
-    // making the picker unusable — and the hours ARE the content here, so two
-    // presets sharing a detail is the same defect one line down.
+    // making the picker unusable.
     const labels = ON_CALL_PRESETS.map((preset) => say(preset.label));
-    const details = ON_CALL_PRESETS.map((preset) => say(preset.detail));
     expect(new Set(labels).size).toBe(ON_CALL_PRESETS.length);
-    expect(new Set(details).size).toBe(ON_CALL_PRESETS.length);
   });
 
   it("assembles both lines from a template rather than by concatenation", () => {
@@ -150,11 +168,12 @@ describe("#228 the on-call copy reads in both languages", () => {
       nobodyOnCallKey({
         isAlone: false,
         hasHours: true,
-        afterHoursCalls: "ring_everyone",
+        afterHoursCalls: "on_call_only",
         ...input,
       });
     expect(say(line({}))).toMatch(/ring everyone/);
-    expect(line({ afterHoursCalls: "on_call_only" })).toBe(line({}));
+    // Everyone is rung either way, so that isn't what nobody being on call changes.
+    expect(say(line({ afterHoursCalls: "ring_everyone" }))).toBe("Nobody is on call.");
     expect(say(line({ afterHoursCalls: "voicemail" }))).toMatch(/go to voicemail/);
     expect(say(line({ isAlone: true }))).toMatch(/every call comes to you/);
     expect(say(line({ isAlone: true, afterHoursCalls: "voicemail" }))).toMatch(/go to voicemail/);

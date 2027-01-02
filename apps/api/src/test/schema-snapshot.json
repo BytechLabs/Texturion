@@ -1200,6 +1200,7 @@
     "scheduled_messages_horizon_days": [[]],
     "scheduled_messages_per_company_cap": [[]],
     "scheduled_messages_per_thread_cap": [[]],
+    "search_line": [[{"name":"p_q","hasDefault":false},{"name":"p_texts","hasDefault":false}]],
     "search_pattern": [[{"name":"p_query","hasDefault":false}]],
     "search_text_snippet": [[{"name":"p_text","hasDefault":false},{"name":"p_query","hasDefault":false}]],
     "search_tsquery": [[{"name":"p_query","hasDefault":false}]],

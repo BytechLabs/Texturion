@@ -6,7 +6,9 @@ import mockwebserver3.MockResponse
 import java.io.File
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Bitmap
@@ -164,6 +166,12 @@ class TeamSectionTest {
 
     private fun waitToSend() = compose.waitUntil(10_000) { compose.waitForIdle(); server.sent.isNotEmpty() }
 
+    /** While one number is being saved, the others can't be changed. */
+    private fun waitToChoose(number: String) = compose.waitUntil(30_000) {
+        compose.waitForIdle()
+        compose.onAllNodes(hasContentDescription(number, substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+    }
+
     @Test
     fun `pressing a teammate opens what can be changed, and the owner opens nothing`() {
         show()
@@ -315,6 +323,7 @@ class TeamSectionTest {
         assertEquals("""PUT $path {"level":"note"}""", server.sent.single())
         shoot("person-numbers")
 
+        waitToChoose("(415) 556-0102")
         server.refusal = MockResponse(code = 409, body = """{"error":{"code":"conflict","message":"They can already use every number."}}""")
         choose("(415) 556-0102", from = "Hidden", to = "Can text")
         waitFor("They can already use every number.")

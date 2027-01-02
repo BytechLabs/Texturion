@@ -826,6 +826,7 @@ export {
   onCallLine,
   onCallRingsKey,
   onCallWindow,
+  onCallWindowLine,
 } from "./on-call";
 export type { OnCallPreset, OnCallWindow } from "./on-call";
 export {

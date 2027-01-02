@@ -46,7 +46,8 @@ class OnCallTest {
     @Test
     fun `with nobody on call it says what the calling setting does`() {
         fun key(isAlone: Boolean, hasHours: Boolean, calls: String) = OnCall.nobodyKey(isAlone, hasHours, calls)
-        assertEquals("domain.onCallNobodyRings", key(isAlone = false, hasHours = true, "ring_everyone"))
+        assertEquals("domain.onCallNobodyRings", key(isAlone = false, hasHours = true, "on_call_only"))
+        assertEquals("domain.onCallNobody", key(isAlone = false, hasHours = true, "ring_everyone"))
         assertEquals("domain.onCallNobodyVoicemail", key(isAlone = false, hasHours = true, "voicemail"))
         assertEquals("domain.onCallNobody", key(isAlone = false, hasHours = false, "voicemail"))
         assertEquals("domain.onCallAlone", key(isAlone = true, hasHours = true, "ring_everyone"))
@@ -83,7 +84,7 @@ class OnCallTest {
     fun `this weekend set on the weekend means this one`() {
         val window = OnCall.window("weekend", at("2026-08-08T13:00:00Z"), toronto)
 
-        assertEquals("2026-08-07T18:00", localOf(window.startsAt))
+        assertEquals("2026-08-08T09:00", localOf(window.startsAt))
         assertEquals("2026-08-10T08:00", localOf(window.endsAt))
     }
 
@@ -93,6 +94,15 @@ class OnCallTest {
 
         assertEquals("2026-08-07T18:00", localOf(window.startsAt))
         assertEquals("2026-08-10T08:00", localOf(window.endsAt))
+    }
+
+    @Test
+    fun `a choice says both ends, or only the last when it starts now`() {
+        fun line(preset: String, now: Date) =
+            OnCall.windowLine(OnCall.window(preset, now, toronto), now, "en") { localOf(it).drop(5) }
+        assertEquals("08-07T18:00 to 08-10T08:00", line("weekend", wednesdayAfternoon))
+        assertEquals("Until 08-10T08:00", line("weekend", at("2026-08-08T13:00:00Z")))
+        assertEquals("Until 08-12T14:00", line("week", wednesdayAfternoon))
     }
 
     @Test
