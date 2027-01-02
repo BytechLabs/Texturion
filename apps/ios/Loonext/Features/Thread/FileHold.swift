@@ -1,21 +1,40 @@
 import SwiftUI
 
-/// A reported file somebody pressed, and what shows it again once it is released.
-struct HeldFile {
-    let id: String
-    var onReleased: @MainActor () -> Void = {}
-}
+/// The reported files of one screen.
+@MainActor
+@Observable
+final class FileHolds {
+    /// The one somebody asked about.
+    var asked: AttachmentSummary?
+    var isAsking = false
+    private var found: [String: (listed: String?, isHeld: Bool)] = [:]
 
-private struct ShowFileHoldKey: EnvironmentKey {
-    static let defaultValue: @MainActor @Sendable (HeldFile) -> Void = { _ in }
-}
-
-extension EnvironmentValues {
-    /// Says why a file is on hold. Any photo, recording or file on the screen calls it.
-    var showFileHold: @MainActor @Sendable (HeldFile) -> Void {
-        get { self[ShowFileHoldKey.self] }
-        set { self[ShowFileHoldKey.self] = newValue }
+    /// What this screen found out itself wins over what its list says, until the list says
+    /// something new: a tile that scrolls away and back starts from the list again.
+    func isHeld(_ file: AttachmentSummary) -> Bool {
+        if let own = found[file.id], own.listed == file.quarantined_at { return own.isHeld }
+        return file.quarantined_at != nil
     }
+
+    func set(_ file: AttachmentSummary, isHeld: Bool) {
+        found[file.id] = (file.quarantined_at, isHeld)
+    }
+
+    /// Somebody pressed a file and it turned out to be on hold.
+    func setAndExplain(_ file: AttachmentSummary) {
+        set(file, isHeld: true)
+        explain(file)
+    }
+
+    func explain(_ file: AttachmentSummary) {
+        asked = file
+        isAsking = true
+    }
+}
+
+extension AttachmentSummary {
+    @MainActor
+    func isHeld(by holds: FileHolds?) -> Bool { holds?.isHeld(self) ?? (quarantined_at != nil) }
 }
 
 extension Error {
@@ -37,8 +56,7 @@ private struct FileHoldModifier: ViewModifier {
     let companyId: String
     let me: Me
 
-    @State private var held: HeldFile?
-    @State private var isShown = false
+    @State private var holds = FileHolds()
     @Environment(\.appLocale) private var appLocale
 
     private var mayRelease: Bool {
@@ -47,11 +65,8 @@ private struct FileHoldModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.showFileHold) { file in
-                held = file
-                isShown = true
-            }
-            .alert(text("thread.fileOnHoldTitle"), isPresented: $isShown, presenting: held) { file in
+            .environment(holds)
+            .alert(text("thread.fileOnHoldTitle"), isPresented: $holds.isAsking, presenting: holds.asked) { file in
                 if mayRelease {
                     Button(text("common.cancel"), role: .cancel) {}
                     Button(text("thread.releaseFile")) { release(file) }
@@ -63,11 +78,11 @@ private struct FileHoldModifier: ViewModifier {
             }
     }
 
-    private func release(_ file: HeldFile) {
+    private func release(_ file: AttachmentSummary) {
         Task {
             do {
                 try await MessagingRepository(api: api).releaseAttachment(companyId: companyId, attachmentId: file.id)
-                file.onReleased()
+                holds.set(file, isHeld: false)
             } catch {
                 AppRouter.shared.notice = ThreadNotice(id: AppRouter.newNoticeId(), text: error.userMessage)
             }
@@ -79,15 +94,14 @@ private struct FileHoldModifier: ViewModifier {
 
 /// What stands in a reported photo's place.
 struct HeldPhoto: View {
-    let id: String
+    let file: AttachmentSummary
     let name: String
-    let onReleased: @MainActor () -> Void
 
-    @Environment(\.showFileHold) private var showFileHold
+    @Environment(FileHolds.self) private var holds: FileHolds?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button { showFileHold(HeldFile(id: id, onReleased: onReleased)) } label: {
+        Button { holds?.explain(file) } label: {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(BrandColor.avatarTint)
                 .overlay {
@@ -108,15 +122,14 @@ struct HeldPhoto: View {
 
 /// What stands in the place of any other reported file.
 struct HeldFileRow: View {
-    let id: String
+    let file: AttachmentSummary
     let name: String
-    let onReleased: @MainActor () -> Void
 
-    @Environment(\.showFileHold) private var showFileHold
+    @Environment(FileHolds.self) private var holds: FileHolds?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        Button { showFileHold(HeldFile(id: id, onReleased: onReleased)) } label: {
+        Button { holds?.explain(file) } label: {
             HStack(spacing: 10) {
                 HoldSign()
                 VStack(alignment: .leading, spacing: 0) {

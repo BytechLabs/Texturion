@@ -1,5 +1,7 @@
 package com.loonext.android.features.thread
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,12 +14,11 @@ import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,12 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
@@ -48,11 +50,29 @@ import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** A reported file somebody pressed, and what shows it again once it is released. */
-class HeldFile(val id: String, val onReleased: () -> Unit)
+/** The reported files of one screen. */
+class FileHolds(val explain: (AttachmentSummary) -> Unit = {}) {
+    private val found = mutableStateMapOf<String, Pair<String?, Boolean>>()
 
-/** Says why a file is on hold. Any photo, recording or file on the screen calls it. */
-val LocalFileHold = staticCompositionLocalOf<(HeldFile) -> Unit> { {} }
+    /**
+     * What this screen found out itself wins over what its list says, until the list says
+     * something new: a tile that scrolls away and back starts from the list again.
+     */
+    fun isHeld(file: AttachmentSummary): Boolean =
+        found[file.id]?.takeIf { (listed) -> listed == file.quarantined_at }?.second ?: (file.quarantined_at != null)
+
+    fun set(file: AttachmentSummary, isHeld: Boolean) {
+        found[file.id] = file.quarantined_at to isHeld
+    }
+
+    /** Somebody pressed a file and it turned out to be on hold. */
+    fun setAndExplain(file: AttachmentSummary) {
+        set(file, true)
+        explain(file)
+    }
+}
+
+val LocalFileHolds = staticCompositionLocalOf { FileHolds() }
 
 /**
  * #317: a file hidden by number access answers not_found on purpose, so this code on a
@@ -71,13 +91,20 @@ fun FileHoldHost(repo: MessagingRepository, companyId: String, me: Me, content: 
 
 @Composable
 internal fun FileHoldHost(release: (suspend (String) -> Unit)?, content: @Composable () -> Unit) {
-    var held by remember { mutableStateOf<HeldFile?>(null) }
-    CompositionLocalProvider(LocalFileHold provides { held = it }, content = content)
-    held?.let { file -> FileOnHoldDialog(file, release, onDismiss = { held = null }) }
+    var asked by remember { mutableStateOf<AttachmentSummary?>(null) }
+    val holds = remember { FileHolds(explain = { asked = it }) }
+    CompositionLocalProvider(LocalFileHolds provides holds, content = content)
+    asked?.let { file ->
+        FileOnHoldDialog(
+            release = release?.let { { it(file.id) } },
+            onReleased = { holds.set(file, false) },
+            onDismiss = { asked = null },
+        )
+    }
 }
 
 @Composable
-private fun FileOnHoldDialog(file: HeldFile, release: (suspend (String) -> Unit)?, onDismiss: () -> Unit) {
+private fun FileOnHoldDialog(release: (suspend () -> Unit)?, onReleased: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
     var releasing by remember { mutableStateOf(false) }
@@ -100,9 +127,9 @@ private fun FileOnHoldDialog(file: HeldFile, release: (suspend (String) -> Unit)
             error = null
             scope.launch {
                 try {
-                    release(file.id)
+                    release()
+                    onReleased()
                     onDismiss()
-                    file.onReleased()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (cause: Exception) {
@@ -117,58 +144,43 @@ private fun FileOnHoldDialog(file: HeldFile, release: (suspend (String) -> Unit)
     )
 }
 
-/** Whether a file is on hold: reported before the list was read, or found out when it was opened. */
-@Composable
-fun rememberIsHeld(file: AttachmentSummary): MutableState<Boolean> =
-    remember(file.id, file.quarantined_at) { mutableStateOf(file.quarantined_at != null) }
-
 /** What stands in a reported photo's place. */
 @Composable
-fun HeldPhoto(id: String, name: String, modifier: Modifier = Modifier, onReleased: () -> Unit) {
-    val show = LocalFileHold.current
+fun HeldPhoto(file: AttachmentSummary, name: String, modifier: Modifier = Modifier, onLongPress: (() -> Unit)? = null) {
     val onHold = t("thread.fileOnHold")
-    Surface(
-        onClick = { show(HeldFile(id, onReleased)) },
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.semantics {
-            role = Role.Button
-            contentDescription = "$name, $onHold"
-        },
+    Column(
+        modifier.held(file, 14.dp, onLongPress).semantics { contentDescription = "$name, $onHold" }.padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
-        Column(
-            Modifier.padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-        ) {
-            HoldSign()
-            Text(onHold, color = NoteAmber.ink(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-        }
+        HoldSign()
+        Text(onHold, color = NoteAmber.ink(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 
 /** What stands in the place of any other reported file. */
 @Composable
-fun HeldFileRow(id: String, name: String, modifier: Modifier = Modifier, onReleased: () -> Unit) {
-    val show = LocalFileHold.current
-    Surface(
-        onClick = { show(HeldFile(id, onReleased)) },
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.semantics { role = Role.Button },
+fun HeldFileRow(file: AttachmentSummary, name: String, modifier: Modifier = Modifier, onLongPress: (() -> Unit)? = null) {
+    Row(
+        modifier.held(file, 12.dp, onLongPress).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HoldSign()
-            Column {
-                Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(t("thread.fileOnHold"), color = NoteAmber.ink(), style = MaterialTheme.typography.bodySmall)
-            }
+        HoldSign()
+        Column {
+            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t("thread.fileOnHold"), color = NoteAmber.ink(), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/** Pressing says why. Holding opens the menu that the file itself would open. */
+@Composable
+private fun Modifier.held(file: AttachmentSummary, corner: Dp, onLongPress: (() -> Unit)?): Modifier {
+    val holds = LocalFileHolds.current
+    return clip(RoundedCornerShape(corner))
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .combinedClickable(role = Role.Button, onLongClick = onLongPress, onClick = { holds.explain(file) })
 }
 
 @Composable

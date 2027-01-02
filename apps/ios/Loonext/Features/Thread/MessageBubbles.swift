@@ -641,21 +641,20 @@ struct SignedAttachmentImage: View {
     @State private var mintKey = 0
     @State private var autoRetried = false
     @State private var failed = false
-    @State private var isHeld = false
     @State private var open = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(FileHolds.self) private var holds: FileHolds?
+
+    private var isHeld: Bool { attachment.isHeld(by: holds) }
 
     var body: some View {
         Group {
             if isHeld {
                 HeldPhoto(
-                    id: attachment.id,
+                    file: attachment,
                     name: attachment.file_name ?? AppStrings.translate(appLocale, "thread.photo")
-                ) {
-                    isHeld = false
-                    mintKey += 1
-                }
+                )
                 .frame(width: 220, height: 140)
             } else if failed {
                 Text(AppStrings.translate(appLocale, "thread.photoUnavailable"))
@@ -709,16 +708,18 @@ struct SignedAttachmentImage: View {
                 loadingPlaceholder
             }
         }
-        .onChange(of: attachment.quarantined_at, initial: true) { _, since in isHeld = since != nil }
-        .task(id: [attachment.id, attachment.quarantined_at, String(mintKey)]) {
-            guard url == nil, !failed, attachment.quarantined_at == nil || mintKey > 0 else { return }
+        .task(id: [attachment.id, String(isHeld), String(mintKey)]) {
+            guard url == nil, !failed, !isHeld else { return }
             do {
                 let minted = try await mintUrl(attachment.id, "preview")
                 url = URL(string: minted)
                 if url == nil { failed = true }
             } catch {
-                isHeld = error.isFileOnHold
-                failed = !isHeld
+                if error.isFileOnHold, let holds {
+                    holds.set(attachment, isHeld: true)
+                } else {
+                    failed = true
+                }
             }
         }
         .padding(.bottom, 4)

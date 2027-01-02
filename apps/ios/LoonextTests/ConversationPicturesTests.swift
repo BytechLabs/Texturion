@@ -222,6 +222,23 @@ final class ConversationPicturesTests: XCTestCase {
         )
     }
 
+    func testFilesSomebodyReported() async throws {
+        func file(_ id: String, _ type: String, _ name: String) -> String {
+            """
+            {"id":"\(id)","content_type":"\(type)","size_bytes":193000,"file_name":"\(name)",
+             "quarantined_at":"\(at(0, 9, 0))"}
+            """
+        }
+        let files = [
+            file("f1", "image/jpeg", "leak.jpg"), file("f2", "audio/mpeg", "voice.mp3"),
+            file("f3", "application/pdf", "heater-spec.pdf"),
+        ]
+        let sent = said(
+            "m9", at(0, 9, 10), "inbound", "Here is the leak.", #","attachments":[\#(files.joined(separator: ","))]"#
+        )
+        try await keepConversation("conversation files on hold", customer(texts: [sent] + texts, owesMoney: false))
+    }
+
     /// A number without a name asks for one, and the box for it is ready to type in.
     func testACustomerWithoutAName() async throws {
         let unnamed = customer(owesMoney: false).mapValues {

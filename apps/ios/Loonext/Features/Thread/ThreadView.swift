@@ -221,7 +221,7 @@ private struct ThreadBody: View {
     @State private var messagePhone: MessagePhoneSelection?
     @State private var afterMessagePhoneDismiss: (@MainActor () -> Void)?
     @Environment(\.openURL) private var openURL
-    @Environment(\.showFileHold) private var showFileHold
+    @Environment(FileHolds.self) private var holds: FileHolds?
     @Environment(\.appLocale) private var appLocale
     @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -1416,7 +1416,7 @@ private struct ThreadBody: View {
                     openURL(url)
                 }
             } catch where error.isFileOnHold {
-                showFileHold(HeldFile(id: attachment.id))
+                holds?.setAndExplain(attachment)
             } catch {
                 controller.notifyExternally(error.userMessage)
             }

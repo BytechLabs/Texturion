@@ -40,9 +40,11 @@ struct SignedAudioAttachment: View {
     @State private var progress: Double = 0
     @State private var mintKey = 0
     @State private var failed = false
-    @State private var isHeld = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(FileHolds.self) private var holds: FileHolds?
+
+    private var isHeld: Bool { attachment.isHeld(by: holds) }
 
     /// Drives the progress bar. A half-second tick is plenty for a clip and
     /// avoids a periodic time observer (which would have to hop actors).
@@ -52,16 +54,12 @@ struct SignedAudioAttachment: View {
     var body: some View {
         Group {
             if isHeld {
-                HeldFileRow(id: attachment.id, name: AppStrings.translate(appLocale, "thread.audioMessage")) {
-                    isHeld = false
-                    mintKey += 1
-                }
+                HeldFileRow(file: attachment, name: AppStrings.translate(appLocale, "thread.audioMessage"))
             } else {
                 clip
             }
         }
-        .onChange(of: attachment.quarantined_at, initial: true) { _, since in isHeld = since != nil }
-        .task(id: [attachment.id, attachment.quarantined_at, String(mintKey)]) { await load() }
+        .task(id: [attachment.id, String(isHeld), String(mintKey)]) { await load() }
     }
 
     private var clip: some View {
@@ -165,7 +163,7 @@ struct SignedAudioAttachment: View {
     }
 
     private func load() async {
-        guard player == nil, !failed, attachment.quarantined_at == nil || mintKey > 0 else { return }
+        guard player == nil, !failed, !isHeld else { return }
         do {
             let minted = try await mintUrl(attachment.id, "preview")
             guard let url = URL(string: minted) else {
@@ -174,8 +172,11 @@ struct SignedAudioAttachment: View {
             }
             player = AVPlayer(url: url)
         } catch {
-            isHeld = error.isFileOnHold
-            failed = !isHeld
+            if error.isFileOnHold, let holds {
+                holds.set(attachment, isHeld: true)
+            } else {
+                failed = true
+            }
         }
     }
 
@@ -214,7 +215,7 @@ struct AttachmentFileChip: View {
 
     @Environment(\.appLocale) private var appLocale
     @State private var openVideo = false
-    @State private var isHeld = false
+    @Environment(FileHolds.self) private var holds: FileHolds?
 
     private var kind: MediaKind { MediaKind.of(attachment.content_type) }
     private var kindLabel: String {
@@ -226,13 +227,12 @@ struct AttachmentFileChip: View {
 
     var body: some View {
         Group {
-            if isHeld {
-                HeldFileRow(id: attachment.id, name: label) { isHeld = false }
+            if attachment.isHeld(by: holds) {
+                HeldFileRow(file: attachment, name: label)
             } else {
                 chip
             }
         }
-        .onChange(of: attachment.quarantined_at, initial: true) { _, since in isHeld = since != nil }
         .fullScreenCover(isPresented: $openVideo) { player }
     }
 
@@ -267,7 +267,7 @@ struct AttachmentFileChip: View {
         do {
             return try await mintOriginal()
         } catch where error.isFileOnHold {
-            isHeld = true
+            holds?.set(attachment, isHeld: true)
             openVideo = false
             throw error
         }

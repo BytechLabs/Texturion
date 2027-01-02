@@ -111,12 +111,11 @@ struct TaskFileCell: View {
     @State private var attempt = 0
     @State private var url: URL?
     @State private var failed = false
-    @State private var isHeld = false
     @State private var isOpen = false
     @State private var asksDelete = false
     @State private var saver = AttachmentSaver()
     @Environment(\.openURL) private var openURL
-    @Environment(\.showFileHold) private var showFileHold
+    @Environment(FileHolds.self) private var holds: FileHolds?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
@@ -126,6 +125,8 @@ struct TaskFileCell: View {
             file
         }
     }
+
+    private var isHeld: Bool { summary.isHeld(by: holds) }
 
     private var file: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -141,7 +142,7 @@ struct TaskFileCell: View {
 
     @ViewBuilder
     private var fileMenu: some View {
-        if item.quarantined_at == nil {
+        if !isHeld {
             Button(action: save) {
                 Label(AppStrings.translate(appLocale, "thread.saveAttachment"), systemImage: "square.and.arrow.down")
             }
@@ -169,16 +170,12 @@ struct TaskFileCell: View {
     private var photo: some View {
         Group {
             if isHeld {
-                HeldPhoto(id: item.id, name: photoName) {
-                    isHeld = false
-                    attempt += 1
-                }
+                HeldPhoto(file: summary, name: photoName)
             } else {
                 square
             }
         }
-        .onChange(of: item.quarantined_at, initial: true) { _, since in isHeld = since != nil }
-        .task(id: [item.quarantined_at, String(attempt)]) { await load() }
+        .task(id: [String(isHeld), String(attempt)]) { await load() }
     }
 
     private var square: some View {
@@ -245,13 +242,16 @@ struct TaskFileCell: View {
     }
 
     private func load() async {
-        guard item.quarantined_at == nil || attempt > 0 else { return }
+        guard !isHeld else { return }
         failed = false
         do {
             url = URL(string: try await address(item.id, "preview"))
         } catch {
-            isHeld = error.isFileOnHold
-            failed = !isHeld && !(error is CancellationError)
+            if error.isFileOnHold, let holds {
+                holds.set(summary, isHeld: true)
+            } else {
+                failed = !(error is CancellationError)
+            }
         }
     }
 
@@ -274,7 +274,7 @@ struct TaskFileCell: View {
             do {
                 if let url = URL(string: try await address(item.id, "original")) { openURL(url) }
             } catch where error.isFileOnHold {
-                showFileHold(HeldFile(id: item.id))
+                holds?.setAndExplain(summary)
             } catch {
                 onError(error.userMessage)
             }

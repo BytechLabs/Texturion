@@ -3,12 +3,15 @@ package com.loonext.android.features.thread
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.model.AttachmentSummary
 import com.loonext.android.core.model.Message
@@ -34,14 +37,16 @@ class FileHoldTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val released = mutableListOf<String>()
+    private val isInView = mutableStateOf(true)
+    private var held = 0
 
-    private fun show(mayRelease: Boolean, pressed: String, dark: Boolean = false) {
+    private fun show(mayRelease: Boolean, pressed: String?, dark: Boolean = false) {
         val release: suspend (String) -> Unit = { released += it }
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
                 Surface {
                     FileHoldHost(release.takeIf { mayRelease }) {
-                        MessageBubble(
+                        if (isInView.value) MessageBubble(
                             message = Message(
                                 id = "m1",
                                 conversation_id = "c1",
@@ -55,7 +60,7 @@ class FileHoldTest {
                                 ),
                             ),
                             authorName = "Dana",
-                            onPress = {},
+                            onPress = { held++ },
                             onRetry = {},
                             mintAttachmentUrl = {
                                 if (it !in released) throw ApiException(ApiErrorCode.FORBIDDEN, "On hold", 403)
@@ -70,7 +75,7 @@ class FileHoldTest {
         }
         compose.waitUntil(5_000) { compose.onNodeWithContentDescription("leak.jpg, On hold").isDisplayed() }
         compose.keepPicture(if (dark) "file-on-hold-thread-dark" else "file-on-hold-thread")
-        compose.onNodeWithText(pressed).performClick()
+        pressed?.let { compose.onNodeWithText(it).performClick() }
     }
 
     @Test
@@ -81,6 +86,21 @@ class FileHoldTest {
         compose.waitUntil(5_000) { compose.onNodeWithContentDescription("Save").isDisplayed() }
         assertEquals(listOf("spec"), released)
         compose.onNodeWithText("This file is on hold").assertDoesNotExist()
+
+        // Scrolled away and back: the list still has the old answer.
+        isInView.value = false
+        compose.waitForIdle()
+        isInView.value = true
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Save").assertExists()
+    }
+
+    @Test
+    fun holdingItOpensTheMenuOfTheText() {
+        show(mayRelease = true, pressed = null)
+        compose.onNodeWithContentDescription("leak.jpg, On hold").performTouchInput { longClick() }
+        compose.onNodeWithText("heater-spec.pdf").performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals(2, held) }
     }
 
     @Test

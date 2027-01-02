@@ -362,7 +362,7 @@ fun ThreadScreen(
                     )
                 } else {
                     FileHoldHost(repo, companyId, me) {
-                        val showHold = LocalFileHold.current
+                        val holds = LocalFileHolds.current
                         ThreadLoaded(
                             graph = graph,
                             references = references,
@@ -406,7 +406,7 @@ fun ThreadScreen(
                                         )
                                     } catch (cause: Exception) {
                                         if (cause.isFileOnHold) {
-                                            showHold(HeldFile(attachment.id) {})
+                                            holds.setAndExplain(attachment)
                                         } else {
                                             snackbar.showSnackbar(cause.userMessage(readerLocale))
                                         }

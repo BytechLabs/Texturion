@@ -372,12 +372,14 @@ internal fun AttachmentMenu(
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
     onReport: (() -> Unit)? = null,
+    /** False while the file is on hold: nobody can open it, so nobody can save it. */
+    offersSave: Boolean = true,
 ) {
     RecordMenu(
         expanded = expanded,
         onDismiss = onDismiss,
         actions = listOfNotNull(
-            SAVE_FILE,
+            SAVE_FILE.takeIf { offersSave },
             DELETE_FILE.takeIf { onDelete != null },
             REPORT_FILE.takeIf { onReport != null },
         ),

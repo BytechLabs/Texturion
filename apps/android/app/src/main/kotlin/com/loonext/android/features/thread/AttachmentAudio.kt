@@ -61,28 +61,25 @@ fun AttachmentAudio(
     var url by remember(attachment.id) { mutableStateOf<String?>(null) }
     var mintKey by remember(attachment.id) { mutableIntStateOf(0) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
-    var isHeld by rememberIsHeld(attachment)
+    val holds = LocalFileHolds.current
+    val isHeld = holds.isHeld(attachment)
     var playing by remember(attachment.id) { mutableStateOf(false) }
     var progress by remember(attachment.id) { mutableFloatStateOf(0f) }
     val player = remember(attachment.id) { mutableStateOf<MediaPlayer?>(null) }
 
-    LaunchedEffect(attachment.id, attachment.quarantined_at, mintKey) {
+    LaunchedEffect(attachment.id, isHeld, mintKey) {
         failed = false
         if (isHeld) return@LaunchedEffect
         url = try {
             mintUrl(attachment.id)
         } catch (cause: Exception) {
-            isHeld = cause.isFileOnHold
-            failed = !isHeld
+            if (cause.isFileOnHold) holds.set(attachment, true) else failed = true
             null
         }
     }
 
     if (isHeld) {
-        HeldFileRow(attachment.id, t("thread.audioMessage"), modifier) {
-            isHeld = false
-            mintKey++
-        }
+        HeldFileRow(attachment, t("thread.audioMessage"), modifier)
         return
     }
 
