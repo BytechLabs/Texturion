@@ -849,6 +849,7 @@ private struct NewConversationLoaded: View {
         repo: MessagingRepository(
             api: ApiClient(sessionStore: SessionStore(), auth: SupabaseAuth())
         ),
+        outbox: AppGraph().outbox,
         companyId: "co",
         numbers: [
             PhoneNumberSummary(
@@ -873,6 +874,7 @@ private struct NewConversationLoaded: View {
         selectedContact: nil,
         onContactChange: { _ in },
         onCreated: { _ in },
+        onKept: { _ in },
         onBack: {}
     )
 }
