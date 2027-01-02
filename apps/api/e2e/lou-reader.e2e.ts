@@ -4052,6 +4052,69 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("says beside a payment it shows that money went back, or that the payment is disputed", async () => {
+      const MONEY = id(93);
+      const [CHARGE, ACCOUNT] = ["ch_sample_went_back", "acct_sample_shop"];
+      const customer = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** One answer in which Lou looks the payment up by how it stands and shows it. */
+      const shows = async (role: "owner" | "member", says: string, columns: readonly string[] = ["description", "status"]) => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "payment_requests", columns, where: [{ column: "id", op: "=", value: MONEY }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: says, toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: role === "owner" ? OWNER_ID : MEMBER_ID, role, plan: "starter", name: "Sample Person", workspace: "Sample Plumbing" }, [{ role: "user", content: "Did the second visit get paid?" }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+        });
+        return { answer: answer.answer ?? "", told: told.join("\n") };
+      };
+      const SHOWN = "[[L1.1.description]] is [[L1.1.status]].";
+      try {
+        h.sql(`
+          delete from public.payment_requests where id = '${MONEY}';
+          insert into public.payment_requests (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by, status, paid_at, paid_by, amount_received_cents, stripe_charge_id, stripe_account_id)
+          values ('${MONEY}', '${OURS}', '${OPEN_TALK}', '${customer}', 8000, 'usd', 'Second visit', now() + interval '14 days', '${OWNER_ID}', 'paid', now(), 'card', 8000, '${CHARGE}', '${ACCOUNT}');
+        `);
+        // Paid, and nothing since: it reads as it did, and the model is handed nothing more than it asked for.
+        const whole = await shows("owner", SHOWN);
+        expect(whole.answer).toMatch(/^“Second visit” is “paid”[^\n]*\.$/mu);
+        expect(whole.answer).not.toMatch(/refunded|disputed/u);
+        expect(whole.told).not.toMatch(/refunded|disputed/u);
+        // A part of it went back, written down by the app's own step for what Stripe reports.
+        h.sql(`select public.api_mark_payment_request_settled('${CHARGE}', '${ACCOUNT}', 'refunded', 3000);`);
+        for (const role of ["owner", "member"] as const) {
+          const back = await shows(role, SHOWN);
+          expect(back.answer, role).toMatch(/^“Second visit” is “paid” \((?:[^\n]*, )?amount refunded: \$30\.00\)\.$/mu);
+          expect(back.told, role).toContain('"amount_refunded_cents":3000');
+        }
+        // A list says it on the payment's own line, and a sum counts it.
+        const listed = await shows("owner", "[[rows L1: description, status]]\nTogether: [[sum L1: amount_received_cents]].", ["description", "status", "amount_received_cents"]);
+        expect(listed.answer).toMatch(/- “Second visit”, status: “paid” \((?:[^\n]*, )?amount refunded: \$30\.00\)\n/u);
+        expect(listed.answer).toMatch(/Together: \$80\.00 \(amount received, [^\n]*, status: “paid”, refunded: 1 of 1\)\./u);
+        // Then the customer's bank asks about it.
+        h.sql(`select public.api_mark_payment_request_settled('${CHARGE}', '${ACCOUNT}', 'disputed');`);
+        const disputed = await shows("owner", SHOWN);
+        expect(disputed.answer).toMatch(/^“Second visit” is “paid” \((?:[^\n]*, )?amount refunded: \$30\.00, disputed: [^\n]+\)\.$/mu);
+        // What Lou shows of it itself is not said a second time.
+        const once = await shows("owner", "[[L1.1.description]] was refunded [[L1.1.amount_refunded_cents]].");
+        expect(once.answer.match(/\$30\.00/gu)).toHaveLength(1);
+        expect(once.answer).toContain("disputed: ");
+      } finally {
+        h.sql(`
+          delete from public.conversation_events where company_id = '${OURS}' and (payload ->> 'payment_request_id') = '${MONEY}';
+          delete from public.payment_requests where id = '${MONEY}';
+        `);
+      }
+    });
+
     it("adds days off for a colleague and takes them back, and only for who the app lets", async () => {
       const ADD = "POST /v1/planner/time-off";
       const GONE = "DELETE /v1/planner/time-off/:id";
