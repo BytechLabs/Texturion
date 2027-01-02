@@ -456,7 +456,7 @@ describe("what a press takes in beyond the record it names", () => {
       read: async (query) => {
         asked.push(query.text);
         const rows = await inner.read(query);
-        return query.text.includes("as lou_takes") ? rows.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes })) : rows.map(({ lou_takes: _left, ...row }) => row);
+        return query.text.includes("as lou_takes") ? rows.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes, lou_outside: row.lou_outside ?? row.lou_takes })) : rows.map(({ lou_takes: _left, lou_outside: _theirs, ...row }) => row);
       },
     };
   };
@@ -482,7 +482,7 @@ describe("what a press takes in beyond the record it names", () => {
       return {
         read: async (query) => {
           const rows = await inner.read(query);
-          return query.text.includes("as lou_takes") ? rows.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes })) : rows.map(({ lou_takes: _left, ...row }) => row);
+          return query.text.includes("as lou_takes") ? rows.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes, lou_outside: row.lou_outside ?? row.lou_takes })) : rows.map(({ lou_takes: _left, lou_outside: _theirs, ...row }) => row);
         },
       };
     };
@@ -502,9 +502,18 @@ describe("what a press takes in beyond the record it names", () => {
     expect(read).toContain("(select max(m.created_at) from messages as m where m.conversation_id = r.id)");
     expect(read).toContain("(select max(k.created_at) from calls as k where k.conversation_id = r.id)");
     expect(read).toContain("r.last_outbound_failed_at");
-    // Two texts in one second are two times: none of the three is cut to whole seconds.
-    expect(read.match(/HH24:MI:SS\.US"Z"/gu)).toHaveLength(3);
+    // A voicemail left on a call the card already counted moves it too.
+    expect(read).toContain("(select count(*) from calls as k where k.conversation_id = r.id and k.voicemail_seconds is not null)");
+    // Two texts in one second are two times: no time in it is cut to whole seconds.
+    expect(read).toMatch(/HH24:MI:SS\.US"Z"/u);
     expect(read).not.toMatch(/HH24:MI:SS"Z"/u);
+    // Beside it, in the same read, what no change of Lou's can move: the customer's own newest text, not a note.
+    const [, theirs = ""] = read.split(" as lou_takes, ");
+    expect(theirs).toContain("from messages as m where m.conversation_id = r.id and m.direction = 'inbound')");
+    expect(theirs).not.toContain("from messages as m where m.conversation_id = r.id)");
+    expect(theirs).toContain("r.last_outbound_failed_at");
+    expect(theirs).toContain("from calls as k");
+    expect(theirs).toContain(" as lou_outside from ");
     expect(read).toContain('from "conversations" as r where r.id = any(');
     const [seen] = await louSee([proposal(READ, { id: TALK })], { reader: reader("2027-03-20T15:00:00Z"), showing, currency: "usd" });
     expect(seen?.before).toBeNull();
@@ -542,7 +551,7 @@ describe("what a press takes in beyond the record it names", () => {
         read: async (query) => {
           asked.push(query);
           const found = await inner.read(query);
-          return query.text.includes("as lou_takes") ? found.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes })) : found.map(({ lou_takes: _left, ...row }) => row);
+          return query.text.includes("as lou_takes") ? found.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes, lou_outside: row.lou_outside ?? row.lou_takes })) : found.map(({ lou_takes: _left, lou_outside: _theirs, ...row }) => row);
         },
       };
       const [seen] = await louSee([proposal(SET, {}, { ids })], { reader: through, showing, currency: "usd" });
@@ -559,6 +568,36 @@ describe("what a press takes in beyond the record it names", () => {
     // What is no id is not asked for.
     const odd = await set("2027-03-20T15:00:00Z", "2027-03-20T15:00:00Z", [TALK, 7 as never]);
     expect(odd.asked[0]?.values).toEqual([[TALK]]);
+  });
+
+  it("hands the server what came in from outside the crew, apart from the mark, and nothing for any other press", async () => {
+    const saw = async (op: string, row: Record<string, unknown> | null, body: unknown = null, ids?: Record<string, string>) => {
+      const inner = reading({ conversations: row === null ? [] : [{ ...talk, ...row }] });
+      const through: LouReader = {
+        read: async (query) => {
+          const found = await inner.read(query);
+          return query.text.includes("as lou_takes") ? found.map((one) => ({ lou_id: one.lou_id, lou_takes: one.lou_takes, lou_outside: one.lou_outside })) : found.map(({ lou_takes: _left, lou_outside: _theirs, ...one }) => one);
+        },
+      };
+      const [seen] = await louSee([proposal(op, ids ?? { id: TALK }, body)], { reader: through, showing, currency: "usd" });
+      return seen;
+    };
+    const first = await saw(READ, { lou_takes: "a note at noon", lou_outside: "a text at nine" });
+    expect(first?.outside).toEqual(["a text at nine"]);
+    // A note the crew wrote moves the mark and leaves this as it was. A customer's text moves both.
+    const noted = await saw(READ, { lou_takes: "a note at one", lou_outside: "a text at nine" });
+    expect(noted?.mark).not.toBe(first?.mark);
+    expect(noted?.outside).toEqual(first?.outside);
+    expect((await saw(READ, { lou_takes: "a text at two", lou_outside: "a text at two" }))?.outside).toEqual(["a text at two"]);
+    // What cannot be read is nothing, in its place, and a set has one for each of its conversations.
+    expect((await saw(READ, null))?.outside).toEqual([null]);
+    expect((await saw("POST /v1/conversations/delete", { lou_takes: "x", lou_outside: "y" }, { ids: [id(5), TALK] }, {}))?.outside).toEqual([null, "y"]);
+    // A press that takes nothing in has none.
+    expect((await saw("PUT /v1/conversations/:id/follow", { lou_takes: "x", lou_outside: "y" }))?.outside).toBeNull();
+    expect((await saw("PATCH /v1/conversations/:id", { lou_takes: "x", lou_outside: "y" }, { status: "closed" }))?.outside).toBeNull();
+    expect((await saw("PATCH /v1/conversations/:id", { lou_takes: "x", lou_outside: "y" }, { is_spam: true }))?.outside).toEqual(["y"]);
+    // It is on no card.
+    expect(JSON.stringify(louCard(proposal(READ, { id: TALK }), first as never, showing))).not.toContain("a text at nine");
   });
 
   it("is asked only for a press that takes in what the card did not show, and leaves every other mark as it was", async () => {

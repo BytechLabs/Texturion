@@ -48,6 +48,7 @@ import { getDb } from "../src/db";
 import { resetFlagCache } from "../src/flags/evaluate";
 import { ownApp, setOwnApp } from "../src/http/own-app";
 import { app as worker } from "../src/index";
+import { syncTaskReminders } from "../src/messaging/appointment-reminders";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
 import { deleteCompaniesSql } from "./company-cleanup";
@@ -3408,6 +3409,48 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("leaves a reminder in the words somebody gave it when a press names its task anew", async () => {
+      clear();
+      restore();
+      const BOOKED = "d31c0a11-0031-4031-8031-000000000031";
+      const waits = () => h.sql(`copy (select body || ' / ' || coalesce(edited_by::text, 'as planned') from public.scheduled_messages where task_id = '${BOOKED}' and origin = 'reminder' and status in ('pending', 'held') order by send_at, id) to stdout;`).trim();
+      const wipe = () =>
+        h.sql(`
+          delete from public.scheduled_messages where task_id = '${BOOKED}';
+          delete from public.tasks where id = '${BOOKED}';
+          delete from public.appointment_reminder_rules where company_id = '${OURS}';
+        `);
+      wipe();
+      try {
+        h.sql(`
+          insert into public.appointment_reminder_rules (company_id, offset_minutes, body, created_by) values ('${OURS}', 1440, 'We are booked for tomorrow.', '${OWNER_ID}');
+          insert into public.tasks (id, company_id, conversation_id, title, visit_at, created_by_user_id)
+          values ('${BOOKED}', '${OURS}', '${OPEN_TALK}', 'Fix the tap', date_trunc('hour', now()) + interval '3 days', '${OWNER_ID}');
+          update public.tasks set reminders_off = false where id = '${BOOKED}';
+        `);
+        await syncTaskReminders(getDb(env), { companyId: OURS, taskId: BOOKED, userId: OWNER_ID });
+        expect(waits()).toBe("We are booked for tomorrow. / as planned");
+        // Somebody adds a line of their own to the reminder that waits, in the app.
+        const own = h.sql(`copy (select id from public.scheduled_messages where task_id = '${BOOKED}' and origin = 'reminder' and status = 'pending') to stdout;`).trim();
+        const saved = await h.call("PATCH", `/v1/scheduled-messages/${own}`, { token: await h.token(OWNER_ID), companyId: OURS, body: { body: "We are booked for tomorrow. Please move your car." } });
+        expect(saved.status).toBe(200);
+        expect(waits()).toBe(`We are booked for tomorrow. Please move your car. / ${OWNER_ID}`);
+        // Lou proposes a new title, a change inside the crew that no customer hears of, and the person presses.
+        const [card] = await waiting("owner", [rename(BOOKED, "Fix the tap and the valve")]);
+        expect(card?.card).toMatchObject({ press: "crew_change", hears: [] });
+        await expect(through(`sets/${card?.set}/press`, OWNER_ID, { proposals: [card?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(task(BOOKED).title).toBe("Fix the tap and the valve");
+        // Their words still wait, once.
+        expect(waits()).toBe(`We are booked for tomorrow. Please move your car. / ${OWNER_ID}`);
+        // And so after the Undo, which is one more change of the task.
+        await expect(through(`proposals/${card?.id}/undo`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "undone" } });
+        expect(task(BOOKED).title).toBe("Fix the tap");
+        expect(waits()).toBe(`We are booked for tomorrow. Please move your car. / ${OWNER_ID}`);
+      } finally {
+        wipe();
+      }
+    });
+
     describe("a press that takes in what is in a conversation stops at what came in after its card", () => {
       const READ = "POST /v1/conversations/:id/read";
       const TRASH = "DELETE /v1/conversations/:id";
@@ -3419,14 +3462,19 @@ describe("what a card is told, on the real database", () => {
         "a text in the same second": (talk: string) => `insert into public.messages (company_id, conversation_id, direction, status, body, created_at) values ('${OURS}', '${talk}', 'inbound', 'received', 'in the same second', date_trunc('second', now()) - interval '1 hour' + interval '900 milliseconds');`,
         // No new text: one the person sent fails. For you says so until the conversation is read.
         "their own text failing": (talk: string) => `update public.messages set status = 'failed' where conversation_id = '${talk}' and direction = 'outbound';`,
+        // A colleague writes a note for the crew: unread for the person too, and nothing they were shown.
+        "a colleague's note": (talk: string) => `insert into public.messages (company_id, conversation_id, direction, body, sent_by_user_id) values ('${OURS}', '${talk}', 'note', 'a note after the card', '${MEMBER_ID}');`,
         "a call": (talk: string) => `insert into public.calls (company_id, call_session_id, phone_number_id, caller_e164, outcome, conversation_id) select '${OURS}', '${h.runId}-lou-after-' || '${talk}', '${OPEN_LINE}', c.contact_phone_e164, 'missed', c.id from public.conversations c where c.id = '${talk}';`,
       } as const;
       let made = 0;
       /** A conversation of its own, with a text from the customer and one the owner sent, both an hour old. */
       const talk = (): string => {
+        // Sample numbers this workspace's other tests leave free: 0163 to 0176 and 0178 to 0198.
+        const free = made < 14 ? 63 + made : 64 + made;
         made += 1;
-        const own = `d31c0a11-00${String(79 + made).padStart(2, "0")}-4000-8000-0000000000${String(79 + made).padStart(2, "0")}`;
-        const phone = `+121255501${String(79 + made).padStart(2, "0")}`;
+        if (free > 98) throw new Error("no sample number is left for another conversation");
+        const own = `d31c0a11-00${free}-4000-8000-0000000000${free}`;
+        const phone = `+121255501${free}`;
         h.sql(`
           insert into public.contacts (company_id, phone_e164, name) values ('${OURS}', '${phone}', 'Sample Customer After ${made}');
           insert into public.conversations (id, company_id, contact_id, phone_number_id) select '${own}', '${OURS}', id, '${OPEN_LINE}' from public.contacts where company_id = '${OURS}' and phone_e164 = '${phone}';
@@ -3467,6 +3515,70 @@ describe("what a card is told, on the real database", () => {
           const [again] = await waiting("owner", [proposed()]);
           await expect(press(again), what).resolves.toMatchObject({ json: { outcome: "done" } });
           expect(state(own), what).toBe(after);
+        }
+      });
+
+      it("stops at a voicemail left on a call that the card had already counted", async () => {
+        for (const op of [READ, TRASH]) {
+          clear();
+          const own = talk();
+          h.sql(CAME["a call"](own));
+          const [card] = await waiting("owner", [request(op, { id: own })]);
+          // The caller is still talking when the card is made. The voicemail is there a minute later.
+          h.sql(`update public.calls set outcome = 'voicemail', voicemail_seconds = 9 where conversation_id = '${own}';`);
+          await expect(press(card), op).resolves.toMatchObject({ json: { outcome: "changed" } });
+          expect(state(own), op).toBe("0\tf\tf");
+        }
+      });
+
+      it("stops a later change of a set at a customer's text that landed while the set ran, and not at the set's own note", async () => {
+        const NOTE = "POST /v1/conversations/:id/notes";
+        const LANDS = "the set wrote this";
+        const lands = (on: boolean) =>
+          h.sql(
+            on
+              ? `
+          create or replace function public.lou_e2e_lands() returns trigger language plpgsql as $$
+          begin
+            if new.direction = 'note' and new.body = '${LANDS}' then
+              insert into public.messages (company_id, conversation_id, direction, status, body) values (new.company_id, new.conversation_id, 'inbound', 'received', 'landed while the set ran');
+            end if;
+            return null;
+          end $$;
+          drop trigger if exists lou_e2e_lands on public.messages;
+          create trigger lou_e2e_lands after insert on public.messages for each row execute function public.lou_e2e_lands();`
+              : `
+          drop trigger if exists lou_e2e_lands on public.messages;
+          drop function if exists public.lou_e2e_lands();`,
+          );
+        const outcomes = async (own: string, second: LouProposal) => {
+          const cards = await waiting("owner", [request(NOTE, { id: own }, { body: LANDS }), second]);
+          const pressed = await through(`sets/${cards[0]?.set}/press`, OWNER_ID, { proposals: cards.map((card) => card.id) });
+          return (pressed.json as { results: { outcome: string }[] }).results.map((each) => each.outcome);
+        };
+        try {
+          // Nothing lands: the note moves the card of the change after it, and the set knows its own note.
+          lands(false);
+          clear();
+          const quiet = talk();
+          await expect(outcomes(quiet, request(READ, { id: quiet }))).resolves.toEqual(["done", "done"]);
+          expect(state(quiet)).toBe("1\tf\tf");
+          clear();
+          const calm = talk();
+          await expect(outcomes(calm, request(SPAM, { id: calm }, { is_spam: true }))).resolves.toEqual(["done", "done"]);
+          expect(state(calm)).toBe("0\tf\tt");
+          // The customer writes just as the note is saved: what comes after the note in the set does not take it in.
+          lands(true);
+          clear();
+          const read = talk();
+          await expect(outcomes(read, request(READ, { id: read }))).resolves.toEqual(["done", "changed"]);
+          expect(state(read)).toBe("0\tf\tf");
+          clear();
+          const spam = talk();
+          await expect(outcomes(spam, request(SPAM, { id: spam }, { is_spam: true }))).resolves.toEqual(["done", "changed"]);
+          expect(state(spam)).toBe("0\tf\tf");
+        } finally {
+          lands(false);
         }
       });
 
