@@ -678,6 +678,12 @@ export class LouLedger {
   readonly showing: LouShowing;
   /** What the model was handed for each lookup, by the tool and what it asked. */
   private readonly handedFor = new Map<string, unknown>();
+  /**
+   * What the person does themselves, as Lou was told of it in this request: for each
+   * number, the sentence the server wrote for this person. `[[where T9]]` shows one of
+   * these and nothing else, so Lou points at a thing it was told of and words none of it.
+   */
+  readonly theirs = new Map<number, string>();
 
   constructor(showing: LouShowing) {
     this.showing = showing;
@@ -890,7 +896,7 @@ export function louKept<C>(
 
 export type LouRendered =
   /** `closing` is how many parts at the end are the server's lines on what was found and is not in the answer. */
-  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[]; readonly closing: number }
+  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[]; readonly closing: number; readonly pointed: boolean }
   /** `problems` are words for the model, written here. They quote nothing from a record. */
   | { readonly ok: false; readonly problems: readonly string[]; readonly used: readonly string[] };
 
@@ -911,6 +917,7 @@ const ROWS_OF = /^rows (L\d{1,2})\s*:\s*([a-z0-9_., ]{1,300})$/;
 const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_.]{0,79})$/;
 const COUNT_OF = /^count (L\d{1,2})$/;
 const NONE_OF = /^none (L\d{1,2})$/;
+const WHERE_OF = /^where T(\d{1,3})$/;
 const FLAG_OF = /^flag (L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
 /** A line that holds such a note, and one that holds it and nothing else. */
 const FLAG_ON_LINE = /\[\[\s*flag\b/iu;
@@ -1849,6 +1856,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   /** This sentence shows a count or a sum, and this one that a lookup found nothing. */
   let tallied = false;
   let nothing = false;
+  /** Whether the answer tells the person where they do something themselves. */
+  let theirsShown = false;
   /** This sentence holds the date and time now. */
   let nowed = false;
   /** The texts the answer has pointed out as speaking to Lou, each once. */
@@ -2422,6 +2431,21 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       parts.push(figure(louShown(showing.now, showing)));
       return;
     }
+    // Where the person does something themselves is the server's sentence, whole: what it is, where, and who can.
+    // The model points at one it was told of in this request, by its number.
+    const theirs = WHERE_OF.exec(reference);
+    if (theirs !== null) {
+      const told = ledger.theirs.get(Number(theirs[1]));
+      if (told === undefined) {
+        problem(`[[${reference}]] is no number the actions tool gave you. Ask actions about elsewhere, and write the number of the line that fits, as in [[where T9]].`);
+        return;
+      }
+      if (inDraft) { problem("[[where ...]] tells the person where they do something. It does not go in a draft or a note."); return; }
+      nothing = true;
+      theirsShown = true;
+      parts.push(server(told));
+      return;
+    }
     if (/^L\d{1,2}(?:\.\d{1,3})?$/.test(reference)) {
       problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
       return;
@@ -2622,7 +2646,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   if (left.length > 0) parts.push(server(`\n\n${left.join("\n")}`));
   const closing = left.length > 0 ? 1 : 0;
   if (problems.length > 0) return { ok: false, problems, used: [...used] };
-  return { ok: true, text: louPartsText(parts, showing), parts, used: [...used], closing };
+  return { ok: true, text: louPartsText(parts, showing), parts, used: [...used], closing, pointed: theirsShown };
 }
 
 export type LouChecked =
@@ -2756,9 +2780,12 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
   }
   if (ledger.lookups.length > 0 && [plain, ...voiced(template, "own")].some((text) => louHasSign(text))) told([LOU_SIGN_PROBLEM]);
   for (const draft of voiced(template, "draft")) told(louWordProblems("draft", draft, read, known));
-  // After a lookup that found nothing, "none" is the server's to say.
+  // After a lookup that found nothing, "none" is the server's to say. An answer that tells the person where they do the
+  // thing themselves is not about what was found: the server's sentence is the answer, and Lou's words are still read as ever.
   const empty = ledger.lookups.filter((lookup) => foundBy(lookup) === 0 && lookup.rows.length === 0);
-  if (empty.length > 0 && rendered.used.length === 0) {
+  if (rendered.ok && rendered.pointed) {
+    // Nothing more is asked of it.
+  } else if (empty.length > 0 && rendered.used.length === 0) {
     const refs = empty.map((lookup) => lookup.ref).join(", ");
     told([
       `A lookup found nothing (${refs}). Do not say in your own words that there is none: put [[none ${empty[0]?.ref}]] where you would say it, or show what another lookup found.`,

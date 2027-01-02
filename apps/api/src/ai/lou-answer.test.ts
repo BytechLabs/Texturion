@@ -1138,6 +1138,41 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     });
   });
 
+  describe("asked for what only the person does", () => {
+    const elsewhere = call("actions", { about: "elsewhere" });
+    const points = (at: string, who: LouAsker = WHO, first = elsewhere) => {
+      const { ask } = scripted(turn(null, [first], 0.2), turn(at, [], 0.2), turn(at, [], 0.2), turn(at, [], 0.2), turn(at, [], 0.2));
+      return louAnswer(env(), database().db, who, [{ role: "user", content: "Change our plan to the cheaper one." }], { ask, transaction: reads(rows).transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+    };
+
+    it("answers with the server's sentence for that person: what it is, where, and who can", async () => {
+      await expect(points("[[where T9]]")).resolves.toMatchObject({ outcome: "answered", answer: 'Changing the plan: Settings, Billing, "Plan".', parts: [{ kind: "server", text: 'Changing the plan: Settings, Billing, "Plan".' }], proposals: [] });
+      await expect(points("[[where T9]]", { ...WHO, locale: "fr" })).resolves.toMatchObject({ outcome: "answered", answer: "Changer de forfait : Paramètres, Facturation, « Forfait »." });
+      await expect(points("[[where T9]]", { ...WHO, role: "member" })).resolves.toMatchObject({
+        outcome: "answered",
+        answer: 'Changing the plan is for the owner, an admin or a bookkeeper: Settings, Billing, "Plan".',
+      });
+      // Asked for by its route, the one thing can be pointed at, and no other.
+      const byRoute = call("actions", { names: ["POST /v1/billing/change-plan"] });
+      await expect(points("[[where T9]]", WHO, byRoute)).resolves.toMatchObject({ outcome: "answered", answer: 'Changing the plan: Settings, Billing, "Plan".' });
+      await expect(points("[[where T10]]", WHO, byRoute)).resolves.toMatchObject({ outcome: "not_shown", answer: null });
+    });
+
+    it("shows no place in words of Lou's own, and nothing where Lou was told of nothing", async () => {
+      await expect(points('You do that in Settings, Billing, under Plan.')).resolves.toMatchObject({ outcome: "not_shown", answer: null });
+      // A number is worth nothing before the tool gave it.
+      const { ask } = scripted(turn("[[where T9]]", [], 0.2), turn("[[where T9]]", [], 0.2), turn("[[where T9]]", [], 0.2), turn("[[where T9]]", [], 0.2));
+      const unasked = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: reads(rows).transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(unasked).toMatchObject({ outcome: "not_shown", answer: null });
+    });
+
+    it("tells Lou in its instructions to point and not to name the place", () => {
+      const told = louSystemPrompt(WHO, NOW, true);
+      expect(told).toContain("as in [[where T9]], and Loonext tells the person where. Do not name a page or a setting in words of your own.");
+      expect(louSystemPrompt(WHO, NOW)).not.toContain("[[where");
+    });
+  });
+
   it("tells Lou where a person does something themselves in the language of that person's screen", async () => {
     const elsewhere = call("actions", { about: "elsewhere" });
     const heard = async (who: LouAsker): Promise<string> => {

@@ -16,7 +16,19 @@ import type { LouLocale } from "./lou-facts";
 import type { LouTool } from "./lou-loop";
 import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
 import type { LouKeptOutThing, LouOperation, LouPress } from "./lou-operations";
-import { LOU_KEPT_OUT_THINGS, LOU_NO_ACTION, LOU_NOT_YET, LOU_UNDO_WORDS, louKeptOut, louMayBeSetBack, louOperation, louRequestShape, louWhere } from "./lou-operations";
+import {
+  LOU_KEPT_OUT_THINGS,
+  LOU_NO_ACTION,
+  LOU_NOT_YET,
+  LOU_UNDO_WORDS,
+  louKeptOut,
+  louMayBeSetBack,
+  louOperation,
+  louRequestShape,
+  louTheirsNumber,
+  louWhere,
+  louWhereSentence,
+} from "./lou-operations";
 import { louPathRows, louRowsShape } from "./lou-proposals";
 
 /** The area to ask about for what is in no area: what only the person does, and where. */
@@ -85,32 +97,50 @@ function described(operation: LouOperation) {
   };
 }
 
-/** One thing the person does themselves, with where, and with who can where this person cannot. Null where no app has a place for it. */
+/**
+ * One thing the person does themselves, as the model reads it: its number, what it is and
+ * where, with who can where this person cannot. Null where no app has a place for it.
+ */
 function elsewhere(thing: LouKeptOutThing, role: MemberRole, locale: LouLocale): string | null {
   const { where, who, first } = louWhere(thing, role, locale);
   if (where === null) return null;
-  if (first !== null) return `${thing.says}: ${first}, then ${where}.`;
-  return who === null ? `${thing.says}: ${where}.` : `${thing.says}: only ${who} can, in ${where}.`;
+  const number = `T${louTheirsNumber(thing)}`;
+  if (first !== null) return `${number} ${thing.says}: ${first}, then ${where}.`;
+  return who === null ? `${number} ${thing.says}: ${where}.` : `${number} ${thing.says}: only ${who} can, in ${where}.`;
+}
+
+/** The sentences a person would read, by the number of each thing that has a place: what `[[where T9]]` shows. */
+export function louTheirs(role: MemberRole, locale: LouLocale = "en"): ReadonlyMap<number, string> {
+  const told = new Map<number, string>();
+  for (const thing of LOU_KEPT_OUT_THINGS) {
+    const sentence = louWhereSentence(thing, role, locale);
+    if (sentence !== null) told.set(louTheirsNumber(thing), sentence);
+  }
+  return told;
 }
 
 /**
- * What a person does themselves, and where, in words for the model: so that Lou can say
- * what it is and where to go, instead of only that it cannot. A place is said by the name
- * the screen has in the person's language, and where this person's role cannot do it, who
- * can. The words are the list's own. Nothing of the request is in them.
+ * What a person does themselves, and where, as a list for the model to choose from: so
+ * that Lou never only says that it cannot. Lou picks the line and writes its number, and
+ * the sentence the person reads is the server's, in their language. Words of Lou's own
+ * that name a place are not shown, so it is told not to write any. Nothing of the request
+ * is in the list.
  */
 export function louElsewhere(role: MemberRole, locale: LouLocale = "en"): string {
   const lines = LOU_KEPT_OUT_THINGS.map((thing) => elsewhere(thing, role, locale)).filter((line) => line !== null);
   return [
-    "Lou never does these. They are done in the app, and you may say where, with the place's name as written here.",
-    'Where a line says "only", this person cannot do it either: say who can. Where it says "first", say what comes first.',
+    "Lou never does these. The person does each in the app. To tell them where, write the number of the line that fits on a line of its own, as in [[where T9]].",
+    "Loonext writes the sentence: what it is, where, and who can do it where this person cannot. Do not name the place in words of your own.",
     ...lines,
   ].join("\n");
 }
 
 function whyNot(name: string, role: MemberRole, locale: LouLocale): string {
   const kept = louKeptOut(name);
-  if (kept !== undefined) return `Lou never does this. ${elsewhere(kept, role, locale) ?? `${kept.says}.`}`;
+  if (kept !== undefined) {
+    const line = elsewhere(kept, role, locale);
+    return line === null ? `Lou never does this. ${kept.says}.` : `Lou never does this. ${line} To tell the person, write [[where T${louTheirsNumber(kept)}]] on a line of its own.`;
+  }
   if (LOU_NO_ACTION.includes(name)) return "This is nothing to propose. Answer from what you looked up.";
   if (Object.hasOwn(LOU_NOT_YET, name)) return "Lou cannot do this yet, so it is the person's to do in the app.";
   const operation = louOperation(name);
@@ -123,8 +153,19 @@ function whyNot(name: string, role: MemberRole, locale: LouLocale): string {
   return "There is no such operation. Use a name from the list exactly as written.";
 }
 
+/**
+ * What the tool is run with: the person's role and language, and `told`, which keeps the
+ * sentence for each thing Lou was told the person does themselves, so that its answer can
+ * point at one.
+ */
+export interface LouActionsContext {
+  readonly role: MemberRole;
+  readonly locale?: LouLocale;
+  readonly told?: (number: number, sentence: string) => void;
+}
+
 /** The tool: what the named operations take, for somebody with the caller's role. */
-export const louActionsTool: LouTool<{ readonly role: MemberRole; readonly locale?: LouLocale }> = {
+export const louActionsTool: LouTool<LouActionsContext> = {
   spec: {
     name: "actions",
     description:
@@ -143,14 +184,18 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole; readonly local
       },
     },
   },
-  run(input, { role, locale = "en" }) {
+  run(input, { role, locale = "en", told: keep }) {
     const names = Array.isArray(input.names)
       ? input.names.filter((name): name is string => typeof name === "string")
       : [];
     const asked = typeof input.about === "string" ? input.about.trim().toLowerCase() : "";
     const areas = louActionAreas(role);
     if (names.length === 0) {
-      if (asked === ELSEWHERE) return Promise.resolve({ about: asked, not_lous: louElsewhere(role, locale) });
+      if (asked === ELSEWHERE) {
+        // Everything in the list can be pointed at from here on.
+        for (const [number, sentence] of louTheirs(role, locale)) keep?.(number, sentence);
+        return Promise.resolve({ about: asked, not_lous: louElsewhere(role, locale) });
+      }
       if (!areas.includes(asked)) {
         return Promise.reject(new LouToolRefusalError(`Give about, one of: ${areas.join(", ")}. Or give one to three operation names. For what is in none of these, give about: ${ELSEWHERE}.`));
       }
@@ -167,6 +212,10 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole; readonly local
         // The name is the model's own text: say why, and do not repeat it back at length.
         refused.push({ name: name.slice(0, 80), why: whyNot(name.trim(), role, locale) });
         meant ??= areas.find((area) => area === areaOf(name.trim())) ?? null;
+        // A thing asked for by its route can be pointed at as well.
+        const kept = louKeptOut(name.trim());
+        const sentence = kept === undefined ? null : louWhereSentence(kept, role, locale);
+        if (kept !== undefined && sentence !== null) keep?.(louTheirsNumber(kept), sentence);
       } else {
         actions.push(described(operation));
       }
@@ -174,10 +223,10 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole; readonly local
     // One call answers all of it: the list of the area that was asked about, or of the one a wrong
     // name points at, so that what else can be done there is seen without another turn.
     const about = areas.includes(asked) ? asked : meant;
-    const told = { actions, refused };
-    if (about === null) return Promise.resolve(told);
-    const whole = { about, operations: louActionList(role, about), ...told };
+    const answer = { actions, refused };
+    if (about === null) return Promise.resolve(answer);
+    const whole = { about, operations: louActionList(role, about), ...answer };
     // A tool's answer past the limit is cut, and a cut shape is worse than no list. Then the list is asked for alone.
-    return Promise.resolve(JSON.stringify(whole).length <= LOU_TOOL_RESULT_CHARS ? whole : { about, operations_left_out: "Ask about this area alone for its list.", ...told });
+    return Promise.resolve(JSON.stringify(whole).length <= LOU_TOOL_RESULT_CHARS ? whole : { about, operations_left_out: "Ask about this area alone for its list.", ...answer });
   },
 };

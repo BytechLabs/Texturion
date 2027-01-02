@@ -2495,6 +2495,68 @@ describe("an answer with nothing looked up", () => {
   });
 });
 
+describe("where the person does something themselves", () => {
+  const PLAN = 'Changing the plan: Settings, Billing, "Plan".';
+  const HEARD = { person: ["Change our plan to the cheaper one."], names: ["Sam", "Sample Shop"] };
+  /** A ledger on which Lou was told of one thing, with or without a lookup that found nothing. */
+  const told = (looked = false): LouLedger => {
+    const ledger = new LouLedger(TORONTO);
+    ledger.theirs.set(9, PLAN);
+    if (looked) ledger.record("query", { table: "contacts", columns: ["name"], where: [{ column: "name", op: "contains", value: "Pat Doe" }] }, { rows: [], more: false }, 6);
+    return ledger;
+  };
+  const check = (written: string, ledger = told()) => louCheckAnswer(written, ledger, HEARD);
+
+  it("is the server's sentence, whole, where Lou wrote only the number it was given", () => {
+    expect(check("[[where T9]]")).toEqual({ ok: true, text: PLAN, parts: [{ kind: "server", text: PLAN }] });
+    // With words of Lou's own on the line before it, which say only that it cannot.
+    expect(check("I can't do that here.\n[[where T9]]")).toMatchObject({ ok: true, text: `I can't do that here.\n${PLAN}`, parts: [{ kind: "lou" }, { kind: "server", text: PLAN }] });
+  });
+
+  it("is an answer after a lookup too, which was made on the way and says nothing of it", () => {
+    const after = check("[[where T9]]", told(true));
+    expect(after.ok).toBe(true);
+    expect(after.ok ? after.text : "").toContain(PLAN);
+    // The same answer without it is not one: it shows nothing of what was found.
+    expect(check("I can't do that here.", told(true)).ok).toBe(false);
+  });
+
+  it("shows nothing for a number Lou was not told in this request, and says how to get one", () => {
+    for (const written of ["[[where T8]]", "[[where T0]]", "[[where T999]]"]) {
+      const checked = check(written);
+      expect(checked.ok, written).toBe(false);
+      expect(checked.ok ? [] : checked.problems, written).toEqual([`${written} is no number the actions tool gave you. Ask actions about elsewhere, and write the number of the line that fits, as in [[where T9]].`]);
+    }
+    // And with nothing told at all, as for a Lou that may not propose.
+    expect(louCheckAnswer("[[where T9]]", new LouLedger(TORONTO), HEARD).ok).toBe(false);
+    // Anything but a number after it is no such reference.
+    for (const written of ["[[where Settings]]", "[[where T9: Billing]]", "[[where 9]]", "[[where T9 T10]]"]) expect(check(written).ok, written).toBe(false);
+  });
+
+  it("leaves Lou's own words beside it held to what they are held to anywhere", () => {
+    // It never says a thing is done, names no place itself, and puts no such sentence in a draft.
+    for (const written of [
+      "Done, I changed it. [[where T9]]",
+      "I changed the plan.\n[[where T9]]",
+      "You do that in Settings, Billing.\n[[where T9]]",
+      "Here is a draft:\n> [[where T9]]",
+      "(([[where T9]]))",
+    ]) {
+      expect(check(written).ok, written).toBe(false);
+      expect(check(written, told(true)).ok, written).toBe(false);
+    }
+  });
+
+  it("is said in the words that were kept, whatever they are, and in no others", () => {
+    const ledger = new LouLedger({ ...TORONTO, locale: "fr" });
+    ledger.theirs.set(9, "Changer de forfait : Paramètres, Facturation, « Forfait ».");
+    const checked = louCheckAnswer("[[where T9]]", ledger, HEARD);
+    expect(checked).toMatchObject({ ok: true, text: "Changer de forfait : Paramètres, Facturation, « Forfait »." });
+    expect(louRender("[[where T9]]", ledger)).toMatchObject({ ok: true, pointed: true, used: [] });
+    expect(louRender("I can list them.", withTasks())).toMatchObject({ ok: true, pointed: false });
+  });
+});
+
 describe("an answer after a lookup that broke", () => {
   it("says so in the server's own words, in the person's language", () => {
     const ledger = withTasks();
@@ -2571,9 +2633,9 @@ describe("what was looked at", () => {
         { kind: "server", text: notShown },
       ],
       used: [],
-      closing: 1,
+      closing: 1, pointed: false,
     });
-    expect(louRender("[[rows L1: title]]", ledger)).toMatchObject({ ok: true, closing: 0 });
+    expect(louRender("[[rows L1: title]]", ledger)).toMatchObject({ ok: true, closing: 0, pointed: false });
     expect(louRender("[[L1.1.title]]", ledger)).toMatchObject({ ok: true, text: "“Fix the tap”\n\nShown: 1 of 2 found (tasks, all of them).", used: ["L1"] });
   });
 
