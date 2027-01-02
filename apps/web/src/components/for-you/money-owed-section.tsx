@@ -1,14 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-
 import { formatMoney, roleHasCapability } from "@loonext/shared";
 import type { BillingCurrency } from "@loonext/shared";
 
 import { firstMenuRows, MenuRow, MenuRowSign, undeliveredFirst } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
-import { Section } from "@/components/for-you/section";
+import { Section, useLeftAs } from "@/components/for-you/section";
 import { isLate, paidWays } from "@/components/thread/payment-lines";
 import type { LineAction } from "@/components/thread/use-money";
 import { useBillWork, useCanCharge } from "@/components/thread/to-bill";
@@ -38,7 +36,7 @@ export function MoneyOwedSection() {
   const router = useRouter();
   const { role } = useActiveCompany();
   const canSend = roleHasCapability(role, "conversations.send");
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useLeftAs("owed", false);
   const now = useNow();
 
   const toBill = owed.data?.to_bill ?? [];

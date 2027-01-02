@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "whoNobodyAnswered",
+      "date": "2027-01-02",
+      "href": "/for-you",
+      "en": {
+        "title": "See which new customers nobody answered",
+        "body": "On For you, open Response time. New customers who never got an answer are there by name. Press one to open the conversation and write to them."
+      },
+      "fr": {
+        "title": "Voyez quels nouveaux clients sont restés sans réponse",
+        "body": "Dans Pour vous, ouvrez Temps de réponse pour voir le nom des nouveaux clients restés sans réponse. Touchez-en un pour ouvrir la conversation et lui écrire."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",

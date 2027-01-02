@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.whoNobodyAnsweredTitle" to "See which new customers nobody answered",
+        "whatsNew.whoNobodyAnsweredBody" to "On For you, open Response time. New customers who never got an answer are there by name. Press one to open the conversation and write to them.",
         "whatsNew.passkeysTitle" to "Confirm it’s you with a touch",
         "whatsNew.passkeysBody" to "Turn on two-factor authentication with a passkey, and your face, fingerprint or screen lock replaces the six-digit code. It works on the website and in the apps.",
         "whatsNew.partOfADayTitle" to "Move only part of a day",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.textsToSeveralBody" to "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
         "whatsNew.runningLateTitle" to "Running late? Move the rest of your day",
         "whatsNew.runningLateBody" to "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
-        "whatsNew.worksAloneTitle" to "Simpler when you work alone",
-        "whatsNew.worksAloneBody" to "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.whoNobodyAnsweredTitle" to "Voyez quels nouveaux clients sont restés sans réponse",
+        "whatsNew.whoNobodyAnsweredBody" to "Dans Pour vous, ouvrez Temps de réponse pour voir le nom des nouveaux clients restés sans réponse. Touchez-en un pour ouvrir la conversation et lui écrire.",
         "whatsNew.passkeysTitle" to "Confirmez votre identité d’un geste",
         "whatsNew.passkeysBody" to "Activez la double authentification avec une clé d’accès : votre visage, votre empreinte ou le verrouillage de l’écran remplace le code à six chiffres. Elle marche sur le site et dans les apps.",
         "whatsNew.partOfADayTitle" to "Déplacez une partie de la journée",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.textsToSeveralBody" to "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
         "whatsNew.runningLateTitle" to "En retard ? Repoussez le reste de la journée",
         "whatsNew.runningLateBody" to "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
-        "whatsNew.worksAloneTitle" to "Plus simple quand il n’y a que vous",
-        "whatsNew.worksAloneBody" to "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe.",
     )
 }

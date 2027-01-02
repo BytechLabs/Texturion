@@ -179,6 +179,43 @@ async function labelledByNumber(
   );
 }
 
+/** How many of them the report names. The count says how many there are. */
+const MAX_NAMED_UNANSWERED = 100;
+
+interface UnansweredCustomer {
+  conversation_id: string;
+  contact: { id: string; name: string | null; phone_e164: string };
+  /** When they first wrote or called. */
+  opened_at: string;
+}
+
+/**
+ * D380: the new customers the count is about, newest first. The rows are the
+ * ones it was counted from, so the names and the number can't disagree, and a
+ * number this reader may not see has left them already.
+ */
+async function unansweredCustomers(
+  db: ReturnType<typeof getDb>,
+  companyId: string,
+  rows: LeadRow[],
+): Promise<UnansweredCustomer[]> {
+  const waiting = rows.filter((row) => row.response_seconds === null).slice(0, MAX_NAMED_UNANSWERED);
+  if (waiting.length === 0) return [];
+  const found = unwrap<unknown>(
+    await db
+      .from("conversations")
+      .select("id,contact:contacts!contact_id(id,name,phone_e164)")
+      .eq("company_id", companyId)
+      .in("id", waiting.map((row) => row.conversation_id)),
+    "unanswered customers",
+  ) as { id: string; contact: UnansweredCustomer["contact"] | null }[];
+  const contacts = new Map(found.map((row) => [row.id, row.contact]));
+  return waiting.flatMap(({ conversation_id, opened_at }) => {
+    const contact = contacts.get(conversation_id);
+    return contact ? [{ conversation_id, contact, opened_at }] : [];
+  });
+}
+
 interface LabelledNumberRow {
   phone_number_id: string;
   /** The number a person would recognise, e.g. "+14165551234". */
@@ -312,10 +349,13 @@ reportsRoutes.get("/reports/response-time", requireCapability("conversations.rea
     baseline?.median_seconds != null && current.median_seconds != null
       ? baseline.median_seconds - current.median_seconds
       : null;
-  const memberNames = await reportMemberNames(
-    db,
-    company.response_stats_per_member ? current.by_member.map(({ user_id }) => user_id) : [],
-  );
+  const [memberNames, unansweredNames] = await Promise.all([
+    reportMemberNames(
+      db,
+      company.response_stats_per_member ? current.by_member.map(({ user_id }) => user_id) : [],
+    ),
+    unansweredCustomers(db, companyId, current.rows),
+  ]);
 
   return c.json({
     window: {
@@ -328,6 +368,7 @@ reportsRoutes.get("/reports/response-time", requireCapability("conversations.rea
     // Named plainly. This is the leak the issue asks to have named, and it is
     // the number a workspace could otherwise improve by ignoring more leads.
     unanswered: current.unanswered,
+    unanswered_customers: unansweredNames,
     text_first: current.text_first ?? current.leads,
     call_first: current.call_first ?? 0,
     auto_text_sent: current.auto_text_sent ?? null,

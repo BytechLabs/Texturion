@@ -243,16 +243,35 @@ class ForYouPageTest {
         open()
         scrollTo("Response time")
         press("Response time")
-        scrollTo("Truck line")
+        scrollTo("(415) 556-0189")
         assertShown("Down from 3 hr when you started")
+        assertShown("2 new customers nobody answered")
         compose.keepPicture("for-you-response-time")
-        press("2 new customers nobody answered")
-        assertEquals(listOf("unanswered"), pressed)
+        press("Ella Novak")
+        assertEquals(listOf("conversation c20"), pressed)
         scrollTo("Satisfaction")
         press("Satisfaction")
         scrollTo("2 stars")
         assertGone("3 stars")
         compose.keepPicture("for-you-satisfaction")
+    }
+
+    @Test
+    fun `past the customers it names, the rest are in the inbox`() {
+        val day = fullDay()
+        val report = checkNotNull(day.responseTime)
+        val one = report.unanswered_customers.first()
+        val named = List(9) { one.copy(conversation_id = "u$it", contact = one.contact.copy(name = "Customer $it")) }
+        open(day.copy(responseTime = report.copy(unanswered = 11, unanswered_customers = named)))
+        scrollTo("Response time")
+        press("Response time")
+        scrollTo("Show all 9")
+        assertGone("Customer 5")
+        press("Show all 9")
+        scrollTo("2 more in your inbox")
+        assertShown("Customer 8")
+        press("2 more in your inbox")
+        assertEquals(listOf("unanswered"), pressed)
     }
 
     @Test

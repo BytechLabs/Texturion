@@ -13071,3 +13071,18 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+
+## D380 - "4 new customers nobody answered" names the four (amends D284)
+
+For you counts the new customers who never got an answer. Pressing it opened the inbox with everybody who waits now: old
+customers too, and not the new ones somebody had closed. The names didn't match the number, and nobody could tell who the
+four were.
+
+- **They stand under the count, newest first**, with when they first wrote or called. Pressing one opens their
+  conversation. Once somebody has written, or reached them by phone, they are off it.
+- Five show until somebody asks for all. The server names a hundred; the last row says how many more there are and opens
+  the inbox.
+- **They come from the same rows as the count**, so a phone number somebody may not see leaves both.
+- They are the last thing in the panel, under how fast each phone number and each person is.
+- On the website a panel is as somebody left it when they come back from a conversation: open, with the same days and the
+  same rows. Nobody starts over after each customer. The phones did this already.

@@ -25,6 +25,7 @@ import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.core.model.ResponseTimeSide
 import com.loonext.android.core.model.SatisfactionBaseline
 import com.loonext.android.core.model.SatisfactionReport
+import com.loonext.android.core.model.UnansweredCustomer
 import com.loonext.android.core.model.ScheduleDecision
 import com.loonext.android.core.model.ScheduleDecisionConnection
 import com.loonext.android.core.model.ScheduleDecisionDifferences
@@ -136,6 +137,10 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
         ),
         responseTime = ResponseTimeReport(
             leads = 14, answered = 12, unanswered = 2, median_seconds = 372.0,
+            unanswered_customers = listOf(
+                UnansweredCustomer("c20", ContactSummary("p20", "Ella Novak", "+14155560188"), ago(2 * 1440)),
+                UnansweredCustomer("c21", ContactSummary("p21", null, "+14155560189"), ago(9 * 1440)),
+            ),
             business_hours = ResponseTimeSide(leads = 10, answered = 10, median_seconds = 240.0),
             after_hours = ResponseTimeSide(leads = 4, answered = 2, median_seconds = 5_400.0),
             by_number = listOf(

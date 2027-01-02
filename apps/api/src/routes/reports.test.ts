@@ -50,6 +50,7 @@ const NINE_TO_FIVE = {
 };
 
 interface Lead {
+  conversation_id?: string;
   opened_at: string;
   response_seconds: number | null;
   responder_user_id?: string | null;
@@ -78,7 +79,7 @@ function statsPayload(
     by_member: [],
     by_number: [],
     rows: rows.map((r) => ({
-      conversation_id: "c",
+      conversation_id: r.conversation_id ?? "c",
       phone_number_id: null,
       opened_at: r.opened_at,
       responded_at: r.response_seconds === null ? null : r.opened_at,
@@ -98,6 +99,7 @@ function stub(options: {
   current: Record<string, unknown>;
   baseline?: ResponseBaselineResult;
   /** #482: the company's numbers, for the by_number labels. */
+  conversations?: { id: string; contact: { id: string; name: string | null; phone_e164: string } | null }[];
   numbers?: { id: string; number_e164: string | null; label?: string | null }[];
 }): SupabaseStub {
   const sb = supabaseStub(env);
@@ -116,6 +118,7 @@ function stub(options: {
   ]);
   // #482: the numbers the by_number rows are labelled from.
   sb.on("GET", "/rest/v1/phone_numbers", () => options.numbers ?? []);
+  sb.on("GET", "/rest/v1/conversations", () => options.conversations ?? []);
   sb.on("POST", "/rest/v1/rpc/api_response_time_stats", () => options.current);
   sb.on("POST", "/rest/v1/rpc/api_response_time_baseline", () =>
     options.baseline ?? { reason: "no_answered_leads" },
@@ -135,6 +138,38 @@ async function get(sb: SupabaseStub, query = ""): Promise<Response> {
 }
 
 describe("GET /v1/reports/response-time", () => {
+  it("names the new customers nobody answered, in the order it counted them (D380)", async () => {
+    const sb = stub({
+      current: statsPayload([
+        { conversation_id: "late", opened_at: "2026-07-08T14:00:00Z", response_seconds: null },
+        { conversation_id: "answered", opened_at: "2026-07-07T14:00:00Z", response_seconds: 60 },
+        { conversation_id: "gone", opened_at: "2026-07-06T14:00:00Z", response_seconds: null },
+        { conversation_id: "early", opened_at: "2026-07-05T14:00:00Z", response_seconds: null },
+      ]),
+      conversations: [
+        { id: "early", contact: { id: "p1", name: null, phone_e164: "+14165550101" } },
+        { id: "late", contact: { id: "p2", name: "Ella Novak", phone_e164: "+14165550102" } },
+        { id: "gone", contact: null },
+      ],
+    });
+    const body = await (await get(sb)).json<{ unanswered: number; unanswered_customers: unknown[] }>();
+    expect(body.unanswered).toBe(3);
+    expect(body.unanswered_customers).toEqual([
+      { conversation_id: "late", contact: { id: "p2", name: "Ella Novak", phone_e164: "+14165550102" }, opened_at: "2026-07-08T14:00:00Z" },
+      { conversation_id: "early", contact: { id: "p1", name: null, phone_e164: "+14165550101" }, opened_at: "2026-07-05T14:00:00Z" },
+    ]);
+    const [read] = sb.find("GET", "/rest/v1/conversations");
+    expect(read.url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+    expect(read.url.searchParams.get("id")).toBe("in.(late,gone,early)");
+  });
+
+  it("asks for nobody when everybody was answered", async () => {
+    const sb = stub({ current: statsPayload([{ opened_at: "2026-07-07T14:00:00Z", response_seconds: 60 }]) });
+    const body = await (await get(sb)).json<{ unanswered_customers: unknown[] }>();
+    expect(body.unanswered_customers).toEqual([]);
+    expect(sb.find("GET", "/rest/v1/conversations")).toHaveLength(0);
+  });
+
   it("returns the lead channel and missed-call text counts", async () => {
     const sb = stub({
       current: statsPayload([], {

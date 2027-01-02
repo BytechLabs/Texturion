@@ -301,6 +301,7 @@ class DashboardScreenshotTest {
                         ),
                         days = 30,
                         onWindow = {},
+                        onOpenConversation = {},
                         onOpenUnanswered = {},
                     )
                 }
@@ -504,6 +505,7 @@ class DashboardScreenshotTest {
                         ),
                         days = 30,
                         onWindow = {},
+                        onOpenConversation = {},
                         onOpenUnanswered = {},
                     )
                     SatisfactionCard(

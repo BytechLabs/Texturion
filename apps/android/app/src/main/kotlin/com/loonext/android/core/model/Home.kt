@@ -286,12 +286,22 @@ data class SatisfactionReport(
 )
 
 @Serializable
+data class UnansweredCustomer(
+    val conversation_id: String,
+    val contact: ContactSummary,
+    /** When they first wrote or called. */
+    val opened_at: String,
+)
+
+@Serializable
 data class ResponseTimeReport(
     val window: ResponseTimeWindow = ResponseTimeWindow(),
     val leads: Int = 0,
     val answered: Int = 0,
     /** The leak, named. Never hidden beside the median it would otherwise flatter. */
     val unanswered: Int = 0,
+    /** Who they are, newest first, a hundred at most (D380). */
+    val unanswered_customers: List<UnansweredCustomer> = emptyList(),
     val median_seconds: Double? = null,
     val p90_seconds: Double? = null,
     val business_hours: ResponseTimeSide = ResponseTimeSide(),

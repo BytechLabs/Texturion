@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
-
 import { roleHasCapability } from "@loonext/shared";
 
 import { firstMenuRows, MenuRow, MenuRowSign, undeliveredFirst } from "@/components/for-you/menu-row";
 import { ShowAll } from "@/components/for-you/row";
-import { Section } from "@/components/for-you/section";
+import { Section, useLeftAs } from "@/components/for-you/section";
 import { quotePrice } from "@/components/thread/quote-prices";
 import type { LineAction } from "@/components/thread/use-money";
 import { useRecordYes } from "@/components/thread/use-record-yes";
@@ -32,7 +30,7 @@ export function OutstandingQuotesSection() {
   const remind = useRemindAboutQuote();
   const retry = useRetryMessage();
   const yes = useRecordYes();
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useLeftAs("quotes", false);
 
   const waiting = undeliveredFirst(
     (quotes.data?.data ?? []).toSorted((a, b) => (a.sent_at ?? "\uFFFF").localeCompare(b.sent_at ?? "\uFFFF")),

@@ -315,12 +315,23 @@ struct SatisfactionReport: Codable, Sendable {
     var row_limit: Int = 0
 }
 
+struct UnansweredCustomer: Codable, Sendable, Identifiable {
+    let conversation_id: String
+    let contact: ContactSummary
+    /// When they first wrote or called.
+    let opened_at: String
+
+    var id: String { conversation_id }
+}
+
 struct ResponseTimeReport: Codable, Sendable {
     var window: ResponseTimeWindowInfo = ResponseTimeWindowInfo()
     var leads: Int = 0
     var answered: Int = 0
     /// The leak, named. Never shown apart from the median it would otherwise flatter.
     var unanswered: Int = 0
+    /// Who they are, newest first, a hundred at most (D380). nil from a server behind this app.
+    var unanswered_customers: [UnansweredCustomer]? = nil
     var median_seconds: Double? = nil
     var p90_seconds: Double? = nil
     var business_hours: ResponseTimeSide = ResponseTimeSide()

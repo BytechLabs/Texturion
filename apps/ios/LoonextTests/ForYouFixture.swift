@@ -155,6 +155,9 @@ struct ForYouFixture {
         try decode(
             """
             {"window":{"days":30},"leads":14,"answered":12,"unanswered":2,"median_seconds":372,"p90_seconds":1840,
+            "unanswered_customers":[
+                {"conversation_id":"c20","contact":{"id":"p20","name":"Ella Novak","phone_e164":"+14155560188"},"opened_at":"\(ago(2 * 1440))"},
+                {"conversation_id":"c21","contact":{"id":"p21","name":null,"phone_e164":"+14155560189"},"opened_at":"\(ago(9 * 1440))"}],
              "business_hours":{"leads":10,"answered":10,"median_seconds":240},
              "after_hours":{"leads":4,"answered":2,"median_seconds":5400},
              "by_number":[

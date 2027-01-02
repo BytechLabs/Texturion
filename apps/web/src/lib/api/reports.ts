@@ -34,6 +34,8 @@ export interface ResponseTimeReport {
   leads: number;
   answered: number;
   unanswered: number;
+  /** Who they are, newest first, a hundred at most. Absent from a server behind this page. */
+  unanswered_customers?: { conversation_id: string; contact: { id: string; name: string | null; phone_e164: string }; opened_at: string }[];
   median_seconds: number | null;
   p90_seconds: number | null;
   business_hours: ResponseTimeSide;
@@ -79,6 +81,8 @@ export function useResponseTime(days: ResponseTimeWindow = 30) {
         searchParams: { days: String(days) },
       }),
     ...REPORT_CACHE,
+    // It names people to answer, and one somebody just answered must be off it.
+    staleTime: (query) => (query.state.data?.unanswered ? 0 : REPORT_CACHE.staleTime),
   });
 }
 

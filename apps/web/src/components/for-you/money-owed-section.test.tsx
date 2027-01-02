@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { OwedPayment, PaymentChange, WorkToBill } from "@/lib/api/payments";
 
 import { MoneyOwedSection } from "./money-owed-section";
-import { PanelLines } from "./section";
+import { forgetPanels, PanelLines } from "./section";
 
 const world = vi.hoisted(() => ({
   rows: [] as OwedPayment[],
@@ -102,7 +102,10 @@ beforeEach(() => {
   world.resent = [];
   world.role = "member";
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetPanels();
+});
 
 function pick(row: RegExp, item: string) {
   fireEvent.keyDown(screen.getAllByRole("button", { name: row })[0], { key: "Enter" });

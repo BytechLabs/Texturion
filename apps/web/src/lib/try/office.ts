@@ -432,6 +432,13 @@ export class Office {
     };
   }
 
+  private unanswered() {
+    return this.threads
+      .filter(({ messages }) => messages.some(({ direction }) => direction === "inbound") && messages.every(({ direction }) => direction !== "outbound"))
+      .map((thread) => ({ conversation_id: thread.id, contact: this.threadRow(thread).contact, opened_at: thread.messages[0].created_at }))
+      .toSorted((a, b) => b.opened_at.localeCompare(a.opened_at));
+  }
+
   private forYou(): ForYou {
     const open = this.threads.filter((thread) => thread.status !== "closed" && !isAsleep(thread));
     const isWaiting = (thread: Thread) => thread.messages.findLast(({ direction }) => direction !== "note")?.direction === "inbound" && thread.status !== "waiting";
@@ -969,7 +976,7 @@ export class Office {
     "GET /v1/for-you": () => this.forYou(),
     "GET /v1/usage": () => usage(this.locale),
     "GET /v1/payments/account": () => payoutAccount(),
-    "GET /v1/reports/response-time": () => responseTime(),
+    "GET /v1/reports/response-time": () => responseTime(this.unanswered()),
     "GET /v1/reports/satisfaction": () => satisfaction(),
     "GET /v1/reports/pipeline": () => pipeline(),
     "GET /v1/reports/lead-sources": () => leadSources(),

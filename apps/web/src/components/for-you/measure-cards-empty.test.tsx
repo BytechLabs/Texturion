@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PipelineCard } from "./pipeline-card";
 import { ResponseTimeCard } from "./response-time-card";
 import { SatisfactionCard } from "./satisfaction-card";
+import { forgetPanels, PanelLines } from "./section";
 
 interface Query {
   data?: unknown;
@@ -29,7 +30,10 @@ beforeEach(() => {
   Object.assign(query, { data: undefined, isPending: false, isError: false });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetPanels();
+});
 
 const CARDS = [
   { name: "response time", Card: ResponseTimeCard, empty: { leads: 0, window: { days: 7 } } },
@@ -62,6 +66,59 @@ describe.each(CARDS)("$name", ({ Card, empty }) => {
     query.data = empty;
     rerender(<Card />);
     expect(screen.getByRole("radio", { name: /7/ })).toBeInstanceOf(Element);
+  });
+});
+
+describe("new customers nobody answered", () => {
+  const side = { leads: 0, answered: 0, median_seconds: null };
+  const report = (named: number, unanswered = named) => ({
+    window: { days: 30 }, leads: 20, answered: 20 - unanswered, unanswered, median_seconds: 300, improved_by_seconds: null, baseline: null,
+    business_hours: side, after_hours: side, by_number: [], by_member: null, split_truncated: false, split_row_limit: 5000,
+    unanswered_customers: Array.from({ length: named }, (_, at) => ({
+      conversation_id: `conv-${at}`, contact: { id: `p-${at}`, name: at === 1 ? null : `Customer ${at}`, phone_e164: "+14155550123" },
+      opened_at: "2026-07-05T14:00:00Z",
+    })),
+  });
+
+  it("are named, and each name opens their conversation", () => {
+    query.data = report(2);
+    render(<ResponseTimeCard />);
+    expect(screen.getByText("2 new customers nobody answered")).toBeInstanceOf(Element);
+    expect(screen.getByRole("link", { name: /^Customer 0/ }).getAttribute("href")).toBe("/inbox/conv-0");
+    expect(screen.getByRole("link", { name: /^\(415\) 555-0123/ }).getAttribute("href")).toBe("/inbox/conv-1");
+  });
+
+  it("show five until somebody asks for all, and say where the ones it doesn't name are", () => {
+    query.data = report(9, 11);
+    render(<ResponseTimeCard />);
+    expect(screen.queryByText("Customer 5")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
+    expect(screen.getByText("Customer 8")).toBeInstanceOf(Element);
+    expect(screen.getByRole("link", { name: "2 more in your inbox" }).getAttribute("href")).toBe("/inbox?awaiting=true");
+  });
+
+  it("are still there when somebody comes back from one of them", () => {
+    query.data = report(9);
+    const page = <PanelLines><ResponseTimeCard /></PanelLines>;
+    const line = () => screen.getByRole("button", { name: /^Response time/ });
+    const { unmount } = render(page);
+    fireEvent.click(line());
+    fireEvent.click(screen.getByRole("radio", { name: /90/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
+    unmount();
+    const again = render(page);
+    expect(screen.getByRole("link", { name: /^Customer 8/ })).toBeInstanceOf(Element);
+    expect(screen.getByRole("radio", { name: /90/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(line());
+    again.unmount();
+    render(page);
+    expect(screen.queryByRole("link", { name: /^Customer 0/ })).toBeNull();
+  });
+
+  it("aren't mentioned when there are none", () => {
+    query.data = report(0);
+    render(<ResponseTimeCard />);
+    expect(screen.queryByText(/nobody answered/)).toBeNull();
   });
 });
 

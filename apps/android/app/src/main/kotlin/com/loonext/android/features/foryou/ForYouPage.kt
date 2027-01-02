@@ -312,7 +312,7 @@ private fun panel(
         // Once somebody picks a range these two stay, or an empty week would take the choice away with it.
         "response_time" -> {
             if (!content.pickedReportDays && content.responseTime?.hasLeads != true) return null
-            return { ResponseTimeCard(content.responseTime, content.reportDays, actions.pickReportDays, actions.openUnanswered) }
+            return { ResponseTimeCard(content.responseTime, content.reportDays, actions.pickReportDays, actions.openConversation, actions.openUnanswered) }
         }
 
         "satisfaction" -> {
