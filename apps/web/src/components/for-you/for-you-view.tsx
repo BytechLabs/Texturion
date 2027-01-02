@@ -9,6 +9,7 @@ import {
 } from "@loonext/shared";
 import type { DashboardLayout, LayoutEntry, LayoutPanelId } from "@loonext/shared";
 import { Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useState } from "react";
 
 import { ArrangePage } from "@/components/for-you/arrange-page";
@@ -174,6 +175,7 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
   const t = useT();
   const clock = useTaskClock(new Date(useNow()));
   const attention = useCalendarAttention();
+  const asked = useSearchParams().get("panel");
 
   const { totals, triage } = data;
   const later = data.my_tasks.filter((task) => !isForToday(task, clock));
@@ -195,7 +197,7 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
     money_owed: <MoneyOwedSection />,
     outstanding_quotes: <OutstandingQuotesSection />,
     recent_calls: <RecentCallsSection missed={missed} />,
-    response_time: <ResponseTimeCard />,
+    response_time: <ResponseTimeCard startsOpen={asked === "response_time"} />,
     pipeline: <PipelineCard />,
     satisfaction: <SatisfactionCard />,
     lead_sources: <LeadSourcesCard />,
@@ -213,7 +215,7 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
         />
       ),
     },
-    ...inOrder(entries).map((group, index): BentoCell =>
+    ...inOrder(withAsked(entries, asked)).map((group, index): BentoCell =>
       Array.isArray(group)
         ? {
             id: `lines ${group[0] ?? ""}`,
@@ -244,6 +246,12 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
       <ReferralAsk />
     </div>
   );
+}
+
+/** The monthly email names the response time, so its link shows that panel to somebody who took it off too. */
+function withAsked(entries: readonly LayoutEntry[], asked: string | null): readonly LayoutEntry[] {
+  const there = asked !== "response_time" || entries.some(({ id }) => id === asked);
+  return there ? entries : [{ id: "response_time", size: "line" }, ...entries];
 }
 
 /**

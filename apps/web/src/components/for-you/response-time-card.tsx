@@ -184,7 +184,7 @@ function Figures({ report, t }: { report: ResponseTimeReport; t: Translate }) {
   );
 }
 
-export function ResponseTimeCard() {
+export function ResponseTimeCard({ startsOpen }: { startsOpen?: boolean }) {
   const t = useT();
   const [chosenDays, setChosenDays] = useLeftAs<ResponseTimeWindow | null>("response days", null);
   const days = chosenDays ?? DEFAULT_WINDOW;
@@ -254,8 +254,7 @@ export function ResponseTimeCard() {
 
   return (
     <Section
-      id="response-time"
-      startsOpen={window.location.hash === "#response-time"}
+      startsOpen={startsOpen}
       label={t("inbox.responseTimeTitle")}
       glance={report.data?.median_seconds == null ? undefined : inWords(t, report.data.median_seconds)}
       action={

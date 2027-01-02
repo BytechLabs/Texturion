@@ -1993,7 +1993,7 @@ describe("GET /v1/invites + DELETE /v1/invites/:id (O/A)", () => {
 });
 
 describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
-  function leaveStub(role: string, opts: { deactivated?: boolean } = {}) {
+  function leaveStub(role: string, opts: { deactivated?: boolean; work?: Record<string, number> } = {}) {
     const sb = supabaseStub(env);
     sb.on(
       "POST",
@@ -2020,6 +2020,7 @@ describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
       conversations: 2,
       tasks: 1,
       bookings: 2,
+      ...opts.work,
     }));
     // The same cleanup surface an owner-initiated removal touches — leaving
     // has to mean the access is over, not that a name left a list (#236).
@@ -2063,6 +2064,22 @@ describe("DELETE /v1/members/me (#406 — leaving on your own)", () => {
       conversations_released: 2,
       tasks_released: 1,
     });
+  });
+
+  it("tells the owner only about tasks that nobody has now, and not one a crewmate is still on", async () => {
+    const sb = leaveStub("member", { work: { conversations: 0, tasks: 3, tasks_nobody_has: 2, bookings: 0 } });
+    const mails: Record<string, unknown>[] = [];
+    stubFetch(jwksRoute(auth), async (url, request) => {
+      if (url.href !== EMAIL_URL) return undefined;
+      mails.push(await sentEmail(request));
+      return Response.json({ MessageId: "email_1" });
+    }, sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/members/me", { method: "DELETE", companyId: COMPANY_ID });
+    await expect(res.json()).resolves.toMatchObject({ tasks_released: 3 });
+    expect(mails).toHaveLength(1);
+    expect(mails[0].text).toContain("nobody has them now: 2 tasks.");
+    expect(mails[0].text).toContain("/tasks?unassigned=1");
   });
 
   it("routes /me ahead of /:id rather than reading it as a member id", async () => {

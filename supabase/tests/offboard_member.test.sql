@@ -317,6 +317,9 @@ begin
   if (v->>'bookings')::int is distinct from 1 then
     raise exception 'OF-6 FAILED: % (want 1 booking moved)', v;
   end if;
+  if (v->>'tasks')::int is distinct from 2 or (v->>'tasks_nobody_has')::int is distinct from 1 then
+    raise exception 'OF-6 FAILED: % (want 2 tasks moved, and 1 that nobody has now)', v;
+  end if;
   if (select assignee_id from public.task_schedule_blocks where id = '0f000000-0000-4000-8000-000000000081')
      is not null then
     raise exception 'OF-6 FAILED: the visit is not waiting for somebody';

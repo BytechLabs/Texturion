@@ -89,14 +89,14 @@ describe(recapWords, () => {
   });
 
   it("opens the people it counts, and the calls when only callers are left", () => {
-    expect(recapText(base)).toContain("\n\nSee who they are: https://app.loonext.com/for-you#response-time\n\n");
+    expect(recapText(base)).toContain("\n\nSee who they are: https://app.loonext.com/for-you?panel=response_time\n\n");
     const callers = (unreached: number) =>
       recapText({
         ...base,
         current: { leads: 40, answered: 40, unanswered: 0, median_seconds: 300, missed_callers: { total: 4, reached: 4 - unreached, unreached } },
       });
-    expect(callers(1)).toContain("\n\nOpen your calls: https://app.loonext.com/calls\n\n");
-    expect(callers(0)).not.toContain("/calls");
+    expect(callers(1)).toContain("\n\nOpen missed calls: https://app.loonext.com/calls?outcome=missed\n\n");
+    expect(callers(0)).not.toContain("/calls?outcome=missed");
   });
 
   it("says nothing about the leak when there is none", () => {

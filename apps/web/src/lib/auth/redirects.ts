@@ -70,11 +70,12 @@ export interface AuthRedirect {
 export function decideAuthRedirect(
   pathname: string,
   isAuthenticated: boolean,
+  search = "",
 ): AuthRedirect | null {
   if (!isAuthenticated && isProtectedPath(pathname)) {
-    const search =
-      pathname === "/for-you" ? "" : `?next=${encodeURIComponent(pathname)}`;
-    return { pathname: "/login", search };
+    // With its filters: a link in an email opens the same list after signing in.
+    const asked = pathname + search;
+    return { pathname: "/login", search: asked === "/for-you" ? "" : `?next=${encodeURIComponent(asked)}` };
   }
   if (isAuthenticated && isAuthPage(pathname)) {
     return { pathname: "/for-you", search: "" };

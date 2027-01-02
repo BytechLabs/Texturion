@@ -25,6 +25,13 @@ describe("middleware redirect logic (SPEC §10, G12)", () => {
     });
   });
 
+  it("keeps the filters of the list a link opens", () => {
+    expect(decideAuthRedirect("/tasks", false, "?unassigned=1")?.search).toBe(`?next=${encodeURIComponent("/tasks?unassigned=1")}`);
+    expect(decideAuthRedirect("/for-you", false, "?panel=response_time")?.search).toBe(
+      `?next=${encodeURIComponent("/for-you?panel=response_time")}`,
+    );
+  });
+
   it("omits the redundant next param for the default landing (/for-you)", () => {
     expect(decideAuthRedirect("/for-you", false)).toEqual({
       pathname: "/login",

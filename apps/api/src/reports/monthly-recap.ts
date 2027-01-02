@@ -118,7 +118,7 @@ export function recapWords(input: {
   const { unanswered, leads } = current;
   const missed = current.missed_callers?.total ? current.missed_callers : null;
   // One button, to the people it is about.
-  const [whoUrl, callsUrl] = [`${appOrigin}/for-you#response-time`, `${appOrigin}/calls`];
+  const [whoUrl, callsUrl] = [`${appOrigin}/for-you?panel=response_time`, `${appOrigin}/calls?outcome=missed`];
   const callsToReturn = unanswered === 0 && missed !== null && missed.unreached > 0;
 
   return (locale) => {
@@ -143,7 +143,7 @@ export function recapWords(input: {
               ? `1 nouveau client sur ${leads} n’a pas eu de réponse.`
               : `${unanswered} nouveaux clients sur ${leads} n’ont pas eu de réponse.`),
           unanswered > 0 && `${unanswered === 1 ? "Voir qui c’est" : "Voir qui ils sont"} : ${whoUrl}`,
-          callsToReturn && `Ouvrir les appels : ${callsUrl}`,
+          callsToReturn && `Ouvrir les appels manqués : ${callsUrl}`,
           `Pour ne plus recevoir ce courriel, désactivez-le dans Paramètres : ${settingsUrl}`,
         ].filter(Boolean).join("\n\n"),
       };
@@ -165,7 +165,7 @@ export function recapWords(input: {
         unanswered > 0 &&
           `${unanswered} of ${leads} new customer${leads === 1 ? "" : "s"} never got an answer.`,
         unanswered > 0 && `See who ${unanswered === 1 ? "it is" : "they are"}: ${whoUrl}`,
-        callsToReturn && `Open your calls: ${callsUrl}`,
+        callsToReturn && `Open missed calls: ${callsUrl}`,
         `To stop these emails, turn them off in Settings: ${settingsUrl}`,
       ].filter(Boolean).join("\n\n"),
     };

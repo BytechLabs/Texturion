@@ -140,7 +140,7 @@ export async function middleware(request: NextRequest) {
     authErrored = true;
   }
 
-  const redirect = decideAuthRedirect(request.nextUrl.pathname, signedIn);
+  const redirect = decideAuthRedirect(request.nextUrl.pathname, signedIn, request.nextUrl.search);
   if (redirect) {
     // Suppress an intermittent protected-path → /login bounce when the check
     // only blipped while a session cookie is present: honoring it hard-reloads

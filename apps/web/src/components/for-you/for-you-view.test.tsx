@@ -24,6 +24,8 @@ const state: {
   scheduleDecisions: CalendarAttentionItem[];
   /** #540: the panels this member has put away. */
   hidden: string[];
+  /** The one answer that gives the response time a line without its whole report. */
+  responseFailed?: boolean;
   /** #736: the member's arranged page, or undefined for the default. */
   layout?: DashboardLayout | null;
   /** The page's first request has not answered yet. */
@@ -73,8 +75,8 @@ vi.mock("@/lib/api/calendar", () => ({
 vi.mock("@/lib/api/reports", () => ({
   useResponseTime: () => ({
     data: undefined,
-    isPending: true,
-    isError: false,
+    isPending: !state.responseFailed,
+    isError: state.responseFailed === true,
     refetch: vi.fn(),
   }),
   // #354: this view now also mounts the pipeline panel. Loaded-with-no-data,
@@ -131,7 +133,10 @@ vi.mock("@/lib/api/me-company", () => ({
 }));
 
 vi.mock("@/lib/use-is-xl", () => ({ useIsXl: () => state.computer ?? false }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (path: string) => world.went.push(path) }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: (path: string) => world.went.push(path) }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock("@/components/shell/phone-line", () => ({ usePhoneLine: () => ({ lines: state.lines ?? [] }) }));
 vi.mock("@/lib/api/conversations", () => ({
   useUpdateConversation: () => ({ isPending: false, mutate: (change: unknown) => world.changed.push(change) }),
@@ -701,6 +706,20 @@ describe("a page the member arranged (#736)", () => {
     state.layout = undefined;
     state.hidden = ["recent_calls"];
     expect(text(show())).not.toContain("Recent calls");
+  });
+
+  it("shows the response time to somebody who took it off and followed the monthly email to it", () => {
+    seeded();
+    state.layout = { panels: [{ id: "tasks", size: "line" }] };
+    state.responseFailed = true;
+    show();
+    expect(screen.queryByText("Response time")).toBeNull();
+    cleanup();
+    window.history.replaceState(null, "", "/?panel=response_time");
+    show();
+    window.history.replaceState(null, "", "/");
+    state.responseFailed = false;
+    expect(screen.getByText("Response time")).toBeInstanceOf(Element);
   });
 
   it("never takes away what needs somebody", () => {

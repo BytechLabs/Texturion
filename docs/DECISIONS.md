@@ -13125,7 +13125,8 @@ four were.
 - **They come from the same rows as the count**, so a phone number somebody may not see leaves both.
 - They are the last thing in the panel, under how fast each phone number and each person is.
 - **The monthly email opens them.** It said "2 of 40 new customers never got an answer" and led nowhere. Its button opens
-  For you on that panel. When only missed callers are left, it opens the calls. The email about somebody who left opens
-  the work nobody has now, and no longer the whole inbox when all they had was tasks.
+  For you on that panel, also for an owner who took it off the page. When only missed callers are left, it opens the
+  missed calls. The email about somebody who left opens the work nobody has now, and counts only that: a task with
+  somebody else on its crew wasn't left behind. A link keeps its filters through signing in.
 - On the website a panel is as somebody left it when they come back from a conversation: open, with the same days and the
   same rows. Nobody starts over after each customer. The phones did this already.

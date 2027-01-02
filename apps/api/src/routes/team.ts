@@ -497,6 +497,7 @@ teamRoutes.delete("/members/me", requireCapability("workspace.access"), notWhile
     outcome: "deactivated" | "already" | "not_found" | "owner" | "bad_destination";
     conversations?: number;
     tasks?: number;
+    tasks_nobody_has?: number;
     bookings?: number;
   };
   if (result.outcome === "not_found" || result.outcome === "owner") {
@@ -543,7 +544,7 @@ teamRoutes.delete("/members/me", requireCapability("workspace.access"), notWhile
 
   // #406 ask 3: a seat just freed and work just landed in triage. The owner
   // should not learn that by noticing threads going unanswered.
-  await notifyOwnerOfDeparture(env, db, companyId, userId, moved);
+  await notifyOwnerOfDeparture(env, db, companyId, userId, { ...moved, tasks: result.tasks_nobody_has ?? moved.tasks });
 
   return c.json({
     conversations_released: moved.conversations,
