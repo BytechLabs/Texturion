@@ -7,7 +7,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { NoticesInReach } from "@/components/ui/notices-in-reach"
-import { keepOpenForCallsAndNotices, keepOpenForNotices } from "@/components/ui/outside-press"
+import { keepOpenForCallsAndNotices, keepOpenForNotices, useTypedWords } from "@/components/ui/outside-press"
 import { useT } from "@/i18n/provider"
 import { currentProofDemand, watchProofDemand } from "@/lib/api/proof"
 
@@ -64,6 +64,7 @@ function DialogContent({
   onPointerDownOutside,
   onInteractOutside,
   onEscapeKeyDown,
+  onFocusCapture,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   /** The part that scrolls. The cross stays in view beside it. */
@@ -75,13 +76,18 @@ function DialogContent({
   const t = useT()
   const isProving = useSyncExternalStore(watchProofDemand, currentProofDemand, () => null) !== null
   const aside = isProving && !asksForProof && "invisible"
+  const typed = useTypedWords()
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={cn(aside)} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onFocusCapture={(event) => {
+          typed.remember(event)
+          onFocusCapture?.(event)
+        }}
         onPointerDownOutside={keepOpenForCallsAndNotices(onPointerDownOutside)}
-        onInteractOutside={keepOpenForCallsAndNotices(onInteractOutside)}
+        onInteractOutside={keepOpenForCallsAndNotices(typed.keepOpen(onInteractOutside))}
         onEscapeKeyDown={keepOpenForNotices(onEscapeKeyDown)}
         className={cn(
           "fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-lg border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",

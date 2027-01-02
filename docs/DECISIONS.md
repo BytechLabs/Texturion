@@ -12769,3 +12769,12 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **What is only a person's own is theirs to ask for:** what they have read, mute and follow, a task they follow, their saved views, their For you page and their notifications.
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
+
+## D356 - A stray touch doesn't throw typed words away
+
+Somebody writes down a new customer or a new task, presses beside the form by accident, and everything is gone. On the website every form did that. On the phones some did and some didn't.
+
+- **Once something is typed in a form, a press beside it or a swipe leaves it open.** The cross, Cancel, Escape and the phone's Back close it, as they always did, because those are pressed on purpose.
+- **Nothing is asked.** A question whether to throw it away would stand in the way each time somebody really wants to leave.
+- **A form nobody typed in closes as before.** So does a search, and a phone sheet with one short name or a code in it, which is typed again in a moment.
+- What a page keeps by itself stays as it is: a text, a note, and the fields that save when they are left.
