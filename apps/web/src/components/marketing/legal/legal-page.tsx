@@ -60,7 +60,7 @@ export function LegalPage({
           { name: breadcrumbLabel, path },
         ])}
       />
-      <article className="mx-auto w-full max-w-[68ch] px-[min(6vw,1.5rem)] md:px-8 [overflow-wrap:anywhere]">
+      <article className="mx-auto w-full max-w-[68ch] px-[min(6vw,1.5rem)] md:px-8 [overflow-wrap:anywhere] [&_:is(th,td)]:[overflow-wrap:break-word] [&_td_code]:[overflow-wrap:anywhere]">
         <header>
           <h1 className="font-display text-[2rem] font-extrabold leading-[1.1] tracking-[-0.01em] text-[color:var(--fr-ink)] sm:text-[2.5rem] text-balance">
             {title}

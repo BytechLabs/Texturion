@@ -12907,3 +12907,14 @@ Somebody new texts at eight in the evening that their shower leaks. The away rep
 - **It is off until an owner turns it on.** A question can't have a link or a field in it, and has to fit in one text. The page says not to ask for card or ID numbers, because answers stay in the inbox.
 - A switch of ours, `kill:front-desk`, stops it everywhere.
 - By phone it would need a price and legal wording, so this is about texts only.
+
+## D358 - a customer's page carries the business's name, and "opened" means a person opened it
+
+A plumber texts a quote. Before the customer reads it, their phone may fetch the link and draw a preview under the text. That preview said "Quote · Loonext" and described a shared inbox for teams: a stranger's name on a request for money. The same fetch also told the plumber that the quote had been opened.
+
+- **The quote, payment and photo pages are titled with the business**: "Quote from Apex Plumbing". Our name, our description and our icon are left out of them, and so out of the preview. The price isn't in the title, because a preview shows on a locked phone.
+- **A quote counts as opened when its page runs in somebody's browser**, not when the link is fetched. The crew chases on that word, and it also hides that a text failed to arrive.
+- **The last day of a quote is the business's day.** It was counted in the reader's time zone, and for a moment in ours, so a price that held until the 23rd could say the 24th.
+- **When our server doesn't answer, the page says that it didn't load and offers to try again.** It used to say that the link was dead and to ask the business for a new one. A link that really doesn't work still gives one answer for every reason (D75).
+- **"Accept this quote" can always be pressed**, and says what is missing: the name, or which price. A grey button explains nothing to somebody who sees this page once.
+- **A page with no link behind it speaks the reader's language**, because there is no business to ask.

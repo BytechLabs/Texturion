@@ -130,7 +130,7 @@ export default function UpdatePasswordPage() {
   if (needsFactor === null) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-8 w-full max-w-64" />
         <div className="space-y-2">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-9 w-full" />

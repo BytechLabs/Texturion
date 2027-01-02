@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, isLocale } from '@loonext/shared';
 import type { PaymentRequestState } from '@loonext/shared';
 
 import { DocumentLanguage } from "@/components/marketing/document-language";
+import { PublicAmount } from "@/components/public/public-amount";
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 
@@ -112,17 +113,15 @@ export function PaymentPage({
       <DocumentLanguage locale={language} />
       {/* WHO is asking, first and largest of the three facts — a payment
           request from an unnamed sender is a phishing text. */}
-      <p className="text-[15px] text-muted-foreground">
+      <h1 className="text-[15px] text-muted-foreground">
         {t("payments.asksFor", { business: businessName ?? "" })}
-      </p>
+      </h1>
       {/* HOW MUCH. The one number on the page, at the one size nobody can
           mistake. Optical, not mathematical: tracking is tightened because
           large numerals read loose at this weight. */}
-      <p className="mt-1 text-5xl font-semibold tracking-tight tabular-nums">
-        {amount}
-      </p>
+      <PublicAmount amount={amount} />
       {/* WHAT FOR, in the business's own words. */}
-      <p className="mt-3 text-[15px] leading-relaxed text-foreground">
+      <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line text-foreground">
         {description}
       </p>
 
