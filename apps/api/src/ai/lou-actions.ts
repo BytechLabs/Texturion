@@ -12,18 +12,22 @@ import type { MemberRole } from "@loonext/shared";
 import { roleHasCapability } from "@loonext/shared";
 
 import { louCardFields, louCardShape, louProposable } from "./lou-card";
+import type { LouLocale } from "./lou-facts";
 import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
-import type { LouOperation, LouPress } from "./lou-operations";
-import { LOU_NEVER, louOperation, louRequestShape } from "./lou-operations";
+import type { LouKeptOutThing, LouOperation, LouPress } from "./lou-operations";
+import { LOU_KEPT_OUT_THINGS, LOU_NO_ACTION, LOU_NOT_YET, LOU_UNDO_WORDS, louKeptOut, louMayBeSetBack, louOperation, louRequestShape, louWhere } from "./lou-operations";
 import { louPathRows, louRowsShape } from "./lou-proposals";
+
+/** The area to ask about for what is in no area: what only the person does, and where. */
+const ELSEWHERE = "elsewhere";
 
 /** The most operations Lou may ask about in one call. */
 export const LOU_ACTIONS_AT_ONCE = 3;
 
 const PRESS_WORDS: Record<LouPress, string> = {
   customer_or_money: "reaches a customer or records money: the person presses for each one",
-  crew_change: "stays inside the crew: one press covers a set, and it can be undone",
+  crew_change: "stays inside the crew: one press covers a set",
   careful: "a setting, a deletion or a merge: the person presses for each one",
 };
 
@@ -56,10 +60,16 @@ export function louActionList(role: MemberRole, about: string | null = null): st
   return groups.filter((group) => group.length > 0).join("\n\n");
 }
 
-/** What a press means for one operation. Some take the stricter press by what the request holds, and the server says which. */
+/**
+ * What a press means for one operation. Some take the stricter press by what the request
+ * holds, and the server says which. An Undo is said only of a change that can have one:
+ * most changes inside the crew have none, and Lou must not promise it of those.
+ */
 function pressWords(operation: LouOperation): string {
-  if (operation.reaches === null || operation.press === "customer_or_money") return PRESS_WORDS[operation.press];
-  return `${PRESS_WORDS[operation.press]}. Where what it holds can end in a text to a customer, such as a new time, done, or something brought back, the person presses for each one`;
+  if (operation.press !== "crew_change") return PRESS_WORDS[operation.press];
+  const back = louMayBeSetBack(operation) ? `. ${LOU_UNDO_WORDS}` : "";
+  if (operation.reaches === null) return `${PRESS_WORDS.crew_change}${back}`;
+  return `${PRESS_WORDS.crew_change}${back}. Where what it holds can end in a text to a customer, such as a new time, done, or something brought back, the person presses for each one`;
 }
 
 function described(operation: LouOperation) {
@@ -75,8 +85,34 @@ function described(operation: LouOperation) {
   };
 }
 
-function whyNot(name: string, role: MemberRole): string {
-  if (LOU_NEVER.includes(name)) return "Lou never does this. The person does it themselves in the app.";
+/** One thing the person does themselves, with where, and with who can where this person cannot. Null where no app has a place for it. */
+function elsewhere(thing: LouKeptOutThing, role: MemberRole, locale: LouLocale): string | null {
+  const { where, who, first } = louWhere(thing, role, locale);
+  if (where === null) return null;
+  if (first !== null) return `${thing.says}: ${first}, then ${where}.`;
+  return who === null ? `${thing.says}: ${where}.` : `${thing.says}: only ${who} can, in ${where}.`;
+}
+
+/**
+ * What a person does themselves, and where, in words for the model: so that Lou can say
+ * what it is and where to go, instead of only that it cannot. A place is said by the name
+ * the screen has in the person's language, and where this person's role cannot do it, who
+ * can. The words are the list's own. Nothing of the request is in them.
+ */
+export function louElsewhere(role: MemberRole, locale: LouLocale = "en"): string {
+  const lines = LOU_KEPT_OUT_THINGS.map((thing) => elsewhere(thing, role, locale)).filter((line) => line !== null);
+  return [
+    "Lou never does these. They are done in the app, and you may say where, with the place's name as written here.",
+    'Where a line says "only", this person cannot do it either: say who can. Where it says "first", say what comes first.',
+    ...lines,
+  ].join("\n");
+}
+
+function whyNot(name: string, role: MemberRole, locale: LouLocale): string {
+  const kept = louKeptOut(name);
+  if (kept !== undefined) return `Lou never does this. ${elsewhere(kept, role, locale) ?? `${kept.says}.`}`;
+  if (LOU_NO_ACTION.includes(name)) return "This is nothing to propose. Answer from what you looked up.";
+  if (Object.hasOwn(LOU_NOT_YET, name)) return "Lou cannot do this yet, so it is the person's to do in the app.";
   const operation = louOperation(name);
   if (operation !== undefined && !roleHasCapability(role, operation.capability)) {
     return "This person's role may not do this.";
@@ -88,7 +124,7 @@ function whyNot(name: string, role: MemberRole): string {
 }
 
 /** The tool: what the named operations take, for somebody with the caller's role. */
-export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
+export const louActionsTool: LouTool<{ readonly role: MemberRole; readonly locale?: LouLocale }> = {
   spec: {
     name: "actions",
     description:
@@ -97,7 +133,7 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
     parameters: {
       type: "object",
       properties: {
-        about: { type: "string", description: "An area from your instructions, such as tasks." },
+        about: { type: "string", description: "An area from your instructions, such as tasks. Or elsewhere, for what only the person does and where." },
         names: {
           type: "array",
           description: "Operation names exactly as listed, such as PATCH /v1/tasks/:id.",
@@ -107,15 +143,16 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
       },
     },
   },
-  run(input, { role }) {
+  run(input, { role, locale = "en" }) {
     const names = Array.isArray(input.names)
       ? input.names.filter((name): name is string => typeof name === "string")
       : [];
     if (names.length === 0) {
       const about = typeof input.about === "string" ? input.about.trim().toLowerCase() : "";
       const areas = louActionAreas(role);
+      if (about === ELSEWHERE) return Promise.resolve({ about, not_lous: louElsewhere(role, locale) });
       if (!areas.includes(about)) {
-        return Promise.reject(new LouToolRefusalError(`Give about, one of: ${areas.join(", ")}. Or give one to three operation names.`));
+        return Promise.reject(new LouToolRefusalError(`Give about, one of: ${areas.join(", ")}. Or give one to three operation names. For what is in none of these, give about: ${ELSEWHERE}.`));
       }
       return Promise.resolve({ about, operations: louActionList(role, about) });
     }
@@ -126,7 +163,7 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
       const operation = offered.get(name.trim());
       if (operation === undefined) {
         // The name is the model's own text: say why, and do not repeat it back at length.
-        refused.push({ name: name.slice(0, 80), why: whyNot(name.trim(), role) });
+        refused.push({ name: name.slice(0, 80), why: whyNot(name.trim(), role, locale) });
       } else {
         actions.push(described(operation));
       }
