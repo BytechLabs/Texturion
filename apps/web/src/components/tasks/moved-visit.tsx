@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircleOff, Repeat, TriangleAlert } from "lucide-react";
+import { MessageCircleOff, Repeat } from "lucide-react";
 
 import { useT } from "@/i18n/provider";
 import { formatWallTimes } from "@/lib/format/time";
@@ -36,12 +36,7 @@ export function WhereItLands({ visit, names, repeats = false, day }: Moved) {
         {visit.was && <span>{t("tasks.planWas", { time: formatWallTimes(visit.was.start, visit.was.end, t.locale) })}</span>}
       </span>
       {visit.was && names.length > 0 && <span className="block text-[13px] text-app-muted">{names.join(", ")}</span>}
-      {visit.assignee_ids.length === 0 && (
-        <span className="mt-0.5 flex items-start gap-1 text-[13px]">
-          <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
-          {t("tasks.planNobody")}
-        </span>
-      )}
+      {visit.assignee_ids.length === 0 && <WarningLine />}
       {visit.warning && <WarningLine warning={visit.warning} />}
       {visit.untold && (
         <span className="mt-0.5 flex items-start gap-1 text-[13px]">

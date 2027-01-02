@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, ListTodo, Plus, Repeat, TriangleAlert, Users } from "lucide-react";
+import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, Hourglass, ListTodo, Plus, Repeat, TriangleAlert, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -14,8 +15,9 @@ import type { RecordAction, RecordSubAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
 
 import { mondayOf, shiftDay, WEEK_DAYS } from "./day-keys";
-import { areAllOff, awayOn, bookedOn, namesOf, needsLook, pastDue, rowsOf, tasksToBook, visitOf, warningText } from "./planner-data";
+import { areAllOff, awayOn, bookedOn, namesOf, needsLook, pastDue, pickedText, rowsOf, tasksOffered, tasksToBook, visitOf, warningText } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWarning, PlannerWeek, TimeOff } from "./planner-data";
+import { useTaskClock } from "./task-clock";
 
 const TASK_MIME = "application/x-loonext-task";
 const BOOKING_MIME = "application/x-loonext-booking";
@@ -176,12 +178,14 @@ function AwayBand({ person, off, shownUntil, onTimeOff, className }: {
 }
 
 /** What is wrong with a visit, wherever one is shown. */
-export function WarningLine({ warning, className }: { warning: PlannerWarning; className?: string }) {
+/** What is wrong with a visit. Without a `warning`, that nobody goes yet. */
+export function WarningLine({ warning, className }: { warning?: PlannerWarning; className?: string }) {
   const t = useT();
+  const clock = useTaskClock();
   return (
     <span className={cn("mt-0.5 flex items-start gap-1 text-[13px]", className)}>
       <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" strokeWidth={2} aria-hidden />
-      <span>{warningText(warning, t)}</span>
+      <span>{warning ? warningText(warning, clock, t) : t("tasks.planNobody")}</span>
     </span>
   );
 }
@@ -200,12 +204,13 @@ function BookingCard({ booking, late, moves, task, isUnderOff, draggable, roomy,
   onOpen: (booking: PlannerBooking) => void;
 }) {
   const t = useT();
+  const clock = useTaskClock();
   const warning = booking.warning ?? late;
   const isSaidAbove = isUnderOff && warning?.reason === "off";
   const time = formatWallTimes(booking.start, booking.end, t.locale);
   const place = task.place?.join(", ");
   return (
-    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning && warningText(warning, t)].filter(Boolean).join("\n")}
+    <button type="button" draggable={draggable} title={roomy ? undefined : [task.title, place, time, warning && warningText(warning, clock, t)].filter(Boolean).join("\n")}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData(BOOKING_MIME, (moves ?? [booking]).map(({ id }) => id).join(","));
@@ -504,26 +509,40 @@ function WeekStrip({ week, date, onDate }: { week: PlannerWeek; date: string; on
 
 const isOverdue = (task: PlannerTask, today: string) => task.due !== null && task.due < today;
 
-/** The day a task is due, with the triangle once that has passed. */
+/** What to know about a task without a day. Amber when it is somebody's turn. */
+function SignedLine({ icon: Sign, isLate = false, children }: { icon: LucideIcon; isLate?: boolean; children: string }) {
+  return (
+    <span className={cn("flex items-start gap-1.5 text-[13px]", isLate ? "text-warning" : "text-app-muted")}>
+      <Sign className="mt-0.5 size-4 shrink-0" strokeWidth={isLate ? 2 : 1.75} aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+/** Whose turn it is once a customer was texted times: theirs until they answer. */
+function OfferLine({ pickedAt, name }: { pickedAt: string | null; name?: string | null }) {
+  const t = useT();
+  const clock = useTaskClock();
+  if (pickedAt === null) {
+    return <SignedLine icon={Hourglass}>{name ? t("tasks.planPicking", { name }) : t("tasks.offerWaiting")}</SignedLine>;
+  }
+  return <SignedLine icon={TriangleAlert} isLate>{pickedText(pickedAt, name, clock, t)}</SignedLine>;
+}
+
+/** The day a task is due, with the triangle once that has passed. Or what its customer has to do with the day. */
 export function DueLine({ task, today }: { task: PlannerTask; today: string }) {
   const t = useT();
+  if (task.offer) return <OfferLine pickedAt={task.offer.picked_at} name={task.customer_text?.customer} />;
   const isLate = isOverdue(task, today);
   const date = isLate ? task.due : (task.last_day ?? task.due);
   if (!date) return null;
   const day = formatScheduleDay(date, t.locale);
-  if (isLate) {
-    return (
-      <span className="flex items-center gap-1.5 text-[13px] text-warning">
-        <TriangleAlert className="size-4 shrink-0 text-warning" strokeWidth={2} aria-hidden />
-        {t("inbox.forYouWhyOverdueSince", { when: day })}
-      </span>
-    );
-  }
+  if (isLate) return <SignedLine icon={TriangleAlert} isLate>{t("inbox.forYouWhyOverdueSince", { when: day })}</SignedLine>;
   const visited = date < today ? "tasks.planLastVisit" : "tasks.planBookedUntil";
   return <span className="block text-[13px] text-app-muted">{t(task.last_day ? visited : "tasks.planDue", { day })}</span>;
 }
 
-/** What is waiting for a day, one line until it is pressed. Absent when nothing waits. */
+/** What is waiting for a day, one line until it is pressed, with the customers who are picking one below it. Absent when nothing waits. */
 export function ToBookLine({ week, onBookAll, onPick }: {
   week: PlannerWeek;
   onBookAll: () => void;
@@ -532,27 +551,37 @@ export function ToBookLine({ week, onBookAll, onPick }: {
   const t = useT();
   const [isOpen, setIsOpen] = useState(false);
   const waiting = tasksToBook(week);
-  if (waiting.length === 0) return null;
-  const isOne = waiting.length === 1;
-  const isLate = waiting.some((task) => isOverdue(task, week.today));
+  const offered = tasksOffered(week);
+  const counted = waiting.length > 0 ? waiting : offered;
+  if (counted.length === 0) return null;
+  const isOne = counted.length === 1;
+  const isLate = waiting.some((task) => Boolean(task.offer) || isOverdue(task, week.today));
+  const Sign = waiting.length > 0 ? ListTodo : Hourglass;
+  const [one, many] = waiting.length > 0
+    ? ["tasks.planWaitingOne", "tasks.planWaitingMany"] as const
+    : ["tasks.planPickingOne", "tasks.planPickingMany"] as const;
   return (
     <section className="overflow-hidden rounded-app-card border border-app-line bg-app-paper">
       <div className="flex items-center gap-2 pr-3">
         <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}
-          className={cn("flex min-h-13 min-w-0 flex-1 items-center gap-3 pl-4 text-left text-[15px] font-semibold", RING)}>
+          className={cn("flex min-h-13 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left text-[15px] font-semibold", RING)}>
           {isLate
             ? <TriangleAlert className="size-5 shrink-0 text-warning" strokeWidth={1.75} role="img" aria-label={t("tasks.planNeedsLook")} />
-            : <ListTodo className="size-5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />}
-          <span className="min-w-0">{t(isOne ? "tasks.planWaitingOne" : "tasks.planWaitingMany", { count: waiting.length })}</span>
+            : <Sign className="size-5 shrink-0 text-app-muted" strokeWidth={1.75} aria-hidden />}
+          <span className="min-w-0">{t(isOne ? one : many, { count: counted.length })}</span>
           <ChevronDown className={cn("size-4 shrink-0 text-app-muted transition-transform", isOpen && "rotate-180")} strokeWidth={1.75} aria-hidden />
         </button>
-        <Button variant="outline" size="sm" onClick={() => (isOne && !waiting[0].goes_on ? onPick(waiting[0]) : onBookAll())}>
-          {t(isOne ? "tasks.planBook" : "tasks.planBookAll")}
-        </Button>
+        {waiting.length > 0 && (
+          <Button variant="outline" size="sm" onClick={() => (isOne && !waiting[0].goes_on && !waiting[0].offer ? onPick(waiting[0]) : onBookAll())}>
+            {t(isOne ? "tasks.planBook" : "tasks.planBookAll")}
+          </Button>
+        )}
       </div>
       {isOpen && (
         <ul className="divide-y divide-app-line-soft border-t border-app-line-soft lg:grid lg:grid-cols-3 lg:divide-y-0">
-          {waiting.map((task) => <WaitingTask key={task.id} task={task} today={week.today} onPick={onPick} />)}
+          {[...waiting, ...offered].map((task) => (
+            <WaitingTask key={task.id} task={task} today={week.today} onPick={onPick} startsRow={task === offered[0]} />
+          ))}
           {week.more_tasks && <li className="px-4 py-2.5 text-[13px] text-app-muted">{t("tasks.planMoreTasks")}</li>}
         </ul>
       )}
@@ -560,14 +589,15 @@ export function ToBookLine({ week, onBookAll, onPick }: {
   );
 }
 
-function WaitingTask({ task, today, onPick }: {
+function WaitingTask({ task, today, onPick, startsRow }: {
   task: PlannerTask;
   today: string;
   onPick: (task: PlannerTask) => void;
+  startsRow: boolean;
 }) {
   return (
-    <li>
-      <button type="button" draggable onClick={() => onPick(task)}
+    <li className={startsRow ? "lg:col-start-1" : undefined}>
+      <button type="button" draggable={!task.offer} onClick={() => onPick(task)}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData(TASK_MIME, task.id);

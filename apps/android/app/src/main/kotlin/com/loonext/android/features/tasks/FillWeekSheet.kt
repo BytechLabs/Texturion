@@ -150,11 +150,10 @@ internal fun FillWeekSheet(
         },
     ) {
         val (again, once) = shown?.visits.orEmpty().partition { it.carried }
-        val nobody = t("contactsTasks.planNobody")
         fun said(visit: FilledVisit) = listOfNotNull(
             TimestampFormat.timeRange(LocalTime.parse(visit.start), LocalTime.parse(visit.end), locale),
             // A line ends between two names and not inside one.
-            (joinNames(visit.assignee_ids.map { nameOf(it).replace(' ', '\u00A0') }, locale) ?: nobody).takeIf { week.people.size > 1 },
+            joinNames(visit.assignee_ids.map { nameOf(it).replace(' ', '\u00A0') }, locale)?.takeIf { week.people.size > 1 },
         ).joinToString(", ")
 
         /** Nothing else of this list is in the way of a visit that was worked out, only of one that somebody chose. */
@@ -185,6 +184,7 @@ internal fun FillWeekSheet(
                     val line = if (isOneDay) said(days.first()) else "${weekdays(days, locale)}, ${said(days.first())}"
                     Text(line, style = MaterialTheme.typography.bodySmall)
                 }
+                if (visits.any { it.assignee_ids.isEmpty() }) WarningLine(t("contactsTasks.planNobody"))
                 visits.first().takeIf { !it.carried }?.let(::warningOf)?.let { WarningRow(it) }
             }
         }
@@ -236,7 +236,11 @@ internal fun FillWeekSheet(
                 if (noRoom.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SheetHeading(t("contactsTasks.planNoRoom"))
-                        for (task in noRoom) NoRoomRow(task, week.today) { changing = BookingStart(taskId = task.id) }
+                        for (task in noRoom) NoRoomRow(task, week.today) {
+                            // What a customer picked stays on its day, when that day is here.
+                            val picked = task.offer?.picked?.takeIf { it.date in week.days }
+                            changing = BookingStart(taskId = task.id, planned = picked?.let { PlannedTime(listOf(it.date), it.start, it.end) })
+                        }
                     }
                 }
             }

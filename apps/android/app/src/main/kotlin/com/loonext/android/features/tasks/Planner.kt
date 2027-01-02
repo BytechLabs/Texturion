@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Repeat
@@ -49,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -72,6 +76,7 @@ import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.features.thread.TitleWithArrow
 import com.loonext.android.ui.common.ActionGroup
@@ -396,7 +401,7 @@ internal fun Planner(
                         ToBookLine(
                             week,
                             onBookAll = { filling = true },
-                            onPick = { open(BookingStart(taskId = it.id)) },
+                            onPick = { if (it.offer == null) open(BookingStart(taskId = it.id)) else onOpenTask(it.id) },
                         )
                     }
                     WeekSwitcher(monday, isToday = date == today, onToday = { picked = today }) {
@@ -873,22 +878,29 @@ internal fun Modifier.awayStripes(): Modifier {
     }
 }
 
-/** What is waiting for a day, one line until it is pressed. Not there when nothing waits. */
+/**
+ * What is waiting for a day, one line until it is pressed, with the customers who are picking one below it. Not there
+ * when nothing waits.
+ */
 @Composable
 private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (PlannerTask) -> Unit) {
     val waiting = week.toBook()
+    val offered = week.offered()
+    val counted = waiting.ifEmpty { offered }
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    if (waiting.isEmpty()) return
+    if (counted.isEmpty()) return
     val toggle = { isOpen = !isOpen; true }
     val one = waiting.singleOrNull()
-    val isLate = waiting.any { it.isOverdue(week.today) }
+    val isLate = waiting.any { it.offer != null || it.isOverdue(week.today) }
     PaperCard(Modifier.fillMaxWidth()) {
         BesideOrUnderIfNeeded(
             trail = {
-                SecondaryButton(
-                    onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() },
-                    compact = true,
-                ) { Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll")) }
+                if (waiting.isNotEmpty()) {
+                    SecondaryButton(
+                        onClick = { if (one != null && !one.goes_on && one.offer == null) onPick(one) else onBookAll() },
+                        compact = true,
+                    ) { Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll")) }
+                }
             },
             modifier = Modifier.padding(end = 10.dp),
             gap = 0.dp,
@@ -899,19 +911,28 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
             Row(
                 place.clickable(role = Role.Button) { isOpen = !isOpen }
                     .semantics { if (isOpen) collapse(action = toggle) else expand(action = toggle) }
-                    .heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp),
+                    .heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val quiet = MaterialTheme.colorScheme.onSurfaceVariant
                 Icon(
-                    if (isLate) Icons.Outlined.WarningAmber else Icons.Outlined.Checklist,
+                    when {
+                        isLate -> Icons.Outlined.WarningAmber
+                        waiting.isEmpty() -> Icons.Outlined.HourglassEmpty
+                        else -> Icons.Outlined.Checklist
+                    },
                     contentDescription = t("contactsTasks.planNeedsLook").takeIf { isLate },
                     tint = if (isLate) warningInk() else quiet,
                     modifier = Modifier.size(IconSize.Default),
                 )
                 Text(
-                    if (one != null) t("contactsTasks.planWaitingOne") else t("contactsTasks.planWaitingMany", "count" to waiting.size.toString()),
+                    when {
+                        one != null -> t("contactsTasks.planWaitingOne")
+                        waiting.isNotEmpty() -> t("contactsTasks.planWaitingMany", "count" to waiting.size.toString())
+                        offered.size == 1 -> t("contactsTasks.planPickingOne")
+                        else -> t("contactsTasks.planPickingMany", "count" to offered.size.toString())
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -922,7 +943,7 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
             }
         }
         if (isOpen) {
-            for (task in waiting) {
+            for (task in waiting + offered) {
                 RowDivider()
                 ToBookRow(task, week.today) { onPick(task) }
             }
@@ -1003,9 +1024,19 @@ private fun ToBookRow(task: PlannerTask, today: String, onOpen: () -> Unit) {
     }
 }
 
-/** The day a task is due, with the triangle once that has passed. */
+/** Whose turn it is once a customer was texted times: theirs until they answer. */
+@Composable
+private fun OfferLine(offer: OfferedDay, name: String?) {
+    val words = offerLine(offer.picked_at, workspaceNow(), LocalAppLocale.current, name)
+    if (offer.picked_at != null) return WarningLine(words, ink = warningInk())
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    SignedLine(Icons.Outlined.HourglassEmpty, words, tint = quiet, ink = quiet)
+}
+
+/** The day a task is due, with the triangle once that has passed. Or what its customer has to do with the day. */
 @Composable
 internal fun DueLine(task: PlannerTask, today: String) {
+    task.offer?.let { return OfferLine(it, task.customer_text?.customer) }
     val isLate = task.isOverdue(today)
     val date = if (isLate) task.due else task.last_day ?: task.due
     val day = TimestampFormat.weekdayDate(LocalDate.parse(date ?: return), false, LocalAppLocale.current)
@@ -1056,14 +1087,28 @@ private fun Muted(text: String) = Text(
 
 @Composable
 internal fun WarningRow(warning: PlannerWarning) {
-    warningText(warning, LocalAppLocale.current)?.let { WarningLine(it) }
+    val locale = LocalAppLocale.current
+    val words = when (warning.reason) {
+        "picked" -> offerLine(warning.pickedAt, workspaceNow(), locale, warning.customer)
+        else -> warningText(warning, locale)
+    }
+    words?.let { WarningLine(it) }
 }
 
 @Composable
-internal fun WarningLine(text: String, modifier: Modifier = Modifier, ink: Color = Color.Unspecified) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = ink)
+internal fun WarningLine(text: String, modifier: Modifier = Modifier, ink: Color = Color.Unspecified) =
+    SignedLine(Icons.Outlined.WarningAmber, text, tint = warningInk(), ink = ink, modifier = modifier)
+
+/** The sign stands beside the first line, and grows with the words. */
+@Composable
+private fun SignedLine(sign: ImageVector, text: String, tint: Color, ink: Color, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.bodySmall
+    val (line, size) = with(LocalDensity.current) { style.lineHeight.toDp() to IconSize.Small.value.sp.toDp() }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.height(line), contentAlignment = Alignment.Center) {
+            Icon(sign, contentDescription = null, tint = tint, modifier = Modifier.size(size))
+        }
+        Text(text, style = style, color = ink)
     }
 }
 
@@ -1078,6 +1123,11 @@ internal fun warningText(warning: PlannerWarning, locale: String): String? = whe
     )
     "window" -> AppStrings.translate(locale, "contactsTasks.planWarnWindow")
     "hours" -> AppStrings.translate(locale, "contactsTasks.planWarnHours")
+    "offered" -> if (warning.customer.isNullOrBlank()) {
+        AppStrings.translate(locale, "contactsTasks.planWarnOfferedSomebody")
+    } else {
+        AppStrings.translate(locale, "contactsTasks.planWarnOffered", mapOf("name" to warning.customer))
+    }
     "due" -> warning.due?.let {
         AppStrings.translate(
             locale,

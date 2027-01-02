@@ -32,7 +32,7 @@ import { louCard, louCardRefusal, louProposable } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_REACHES, louCheckRequest, louMayBeSetBack } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, LOU_REACH, louKeptAs } from "./lou-proposals";
+import { LOU_ONE_THING, LOU_REACH, louIsOver, louKeptAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouReader } from "./lou-reader";
 import { louNotToThem, louRuledOut, louSee, louStable } from "./lou-seen";
@@ -403,6 +403,8 @@ async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map
     if (check.press !== one.proposal.press || !alike(check.reaches, one.proposal.reaches)) return "changed";
     if (!alike(check.body, one.proposal.body) || !alike(check.query, one.proposal.query)) return "changed";
     if (louSentFor(one.proposal, one.id) === null) return "changed";
+    // What was to come when its card was made and is over now is not run: a card can wait for a day.
+    if (louIsOver(one.proposal.op, one.proposal.body, pressing.showing) !== null) return "changed";
   }
   // What is only ever done to somebody else is never run on the person's own row, on somebody who has left
   // or on whoever it is never done to, whatever was kept.
