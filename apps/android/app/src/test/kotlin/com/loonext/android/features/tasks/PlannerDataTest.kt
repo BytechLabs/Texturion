@@ -153,6 +153,13 @@ class PlannerDataTest {
         }
         assertEquals("10:30" to "11:30", week.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU)))
         assertEquals("08:00" to "09:00", week.timesInPlan(planned, listOf("sam"), listOf("sam"), listOf(FRI)))
+        // One that is booked keeps the time it has, unless somebody is busy then and another time is free.
+        val moves = PlannerBooking("m1", "faucet", "dana", WED, "14:00", "15:30")
+        assertEquals("14:00" to "15:30", week.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
+        val busy = week.copy(bookings = listOf(PlannerBooking("m2", "paint", "sam", THU, "15:00", "16:00")))
+        assertEquals("10:30" to "11:30", busy.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
+        val full = busy.copy(bookings = listOf(PlannerBooking("m2", "paint", "sam", THU, "08:00", "16:00")))
+        assertEquals("14:00" to "15:30", full.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
     }
 
     @Test

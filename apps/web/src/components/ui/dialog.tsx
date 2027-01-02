@@ -90,7 +90,8 @@ function DialogContent({
         onInteractOutside={keepOpenForCallsAndNotices(typed.keepOpen(onInteractOutside))}
         onEscapeKeyDown={keepOpenForNotices(onEscapeKeyDown)}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-lg border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          // Clipped and not hidden, or bringing a row into view scrolls this box too and cuts off the title.
+          "fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col overflow-clip rounded-lg border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
           className,
           aside
         )}
@@ -101,6 +102,8 @@ function DialogContent({
           data-slot="dialog-body"
           className={cn(
             "grid min-h-0 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-6",
+            // What the keyboard or the app brings into view stops clear of the title and the buttons that stay.
+            "has-[[data-pinned]]:scroll-py-20",
             showCloseButton && CLEAR_OF_CLOSE,
             bodyClassName
           )}
@@ -110,7 +113,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-md bg-inherit text-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset disabled:pointer-events-none md:top-2 md:right-2 md:size-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-0.5 right-0.5 z-20 grid size-11 place-items-center rounded-md bg-inherit text-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset disabled:pointer-events-none md:top-2 md:right-2 md:size-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">{t("common.close")}</span>
@@ -121,11 +124,23 @@ function DialogContent({
   )
 }
 
-function DialogHeader({ className, ...props }: ComponentProps<"div">) {
+function DialogHeader({
+  className,
+  isPinned = false,
+  ...props
+}: ComponentProps<"div"> & {
+  /** Stays in view while a long dialog scrolls behind it, so the cross beside it never lies over what scrolls. */
+  isPinned?: boolean
+}) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      data-pinned={isPinned || undefined}
+      className={cn(
+        "flex flex-col gap-2 text-center sm:text-left",
+        isPinned && "sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pt-6 pb-2",
+        className
+      )}
       {...props}
     />
   )

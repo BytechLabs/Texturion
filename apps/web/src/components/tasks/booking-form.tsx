@@ -23,7 +23,7 @@ import { BookingDaysGrid } from "./booking-days-grid";
 import { AddButton } from "./field-row";
 import { OfferTimes } from "./offer-times";
 import { addMinutes, areAllOff, clashOf, hasWork, minutesBetween, nextWorkingDay, tasksToBook, timesInPlan, useBookingDays, usualTimes, visitOf, visitsLeft, withVisits, workingDayAfter } from "./planner-data";
-import type { BookingChoice, FilledVisit, PlannerBooking, PlannerWeek } from "./planner-data";
+import type { BookingChoice, FilledVisit, PlannerBooking, PlannerWarning, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { useZoneElsewhere } from "./task-clock";
 import { repeatSummary, USUAL_REPEATS } from "./task-planning";
@@ -40,17 +40,20 @@ export interface BookingStart {
   booking?: PlannerBooking;
   /** The visit another day comes after: the same people, for the same hours. */
   after?: PlannerBooking;
-  /** When "Book all" would have it, or nothing when it found no room. It isn't booked yet. */
-  planned?: { dates: string[]; start: string; end: string } | null;
+  /** When a list that isn't saved yet has it, or nothing when it found no room. With a `booking` it moves there. */
+  planned?: { dates: string[]; start: string; end: string; warning?: PlannerWarning | null } | null;
 }
 
 const toggled = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
+/** What comes up after a press is seen on a small phone too, where it would stand behind the button. */
+const show = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
+
 /** Who a booking starts with: the only person there is, else the row it was made in, else the people on the task. */
-function likelyPeople(week: PlannerWeek, { booking, after, assigneeIds, taskId }: BookingStart): string[] {
+function likelyPeople(week: PlannerWeek, { booking, after, assigneeIds, taskId, planned }: BookingStart): string[] {
   if (week.people.length === 1) return [week.people[0].id];
-  const like = booking ?? after;
+  const like = planned ? undefined : booking ?? after;
   if (like) return visitOf(week, like).flatMap((visit) => visit.assignee_id ?? []);
   if (assigneeIds) return assigneeIds;
   const known = new Set(week.people.map((person) => person.id));
@@ -80,14 +83,14 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
   const week = besides ? withVisits(shown.all, besides) : shown.all;
   const isInPlan = planned !== undefined;
   /** A visit already booked is moved: another day or person takes the place of the one chosen. */
-  const [adding, setAdding] = useState(!editing);
+  const [adding, setAdding] = useState(!editing || isInPlan);
   /** One that is only planned moves to another day too, unless the job has several. */
   const addsDays = adding && (!isInPlan || (planned?.dates.length ?? 0) > 1);
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
   const [people, setPeople] = useState(() => likelyPeople(week, start));
   const [dates, setDates] = useState(() => planned?.dates ??
     [editing?.date ?? start.date ?? (start.after ? workingDayAfter(week, people[0], start.after.date) : nextWorkingDay(week, people[0], start.from))]);
-  const like = editing ?? start.after ?? (addsDays ? planned : null);
+  const like = isInPlan ? (addsDays ? planned : null) : editing ?? start.after;
   const [typedTimes, setTypedTimes] = useState(like ? { start: like.start, end: like.end } : null);
   const [later, setLater] = useState(false);
   const [repeatKey, setRepeatKey] = useState<string>(NEVER);
@@ -110,7 +113,7 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
   });
   const task = week.tasks.find((candidate) => candidate.id === taskId);
   const times = typedTimes ?? (planned
-    ? timesInPlan(week, { ...planned, assigneeIds: start.assigneeIds ?? [] }, people, dates)
+    ? timesInPlan(week, { ...planned, assigneeIds: start.assigneeIds ?? [], booking: editing }, people, dates)
     : usualTimes(week, task, people[0], dates));
   const chosen = week.people.filter((person) => people.includes(person.id));
   /** What can be added to this visit. The task's own page adds a day itself. */
@@ -122,7 +125,10 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
   const repeat = task?.repeats ? undefined : USUAL_REPEATS.find(({ label }) => label === repeatKey);
   const visit = editing ? visitOf(week, editing) : [];
   const left = visitsLeft(week, visit);
-  const clash = clashOf(week, { taskId, assigneeIds: people, dates, ...times }, visit);
+  /** The drive there is only known to the server, so what it said counts until something changes. */
+  const isAsPlanned = JSON.stringify([people, dates, times.start, times.end]) ===
+    JSON.stringify([start.assigneeIds, planned?.dates, planned?.start, planned?.end]);
+  const clash = isAsPlanned && planned?.warning ? planned.warning : clashOf(week, { taskId, assigneeIds: people, dates, ...times }, visit);
   /** What the form was opened for. Its name leads to its own page. */
   const named = start.taskId || editing ? task : undefined;
   const saveLabel = editing ? "common.save" : "tasks.planBook";
@@ -142,7 +148,7 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
 
   return (
     <DialogContent className="sm:max-w-md">
-      <DialogHeader>
+      <DialogHeader isPinned>
         <DialogTitle className="px-4 leading-tight sm:pr-6 sm:pl-0">
           {named && !changed && onOpenTask ? (
             <button type="button" title={t("tasks.planOpenTask")} onClick={() => onOpenTask(named.id)}
@@ -214,7 +220,7 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
           {zone && <p className="-mt-1 text-sm text-app-muted min-[360px]:col-span-2">{zone}</p>}
-          <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <WarningLine warning={clash} className="mt-0" />}</div>
+          <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <div ref={show}><WarningLine warning={clash} className="mt-0" /></div>}</div>
         </div>
         {task?.repeats
           ? onOpenTask && <button type="button" disabled={changed} onClick={() => onOpenTask(task.id)}
@@ -229,7 +235,7 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
               ]} />
             </div> : <AddButton icon={Repeat} className="-ml-2 px-2 text-app-muted" onClick={() => setChoosesRepeat(true)}>{t("tasks.repeat")}</AddButton>)}
         <DialogFooter isPinned className="flex-row flex-wrap items-center gap-2 sm:justify-between">
-          {editing && task?.repeats && (
+          {editing && !isInPlan && task?.repeats && (
             <label className="flex min-h-9 w-full items-center gap-2 text-sm">
               <Checkbox checked={later} onCheckedChange={(checked) => setLater(checked === true)} />
               {t("tasks.planLaterToo")}

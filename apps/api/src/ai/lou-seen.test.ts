@@ -6,7 +6,7 @@ import { louShown } from "./lou-facts";
 import { louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
-import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louSee } from "./lou-seen";
+import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louSee, louUnclearCrew } from "./lou-seen";
 
 const showing = { timezone: "America/Toronto", locale: "en" as const };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -237,6 +237,181 @@ describe("what a record is called", () => {
     }
   });
 
+  it("calls a row on the team as its person, and has no name for it where another of the crew reads the same", async () => {
+    const off = proposal("DELETE /v1/members/:id", { id: id(11) }, null);
+    const take = { ...off, query: { reassign_to: id(4) }, press: "careful" as const };
+    const row = { lou_id: id(11), name: "Alex Chen", role: "member", gone: false };
+    const alex = { lou_id: id(2), lou_row: id(11), name: "Alex Chen", role: "member", gone: false };
+    const pat = { lou_id: id(4), lou_row: id(14), name: "Pat Lane", role: "admin", gone: false };
+    const card = async (others: LouRow[]) => {
+      const reader = reading({ company_members: [row], profiles: [alex, pat, ...others] });
+      const [seen] = await louSee([take], { reader, showing, currency: "usd" });
+      return { seen, card: seen === undefined ? null : louCard(take, seen, showing), reader };
+    };
+    const alone = await card([]);
+    expect(alone.seen?.names.get(id(11))).toStrictEqual({ name: "Alex Chen", which: "Member", quoted: false });
+    expect(alone.seen?.names.get(id(4))).toStrictEqual({ name: "Pat Lane", which: "Admin", quoted: false });
+    expect(alone.card).toMatchObject({ about: { text: "Alex Chen", which: "Member" }, lines: [{ now: [{ text: "Pat Lane", which: "Admin" }] }] });
+    // The row is read by its own id, with its person's name, and a change of that person's name moves the card.
+    const own = alone.reader.asked.find((query) => query.text.includes('from "company_members" as r where'));
+    expect(own?.text).toContain("from profiles as p where p.user_id = r.user_id");
+    expect(own?.text).toContain("jsonb_build_array(r.user_id)");
+    // Another of the crew who reads like the one leaving: the card could not say which of them goes.
+    const twin = await card([{ lou_id: id(3), lou_row: id(13), name: "alex  chen", role: "member", gone: false }]);
+    expect(twin.seen?.names.get(id(11))).toBeUndefined();
+    expect(twin.card).toBeNull();
+    // The same where nobody gets the work, so that the row on the team is the only one of the crew the card names.
+    const lone = { ...off, query: {}, press: "careful" as const };
+    const crew = [alex, pat, { lou_id: id(3), lou_row: id(13), name: "alex  chen", role: "member", gone: false }];
+    const [unnamed] = await louSee([lone], { reader: reading({ company_members: [row], profiles: crew }), showing, currency: "usd" });
+    expect(unnamed?.names.get(id(11))).toBeUndefined();
+    const [clear] = await louSee([lone], { reader: reading({ company_members: [row], profiles: [alex, pat] }), showing, currency: "usd" });
+    expect(clear?.names.get(id(11))).toStrictEqual({ name: "Alex Chen", which: "Member", quoted: false });
+    // Another who reads like the one who gets the work.
+    const other = await card([{ lou_id: id(5), lou_row: id(15), name: "Pat Lane", role: "admin", gone: false }]);
+    expect(other.seen?.names.get(id(4))).toBeUndefined();
+    expect(other.card).toBeNull();
+    // The crew is told apart by their rows on the team too: the tool refuses before anything is kept.
+    const unclear = await louUnclearCrew(reading({ profiles: [alex, pat, { lou_id: id(3), lou_row: id(13), name: "Alex Chen", role: "member", gone: false }] }), showing);
+    expect([...unclear].toSorted()).toEqual([id(2), id(3), id(11), id(13)].toSorted());
+    expect([...louCrewNamed([take])].toSorted()).toEqual([id(4), id(11)].toSorted());
+  });
+
+  it("calls a time off by whose it is and its days, and has no name for it where that person reads like another", async () => {
+    const gone = { ...proposal("DELETE /v1/planner/time-off/:id", { id: id(21) }, null), query: { day: "2027-03-10", days: 7, undo: "false" } };
+    const off = { lou_id: id(21), who: "Alex Chen", first: "2027-03-12", last: "2027-03-14", lou_from: [id(2)], lou_crew: id(2) };
+    const alex = { lou_id: id(2), lou_row: id(11), name: "Alex Chen", role: "member", gone: false };
+    const pat = { lou_id: id(4), lou_row: id(14), name: "Pat Lane", role: "admin", gone: false };
+    const day = (written: string, locale: "en" | "fr" = "en") => louShown(written, { ...showing, locale });
+    const seeing = async (tables: Record<string, LouRow[]>, locale: "en" | "fr" = "en") => {
+      const reader = reading(tables);
+      const [seen] = await louSee([gone], { reader, showing: { ...showing, locale }, currency: "usd" });
+      return { seen, reader, card: seen === undefined ? null : louCard(gone, seen, { ...showing, locale }) };
+    };
+    const clear = await seeing({ member_time_off: [off], profiles: [alex, pat] });
+    expect(clear.seen?.names.get(id(21))).toStrictEqual({ name: "Time off for Alex Chen", which: `${day("2027-03-12")} to ${day("2027-03-14")}`, quoted: false });
+    expect(clear.card).toMatchObject({ title: "Remove time off", about: { text: "Time off for Alex Chen", which: `${day("2027-03-12")} to ${day("2027-03-14")}` }, lines: [], press: "crew_change" });
+    // Whose it is and the days are read of the row itself, and a new name for that person moves the card.
+    const own = clear.reader.asked.find((query) => query.text.includes('from "member_time_off" as r where'));
+    expect(own?.text).toContain("r.starts_on::text as first, r.ends_on::text as last");
+    expect(own?.text).toContain("jsonb_build_array(r.user_id) as lou_from");
+    expect(own?.text).toContain("r.user_id::text as lou_crew");
+    // One day is said once.
+    const oneDay = await seeing({ member_time_off: [{ ...off, last: "2027-03-12" }], profiles: [alex, pat] });
+    expect(oneDay.seen?.names.get(id(21))?.which).toBe(day("2027-03-12"));
+    // In French, in the app's own words.
+    const french = await seeing({ member_time_off: [off], profiles: [alex, pat] }, "fr");
+    expect(french.seen?.names.get(id(21))).toStrictEqual({ name: "Congés de Alex Chen", which: `Du ${day("2027-03-12", "fr")} au ${day("2027-03-14", "fr")}`, quoted: false });
+    // Nobody to name, or no days: no name, and so no card.
+    for (const less of [{ who: null }, { first: null }, { last: "" }]) {
+      const none = await seeing({ member_time_off: [{ ...off, ...less }], profiles: [alex, pat] });
+      expect(none.seen?.names.get(id(21)), JSON.stringify(less)).toBeUndefined();
+      expect(none.card).toBeNull();
+    }
+    // Another of the crew who reads like the one who is off: the card could not say whose days they are.
+    const twin = await seeing({ member_time_off: [off], profiles: [alex, pat, { lou_id: id(3), lou_row: id(13), name: "alex  chen", role: "member", gone: false }] });
+    expect(twin.seen?.names.get(id(21))).toBeUndefined();
+    expect(twin.card).toBeNull();
+    // A twin of somebody else changes nothing.
+    const others = await seeing({ member_time_off: [off], profiles: [alex, pat, { lou_id: id(5), lou_row: id(15), name: "Pat Lane", role: "admin", gone: false }] });
+    expect(others.card).not.toBeNull();
+  });
+
+  it("finds days off for somebody who is off the team, or who cannot be read, and reads each person once", async () => {
+    const add = (who: unknown) => proposal("POST /v1/planner/time-off", {}, { assignee_id: who, from: "2027-03-12", to: "2027-03-14", day: "2027-03-12", days: 7, undo: false });
+    const asked: LouQuery[] = [];
+    const held: Record<string, LouRow> = { [id(2)]: { lou_left: false }, [id(5)]: { lou_left: true }, [id(7)]: { lou_left: null } };
+    const reader: LouReader = {
+      read: (query) => {
+        asked.push(query);
+        const found = held[String(query.values[0])];
+        return Promise.resolve(found === undefined ? [] : [found]);
+      },
+    };
+    await expect(louOffTheTeam([add(id(2)), add(id(2)), add(id(2))], reader)).resolves.toBeNull();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.text).toBe('select (r.deactivated_at is not null) as lou_left from "company_members" as r where r.user_id = $1::uuid limit 1');
+    expect(asked[0]?.values).toEqual([id(2)]);
+    await expect(louOffTheTeam([add(id(5))], reader)).resolves.toMatchObject({ why: "already_left" });
+    // It says which request it is about and who, so that a reason can name them and nobody else.
+    const second = add(id(5));
+    await expect(louOffTheTeam([add(id(2)), second], reader)).resolves.toEqual({ why: "already_left", proposal: second, who: id(5) });
+    await expect(louOffTheTeam([add(7)], reader)).resolves.toMatchObject({ why: "unreadable", who: null });
+    // Nobody of the crew, a read that does not say, or nobody named at all: they cannot be told from somebody who has left.
+    for (const who of [id(6), id(7), null, 7]) await expect(louOffTheTeam([add(who)], reader), String(who)).resolves.toMatchObject({ why: "unreadable" });
+    // Any other change reads nothing, and taking days back is for anybody's days.
+    asked.length = 0;
+    const others = [proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assigned_user_id: id(5) }), { ...proposal("DELETE /v1/planner/time-off/:id", { id: id(21) }, null), query: {} }];
+    await expect(louOffTheTeam(others, reader)).resolves.toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it("reads whose a time off is before anything is kept, and reads nothing for any other change", async () => {
+    const gone = (off: string) => ({ ...proposal("DELETE /v1/planner/time-off/:id", { id: off }, null), query: { day: "2027-03-10", days: 7, undo: "false" } });
+    const reader = reading({ member_time_off: [{ lou_id: id(21), lou_crew: id(2) }, { lou_id: id(22), lou_crew: id(4) }, { lou_id: id(23), lou_crew: null }] });
+    await expect(louCrewBehind([gone(id(21)), gone(id(22)), gone(id(23)), gone(id(24))], reader)).resolves.toEqual(new Set([id(2), id(4)]));
+    expect(reader.asked).toHaveLength(1);
+    expect(reader.asked[0]?.text).toBe('select r.user_id::text as lou_crew from "member_time_off" as r where r."id" = any($1::uuid[])');
+    expect(reader.asked[0]?.values).toEqual([[id(21), id(22), id(23), id(24)]]);
+    const none = reading({});
+    await expect(louCrewBehind([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "x" }), proposal("DELETE /v1/members/:id", { id: id(11) }, null)], none)).resolves.toEqual(new Set());
+    expect(none.asked).toEqual([]);
+    // Only a table that says who is behind its records is read that way.
+    expect(Object.entries(LOU_CALLED).filter(([, calling]) => calling.crew !== undefined).map(([table]) => table)).toEqual(["member_time_off"]);
+  });
+
+  it("finds who it is never done to: the person's own row, somebody who has left, the owner, one it cannot read, and reads nothing for any other change", async () => {
+    const off = (member: string, query: unknown = {}) => ({ ...proposal("DELETE /v1/members/:id", { id: member }, null), query });
+    const asked: LouQuery[] = [];
+    const on = (whose: string, more: Record<string, unknown> = {}) => ({ lou_whose: whose, lou_left: false, lou_stays: "member", ...more });
+    const held: Record<string, LouRow> = {
+      [id(11)]: on(id(2)),
+      [id(12)]: on(id(9).toUpperCase(), { lou_stays: "admin" }),
+      [id(14)]: on(id(5), { lou_left: true }),
+      [id(15)]: on(id(6), { lou_stays: "owner" }),
+      [id(16)]: on(id(9), { lou_left: true, lou_stays: "owner" }),
+      // A read that does not say whether they left, or what they are, says nothing about them.
+      [id(17)]: { lou_whose: id(7), lou_left: null, lou_stays: "member" },
+      [id(18)]: { lou_whose: id(7), lou_left: false, lou_stays: null },
+    };
+    const reader: LouReader = {
+      read: (query) => {
+        asked.push(query);
+        const found = held[String(query.values[0])];
+        return Promise.resolve(found === undefined ? [] : [found]);
+      },
+    };
+    // A colleague's row.
+    await expect(louNotToThem([off(id(11))], reader, id(9))).resolves.toBeNull();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.text).toBe(
+      'select r."user_id"::text as lou_whose, (r."deactivated_at" is not null) as lou_left, r."role"::text as lou_stays from "company_members" as r where r.id = $1::uuid limit 1',
+    );
+    expect(asked[0]?.values).toEqual([id(11)]);
+    // The person's own, however the id is written, and one of several.
+    await expect(louNotToThem([off(id(12))], reader, id(9))).resolves.toMatchObject({ why: "ones_own" });
+    await expect(louNotToThem([off(id(11)), off(id(12))], reader, id(9))).resolves.toMatchObject({ why: "ones_own" });
+    // A row that is gone or closed to them cannot be told from their own.
+    await expect(louNotToThem([off(id(13))], reader, id(9))).resolves.toMatchObject({ why: "unreadable" });
+    await expect(louNotToThem([off(id(17))], reader, id(9))).resolves.toMatchObject({ why: "unreadable" });
+    await expect(louNotToThem([off(id(18))], reader, id(9))).resolves.toMatchObject({ why: "unreadable" });
+    // Somebody who has left is not taken off a second time, and the owner never is.
+    await expect(louNotToThem([off(id(14))], reader, id(9))).resolves.toMatchObject({ why: "already_left" });
+    await expect(louNotToThem([off(id(15))], reader, id(9))).resolves.toMatchObject({ why: "stays" });
+    // It says which request it is about and whose row, so that a reason can name them and nobody else.
+    const gone = off(id(14));
+    await expect(louNotToThem([off(id(11)), gone], reader, id(9))).resolves.toEqual({ why: "already_left", proposal: gone, who: id(14) });
+    // The person's own comes first, whatever else is true of the row.
+    await expect(louNotToThem([off(id(16))], reader, id(9))).resolves.toMatchObject({ why: "ones_own" });
+    // Nobody gets their own work as they leave.
+    await expect(louNotToThem([off(id(11), { reassign_to: id(2) })], reader, id(9))).resolves.toMatchObject({ why: "same_person" });
+    await expect(louNotToThem([off(id(11), { reassign_to: id(4) })], reader, id(9))).resolves.toBeNull();
+    // Any other change reads nothing.
+    asked.length = 0;
+    await expect(louNotToThem([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "x" })], reader, id(9))).resolves.toBeNull();
+    expect(asked).toEqual([]);
+  });
+
   it("reads nothing of the crew for a card that names nobody of it", async () => {
     const reader = reading({ tasks: [{ lou_id: id(1), name: "Fix the tap", number: 7, was_title: "Fix the tap" }], profiles: [{ lou_id: id(2), name: "Alex Chen", role: "member" }] });
     await louSee([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "Fix the sink" })], { reader, showing, currency: "usd" });
@@ -357,7 +532,7 @@ describe("what a record is called", () => {
       Object.entries(LOU_CALLED)
         .filter(([, calling]) => calling.from !== undefined)
         .map(([table]) => table),
-    ).toEqual(["attachments", "calls", "conversations", "messages", "payment_requests", "quotes", "scheduled_messages", "task_comments"]);
+    ).toEqual(["attachments", "calls", "company_members", "conversations", "member_time_off", "messages", "payment_requests", "quotes", "scheduled_messages", "task_comments"]);
   });
 
   it("asks whose a part is in the same read as its name", async () => {

@@ -94,6 +94,8 @@ const moveRequest = z.object({
   to: date.optional(),
   person: id.optional(),
   give_to: id.optional(),
+  /** Bookings whose visits stay where they are. */
+  keep: z.string().transform((ids) => ids.split(",")).pipe(z.array(id).max(200)).optional(),
 }).refine((ask) => !ask.give_to || (ask.person && ask.person !== ask.give_to));
 
 const lateRequest = z.object({
@@ -192,7 +194,7 @@ plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c)
 
 /** Where a day's visits would land on another day or with another person. Saving it is a plain save of its answer. */
 plannerRoutes.get("/planner/move", requireCapability("conversations.note"), async (c) => {
-  const { from, to, person, give_to: giveTo } = parseWith(moveRequest, c.req.query());
+  const { from, to, person, give_to: giveTo, keep } = parseWith(moveRequest, c.req.query());
   const now = Date.now();
   // The two weeks on screen, to say which of their days are full, and two weeks from the first day to try.
   const monday = shiftDay(from, -((new Date(from).getUTCDay() + 6) % 7));
@@ -201,7 +203,7 @@ plannerRoutes.get("/planner/move", requireCapability("conversations.note"), asyn
   if (from < today || (to && to < today)) throw refusal("hours");
   if ([person, giveTo].some((asked) => asked && !shown.members.some((member) => member.id === asked))) throw refusal("not_found");
   const plan = joinedPlans(shown, following);
-  return c.json(dayMove(plan, { from, to, person, giveTo }, now));
+  return c.json(dayMove(plan, { from, to, person, giveTo, keep }, now));
 });
 
 /** Where the visits somebody still has today land when they run late. Saving it is a plain save of its answer. */

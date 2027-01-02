@@ -756,7 +756,7 @@ export class Office {
   private visitOf({ id, task_id, date, start, end, assignee_id }: Booking, before: Booking[] = []) {
     const { title } = rowOf(this.tasks, task_id);
     const old = before.find((one) => one.id === id && (one.start !== start || one.end !== end));
-    return { task_id, title, date, start, end, was: old ? { start: old.start, end: old.end } : null, assignee_ids: assignee_id ? [assignee_id] : [], warning: null };
+    return { ids: [id], task_id, title, date, start, end, was: old ? { start: old.start, end: old.end } : null, assignee_ids: assignee_id ? [assignee_id] : [], warning: null };
   }
 
   /** "Book all": each task without a day gets free hours of whoever has it, or of anybody: on the day it is due, or the first. */
@@ -783,8 +783,9 @@ export class Office {
     const from = params.get("from") ?? today();
     const giveTo = params.get("give_to");
     const days = params.get("to") ? [params.get("to")!] : (giveTo ? [from] : nextDays(shiftDay(from, 1), 7));
-    const leaving = this.bookings.filter(({ date, assignee_id, task_id }) =>
-      date === from && rowOf(this.tasks, task_id).done_at === null && (!params.get("person") || assignee_id === params.get("person")));
+    const kept = params.get("keep")?.split(",") ?? [];
+    const leaving = this.bookings.filter(({ id, date, assignee_id, task_id }) =>
+      date === from && !kept.includes(id) && rowOf(this.tasks, task_id).done_at === null && (!params.get("person") || assignee_id === params.get("person")));
     const taken = this.bookings.filter((one) => !leaving.includes(one));
     const save: Booking[] = [];
     for (const one of leaving) {

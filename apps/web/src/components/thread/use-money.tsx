@@ -171,7 +171,8 @@ export function useMoney({
   const actions: MoneyAction[] = canSend
     ? [{ id: "quote", label: t("quotes.newQuote"), icon: ReceiptText, afterClose: true, onSelect: () => start("quote") }]
     : [];
-  if (payouts.data) {
+  // Not before the work finished last is known, or the form would open without it.
+  if (payouts.data && !requests.isPending) {
     const done = requests.data?.work_done ?? null;
     actions.push({
       id: "payment",

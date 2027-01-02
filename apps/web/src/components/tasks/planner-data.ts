@@ -131,6 +131,8 @@ interface SavedBookings {
 export interface DayMove {
   to: string;
   visits: {
+    /** The bookings it is made of, one for each person. */
+    ids: string[];
     task_id: string;
     title: string;
     date: string;
@@ -224,14 +226,27 @@ export interface PlannedVisit {
   start: string;
   end: string;
   assigneeIds: string[];
+  /** One that is booked already, and moves. */
+  booking?: PlannerBooking;
 }
 
-/** The time that was worked out, also when somebody goes along. Another day, or somebody else, brings the time that is free then. */
+/**
+ * The time that was worked out, also when somebody goes along. On another day, or with somebody else, a visit that moves
+ * keeps the time it is booked for, unless somebody is busy then and another time is free. Anything else gets the time
+ * that is free then.
+ */
 export function timesInPlan(week: PlannerWeek, planned: PlannedVisit, people: string[], dates: string[]) {
-  const { start, end } = planned;
+  const { start, end, booking } = planned;
   if (dates[0] === planned.dates[0] && (people.length === 0 || people[0] === planned.assigneeIds[0])) return { start, end };
   const { start: free } = usualTimes(week, undefined, people[0], dates);
-  return { start: free, end: addMinutes(free, minutesBetween(start, end)) };
+  const next = { start: free, end: addMinutes(free, minutesBetween(start, end)) };
+  if (booking) {
+    const own = { start: booking.start, end: booking.end };
+    const clashAt = (times: typeof own) => clashOf(week, { taskId: booking.task_id, assigneeIds: people, dates, ...times })?.reason;
+    // The customer said yes to this time, so another one has to solve something.
+    if (clashAt(own) !== "overlap" || ["overlap", "hours"].includes(clashAt(next) ?? "")) return own;
+  }
+  return next;
 }
 
 /** The first day this person still has time in, from `from` or today on. A day of rest counts only when it is `from`. */
@@ -551,7 +566,7 @@ export function bookedOn(week: PlannerWeek, date: string): PlannerBooking[] {
   return week.bookings.filter((booking) => booking.date === date && !done.has(booking.task_id));
 }
 
-export function useDayMove(ask: { from: string; to?: string; person?: string; give_to?: string }) {
+export function useDayMove(ask: { from: string; to?: string; person?: string; give_to?: string; keep?: string }) {
   const { companyId } = useActiveCompany();
   return useQuery({
     queryKey: [...keys.tasks.plannerWeeks(companyId), "move", ask],

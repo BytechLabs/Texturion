@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "partOfADay",
+      "date": "2027-01-02",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Move only part of a day",
+        "body": "In Move day, take the tick off a visit that can stay. Press one to give it a day, time or person of its own. You see it all before anything is saved, and one Undo takes it back."
+      },
+      "fr": {
+        "title": "Déplacez une partie de la journée",
+        "body": "Dans Déplacer la journée, décochez une visite qui peut rester. Touchez-en une pour lui donner un autre jour, une autre heure ou une autre personne. Vous voyez tout avant d’enregistrer."
+      }
+    },
+    {
       "id": "changeBeforeBooking",
       "date": "2027-01-02",
       "href": "/tasks/planner",
