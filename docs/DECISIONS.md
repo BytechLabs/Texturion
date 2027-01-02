@@ -12984,3 +12984,14 @@ visits and keep the third. So far that meant moving the day and then putting vis
   somewhere else says its day, so the exception is what stands out.
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
+
+## D367 - a QR code people scan to text a number
+
+The "Text us" button (D124) helps a crew that can change its website. Most crews meet their customers somewhere else: at the door, on the truck, on a card or a flyer. There, somebody has to type ten digits.
+
+- **Settings > Numbers has a code for it**, in the same list as the website button. Pointing a phone's camera at it opens a text to the number. It costs nothing, asks for nothing and needs no page of ours in between, so there is nothing to abuse.
+- **What is saved is a finished picture**: what to do, the code, and the number for whoever would rather type it. It is black on white in a dark app too, because it goes on paper. The website saves it, the phones share it.
+- **The picture speaks the language of the business**, as the button does, because its customers read it.
+- **Everybody in the crew can open it.** The number is no secret, and the one at the customer's door needs it most.
+- **The code holds only the number.** No words are filled in for the customer, and we count nobody. It works for as long as the number does.
+- **We draw it ourselves** on the website and on Android (`packages/shared/src/text-code.ts`). Our numbers are all equally long, so one size of code is enough, and that is less than a library. It still reads with a quarter of it dirty or torn. The iPhone has it built in.

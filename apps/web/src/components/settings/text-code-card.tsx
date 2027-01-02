@@ -39,7 +39,7 @@ export function TextCodeCard({ company, numbers }: {
           {numbers.length > 1 && (
             <SimpleSelect
               className="w-full"
-              aria-label={t("settings.textCodeNumber")}
+              ariaLabel={t("settings.textCodeNumber")}
               value={chosen ?? numbers[0].id}
               onValueChange={setChosen}
               options={numbers.map(({ id, number_e164 }) => ({
@@ -85,7 +85,7 @@ function TextCode({ number, words }: { number: string; words: string }) {
         alt={t("settings.textCodeAlt", { number: label })}
         className="w-full rounded-app-card border border-app-line"
       />
-      <Button onClick={() => triggerBlobDownload(picture.blob, `text-us-${number.slice(2)}.png`)}>
+      <Button onClick={() => triggerBlobDownload(picture.blob, `qr-code-${number.slice(2)}.png`)}>
         {t("settings.textCodeSave")}
       </Button>
     </>

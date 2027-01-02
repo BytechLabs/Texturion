@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import com.loonext.android.core.model.RejectionDomain
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.model.explainRejection
 import com.loonext.android.features.tasks.TaskTestServer
+import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import org.junit.Assert.assertEquals
@@ -36,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -166,6 +169,25 @@ class NumbersSectionTest {
         waitFor("Copy")
         compose.onNodeWithText("wk_1", substring = true).assertExists()
         compose.onNodeWithText("Which number website messages land on").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a crew member can share the code people scan to text the number`() {
+        show("starter", number("+14165550142"), role = "member")
+        waitFor("QR code to text you")
+        compose.onNodeWithText("QR code to text you").performScrollTo().performClick()
+        waitFor("Share picture")
+        compose.onNodeWithContentDescription("QR code that starts a text to (416) 555-0142").assertExists()
+        compose.keepPicture("text-code")
+        compose.onNodeWithText("Share picture").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            shadowOf(compose.activity).peekNextStartedActivity() != null
+        }
+        val sent = shadowOf(compose.activity).nextStartedActivity
+            .getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals("image/png", sent.type)
+        assertEquals("qr-code-4165550142.png", sent.clipData!!.getItemAt(0).uri.lastPathSegment)
     }
 
     @Test

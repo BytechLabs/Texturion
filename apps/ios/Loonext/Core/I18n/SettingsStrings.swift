@@ -125,6 +125,12 @@ private let settingsStringsFrench: [String: String] = settingsStringsFolded([
 
 private let settingsClosedDatesEn: [String: String] = [
     "settings.closedDatesTitle": "Closed dates",
+    "settings.textCodeTitle": "QR code to text you",
+    "settings.textCodeHint": "For your truck, cards or flyers. People point their camera at it and text you.",
+    "settings.textCodeNumber": "Number",
+    "settings.textCodeWords": "Scan to text us",
+    "settings.textCodeAlt": "QR code that starts a text to {number}",
+    "settings.textCodeShare": "Share picture",
     "settings.widgetTitle": "Text us button for your website",
     "settings.widgetStepCopy": "Copy the line below.",
     "settings.widgetStepPaste": "Paste it into your website, just before </body>.",
@@ -153,6 +159,12 @@ private let settingsClosedDatesEn: [String: String] = [
 
 private let settingsClosedDatesFr: [String: String] = [
     "settings.closedDatesTitle": "Dates de fermeture",
+    "settings.textCodeTitle": "Code QR pour vous texter",
+    "settings.textCodeHint": "Pour votre camion, vos cartes ou vos dépliants. Les gens le balaient avec leur téléphone et vous textent.",
+    "settings.textCodeNumber": "Numéro",
+    "settings.textCodeWords": "Balayez pour nous texter",
+    "settings.textCodeAlt": "Code QR qui commence un texto au {number}",
+    "settings.textCodeShare": "Partager l'image",
     "settings.widgetTitle": "Bouton « Écrivez-nous » pour votre site Web",
     "settings.widgetStepCopy": "Copiez la ligne ci-dessous.",
     "settings.widgetStepPaste": "Collez-la dans votre site, juste avant </body>.",

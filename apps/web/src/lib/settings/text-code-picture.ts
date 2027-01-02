@@ -6,6 +6,7 @@ const SQUARE = 36;
 const MARGIN = 4 * SQUARE;
 const WIDTH = (TEXT_CODE_SIZE + 8) * SQUARE;
 const WORDS_HEIGHT = 150;
+const WORDS_SIZE = 88;
 
 /**
  * The picture a business prints (D367): what to do, the code, and the number for
@@ -36,10 +37,14 @@ export function drawTextCode({ number, words, label }: {
   }
   paper.textAlign = "center";
   paper.textBaseline = "middle";
-  paper.font = `600 88px ${getComputedStyle(document.body).fontFamily}`;
-  const room = TEXT_CODE_SIZE * SQUARE;
-  paper.fillText(words, WIDTH / 2, MARGIN, room);
-  paper.fillText(label, WIDTH / 2, canvas.height - MARGIN, room);
+  const family = getComputedStyle(document.body).fontFamily;
+  for (const [line, middle] of [[words, MARGIN], [label, canvas.height - MARGIN]] as const) {
+    paper.font = `600 ${WORDS_SIZE}px ${family}`;
+    // French needs smaller letters, never squeezed ones.
+    const size = Math.min(WORDS_SIZE, WORDS_SIZE * TEXT_CODE_SIZE * SQUARE / paper.measureText(line).width);
+    paper.font = `600 ${size}px ${family}`;
+    paper.fillText(line, WIDTH / 2, middle);
+  }
   return new Promise((resolve) => {
     canvas.toBlob(resolve, "image/png");
   });
