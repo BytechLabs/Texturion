@@ -1003,7 +1003,7 @@ companiesRoutes.patch("/company", requireCapability("settings.manage"), async (c
     return errorResponse(
       c,
       "forbidden",
-      "Only the owner can change the overage cap.",
+      "Only the owner can change the spending cap.",
       { key: "apiRefusals.ownerOnlySpendingLimit" },
     );
   }

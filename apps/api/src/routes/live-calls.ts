@@ -129,7 +129,7 @@ async function requireLiveCall(
     return errorResponse(c, "not_found", "No such call.");
   }
   if (call.outcome !== null || !call.answered_at) {
-    return errorResponse(c, "conflict", "This call isn't live.", { key: "apiRefusals.callJustEnded" });
+    return errorResponse(c, "conflict", "This call isn't live.", { key: "apiRefusals.callNotLive" });
   }
   if (!call.customer_call_control_id || !call.phone_number_id) {
     return errorResponse(c, "conflict", "This call can't be controlled.");

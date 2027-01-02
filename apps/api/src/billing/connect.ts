@@ -300,7 +300,7 @@ export function assertCanCharge(readiness: PayoutReadiness): void {
     throw new ApiError(
       "conflict",
       "Stripe still needs a few details about your business before it can take " +
-        "a payment. Finish setting up in Settings → Payments.",
+        "a payment. Finish setting up in Settings › Getting paid.",
       { key: "apiRefusals.paymentsDetailsMissing" },
     );
   }
@@ -308,7 +308,7 @@ export function assertCanCharge(readiness: PayoutReadiness): void {
     throw new ApiError(
       "conflict",
       "Stripe has paused payments on your account. Open your Stripe dashboard " +
-        "from Settings → Payments to see what it needs.",
+        "from Settings › Getting paid to see what it needs.",
       { key: "apiRefusals.paymentsPausedByStripe" },
     );
   }

@@ -711,7 +711,7 @@ paymentRequestRoutes.post(
       return errorResponse(
         c,
         "conflict",
-        "This one is already paid. Refund it from your Stripe dashboard instead.",
+        "This request was already paid, so it cannot be cancelled. A refund is made in your Stripe dashboard.",
         { key: "apiRefusals.paymentAlreadyPaid" },
       );
     }

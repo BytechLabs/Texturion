@@ -1275,9 +1275,8 @@ async function liveContactIds(
  * edit stands or falls whole.
  */
 export const CONSENT_ATTEST_REFUSED_OPTED_OUT =
-  "This customer asked to stop getting texts, so consent cannot be recorded " +
-  "for them. Only they can change that, by texting START from their own " +
-  "phone. Nothing was saved.";
+  "This customer is opted out of texts, so consent cannot be recorded for " +
+  "them. Nothing was saved.";
 
 /**
  * And the other rule the importer already follows: an existing basis is never
