@@ -330,7 +330,7 @@ fun DialerSheet(
                 // Live contact correlation: the matched name while dialing, or an
                 // Add-contact affordance once the number is dialable and unknown.
                 val addTarget = if (matchedName == null && onAddContact != null) dialable else null
-                Box(Modifier.height(with(LocalDensity.current) { maxOf(26.dp, 26.sp.toDp()) }), contentAlignment = Alignment.Center) {
+                Box(Modifier.heightIn(min = with(LocalDensity.current) { maxOf(26.dp, 26.sp.toDp()) }), contentAlignment = Alignment.Center) {
                     when {
                         matchedName != null -> Text(
                             matchedName!!,

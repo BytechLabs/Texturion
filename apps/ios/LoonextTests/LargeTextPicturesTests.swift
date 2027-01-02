@@ -34,4 +34,16 @@ final class LargeTextPicturesTests: XCTestCase {
                 .dynamicTypeSize(.accessibility2)
         }
     }
+
+    /// A sheet is as tall as what it says, and its buttons go under each other when they must.
+    func testSheetsWithTwoButtons() async throws {
+        let ask = NotificationAsk()
+        try await keepPictures("question about notifications in French", height: 420, locale: MessageLocale.frCA) { _ in
+            NotificationPrimerSheet(ask: ask) {}
+        }
+        try await keepPictures("question about notifications in large text", height: 760, locale: MessageLocale.frCA) { _ in
+            NotificationPrimerSheet(ask: ask) {}
+                .dynamicTypeSize(.accessibility2)
+        }
+    }
 }

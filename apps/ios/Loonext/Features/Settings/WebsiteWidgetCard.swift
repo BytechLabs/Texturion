@@ -128,17 +128,32 @@ private struct WidgetCode: View {
             .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .padding(.vertical, 12)
         // The one that breaks the old code stands away from the harmless one.
-        ButtonsAtEnds {
-            Button(t(isCopied ? "settings.widgetCopied" : "settings.widgetCopy")) {
-                Haptics.tap()
-                UIPasteboard.general.string = snippet
-                isCopied = true
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                copyButton(snippet)
+                Spacer(minLength: 8)
+                replaceButton
             }
-            .buttonStyle(.filled)
-        } main: {
-            Button(t("settings.widgetRotate")) { onReplace() }
-                .buttonStyle(.secondary(BrandColor.destructive))
+            VStack(alignment: .leading, spacing: 20) {
+                copyButton(snippet)
+                replaceButton
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func copyButton(_ snippet: String) -> some View {
+        Button(t(isCopied ? "settings.widgetCopied" : "settings.widgetCopy")) {
+            Haptics.tap()
+            UIPasteboard.general.string = snippet
+            isCopied = true
+        }
+        .buttonStyle(.filled)
+    }
+
+    private var replaceButton: some View {
+        Button(t("settings.widgetRotate")) { onReplace() }
+            .buttonStyle(.secondary(BrandColor.destructive))
     }
 }
 

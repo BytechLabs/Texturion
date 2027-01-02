@@ -581,7 +581,7 @@ fun PendingBubble(
             modifier = Modifier.padding(top = 3.dp),
         )
         if (pending.queued || pending.blockedReason != null) {
-            ButtonRow {
+            ButtonRow(horizontal = Alignment.End) {
                 // "Send now" leads because it is what the person wants in every
                 // case that put a control here: the bars came back, the cap
                 // reset, the old message still matters.

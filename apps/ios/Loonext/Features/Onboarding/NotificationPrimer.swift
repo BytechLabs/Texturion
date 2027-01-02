@@ -76,8 +76,19 @@ struct NotificationPrimerSheet: View {
     let onDone: () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    /// As tall as what it says, in any language and text size.
+    @State private var height: CGFloat = 300
 
     var body: some View {
+        ScrollView {
+            content
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 18) {
             Image(systemName: "bell.badge")
                 .font(.scaled(IconSize.large, inside: 44))
@@ -91,7 +102,6 @@ struct NotificationPrimerSheet: View {
                     .font(.golos(16))
                     .foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
             ButtonsAtEnds {
                 Button(AppStrings.translate(appLocale, "shell.notificationsNotNow")) {
                     ask.decline()
@@ -108,7 +118,7 @@ struct NotificationPrimerSheet: View {
                 .buttonStyle(.filled)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(24)
-        .presentationDetents([.height(300)])
     }
 }

@@ -400,6 +400,7 @@ fun MfaGate(
                         GateStep.Recovery -> t("auth.mfaUseThisCode")
                         else -> t("auth.mfaContinue")
                     },
+                    textAlign = TextAlign.Center,
                 )
             }
         }
