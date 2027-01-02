@@ -4,11 +4,13 @@ import { dayFromKey } from "@/components/tasks/day-keys";
 import type { DayMove, PlannerWeek } from "@/components/tasks/planner-data";
 import type { ActivityItem } from "@/lib/api/record-activity";
 import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
+import type { OfferPreview, VisitOffer } from "@/lib/api/visit-offers";
 import type { ConversationDetail, ConversationListItem, ForYou, Page, Task, TaskDetail, TaskFeedItem, TaskLink } from "@/lib/api/types";
 
 import { FIRST, YOU } from "./ids";
 import { NotHereError, Office } from "./office";
 
+const ID = "0f000000-0000-4000-8000-000000000001";
 const tell = vi.fn<(event: string, payload: Record<string, unknown>) => void>();
 
 function visit(locale: "en" | "fr-CA" = "en") {
@@ -132,6 +134,48 @@ describe(Office, () => {
     expect(left).toBe(0);
     const { week } = (ask("PUT /v1/planner/bookings", { day: "2027-01-04", days: 14, save, remove: [] }) as { week: PlannerWeek });
     expect(week.bookings.filter(({ warning }) => warning)).toStrictEqual([]);
+  });
+
+  it("books the time a customer picks, and says so", () => {
+    const ask = visit();
+    const week = () => (ask("GET /v1/planner?day=2027-01-04") as PlannerWeek);
+    const { data } = (ask("GET /v1/tasks?q=mixing valve") as Page<Task>);
+    const task = data.find(({ conversation_id }) => conversation_id)!;
+    expect(week().tasks.find(({ id }) => id === task.id)?.customer_text).toStrictEqual({ customer: "Tom Becker" });
+    const preview = (ask("POST /v1/visit-offers/preview", { task_id: task.id, assignee_ids: [YOU], minutes: 120 }) as OfferPreview);
+    expect(preview.text).toContain("\n2: Fri, Jan 8 at 1:00 PM");
+
+    const offers = () => (ask(`GET /v1/visit-offers?task_id=${task.id}`) as { offers: VisitOffer[] }).offers;
+    ask("POST /v1/visit-offers", { ...preview, id: "o1", task_id: task.id });
+    expect(offers()).toMatchObject([{ id: "o1", picked: null, clash: false }]);
+    vi.runAllTimers();
+    expect(offers()).toStrictEqual([]);
+    expect(week().bookings.filter(({ task_id }) => task_id === task.id)).toMatchObject([{ assignee_id: YOU, date: "2027-01-07", start: "08:00", end: "10:00" }]);
+    const { messages } = (ask(`GET /v1/conversations/${task.conversation_id}`) as ConversationDetail);
+    expect(messages.data.slice(0, 3).map(({ body, automated }) => [body.split("\n")[0], automated])).toStrictEqual([
+      ["You're booked with Cedar Street Plumbing for Thursday, January 7 at 8:00 AM. Reply here if you need a different time.", true],
+      // The day it is due, which Tom asked for.
+      ["1", false],
+      [preview.text.split("\n")[0], false],
+    ]);
+    expect(tell.mock.calls.map(([event]) => event)).toContain("task.changed");
+  });
+
+  it("leaves a time somebody took meanwhile to the crew", () => {
+    const ask = visit();
+    const task = (ask("POST /v1/tasks", { title: "New water heater", conversation_id: FIRST }) as Task);
+    const preview = (ask("POST /v1/visit-offers/preview", { task_id: task.id, assignee_ids: [YOU] }) as OfferPreview);
+    ask("POST /v1/visit-offers", { ...preview, id: ID, task_id: task.id });
+    const [other] = (ask("GET /v1/tasks?q=pick up") as Page<Task>).data;
+    const taken = { id: "b1", task_id: other.id, assignee_id: YOU, ...preview.times[1] };
+    ask("PUT /v1/planner/bookings", { day: "2027-01-04", days: 14, save: [taken], remove: [] });
+    vi.runAllTimers();
+    const offers = () => (ask(`GET /v1/visit-offers?conversation_id=${FIRST}`) as { offers: VisitOffer[] }).offers;
+    expect(offers()).toMatchObject([{ picked: 2, clash: true }]);
+    ask("PUT /v1/planner/bookings", { day: "2027-01-04", days: 14, save: [], remove: ["b1"] });
+    expect(offers()).toMatchObject([{ picked: 2, clash: false }]);
+    ask(`POST /v1/visit-offers/${ID}/book`);
+    expect(offers()).toStrictEqual([]);
   });
 
   it("moves a day's visits to another day", () => {

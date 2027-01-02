@@ -12,6 +12,9 @@ struct BookingSheet: View {
     let onRemove: @MainActor ([PlannerBooking], Bool) async -> String?
     /// Nil on the task's own page, which is right behind this.
     let onOpenTask: (@MainActor (String) -> Void)?
+    let offers: VisitOffersApi
+    /// The customer was asked to pick a time instead. Gets what to say about it.
+    let onOffered: @MainActor (String) -> Void
 
     /// A task's id, or the title typed for a new one.
     @State private var taskId: String?
@@ -26,6 +29,10 @@ struct BookingSheet: View {
     @State private var typedTimes: BookingTimes?
     @State private var changesLater = false
     @State private var repeats: TaskRepeatChoice?
+    @State private var choosesRepeat = false
+    /// Made when "Let them pick" is pressed. What was chosen here is still here after "Back".
+    @State private var offer: OfferTimesModel?
+    @State private var isOffering = false
     @State private var search = ""
     @State private var saving = false
     @State private var failure: String?
@@ -40,7 +47,9 @@ struct BookingSheet: View {
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         onBook: @escaping @MainActor (BookingChoice, PlannerWeek) async -> String?,
         onRemove: @escaping @MainActor ([PlannerBooking], Bool) async -> String?,
-        onOpenTask: (@MainActor (String) -> Void)?
+        onOpenTask: (@MainActor (String) -> Void)?,
+        offers: VisitOffersApi,
+        onOffered: @escaping @MainActor (String) -> Void
     ) {
         opened = week
         self.start = start
@@ -48,6 +57,8 @@ struct BookingSheet: View {
         self.onBook = onBook
         self.onRemove = onRemove
         self.onOpenTask = onOpenTask
+        self.offers = offers
+        self.onOffered = onOffered
         let likely = week.likelyPeople(start)
         let date = start.booking?.date ?? start.date
             ?? start.after.map { week.workingDay(likely.first, after: $0.date) }
@@ -100,11 +111,9 @@ struct BookingSheet: View {
                         if week.people.count > 1 { whoSection }
                         daysSection
                         timesSection
-                        if alreadyRepeats {
-                            if opensTask, let task { repeatLink(task) }
-                        } else if start.after == nil, start.booking == nil || opensTask {
-                            repeatSection
-                        }
+                        if choosesRepeat, !alreadyRepeats { repeatSection }
+                        if alreadyRepeats, opensTask, let task { repeatLink(task) }
+                        if offersRepeat || canOffer { otherWays }
                         if start.booking != nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
                     }
@@ -125,9 +134,17 @@ struct BookingSheet: View {
                     Button(text(saveKey), action: book).disabled(!ready || saving)
                 }
             }
+            .navigationDestination(isPresented: $isOffering) {
+                if let offer {
+                    OfferTimesView(model: offer) { news in
+                        onOffered(news)
+                        dismiss()
+                    }
+                }
+            }
         }
         .presentationDetents([.large])
-        .interactiveDismissDisabled(saving)
+        .interactiveDismissDisabled(saving || offer?.isSending == true)
     }
 
     private var saveKey: String {
@@ -384,20 +401,40 @@ struct BookingSheet: View {
     private func timeField(
         _ key: String, _ value: String, onChange: @escaping @MainActor (String) -> Void
     ) -> some View {
-        section(key) {
-            DatePicker(
-                text(key),
-                selection: Binding(
-                    get: { wallClockDate(value) },
-                    set: { onChange(wallClockHhmm($0)) }
-                ),
-                displayedComponents: .hourAndMinute
-            )
-            .labelsHidden()
-            .environment(\.timeZone, .gmt)
-            .environment(\.locale, Locale(identifier: appLocale))
-            .frame(minHeight: 44)
+        WallClockField(label: text(key), value: value, onChange: onChange)
+    }
+
+    // MARK: - Letting the customer pick
+
+    private var canOffer: Bool { task?.canBeOffered(editing: start.booking, repeats: repeats) == true }
+
+    /// The task's own page has the repeat of one that is booked already.
+    private var offersRepeat: Bool {
+        !alreadyRepeats && !choosesRepeat && start.after == nil && (start.booking == nil || opensTask)
+    }
+
+    /// Besides booking it here for one visit.
+    private var otherWays: some View {
+        WrappingRows(spacing: 8) {
+            if canOffer {
+                Button(action: letThemPick) {
+                    TaskAddLabel(title: text("contactsTasks.offerInstead"), icon: "bubble.left")
+                }
+            }
+            if offersRepeat {
+                Button { choosesRepeat = true } label: {
+                    TaskAddLabel(title: text("contactsTasks.repeat"), icon: "repeat")
+                }
+            }
         }
+        .buttonStyle(.secondary)
+        .controlSize(.small)
+    }
+
+    private func letThemPick() {
+        guard let task else { return }
+        offer = OfferTimesModel(week: week, task: task, people: people, dates: dates, times: times, api: offers)
+        isOffering = true
     }
 
     // MARK: - Repeating

@@ -211,7 +211,7 @@ private fun VoicemailCard(
                     hint = if (recordings.isEmpty()) t("settings.voicemailReadAloud") else null,
                 )
             } else {
-                PreviewBubble(label = t("settings.voicemailPreviewLabel"), text = saved)
+                PreviewBubble(saved, label = t("settings.voicemailPreviewLabel"))
             }
         }
         InlineError(error)

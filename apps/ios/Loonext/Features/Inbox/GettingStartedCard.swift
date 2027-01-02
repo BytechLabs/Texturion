@@ -203,6 +203,39 @@ struct StartedDismissals {
     func dismiss(_ companyId: String, _ kind: StartedAudience) {
         defaults.set(true, forKey: key(companyId, kind))
     }
+
+    private func lastKey(_ kind: StartedAudience, _ companyId: String, _ me: Me) -> String {
+        "loonext.getting-started-last:\(kind):\(companyId):\(me.user_id)"
+    }
+
+    /// Keeps what was done, for `remembered`.
+    func keep(_ steps: [StartedStep], _ kind: StartedAudience, companyId: String, me: Me) {
+        defaults.set(steps.filter(\.done).map(\.key), forKey: lastKey(kind, companyId, me))
+    }
+
+    /// The list as it was last read, so the card stands there from the start. Coming in after the
+    /// conversations, it pushed them down under somebody's thumb.
+    func remembered(_ kind: StartedAudience, companyId: String, me: Me, locale: String?) -> [StartedStep] {
+        guard let done = defaults.stringArray(forKey: lastKey(kind, companyId, me)) else { return [] }
+        switch kind {
+        case .none:
+            return []
+        case .doingTheJob:
+            return memberSteps(
+                MemberFirsts(replied: done.contains("reply"), noted: done.contains("note"), marked_done: done.contains("done"), oriented: true),
+                locale
+            )
+        case .setup:
+            guard let company = me.company, hasPaidStatus(company.subscription_status) else { return [] }
+            return ownerSteps(
+                numbers: company.numbers,
+                hasConversation: done.contains("inbound"),
+                hasReplied: done.contains("reply"),
+                activeMemberCount: done.contains("teammate") ? 2 : 1,
+                locale: locale
+            )
+        }
+    }
 }
 
 // MARK: - The card
@@ -264,10 +297,21 @@ struct GettingStartedCard: View {
         }
         .onAppear {
             dismissed = StartedDismissals().isDismissed(companyId, audience)
+            steps = remembered
         }
         .task(id: "\(companyId)|\(me.company?.subscription_status ?? "")") {
-            steps = await loadSteps()
+            // Another workspace's answers never stand in while this one's are read.
+            dismissed = StartedDismissals().isDismissed(companyId, audience)
+            steps = remembered
+            if dismissed || stepsComplete(steps) { return }
+            guard let loaded = await loadSteps() else { return }
+            steps = loaded
+            if !loaded.isEmpty { StartedDismissals().keep(loaded, audience, companyId: companyId, me: me) }
         }
+    }
+
+    private var remembered: [StartedStep] {
+        StartedDismissals().remembered(audience, companyId: companyId, me: me, locale: appLocale)
     }
 
     private func header(_ next: StartedStep) -> some View {
@@ -360,9 +404,9 @@ struct GettingStartedCard: View {
     }
 
     /// Returns an empty list for every "say nothing" case — not this audience,
-    /// not paid yet, company not hydrated, or any failure at all. A checklist
+    /// not paid yet, company not hydrated — and nil for any failure at all. A checklist
     /// nobody asked for must never become an error somebody has to dismiss.
-    private func loadSteps() async -> [StartedStep] {
+    private func loadSteps() async -> [StartedStep]? {
         do {
             switch audience {
             case .none:
@@ -402,7 +446,7 @@ struct GettingStartedCard: View {
                 )
             }
         } catch {
-            return []
+            return nil
         }
     }
 }

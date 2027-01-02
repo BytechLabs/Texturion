@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /** What a New task control already knows, so the form can start from it. */
 data class NewTaskStart(
@@ -272,7 +273,7 @@ internal suspend fun findConversation(api: ApiClient, companyId: String, contact
         null
     }
 
-/** Creates the task with everything the server knows by id. */
+/** Creates the task with everything the server knows by id. Null when it waits for a signal. */
 internal suspend fun TaskMutations.createNew(
     companyId: String,
     task: NewTask,
@@ -280,7 +281,8 @@ internal suspend fun TaskMutations.createNew(
     customer: NewTaskCustomer?,
     links: NewTaskLinks,
     zone: ZoneId,
-): Task {
+    send: suspend (body: JsonObject, idempotencyKey: String) -> Task?,
+): Task? {
     // The conversation already says who the customer is.
     val conversationId = customer.takeIf { start.source == null }?.let { links.conversationId(it) }
     return create(
@@ -298,5 +300,6 @@ internal suspend fun TaskMutations.createNew(
         labelIds = task.labels.map(TaskLabel::id).filter(String::isNotEmpty),
         repeat = task.repeat?.toRepeat(task.due?.day),
         description = task.notes.ifEmpty { null },
+        send = send,
     )
 }

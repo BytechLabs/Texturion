@@ -112,9 +112,11 @@ internal fun formatWhen(
     locale: String?,
     underHeading: Boolean = false,
     phone: ZoneId = ZoneId.systemDefault(),
+    /** False inside a list of times, where the last one says the time zone for all of them. */
+    signed: Boolean = true,
 ): String {
     val today = now.toLocalDate()
-    val clock = time.at?.let { taskClock(it, locale, phone) }
+    val clock = time.at?.let { if (signed) taskClock(it, locale, phone) else TimestampFormat.shortClock(it, locale) }
     val named = when (time.day) {
         today -> "contactsTasks.onToday"
         today.plusDays(1) -> "contactsTasks.onTomorrow"

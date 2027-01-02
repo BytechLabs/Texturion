@@ -368,6 +368,20 @@ it("sends what somebody pressed Send for, at night and with a calendar nobody ha
   expect(fires).toHaveLength(1);
 });
 
+it("answers a customer at any hour, even when they write something after", async () => {
+  const at = new Date("2026-08-03T07:00:00Z");
+  const answer = { origin: "correction", is_answer: true, claimed_at: at.toISOString() };
+  const now = harness({ due: [scheduledRow({ ...answer, send_at: at.toISOString() })], newestInbound: "2026-08-03T06:59:00Z" });
+  stubFetch(now.sb.route, async (url) => url.origin === "https://api.telnyx.com" ? Response.json({ data: { id: "telnyx-answer" } }) : undefined);
+  expect((await runScheduledSendJob(env, at)).sent).toBe(1);
+
+  // Hours later it is no answer any more, and waits like everything else.
+  const late = harness({ due: [scheduledRow({ ...answer, send_at: "2026-08-03T04:00:00Z" })] });
+  stubFetch(late.sb.route);
+  expect((await runScheduledSendJob(env, at)).held).toBe(1);
+  expect(late.fires).toHaveLength(0);
+});
+
 describe("the workspace decides whether a reply holds an automatic text", () => {
   const replied = "2026-08-03T11:00:00Z";
 

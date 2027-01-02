@@ -29,6 +29,8 @@ bash scripts/amazon/build.sh main set-flag --list
 | `kill:calls` | No new calls placed or accepted (the WebRTC token is refused) | **Calls already in progress are never dropped.** Texting is untouched |
 | `kill:realtime` | Clients stop subscribing and fall back to polling | The inbox — slower, never wrong |
 | `kill:outbound-send` | **All outbound SMS stops**, at the one dispatch choke point | Everything inbound. Nothing queued is lost |
+| `kill:front-desk` | The front desk stops asking new customers its questions | Their texts reach the crew, and the away reply goes out as before |
+| `kill:visit-answers` | A customer's answer to offered times no longer books a visit by itself | The answer reaches the crew, who book it with one press |
 
 ```bash
 bash scripts/amazon/build.sh main set-flag --key kill:calls --off --note "telnyx 5xx storm" --apply

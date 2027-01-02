@@ -12,22 +12,23 @@ import XCTest
 final class SatisfactionFormatTests: XCTestCase {
 
     func testRendersEmDashRatherThanAZeroNobodyCouldScore() {
-        XCTAssertEqual(SatisfactionFormat.format(nil), "—")
-        XCTAssertEqual(SatisfactionFormat.format(Double.nan), "—")
-        XCTAssertEqual(SatisfactionFormat.format(Double.infinity), "—")
+        XCTAssertEqual(SatisfactionFormat.format(nil, locale: "en"), "—")
+        XCTAssertEqual(SatisfactionFormat.format(Double.nan, locale: "en"), "—")
+        XCTAssertEqual(SatisfactionFormat.format(Double.infinity, locale: "en"), "—")
     }
 
     func testOneDecimalBecauseASecondIsNoise() {
-        XCTAssertEqual(SatisfactionFormat.format(4.25), "4.3")
-        XCTAssertEqual(SatisfactionFormat.format(5), "5.0")
+        XCTAssertEqual(SatisfactionFormat.format(4.25, locale: "en"), "4.3")
+        XCTAssertEqual(SatisfactionFormat.format(5, locale: "en"), "5.0")
+        XCTAssertEqual(SatisfactionFormat.format(4.25, locale: "fr-CA"), "4,3")
     }
 
     func testFixedLocaleSoBothScreensAgree() {
-        // `en_US_POSIX` is passed explicitly in `format`, so this holds whatever
+        // The language is passed explicitly in `format`, so this holds whatever
         // the device is set to. Asserting the decimal SEPARATOR is the whole
         // point — a "4,6" here is a customer-visible disagreement.
-        XCTAssertEqual(SatisfactionFormat.format(4.6), "4.6")
-        XCTAssertFalse(SatisfactionFormat.format(4.6).contains(","))
+        XCTAssertEqual(SatisfactionFormat.format(4.6, locale: "en"), "4.6")
+        XCTAssertFalse(SatisfactionFormat.format(4.6, locale: "en").contains(","))
     }
 
     func testAMoveSmallerThanTheThresholdIsNotADirection() {

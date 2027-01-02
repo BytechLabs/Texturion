@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.data.MeRepository
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.MemberFirsts
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.ItemRow
@@ -88,13 +89,48 @@ internal fun markDismissed(context: Context, companyId: String, kind: StartedAud
         .apply()
 }
 
+private fun lastKey(audience: StartedAudience, companyId: String, me: Me) =
+    "getting-started-last:$audience:$companyId:${me.user_id}"
+
+/** Keeps what was done, for [rememberedSteps]. */
+internal fun keepSteps(context: Context, audience: StartedAudience, companyId: String, me: Me, steps: List<StartedStep>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putStringSet(lastKey(audience, companyId, me), steps.filter { it.done }.map { it.key }.toSet())
+        .apply()
+}
+
+/**
+ * The list as it was last read, so the card stands there from the start. Coming in after the
+ * conversations, it pushed them down under somebody's thumb.
+ */
+internal fun rememberedSteps(
+    context: Context,
+    audience: StartedAudience,
+    companyId: String,
+    me: Me,
+    locale: String,
+): List<StartedStep> {
+    val done = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(lastKey(audience, companyId, me), null) ?: return emptyList()
+    return when (audience) {
+        StartedAudience.NONE -> emptyList()
+        StartedAudience.DOING_THE_JOB -> memberSteps(
+            MemberFirsts(replied = "reply" in done, noted = "note" in done, marked_done = "done" in done), locale,
+        )
+        StartedAudience.SETUP -> me.company?.takeIf { hasPaidStatus(it.subscription_status) }?.let {
+            ownerSteps(it.numbers, "inbound" in done, "reply" in done, if ("teammate" in done) 2 else 1, locale)
+        }.orEmpty()
+    }
+}
+
 /**
  * Fetch whatever this audience's list is derived from.
  *
  * Returns an empty list for every "say nothing" case — not this audience, not
- * paid yet, company not hydrated, or any failure at all. A checklist nobody
- * asked for must never become an error somebody has to dismiss, which is the
- * same posture the duplicate-contacts card takes.
+ * paid yet, company not hydrated — and null for any failure at all. A checklist
+ * nobody asked for must never become an error somebody has to dismiss, which is
+ * the same posture the duplicate-contacts card takes.
  */
 suspend fun loadStartedSteps(
     audience: StartedAudience,
@@ -108,7 +144,7 @@ suspend fun loadStartedSteps(
      * phone rather than a compile error.
      */
     locale: String,
-): List<StartedStep> = try {
+): List<StartedStep>? = try {
     when (audience) {
         StartedAudience.NONE -> emptyList()
         StartedAudience.DOING_THE_JOB -> memberSteps(meRepo.firsts(companyId), locale)
@@ -138,7 +174,7 @@ suspend fun loadStartedSteps(
 } catch (cause: CancellationException) {
     throw cause
 } catch (_: Exception) {
-    emptyList()
+    null
 }
 
 /**

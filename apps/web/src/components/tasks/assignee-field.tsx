@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/popover";
 import { useLocale, useT } from "@/i18n/provider";
 import { useMe } from "@/lib/api/me";
-import { useActiveMembers } from "@/lib/api/team";
+import { useWorkers } from "@/lib/api/team";
 import { cn } from "@/lib/utils";
 
 import { FieldButton } from "./field-row";
@@ -110,7 +110,7 @@ export function AssigneeField({
 }) {
   const t = useT();
   const me = useMe();
-  const members = useActiveMembers();
+  const members = useWorkers(value);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([...value]);
   const names = useCrewNames()(value);

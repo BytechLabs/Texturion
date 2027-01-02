@@ -10574,6 +10574,7 @@ probe `messages`.
 | `companies.emergency_reply_enabled` | `false` | yes | A text that goes out by itself is the owner's choice. The crew is alerted either way. |
 | `companies.overage_cap_multiplier` | `3` | yes | Sending pauses at three times the plan's allowance, with a warning first, so a bill cannot run away; the owner can raise or clear it. |
 | `companies.mctb_enabled` | `false` |  | A missed-call text goes out in the business's name, so the owner writes and turns it on. |
+| `companies.front_desk_enabled` | `false` |  | It asks customers questions in the business's name, so the owner turns it on. |
 | `companies.caller_id_lookup` | `true` |  | An unknown caller's name is looked up so the crew knows who is ringing. |
 | `companies.push_include_content` | `true` |  | A notification shows what the customer wrote, so a reply does not wait for the app to open. |
 | `companies.first_message_identification` | `false` |  | The first text is the person's own words; adding the business name is opt-in. |
@@ -10599,6 +10600,7 @@ probe `messages`.
 | `companies.auto_reply_cooldown_minutes` | `180` |  | One automatic reply per conversation every three hours, so a customer is not answered by a machine twice. |
 | `companies.away_message` | `null` |  | Empty until the owner writes one; the away reply needs it. |
 | `companies.mctb_message` | `null` |  | Empty until the owner writes one; the missed-call text needs it. |
+| `companies.front_desk_questions` | `null` |  | Empty means our own three: the address, a photo and the name. |
 | `companies.emergency_keywords` | `null` |  | The built-in list of emergency words applies until the owner edits it. |
 | `companies.emergency_message` | `null` |  | The built-in emergency reply applies until the owner writes one. |
 | `companies.offramp_message` | `null` |  | A closing workspace sends nothing from its old number unless the departing owner writes it. |
@@ -12003,6 +12005,28 @@ Since D259 a quote or a payment request whose text never arrived says "not deliv
 - **It says nothing once they opened the quote after it.**
 - **A quote whose text or reminder never arrived stops reminding by itself**, and is back in "Quotes to follow up". Sending it again counts as the reminder, so the next one waits its day.
 
+## D277 - a customer picks the time by answering a text
+
+Agreeing on a time took a crew four texts and a day. Now a person presses "Let them pick" where a visit is booked, and the customer gets one text with two or three times and answers with the number of one.
+
+- **There is no link and no page.** A number in the conversation is the whole of it, so there is nothing to sign in to and nothing to forward. It can choose between the times offered to that customer, for that task, and it can do nothing else.
+- **The times come from the planner's real gaps**, on different days, and each can be changed or removed. What is offered to one customer counts as taken when the next one is offered times. Work on a line the person can't open counts as taken too, without saying what it is.
+- **The text is shown before it goes, and only the text that was shown is sent.** It is also where the times are changed: pressing a line in it opens that time. The server writes it. It leaves out the task's title, because that is the crew's own note.
+- **Whoever sends the times knows what follows.** The same sheet says that the answer books the visit and that the customer gets a text that says so. Nothing goes to a customer that the crew didn't know about.
+- **Work that comes back says so** (D295): "it's time for your yearly visit" takes the place of "when can we come by?". A text a year later that only asks for a time reads like a wrong number. The first time says nothing of the kind.
+- **The answer has to be a number and nothing more.** "2 bathrooms" is for a person to read. It books by itself only while the times are the last thing we texted, for three days, and until two hours before the visit, and nothing they wrote after it says otherwise. Then the visit is in the planner like any other, the people going are told, the customer gets one text that says so, and the task says that the customer agreed.
+- **A visit picked this way is an appointment of its own** (D292): the customer hears about it and gets its reminders. If the text that confirms it can't be written, nothing is booked and the crew looks at it.
+- **An answer alerts the crew**, even right after another alert, and also whoever offered the times. That holds for the first three answers to one set of times, so nobody can ring a phone all day by texting numbers. After that they alert like any other text. It says when somebody isn't free then or when nobody is going yet. A day off counts as not free.
+- **An answer that can't be booked by itself is never dropped.** The crew is alerted, and the conversation and the task show the time it stands for, with "Book it". That books the time and shows the text that says so, with Send and "Don't send" (D317): whoever presses it may have called the customer already. For you says which time they picked. When somebody who would go isn't free then any more, it says so beside the time, and "Book a time" stands there instead: the form has other times and other people, and a quick press can't send somebody to two places. Until they answer, both say quietly that the times are out, and the quote that led to the task no longer asks for a day.
+- "Repeat" in the booking form is one press away instead of a field that nearly always says "Never", so the form didn't grow.
+- **The confirmation goes at any hour**, because it answers what they just wrote. If it can't go, the crew is told, like for every other text about a visit.
+- **Taking off the next visit says it was canceled**, also when an earlier day of the same task has been. That day was planned and is over, so its date is no news. Moving a visit to a time that has passed still says the new time, since that is somebody setting it right.
+- Offered times are not sent again later as they were. Somebody offers new ones.
+- **It has no setting.** Nothing happens until a person presses it for one customer. Lou can't press it, and proposes it only once its card can show the text and the times (D324). A connected app can't press it either. A switch of ours, `kill:visit-answers`, stops answers from booking by themselves.
+- A number is a rating only once "How did it go?" has been texted, and not when it answers offered times.
+- In the sample business (D340) the customer answers a moment later too, with the day the work is due when that is one of the times.
+- When the customer's clock isn't the business's, the text with the times and the one that confirms it name the time zone.
+
 ## D278 - a yes after the price ran out is still a yes (amends D223, D270)
 
 - **"They said yes" stays in the menu of an expired quote.** Customers ring a week late and want the work, and whoever picks up decides whether the price stands. Until now they had to write and text the same quote again first.
@@ -12464,6 +12488,8 @@ A customer or a task that was open kept its old words until the page was loaded 
 - **A conversation that comes back shows up again** in every list it belongs in, when somebody takes it out of Spam or the Trash or opens it again.
 - **A customer's page shows a conversation with a reminder on it too.** It was left out, and "Text" then stood where "Open conversation" belongs.
 - **A price a colleague is preparing shows in the conversation** (`quote.updated`), so a customer doesn't get two.
+- **A tag, an opt-out and a tag that is renamed or deleted show everywhere too**, also for a customer who only ever called. A deleted tag is told once, however many had it.
+- **Calls, tasks and For you on the phones read a changed customer again**, like the website.
 - **Words being typed stay** (D330).
 
 ## D335 - somebody is offered only what they may do
@@ -12605,7 +12631,7 @@ A text or a missed call from a customer who belongs to one person told only that
 
 "Book all" and "Move day" could put a visit after the day a task was due, and nothing said so. And a task booked again after its due date had passed stayed under "Overdue" with a new visit in the calendar.
 
-- **A visit that comes after a due date that can still be met has an amber triangle**: while it is booked or moved, with "After its due date, Tue, Dec 29", and afterwards in the task list and on the task's page. It is a warning. Booking it goes ahead.
+- **A visit that comes after a due date that can still be met has an amber triangle**: while it is booked, moved or offered to the customer to pick, with "After its due date, Tue, Dec 29", and afterwards in the task list and on the task's page. It is a warning. Booking it goes ahead.
 - **Once a due date has passed, the visit is the date to go by.** A task booked again isn't late, isn't under "Overdue" and isn't counted as late. Nobody gets an alert that it is overdue, and the morning summary leaves it to the day of its visit.
 - **In the task list a bare time is a visit, with somebody going.** Work that is only due says "Due", also under "Today" and "Tomorrow".
 - **Only what is out of the ordinary has a sign before the time**: the triangle, or the calendar with a tick when the customer confirmed. A sign on every row said nothing.
@@ -12690,6 +12716,17 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 - **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
 - The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
 
+## D348 - a role that can't answer customers hands the work on (amends D184 and #538)
+
+Taking somebody off the team asked who takes over. Making them "View only" or "Bookkeeper" didn't, and left every conversation, task and visit with somebody who can no longer do them. The apps also offered these people when giving work away.
+
+- **The new role asks the same question**: "Who takes over 2 conversations and 1 task?", with whoever makes the change chosen first, or nobody yet. Without open work the role changes at once, as before.
+- **The role and the work change together**, or neither does. Whoever takes over is told once.
+- **An admin who gives up their own role is asked both things in one window.** Nobody is chosen first there. Its button names the role: "Change to View only".
+- **Work goes only to somebody who can do it.** A viewer and a bookkeeper are no longer offered for a conversation or a task, and have no row in the Planner unless a visit there is still theirs. Somebody who has the work already stays in the list, to be taken off.
+- **Finished work keeps who did it.** When it opens again it is free to take if that person can't answer any more.
+- An app from before this changes only the role. D347 covers the work it leaves: the whole crew hears those customers.
+
 ## D323 - Lou's page on the website is a chat, and what Lou proposes waits for a press
 
 Where Lou is switched on (`rollout:lou`), Lou's page is a chat and its settings are one press
@@ -12731,6 +12768,28 @@ reads "Ask, or say what to change".
 - **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
 - **The phones get the same chat next.** Lou stays off for everybody until then.
 
+## D349 - a reported file says "On hold" where it was, and is released there (extends D102)
+
+D102 said that an owner or admin can release a reported file, and no app had a button for it. Somebody who reported a customer's photo by mistake had hidden it for good. In a conversation the same photo said "didn't load, retry", and a note's file was gone without a word.
+
+- **A reported file stays in its place and says "On hold"**, in the conversation and on the task, in all three apps. The list of a conversation's files still leaves it out.
+- **Pressing it says why.** An owner or admin has "Release file" there. Anybody else reads who can.
+- **It never offers to try again**, because nothing went wrong.
+- Releasing asks no second question: reporting it again is one press away.
+
+## D351 - a first text and a new task wait for a signal too (extends D226)
+
+With no signal a phone kept a reply, a tick, a note and a photo. Starting a conversation or adding a task failed, and the form had to stay open until there was a bar again. Both happen at a customer's door or in a basement.
+
+- **Both phone apps save them on the phone first** and send them when there is a signal. The form closes and says so. When the server says no right away, the form stays open with the reason, as before, and nothing is kept.
+- **They stand over the list they will be in**, under "Waiting for a signal", until they go. Three show, and the rest on request, so the day's work stays in sight. Pressing one opens the whole of it, where its words can be changed or it can be deleted. It doesn't go while somebody is changing it.
+- **One that is refused later stands under "Not sent" or "Not added"** with the reason, and a notification says so. Trying again is where it opens, so that no thumb sends a text at night by accident.
+- **Night where the customer is still needs a yes.** A first text that gets its signal late in the evening asks, and "Send anyway" is that yes. A text with a time that went by doesn't go by itself: "Send now" sends it.
+- A first text older than a day asks before it goes, as every text does. A task never goes stale.
+- Each goes once, even when a phone sends it twice, and the tags typed for a new task come with it. If the server already had it when its words were changed here, the words it had are the ones that count, and the list shows those.
+- Everything else still needs a signal: looking up a new customer, booking a visit in the Planner, quotes and payments.
+- The website is unchanged (D118).
+
 ## D350 - For you shows the customers of somebody who is off today (extends D347)
 
 When somebody has a day off, the crew hears about a new text from one of their customers (D347). But For you didn't show it to anybody else, so whoever missed the alert, or started later, never knew that a customer waits.
@@ -12747,6 +12806,10 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **Whatever a person can do in the app, Lou may propose.** A new route gets a row with the press it takes, and the checks fail while a route that changes something is on no list. Lou still changes nothing itself, and every change still waits for a person's press (D267).
 - **What Lou never does is short, and each is kept out for a reason a person would give.** Their own account and how they sign in. The plan and what Loonext charges. Closing, leaving or handing over the workspace. Who is let in and what they may do. Getting, moving, registering or giving up a phone number. The account customers' payments go to. Keys, connections, connected apps and calendars. What keeps somebody safe: a customer's wish not to be texted, a file held as harmful, what AI may do. Deleting for good. Bringing in or taking out a whole list. What only the person can promise or say in their own name. Calls and recordings.
 - **Lou never only says no.** For each of those it says what it is and where it is done. The place is the server's own, from a fixed list: one for each thing, not one for each reason, because signing a device out is on Devices and the plan is on Billing. A place is the card of a settings page by the id the three apps share, named as the person's screen names it in their language, or somewhere else in the app such as that customer's page. An app makes its link from the id, so nothing of Lou's is ever part of an address. Where no app has a place for something yet, Lou names none.
+- **The sentence that says where is the server's, whole.** A page's name in Lou's own words is never shown, because a name Lou typed stands behind nothing. So Lou picks the line that fits from the list it was given and writes its number, and the person reads what it is, where, and who can, in their own language and spoken to as "you". A number Lou was not given in that answer shows nothing.
+- **Over a change Lou proposed stands the server's sentence, "Here is what I would change."** It promises nothing. Lou asks for it by a mark and words nothing about the change itself, and it is shown only while the cards wait under it. Where Lou's own words are not shown, the cards are the answer under that same sentence. What Lou looked up for the change itself is left out there, since each card names its records. Anything else it looked up still gets its answer: a lookup that found nothing is always said, by Lou or by the server under its sentence, because "nothing found" may be the answer to what was asked. So is a lookup that did not work, and a search that had nothing to look through. Where a lookup found more than the cards name, the server says how many there were.
+- **A refusal tells Lou what to write instead.** It names the field by the route's own name and says what kind of row goes there, and repeats nothing Lou wrote. The same call refused the same way a third time ends the turns in which Lou may use tools, and the person is answered with what there is.
+- **A true-or-false or a number that arrives in quotes is read as what it says**, only where the route takes nothing else in that place, and before anything is told from the request. Where words may go, "true" stays somebody's words.
 - **Lou sends nobody to do what their role cannot.** A member who asks for another plan is told that the owner, an admin or a bookkeeper does that, and where. Who can is read from the same permissions the routes ask for, and a check holds each thing to its route, and to what a route asks inside itself. An owner who wants to leave is told that the workspace is handed over or closed first.
 - **Lou says an Undo only of a change that can have one.** Setting a field of a record inside the crew can be set back, and the Undo is there after the press where nothing else has changed it since. Marking read, following, a note, a comment and a tag have none, and Lou is not told that they do.
 - **Some kinds of route can never get a row, whatever anybody decides.** One that asks the person to confirm that it is them, one that only an owner or whoever pays may use, one with no permission in front of it, and one whose request carries a code or a secret. The checks refuse it.
@@ -12754,3 +12817,20 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **What is only a person's own is theirs to ask for:** what they have read, mute and follow, a task they follow, their saved views, their For you page and their notifications.
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
+
+## D301 - the front desk asks what the crew needs to know
+
+Somebody new texts at eight in the evening that their shower leaks. The away reply says when the crew is back, and in the morning somebody still has to ask where it is, what it looks like and who they are. The next business has often answered by then.
+
+- **When somebody new texts and nobody answers, they get the owner's questions, one at a time.** It starts with the address and the name, and there is room for a third: a photo, or one the owner writes. After the last answer they are thanked, and it stops.
+- **It asks only what isn't known.** A photo or a street in what they wrote already, or a name on their contact, is not asked for.
+- **A person always comes first.** A text or a call from the crew stops it at once. In opening hours it waits 10 minutes for that, and otherwise one minute after their last text, because people write in pieces. When they wrote back to a missed-call text it is one minute as well, since nobody picked up.
+- **It never answers anything.** A question back, an emergency word, "who is this" or a stop ends it, and so do gas, fire and smoke, and the crew hears of the text as always. No price, no time and no promise ever comes from it, and there is no AI in it.
+- **One text, not two.** After hours the first question is in the same text as the away reply. When it can't ask, the away reply goes out as it always did.
+- **An answer fills in an empty name or address, never one that is there.** Only a plain answer does. Anything else stays in the conversation for a person to read. The contact's history says that the customer said it.
+- **Nobody is made to look as if they answered.** The inbox says "Automatic:" where it says "You:" for a person, for every text the app sends by itself. When that text answered a customer, the inbox shows what they wrote, because the answer is the same for everybody. The history puts automatic texts down to the automation. The conversation names it at the first question. The ones after an answer say "Sent automatically", so nobody takes them for a colleague's. A contact's history keeps one line a day for their texts and one for ours, because what was said is in the conversation.
+- **New means that nobody on the crew texted or spoke with them in the last 30 days**, that they have no open task and that they weren't asked in that time either. A short code, a toll-free number and a number abroad are never asked.
+- **It can't use up the texts a crew needs.** It takes on 10 new customers in 24 hours on Starter and 25 on Pro, and stops earlier when the hour or the month is running short. The owner gets one email a day about that.
+- **It is off until an owner turns it on.** A question can't have a link or a field in it, and has to fit in one text. The page says not to ask for card or ID numbers, because answers stay in the inbox.
+- A switch of ours, `kill:front-desk`, stops it everywhere.
+- By phone it would need a price and legal wording, so this is about texts only.

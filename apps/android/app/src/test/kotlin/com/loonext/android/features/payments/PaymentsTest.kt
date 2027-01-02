@@ -4,6 +4,7 @@ import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
 import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -316,6 +317,16 @@ class PaymentsTest {
         assertEquals(PaymentState.PAID, row.state)
         assertFalse(Payments.cancellable(row.state))
         assertEquals(BillingCurrency.CAD, row.money)
+    }
+
+    @Test
+    fun `the line above missing papers says its date while it is to come`() {
+        fun line(deadline: String?, locale: String) =
+            Payments.stripeNeeds(deadline, locale, Instant.ofEpochMilli(NOW), ZoneOffset.UTC)
+        assertEquals("Stripe needs this by Aug 22, 2026:", line("2026-08-22T18:00:00Z", "en"))
+        assertEquals("Stripe en a besoin d'ici le 22 août 2026 :", line("2026-08-22T18:00:00Z", "fr-CA"))
+        assertEquals("Stripe still needs:", line("2026-08-09T18:00:00Z", "en"))
+        assertEquals("Stripe still needs:", line(null, "en"))
     }
 
     private companion object {

@@ -51,6 +51,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business}: {amount} for {description}.\nPay securely here:\n{url}",
         "payments.stripeNeeds" to "Stripe still needs:",
+        "payments.stripeNeedsBy" to "Stripe needs this by {date}:",
         "payments.refundedPart" to "{refunded} of {amount} refunded",
         "payments.disputedNote" to
             "Their bank has pulled this back. Stripe has emailed you what it needs.",
@@ -172,6 +173,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business} : {amount} pour {description}.\nPayez en toute sécurité ici :\n{url}",
         "payments.stripeNeeds" to "Stripe a encore besoin de :",
+        "payments.stripeNeedsBy" to "Stripe en a besoin d'ici le {date} :",
         "payments.refundedPart" to "{refunded} sur {amount} remboursés",
         "payments.disputedNote" to
             "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",

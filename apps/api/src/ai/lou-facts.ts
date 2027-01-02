@@ -46,6 +46,8 @@ import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
 import {
   LOU_AGREE_PROBLEM,
   LOU_AGREES_SHORT,
+  LOU_BARE_NUMBER,
+  LOU_BARE_NUMBER_PROBLEM,
   LOU_CONVERT_ALONE_PROBLEM,
   LOU_FLAG_ALONE_PROBLEM,
   LOU_FLAG_BEFORE_DRAFT_PROBLEM,
@@ -224,6 +226,7 @@ interface Words {
   readonly quote: readonly [string, string];
   readonly found: string;
   readonly failed: string;
+  readonly unsearched: string;
   readonly own: string;
   readonly draft: string;
   readonly unlooked: string;
@@ -308,6 +311,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     quote: ["“", "”"],
     found: "I could not word this in a way I can stand behind, so here is exactly what I found.",
     failed: "One lookup did not work, so something may be missing here.",
+    unsearched: "One search had nothing to look through, so it says nothing about what your records hold.",
     own: "(my own working, not read from your records)",
     draft: "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:",
     unlooked: "(I did not look at your records for this.)",
@@ -381,6 +385,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     quote: ["« ", " »"],
     found: "Je n'ai pas pu formuler cela de façon sûre, alors voici exactement ce que j'ai trouvé.",
     failed: "Une recherche n'a pas fonctionné : il peut manquer quelque chose ici.",
+    unsearched: "Une recherche n'avait rien à parcourir : elle ne dit rien de ce que contiennent vos dossiers.",
     own: "(mon propre raisonnement, pas lu dans vos données)",
     draft: "Brouillon, rédigé par Lou. Les mots de Lou n'y viennent pas de vos dossiers. Vérifiez-le avant de l'envoyer :",
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
@@ -678,6 +683,38 @@ export class LouLedger {
   readonly showing: LouShowing;
   /** What the model was handed for each lookup, by the tool and what it asked. */
   private readonly handedFor = new Map<string, unknown>();
+  /**
+   * What the person does themselves, as Lou was told of it in this request: for each
+   * number, the sentence the server wrote for this person. `[[where T9]]` shows one of
+   * these and nothing else, so Lou points at a thing it was told of and words none of it.
+   */
+  readonly theirs = new Map<number, string>();
+  /**
+   * The server's sentence over the cards, while something Lou proposed in this request
+   * is kept, and null while nothing is. `[[proposed]]` shows it and nothing else, so what
+   * stands over a card is never a sentence of Lou's own about a change.
+   */
+  proposed: string | null = null;
+  /**
+   * The rows of each lookup that a kept change names. A lookup whose every row is named was
+   * a step on the way to the cards, which name their records themselves, so an answer need
+   * not show it again. Every other lookup answers something the person asked, or found more
+   * than the change names, and is shown by Lou or by the server.
+   */
+  readonly steps = new Map<string, Set<number>>();
+  /**
+   * How many searches had nothing to look through. Such a search is no lookup, since it
+   * says nothing about the records, but the person asked something it was meant to answer:
+   * the server says under the answer that it had nothing to look through.
+   */
+  unsearched = 0;
+
+  /** Keep that a kept change names one row of a lookup, counted from nought. */
+  step(ref: string, at: number): void {
+    const rows = this.steps.get(ref) ?? new Set<number>();
+    rows.add(at);
+    this.steps.set(ref, rows);
+  }
 
   constructor(showing: LouShowing) {
     this.showing = showing;
@@ -712,6 +749,7 @@ export class LouLedger {
     if (tool === "search" && rows.length === 0) {
       // A search by meaning returns what is nearest. Finding nothing means there was nothing to search,
       // which says nothing about the records. It is not kept, so no answer can say "none" by it.
+      this.unsearched += 1;
       return {
         found: [],
         note:
@@ -890,7 +928,7 @@ export function louKept<C>(
 
 export type LouRendered =
   /** `closing` is how many parts at the end are the server's lines on what was found and is not in the answer. */
-  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[]; readonly closing: number }
+  | { readonly ok: true; readonly text: string; readonly parts: readonly LouPart[]; readonly used: readonly string[]; readonly closing: number; readonly pointed: boolean }
   /** `problems` are words for the model, written here. They quote nothing from a record. */
   | { readonly ok: false; readonly problems: readonly string[]; readonly used: readonly string[] };
 
@@ -911,6 +949,7 @@ const ROWS_OF = /^rows (L\d{1,2})\s*:\s*([a-z0-9_., ]{1,300})$/;
 const SUM_OF = /^sum (L\d{1,2})\s*:\s*([a-z][a-z0-9_.]{0,79})$/;
 const COUNT_OF = /^count (L\d{1,2})$/;
 const NONE_OF = /^none (L\d{1,2})$/;
+const WHERE_OF = /^where T(\d{1,3})$/;
 const FLAG_OF = /^flag (L\d{1,2})\.(\d{1,3})\.([a-z][a-z0-9_.]{0,79})$/;
 /** A line that holds such a note, and one that holds it and nothing else. */
 const FLAG_ON_LINE = /\[\[\s*flag\b/iu;
@@ -990,6 +1029,28 @@ function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
     }
   }
   return lookup.rows.every((row) => typeof row.id === "string" && asked.has(row.id.toLowerCase()));
+}
+
+/**
+ * Whether a lookup was only a step on the way: a kept change names a row of it, so a card
+ * shows its record, or every row of it was asked by in another lookup. Any other lookup
+ * answers something, and what it found or did not find is shown.
+ */
+export function louIsStep(ledger: LouLedger, lookup: LouLookup): boolean {
+  return wholeOnCards(ledger, lookup) || steppedOn(lookup, ledger.lookups);
+}
+
+/** Whether a kept change names every row a lookup found, so that the cards show all of it. */
+function wholeOnCards(ledger: LouLedger, lookup: LouLookup): boolean {
+  const onCards = ledger.steps.get(lookup.ref);
+  if (onCards === undefined || lookup.kind !== "rows" || lookup.more || lookup.rows.length === 0) return false;
+  return lookup.rows.every((_, at) => onCards.has(at));
+}
+
+/** What the server says under an answer about lookups that left nothing to show: one that broke, a search with nothing to search. */
+function wentWrong(ledger: LouLedger): string[] {
+  const words = WORDS[ledger.showing.locale];
+  return [...(ledger.failed > 0 ? [words.failed] : []), ...(ledger.unsearched > 0 ? [words.unsearched] : [])];
 }
 
 /** The column that is the text of a record somebody wrote or said, for the records that are one: a text, a voicemail, a comment, what a search found. */
@@ -1849,6 +1910,8 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   /** This sentence shows a count or a sum, and this one that a lookup found nothing. */
   let tallied = false;
   let nothing = false;
+  /** Whether the answer tells the person where they do something themselves. */
+  let theirsShown = false;
   /** This sentence holds the date and time now. */
   let nowed = false;
   /** The texts the answer has pointed out as speaking to Lou, each once. */
@@ -2422,6 +2485,31 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       parts.push(figure(louShown(showing.now, showing)));
       return;
     }
+    // Where the person does something themselves is the server's sentence, whole: what it is, where, and who can.
+    // The model points at one it was told of in this request, by its number.
+    const theirs = WHERE_OF.exec(reference);
+    if (theirs !== null) {
+      const told = ledger.theirs.get(Number(theirs[1]));
+      if (told === undefined) {
+        problem(`[[${reference}]] is no number the actions tool gave you. Ask actions about elsewhere, and write the number of the line that fits, as in [[where T9]].`);
+        return;
+      }
+      nothing = true;
+      theirsShown = true;
+      parts.push(server(told));
+      return;
+    }
+    // What stands over the cards is the server's sentence too, and only while a change is kept to stand under it.
+    if (reference === "proposed") {
+      if (ledger.proposed === null) {
+        problem("[[proposed]] stands over a change the propose tool kept in this answer, and none is kept. Propose it first, or answer without it.");
+        return;
+      }
+      nothing = true;
+      theirsShown = true;
+      parts.push(server(ledger.proposed));
+      return;
+    }
     if (/^L\d{1,2}(?:\.\d{1,3})?$/.test(reference)) {
       problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
       return;
@@ -2608,6 +2696,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (rows.size === 1 && lookup.input.limit === 1 && Array.isArray(lookup.input.order) && lookup.input.order.length > 0) continue;
     // A lookup whose every row another lookup then asked by was a step on the way, and that lookup's words name it.
     if (rows.size === 0 && steppedOn(lookup, ledger.lookups)) continue;
+    // So was a lookup whose every row a kept change names: the cards under the answer name its records themselves.
+    // One that found more than the change names still says how many there were.
+    if (rows.size === 0 && wholeOnCards(ledger, lookup)) continue;
     const found = lookup.more ? WORDS[showing.locale].moreThan(counted) : String(counted);
     const filled = rowsDrafted.get(ref)?.size ?? 0;
     if (rows.size === 0 && filled > 0) {
@@ -2622,7 +2713,7 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
   if (left.length > 0) parts.push(server(`\n\n${left.join("\n")}`));
   const closing = left.length > 0 ? 1 : 0;
   if (problems.length > 0) return { ok: false, problems, used: [...used] };
-  return { ok: true, text: louPartsText(parts, showing), parts, used: [...used], closing };
+  return { ok: true, text: louPartsText(parts, showing), parts, used: [...used], closing, pointed: theirsShown };
 }
 
 export type LouChecked =
@@ -2755,10 +2846,23 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
     for (const sum of louSums(text, ledger.showing.locale)) if (!sum.right) told([louSumProblem(sum)]);
   }
   if (ledger.lookups.length > 0 && [plain, ...voiced(template, "own")].some((text) => louHasSign(text))) told([LOU_SIGN_PROBLEM]);
+  // Read off the answer as it was written, where a reference still stands after the number of its line.
+  if (LOU_BARE_NUMBER.test(template)) told([LOU_BARE_NUMBER_PROBLEM]);
   for (const draft of voiced(template, "draft")) told(louWordProblems("draft", draft, read, known));
   // After a lookup that found nothing, "none" is the server's to say.
   const empty = ledger.lookups.filter((lookup) => foundBy(lookup) === 0 && lookup.rows.length === 0);
-  if (empty.length > 0 && rendered.used.length === 0) {
+  if (rendered.ok && rendered.pointed) {
+    // The server's sentence over a card, or on where the person does something, answers for the lookups that were steps
+    // on the way to it and for no other. A lookup that found something and is not shown has the server's line under
+    // the answer. One that found nothing would leave no trace at all, and "none" may be the answer to what was asked:
+    // it is said, with [[none L1]].
+    const unsaid = empty.filter((lookup) => !louIsStep(ledger, lookup) && !rendered.used.includes(lookup.ref));
+    if (unsaid.length > 0) {
+      told([
+        `A lookup found nothing (${unsaid.map((lookup) => lookup.ref).join(", ")}), and your answer does not say so. Put [[none ${unsaid[0]?.ref}]] on a line of its own before the rest: the person may have asked exactly that.`,
+      ]);
+    }
+  } else if (empty.length > 0 && rendered.used.length === 0) {
     const refs = empty.map((lookup) => lookup.ref).join(", ");
     told([
       `A lookup found nothing (${refs}). Do not say in your own words that there is none: put [[none ${empty[0]?.ref}]] where you would say it, or show what another lookup found.`,
@@ -2773,7 +2877,7 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
   const parts = [...rendered.parts];
   // A draft written with nothing looked up says so under it. A note says beside it that it was not read from the records.
   if (ledger.lookups.length === 0 && voiced(template, "draft").length > 0) parts.push(server(`\n\n${words.unlooked}`));
-  if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
+  for (const line of wentWrong(ledger)) parts.push(server(`\n\n${line}`));
   return { ok: true, text: louPartsText(parts, showing), parts };
 }
 
@@ -2820,11 +2924,18 @@ export function louNotesKept(template: string, ledger: LouLedger, heard: LouHear
  * be shown. Null when nothing was looked up. A draft that {@link louDraftKept} let through
  * goes under it, marked as a draft.
  */
-export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): LouFound | null {
+export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only?: (lookup: LouLookup) => boolean): LouFound | null {
   const { showing } = ledger;
   const words = WORDS[showing.locale];
-  const last = ledger.lookups.slice(-LOU_FOUND_LOOKUPS);
-  if (last.length === 0) return null;
+  const last = ledger.lookups.filter((lookup) => only === undefined || only(lookup)).slice(-LOU_FOUND_LOOKUPS);
+  if (last.length === 0) {
+    // Asked for some of the lookups, and none is among them: what left nothing to show is said all the same. A read
+    // that broke or a search with nothing to search may have been the answer to what the person asked.
+    const lines = wentWrong(ledger);
+    if (only === undefined || lines.length === 0) return null;
+    const parts = [server(lines.join("\n\n"))];
+    return { text: louPartsText(parts, showing), parts };
+  }
   const parts: LouPart[] = [server(words.found)];
   for (const lookup of last) {
     const looked = louLookupWords(lookup, showing);
@@ -2854,7 +2965,7 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = []): Lou
     const left = rest(lookup, shown.length, showing);
     if (left !== null) parts.push(server(`\n- ${left}`));
   }
-  if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
+  for (const line of wentWrong(ledger)) parts.push(server(`\n\n${line}`));
   if (draft.length > 0) parts.push(server("\n\n"), ...draft);
   return { text: louPartsText(parts, showing), parts };
 }

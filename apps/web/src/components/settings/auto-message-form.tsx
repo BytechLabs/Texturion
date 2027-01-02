@@ -4,13 +4,13 @@ import type { MessageWords } from "@loonext/shared";
 import type { ReactNode } from "react";
 
 import { AutoMessageField, customMessage } from "@/components/settings/auto-message-field";
+import { AutosaveStatus } from "@/components/settings/autosave-status";
 import { useKeepsCardOpen } from "@/components/settings/section";
 import { useT } from "@/i18n/provider";
 import { useUpdateCompany } from "@/lib/api/companies";
 import type { CompanyPatch } from "@/lib/api/companies";
 import { ApiError } from "@/lib/api/error";
 import { useDebouncedAutosave } from "@/lib/hooks/use-debounced-autosave";
-import { cn } from "@/lib/utils";
 
 /** An automatic message, saved as it is typed. */
 export function AutoMessageForm({
@@ -58,18 +58,7 @@ export function AutoMessageForm({
         maxLength={1000}
         disabled={!canEdit}
         hint={hint}
-        status={
-          <p
-            aria-live="polite"
-            className={cn(
-              "min-h-3 shrink-0 transition-opacity duration-150",
-              state === "saving" || state === "saved" ? "opacity-100" : "opacity-0",
-            )}
-          >
-            {state === "saving" && t("common.saving")}
-            {state === "saved" && t("common.saved")}
-          </p>
-        }
+        status={<AutosaveStatus state={state} />}
         onChange={setDraft}
         onBlur={onBlur}
       />

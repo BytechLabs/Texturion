@@ -444,6 +444,16 @@ export async function claimMessageRetry(
         "Only failed sends without a carrier message id can be retried.",
       );
     }
+    if (result.error === "times_offered") {
+      throw new ApiError("conflict", "These times may be gone. Offer times again from the task.", {
+        key: "apiRefusals.offerOld",
+      });
+    }
+    if (result.error === "front_desk") {
+      throw new ApiError("conflict", "This question isn't sent again. Write to them yourself.", {
+        key: "apiRefusals.frontDeskOld",
+      });
+    }
     if (result.error === "opt_out_unresolved") {
       throw new ApiError(
         "conflict",

@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { changesSomething, findListRow, listApplyConversation, listSetUnread, snippetFromMessage, threadPatchMessage } from '@/lib/api/cache';
+import { changesSomething, findListRow, listApplyConversation, listSetUnread, rowText, snippetFromMessage, threadPatchMessage } from '@/lib/api/cache';
 import type { ThreadData } from '@/lib/api/cache';
 import {
   fetchConversationDetail,
@@ -142,7 +142,7 @@ function listItemFromDetail(
   unread: boolean,
 ): ConversationListItem {
   const { contact, tags, messages, ...conversation } = detail;
-  const [newest] = messages.data; // page is newest-first (SPEC §7)
+  const shown = rowText(messages.data); // page is newest-first (SPEC §7)
   return {
     ...conversation,
     contact: {
@@ -152,7 +152,7 @@ function listItemFromDetail(
     },
     tags,
     unread,
-    last_message: newest ? snippetFromMessage(newest) : null,
+    last_message: shown ? snippetFromMessage(shown) : null,
   };
 }
 
@@ -485,9 +485,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         const next: ConversationListItem = {
           ...cachedRow,
           last_message_at: message?.created_at ?? new Date().toISOString(),
-          last_message: message
-            ? snippetFromMessage(message)
-            : cachedRow.last_message,
+          last_message:
+            rowText([message && snippetFromMessage(message), cachedRow.last_message].filter((text) => text != null)) ?? null,
           unread: unreadBump ? true : cachedRow.unread,
         };
         patchConversationLists(queryClient, companyId, (list, filters) =>

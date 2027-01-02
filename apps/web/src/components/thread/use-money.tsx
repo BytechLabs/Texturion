@@ -89,6 +89,8 @@ export interface Money {
   handleClose: (() => void) | null;
   /** What a line opened over the conversation. */
   dialog: ReactNode;
+  /** Opens the booking of a task, in that dialog. */
+  bookTask: (taskId: string) => void;
   failed: boolean;
   retry: () => void;
 }
@@ -169,6 +171,7 @@ export function useMoney({
     ),
     handleClose: onClose,
     dialog: quotes.dialog,
+    bookTask: quotes.bookTask,
     failed: requests.isLoadingError || quoteList.isLoadingError,
     retry: () => {
       void requests.refetch();

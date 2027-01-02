@@ -29,6 +29,7 @@ import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { buildDataExports, pruneExpiredExports } from "./workspace/export";
 import { runGraceJob } from "./billing/grace";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runFrontDeskJob } from "./messaging/front-desk";
 import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
@@ -541,6 +542,7 @@ describe("scheduled jobs (SPEC §11: cron map ↔ wrangler.jsonc lockstep)", () 
       runEscalationSweep,
       runBatchFlush,
       runPendingInboundNotifications,
+      runFrontDeskJob,
       runScheduledSendJob,
       doSupportWork,
     ]);

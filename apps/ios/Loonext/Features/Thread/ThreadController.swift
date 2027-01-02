@@ -150,6 +150,10 @@ final class ThreadController {
     /// The conversation's tasks, open and done.
     private(set) var conversationTasks: LoadState<[TaskItem]>?
 
+    /// Times this customer was offered for them (D277).
+    private(set) var offers: [VisitOffer] = []
+    private(set) var isBookingPicked = false
+
     private var loadedNotes: [Message] = []
 
     /// The crew's notes, newest first, whether or not the texts go back that far.
@@ -263,6 +267,34 @@ final class ThreadController {
         taskChangedTick += 1
         Task { await self.refreshTasks() }
     }
+
+    /// Times went out to the customer in a text of its own, which isn't in the transcript yet.
+    func offered(_ news: String) {
+        taskChangedTick += 1
+        refreshAfterReconnect()
+        notify(news)
+    }
+
+    func bookPicked(_ offer: VisitOffer) {
+        guard !isBookingPicked else { return }
+        isBookingPicked = true
+        Task {
+            do {
+                let booked = try await offersApi.book(offer.id)
+                let texts = booked.offers ?? []
+                AskToText.shared.changed(tasks: [booked.task_id], offers: texts, api: repo.api, companyId: companyId)
+                if texts.isEmpty { notify(t("contactsTasks.offerBooked")) }
+            } catch {
+                notify(error.userMessage)
+            }
+            taskChangedTick += 1
+            // The button stays off until the conversation says how it ended.
+            await refreshTasks()
+            isBookingPicked = false
+        }
+    }
+
+    private var offersApi: VisitOffersApi { VisitOffersApi(api: repo.api, companyId: companyId) }
 
     /// UI-originated notices (copy confirmations, picker rejections) ride the
     /// same toast channel as controller notices.
@@ -723,15 +755,16 @@ final class ThreadController {
     }
 
     private func refreshTasks() async {
+        async let offered = try? offersApi.offers(conversationId: conversationId)
         do {
             conversationTasks = .ready(
                 try await repo.conversationTasks(companyId: companyId, conversationId: conversationId).data
             )
         } catch {
             // What was read before is still the best there is to show.
-            if case .ready? = conversationTasks { return }
-            conversationTasks = .failed(error.userMessage)
+            if case .ready? = conversationTasks {} else { conversationTasks = .failed(error.userMessage) }
         }
+        if let offered = await offered { offers = offered }
     }
 
     private func refreshPinned() async throws {

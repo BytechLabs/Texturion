@@ -1948,7 +1948,7 @@ describe("GET /v1/conversations/:id/messages (§7)", () => {
     const noteId = "00000000-0000-4000-8000-000000000002";
     const files = stubRoute(restMatch(env, "GET", "attachments"), () => [
       { id: "f1", owner_id: noteId, file_name: "gauge.jpg", content_type: "image/jpeg", size_bytes: 9 },
-      { id: "f2", owner_id: noteId, file_name: "spec", content_type: null, size_bytes: 3 },
+      { id: "f2", owner_id: noteId, file_name: "spec", content_type: null, size_bytes: 3, quarantined_at: "2026-07-01T03:00:00.000Z" },
     ]);
     stubFetch(
       jwksRoute(auth),
@@ -1981,7 +1981,13 @@ describe("GET /v1/conversations/:id/messages (§7)", () => {
     expect(data.map((message) => message.attachments)).toEqual([
       [
         { id: "f1", file_name: "gauge.jpg", content_type: "image/jpeg", size_bytes: 9 },
-        { id: "f2", file_name: "spec", content_type: "application/octet-stream", size_bytes: 3 },
+        {
+          id: "f2",
+          file_name: "spec",
+          content_type: "application/octet-stream",
+          size_bytes: 3,
+          quarantined_at: "2026-07-01T03:00:00.000Z",
+        },
       ],
       [],
     ]);
@@ -1990,7 +1996,8 @@ describe("GET /v1/conversations/:id/messages (§7)", () => {
     expect(query.get("owner_type")).toBe("eq.note");
     expect(query.get("owner_id")).toBe(`in.(${noteId})`);
     expect(query.get("deleted_at")).toBe("is.null");
-    expect(query.get("quarantined_at")).toBe("is.null");
+    // D349: a reported file is listed as on hold, never left out.
+    expect(query.get("quarantined_at")).toBeNull();
     expect(query.get("or")).toMatch(/^\(content_sha256\.not\.is\.null,created_at\.lt\./);
   });
 

@@ -72,6 +72,12 @@ export const miscEn = {
     "until an owner or admin releases it. Nothing is deleted.",
   reportFileAction: "Report file",
   reportingFile: "Reporting…",
+  fileOnHold: "On hold",
+  fileOnHoldTitle: "This file is on hold",
+  fileOnHoldReason: "Someone on your team reported it, so nobody can open it.",
+  fileOnHoldWho: "An owner or admin can release it.",
+  releaseFile: "Release file",
+  releasingFile: "Releasing…",
 
   /* Attachments: adding files to a note (note-files-dialog.tsx) */
   uploadStillRunning:
@@ -350,6 +356,12 @@ export const miscFr: Translated<typeof miscEn> = {
     "Rien n'est supprimé.",
   reportFileAction: "Signaler le fichier",
   reportingFile: "Signalement…",
+  fileOnHold: "Fichier bloqué",
+  fileOnHoldTitle: "Ce fichier est bloqué",
+  fileOnHoldReason: "Quelqu'un de votre équipe l'a signalé, donc personne ne peut l'ouvrir.",
+  fileOnHoldWho: "Un propriétaire ou un administrateur peut le débloquer.",
+  releaseFile: "Débloquer le fichier",
+  releasingFile: "Déblocage…",
 
   uploadStillRunning:
     "Un fichier est encore en cours de téléversement. Déposez ceux-ci de " +

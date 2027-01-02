@@ -1,7 +1,9 @@
+import { visitOfferTexts } from "@loonext/shared";
 import type { DashboardLayout, Locale } from "@loonext/shared";
 
 import { tryWords } from "@/i18n/sample-business";
 import { dayFromKey, mondayOf, shiftDay } from "@/components/tasks/day-keys";
+import { addMinutes } from "@/components/tasks/planner-data";
 import type { DayMove, FilledWeek, PlannerBooking, PlannerWeek } from "@/components/tasks/planner-data";
 import type {
   Call, ChecklistTask, CompanyAiSettings, ContactListItem, ConversationDetail, ConversationListItem, ConversationSnippet, ForYou, Me, MemberThreadState, Message, OptOut, ReplySuggestions, SearchResult, Tag, Task, TaskDetail, TaskFeedPerson, TaskRelation, Template,
@@ -11,6 +13,7 @@ import type { TaskAddressInput } from "@/lib/api/tasks";
 import type { ActivityItem } from "@/lib/api/record-activity";
 import type { ScheduledMessage } from "@/lib/api/scheduled-messages";
 import type { TrashKind, TrashRow } from "@/lib/api/trash";
+import type { BookedOffer, OfferedTime, OfferPreview, VisitOffer } from "@/lib/api/visit-offers";
 
 import { isWeekend, minutesAgo, momentOf, nextThursday, today, workDay, zone } from "./clock";
 import { DAY, tryCompany } from "./company";
@@ -29,6 +32,8 @@ type Customer = ContactListItem;
 type Booking = Omit<PlannerBooking, "warning">;
 type Work = Task & { assignee_ids: string[]; labels: Tag[]; checklist: NonNullable<Task["checklist"]> };
 type Thread = ConversationListItem & { messages: Message[]; replies: string[]; drafts: string[]; read_at: string };
+/** Times a customer was texted for a visit, with who would go. */
+type Offer = { id: string; task_id: string; conversation_id: string; people: string[]; times: OfferedTime[]; picked: number | null };
 /** Something thrown away: what the trash shows of it, and its way back. */
 type Thrown = { row: TrashRow; back: () => void };
 type Params = URLSearchParams;
@@ -76,8 +81,8 @@ const isFree = (taken: Booking[], { assignee_id, date, start, end }: Omit<Bookin
 function lastWords(thread: Thread): ConversationSnippet | null {
   const last = thread.messages.at(-1);
   if (!last) return null;
-  const { id, direction, body, created_at } = last;
-  return { id, direction, body, created_at, has_attachments: false, attachment_count: 0, attachment_kind: null, failed: false };
+  const { id, direction, body, created_at, automated } = last;
+  return { id, direction, body, created_at, automated, has_attachments: false, attachment_count: 0, attachment_kind: null, failed: false };
 }
 
 function finish(task: Work, done: boolean) {
@@ -133,6 +138,7 @@ export class Office {
   private bookings: Booking[] = [];
   private readonly calls: Call[] = [];
   private readonly waiting: ScheduledMessage[] = [];
+  private offers: Offer[] = [];
   private bin: Thrown[] = [];
   private lou: CompanyAiSettings;
   private readonly templates: Template[];
@@ -417,7 +423,7 @@ export class Office {
       tasks: this.tasks.map((task) => ({
         id: task.id, title: task.title, place: [this.taskRow(task).contact?.name, task.addr_street].filter((part) => typeof part === "string"),
         due: task.due_on ?? null, done: task.done_at !== null, booked: this.visitsOf(task).length > 0, repeats: false, repeat: null,
-        minutes: null, assignee_ids: task.assignee_ids,
+        minutes: null, assignee_ids: task.assignee_ids, customer_text: this.textable(task),
       })).filter(({ done, id }) => !done || bookings.some(({ task_id }) => task_id === id)),
       bookings: bookings.map((one) => {
         const other = clash(one);
@@ -457,6 +463,20 @@ export class Office {
   // ---- What a visitor does -------------------------------------------------------------------
 
   private send(thread: Thread, body: string): Message {
+    const sent = this.write(thread, body);
+    const reply = thread.replies.shift();
+    if (reply) setTimeout(() => this.hear(thread, reply), ANSWERS_MS);
+    return this.messageRow(sent);
+  }
+
+  private hear(thread: Thread, body: string) {
+    const answer = this.message(thread, { direction: "inbound", body });
+    thread.unread = true;
+    wake(thread);
+    this.tell("message.created", { conversation_id: thread.id, message_id: answer.id, direction: "inbound" });
+  }
+
+  private write(thread: Thread, body: string): Message {
     const sent = this.message(thread, { direction: "outbound", body, sent_by_user_id: YOU, status: "queued" });
     thread.drafts = [];
     if (thread.status === "new" || thread.status === "closed") thread.status = "open";
@@ -466,16 +486,7 @@ export class Office {
       sent.status = "delivered";
       this.tell("message.status", { message_id: sent.id, status: "delivered" });
     }, DELIVERED_MS);
-    const reply = thread.replies.shift();
-    if (reply) {
-      setTimeout(() => {
-        const answer = this.message(thread, { direction: "inbound", body: reply });
-        thread.unread = true;
-        wake(thread);
-        this.tell("message.created", { conversation_id: thread.id, message_id: answer.id, direction: "inbound" });
-      }, ANSWERS_MS);
-    }
-    return this.messageRow(sent);
+    return sent;
   }
 
   private schedule(thread: Thread, body: string, send_at: string, created_by = YOU): ScheduledMessage {
@@ -498,6 +509,98 @@ export class Office {
       row.sent_message_id = this.send(rowOf(this.threads, row.conversation_id), row.body).id;
     }
     return row;
+  }
+
+  // A customer picks the time by answering a text (D277).
+
+  private textable(task: Work): { customer: string | null } | null {
+    const customer = this.customerOf(this.threads.find(({ id }) => id === task.conversation_id), task.contact_id);
+    return customer ? { customer: customer.name } : null;
+  }
+
+  private areFree(people: string[], time: OfferedTime, taskId: string): boolean {
+    const others = this.bookings.filter(({ task_id }) => task_id !== taskId);
+    return people.every((person) => isFree(others, { ...time, assignee_id: person }));
+  }
+
+  /** The times asked about, or the first three days with room, once in the morning and once after lunch. */
+  private offer({ task_id, assignee_ids, times, minutes }: Body): OfferPreview {
+    const task = rowOf(this.tasks, asText(task_id));
+    const people = (assignee_ids as string[] | undefined) ?? task.assignee_ids;
+    const suggested = () => nextDays(shiftDay(today(), 1), 14).flatMap((date, index) => {
+      const starts = index % 2 ? ["13:00", "08:00"] : ["08:00", "13:00"];
+      return starts.map((start) => ({ date, start, end: addMinutes(start, Number(minutes ?? 120)) }))
+        .find((time) => this.areFree(people, time, task.id)) ?? [];
+    }).slice(0, 3);
+    const offered = ((times as OfferedTime[] | undefined) ?? suggested()).toSorted((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
+    return {
+      assignee_ids: people, times: offered.map(({ date, start, end }) => ({ date, start, end, busy: !this.areFree(people, { date, start, end }, task.id) })),
+      text: this.offerWords(offered).text,
+    };
+  }
+
+  private offerWords(times: OfferedTime[]) {
+    return visitOfferTexts({
+      locale: this.locale, businessName: this.words.business, startsAt: times.map(({ date, start }) => momentOf(date, start)),
+      timeZone: zone(), businessTimeZone: zone(),
+    });
+  }
+
+  private openOffers(taskId?: string | null, threadId?: string | null): VisitOffer[] {
+    return this.offers.filter(({ task_id, conversation_id }) => {
+      const task = this.tasks.find(({ id }) => id === task_id);
+      return task?.done_at === null && this.visitsOf(task).length === 0 && this.threads.some(({ id }) => id === conversation_id) &&
+        [undefined, null, task_id].includes(taskId) && [undefined, null, conversation_id].includes(threadId);
+    }).map(({ id, task_id, conversation_id, people, times, picked }) => ({
+      id, task_id, conversation_id, picked, clash: picked !== null && !this.areFree(people, times[picked - 1], task_id),
+      times: times.map(({ date, start, end }) => ({ starts_at: momentOf(date, start), ends_at: momentOf(date, end) })),
+    }));
+  }
+
+  private sendOffer(body: Body) {
+    const task = rowOf(this.tasks, asText(body.task_id));
+    const customer = this.customerOf(this.threads.find(({ id }) => id === task.conversation_id), task.contact_id);
+    if (!customer) throw notFound();
+    const thread = this.threads.find(({ id }) => id === task.conversation_id) ?? this.threadWith(customer);
+    const offer: Offer = {
+      id: asText(body.id), task_id: task.id, conversation_id: thread.id, people: body.assignee_ids as string[], times: body.times as OfferedTime[], picked: null,
+    };
+    this.offers = [...this.offers.filter((one) => one.task_id !== task.id && one.conversation_id !== thread.id), offer];
+    this.write(thread, asText(body.text));
+    const isOpen = () => this.openOffers(task.id).some(({ id }) => id === offer.id);
+    // They take the day it is due, if that is one of them, or else the second time.
+    const due = offer.times.findIndex(({ date }) => date === task.due_on);
+    const number = due === -1 ? 2 : due + 1;
+    setTimeout(() => {
+      if (!isOpen()) return;
+      this.hear(thread, String(number));
+      setTimeout(() => {
+        if (isOpen()) this.pick(offer, thread, number);
+      }, DELIVERED_MS);
+    }, ANSWERS_MS);
+    return { id: offer.id };
+  }
+
+  /** Books it when whoever goes is still free, and leaves it to the crew when not. */
+  private pick(offer: Offer, thread: Thread, number: number) {
+    offer.picked = number;
+    if (this.areFree(offer.people, offer.times[number - 1], offer.task_id)) {
+      this.bookPicked(offer.id);
+      Object.assign(rowOf(this.tasks, offer.task_id), { confirmed_at: minutesAgo(0), confirmed_by: "customer" });
+      const told = this.message(thread, {
+        direction: "outbound", body: this.offerWords(offer.times).booked[number - 1], sent_by_user_id: YOU, automated: true, automation: "reminder",
+      });
+      this.tell("message.created", { conversation_id: thread.id, message_id: told.id, direction: "outbound" });
+    }
+    this.tell("task.changed", { task_id: offer.task_id, conversation_id: thread.id });
+  }
+
+  private bookPicked(id: string): BookedOffer {
+    const { task_id, people, times, picked } = rowOf(this.offers, id);
+    const task = rowOf(this.tasks, task_id);
+    task.assignee_ids = people;
+    for (const person of people.length > 0 ? people : [null]) this.bookings.push({ id: this.id(), task_id, assignee_id: person, ...times[picked! - 1] });
+    return { task_id, offers: [] };
   }
 
   /** Moves a record from its list to the trash. */
@@ -1002,6 +1105,13 @@ export class Office {
     "GET /v1/planner/fill": (_, params) => this.fill(params.get("from") ?? today(), params.get("people")?.split(",") ?? null),
 
     "GET /v1/planner/move": (_, params) => this.move(params),
+    "GET /v1/visit-offers": (_, params) => ({ offers: this.openOffers(params.get("task_id"), params.get("conversation_id")) }),
+    "POST /v1/visit-offers/preview": (_, __, body) => this.offer(body),
+    "POST /v1/visit-offers": (_, __, body) => this.sendOffer(body),
+    "POST /v1/visit-offers/:id/book": ([id]) => this.bookPicked(id),
+    "DELETE /v1/visit-offers/:id": ([id]) => {
+      this.offers = this.offers.filter((one) => one.id !== id);
+    },
 
     "GET /v1/calls": (_, params) => page(newest(this.calls, (call) => call.started_at).filter(({ contact_id, outcome }) =>
       (!params.get("contact_id") || contact_id === params.get("contact_id")) && (!params.get("outcome") || outcome === params.get("outcome")))),

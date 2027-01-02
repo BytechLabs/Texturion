@@ -40,6 +40,8 @@ internal fun BookTaskSheet(
     onOpenTask: ((String) -> Unit)?,
     /** It was booked, or that was taken back. */
     onChanged: () -> Unit,
+    /** The customer was asked to pick the time instead, in words. */
+    onOffered: (news: String) -> Unit,
     /** Its name, where it is known before the week is. */
     title: String? = null,
     /** The visit to change. Without one, the task is booked. */
@@ -108,6 +110,7 @@ internal fun BookTaskSheet(
     }
     BookingSheet(
         opened = opened,
+        offers = remember(companyId) { VisitOffersApi(graph.api, companyId) },
         start = start,
         from = null,
         busy = busy,
@@ -120,6 +123,10 @@ internal fun BookTaskSheet(
         },
         onRemove = { bookings, later ->
             save(removalOf(bookings, later), AppStrings.translate(locale, "contactsTasks.planRemoved"))
+        },
+        onOffered = { news ->
+            onOffered(news)
+            onClose()
         },
         onOpenTask = onOpenTask?.let { open ->
             {
