@@ -401,11 +401,11 @@ private struct TemplateEditorSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack {
+            ButtonsAtEnds {
                 Button(t("common.cancel")) { onDismiss() }
                     .buttonStyle(.secondary)
                     .disabled(saving)
-                Spacer()
+            } main: {
                 Button(saveLabel) { save() }
                     .buttonStyle(.filled)
                     .disabled(saving || trimmedName.isEmpty || trimmedBody.isEmpty)

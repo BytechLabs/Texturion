@@ -1,5 +1,6 @@
 package com.loonext.android.core.update
 
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.IconSize
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
@@ -113,15 +116,20 @@ internal fun UpdateLine(state: UpdateState, play: PlayUpdateState, onUpdate: () 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                // The server's reason when it gave one, as it wrote it: a copy
-                // of somebody else's sentence drifts.
-                if (play.isUnderway) t("shell.updateComing") else state.policy?.message ?: t("shell.updateReadyTitle"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-            )
-            if (!play.isUnderway) SecondaryButton(onClick = onUpdate, compact = true) { Text(t("shell.updateAction")) }
+            BesideOrUnderIfNeeded(
+                trail = { if (!play.isUnderway) SecondaryButton(onClick = onUpdate, compact = true) { Text(t("shell.updateAction")) } },
+                modifier = Modifier.weight(1f),
+                underBottom = 8.dp,
+            ) { place ->
+                Text(
+                    // The server's reason when it gave one, as it wrote it: a copy
+                    // of somebody else's sentence drifts.
+                    if (play.isUnderway) t("shell.updateComing") else state.policy?.message ?: t("shell.updateReadyTitle"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = place.padding(vertical = 8.dp),
+                )
+            }
             IconButton(onClick = onDismiss) {
                 Icon(
                     Icons.Outlined.Close,
@@ -140,10 +148,10 @@ internal fun UpdateLine(state: UpdateState, play: PlayUpdateState, onUpdate: () 
  * settings screen that would tell them.
  */
 @Composable
-private fun UpdateBlock(state: UpdateState, onUpdate: () -> Unit) {
+internal fun UpdateBlock(state: UpdateState, onUpdate: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
+            modifier = Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -155,6 +163,7 @@ private fun UpdateBlock(state: UpdateState, onUpdate: () -> Unit) {
             Text(
                 t("shell.updateBlockTitle"),
                 style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 24.dp),
             )
             Text(
@@ -168,7 +177,7 @@ private fun UpdateBlock(state: UpdateState, onUpdate: () -> Unit) {
                 onClick = onUpdate,
                 modifier = Modifier.padding(top = 24.dp).fillMaxWidth().widthIn(max = 360.dp),
             ) {
-                Text(t("shell.updateBlockAction"))
+                Text(t("shell.updateBlockAction"), textAlign = TextAlign.Center)
             }
             // #228: built with `if` rather than `?.let`, so both halves are
             // ordinary composable calls. The floor line only exists when the

@@ -204,7 +204,7 @@ private struct ClosureForm: View {
             Text(t("settings.closedDatesNoteHint"))
                 .font(.golos(12))
                 .foregroundStyle(.secondary)
-            HStack(spacing: 12) {
+            WrappingRows(spacing: 12) {
                 Button(
                     saving ? t("common.saving") : t("settings.closedDatesAdd")
                 ) { save() }

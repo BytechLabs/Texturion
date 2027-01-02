@@ -622,7 +622,7 @@ struct PendingBubble: View {
                 )
 
             if isWaiting {
-                HStack(spacing: 8) {
+                WrappingRows(spacing: 8) {
                     // "Send now" leads because it is what the person wants in
                     // every case that put a control here: the bars came back,
                     // the cap reset, the old message still matters.

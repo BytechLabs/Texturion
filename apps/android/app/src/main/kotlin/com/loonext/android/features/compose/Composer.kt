@@ -2,6 +2,7 @@ package com.loonext.android.features.compose
 
 import androidx.compose.foundation.layout.heightIn
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.IconSize
 import android.Manifest
 import com.loonext.android.ui.common.EmptyStateSize
@@ -2431,37 +2432,43 @@ private fun TheirNight(
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(IconSize.Small),
         )
-        Text(
-            buildAnnotatedString {
-                append(line)
-                if (onSetTheirTimezone != null) {
-                    append(" ")
-                    withLink(
-                        LinkAnnotation.Clickable(
-                            tag = "their-timezone",
-                            styles = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)),
-                            linkInteractionListener = { onSetTheirTimezone() },
-                        ),
-                    ) { append(t("thread.setTheirTimezone")) }
+        BesideOrUnderIfNeeded(
+            trail = {
+                if (offersMorning) {
+                    SecondaryButton(
+                        onClick = { onSendInTheMorning?.invoke() },
+                        enabled = onSendInTheMorning != null,
+                        compact = true,
+                    ) {
+                        Text(
+                            t(
+                                "thread.sendAtTime",
+                                "time" to TimestampFormat.compactWallHour(ScheduledSend.PRESET_HOUR, LocalAppLocale.current),
+                            ),
+                        )
+                    }
                 }
             },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
-        )
-        if (offersMorning) {
-            SecondaryButton(
-                onClick = { onSendInTheMorning?.invoke() },
-                enabled = onSendInTheMorning != null,
-                compact = true,
-            ) {
-                Text(
-                    t(
-                        "thread.sendAtTime",
-                        "time" to TimestampFormat.compactWallHour(ScheduledSend.PRESET_HOUR, LocalAppLocale.current),
-                    ),
-                )
-            }
+        ) { place ->
+            Text(
+                buildAnnotatedString {
+                    append(line)
+                    if (onSetTheirTimezone != null) {
+                        append(" ")
+                        withLink(
+                            LinkAnnotation.Clickable(
+                                tag = "their-timezone",
+                                styles = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline)),
+                                linkInteractionListener = { onSetTheirTimezone() },
+                            ),
+                        ) { append(t("thread.setTheirTimezone")) }
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = place,
+            )
         }
     }
 }

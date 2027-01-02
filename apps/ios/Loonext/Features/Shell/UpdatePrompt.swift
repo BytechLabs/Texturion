@@ -107,38 +107,40 @@ private struct UpdateBlock: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        ZStack {
-            Color(.systemBackground).ignoresSafeArea()
-            VStack(spacing: 0) {
-                Image(systemName: "arrow.down.circle")
-                    .font(.scaled(40))
-                Text(AppStrings.translate(appLocale, "shell.updateBlockTitle"))
-                    .font(.golos(20, weight: .semibold))
-                    .padding(.top, 24)
-                Text(
-                    policy?.message
-                        ?? AppStrings.translate(appLocale, "shell.updateBlockBody")
-                )
-                .font(.golos(14))
+        ScrollingPage { content.padding(24) }
+            .background(Color(.systemBackground).ignoresSafeArea())
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "arrow.down.circle")
+                .font(.scaled(40))
+            Text(AppStrings.translate(appLocale, "shell.updateBlockTitle"))
+                .font(.golos(20, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .padding(.top, 20)
+            Text(
+                policy?.message
+                    ?? AppStrings.translate(appLocale, "shell.updateBlockBody")
+            )
+            .font(.golos(14))
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .padding(.top, 12)
+
+            Button(AppStrings.translate(appLocale, "shell.updateBlockAction")) {
+                if let raw = policy?.update_url, let url = URL(string: raw) {
+                    openURL(url)
+                }
+            }
+            .buttonStyle(.filled)
+            .padding(.top, 24)
+
+            Text(versionLine)
+                .font(.golos(13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.top, 12)
-
-                Button(AppStrings.translate(appLocale, "shell.updateBlockAction")) {
-                    if let raw = policy?.update_url, let url = URL(string: raw) {
-                        openURL(url)
-                    }
-                }
-                .buttonStyle(.filled)
-                .padding(.top, 24)
-
-                Text(versionLine)
-                    .font(.golos(13))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 16)
-            }
-            .padding(24)
+                .padding(.top, 16)
         }
     }
 

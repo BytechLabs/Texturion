@@ -214,11 +214,11 @@ private struct TagSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.top, 14)
-            HStack {
+            ButtonsAtEnds {
                 Button(t("common.cancel")) { onDismiss() }
                     .buttonStyle(.secondary)
                     .disabled(saving)
-                Spacer()
+            } main: {
                 Button(saving ? t("common.saving") : t("common.save")) { save() }
                     .buttonStyle(.filled)
                     .disabled(saving)

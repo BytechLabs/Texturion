@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BesideOrUnder
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
@@ -1707,10 +1708,7 @@ private fun ImportRefusedSheet(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        ) {
+        ButtonRow(Modifier.fillMaxWidth().padding(top = 16.dp), horizontal = Alignment.End) {
             SecondaryButton(onClick = onDismiss) { Text(t(ContactImport.Refusal.CLOSE)) }
             onEditColumns?.let { edit ->
                 Button(onClick = edit) { Text(t(ContactImport.Refusal.EDIT_COLUMNS)) }

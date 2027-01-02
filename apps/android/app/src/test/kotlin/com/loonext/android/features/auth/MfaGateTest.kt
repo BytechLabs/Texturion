@@ -1,10 +1,15 @@
 package com.loonext.android.features.auth
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.features.settings.ProofPrompt
 import com.loonext.android.features.settings.WindowReader
@@ -19,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private const val PROOF = "POST /v1/mfa/proof"
 private const val FACTORS = "/gotrue/auth/v1/factors"
@@ -93,5 +99,19 @@ class MfaGateTest {
         assertEquals(0, server.sent.count { it.startsWith("POST $FACTORS") })
         compose.onNodeWithText("Set up two-factor").performClick()
         window.waitUntil("the code is asked for again") { window.shows("Check your email") }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h480dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `everything can be reached on a small screen in large text`() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                LoonextTheme { MfaGate(server.graph, enrolmentRequired = true, onSatisfied = {}, onSignOut = {}) }
+            }
+        }
+        for (words in listOf("Sign out", "Set up two-factor", "This workspace needs two-factor")) {
+            compose.onNodeWithText(words).performScrollTo().assertIsDisplayed()
+        }
     }
 }

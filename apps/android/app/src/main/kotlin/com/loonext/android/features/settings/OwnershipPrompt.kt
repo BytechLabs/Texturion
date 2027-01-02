@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Column
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.PaperCard
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Row
@@ -183,7 +184,7 @@ fun OwnershipPrompt(scope: SettingsScope, onChanged: () -> Unit) {
                 ),
             )
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            ButtonRow {
                 when (kind) {
                     HandoverPrompt.ACCEPT_OFFER, HandoverPrompt.COMPLETE_CLAIM -> {
                         Button(
@@ -214,7 +215,6 @@ fun OwnershipPrompt(scope: SettingsScope, onChanged: () -> Unit) {
                                 },
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
                     }
 
                     HandoverPrompt.BACKUP_STANDING -> {

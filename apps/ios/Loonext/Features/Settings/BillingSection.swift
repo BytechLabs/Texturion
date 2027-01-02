@@ -1324,7 +1324,7 @@ private struct OffRampCard: View {
                             .foregroundStyle(BrandColor.muted600)
                         }
 
-                        HStack(spacing: 12) {
+                        WrappingRows(spacing: 12) {
                             Button(
                                 saved == nil ? t("settings.offRampStart") : t("common.save")
                             ) {

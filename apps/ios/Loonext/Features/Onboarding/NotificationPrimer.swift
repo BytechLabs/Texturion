@@ -92,13 +92,13 @@ struct NotificationPrimerSheet: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            HStack {
+            ButtonsAtEnds {
                 Button(AppStrings.translate(appLocale, "shell.notificationsNotNow")) {
                     ask.decline()
                     onDone()
                 }
                 .buttonStyle(.secondary)
-                Spacer()
+            } main: {
                 Button(AppStrings.translate(appLocale, "shell.notificationsTurnOn")) {
                     Task {
                         await ask.request()

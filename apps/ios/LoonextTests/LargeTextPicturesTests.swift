@@ -22,4 +22,16 @@ final class LargeTextPicturesTests: XCTestCase {
             .dynamicTypeSize(.accessibility2)
         }
     }
+
+    /// Nobody gets past these two without their button, so they scroll.
+    func testTheSecondStepAndAnUpdateThatIsNeeded() async throws {
+        try await keepPictures("second step in large text", height: 700, locale: MessageLocale.frCA) { server in
+            MfaGate(graph: AppGraph(sessionStore: signedInStore(), transport: server), enrolmentRequired: true, onSatisfied: {}, onSignOut: {})
+                .dynamicTypeSize(.accessibility2)
+        }
+        try await keepPictures("update needed in large text", height: 700, locale: MessageLocale.frCA) { _ in
+            UpdatePrompt(state: UpdateState(requirement: .block, policy: AppReleasePolicy()))
+                .dynamicTypeSize(.accessibility2)
+        }
+    }
 }

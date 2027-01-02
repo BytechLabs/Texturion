@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
 import com.loonext.android.ui.common.SelectField
@@ -192,11 +193,7 @@ fun ReminderRulesCard(scope: SettingsScope, businessName: String) {
         }
 
         if (canEdit && dirty && !saving) {
-            Row(
-                Modifier.padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ButtonRow(Modifier.padding(top = 10.dp)) {
                 Button(onClick = { commit(draft) }) {
                     Text(t("settingsMore.remindersSave"))
                 }

@@ -120,7 +120,7 @@ struct ReminderRulesCard: View {
     private var saveRow: some View {
         if canEdit, dirty, !saving {
             Spacer().frame(height: 10)
-            HStack(spacing: 8) {
+            WrappingRows(spacing: 8) {
                 Button(t("settingsMore.remindersSave")) { commit(draft) }
                     .buttonStyle(.filled)
                 Button(t("settingsMore.discard")) { draft = starting }

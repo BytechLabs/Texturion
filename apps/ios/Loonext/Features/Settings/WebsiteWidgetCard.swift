@@ -128,14 +128,14 @@ private struct WidgetCode: View {
             .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .padding(.vertical, 12)
         // The one that breaks the old code stands away from the harmless one.
-        HStack(spacing: 8) {
+        ButtonsAtEnds {
             Button(t(isCopied ? "settings.widgetCopied" : "settings.widgetCopy")) {
                 Haptics.tap()
                 UIPasteboard.general.string = snippet
                 isCopied = true
             }
             .buttonStyle(.filled)
-            Spacer(minLength: 0)
+        } main: {
             Button(t("settings.widgetRotate")) { onReplace() }
                 .buttonStyle(.secondary(BrandColor.destructive))
         }

@@ -119,7 +119,8 @@ fun <T> SegmentedControl(
             }
         }
     }
-    if (!fill) {
+    // In large text one that is as wide as its labels wouldn't fit either, so it takes the width too.
+    if (!fill && !isLargeText()) {
         Row(track, Arrangement.spacedBy(SEGMENT_GAP), Alignment.CenterVertically) { choices(null) }
         return
     }

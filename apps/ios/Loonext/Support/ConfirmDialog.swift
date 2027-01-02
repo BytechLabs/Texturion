@@ -105,13 +105,13 @@ struct ConfirmSheet<Extra: View>: View {
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            HStack {
+            ButtonsAtEnds {
                 if !dismissText.isEmpty {
                     Button(dismissText) { onDismiss() }
                         .buttonStyle(.secondary)
                         .disabled(pending)
                 }
-                Spacer()
+            } main: {
                 Button(pending ? AppStrings.translate(appLocale, "common.working") : confirmLabel) {
                     onConfirm()
                 }
