@@ -874,7 +874,7 @@ async function createOrResendInvite(c: Context<AppEnv>) {
       await capture(env, "team_invite_refused", companyId, {
         reason: workspace.success ? "inviter_rate_limit" : "workspace_rate_limit",
       });
-      return errorResponse(c, "rate_limited", "Too many invite attempts. Wait a minute and try again.");
+      return errorResponse(c, "rate_limited", "Too many invite attempts. Wait a minute and try again.", { key: "apiRefusals.tooManyInvites" });
     }
   }
   const resendInviteId = c.req.param("id") ? pathUuid(c, "id") : null;
@@ -1323,6 +1323,7 @@ teamRoutes.post("/invites/accept", async (c) => {
       c,
       "forbidden",
       "This invite was issued to a different email address.",
+      { key: "apiRefusals.inviteOtherAddress" },
     );
   }
 

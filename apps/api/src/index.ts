@@ -578,6 +578,7 @@ const handleAppError: ErrorHandler<AppEnv> = (error, c) => {
       c,
       "service_unavailable",
       "The phone network is busy right now. Try that again in a moment.",
+      { key: "apiRefusals.phoneNetworkBusy" },
     );
   }
   // Overload is not a bug: an exception per shed request would be a storm of

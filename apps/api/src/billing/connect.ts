@@ -293,26 +293,30 @@ export function assertCanCharge(readiness: PayoutReadiness): void {
       "conflict",
       "Set up payments in Settings before asking a customer to pay. It takes a " +
         "couple of minutes and the money goes straight to your bank account.",
+      { key: "apiRefusals.paymentsSetUpFirst" },
     );
   }
   if (readiness === "onboarding_incomplete") {
     throw new ApiError(
       "conflict",
       "Stripe still needs a few details about your business before it can take " +
-        "a payment. Finish setting up in Settings → Payments.",
+        "a payment. Finish setting up in Settings › Getting paid.",
+      { key: "apiRefusals.paymentsDetailsMissing" },
     );
   }
   if (readiness === "restricted") {
     throw new ApiError(
       "conflict",
       "Stripe has paused payments on your account. Open your Stripe dashboard " +
-        "from Settings → Payments to see what it needs.",
+        "from Settings › Getting paid to see what it needs.",
+      { key: "apiRefusals.paymentsPausedByStripe" },
     );
   }
   throw new ApiError(
     "conflict",
     "Stripe is still checking your details. We will switch payment requests on " +
       "as soon as it clears. There is nothing for you to do.",
+    { key: "apiRefusals.paymentsBeingChecked" },
   );
 }
 

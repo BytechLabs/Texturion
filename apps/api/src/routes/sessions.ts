@@ -159,6 +159,7 @@ sessionsRoutes.post("/sessions/revoke", async (c) => {
       c,
       "conflict",
       "That is the device you are using. Sign out from the menu instead.",
+      { key: "apiRefusals.deviceIsThisOne" },
     );
   }
 
@@ -260,6 +261,7 @@ sessionsRoutes.post(
         c,
         "forbidden",
         "Only the owner can sign the owner's devices out.",
+        { key: "apiRefusals.ownerOnlyOwnDevices" },
       );
     }
 

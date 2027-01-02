@@ -101,6 +101,7 @@ accountRoutes.delete("/account", finishAnyway(async (c) => {
       c,
       "conflict",
       `You own ${names}. Hand each one to someone else in Settings → Team → Ownership, or close it, and then you can delete your account.`,
+      { key: "apiRefusals.accountOwnsWorkspaces", vars: { names } },
     );
   }
 
@@ -201,6 +202,7 @@ async function deleteNow(env: Env, db: Db, userId: string) {
     throw new ApiError(
       "conflict",
       "You own a workspace. Hand it to someone else, or close it, and then you can delete your account.",
+      { key: "apiRefusals.accountOwnsWorkspace" },
     );
   }
 

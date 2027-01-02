@@ -3441,6 +3441,7 @@ tasksRoutes.post("/tasks/:id/tags", requireCapability("conversations.note"), asy
         c,
         "forbidden",
         "Your workspace keeps a set list of tags. Pick an existing one, or ask an owner or admin to add this.",
+        { key: "apiRefusals.tagListIsSet" },
       );
     }
     if (!rows[0]) throw new Error("tag find-or-create: no row returned");

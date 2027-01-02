@@ -2311,7 +2311,7 @@ billingRoutes.post("/held-numbers/:id/reinstate", async (c) => {
     number_e164: string | null;
     suspended_at: string | null;
   } | null;
-  if (!row) return errorResponse(c, "not_found", "That number isn't on this workspace.");
+  if (!row) return errorResponse(c, "not_found", "That number isn't on this workspace.", { key: "apiRefusals.numberNotOnWorkspace" });
   if (row.status !== "suspended") {
     // Already back — a double-press, or a change-plan upgrade reinstated it
     // between the screen loading and the button being pressed. Not an error and

@@ -570,7 +570,7 @@ taskActivityRoutes.patch(
     const existing = await loadComment(db, companyId, taskId, commentId);
     if (!existing) return errorResponse(c, "not_found", "No such comment.");
     if (existing.author_user_id !== c.get("userId")) {
-      return errorResponse(c, "forbidden", "Only the author can edit a comment.");
+      return errorResponse(c, "forbidden", "Only the author can edit a comment.", { key: "apiRefusals.commentAuthorOnlyEdit" });
     }
 
     const rows = unwrap<
@@ -622,6 +622,7 @@ taskActivityRoutes.delete(
         c,
         "forbidden",
         "Only the author, or an owner or admin, can delete a comment.",
+        { key: "apiRefusals.commentAuthorOnlyDelete" },
       );
     }
     const refused = await requireProofForMany(c, 1);

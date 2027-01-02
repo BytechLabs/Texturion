@@ -458,6 +458,7 @@ export async function claimMessageRetry(
       throw new ApiError(
         "conflict",
         "Review the customer's opt-out request before retrying this text.",
+        { key: "apiRefusals.reviewOptOutFirst" },
       );
     }
     const code = result.error as GateErrorCode;
@@ -910,6 +911,7 @@ export async function dispatchOutbound(
       throw new ApiError(
         "rate_limited",
         "Sending too quickly. Try again in a moment.",
+        { key: "apiRefusals.sendingTooQuickly" },
       );
     }
   }

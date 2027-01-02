@@ -220,7 +220,7 @@ tagsRoutes.post("/tags/:id/merge", requireCapability("settings.manage"), async (
     return errorResponse(c, "not_found", "No such tag.");
   }
   if (result.outcome === "same_tag") {
-    return errorResponse(c, "validation_failed", "Pick a different tag to merge into.");
+    return errorResponse(c, "validation_failed", "Pick a different tag to merge into.", { key: "apiRefusals.mergeSameTag" });
   }
   if (result.outcome === "two_stages") {
     // #354/D108: the survivor can carry one stage, and choosing silently would
