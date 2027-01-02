@@ -870,6 +870,8 @@ export interface AttachmentSummary {
   file_name?: string | null;
   content_type: string;
   size_bytes: number | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
   /** Set while a reported file is on hold (D349). */
   quarantined_at?: string | null;
 }
@@ -1462,6 +1464,8 @@ export interface TaskCommentFile {
   size_bytes: number | null;
   created_at: string;
   uploaded_by_user_id?: string | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
   /** Set while a reported file is on hold (D349). */
   quarantined_at?: string | null;
 }
@@ -1592,6 +1596,8 @@ export interface TaskAttachmentItem {
   added_by_user_id: string | null;
   /** Who uploaded the file itself: they may delete it. Null for a customer's own media. */
   uploaded_by_user_id?: string | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
   /** Set while a reported file is on hold (D349). */
   quarantined_at?: string | null;
 }
@@ -3061,6 +3067,8 @@ export interface Attachment {
   size_bytes: number | null;
   created_at: string;
   uploaded_by_user_id?: string | null;
+  /** A smaller picture stands in for it: for a video, one still of it. */
+  has_preview?: boolean;
 }
 
 /**

@@ -78,6 +78,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.LinkAnnotation
@@ -105,6 +108,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -124,6 +128,8 @@ import com.loonext.android.core.model.OutboundMedia
 import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.model.Message
 import com.loonext.android.features.thread.theirTimeLine
+import com.loonext.android.features.thread.rememberLocalStill
+import com.loonext.android.features.thread.VideoStill
 import com.loonext.android.core.model.ReplySuggestions
 import com.loonext.android.core.model.replyDraftMessage
 import com.loonext.android.core.model.Template
@@ -219,6 +225,9 @@ class ComposerState(
         }
     var photos by mutableStateOf(listOf<StagedPhoto>())
     var files by mutableStateOf(listOf<StagedFile>())
+
+    /** The phone is making a video smaller for this note, which can't be saved before (D343). */
+    var preparingVideo by mutableStateOf(false)
 
     /**
      * #294: whether these photos are the before or the after.
@@ -717,15 +726,29 @@ fun ThreadComposer(
         }
     }
 
+    // What can be attached at once doesn't wait for the videos, and stays when they are stopped.
+    var videoWork by remember { mutableStateOf<Job?>(null) }
+
     fun addNoteFiles(uris: List<Uri>) {
-        val staged = stageNoteFiles(context, uris, alreadyOnNote = state.files.size, locale)
-        state.files = state.files + staged.files
-        staged.problems.forEach(onNotice)
+        val (videos, others) = uris.partition { isVideo(context, it) }
+        suspend fun add(ready: List<Uri>, problems: List<String> = emptyList()) {
+            val staged = stageNoteFiles(context, ready, alreadyOnNote = state.files.size, locale)
+            state.files = state.files + staged.files
+            (problems + staged.problems).forEach(onNotice)
+        }
+        val first = scope.launch { add(others) }
+        if (videos.isEmpty()) return
+        videoWork = scope.launch {
+            first.join()
+            val (ready, problems) = prepareNoteFiles(context, videos, locale, { state.preparingVideo = it })
+            add(ready, problems)
+        }
     }
 
     val photoReadFailed = t("thread.photoReadFailed")
     val attachmentPicker = rememberAttachmentPicker(
         mimeTypes = if (isNote) arrayOf("*/*") else MMS_PICKER_MIME_TYPES,
+        forNote = isNote,
         onPick = { uris ->
             if (isNote) addNoteFiles(uris) else stageTextMedia(uris)
         },
@@ -734,7 +757,7 @@ fun ThreadComposer(
 
     var savingSend by remember { mutableStateOf(false) }
     val canSend = !savingSend && if (isNote) {
-        state.text.isNotBlank() || state.files.isNotEmpty()
+        !state.preparingVideo && (state.text.isNotBlank() || state.files.isNotEmpty())
     } else {
         state.text.isNotBlank() || state.photos.isNotEmpty()
     }
@@ -1009,6 +1032,7 @@ fun ThreadComposer(
                     info = state.mediaInfo,
                 )
             }
+            if (isNote && state.preparingVideo) PreparingVideoLine({ videoWork?.cancel() }, Modifier.padding(horizontal = 16.dp))
             if (isNote && state.files.isNotEmpty()) {
                 FileChipsRow(
                     files = state.files,
@@ -1058,13 +1082,15 @@ fun ThreadComposer(
                 )
                 // #294: only once there are photos to describe. A before/after choice on
                 // a text-only note is noise on the most common thing anybody does here.
-                WorkPhaseRow(
-                    value = state.workPhase,
-                    onChange = { next ->
-                        haptics.tap()
-                        state.workPhase = next
-                    },
-                )
+                if (state.files.any { it.contentType.startsWith("image/") }) {
+                    WorkPhaseRow(
+                        value = state.workPhase,
+                        onChange = { next ->
+                            haptics.tap()
+                            state.workPhase = next
+                        },
+                    )
+                }
             }
 
             // #507: the clock, where the words will land rather than under the
@@ -1942,66 +1968,115 @@ private fun StagedMediaChip(
     }
 }
 
-/** Removable staged note-file chips. */
+/** What was picked for a note: photos and videos as they look, and other files by name. */
 @Composable
 fun FileChipsRow(
     files: List<StagedFile>,
     onRemove: (String) -> Unit,
-    /**
-     * #294: open the markup editor on this photo. Absent where marking up makes no
-     * sense — these chips carry documents too, and an editor on a PDF is a control
-     * that does nothing.
-     */
+    /** #294: a press on a photo opens it to draw on. */
     onMarkUp: ((String) -> Unit)? = null,
+    enabled: Boolean = true,
+    /** Free space before the first and after the last. */
+    inset: Dp = 16.dp,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = inset, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         files.forEach { file ->
-            Row(
-                Modifier
-                    .padding(end = 8.dp)
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(16.dp),
-                    )
-                    .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // #294: the name is the handle for marking up, so pointing at
-                // something costs one tap on the thing already on screen.
-                val markable = onMarkUp != null && file.contentType.startsWith("image/")
-                Text(
-                    file.name,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textDecoration = if (markable) TextDecoration.Underline else null,
-                    modifier = Modifier
-                        .widthIn(max = 160.dp)
-                        .then(
-                            if (markable) {
-                                Modifier.clickable { onMarkUp?.invoke(file.id) }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = t("thread.removeNamed", "name" to file.name),
-                    modifier = Modifier
-                        .size(IconSize.Default)
-                        .clickable { onRemove(file.id) },
-                )
+            key(file.id) {
+                // Not every phone can show every photo.
+                var unreadable by remember { mutableStateOf(false) }
+                when {
+                    file.contentType.startsWith("video/") -> StagedThumbnail(file, enabled, onRemove) {
+                        VideoStill(
+                            rememberLocalStill(file.uri),
+                            Modifier.size(56.dp).semantics { contentDescription = file.name },
+                            sign = 24.dp,
+                        )
+                    }
+
+                    file.contentType.startsWith("image/") && !unreadable -> StagedThumbnail(file, enabled, onRemove) {
+                        AsyncImage(
+                            model = file.uri,
+                            contentDescription = file.name,
+                            contentScale = ContentScale.Crop,
+                            onError = { unreadable = true },
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .then(
+                                    if (onMarkUp == null) {
+                                        Modifier
+                                    } else {
+                                        Modifier.clickable(
+                                            onClickLabel = t("thread.drawOnPhoto"),
+                                            role = Role.Button,
+                                        ) { onMarkUp(file.id) }
+                                    },
+                                ),
+                        )
+                    }
+
+                    else -> StagedName(file, enabled, onRemove)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun StagedThumbnail(
+    file: StagedFile,
+    enabled: Boolean,
+    onRemove: (String) -> Unit,
+    picture: @Composable () -> Unit,
+) {
+    Box {
+        picture()
+        Icon(
+            Icons.Filled.Close,
+            contentDescription = t("thread.removeNamed", "name" to file.name),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(IconSize.Default)
+                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                .clickable(enabled = enabled) { onRemove(file.id) },
+        )
+    }
+}
+
+@Composable
+private fun StagedName(file: StagedFile, enabled: Boolean, onRemove: (String) -> Unit) {
+    Row(
+        Modifier
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+            .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            file.name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 160.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Icon(
+            Icons.Filled.Close,
+            contentDescription = t("thread.removeNamed", "name" to file.name),
+            modifier = Modifier
+                .size(IconSize.Default)
+                .clickable(enabled = enabled) { onRemove(file.id) },
+        )
     }
 }
 

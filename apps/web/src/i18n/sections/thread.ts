@@ -70,6 +70,7 @@ export const threadEn = {
   photoDidntLoadRetry: "Photo didn't load. Retry",
   photo: "Photo",
   loadingAttachment: "Loading attachment…",
+  videoCantPlay: "This video doesn't play here. Download it to watch it.",
   downloadAttachment: "Download",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
@@ -290,12 +291,12 @@ export const threadEn = {
   noteSaveAgain: "Save again",
   noteFilesGone: "Add its photos and files again.",
   unsavedNoteDeleted: "Note deleted.",
-  noteFilesAllFailed:
+  noteFilesGoneAfterSave:
     "Your note was saved, but its files didn't upload. Add them again from " +
     "the note's menu.",
-  noteFilesSomeFailed:
-    "Your note was saved, but {failed} of {total} files didn't upload. Add " +
-    "them again from the note's menu.",
+  noteFilesFailed: "A file didn't upload. Open its note to try again.",
+  uploading: "Uploading…",
+  didntUpload: "Didn't upload",
   editNote: "Edit note",
   changeNoteFiles: "Add or remove files",
   noteFilesTitle: "Files on this note",
@@ -831,9 +832,9 @@ export const threadEn = {
   attachmentTooMany: "You can attach up to {count} files here.",
   attachmentEmpty: "That file is empty.",
   attachmentTooBig: "That file is over {megabytes} MB. Try a smaller one.",
+  attachmentVideoTooBig: "That video is too long. Keep it to about 10 seconds.",
   attachmentTypeBlocked:
-    "That file type isn't allowed. Images, PDFs, and documents only.",
-  attachmentUploadFailed: "That file didn't upload. Try again.",
+    "That file type isn't allowed. Photos, videos, PDFs, and documents only.",
 } as const;
 
 /**
@@ -887,6 +888,7 @@ export const threadFr: Translated<typeof threadEn> = {
   photoDidntLoadRetry: "La photo ne s'est pas chargée. Réessayer",
   photo: "Photo",
   loadingAttachment: "Chargement de la pièce jointe…",
+  videoCantPlay: "Cette vidéo ne se lit pas ici. Téléchargez-la pour la regarder.",
   downloadAttachment: "Télécharger",
   zoomIn: "Agrandir",
   zoomOut: "Réduire",
@@ -1101,12 +1103,12 @@ export const threadFr: Translated<typeof threadEn> = {
   noteSaveAgain: "Enregistrer de nouveau",
   noteFilesGone: "Ajoutez de nouveau ses photos et fichiers.",
   unsavedNoteDeleted: "Note supprimée.",
-  noteFilesAllFailed:
+  noteFilesGoneAfterSave:
     "Votre note est enregistrée, mais ses fichiers n'ont pas été " +
     "téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
-  noteFilesSomeFailed:
-    "Votre note est enregistrée, mais {failed} fichiers sur {total} n'ont " +
-    "pas été téléversés. Ajoutez-les de nouveau depuis le menu de la note.",
+  noteFilesFailed: "Un fichier n'a pas été téléversé. Ouvrez sa note pour réessayer.",
+  uploading: "Téléversement…",
+  didntUpload: "Non téléversé",
   editNote: "Modifier la note",
   changeNoteFiles: "Ajouter ou retirer des fichiers",
   noteFilesTitle: "Fichiers de cette note",
@@ -1601,7 +1603,7 @@ export const threadFr: Translated<typeof threadEn> = {
   attachmentTooMany: "Vous pouvez joindre jusqu'à {count} fichiers ici.",
   attachmentEmpty: "Ce fichier est vide.",
   attachmentTooBig: "Ce fichier dépasse {megabytes} Mo. Essayez-en un plus petit.",
+  attachmentVideoTooBig: "Cette vidéo est trop longue. Tenez-vous à environ 10 secondes.",
   attachmentTypeBlocked:
-    "Ce type de fichier n'est pas autorisé. Images, PDF et documents seulement.",
-  attachmentUploadFailed: "Ce fichier n'a pas été téléversé. Réessayez.",
+    "Ce type de fichier n'est pas autorisé. Photos, vidéos, PDF et documents seulement.",
 };

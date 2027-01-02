@@ -700,6 +700,48 @@ describe("the gallery serves derivatives", () => {
     expect(body.data[0].url).toContain("uuid-quote.pdf");
   });
 
+  it("lists a video without fetching or charging for it, until somebody plays it", async () => {
+    const sb = memberStub();
+    sb.on("GET", "/rest/v1/message_attachments", () => []);
+    const file = (id: string, name: string, content_type: string) => ({
+      id,
+      owner_type: "note",
+      storage_path: `${COMPANY_ID}/note/n1/${name}`,
+      file_name: name,
+      content_type,
+      size_bytes: 8192,
+      created_at: "2026-07-02T11:00:00+00:00",
+    });
+    sb.on("POST", FILES_RPC, () => [
+      file("50000000-0000-4000-8000-000000000006", "pump.mp4", "video/mp4"),
+      {
+        ...file("50000000-0000-4000-8000-000000000004", "leak.mp4", "video/mp4"),
+        preview_path: `${COMPANY_ID}/note/n1/preview-leak.mp4`,
+        preview_bytes: 90_000,
+      },
+      file("50000000-0000-4000-8000-000000000005", "quote.pdf", "application/pdf"),
+    ]);
+    stubSigning(sb);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(
+      app,
+      env,
+      await auth.token(),
+      `/v1/conversations/${CONV_ID}/attachments`,
+      { companyId: COMPANY_ID },
+    );
+    const { data } = await res.json<{ data: { file_name: string; url: string }[] }>();
+    expect(data.map((item) => item.file_name)).toEqual(["pump.mp4", "quote.pdf", "leak.mp4"]);
+    expect(data[0].url).toBe("");
+    expect(data[1].url).toContain("quote.pdf");
+    // Its picture is, like a photo's.
+    expect(data[2].url).toContain("preview-leak.mp4");
+    const [claim] = sb.find("POST", "/rest/v1/rpc/claim_signed_url_egress_objects");
+    const { p_objects } = claim.body as { p_objects: { bytes: number }[] };
+    expect(p_objects.map((object) => object.bytes)).toEqual([8192, 90_000]);
+  });
+
   it("says `original` for MMS media, which has no derivative", async () => {
     // Every inbound item is ≤1 MB by carrier limit (D28): the original IS the
     // bounded preview, and a second object would save a fraction of a fraction.

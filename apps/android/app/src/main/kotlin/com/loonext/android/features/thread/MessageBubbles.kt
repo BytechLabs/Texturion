@@ -425,6 +425,17 @@ private fun MessageMedia(
         )
     }
     (byKind - setOf(MmsKind.Image, MmsKind.Audio)).values.flatten().forEach { attachment ->
+        if (isVideoWithStill(attachment.content_type, attachment.has_preview)) {
+            SignedVideoStill(
+                attachment = attachment,
+                mintUrl = mintAttachmentUrl,
+                mintOriginal = { mintOriginalAttachmentUrl(attachment.id) },
+                onDelete = deleteAction(attachment),
+                onLongPress = onLongPress,
+                modifier = spacing,
+            )
+            return@forEach
+        }
         AttachmentFileChip(
             attachment = attachment,
             onInk = message.direction == MessageDirection.OUTBOUND,
@@ -793,7 +804,7 @@ fun AttachmentFileChip(
     }
     if (open) {
         AttachmentViewer(
-            label = label,
+            label = t(kind.labelKey),
             contentType = attachment.content_type,
             fileName = attachmentFileName(attachment),
             mintOriginal = {

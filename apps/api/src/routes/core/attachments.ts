@@ -14,7 +14,7 @@
  * allow-list) — the bucket is the hard ceiling, this is the API-layer gate
  * that rejects before signing/streaming (D19 §2.4).
  */
-import { isAllowedImageType } from "@loonext/shared";
+import { isAllowedImageType, isAllowedVideoType } from "@loonext/shared";
 import { ApiError } from "../../http/errors";
 
 /** Private bucket for note/task attachments (D19 §2.2). Distinct from mms-media. */
@@ -51,7 +51,7 @@ export type UploadOwnerType = (typeof UPLOAD_OWNER_TYPES)[number];
 /**
  * D19 §2.4 MIME allow-list: the realistic tradesperson set — a photo of a part,
  * a quote PDF, a spec sheet. Executables/scripts are rejected BEFORE signing.
- * `image/*` is matched by prefix; everything else is an exact match.
+ * Images and videos (D343) come from the list shared with the clients.
  */
 const ALLOWED_EXACT_TYPES = new Set([
   "application/pdf",
@@ -86,7 +86,7 @@ export function isAllowedAttachmentType(contentType: string): boolean {
   // image/bmp, none of which the bucket accepts and none of which the byte
   // sniffer has a signature for — so they reached storage.upload and came back
   // as a 500 instead of the 422 this function exists to produce.
-  if (isAllowedImageType(type)) return true;
+  if (isAllowedImageType(type) || isAllowedVideoType(type)) return true;
   return ALLOWED_EXACT_TYPES.has(type);
 }
 
@@ -102,6 +102,11 @@ export function assertAllowedType(contentType: string): void {
       `content_type: ${contentType} is not an allowed attachment type.`,
     );
   }
+}
+
+/** Says that a smaller picture stands in for a file, never where it lies. */
+export function previewFlag(previewPath: string | null | undefined): { has_preview?: true } {
+  return previewPath ? { has_preview: true } : {};
 }
 
 /**
@@ -231,6 +236,11 @@ export function sniffContentType(bytes: Uint8Array): string | null {
   if (startsWith([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]))
     {return "application/x-ole-storage";}
   return null;
+}
+
+/** MP4, QuickTime and 3GP open with the same `ftyp` box. */
+export function isIsoMedia(bytes: Uint8Array): boolean {
+  return bytes.length >= 8 && String.fromCharCode(...bytes.subarray(4, 8)) === "ftyp";
 }
 
 /**

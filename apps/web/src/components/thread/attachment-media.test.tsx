@@ -17,7 +17,7 @@ import type { RequestOptions } from "@/lib/api/core";
 import type { AttachmentSummary, AttachmentVariant } from "@/lib/api/types";
 import { AttachmentAudio } from "./attachment-audio";
 import { AttachmentFileChip } from "./attachment-file";
-import { AttachmentImage } from "./attachment-image";
+import { AttachmentImage, AttachmentVideoStill } from "./attachment-image";
 
 const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
@@ -234,6 +234,25 @@ describe(AttachmentFileChip, () => {
     expect(video.getAttribute("src")).toMatch(/\/video-original-/);
     expect(video.hasAttribute("controls")).toBe(true);
     expect(batches()).toEqual([{ items: [{ id: "video", variant: "original" }] }]);
+  });
+
+  it("shows a video's still, and plays the video once pressed", async () => {
+    const { container } = renderWith(<AttachmentVideoStill attachment={{ ...VIDEO, has_preview: true }} label="pump.mp4" />);
+    await waitFor(() => expect(container.querySelector("img")?.src).toMatch(/\/video-preview-/));
+    // A still that is lost takes nothing away: the video plays all the same.
+    fireEvent.error(container.querySelector("img")!);
+    expect(container.querySelector("img")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Play pump.mp4" }));
+    const video = await screen.findByLabelText("pump.mp4", { selector: "video" });
+    expect(video.getAttribute("src")).toMatch(/\/video-original-/);
+    expect(video.hasAttribute("autoplay")).toBe(true);
+  });
+
+  it("says a reported video is on hold, and asks for no link to it", () => {
+    renderWith(<AttachmentVideoStill attachment={{ ...VIDEO, has_preview: true, quarantined_at: "2027-01-02T00:00:00Z" }} label="pump.mp4" />);
+    expect(screen.getByRole("button", { name: "pump.mp4, On hold" })).toBeDefined();
+    expect(batches()).toHaveLength(0);
   });
 
   it("opens a link with time left as it is", async () => {

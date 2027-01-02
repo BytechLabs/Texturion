@@ -27,6 +27,11 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         body: "whatsNew.startWithNoSignalBody"
     ),
     WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.videoInNotesTitle",
+        body: "whatsNew.videoInNotesBody"
+    ),
+    WhatsNewEntry(
         date: "2027-01-01",
         title: "whatsNew.textsToSeveralTitle",
         body: "whatsNew.textsToSeveralBody"
@@ -55,10 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2027-01-01",
         title: "whatsNew.changesShowRightAwayTitle",
         body: "whatsNew.changesShowRightAwayBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.bothKeepTheirWordsTitle",
-        body: "whatsNew.bothKeepTheirWordsBody"
     ),
 ]

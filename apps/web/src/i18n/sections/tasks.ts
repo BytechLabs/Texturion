@@ -336,16 +336,14 @@ export const tasksEn = {
   attachments: "Photos and files",
   addedPhoto: "Added a photo",
   addedPhotos: "Added {count} photos",
+  addedVideo: "Added a video",
+  addedVideos: "Added {count} videos",
   addedFile: "Added a file",
   addedFiles: "Added {count} files",
   activity: "Activity",
   attachFilesAria: "Attach files to this note",
   notePlaceholder: "Add a note",
   notePost: "Post",
-  noteFileFailed:
-    "Your note is posted, but a file didn't upload. Send it again.",
-  noteFilesFailed:
-    "Your note is posted, but {count} files didn't upload. Send them again.",
   address: "Address",
   addrFromMessage: "From the message",
   addrFromContact: "From the contact",
@@ -881,18 +879,14 @@ export const tasksFr: Translated<typeof tasksEn> = {
   attachments: "Photos et fichiers",
   addedPhoto: "A ajouté une photo",
   addedPhotos: "A ajouté {count} photos",
+  addedVideo: "A ajouté une vidéo",
+  addedVideos: "A ajouté {count} vidéos",
   addedFile: "A ajouté un fichier",
   addedFiles: "A ajouté {count} fichiers",
   activity: "Activité",
   attachFilesAria: "Joindre des fichiers à cette note",
   notePlaceholder: "Ajouter une note",
   notePost: "Publier",
-  noteFileFailed:
-    "Votre note est publiée, mais un fichier n'a pas été téléversé. " +
-    "Envoyez-le de nouveau.",
-  noteFilesFailed:
-    "Votre note est publiée, mais {count} fichiers n'ont pas été téléversés. " +
-    "Envoyez-les de nouveau.",
   address: "Adresse",
   addrFromMessage: "D'après le message",
   addrFromContact: "D'après le client",

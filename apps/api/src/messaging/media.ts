@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { reportHandledFailure, workerEnv } from "../observability/capture";
 import {canonicalMmsType, MMS_MAX_MEDIA_BYTES, MMS_MAX_MEDIA_ITEMS, MMS_OUTBOUND_MEDIA_TYPES} from "@loonext/shared";
 import { ApiError } from "../http/errors";
+import { stripLocation } from "../attachments/location";
 import { scanAttachment } from "../attachments/scan";
 import { EXECUTABLE_SNIFF, sniffContentType } from "../routes/core/attachments";
 import type { AttachmentSummary } from "./types";
@@ -263,6 +264,8 @@ export function decodeOutboundMedia(
     if (scan.verdict !== "clean") {
       throw new ApiError("validation_failed", `media[${index}]: ${scan.message}`);
     }
+    // D343: what the crew sends out says as little about where it was made as what comes in.
+    stripLocation(bytes, contentType);
     return { contentType, bytes };
   });
 }

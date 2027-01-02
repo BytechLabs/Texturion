@@ -1,4 +1,5 @@
 import {
+  isAllowedVideoType,
   MMS_MAX_MEDIA_BYTES,
   MMS_PHOTO_LONG_EDGE,
   MMS_PHOTO_QUALITIES,
@@ -32,11 +33,49 @@ import {
 /** The file name a generated preview carries. Cosmetic — the server keys it. */
 const PREVIEW_FILE_NAME = "preview.jpg";
 
+/** How long a browser may take to show a video's first picture. */
+const STILL_TIMEOUT_MS = 5000;
+
+/** One still of a video, or null when this browser can't show it in time. */
+async function makeVideoStill(file: File): Promise<File | null> {
+  const video = document.createElement("video");
+  if (video.canPlayType("video/mp4") === "") return null;
+  const url = URL.createObjectURL(file);
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  try {
+    const shown = await new Promise<boolean>((resolve) => {
+      const timeout = setTimeout(() => resolve(false), STILL_TIMEOUT_MS);
+      const finish = (ok: boolean) => () => {
+        clearTimeout(timeout);
+        resolve(ok);
+      };
+      // The very first picture of a recording is often black.
+      video.addEventListener("loadedmetadata", () => { video.currentTime = Math.min(0.1, video.duration / 2); });
+      video.addEventListener("seeked", finish(true));
+      video.addEventListener("error", finish(false));
+      video.src = url;
+    });
+    if (!shown || video.videoWidth === 0) return null;
+    const blob = await drawToJpeg(video, previewDimensions(video.videoWidth, video.videoHeight));
+    if (!blob || !previewIsUseful(blob.size, file.size)) return null;
+    return new File([blob], PREVIEW_FILE_NAME, { type: "image/jpeg" });
+  } catch {
+    return null;
+  } finally {
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
 /**
- * A downscaled JPEG of `file`, or null when one is not worth making, not
+ * A downscaled JPEG of `file`, one still of a video, or null when one is not worth making, not
  * possible, or not worth sending.
  */
 export async function makeAttachmentPreview(file: File): Promise<File | null> {
+  if (isAllowedVideoType(file.type)) return makeVideoStill(file);
   if (!previewWorthHaving(file.type, file.size)) return null;
   if (typeof createImageBitmap !== "function") return null;
 
@@ -111,7 +150,7 @@ export async function prepareMmsImage(file: File): Promise<File | null> {
 }
 
 /**
- * Draw the bitmap at `size` and encode it as JPEG.
+ * Draw a picture, or what a video shows now, at `size` and encode it as JPEG.
  *
  * `OffscreenCanvas` where it exists — the resize then never touches the DOM,
  * which matters because this runs while somebody is typing in the composer
@@ -119,7 +158,7 @@ export async function prepareMmsImage(file: File): Promise<File | null> {
  * `convertToBlob`.
  */
 async function drawToJpeg(
-  bitmap: ImageBitmap,
+  picture: ImageBitmap | HTMLVideoElement,
   size: { width: number; height: number },
   quality = PREVIEW_JPEG_QUALITY,
   whiteBackground = false,
@@ -133,7 +172,7 @@ async function drawToJpeg(
     context.fillStyle = "#fff";
     context.fillRect(0, 0, size.width, size.height);
   }
-  context.drawImage(bitmap, 0, 0, size.width, size.height);
+  context.drawImage(picture, 0, 0, size.width, size.height);
   if ("convertToBlob" in canvas) return canvas.convertToBlob({ type: "image/jpeg", quality });
   return new Promise<Blob | null>((resolve) => {
     canvas.toBlob(resolve, "image/jpeg", quality);

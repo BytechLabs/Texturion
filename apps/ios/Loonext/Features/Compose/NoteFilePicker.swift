@@ -10,8 +10,8 @@ enum NoteFileSource: String, CaseIterable, Sendable {
 
     var labelKey: String {
         switch self {
-        case .camera: "thread.takePhoto"
-        case .photos: "thread.photoLibrary"
+        case .camera: "thread.takePhotoOrVideo"
+        case .photos: "thread.photosAndVideos"
         case .files: "thread.attachFile"
         }
     }
@@ -23,14 +23,18 @@ enum NoteFileSource: String, CaseIterable, Sendable {
 
 extension View {
     /// Opens the camera, the photo library or the file browser while `source` holds one.
-    /// `room` is how many more files the note can take.
+    /// `room` is how many more files the note can take. `onPreparingVideo` hands over
+    /// the work of making a video smaller, and nil when it is done.
     func noteFilePicker(
         _ source: Binding<NoteFileSource?>,
         room: Int,
         onPicked: @escaping @MainActor ([StagedFile]) -> Void,
+        onPreparingVideo: @escaping @MainActor (Task<Void, Never>?) -> Void,
         onProblem: @escaping @MainActor (String) -> Void
     ) -> some View {
-        modifier(NoteFilePickerModifier(source: source, room: room, onPicked: onPicked, onProblem: onProblem))
+        modifier(NoteFilePickerModifier(
+            source: source, room: room, onPicked: onPicked, onPreparingVideo: onPreparingVideo, onProblem: onProblem
+        ))
     }
 }
 
@@ -38,6 +42,7 @@ private struct NoteFilePickerModifier: ViewModifier {
     @Binding var source: NoteFileSource?
     let room: Int
     let onPicked: @MainActor ([StagedFile]) -> Void
+    let onPreparingVideo: @MainActor (Task<Void, Never>?) -> Void
     let onProblem: @MainActor (String) -> Void
 
     @State private var photoSelection: [PhotosPickerItem] = []
@@ -49,21 +54,22 @@ private struct NoteFilePickerModifier: ViewModifier {
                 isPresented: isOpen(.photos),
                 selection: $photoSelection,
                 maxSelectionCount: max(1, room),
-                matching: .images
+                matching: .any(of: [.images, .videos])
             )
             .onChange(of: photoSelection) { _, items in
                 guard !items.isEmpty else { return }
                 photoSelection = []
-                Task {
-                    var photos: [FileStageResult] = []
-                    for item in items {
-                        photos.append(await stagePhoto(try? await item.loadTransferable(type: Data.self)))
-                    }
-                    finish(photos)
+                let locale = appLocale
+                stage(items, isVideo: { isVideoPick($0.supportedContentTypes) }) {
+                    await stageNotePick($0, locale: locale)
                 }
             }
             .fullScreenCover(isPresented: isOpen(.camera)) {
-                AttachmentCamera(onCapture: { data in
+                AttachmentCamera(onVideo: { video in
+                    source = nil
+                    let locale = appLocale
+                    stage([video], isVideo: { _ in true }) { await stageNoteVideo($0, locale: locale) }
+                }, onCapture: { data in
                     source = nil
                     Task { finish([await stagePhoto(data)]) }
                 }, onCancel: { source = nil })
@@ -75,7 +81,10 @@ private struct NoteFilePickerModifier: ViewModifier {
                 allowsMultipleSelection: true
             ) { result in
                 guard case .success(let urls) = result else { return }
-                finish(urls.prefix(room).map { stageNoteFile(pickedURL: $0, locale: appLocale) })
+                let locale = appLocale
+                stage(Array(urls.prefix(room)), isVideo: isVideoFile) {
+                    await stageNotePickedFile($0, locale: locale)
+                }
                 if urls.count > room {
                     onProblem(AppStrings.translate(appLocale, "thread.attachLimitNote"))
                 }
@@ -87,6 +96,17 @@ private struct NoteFilePickerModifier: ViewModifier {
             get: { source == wanted },
             set: { if !$0, source == wanted { source = nil } }
         )
+    }
+
+    private func stage<Item: Sendable>(
+        _ items: [Item],
+        isVideo: (Item) -> Bool,
+        with prepare: @escaping @MainActor (Item) async -> FileStageResult
+    ) {
+        let videoWork = stageNoteItems(
+            items, isVideo: isVideo, prepare: prepare, onResults: finish, onVideosDone: { onPreparingVideo(nil) }
+        )
+        if let videoWork { onPreparingVideo(videoWork) }
     }
 
     private func stagePhoto(_ data: Data?) async -> FileStageResult {

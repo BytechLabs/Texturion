@@ -20,6 +20,7 @@ struct TaskNoteComposer: View {
     @State private var draft: ComposerState?
     @State private var body_ = ""
     @State private var staged: [StagedFile] = []
+    @State private var preparingVideo: Task<Void, Never>?
     @State private var error: String?
     @State private var fileSource: NoteFileSource?
     @State private var referencePickerOpen = false
@@ -28,41 +29,24 @@ struct TaskNoteComposer: View {
 
     private var maxLength: Int { conversationId == nil ? commentBodyMax : noteBodyMax }
     private var isEmpty: Bool { body_.isBlank && staged.isEmpty }
+    private var canPost: Bool { !isEmpty && preparingVideo == nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if !staged.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(staged) { file in
-                            Button {
-                                staged.removeAll { $0.id == file.id }
-                                discardStagedFile(file)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text(file.name)
-                                        .font(.golos(13))
-                                        .lineLimit(1)
-                                    Image(systemName: "xmark")
-                                        .font(.scaled(IconSize.small))
-                                        .accessibilityHidden(true)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(BrandColor.insetDeep, in: Capsule())
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(
-                                AppStrings.translate(
-                                    appLocale,
-                                    "contactsTasks.removeNamed",
-                                    ["name": file.name]
-                                )
-                            )
-                        }
-                    }
+                FileChipsRow(
+                    files: staged,
+                    onRemove: { id in
+                        staged.filter { $0.id == id }.forEach(discardStagedFile)
+                        staged.removeAll { $0.id == id }
+                    },
+                    inset: 0
+                )
+            }
+            if let work = preparingVideo {
+                PreparingVideoChip {
+                    work.cancel()
+                    preparingVideo = nil
                 }
             }
             InlineError(error)
@@ -70,6 +54,7 @@ struct TaskNoteComposer: View {
                 Menu {
                     AttachmentSourceActions(
                         locale: appLocale,
+                        forNote: true,
                         onCamera: { pick(.camera) },
                         onPhotos: { pick(.photos) },
                         onFiles: { pick(.files) }
@@ -82,7 +67,7 @@ struct TaskNoteComposer: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .disabled(staged.count >= maxNoteFiles)
+                .disabled(staged.count >= maxNoteFiles || preparingVideo != nil)
                 .accessibilityLabel(
                     AppStrings.translate(appLocale, "contactsTasks.attachFiles")
                 )
@@ -117,8 +102,8 @@ struct TaskNoteComposer: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .disabled(isEmpty)
-                .opacity(isEmpty ? 0.4 : 1)
+                .disabled(!canPost)
+                .opacity(canPost ? 1 : 0.4)
                 .accessibilityLabel(AppStrings.translate(appLocale, "contactsTasks.notePost"))
             }
             .padding(.horizontal, 3)
@@ -142,6 +127,7 @@ struct TaskNoteComposer: View {
             $fileSource,
             room: maxNoteFiles - staged.count,
             onPicked: { staged += $0 },
+            onPreparingVideo: { preparingVideo = $0 },
             onProblem: { error = $0 }
         )
     }

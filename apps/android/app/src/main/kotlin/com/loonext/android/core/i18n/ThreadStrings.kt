@@ -459,7 +459,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.addToMessage" to "Add to message",
         "thread.attachFiles" to "Attach files",
         "thread.takePhoto" to "Take photo",
+        "thread.recordVideo" to "Record video",
+        "thread.playVideo" to "Play video",
+        "thread.drawOnPhoto" to "Draw on the photo",
+        "thread.videoPreparing" to "Preparing video…",
+        "thread.videoReadFailed" to "Couldn't read that video. Try attaching it again.",
+        "thread.videoTooLong" to "That video is too long. Keep it to about a minute.",
         "thread.photoLibrary" to "Photo library",
+        "thread.photosAndVideos" to "Photos and videos",
         "thread.shareToThread" to "Share to a conversation",
         "thread.noShareThreads" to "No conversations you can text match this search.",
         "thread.attachFilesToNote" to "Attach files to this note",
@@ -662,7 +669,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.fileSizeReadFailed" to
             "Couldn't read that file's size. Try picking it again.",
         "thread.fileTypeBlocked" to
-            "That file type isn't allowed. Images, PDFs, and documents only.",
+            "That file type isn't allowed. Photos, videos, PDFs, and documents only.",
         "thread.fileSizeLimit" to "Files can be up to 25 MB each.",
 
         // --- Merge fields (#274) ------------------------------------------------
@@ -1330,7 +1337,14 @@ object ThreadStrings : AppStrings.Section {
         "thread.addToMessage" to "Ajouter au message",
         "thread.attachFiles" to "Joindre des fichiers",
         "thread.takePhoto" to "Prendre une photo",
+        "thread.recordVideo" to "Filmer une vidéo",
+        "thread.playVideo" to "Lire la vidéo",
+        "thread.drawOnPhoto" to "Dessiner sur la photo",
+        "thread.videoPreparing" to "Préparation de la vidéo…",
+        "thread.videoReadFailed" to "Impossible de lire cette vidéo. Joignez-la de nouveau.",
+        "thread.videoTooLong" to "Cette vidéo est trop longue. Tenez-vous à environ une minute.",
         "thread.photoLibrary" to "Photothèque",
+        "thread.photosAndVideos" to "Photos et vidéos",
         "thread.shareToThread" to "Partager dans une conversation",
         "thread.noShareThreads" to "Aucune conversation où vous pouvez envoyer des textos ne correspond à cette recherche.",
         "thread.attachFilesToNote" to "Joindre des fichiers à cette note",
@@ -1553,7 +1567,7 @@ object ThreadStrings : AppStrings.Section {
             "Impossible de lire la taille de ce fichier. Choisissez-le de nouveau.",
         // Web's `attachmentTypeBlocked`, character for character.
         "thread.fileTypeBlocked" to
-            "Ce type de fichier n'est pas autorisé. Images, PDF et documents seulement.",
+            "Ce type de fichier n'est pas autorisé. Photos, vidéos, PDF et documents seulement.",
         "thread.fileSizeLimit" to "Les fichiers peuvent atteindre 25 Mo chacun.",
 
         // --- Merge fields ---------------------------------------------------------

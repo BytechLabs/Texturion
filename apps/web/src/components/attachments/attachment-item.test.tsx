@@ -164,3 +164,53 @@ describe("AttachmentItem file row", () => {
     ]);
   });
 });
+
+describe("a video in a note (D343)", () => {
+  const video: AttachmentLike = {
+    id: "video-1",
+    file_name: "pump.mp4",
+    content_type: "video/mp4",
+    size_bytes: 9_000_000,
+    created_at: "2027-01-01T15:00:00.000Z",
+  };
+  const show = (attachment = video) =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AttachmentItem attachment={attachment} />
+      </QueryClientProvider>,
+    );
+
+  it("fetches nothing before somebody plays it", async () => {
+    show();
+    expect(apiFetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Play pump.mp4" }));
+    await waitFor(() => expect(document.querySelector("video")?.src).toContain("video-1-original"));
+  });
+
+  it("shows its still, and fetches no more of it before somebody plays it", async () => {
+    show({ ...video, has_preview: true });
+    await waitFor(() => expect(document.querySelector("img")?.src).toContain("video-1-preview"));
+    expect(apiFetch).toHaveBeenCalledOnce();
+  });
+
+  it("says why a reported one doesn't play", async () => {
+    refuse.add("video-1");
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Play pump.mp4" }));
+    await screen.findByText("This file was reported and is on hold.");
+    expect(screen.queryByText("Didn't load. Retry")).toBeNull();
+  });
+
+  it("offers the download when this browser can't play it", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Play pump.mp4" }));
+    const player = await waitFor(() => {
+      const found = document.querySelector("video");
+      if (!found) throw new Error("no player yet");
+      return found;
+    });
+    Object.defineProperty(player, "error", { value: { code: 4 } });
+    fireEvent.error(player);
+    await expect(screen.findByText("This video doesn't play here. Download it to watch it.")).resolves.toBeInstanceOf(Element);
+  });
+});

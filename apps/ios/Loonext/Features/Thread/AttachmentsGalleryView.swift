@@ -358,9 +358,15 @@ struct GalleryFileRow: View {
                 open()
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: isGalleryVideo(item) ? "play" : "doc")
-                        .foregroundStyle(BrandColor.muted500)
-                        .accessibilityHidden(true)
+                    if isGalleryVideo(item) {
+                        AsyncImage(url: URL(string: item.url)) { VideoStill(picture: $0.image) }
+                            .frame(width: 36, height: 36)
+                    } else {
+                        Image(systemName: "doc")
+                            .foregroundStyle(BrandColor.muted500)
+                            .frame(width: 36)
+                            .accessibilityHidden(true)
+                    }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(galleryItemLabel(item, appLocale))
                             .font(.golos(13.5, weight: .semibold))
@@ -481,7 +487,7 @@ private struct GalleryItemsModifier: ViewModifier {
             label: galleryItemLabel(item, appLocale),
             contentType: item.content_type ?? "image/jpeg",
             fileName: item.file_name,
-            preview: isGalleryImage(item) ? URL(string: item.url) : nil,
+            preview: URL(string: item.url),
             mintOriginal: {
                 try await repo.attachmentUrl(
                     companyId: companyId, attachmentId: item.id, variant: "original"

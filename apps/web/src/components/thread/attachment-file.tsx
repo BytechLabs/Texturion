@@ -73,7 +73,7 @@ function AttachmentFileLink({ attachment }: { attachment: AttachmentSummary }) {
         <button
           type="button"
           onClick={() => void url.refetch()}
-          className="text-xs underline-offset-2 hover:underline"
+          className="tap-target text-xs underline-offset-2 hover:underline"
         >
           {t("thread.didntLoadRetry")}
         </button>

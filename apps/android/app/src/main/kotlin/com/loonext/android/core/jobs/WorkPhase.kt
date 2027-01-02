@@ -56,10 +56,6 @@ object WorkPhase {
     const val UNSET_LABEL_KEY = "domain.workPhaseUnset"
     val UNSET_LABEL: String get() = AppStrings.translate(null, UNSET_LABEL_KEY)
 
-    /** One line under the control, for somebody who has never seen it. */
-    const val HINT_KEY = "domain.workPhaseHint"
-    val HINT: String get() = AppStrings.translate(null, HINT_KEY)
-
     fun isPhase(value: String?): Boolean = value == BEFORE || value == AFTER
 }
 

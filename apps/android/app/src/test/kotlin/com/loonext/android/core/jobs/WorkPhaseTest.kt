@@ -170,12 +170,6 @@ class WorkPhaseTest {
         )) {
             assertTrue("this label has drifted: $label", shared.contains("\"$label\""))
         }
-        assertTrue(
-            "the hint has drifted: ${WorkPhase.HINT}",
-            shared.replace(Regex("\\s+"), " ").contains(
-                WorkPhase.HINT.replace(Regex("\\s+"), " "),
-            ),
-        )
     }
 
     @Test

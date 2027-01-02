@@ -82,3 +82,14 @@ it("keeps what changed behind one closed row", async () => {
   fireEvent.click(row);
   await expect(screen.findByText("Created")).resolves.toBeInstanceOf(Element);
 });
+
+it("says that a note brought a video, which stands among the task's photos (D343)", async () => {
+  const video = { id: "v1", file_name: "VID_1.mp4", content_type: "video/mp4", size_bytes: 9 };
+  apiFetch.mockResolvedValue({
+    data: [{ ...comment("c1", "It clicks", "2026-11-10T10:00:00Z"), attachments: [video] }],
+    next_cursor: null,
+  });
+  show(<TaskNotes taskId="t1" userId="u-1" canModerate postedId={null} taskFileIds={["v1"]} />);
+  await expect(screen.findByText("Added a video")).resolves.toBeInstanceOf(Element);
+  expect(screen.queryByText("VID_1.mp4")).toBeNull();
+});

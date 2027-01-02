@@ -121,4 +121,16 @@ enum AttachmentPreview {
         guard let data = scaled.jpegData(compressionQuality: jpegQuality) else { return nil }
         return isUseful(data.count, bytes.count) ? data : nil
     }
+
+    /// One still of a video, or nil when this phone can't make one worth sending.
+    static func still(contentType: String, bytes: Data) async -> Data? {
+        let copy = noteStagingDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try? FileManager.default.createDirectory(at: noteStagingDirectory, withIntermediateDirectories: true)
+        guard (try? bytes.write(to: copy)) != nil,
+              let picture = await videoStill(copy, contentType: contentType, edge: CGFloat(maxEdge)),
+              let data = picture.jpegData(compressionQuality: jpegQuality)
+        else { return nil }
+        return isUseful(data.count, bytes.count) ? data : nil
+    }
 }

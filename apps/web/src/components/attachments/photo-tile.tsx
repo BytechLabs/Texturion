@@ -5,7 +5,7 @@ import type { WorkPhase } from "@loonext/shared";
 import { ImageOff, MoreHorizontal, ShieldAlert, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { useThumbnailReveal } from "@/components/thread/attachment-image";
+import { PlaySign, useThumbnailReveal } from "@/components/thread/attachment-image";
 import { AttachmentViewer } from "@/components/thread/attachment-viewer";
 import { Button } from "@/components/ui/button";
 import { ChoiceChip } from "@/components/ui/choice-chip";
@@ -22,6 +22,7 @@ import { attachmentFileName } from "@/lib/attachments/download";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
+import { isVideoAttachment } from "./derived-attachments";
 import { HeldFile, isOnHold } from "./held-file";
 
 /**
@@ -49,12 +50,14 @@ export function PhotoTile({
   const url = useAttachmentUrl(photo.id, !photo.quarantined_at);
   const { loaded, failed, onLoad, onError, reset } = useThumbnailReveal(url.data?.url);
   const [open, setOpen] = useState(false);
+  // A video plays without its still, so a lost one takes nothing away.
+  const isVideo = isVideoAttachment(photo);
   const label = phase && t(WORK_PHASE_LABELS[phase]);
   const about = `${who}, ${formatTimestamp(photo.created_at, { style: "long", t })}`;
   const frame = "relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border bg-muted";
 
   if (isOnHold(photo, url.error)) return <HeldFile id={photo.id} name={about} isPhoto className="w-full" />;
-  if (url.isError || failed) {
+  if (!isVideo && (url.isError || failed)) {
     return (
       <button
         type="button"
@@ -79,12 +82,12 @@ export function PhotoTile({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        disabled={!loaded}
-        aria-label={t("thread.openPhotoAria", { alt: [label, about].filter(Boolean).join(", ") })}
+        disabled={!loaded && !isVideo}
+        aria-label={isVideo ? t("misc.attachmentPlayAria", { name: [t("thread.mediaVideo"), label, about].filter(Boolean).join(", ") }) : t("thread.openPhotoAria", { alt: [label, about].filter(Boolean).join(", ") })}
         className={cn(frame, "w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
       >
-        {!loaded && <span aria-hidden className="absolute inset-0 animate-pulse bg-muted" />}
-        {url.data && (
+        {!loaded && !failed && <span aria-hidden className="absolute inset-0 animate-pulse bg-muted" />}
+        {url.data && !failed && (
           // A signed URL is short-lived, so next/image has nothing to optimize.
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -96,6 +99,7 @@ export function PhotoTile({
             className={cn("size-full object-cover transition-opacity duration-200 ease-out", loaded ? "opacity-100" : "opacity-0")}
           />
         )}
+        {isVideo && <PlaySign className="size-9 p-2.5" />}
         {label && (
           <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-background/90 px-1.5 py-0.5 text-[11px] font-medium text-app-ink">
             {label}
@@ -105,8 +109,8 @@ export function PhotoTile({
       {open && (
         <AttachmentViewer
           id={photo.id}
-          kind="image"
-          label={label ?? t("thread.photo")}
+          kind={isVideo ? "video" : "image"}
+          label={label ?? t(isVideo ? "thread.mediaVideo" : "thread.photo")}
           title={about}
           fileName={attachmentFileName(photo)}
           preview={url.data?.url}

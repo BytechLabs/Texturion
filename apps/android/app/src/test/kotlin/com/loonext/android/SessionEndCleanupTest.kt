@@ -10,6 +10,7 @@ import com.loonext.android.core.realtime.RealtimeState
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.compose.ComposerMode
 import com.loonext.android.features.compose.DataStoreComposerDrafts
+import com.loonext.android.features.compose.newCapture
 import com.loonext.android.push.PushPrefs
 import com.loonext.android.push.ensureChannels
 import com.loonext.android.push.parsePush
@@ -18,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -64,6 +66,7 @@ class SessionEndCleanupTest {
         val drafts = ComposerDrafts(app)
         val notifications = app.getSystemService(NotificationManager::class.java)
         runBlocking { drafts.saveWithMode(thread, "On my way", ComposerMode.Text) }
+        val film = newCapture(app, "video.mp4")!!
         ensureChannels(app)
         postPushNotification(app, parsePush(mapOf("title" to "Dana", "body" to "Hello", "url" to "/inbox/$thread")))
         PushPrefs.saveCompanyId(app, "c1")
@@ -74,6 +77,7 @@ class SessionEndCleanupTest {
 
         waitUntil { PushPrefs.companyId(app) == null && notifications.activeNotifications.isEmpty() }
         assertEquals("", runBlocking { drafts.load(thread) })
+        assertFalse("a recording stays on no signed-out phone", film.exists())
         assertEquals(RealtimeState.Disconnected, graph.realtime.state.value)
         assertNull(runBlocking { graph.sessionStore.current() })
     }

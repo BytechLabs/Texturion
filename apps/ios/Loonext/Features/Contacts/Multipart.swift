@@ -168,7 +168,9 @@ extension MultipartClient {
             // note-upload doors get it without either having to remember. Nil
             // for anything that does not want one, and on any failure — the
             // original uploads alone, which is what happened before this.
-            preview: AttachmentPreview.make(contentType: contentType, bytes: bytes),
+            preview: contentType.hasPrefix("video/")
+                ? await AttachmentPreview.still(contentType: contentType, bytes: bytes)
+                : AttachmentPreview.make(contentType: contentType, bytes: bytes),
             expectedUserId: expectedUserId
         )
     }

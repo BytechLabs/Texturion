@@ -283,6 +283,8 @@ data class TaskFeedFile(
     val content_type: String? = null,
     val size_bytes: Long? = null,
     val created_at: String,
+    /** A smaller picture stands in for it: for a video, one still of it. */
+    val has_preview: Boolean = false,
 )
 
 /**
@@ -346,6 +348,8 @@ data class TaskAttachmentItem(
     val added_by_user_id: String? = null,
     /** Who added the file itself: they may delete it. Null for a customer's own media. */
     val uploaded_by_user_id: String? = null,
+    /** A smaller picture stands in for it: for a video, one still of it. */
+    val has_preview: Boolean = false,
     /** Set while a reported file is on hold (D349). */
     val quarantined_at: String? = null,
 ) : JobPhotoLike {

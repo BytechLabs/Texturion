@@ -75,6 +75,19 @@
       }
     },
     {
+      "id": "videoInNotes",
+      "date": "2027-01-02",
+      "href": "/inbox",
+      "en": {
+        "title": "Put a short video in a note",
+        "body": "Show the crew a leak, or let them hear the pump. Record about a minute from the paperclip of a note, or pick a video you have. Only your crew sees it."
+      },
+      "fr": {
+        "title": "Mettez une courte vidéo dans une note",
+        "body": "Montrez une fuite à l’équipe, ou faites-lui entendre la pompe. Filmez environ une minute avec le trombone d’une note, ou choisissez une vidéo que vous avez. Seule votre équipe la voit."
+      }
+    },
+    {
       "id": "textsToSeveral",
       "date": "2027-01-01",
       "href": "/inbox",
