@@ -12949,3 +12949,14 @@ A new business pays, and then gives the details US carriers register it under. W
 - **Nothing is sent until the last step is done, so until then somebody can go back.** The last step shows the business's name to carriers in full, and that is where a typing mistake is seen.
 - **One sentence for one fault.** A phone number that is too short says that it needs 10 digits, wherever it is typed.
 - In French a carrier is a "fournisseur", the number customers text is the "numéro d'affaires", and the tax number is the "numéro d'entreprise de l'ARC", because one word stood for two of them. A company's legal name is its "dénomination sociale", so that "nom légal" is only ever a person's.
+
+## D362 - a Canadian mobile number moves without a PIN, and its owner hears about the carrier's text
+
+We asked everybody who brings a mobile number for a transfer PIN. US carriers hand one out. Canadian carriers go by the account number, and many have no PIN to give, so a crew on a Canadian mobile plan could not get past that step. Once the request is sent, a Canadian carrier texts the number and cancels the transfer unless the owner answers "Yes" within 90 minutes, and nothing in Loonext said so.
+
+- **The PIN is asked for where it exists.** A US mobile number needs one. For a Canadian one the box says "if you have one" and may stay empty. If a carrier turns the transfer down over a PIN, the form asks for it then.
+- **Once a Canadian mobile transfer is sent, the one thing we say is what to do**: a text is coming, answer Yes within 90 minutes, leave the SIM in the phone. It stands on the list of numbers, on the transfer, on the setup page, and in the email that goes out as the request does, because the text can come when nobody has Loonext open.
+- **The country of the number decides**, not the language or where the reader is. The rule is in `packages/shared/src/porting.ts`, and the apps follow it.
+- **Every screen of a transfer has its own dot**, like every other step of signing up. Four screens with dots that stood still looked as if nothing had been saved.
+
+Sources, read on 2 January 2027: Rogers' page on moving a number (at least one of account number, PIN or device number; "Oui" within 90 minutes; the old SIM card stays in), Twilio's guideline for Canadian numbers (PIN "if required", 90 minutes).
