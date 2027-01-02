@@ -3408,7 +3408,7 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
-    it("moves a voicemail to the Trash with a press of its own and leaves the call, and marks every notification read the same way", async () => {
+    it("moves a voicemail to the Trash with a press of its own and leaves the call, and marks notifications read only up to when it was proposed", async () => {
       clear();
       restore();
       // A call of its own, from a number: a card needs something to call it by.
@@ -3428,9 +3428,26 @@ describe("what a card is told, on the real database", () => {
         await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
         expect(voicemail()).toBe("t\tf");
 
-        const [all] = await waiting("member", [{ ...proposal("POST /v1/notifications/mark-all-read", {}), press: "careful" }]);
-        expect(all?.card).toMatchObject({ title: "Mark all your notifications as read", about: null });
-        await expect(through(`proposals/${all?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+        // The member's own mark, put back as it was afterwards.
+        const seen = () => h.sql(`copy (select to_char(last_seen_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from public.notification_reads where company_id = '${OURS}' and user_id = '${MEMBER_ID}') to stdout;`).trim();
+        const was = seen();
+        h.sql(`delete from public.notification_reads where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+        try {
+          // Kept for everything, with no time, it is never pressed: it would take in what came after its card.
+          const [all] = await waiting("member", [{ ...proposal("POST /v1/notifications/mark-all-read", {}), press: "careful" }]);
+          await expect(through(`proposals/${all?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "changed", code: null, undo: false } });
+          expect(seen()).toBe("");
+          // Kept with the time of the proposal, the press marks up to then and no later.
+          const AT = "2026-03-10T15:00:00.000Z";
+          const [upTo] = await waiting("member", [{ ...proposal("POST /v1/notifications/mark-read", {}, { before: AT }), press: "careful" }]);
+          expect(upTo?.card).toMatchObject({ title: "Mark your notifications as read", about: null, press: "careful" });
+          await expect(through(`sets/${upTo?.set}/press`, MEMBER_ID, { proposals: [upTo?.id] })).resolves.toMatchObject({ json: { outcome: "gone" } });
+          await expect(through(`proposals/${upTo?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+          expect(seen()).toBe(AT);
+        } finally {
+          h.sql(`delete from public.notification_reads where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+          if (was !== "") h.sql(`insert into public.notification_reads (user_id, company_id, last_seen_at) values ('${MEMBER_ID}', '${OURS}', '${was}');`);
+        }
       } finally {
         h.sql(`delete from public.calls where id = '${VOICEMAIL_CALL}';`);
       }

@@ -474,6 +474,25 @@ describe("what a press takes in beyond the record it names", () => {
     expect(new Set([first, empty, closed]).size).toBe(3);
   });
 
+  it("reads each of several conversations, and a text in one moves only its own card", async () => {
+    const OTHER = id(5);
+    const two = (first: string, second: string): LouReader => {
+      const inner = reading({ conversations: [{ ...talk, lou_takes: first }, { ...talk, lou_id: OTHER, name: "Sam Example", lou_takes: second }] });
+      return {
+        read: async (query) => {
+          const rows = await inner.read(query);
+          return query.text.includes("as lou_takes") ? rows.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes })) : rows.map(({ lou_takes: _left, ...row }) => row);
+        },
+      };
+    };
+    const marks = async (first: string, second: string) => (await louSee([proposal(READ, { id: TALK }), proposal(READ, { id: OTHER })], { reader: two(first, second), showing, currency: "usd" })).map((seen) => seen.mark);
+    const before = await marks("2027-03-20T15:00:00Z", "2027-03-20T15:00:00Z");
+    const after = await marks("2027-03-20T15:00:00Z", "2027-03-20T16:00:00Z");
+    expect(before[0]).not.toBe(before[1]);
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
+  });
+
   it("reads it as the person, by the conversation's own id, and shows it nowhere", async () => {
     const asked: string[] = [];
     await mark(READ, "2027-03-20T15:00:00Z", asked);
@@ -492,6 +511,8 @@ describe("what a press takes in beyond the record it names", () => {
     const follow = await mark("PUT /v1/conversations/:id/follow", "2027-03-20T15:00:00Z", asked);
     expect(asked.some((text) => text.includes("as lou_takes"))).toBe(false);
     await expect(mark("PUT /v1/conversations/:id/follow", "2027-03-21T09:00:00Z")).resolves.toBe(follow);
+    // A mark kept before this was built is still the mark: nothing was added to what it is made of.
+    expect(follow).toBe("257a43b873bc5fbd7f0af0a84a5835038ede5214c1120593262aa2e4595cee9e");
     // Every press named here is one Lou may propose, on the record its path names.
     for (const [op, takes] of Object.entries(LOU_TAKES_IN)) {
       expect(louProposable("owner").map((one) => one.op)).toContain(op);

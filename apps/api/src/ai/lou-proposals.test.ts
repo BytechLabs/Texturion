@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import snapshot from "../test/schema-snapshot.json";
+import { louCardRefusal } from "./lou-card";
 import { LouLedger } from "./lou-facts";
 import follows from "./lou-follows.json";
 import { LOU_OPERATIONS, louCheckRequest, louOperation, louRequestShape, louTyped } from "./lou-operations";
@@ -17,11 +18,13 @@ import {
   LOU_PROPOSAL_REFUSALS,
   LOU_PROPOSALS_AT_ONCE,
   LOU_REACH,
+  LOU_UP_TO_THE_PROPOSAL,
   louChangeSize,
   louDropped,
   louFollowOnce,
   louIsCustomerOf,
   louJoinProposals,
+  louKeptAs,
   louNamedTwice,
   louPathRows,
   louResolveChange,
@@ -285,6 +288,46 @@ describe("a true-or-false or a number written in quotes", () => {
       expect(own === null ? [] : Object.keys(links), table).not.toContain(own);
       expect(Object.keys(links), table).not.toContain("id");
     }
+  });
+});
+
+describe("a change that covers everything up to now", () => {
+  const AT = "2026-03-10T15:00:00.000Z";
+
+  it("is kept as the request that says up to when, with the time the server read when it was proposed", async () => {
+    const all = await resolve({ op: "POST /v1/notifications/mark-all-read" });
+    expect(all).toMatchObject({
+      ok: true,
+      proposals: [{ op: "POST /v1/notifications/mark-read", ids: {}, body: { before: AT }, query: null, press: "careful", reaches: [], leftOut: [], more: false }],
+    });
+    // A time Lou wrote itself is not read: not a later one, which would take in what has not come yet, and no other.
+    for (const before of ["2099-01-01T00:00:00Z", "2020-01-01T00:00:00Z", AT]) {
+      await expect(resolve({ op: "POST /v1/notifications/mark-read", body: { before } }), before).resolves.toEqual(all);
+    }
+    await expect(resolve({ op: "POST /v1/notifications/mark-all-read", body: { before: "2099-01-01T00:00:00Z" } })).resolves.toEqual(all);
+    // The card can show it whole, with the time on it.
+    const [kept] = all.ok ? all.proposals : [];
+    expect(kept === undefined ? "none" : louCardRefusal(kept)).toBeNull();
+  });
+
+  it("is never kept as it was proposed, and names only routes that take the time and nothing else", () => {
+    expect(Object.keys(LOU_UP_TO_THE_PROPOSAL).toSorted()).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
+    for (const [op, { op: as, field }] of Object.entries(LOU_UP_TO_THE_PROPOSAL)) {
+      expect(louKeptAs(op), op).toBe(as);
+      expect(louKeptAs(as), op).toBe(as);
+      const kept = louOperation(as);
+      if (kept === undefined) throw new Error("the operation is gone");
+      // What was read cannot be made unread, so it is pressed by itself.
+      expect(kept.press, op).toBe("careful");
+      expect(louCheckRequest(kept, { [field]: AT }), op).toMatchObject({ ok: true, press: "careful", reaches: [] });
+      expect(louCheckRequest(kept, {}), op).toMatchObject({ ok: false });
+      // Whatever else is sent never reaches the route: the time is all that is kept.
+      expect(louCheckRequest(kept, { [field]: AT, other: true }), op).toMatchObject({ ok: true, body: { [field]: AT } });
+      expect(Object.keys(z.toJSONSchema(kept.body ?? z.object({})).properties ?? {}), op).toEqual([field]);
+    }
+    // Everything else is kept as itself.
+    const others = LOU_OPERATIONS.map((one) => one.op).filter((op) => !Object.hasOwn(LOU_UP_TO_THE_PROPOSAL, op));
+    expect(others.map((op) => louKeptAs(op))).toEqual(others);
   });
 });
 

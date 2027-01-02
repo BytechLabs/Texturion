@@ -32,7 +32,7 @@ import { louCard, louCardRefusal, louProposable } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_REACHES, louCheckRequest, louMayBeSetBack } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, LOU_REACH } from "./lou-proposals";
+import { LOU_ONE_THING, LOU_REACH, louKeptAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouReader } from "./lou-reader";
 import { louSee, louStable } from "./lou-seen";
@@ -306,6 +306,8 @@ async function stands(kept: readonly Kept[], pressing: LouPressing): Promise<"ch
   for (const one of kept) {
     const operation = theirs.get(one.proposal.op);
     if (operation === undefined) return "not_allowed";
+    // A change that is kept as another request is never pressed as it was proposed: it would cover what came after its card.
+    if (louKeptAs(one.proposal.op) !== one.proposal.op) return "changed";
     // The press is read off the request again. A list that changed since must not run what was shown under another press.
     const check = louCheckRequest(operation, one.proposal.body, one.proposal.query);
     if (!check.ok) return "changed";
