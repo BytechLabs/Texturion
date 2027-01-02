@@ -241,7 +241,7 @@ extension Nanp {
     /// non-numeric and drop the country code from +1 format.
     static func nationalDigits(_ input: String) -> String {
         let digits = input.filter { $0.isASCII && $0.isNumber }
-        if input.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("+1")
+        if plain(input).hasPrefix("+1")
             || (digits.count == 11 && digits.hasPrefix("1")) {
             return String(digits.dropFirst())
         }

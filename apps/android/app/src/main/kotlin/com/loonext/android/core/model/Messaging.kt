@@ -233,6 +233,10 @@ data class AttachmentSummary(
 @Serializable
 data class MessageTaskLink(val id: String, val title: String)
 
+/** Somebody else a received text went to (D339). */
+@Serializable
+data class AlsoTo(val phone_e164: String, val contact_id: String? = null, val name: String? = null)
+
 @Serializable
 data class Message(
     val id: String,
@@ -277,6 +281,8 @@ data class Message(
     val reaction_to_message_id: String? = null,
     val reaction_emoji: String? = null,
     val reaction_removed: Boolean = false,
+    /** Who else the customer sent it to; null or absent when it came to us alone. */
+    val also_to: List<AlsoTo>? = null,
 ) {
     /**
      * The one retry affordance rule: API-level failure only (no carrier id),

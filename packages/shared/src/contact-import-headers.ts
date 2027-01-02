@@ -27,9 +27,9 @@ export type ContactImportField =
   | "custom_fields"
   | "opted_out";
 
-/** Case, spaces, and punctuation are noise: "Phone Number" → "phonenumber". */
+/** Case, accents, spaces, and punctuation are noise: "Numéro de téléphone" → "numerodetelephone". */
 export function normalizeContactHeader(header: string): string {
-  return header.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
+  return header.normalize("NFD").toLowerCase().replaceAll(/[^a-z0-9]/g, "");
 }
 
 /**
@@ -61,17 +61,17 @@ const FIELD_PATTERNS: readonly [ContactImportField, RegExp[]][] = [
       /^dnc$|^dncflag$|^dnclist$/,
       /^stop$|^stopped$/,
       /blocked/,
+      /desabonne|nepastexter|nepascontacter|nepasappeler/,
     ],
   ],
-  ["other_phone", [/^otherphones?$/, /^alternatephones?$/, /^secondaryphone$/]],
-  ["email", [/^email$/, /^emailaddress$/, /^email[0-9]*value$/]],
-  ["business_name", [/^businessname$/, /^companyname$/, /^company$/, /^organization$/]],
-  ["tags", [/^tags?$/, /^labels?$/, /^categories$/]],
+  ["other_phone", [/^otherphones?$/, /^alternatephones?$/, /^secondaryphone$/, /^autres?telephones?$/]],
+  ["email", [/^email$/, /^emailaddress$/, /^email[0-9]*value$/, /^(adresse)?courriel$/]],
+  ["business_name", [/^businessname$/, /^companyname$/, /^company$/, /^organization$/, /^(nomdel)?entreprise$|^compagnie$|^societe$/]],
+  ["tags", [/^tags?$/, /^labels?$/, /^categories$/, /^etiquettes?$/]],
   ["custom_fields", [/^customfields$/]],
   [
     "phone",
     [
-      /^phone$/,
       // #248: Google's paired shape, and it has to outrank the loose `/phone/`
       // below rather than sit beside it. A Google Contacts export — what a
       // contractor leaving a personal phone actually has, straight out of
@@ -97,18 +97,24 @@ const FIELD_PATTERNS: readonly [ContactImportField, RegExp[]][] = [
       // `\b` was a silent BACKSPACE in Kotlin once — and there is a test on the
       // iOS side that fails the moment one appears here.
       /^phone[0-9]*value$/,
-      /phone/,
-      /mobile/,
-      /^cell/,
-      /^tel/,
-      /number/,
+      // A number that takes texts comes before "Home Phone". The words about a number
+      // ("Mobile Type") aren't one.
+      /^(?!.*(type|label|provider|carrier|ext|extension)$).*(mobile|portable|cellphone|cellulaire|cellular)/,
+      /cell$|^cell(s|no|num|numbers?)$/,
+      /^phone$/,
+      /^(?!.*(type|label|provider|carrier|ext|extension)$)(?!.*fax).*phone/,
+      /^tel(?!.*(type|label|ext|extension)$)/,
+      // Never any "number": "Account Number" and "Fax Number" are no way to text somebody.
+      /^(contact|text|sms|whatsapp)?numbers?$|^numero$/,
     ],
   ],
+  // What is left when the best phone column is taken: "Home Phone" beside "Mobile".
+  ["other_phone", [/^(?!.*(type|label|provider|carrier|ext|extension)$)(?!.*fax).*phone/]],
   // #248: split first/last columns, the dominant shape in every CRM and phone
   // export. Anchored forms first, then the loose ones ("Contact First Name"),
   // and never the bare `/name/` catch-all — that belongs to `name` alone.
-  ["first_name", [/^firstname$/, /^givenname$/, /^first$/, /^fname$/, /firstname|givenname/]],
-  ["last_name", [/^lastname$/, /^surname$/, /^familyname$/, /^last$/, /^lname$/, /lastname|surname|familyname/]],
+  ["first_name", [/^firstname$/, /^givenname$/, /^first$/, /^fname$/, /firstname|givenname/, /^prenom$/]],
+  ["last_name", [/^lastname$/, /^surname$/, /^familyname$/, /^last$/, /^lname$/, /lastname|surname|familyname/, /^nomdefamille$/]],
   [
     "name",
     [
@@ -116,6 +122,7 @@ const FIELD_PATTERNS: readonly [ContactImportField, RegExp[]][] = [
       /^fullname$/,
       /^contactname$|^customername$|^clientname$/,
       /^contact$|^customer$|^client$/,
+      /^nom$|^nomcomplet$|^nom(du)?client$/,
     ],
   ],
   [
@@ -128,9 +135,10 @@ const FIELD_PATTERNS: readonly [ContactImportField, RegExp[]][] = [
       /^(?!email)(?!.*(label|type)$).*address/,
       /^addr(?!ess)/,
       /street/,
+      /^adresse(?!courriel)|^rue$/,
     ],
   ],
-  ["notes", [/^notes?$/, /comment/, /memo/, /description/]],
+  ["notes", [/^notes?$/, /comment/, /memo/, /description/, /^remarques?$/]],
 ];
 
 /**
@@ -162,6 +170,7 @@ export function detectContactColumns(
   const mapping: ContactImportMapping = {};
 
   const claim = (field: ContactImportField, patterns: RegExp[]): void => {
+    if (mapping[field] !== undefined) return;
     for (const pattern of patterns) {
       for (let i = 0; i < normalized.length; i += 1) {
         if (claimed.has(i)) continue;
@@ -175,6 +184,12 @@ export function detectContactColumns(
   };
 
   for (const [field, patterns] of FIELD_PATTERNS) claim(field, patterns);
+  // "Nom" beside "Prénom" is the last name.
+  if (mapping.first_name !== undefined && mapping.last_name === undefined && mapping.name !== undefined
+    && normalized[mapping.name] === "nom") {
+    mapping.last_name = mapping.name;
+    delete mapping.name;
+  }
   if (
     mapping.name === undefined &&
     mapping.first_name === undefined &&

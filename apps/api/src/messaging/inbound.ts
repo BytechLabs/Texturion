@@ -68,7 +68,7 @@ import {
   MMS_BUCKET,
 } from "./media";
 import { sendFrenchOptOutConfirmation } from "./send";
-import type { TelnyxEvent, ThreadResult } from "./types";
+import type { TelnyxEvent, TelnyxMessagePayload, ThreadResult } from "./types";
 
 const INBOUND_MEDIA_DOWNLOAD_TIMEOUT_MS = 15_000;
 export const INBOUND_COMPANY_COLUMNS =
@@ -254,6 +254,18 @@ async function captureFirstInboundReply(
   }
 }
 
+/** The most other people one group text can have, with room to spare. */
+const MAX_ALSO_TO = 20;
+
+/** D339: who else a text went to, without the sender and the number it came in on. */
+function othersInText(payload: TelnyxMessagePayload, except: string[]): string[] {
+  const listed = [...(payload.to ?? []), ...(Array.isArray(payload.cc) ? (payload.cc as unknown[]) : [])];
+  const numbers = listed
+    .map((entry) => (typeof entry === "string" ? entry : (entry as { phone_number?: unknown } | null)?.phone_number))
+    .filter((number): number is string => typeof number === "string" && /^\+\d{8,15}$/.test(number));
+  return [...new Set(numbers)].filter((number) => !except.includes(number)).slice(0, MAX_ALSO_TO);
+}
+
 /** message.received entry point (dispatched from /webhooks/telnyx, §7). */
 export async function handleInboundMessage(
   env: Env,
@@ -310,6 +322,7 @@ export async function handleInboundMessage(
   const optOutHint = !isFrenchStopRequest(body) && looksLikeOptOut(body);
   // The §6 threading transaction, atomically in the database.
   const reaction = payload.media?.length ? null : parseTapback(body);
+  const alsoTo = othersInText(payload, [fromE164, toE164]);
   const occurrence = event.data?.occurred_at;
   const occurredAt = typeof occurrence === "string" ? Date.parse(occurrence) : Number.NaN;
   const { data, error } = await db.rpc("thread_inbound_message", {
@@ -324,6 +337,7 @@ export async function handleInboundMessage(
     p_notify_emergency: emergency,
     p_notify_media_count: media.length,
     p_occurred_at: Number.isFinite(occurredAt) ? new Date(occurredAt).toISOString() : null,
+    ...(alsoTo.length > 0 ? { p_also_to: alsoTo } : {}),
     ...(reaction ? { p_reaction: reaction } : {}),
     ...(optOutHint ? { p_notify_opt_out_hint: true } : {}),
   });

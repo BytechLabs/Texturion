@@ -858,6 +858,14 @@ export interface AttachmentSummary {
   quarantined_at?: string | null;
 }
 
+/** Somebody else a received text went to (D339). */
+export interface AlsoTo {
+  phone_e164: string;
+  /** The customer with this number, when there is one. */
+  contact_id: string | null;
+  name: string | null;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;
@@ -870,6 +878,8 @@ export interface Message {
   encoding: string | null;
   /** When its author last changed a note. Optional for older servers. */
   edited_at?: string | null;
+  /** Who else the customer sent it to. Null or absent when it came to us alone. */
+  also_to?: AlsoTo[] | null;
   sent_by_user_id: string | null;
   error_code: string | null;
   /**

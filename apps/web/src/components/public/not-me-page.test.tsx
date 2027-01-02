@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { NotMePage } from "./not-me-page";
@@ -20,9 +20,8 @@ it("changes nothing until it is pressed, then says until when", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Stop changes" }));
   expect(request).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/not-me\/abc$/), { method: "POST" });
-  expect((await screen.findByRole("heading", { name: "Changes are stopped until December 31 at 3:20 p.m." }))).toBe(
-    document.activeElement,
-  );
+  const stopped = await screen.findByRole("heading", { name: "Changes are stopped until December 31 at 3:20 p.m." });
+  await waitFor(() => expect(stopped).toBe(document.activeElement));
   expect(screen.getByRole("link", { name: "Choose a new password" }).getAttribute("href")).toBe("/reset-password");
   expect(screen.getByRole("link", { name: "support@loonext.com" }).getAttribute("href")).toBe("mailto:support@loonext.com");
   expect(screen.queryByRole("button")).toBeNull();

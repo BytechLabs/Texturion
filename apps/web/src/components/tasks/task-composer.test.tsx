@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { closeComposerDrafts, openComposerDraftsFor } from "@/lib/messaging/composer-drafts";
+
 import { TaskCommentComposer } from "./task-composer";
 
 const add = vi.fn();
@@ -15,15 +17,53 @@ vi.mock(import("@/lib/api/task-activity"), async (original) => ({
 vi.mock(import("./reference-picker"), () => ({ ReferencePicker: () => null }) as never);
 
 beforeEach(() => {
+  openComposerDraftsFor("u1");
   add.mockResolvedValue({ id: "k1" });
   upload.mockResolvedValue({ uploaded: 1, failed: [] });
 });
 afterEach(() => {
   cleanup();
+  closeComposerDrafts();
   vi.clearAllMocks();
 });
 
 describe("the comment box", () => {
+  const box = () => screen.getByRole<HTMLTextAreaElement>("textbox");
+  const press = () => fireEvent.click(screen.getByRole("button", { name: "Post" }));
+
+  it("keeps a half-written note when the task is closed, for that task only", async () => {
+    const first = render(<TaskCommentComposer taskId="t1" onPosted={vi.fn()} />);
+    fireEvent.change(box(), { target: { value: "Gate code is" } });
+    first.unmount();
+
+    const other = render(<TaskCommentComposer taskId="t2" onPosted={vi.fn()} />);
+    expect(box().value).toBe("");
+    other.unmount();
+
+    const again = render(<TaskCommentComposer taskId="t1" onPosted={vi.fn()} />);
+    expect(box().value).toBe("Gate code is");
+    press();
+    await waitFor(() => expect(add).toHaveBeenCalledWith({ body: "Gate code is" }));
+    again.unmount();
+    render(<TaskCommentComposer taskId="t1" onPosted={vi.fn()} />);
+    expect(box().value).toBe("");
+  });
+
+  it("keeps a note that didn't post after the task was closed", async () => {
+    let refuse: (reason: Error) => void = () => {};
+    add.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+    const first = render(<TaskCommentComposer taskId="t1" onPosted={vi.fn()} />);
+    fireEvent.change(box(), { target: { value: "Dog in the yard" } });
+    press();
+    first.unmount();
+    refuse(new Error("offline"));
+    await waitFor(() => {
+      cleanup();
+      render(<TaskCommentComposer taskId="t1" onPosted={vi.fn()} />);
+      expect(box().value).toBe("Dog in the yard");
+    });
+  });
+
   it("posts a photo with nothing written", async () => {
     const onPosted = vi.fn();
     const { container } = render(<TaskCommentComposer taskId="t1" onPosted={onPosted} />);

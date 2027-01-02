@@ -176,6 +176,9 @@ declare
     -- D275: how much of a daily or hourly limit was used. A connection's id or a
     -- user id beside a number; no contact data.
     'app_counts',
+    -- D275: an email still to be sent about an app that was let in. The address
+    -- it goes to and two user ids, for three days at most.
+    'app_connection_notices',
     -- Counts and times of a member's large contact exports and deletions.
     'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',

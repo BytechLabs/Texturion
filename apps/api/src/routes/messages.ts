@@ -98,6 +98,7 @@ import {
   loadMessageTaskFlags,
   loadNoteTaskLinks,
 } from "./core/message-tasks";
+import { loadAlsoTo } from "./core/also-to";
 import { loadNoteFiles } from "./core/note-files";
 
 /** SPEC §7: sends and composes REQUIRE an Idempotency-Key header. */
@@ -248,8 +249,10 @@ export function messageJson(
     body_tsv: _searchVector,
     provider_cost: _carrierCost,
     idempotency_key: _idempotencyKey,
+    // Bare numbers. A route that shows who else got it adds them with their names (loadAlsoTo).
+    also_to: _others,
     ...rest
-  } = row as MessageRow & { body_tsv?: unknown };
+  } = row as MessageRow & { body_tsv?: unknown; also_to?: unknown };
   return { ...rest, attachments };
 }
 
@@ -679,8 +682,11 @@ messageRoutes.patch("/messages/:id", requireCapability("conversations.note"), as
     executionCtxOf(c)?.waitUntil(alert);
   }
 
-  const attachments = await loadAttachments(db, companyId, [updated.id]);
-  return c.json(messageJson(updated, attachments.get(updated.id) ?? []));
+  const [attachments, alsoTo] = await Promise.all([
+    loadAttachments(db, companyId, [updated.id]),
+    loadAlsoTo(db, companyId, [updated]),
+  ]);
+  return c.json({ ...messageJson(updated, attachments.get(updated.id) ?? []), also_to: alsoTo.get(updated.id) ?? null });
 });
 
 /** Only its author changes a note's words, and a text already sent can't be changed at all. */
@@ -835,7 +841,7 @@ messageRoutes.get(
       "id,conversation_id,direction,body,status,segments,encoding," +
       "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
       "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id," +
-      "edited_at,created_at,message_attachments(id,content_type,size_bytes,quarantined_at)";
+      "edited_at,also_to,created_at,message_attachments(id,content_type,size_bytes,quarantined_at)";
     type Row = Record<string, unknown> & {
       id: string;
       created_at: string;
@@ -932,7 +938,7 @@ messageRoutes.get(
     // task indicator on a promoted message), and TASKS-V2 D-D resolves the
     // linked task { id, title } for task-linked notes (the "on: <title>" chip).
     // The third is the files on the page's notes.
-    const [promoted, taskLinks, noteFiles] = await Promise.all([
+    const [promoted, taskLinks, noteFiles, alsoTo] = await Promise.all([
       loadMessageTaskFlags(
         db,
         companyId,
@@ -946,10 +952,12 @@ messageRoutes.get(
           .filter((v): v is string => typeof v === "string"),
       ),
       loadNoteFiles(db, companyId, page.data),
+      loadAlsoTo(db, companyId, page.data),
     ]);
     return c.json({
       data: page.data.map(({ message_attachments, ...rest }) => ({
         ...rest,
+        also_to: alsoTo.get(rest.id) ?? null,
         attachments: noteFiles.get(rest.id) ?? message_attachments ?? [],
         has_task: promoted.has(rest.id),
         promoted_task: promoted.get(rest.id)?.[0] ?? null,
