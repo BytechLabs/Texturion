@@ -42,7 +42,7 @@ import { finishAnyway } from "../http/after-response";
 import { errorResponse } from "../http/errors";
 import { parseOptionalJsonBody } from "./core/http";
 import {
-  lookupUserEmail,
+  lookupReader,
   sendDeletionEmail,
   workspaceClosedEmail,
   workspaceReopenedEmail,
@@ -237,14 +237,15 @@ workspaceClosureRoutes.post("/company/reopen", async (c) => {
   });
   await sendDeletionEmail(
     env,
-    await lookupUserEmail(db, c.get("userId")),
+    await lookupReader(db, c.get("userId")),
     workspaceReopenedEmail({
       companyName: company.name,
       planRunning: plan.running !== null,
+      billingUrl: `${env.APP_ORIGIN}/settings/billing`,
       charged:
         charged === null
           ? null
-          : formatMoney(charged.cents, billingCurrencyOf(charged.currency), undefined, "en"),
+          : (locale) => formatMoney(charged.cents, billingCurrencyOf(charged.currency), undefined, locale),
     }),
     `workspace reopen ${companyId}`,
   );
@@ -274,8 +275,8 @@ async function mailTheOwner(
     purgeAfter: string | null;
   },
 ): Promise<boolean> {
-  const [email, leaders] = await Promise.all([
-    lookupUserEmail(db, ownerUserId),
+  const [owner, leaders] = await Promise.all([
+    lookupReader(db, ownerUserId),
     linkLeaders(env, db, { companyId, actorId: ownerUserId, event: "workspace_closed" }).catch(
       (error: unknown) => {
         void reportHandledFailure(env, "big-change-notice", error, { ids: { companyId } });
@@ -285,20 +286,20 @@ async function mailTheOwner(
   ]);
   // The receipt carries the button for the owner, unless their address changed this week.
   // Then the old one gets an email of its own.
-  const own = leaders.find((leader) => leader.user_id === ownerUserId && leader.email === email);
+  const own = leaders.find((leader) => leader.user_id === ownerUserId && leader.email === owner?.email);
   await tellLeaders(env, {
     companyId,
     actorId: ownerUserId,
     change: { event: "workspace_closed", erasedOn: purgeAfter },
     leaders: leaders.filter((leader) => leader !== own),
   });
-  if (!email) return false;
+  if (!owner) return false;
 
   // Stored before the send, not after: a failed send is chased by us from
   // PostHog, and an address we never wrote down is one nobody can retry.
   const { data: company, error } = await db
     .from("companies")
-    .update({ purge_receipt_email: email })
+    .update({ purge_receipt_email: owner.email })
     .eq("id", companyId)
     .select("name")
     .maybeSingle();
@@ -312,9 +313,9 @@ async function mailTheOwner(
 
   const receipt = await sendDeletionEmail(
     env,
-    email,
+    owner,
     workspaceClosedEmail({
-      companyName: nameInEmail((company as { name?: string } | null)?.name) || "Your workspace",
+      companyName: nameInEmail((company as { name?: string } | null)?.name) || null,
       purgeAfter,
       numbersHeld,
       signInUrl: `${env.APP_ORIGIN}/login`,

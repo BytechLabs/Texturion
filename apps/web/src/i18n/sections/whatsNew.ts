@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  textCodeTitle: "A QR code to text you",
+  textCodeBody: "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens.",
   passkeysTitle: "Confirm it’s you with a touch",
   passkeysBody: "Turn on two-factor authentication with a passkey, and your face, fingerprint or screen lock replaces the six-digit code. It works on the website and in the apps.",
   partOfADayTitle: "Move only part of a day",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   textsToSeveralBody: "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
   runningLateTitle: "Running late? Move the rest of your day",
   runningLateBody: "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
-  worksAloneTitle: "Simpler when you work alone",
-  worksAloneBody: "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  textCodeTitle: "Un code QR pour vous texter",
+  textCodeBody: "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre.",
   passkeysTitle: "Confirmez votre identité d’un geste",
   passkeysBody: "Activez la double authentification avec une clé d’accès : votre visage, votre empreinte ou le verrouillage de l’écran remplace le code à six chiffres. Elle marche sur le site et dans les apps.",
   partOfADayTitle: "Déplacez une partie de la journée",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   textsToSeveralBody: "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
   runningLateTitle: "En retard ? Repoussez le reste de la journée",
   runningLateBody: "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
-  worksAloneTitle: "Plus simple quand il n’y a que vous",
-  worksAloneBody: "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe.",
 };

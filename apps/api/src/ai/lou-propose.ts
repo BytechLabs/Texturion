@@ -28,7 +28,7 @@ import {
 import type { LouChange, LouFollow, LouJoined, LouProposal, LouProposalRefusal, LouRuledOut } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
-import { louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louRuledOut, louSee, louUnclearCrew } from "./lou-seen";
+import { louCrewBehind, louCrewNamed, louHeldAlready, louNotToThem, louOffTheTeam, louRuledOut, louSee, louUnclearCrew } from "./lou-seen";
 import type { LouNotToThem } from "./lou-seen";
 
 /** The most changes Lou writes in one call. Each may stand for many requests, one a row. */
@@ -286,6 +286,7 @@ export const LOU_NOT_TO_THEM: Readonly<Record<LouNotToThem, string>> = {
   already_left: "That person is already off the team, so there is nothing to do.",
   stays: "That is the owner, who cannot be taken off the team.",
   same_person: "It names the same person twice. Name somebody else for the second, or leave it out.",
+  holds_already: "That person already holds that for the whole of that time, so there is nothing to add.",
 };
 
 /** Why a change is not proposed for a record as it stands. Fixed words: nothing of the request or the record is in them. */
@@ -296,6 +297,7 @@ export const LOU_RULED_OUT: Readonly<Record<LouRuledOut, string>> = {
   by_card: "That was paid by card, and a card payment is not taken back here.",
   called_off: "That payment was called off, and that cannot be taken back.",
   would_remove: "That payment is for a quote and no text of it is kept, so this may remove it. It is theirs to do in the app.",
+  there_twice: "Another one reads the same as that one, so taking one away would leave the other. It is theirs to do in the app.",
 };
 
 /** Fixed words, with nobody's name in them: the row Lou used says who. */
@@ -346,6 +348,10 @@ export const LOU_WHY_NOT = {
       "POST /v1/on-call": ["{who} is no longer on the team, so I can't put them on call.", "{who} ne fait plus partie de l'équipe, alors je ne peux pas mettre cette personne de garde."],
     },
   },
+  holds_already: {
+    about: "person",
+    of: { "POST /v1/on-call": ["{who} is already on call for the whole of that time, so there is nothing to add.", "{who} est déjà de garde pendant toute cette période. Il n'y a rien à ajouter."] },
+  },
   // The second half is the app's own words for it.
   stays: { about: "person", of: { "DELETE /v1/members/:id": ["{who} stays on the team: the owner can't be removed.", "{who} reste dans l'équipe : le propriétaire ne peut pas être retiré."] } },
   someone_elses: { about: "change", words: ["only an owner or an admin can do this for somebody else.", "seul un propriétaire ou un administrateur peut faire cela pour quelqu'un d'autre."] },
@@ -375,6 +381,15 @@ export const LOU_WHY_NOT = {
       ],
     },
   },
+  there_twice: {
+    about: "record",
+    of: {
+      "DELETE /v1/on-call/:id": [
+        "{what} is there twice, so removing one would leave the other in place. That one is yours to do in the app.",
+        "{what} est là deux fois, alors en retirer un laisserait l'autre en place. C'est à vous de le faire dans l'application.",
+      ],
+    },
+  },
 } as const satisfies Readonly<Record<string, LouWhyWords>>;
 
 export type LouWhyNot = keyof typeof LOU_WHY_NOT;
@@ -385,7 +400,7 @@ export const LOU_WHYS_MOST = 12;
 /** The refusals of a change, as it is read, that the person should hear. */
 const RESOLVED_WHY: Readonly<Partial<Record<LouProposalRefusal, LouWhyNot>>> = { ones_own: "ones_own", someone_elses: "someone_elses" };
 /** The same for what is only ever done to somebody else. The same person named twice is Lou's to mend. */
-const NOT_TO_THEM_WHY: Readonly<Record<LouNotToThem, LouWhyNot | null>> = { unreadable: "unreadable", ones_own: "ones_own", already_left: "already_left", stays: "stays", same_person: null };
+const NOT_TO_THEM_WHY: Readonly<Record<LouNotToThem, LouWhyNot | null>> = { unreadable: "unreadable", ones_own: "ones_own", already_left: "already_left", stays: "stays", same_person: null, holds_already: "holds_already" };
 
 /** The change that was refused: its operation, and for a reason about a person the request and the record that names them. */
 export interface LouRefused {
@@ -535,7 +550,8 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
         // And what the app refuses for somebody who has left is not proposed for them.
         const notToThem = await louNotToThem(resolved.proposals, reader, userId);
         // Who it is about is named from the request that was refused, never by Lou.
-        const notDone = notToThem ?? (await louOffTheTeam(resolved.proposals, reader));
+        // Nor is a stretch of time somebody holds already given to them again.
+        const notDone = notToThem ?? (await louOffTheTeam(resolved.proposals, reader)) ?? (await louHeldAlready(resolved.proposals, reader));
         if (notDone !== null) {
           const point = await pointAt(ledger, reader, NOT_TO_THEM_WHY[notDone.why], { op: notDone.proposal.op, proposal: notDone.proposal, who: notDone.who });
           throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[notDone.why]} None of these changes was kept.${point}`);

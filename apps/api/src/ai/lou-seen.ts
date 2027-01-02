@@ -21,7 +21,7 @@ import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { louOperation } from "./lou-operations";
-import { LOU_NEVER_ONESELF, LOU_ONE_THING, LOU_ONLY_WHILE, LOU_STILL_ON_THE_TEAM, louFieldTable, louHeldEntries, louPathTables } from "./lou-proposals";
+import { LOU_NEVER_ONESELF, LOU_ONCE_ONLY, LOU_ONE_THING, LOU_ONLY_WHILE, LOU_STILL_ON_THE_TEAM, louFieldTable, louHeldEntries, louPathTables } from "./lou-proposals";
 import type { LouHeldPart, LouProposal, LouRuledOut } from "./lou-proposals";
 import { LOU_READABLE } from "./lou-query";
 import { louName, louSql } from "./lou-reader";
@@ -665,7 +665,9 @@ export type LouNotToThem =
   /** It is never done to them, as the app itself refuses. */
   | "stays"
   /** It names that same person again for what cannot be theirs. */
-  | "same_person";
+  | "same_person"
+  /** They hold it already for the whole of that time: a second one would add nothing. */
+  | "holds_already";
 
 /** What was found of a change that is not to be done to the one it names: why, which request, and the record that names them. */
 export interface LouNotToThemFound<Why extends LouNotToThem = LouNotToThem> {
@@ -736,6 +738,50 @@ export async function louRuledOut(proposals: readonly LouProposal[], reader: Lou
     }
     const why = only.rules(held);
     if (why !== null) return found(why);
+    if (only.twins !== undefined) {
+      let same = louSql`o.id <> r.id`;
+      // A time is told apart as a card shows it, to the minute: the app starts a shift at the second its button was pressed.
+      for (const column of only.twins) {
+        const [theirs, its] = [louSql`o.${louName(column)}`, louSql`r.${louName(column)}`];
+        const timed = own(own(LOU_READABLE, only.table) ?? {}, column) === "time";
+        same = timed ? louSql`${same} and ${toTheMinute(theirs)} is not distinct from ${toTheMinute(its)}` : louSql`${same} and ${theirs} is not distinct from ${its}`;
+      }
+      const [twin] = await reader.read(louSql`select exists (select 1 from ${louName(only.table)} as o where ${same}) as lou_twin from ${louName(only.table)} as r where r.id = ${id}::uuid limit 1`);
+      // Gone since it was read a moment ago, or an answer that is neither yes nor no: not known to stand alone.
+      if (typeof twin?.lou_twin !== "boolean") return found("unclear_state");
+      if (twin.lou_twin) return found("there_twice");
+    }
+  }
+  return null;
+}
+
+/** A time as every card shows one: its seconds left off. */
+function toTheMinute(moment: LouQuery): LouQuery {
+  return louSql`date_trunc('minute', ${moment})`;
+}
+
+/** A time written whole, as a route takes one. Anything else is not compared as a time. */
+const WHOLE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
+
+/**
+ * Whether any of these gives somebody a stretch of time they hold already, from before its
+ * start until after its end, told to the minute as a card shows it: the first found, or null. Read as the person, one read for each
+ * such change, before it is proposed and again before a press sends anything. What cannot be
+ * read is not known to be new.
+ */
+export async function louHeldAlready(proposals: readonly LouProposal[], reader: LouReader): Promise<LouNotToThemFound<"unreadable" | "holds_already"> | null> {
+  for (const proposal of proposals) {
+    const once = own(LOU_ONCE_ONLY, proposal.op);
+    if (once === undefined) continue;
+    const body = isRecord(proposal.body) ? proposal.body : {};
+    const [who, first, last] = [body[once.who], body[once.first], body[once.last]];
+    if (typeof who !== "string") return { why: "unreadable", proposal, who: null };
+    if (typeof first !== "string" || typeof last !== "string" || !WHOLE_TIME.test(first) || !WHOLE_TIME.test(last)) return { why: "unreadable", proposal, who };
+    const [row] = await reader.read(
+      louSql`select exists (select 1 from ${louName(once.table)} as r where r.${louName(once.who)} = ${who}::uuid and r.${louName(once.all)} is null and ${toTheMinute(louSql`r.${louName(once.first)}`)} <= ${toTheMinute(louSql`${first}::timestamptz`)} and ${toTheMinute(louSql`r.${louName(once.last)}`)} >= ${toTheMinute(louSql`${last}::timestamptz`)}) as lou_holds`,
+    );
+    if (typeof row?.lou_holds !== "boolean") return { why: "unreadable", proposal, who };
+    if (row.lou_holds) return { why: "holds_already", proposal, who };
   }
   return null;
 }

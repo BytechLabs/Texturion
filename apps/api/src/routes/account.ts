@@ -20,6 +20,7 @@
  * records, the history belongs to the business, and the consent part of it is
  * under the CASL three-year floor.
  */
+import { resolveLocale } from "@loonext/shared";
 import { Hono } from "hono";
 
 import { recordAudit } from "../audit/log";
@@ -34,7 +35,7 @@ import { ApiError, errorResponse } from "../http/errors";
 import {
   accountDeletedEmail,
   accountDeletionPlannedEmail,
-  lookupUserEmail,
+  lookupReader,
   sendDeletionEmail,
 } from "../workspace/deletion-emails";
 import { captureException, reportHandledFailure, workerEnv } from "../observability/capture";
@@ -125,9 +126,10 @@ async function deleteLater(env: Env, db: Db, userId: string, dueAt: string) {
   const { data, error } = await db.rpc("api_delete_account_later", { p_user_id: userId, p_due_at: dueAt });
   if (error) throw new Error(`account deletion not planned: ${error.message}`);
   const planned = accountDeletionPlannedEmail({ dueAt, signInUrl: `${env.APP_ORIGIN}/login` });
+  const locale = resolveLocale((await lookupReader(db, userId))?.locale, null);
   let isEmailed = false;
   for (const email of data as string[]) {
-    const { sent } = await sendDeletionEmail(env, email, planned, `account deletion ${userId}`);
+    const { sent } = await sendDeletionEmail(env, { email, locale }, planned, `account deletion ${userId}`);
     isEmailed ||= sent;
   }
   const memberships = await listMemberships(db, userId);
@@ -228,7 +230,7 @@ async function deleteNow(env: Env, db: Db, userId: string) {
   // afterwards has nowhere to go. It goes now, while the address still exists.
   const receipt = await sendDeletionEmail(
     env,
-    await lookupUserEmail(db, userId),
+    await lookupReader(db, userId),
     accountDeletedEmail({ workspacesLeft: memberships.length }),
     `account deletion ${userId}`,
   );

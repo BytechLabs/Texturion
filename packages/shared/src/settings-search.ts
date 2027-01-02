@@ -119,9 +119,12 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   entry("numbers", "text-enable",
     ["Add texting to a landline", "landline", "text enable", "hosted number", "keep my landline"],
     ["Ajouter les textos à une ligne fixe", "ligne fixe", "activer les textos", "numéro hébergé"]),
+  entry("numbers", "text-code",
+    ["QR code to text you", "qr", "scan", "barcode", "truck", "flyer", "business card", "print", "poster"],
+    ["Code QR pour vous texter", "qr", "balayer", "scanner", "camion", "dépliant", "carte professionnelle", "imprimer", "affiche"]),
   entry("numbers", "website-widget",
     ["Text us button for your website", "website widget", "web chat", "embed", "button", "site"],
-    ["Bouton Textez-nous pour votre site", "widget", "clavardage", "intégrer", "bouton", "site web"]),
+    ["Bouton « Écrivez-nous » pour votre site Web", "textez-nous", "widget", "clavardage", "intégrer", "bouton", "site web"]),
 
   // Hours
   entry("hours", "business-hours",

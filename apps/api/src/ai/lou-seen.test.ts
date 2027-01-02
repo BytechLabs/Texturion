@@ -331,7 +331,7 @@ describe("what a record is called", () => {
     const clear = await seeing({ on_call_shifts: [shift], profiles: [alex, pat] });
     const runs = `${time("2027-03-12T22:00:00Z")} to ${time("2027-03-15T12:00:00Z")}`;
     expect(clear.seen?.names.get(id(31))).toStrictEqual({ name: "Alex Chen on call", which: runs, quoted: false });
-    expect(clear.card).toMatchObject({ title: "Remove an on-call shift", about: { text: "Alex Chen on call", which: runs, quoted: false }, lines: [], hears: [], notes: [], written: null });
+    expect(clear.card).toMatchObject({ title: "Remove an on-call shift", about: { text: "Alex Chen on call", which: runs, quoted: false }, lines: [], hears: [], written: null });
     // The times are the workspace's, with the day and the clock: a shift is not a day.
     expect(runs).toMatch(/\d{1,2}:\d{2}/u);
     // Who it is and when it runs are read of the row itself, and a new name for that person moves the card.

@@ -3,8 +3,8 @@ import type { MissedCallerTotals } from "@loonext/shared";
 
 import { emailLedger, sendLedgered } from "../billing/send-ledgered";
 import { getDb } from "../db";
-import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/send";
+import { readerOf, sendWords } from "../email/readers";
+import type { Reader, WriteEmail } from "../email/readers";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
 import { loadResponseBaseline } from "./response-baseline";
@@ -94,64 +94,73 @@ export function recapDirection(
   return delta > 0 ? "faster" : "slower";
 }
 
+const FRENCH_UNITS = { day: "jour", hour: "h", minute: "min", second: "s" };
+
+const inFrench: Parameters<typeof formatResponseTime>[1] = (unit, count) =>
+  `${count} ${FRENCH_UNITS[unit]}${unit === "day" && count > 1 ? "s" : ""}`;
+
 /**
- * The whole email, as text.
- *
- * Pure so the copy can be asserted without a mailbox — the copy IS the feature
- * here, and the thing most likely to drift into congratulation.
+ * The whole email. Pure, so that a test can hold it to saying a slower month as plainly as a
+ * faster one.
  */
-export function recapText(input: {
+export function recapWords(input: {
   companyName: string;
   current: RecapStats;
   baselineMedian: number | null;
-}): string {
-  const { companyName, current, baselineMedian } = input;
-  const median = formatResponseTime(current.median_seconds);
+  /** Where it is turned off. */
+  settingsUrl: string;
+}): WriteEmail {
+  const { companyName, current, baselineMedian, settingsUrl } = input;
   const direction = recapDirection(current.median_seconds, baselineMedian);
+  // A workspace can improve this by ignoring more customers, so those are always named.
+  const { unanswered, leads } = current;
+  const missed = current.missed_callers?.total ? current.missed_callers : null;
 
-  let arc: string;
-  switch (direction) {
-    case "faster": {
-      arc =
-        `That is faster than when you started, which was ` +
-        `${formatResponseTime(baselineMedian)}.`;
-      break;
+  return (locale) => {
+    if (locale === "fr-CA") {
+      const first = formatResponseTime(baselineMedian, inFrench);
+      const arc = {
+        faster: `C’est plus rapide qu’à vos débuts (${first}).`,
+        slower: `C’est plus lent qu’à vos débuts (${first}).`,
+        steady: "C’est à peu près comme à vos débuts.",
+      }[direction ?? "steady"];
+      return {
+        subject: `${companyName} : votre temps de réponse ce mois-ci`,
+        text: [
+          `Ces ${RECAP_WINDOW_DAYS} derniers jours, ${companyName} a répondu aux nouveaux clients en ` +
+            `${formatResponseTime(current.median_seconds, inFrench)} en moyenne. ${arc}`,
+          unanswered > 0 &&
+            (unanswered === 1
+              ? `1 nouveau client sur ${leads} n’a pas eu de réponse.`
+              : `${unanswered} nouveaux clients sur ${leads} n’ont pas eu de réponse.`),
+          missed &&
+            `Appels manqués : ${missed.total} ${missed.total === 1 ? "personne" : "personnes"}, dont ` +
+              `${missed.reached} à qui vous avez répondu et ${missed.unreached} qui ` +
+              `${missed.unreached === 1 ? "attend" : "attendent"} encore.`,
+          `Pour ne plus recevoir ce courriel, désactivez-le dans Paramètres : ${settingsUrl}`,
+        ].filter(Boolean).join("\n\n"),
+      };
     }
-    case "slower": {
-      // Said plainly, and without a scold. The owner knows their month was
-      // busy; what they need is the number, not our opinion of it.
-      arc =
-        `That is slower than when you started, which was ` +
-        `${formatResponseTime(baselineMedian)}.`;
-      break;
-    }
-    default: {
-      arc = `That is about the same as when you started.`;
-    }
-  }
-
-  let out = `${companyName} answered a new customer in ${median} on average `;
-  out += `over the last ${RECAP_WINDOW_DAYS} days.\n\n${arc}\n\n`;
-
-  // The leak, named. A workspace can improve this median by ignoring more
-  // leads, so a recap that reported only the median would reward exactly the
-  // behaviour it exists to discourage.
-  if (current.unanswered > 0) {
-    out +=
-      `${current.unanswered} of ${current.leads} new ` +
-      `customer${current.leads === 1 ? "" : "s"} never got an answer.\n\n`;
-  }
-
-  const missed = current.missed_callers;
-  if (missed && missed.total > 0) {
-    const label = missed.total === 1 ? "missed caller" : "missed callers";
-    out += `${missed.total} ${label}, ${missed.reached} reached and ${missed.unreached} still waiting for a call or text back.\n\n`;
-  }
-
-  out += `You can see the detail, and the split between business hours and `;
-  out += `after hours, on your home screen.\n\n`;
-  out += `To stop these, turn email off in Settings → Notifications.`;
-  return out;
+    const first = formatResponseTime(baselineMedian);
+    const arc = {
+      faster: `That is faster than when you started (${first}).`,
+      slower: `That is slower than when you started (${first}).`,
+      steady: "That is about the same as when you started.",
+    }[direction ?? "steady"];
+    return {
+      subject: `${companyName}: how fast you answered this month`,
+      text: [
+        `${companyName} answered a new customer in ${formatResponseTime(current.median_seconds)} on ` +
+          `average over the last ${RECAP_WINDOW_DAYS} days. ${arc}`,
+        unanswered > 0 &&
+          `${unanswered} of ${leads} new customer${leads === 1 ? "" : "s"} never got an answer.`,
+        missed &&
+          `${missed.total} ${missed.total === 1 ? "missed caller" : "missed callers"}, ` +
+            `${missed.reached} reached and ${missed.unreached} still waiting for a call or text back.`,
+        `To stop these emails, turn them off in Settings: ${settingsUrl}`,
+      ].filter(Boolean).join("\n\n"),
+    };
+  };
 }
 
 /**
@@ -202,25 +211,25 @@ export async function runResponseTimeRecapJob(
       const current = await stats(db, row.id, since, until);
       if (!current || recapDirection(current.median_seconds, first.baseline.median_seconds) === null) continue;
 
-      const owner = await ownerEmail(db, row.id);
+      const owner = await ownerReader(db, row.id);
       if (!owner) continue;
-      const text = recapText({
-        companyName: row.name,
-        current,
-        baselineMedian: first.baseline.median_seconds,
-      });
       const key = `response_recap:${now.toISOString().slice(0, 7)}`;
       const delivered = await sendLedgered({
         ...emailLedger(db, row.id, key),
         send: async () => {
           delivery.attempted += 1;
-          const result = await sendEmail(env, {
-            to: [owner],
-            subject: `${row.name}: how fast you answered this month`,
-            text,
-            html: renderEmailHtml(text),
-            idempotencyKey: `${row.id}:${key}`,
-          });
+          const result = await sendWords(
+            env,
+            [owner.email],
+            owner.locale,
+            recapWords({
+              companyName: row.name,
+              current,
+              baselineMedian: first.baseline.median_seconds,
+              settingsUrl: `${env.APP_ORIGIN}/settings/notifications`,
+            }),
+            { idempotencyKey: `${row.id}:${key}` },
+          );
           return result.id !== null;
         },
       });
@@ -271,11 +280,11 @@ async function stats(
   return data as RecapStats;
 }
 
-/** The owner's address, unless they have turned email off. */
-async function ownerEmail(
+/** The owner, unless they have turned email off. */
+async function ownerReader(
   db: ReturnType<typeof getDb>,
   companyId: string,
-): Promise<string | null> {
+): Promise<Reader | null> {
   const { data: members, error } = await db
     .from("company_members")
     .select("company_id,user_id")
@@ -298,6 +307,5 @@ async function ownerEmail(
     return null;
   }
 
-  const { data: user } = await db.auth.admin.getUserById(owner.user_id);
-  return user?.user?.email ?? null;
+  return readerOf(db, owner.user_id);
 }
