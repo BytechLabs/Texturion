@@ -47,10 +47,12 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TaskLabel
 import com.loonext.android.core.model.addressProvenanceLabel
 import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.compose.AiOutcome
+import com.loonext.android.features.thread.QueuedTask
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.announcesChanges
@@ -135,26 +137,28 @@ fun NewTaskSheet(
         problem = null
         // Closing the sheet doesn't take back a task that's on its way.
         graph.appScope.launch(Dispatchers.Main.immediate) {
-            fun created(task: Task?) {
-                graph.taskNotices.tryEmit(
-                    TaskNotice(AppStrings.translate(locale, "contactsTasks.newTaskCreated"), openTaskId = task?.id),
-                )
+            fun created(task: Task?, isKept: Boolean = false) {
+                val said = if (isKept) "thread.keptTask" else "contactsTasks.newTaskCreated"
+                graph.taskNotices.tryEmit(TaskNotice(AppStrings.translate(locale, said), openTaskId = task?.id))
                 onCreated(task)
                 if (open) onDismiss()
             }
             try {
                 // The server gives a customer's task to nobody unless told, and the form says "You".
                 val assigneeIds = task.assigneeIds ?: listOfNotNull(graph.sessionStore.current()?.userId)
+                val newTags = task.labels.filter { it.id.isEmpty() }.map(TaskLabel::name)
                 val made = mutations.createNew(
                     companyId, task.copy(assigneeIds = assigneeIds), start, state.customer, links, now.zone,
-                )
-                created(made)
+                ) { body, key ->
+                    graph.outbox.createTask(companyId, task.title, QueuedTask(body, newTags), key)
+                }
+                created(made, isKept = made == null)
+                if (made == null) return@launch
                 suggestionOutcome(state.suggestion, task, state.address)?.let {
                     graph.aiRepo.reportAiOutcome(companyId, AiOutcome.FEATURE_ENRICH, it)
                 }
                 // A tag typed by name can only be added once the task exists.
-                val failed = task.labels.filter { it.id.isEmpty() }
-                    .count { attempt { mutations.addLabel(companyId, made.id, name = it.name) } == null }
+                val failed = newTags.count { attempt { mutations.addLabel(companyId, made.id, name = it) } == null }
                 if (failed > 0) {
                     graph.taskNotices.tryEmit(TaskNotice(AppStrings.translate(locale, "contactsTasks.labelAddFailed")))
                 }

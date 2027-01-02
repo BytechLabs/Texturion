@@ -48,6 +48,7 @@ final class MainScreenPicturesTests: XCTestCase {
             ]),
             "GET /v1/conversations?*pinned=only": page([]),
             "GET /v1/members": A11yFixtureData.body(path: "/v1/members", query: "") ?? "",
+            "GET /v1/tasks": A11yFixtureData.body(path: "/v1/tasks", query: "") ?? "",
             "GET /v1/scheduled-messages": #"{"scheduled_messages":[\#(waiting)]}"#,
         ]
     }
@@ -81,6 +82,47 @@ final class MainScreenPicturesTests: XCTestCase {
 
     func testTheTextsWaitingToGoOut() async throws {
         try await keepInbox("scheduled", .scheduled)
+    }
+
+    /// D351: what was written with no signal stands over the list it will be in.
+    private func keepWaiting(_ name: String, _ rows: [QueuedSend], screen: @escaping (AppGraph) -> some View) async throws {
+        for phone in phones {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let store = Outbox(defaults: try XCTUnwrap(UserDefaults(suiteName: folder.lastPathComponent)), mediaRoot: folder)
+            for row in rows { XCTAssertTrue(store.put(row)) }
+            try await keepPictures(
+                name + phone.name, width: phone.width, height: 800, locale: phone.locale, answers: answers, settle: .seconds(2)
+            ) { server in
+                screen(AppGraph(sessionStore: signedInStore(), transport: server, outboxStore: store))
+                    .background(BrandColor.canvas)
+            }
+        }
+    }
+
+    private func waiting(_ id: String, _ kind: QueuedKind, _ title: String, refusal: String? = nil) -> QueuedSend {
+        QueuedSend(
+            localId: id, companyId: A11yFixtureData.companyId, conversationId: "",
+            body: "Hi Maria, it's Sam from Brightside. I can look at the leak on Tuesday morning.",
+            createdAt: ago(1), attempts: 1, lastError: refusal ?? "No signal", blocked: refusal != nil,
+            ownerUserId: "u1", kind: kind, title: title
+        )
+    }
+
+    func testFirstTextsWaitingForASignal() async throws {
+        var night = waiting("1", .firstText, "Marie-Christine Thibodeau-Lafleur", refusal: "It's about 10 PM for this customer.")
+        night.asksAboutNight = true
+        try await keepWaiting("inbox with first texts waiting", [night, waiting("2", .firstText, "(514) 555-0142")]) { graph in
+            InboxTab(graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me())
+        }
+    }
+
+    func testNewTasksWaitingForASignal() async throws {
+        let refused = waiting("1", .task, "Quote the new boiler", refusal: "You can't add tasks any more.")
+        let rows = [refused] + (2 ... 6).map { waiting("\($0)", .task, "Basement job \($0)") }
+        try await keepWaiting("tasks with new ones waiting", rows) { graph in
+            TasksTab(graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me())
+        }
     }
 
     func testTheTasks() async throws {

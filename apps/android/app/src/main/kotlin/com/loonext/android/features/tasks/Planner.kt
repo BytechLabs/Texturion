@@ -234,7 +234,7 @@ internal fun Planner(
                 busy = true
                 sheetError = null
                 try {
-                    taskId = newTask.create(companyId, title = taskId).id
+                    taskId = checkNotNull(newTask.create(companyId, title = taskId)).id
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {

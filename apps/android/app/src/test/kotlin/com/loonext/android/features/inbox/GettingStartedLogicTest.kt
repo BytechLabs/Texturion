@@ -156,6 +156,8 @@ class GettingStartedLogicTest {
         assertEquals(listOf("reply", "note", "done"), fresh.map { it.key })
         assertTrue(fresh.none { it.done })
         assertFalse(stepsComplete(fresh))
+        // Not read yet isn't done.
+        assertFalse(stepsComplete(emptyList()))
         // Every undone row explains itself; a bare label teaches nothing.
         assertTrue(fresh.all { it.hint != null })
 

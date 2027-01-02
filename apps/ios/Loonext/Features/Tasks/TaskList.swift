@@ -110,7 +110,7 @@ struct DoneTasksSection: View {
     }
 }
 
-private struct TaskListHeading<Trailing: View>: View {
+struct TaskListHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder let trailing: () -> Trailing
 

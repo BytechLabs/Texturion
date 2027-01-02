@@ -747,11 +747,13 @@ class MessagingRepository(private val api: ApiClient) {
         companyId: String,
         body: ComposeBody,
         idempotencyKey: String,
+        expectedUserId: String? = null,
     ): ComposeResult = api.post(
         "/v1/conversations",
         body,
         companyId = companyId,
         idempotencyKey = idempotencyKey,
+        expectedUserId = expectedUserId,
     )
 
     suspend fun retry(companyId: String, messageId: String): Message =

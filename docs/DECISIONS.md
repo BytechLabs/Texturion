@@ -12731,6 +12731,19 @@ reads "Ask, or say what to change".
 - **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
 - **The phones get the same chat next.** Lou stays off for everybody until then.
 
+## D351 - a first text and a new task wait for a signal too (extends D226)
+
+With no signal a phone kept a reply, a tick, a note and a photo. Starting a conversation or adding a task failed, and the form had to stay open until there was a bar again. Both happen at a customer's door or in a basement.
+
+- **Both phone apps save them on the phone first** and send them when there is a signal. The form closes and says so. When the server says no right away, the form stays open with the reason, as before, and nothing is kept.
+- **They stand over the list they will be in**, under "Waiting for a signal", until they go. Three show, and the rest on request, so the day's work stays in sight. Pressing one opens the whole of it, where its words can be changed or it can be deleted. It doesn't go while somebody is changing it.
+- **One that is refused later stands under "Not sent" or "Not added"** with the reason, and a notification says so. Trying again is where it opens, so that no thumb sends a text at night by accident.
+- **Night where the customer is still needs a yes.** A first text that gets its signal late in the evening asks, and "Send anyway" is that yes. A text with a time that went by doesn't go by itself: "Send now" sends it.
+- A first text older than a day asks before it goes, as every text does. A task never goes stale.
+- Each goes once, even when a phone sends it twice, and the tags typed for a new task come with it. If the server already had it when its words were changed here, the words it had are the ones that count, and the list shows those.
+- Everything else still needs a signal: looking up a new customer, booking a visit in the Planner, quotes and payments.
+- The website is unchanged (D118).
+
 ## D350 - For you shows the customers of somebody who is off today (extends D347)
 
 When somebody has a day off, the crew hears about a new text from one of their customers (D347). But For you didn't show it to anybody else, so whoever missed the alert, or started later, never knew that a customer waits.

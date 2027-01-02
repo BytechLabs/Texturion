@@ -51,6 +51,7 @@ enum PaymentsStrings {
                 "{business}: {amount} for {description}.\n"
                 + "Pay securely here:\n{url}",
             "payments.stripeNeeds": "Stripe still needs:",
+            "payments.stripeNeedsBy": "Stripe needs this by {date}:",
             "payments.refundedPart": "{refunded} of {amount} refunded",
             "payments.disputedNote":
                 "Their bank has pulled this back. Stripe has emailed you what it needs.",
@@ -185,6 +186,7 @@ enum PaymentsStrings {
                 "{business} : {amount} pour {description}.\n"
                 + "Payez en toute sécurité ici :\n{url}",
             "payments.stripeNeeds": "Stripe a encore besoin de :",
+            "payments.stripeNeedsBy": "Stripe en a besoin d'ici le {date} :",
             "payments.refundedPart": "{refunded} sur {amount} remboursés",
             "payments.disputedNote":
                 "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
