@@ -177,16 +177,16 @@ internal fun Planner(
             }
         }
     }
-    // A phone with a network that leads nowhere isn't told when it does again.
-    /** The tasks the phone has, while it can't read others. */
-    var keptTasks by remember { mutableStateOf<Set<String>?>(null) }
+    /** The tasks that open with no signal. */
+    var keptTasks by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(week, isLive) {
-        keptTasks = if (isLive) null else week?.bookings.orEmpty().map { it.task_id }.distinct()
+        keptTasks = week?.bookings.orEmpty().map { it.task_id }.distinct()
             .filter { graph.api.isKept("/v1/tasks/${pathSegment(it)}", companyId) }.toSet()
     }
     LaunchedEffect(isOffline) {
-        if (!isOffline && loadError != null) refresh++
+        if (!isOffline && (loadError != null || isOld)) refresh++
     }
+    // A phone with a network that leads nowhere isn't told when it does again.
     LaunchedEffect(isOld, isOffline) {
         while (isOld && !isOffline) {
             delay(TRY_AGAIN_MS)
@@ -444,7 +444,7 @@ internal fun Planner(
                         onLate = { people: List<PlannerPerson> -> late = people.map { it.id } }.takeIf { canBook },
                         canSetOff = ::canSetOff,
                         onTimeOff = ::openTimeOff,
-                        canOpen = { keptTasks?.contains(it.task_id) != false },
+                        canOpen = { isLive || it.task_id in keptTasks },
                         onOpen = { open(BookingStart(taskId = it.task_id, booking = it)) },
                     )
                 }
@@ -1022,7 +1022,7 @@ private fun PlannerCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            (if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+            (if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(role = Role.Button, onClick = onClick))
                 .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) { content() }

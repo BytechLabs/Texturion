@@ -260,53 +260,60 @@ struct PlannerDayCard: View {
     }
 
     /// Under a day off that is said right above, a visit has only the sign.
+    @ViewBuilder
     private func card(_ booking: PlannerBooking, _ task: PlannerTask, isUnderOff: Bool) -> some View {
+        if canOpen(booking) {
+            Button { onOpen(booking) } label: {
+                words(booking, task, isUnderOff: isUnderOff)
+                    .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            words(booking, task, isUnderOff: isUnderOff)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func words(_ booking: PlannerBooking, _ task: PlannerTask, isUnderOff: Bool) -> some View {
         let warning = booking.warning ?? week.pastDue(task.id, on: booking.date)
         let isSaidAbove = isUnderOff && warning?.reason == "off"
-        let opens = canOpen(booking)
-        return Button { onOpen(booking) } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(TimestampFormat.clockRange(
-                        wallClockDate(booking.start), wallClockDate(booking.end), locale: appLocale, timeZone: .gmt
-                    ))
-                    .font(.golos(13))
-                    .monospacedDigit()
-                    if task.repeats == true {
-                        Image(systemName: "repeat")
-                            .font(.scaled(IconSize.small, weight: .medium))
-                            .accessibilityLabel(text("contactsTasks.repeatingTask"))
-                    }
-                    if isSaidAbove {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.scaled(IconSize.small))
-                            .foregroundStyle(BrandColor.overdueAmber)
-                            .accessibilityLabel(text("contactsTasks.planNeedsLook"))
-                    }
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Text(TimestampFormat.clockRange(
+                    wallClockDate(booking.start), wallClockDate(booking.end), locale: appLocale, timeZone: .gmt
+                ))
+                .font(.golos(13))
+                .monospacedDigit()
+                if task.repeats == true {
+                    Image(systemName: "repeat")
+                        .font(.scaled(IconSize.small, weight: .medium))
+                        .accessibilityLabel(text("contactsTasks.repeatingTask"))
                 }
-                Text(task.title)
-                    .font(.golos(15, weight: .medium))
-                    .strikethrough(task.done)
-                    .multilineTextAlignment(.leading)
-                if let place = task.placeLine {
-                    Text(place)
-                        .font(.golos(13))
-                        .multilineTextAlignment(.leading)
-                }
-                if !isSaidAbove, let warning = warning?.text(locale: appLocale) {
-                    PlannerWarningRow(text: warning)
+                if isSaidAbove {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.scaled(IconSize.small))
+                        .foregroundStyle(BrandColor.overdueAmber)
+                        .accessibilityLabel(text("contactsTasks.planNeedsLook"))
                 }
             }
-            .foregroundStyle(BrandColor.ink)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(opens ? BrandColor.limeChip : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(Rectangle())
+            Text(task.title)
+                .font(.golos(15, weight: .medium))
+                .strikethrough(task.done)
+                .multilineTextAlignment(.leading)
+            if let place = task.placeLine {
+                Text(place)
+                    .font(.golos(13))
+                    .multilineTextAlignment(.leading)
+            }
+            if !isSaidAbove, let warning = warning?.text(locale: appLocale) {
+                PlannerWarningRow(text: warning)
+            }
         }
-        .buttonStyle(.plain)
-        .allowsHitTesting(opens)
-        .accessibilityRemoveTraits(opens ? [] : .isButton)
+        .foregroundStyle(BrandColor.ink)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 }
 
