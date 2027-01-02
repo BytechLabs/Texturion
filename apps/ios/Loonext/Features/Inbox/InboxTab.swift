@@ -2815,6 +2815,28 @@ func inboxRowsFixture() -> some View {
     InboxAuditScreen()
 }
 
+/// The answers of a search, as the inbox draws them.
+@MainActor
+struct InboxSearchAuditScreen: View {
+    @State private var controller: InboxController
+    @State private var selection: String?
+
+    init(api: ApiClient, companyId: String, query: String) {
+        let controller = InboxController(api: api, companyId: companyId, meUserId: "")
+        controller.query = query
+        _controller = State(initialValue: controller)
+    }
+
+    var body: some View {
+        SearchResultsPane(
+            controller: controller, selection: $selection,
+            onOpenConversation: { _, _ in }, onOpenTask: { _ in }, onTextContact: { _ in }
+        )
+        .background(BrandColor.canvas)
+        .task { controller.runSearch() }
+    }
+}
+
 /// The inbox as a person sees it, on fixture rows: the header, the list and two saved views.
 @MainActor
 private struct InboxAuditScreen: View {

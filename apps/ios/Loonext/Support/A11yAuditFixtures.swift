@@ -94,6 +94,7 @@ enum A11yFixtureData {
         case "/v1/on-call": return json(["data": [Any]()])
         case "/v1/tags": return json(page(tags()))
         case "/v1/contact-fields": return json(["data": contactFields(), "cap": 10] as [String: Any])
+        case "/v1/search": return json(searchResult())
         case "/v1/conversations": return json(page(query.contains(danaDigits) ? danaConversations() : []))
         case "/v1/blocked-senders": return json(page(blockedSenders()))
         case "/v1/tasks" where query.contains("contact_id=ct-") && !query.contains("contact_id=\(contactId)"):
@@ -648,6 +649,19 @@ enum A11yFixtureData {
         return row.merging(more) { _, new in new }
     }
 
+    /// Two tasks found by a note on them, one of them done, and one that says it in its title.
+    private static func searchResult() -> [String: Any] {
+        let at = ago(days: 2)
+        return ["tasks": [
+            ["id": "tk-seal", "title": "Order the GX-4471 seal", "done": false, "matched_at": at],
+            ["id": "tk-visit", "title": "Dana’s yearly visit", "done": true, "matched_at": at,
+             "matched_line": "Bring the GX-4471 filter"],
+            ["id": "tk-furnace", "title": "Service the furnace and the water heater in the back house", "done": false,
+             "matched_at": at,
+             "matched_line": "…leaks at the back and rattles. Model GX-4471, ask for the seal at the counter and say who it is for"],
+        ] as [[String: Any]]]
+    }
+
     private static func contact() -> [String: Any] {
         [
             "id": contactId,
@@ -709,6 +723,15 @@ enum A11yFixtureData {
 }
 
 // MARK: - Screens
+
+@MainActor
+struct A11yInboxSearchSurface: View {
+    @State private var graph = A11yFixtureGraph.make()
+
+    var body: some View {
+        InboxSearchAuditScreen(api: graph.api, companyId: A11yFixtureData.companyId, query: "GX-4471")
+    }
+}
 
 @MainActor
 struct A11yTasksSurface: View {

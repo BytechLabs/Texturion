@@ -22,6 +22,8 @@ final class AccessibilityAuditUITests: XCTestCase {
     // MARK: Inbox, thread and composer
 
     func testInbox() throws { try audit("inbox") }
+
+    func testInboxSearch() throws { try audit("inboxSearch") }
     func testCompactInbox() throws {
         for theme in ["light", "dark"] {
             try audit("inbox", theme: theme, compactInbox: true)
@@ -706,6 +708,9 @@ final class AccessibilityAuditUITests: XCTestCase {
                 if control == controls[0], #unavailable(iOS 18.0) { continue }
                 XCTAssertTrue(button.isHittable, "\(control) not hittable on inbox")
             }
+        }
+        if surface == "inboxSearch" {
+            XCTAssertTrue(element(app, labelContains: "Bring the GX-4471 filter").waitForExistence(timeout: 20))
         }
         if surface == "tasks" {
             let heading = element(app, labelContains: canadianFrench ? "En retard" : "Overdue")

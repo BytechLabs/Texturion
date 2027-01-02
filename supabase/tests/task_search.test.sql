@@ -62,7 +62,7 @@ begin
       raise exception 'TS-1: "%" finds % by "%"', q, hit->>'title', hit->>'matched_line';
     end if;
     if exists (select 1 from public.tasks t where t.company_id = co and public.task_search_text(t) ilike '%' || q || '%')
-       is distinct from (want is not null and q <> 'furnaces') then
+       is distinct from (want is not null and q is distinct from 'furnaces') then
       raise exception 'TS-1: the list of tasks answers "%" in another way', q;
     end if;
   end loop;
