@@ -925,6 +925,16 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who }) => `${who} turned a paused app back on`,
     fr: ({ who }) => `${who} a réactivé une application en pause`,
   },
+  "crew_apps.switched_on": {
+    kind: "settings",
+    en: ({ who }) => `${who} let crew members connect their own apps`,
+    fr: ({ who }) => `${who} a permis aux membres de l'équipe de connecter leurs propres applications`,
+  },
+  "crew_apps.switched_off": {
+    kind: "settings",
+    en: ({ who }) => `${who} stopped crew members' own apps`,
+    fr: ({ who }) => `${who} a arrêté les applications des membres de l'équipe`,
+  },
   "app_connection.refresh_sent_twice": {
     kind: "settings",
     en: ({ who }) => `${who} refused a request that a connected app sent twice`,

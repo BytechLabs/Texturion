@@ -331,7 +331,7 @@ describe("DELETE /v1/company (#341 phase 1)", () => {
       // this email exists is that the person has navigated away from the
       // screen that said one.
       expect(body).toContain("August 25, 2026");
-      expect(body).toContain("Everyone on the crew is signed out");
+      expect(body).toContain("Nobody on the crew can use it");
       expect(body).toContain("phone number is held for you until then");
       expect(body).toContain("will not be charged again unless you reopen it");
       // docs/DELETION.md's "what survives" — in the email as well as on the

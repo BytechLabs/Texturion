@@ -317,6 +317,47 @@ describe("what a record is called", () => {
     expect(others.card).not.toBeNull();
   });
 
+  it("calls a shift by who is on call and when it runs, and has no name for one it cannot say whole", async () => {
+    const gone = proposal("DELETE /v1/on-call/:id", { id: id(31) }, null);
+    const shift = { lou_id: id(31), who: "Alex Chen", first: "2027-03-12T22:00:00Z", last: "2027-03-15T12:00:00Z", one: false, line: null, lou_from: [id(2), null], lou_crew: id(2) };
+    const alex = { lou_id: id(2), lou_row: id(11), name: "Alex Chen", role: "member", gone: false };
+    const pat = { lou_id: id(4), lou_row: id(14), name: "Pat Lane", role: "admin", gone: false };
+    const time = (written: string, locale: "en" | "fr" = "en") => louShown(written, { ...showing, locale });
+    const seeing = async (tables: Record<string, LouRow[]>, locale: "en" | "fr" = "en") => {
+      const reader = reading(tables);
+      const [seen] = await louSee([gone], { reader, showing: { ...showing, locale }, currency: "usd" });
+      return { seen, reader, card: seen === undefined ? null : louCard(gone, seen, { ...showing, locale }) };
+    };
+    const clear = await seeing({ on_call_shifts: [shift], profiles: [alex, pat] });
+    const runs = `${time("2027-03-12T22:00:00Z")} to ${time("2027-03-15T12:00:00Z")}`;
+    expect(clear.seen?.names.get(id(31))).toStrictEqual({ name: "Alex Chen on call", which: runs, quoted: false });
+    expect(clear.card).toMatchObject({ title: "Remove an on-call shift", about: { text: "Alex Chen on call", which: runs, quoted: false }, lines: [], hears: [], written: null });
+    // The times are the workspace's, with the day and the clock: a shift is not a day.
+    expect(runs).toMatch(/\d{1,2}:\d{2}/u);
+    // Who it is and when it runs are read of the row itself, and a new name for that person moves the card.
+    const own = clear.reader.asked.find((query) => query.text.includes('from "on_call_shifts" as r where'));
+    expect(own?.text).toContain("(r.phone_number_id is not null) as one");
+    expect(own?.text).toContain("jsonb_build_array(r.user_id, r.phone_number_id) as lou_from");
+    expect(own?.text).toContain("r.user_id::text as lou_crew");
+    // In French, in the app's own words.
+    const french = await seeing({ on_call_shifts: [shift], profiles: [alex, pat] }, "fr");
+    expect(french.seen?.names.get(id(31))).toStrictEqual({ name: "Alex Chen de garde", which: `Du ${time("2027-03-12T22:00:00Z", "fr")} au ${time("2027-03-15T12:00:00Z", "fr")}`, quoted: false });
+    expect(french.card).toMatchObject({ title: "Retirer un quart de garde" });
+    // A shift for one number only says which number, in the number's own name.
+    const forOne = await seeing({ on_call_shifts: [{ ...shift, one: true, line: "Main line" }], profiles: [alex, pat] });
+    expect(forOne.seen?.names.get(id(31))?.which).toBe(`${runs}, only for Main line`);
+    // Nobody to name, no times, or one number only that the person cannot read: no name, and so no card.
+    for (const less of [{ who: null }, { first: null }, { last: "" }, { one: true, line: null }, { one: null }, { one: "false" }]) {
+      const none = await seeing({ on_call_shifts: [{ ...shift, ...less }], profiles: [alex, pat] });
+      expect(none.seen?.names.get(id(31)), JSON.stringify(less)).toBeUndefined();
+      expect(none.card).toBeNull();
+    }
+    // Another of the crew who reads like the one on call: the card could not say whose shift it is.
+    const twin = await seeing({ on_call_shifts: [shift], profiles: [alex, pat, { lou_id: id(3), lou_row: id(13), name: "alex  chen", role: "member", gone: false }] });
+    expect(twin.seen?.names.get(id(31))).toBeUndefined();
+    expect(twin.card).toBeNull();
+  });
+
   it("finds days off for somebody who is off the team, or who cannot be read, and reads each person once", async () => {
     const add = (who: unknown) => proposal("POST /v1/planner/time-off", {}, { assignee_id: who, from: "2027-03-12", to: "2027-03-14", day: "2027-03-12", days: 7, undo: false });
     const asked: LouQuery[] = [];
@@ -357,7 +398,7 @@ describe("what a record is called", () => {
     await expect(louCrewBehind([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "x" }), proposal("DELETE /v1/members/:id", { id: id(11) }, null)], none)).resolves.toEqual(new Set());
     expect(none.asked).toEqual([]);
     // Only a table that says who is behind its records is read that way.
-    expect(Object.entries(LOU_CALLED).filter(([, calling]) => calling.crew !== undefined).map(([table]) => table)).toEqual(["member_time_off"]);
+    expect(Object.entries(LOU_CALLED).filter(([, calling]) => calling.crew !== undefined).map(([table]) => table)).toEqual(["member_time_off", "on_call_shifts"]);
   });
 
   it("finds who it is never done to: the person's own row, somebody who has left, the owner, one it cannot read, and reads nothing for any other change", async () => {
@@ -532,7 +573,7 @@ describe("what a record is called", () => {
       Object.entries(LOU_CALLED)
         .filter(([, calling]) => calling.from !== undefined)
         .map(([table]) => table),
-    ).toEqual(["attachments", "calls", "company_members", "conversations", "member_time_off", "messages", "payment_requests", "quotes", "scheduled_messages", "task_comments"]);
+    ).toEqual(["attachments", "calls", "company_members", "conversations", "member_time_off", "messages", "on_call_shifts", "payment_requests", "quotes", "scheduled_messages", "task_comments"]);
   });
 
   it("asks whose a part is in the same read as its name", async () => {

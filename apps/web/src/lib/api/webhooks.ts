@@ -54,11 +54,13 @@ interface MintedSecret {
   secret_once: string;
 }
 
-export function useWebhookEndpoints() {
+/** `isEnabled` false asks nothing: the server refuses the list to anybody who does not run the workspace. */
+export function useWebhookEndpoints({ isEnabled = true }: { isEnabled?: boolean } = {}) {
   const companyId = useCompanyId();
   return useQuery({
     queryKey: keys.webhookEndpoints(companyId),
     queryFn: () => apiFetch<EndpointList>("/v1/webhooks", { companyId }),
+    enabled: isEnabled,
   });
 }
 

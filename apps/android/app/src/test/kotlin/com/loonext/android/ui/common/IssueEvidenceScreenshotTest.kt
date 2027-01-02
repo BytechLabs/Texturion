@@ -1668,7 +1668,7 @@ class IssueEvidenceScreenshotTest {
 
     private fun openBookAll() {
         compose.onNodeWithText("Book all").performClick()
-        waitForText("No room in these two weeks")
+        waitForText("No room")
     }
 
     private fun openNewBooking() {

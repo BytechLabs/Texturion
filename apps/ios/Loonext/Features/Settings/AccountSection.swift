@@ -308,7 +308,7 @@ private struct AccountEmailSheet: View {
                     .fieldBox(t("settingsMore.newEmail"))
                     .disabled(sending)
                     .padding(.top, 12)
-                    .onAppear { isTyping = true }
+                    .startsFocused($isTyping)
             }
         )
     }

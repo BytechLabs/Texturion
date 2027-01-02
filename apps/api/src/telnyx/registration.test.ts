@@ -571,7 +571,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
     expect(Boolean(brand.rejected_at)).toBe(true);
     expect(emails).toHaveLength(1);
     expect(emails[0].subject).toContain("needs a fix");
-    expect(emails[0].text).toContain("EIN does not match records");
+    expect(emails[0].text).toContain("The tax ID you gave does not match");
   });
 
   it("campaign TELNYX_REVIEW → pending", async () => {
@@ -664,7 +664,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       campaignEvent({ type: "MNO_REVIEW", status: "ACCEPTED" }),
     );
 
-    const paused = usTextingApprovedWhilePausedCopy("Acme Plumbing", env);
+    const paused = usTextingApprovedWhilePausedCopy("Acme Plumbing", env)("en");
     expect(emails).toHaveLength(1);
     expect(emails[0].subject).toBe(paused.subject);
     // `toContain` because sendOperationalEmail appends the service-message
@@ -673,7 +673,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
     // The lie, named. Whatever the words become, the paused email must not be
     // the one that invites somebody to go and text.
     expect(emails[0].subject).not.toBe(
-      usTextingLiveCopy("Acme Plumbing", env).subject,
+      usTextingLiveCopy("Acme Plumbing", env)("en").subject,
     );
 
     // AND NOTHING ELSE CHANGES, which is the decision: allow it, disclose it.
@@ -730,7 +730,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       campaignEvent({ type: "MNO_REVIEW", status: "ACCEPTED" }),
     );
     expect(emails[0].subject).toBe(
-      usTextingLiveCopy("Acme Plumbing", env).subject,
+      usTextingLiveCopy("Acme Plumbing", env)("en").subject,
     );
   });
 
@@ -750,7 +750,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       campaignEvent({ type: "MNO_REVIEW", status: "ACCEPTED" }),
     );
     expect(emails[0].subject).toBe(
-      usTextingLiveCopy("Acme Plumbing", env).subject,
+      usTextingLiveCopy("Acme Plumbing", env)("en").subject,
     );
   });
 
@@ -899,12 +899,11 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       await handle10dlcEvent(env, FAILED_EVENT);
       expect(emails).toHaveLength(1);
       expect(emails[0].subject).toBe(
-        "Action needed to finish activating texting",
+        "One step left to start texting",
       );
-      expect(emails[0].text).toContain(
-        "ask your previous texting provider to remove +12125550123 from their carrier campaign",
-      );
-      expect(emails[0].text).toContain("retry automatically");
+      expect(emails[0].text).toContain("(212) 555-0123 is with Loonext now");
+      expect(emails[0].text).toContain("Ask them to remove it");
+      expect(emails[0].text).toContain("We keep trying");
       expect(emails[0].to).toContain("owner@acme.example");
 
       // Duplicate webhook delivery → no second email.
@@ -1382,9 +1381,7 @@ describe("#40 lifetime campaign-submission budget (cap-and-drop)", () => {
       MAX_CAMPAIGN_SUBMISSIONS - 1,
     );
     expect(emails).toHaveLength(1);
-    expect(emails[0].subject).toBe(
-      "Heads up: one carrier-review submission left",
-    );
+    expect(emails[0].subject).toBe("One more try at US registration is included");
     expect(emails[0].to).toContain("owner@acme.example");
   });
 
@@ -1410,7 +1407,7 @@ describe("#40 lifetime campaign-submission budget (cap-and-drop)", () => {
 
     // Terminal-state owner notification — exactly once across retries.
     expect(emails).toHaveLength(1);
-    expect(emails[0].subject).toBe("Your US texting registration needs our help");
+    expect(emails[0].subject).toBe("Write to us to finish your US registration");
     expect(
       Boolean((campaignRowOf(rest).data as { submissionCapNotifiedAt?: string })
         .submissionCapNotifiedAt),
@@ -2060,10 +2057,10 @@ describe("#423 — the carrier takes an approved campaign away", () => {
     await pollRegistrations(env);
 
     const owner = emails.find((mail) => mail.to.includes("owner@acme.example"));
-    expect(owner?.subject).toContain("US texting is paused");
+    expect(owner?.subject).toContain("US texts have stopped");
     expect(owner?.text).not.toContain("resubmit");
     // It leads with the consequence, which is the part they can act on.
-    expect(owner?.text).toContain("stopped going out");
+    expect(owner?.text).toContain("texts to US numbers don't go out");
 
     expect(emails.filter((mail) => mail.subject.startsWith("[ops]"))).toEqual([]);
     const notices = noticesCaptured("registration-suspended");

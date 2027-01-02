@@ -11971,7 +11971,7 @@ A contact's page was a form: every field open, two rows of tabs, and four places
 - **With nothing looked up, Lou's own words only ask or offer.** They are held to the same list as a sentence of its own after a lookup, so "Avery settled the bill", "The visit went well", "Your day is clear" and a bare yes are refused, and Lou has to look. The date and time are the server's and need no lookup. They stand in a sentence of their own, "It is Wednesday, March 10.", never beside a list, a count or a value and never as a heading over one: "done from Wednesday at 10 on:" over what was done since Monday reads as what was looked for. A draft written with nothing looked up says so under it.
 - **The first version adds no knowledge of Lou's own.** Lou is meant to keep thinking, and a wrong fact is never acceptable. Those two meet here: what a model knows about the world cannot be checked by anything we run, so "a dozen is 13" would be shown as readily as the right figure. A rule that showed such knowledge only when the person asked for it in so many words still let "Settled." answer "What is the status?". So a note of Lou's own holds a sum and nothing else, and to a question no record answers Lou says "I can only answer from your records." and may offer what it can look up. Two things a tradesperson asks for stay, because the server can stand behind them. A sum on figures the person typed is worked out again by the server. A unit conversion is worked out by the server alone, from a fixed table of exact factors in `lou-units.ts`: Lou writes `[[convert 5 gallons to litres]]`, and the factor, the arithmetic and the words are Loonext's, with both units named in full and "about" wherever the figure was rounded. The amount is one the person typed, or one of the unit. A comma in it parts thousands in English, and where it could part either, as in French, it is no amount: "1,000 gallons" read as one gallon would answer a question about a thousand. A conversion stands on a line of its own, with no words of Lou's around it. This is the first version's line, not a view of what Lou should be: knowledge comes back when there is a way to check it, such as a source Loonext holds itself.
 - **A note of Lou's own is a sum on figures the person typed.** It is written with its signs and nothing else, because anything more there would be read as said of what was found. Every figure it starts from is one the person gave in their last three messages, in digits or plain words, with nothing looked up and after a lookup alike, and a hundred only where they asked for a percentage: "4,000 + 500 = 4,500" beside a count answers "How much did we make this month?" with a revenue nobody read. Adding up records is the server's, with `[[sum L1: column]]`. Every sum Lou writes, in a note or in a draft, is worked out again by the server, and a wrong one is refused with what its left side comes to: the model's arithmetic is as good as its facts. Sums are found in one walk over the figures and signs, so a long row of figures costs no more than its length, and a test holds 200 of them under 50 milliseconds. A result opens the next sum, so a chain is checked link by link. "There are 5 of them" is no sum. No tick, cross or picture stands in an answer after a lookup either: a sign says how a record stands as well as a word does.
-- **Money says how it stands.** The lookup reads the status with every amount, and the server writes it beside each amount and each sum Lou shows, so an amount that was asked for is never read as money that came in. Lou calls it a payment only beside the time it was paid, shown from the record. A word that a lookup searched a text for vouches for nothing. Only a name looked for in a column that holds people says whose record it is. Next and upcoming fit only the first row of a lookup ordered by a time that has not passed and, for a task, only one that is not done: a task read in an order is read with whether it is done.
+- **Money says how it stands.** The lookup reads the status with every amount, and the server writes it beside each amount and each sum Lou shows, so an amount that was asked for is never read as money that came in. Nor is "paid" read as money that stayed: where some of it went back, or the customer's bank is asking about the payment, the server says so beside whatever Lou shows of that payment, its amount, how it stands or what it is for, and beside a sum it says how many of the payments added up that is so of. Lou calls it a payment only beside the time it was paid, shown from the record. A word that a lookup searched a text for vouches for nothing. Only a name looked for in a column that holds people says whose record it is. Next and upcoming fit only the first row of a lookup ordered by a time that has not passed and, for a task, only one that is not done: a task read in an order is read with whether it is done.
 - **Lou hears everything that is wrong with an answer at once.** What is wrong with its references and what is wrong with its words are told together, so one rewrite can mend both.
 - **A lookup that could never be true is refused, not answered with "nothing found".** A column that holds one of a few words, such as a priority or a status, is asked for by one of those words, whole. Anything else is sent back with the words the column holds, and a condition with no value is sent back with how one is written. A stretch that leaves no room, such as after the whole of Monday and before Tuesday, is sent back with how one day is asked for. A time is said to be before or after another, never below or above. Which date a day of the week is, is worked out by the server and handed to Lou for the week before and the week after today: Lou once took Thursday for the 12th. Lou once listed every open task when asked what was urgent, because the refusal it got did not say how to ask.
 - **A name beside a text is its writer's.** Asked what a customer last texted, Lou showed the crew's reply under the customer's name: it was the newest text of that conversation, and nothing said who wrote it. So the lookup reads who wrote a text with every text it reads, the server writes beside the text whose words it is and who it was for, and in a sentence or a heading that shows a text only its writer's name stands: the customer's beside what the customer wrote, a crew member's beside what the crew sent. Over a list that holds texts by both, no person is named. She, he or they beside the crew's own text, and the customer's name on the line above it, are read as a name is.
@@ -12848,6 +12848,7 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **Adding to a task's checklist has a card.** Lou writes the words of each item and nothing else. The card shows every item in its words, says they were written by Lou, and says that on a task that repeats the later ones get them too. New items go at the end and are never added ticked. The id the app wants for each item is the server's, made from the task, the words and what the list holds already. So the same items asked for again while nobody has pressed are the same card, a card pressed twice adds them once, and an item asked for once more after it was added is a new one, whether the first is still there, ticked or reworded. A press says done only when the list the app answers with holds every item under its id, with its words and not ticked. Where none of them is there so, it says that nothing changed, and where only some are, that it can't tell. The same now goes for several conversations sent to the Trash where none went: it used to say that a text didn't go.
 - **No card for a change the record's own state rules out.** Where the app would refuse a change, do nothing, or do something else than the card says, Lou proposes nothing and the person reads why, in a sentence of the server's that names the record. "Left to bill" is only said of a quote the customer accepted. Money is made owed again only where the app would take the payment back: not where it is owed as it is, was paid by card, or was called off with nobody's name on it, and not where it is for a quote and no text of it is kept, because the app may remove such a payment and the card could not say so. The record is read as the person before the change is proposed and again before a press sends anything, so a card made earlier is not pressed once the record says another thing. For this Lou may read two more columns of a payment: who called it off, and the quote it was written down for (migration 20270102185000). What Lou reads of a payment is pinned in the database test. A record that can't be read whole, or holds what the app never writes, gets no card either.
 - **Ticking, rewording and taking off one checklist item have cards.** An item is no record of its own, so Lou has no row to name it by. It writes the item's words, and the server finds the item in the list as the person reads it: the words as written, or the same words in another case. Words that only come near name none, and where two items read the same Lou proposes nothing, because nobody could tell which is meant. Two items that differ only in a character nobody can see read the same. The card shows the item's own words as the list holds them, never as Lou wrote them, with "Done" as yes or no or the new words beside them, and it says where new words or a removal reach the later ones of a task that repeats. A tick of an item that is ticked is no card. All the item holds is read again before a press sends anything and at its turn in a set, so a card is not pressed once somebody else ticked the item, worded it anew or took it off, though the set itself changed that task a moment earlier. A press says done only when the list the app answers with holds the item as the change set it, or no longer holds it. There is no Undo for these: what an item held is not kept for a way back.
+- **Putting somebody on call and removing a shift have cards.** Lou reads the rota as the crew sees it in the app: the shifts that are running or still to come, with who holds each and from when to when. A shift that is over is read by nobody. The card says who, from when and until when in the workspace's time, and that after hours calls may ring only the person on call, depending on the workspace's settings, which Lou does not read. Both are an owner's or an admin's, as in the app, and each is a press of its own. Lou puts somebody on call for every number, as the app does, and may not write the number a shift is for. There is no card for somebody who has left the team, and the app itself now refuses a shift for them. There is no card for a shift that has ended either, and one that waited until its shift was over is not pressed, nor are days off whose last day has passed. A card to remove a shift names it by who is on call and when it runs, and by the number where it is for one number only, and it is not pressed once that shift is gone. Somebody who is on call for every number over the whole of that time already gets no second shift: Lou offers none, the person reads why, and a press adds none where a colleague put them down while the card waited. Where two shifts read the same, removing one would leave the person on call as before and no card could say which is meant, so there is no card and the person reads why. A card to remove a shift says that after hours calls may ring everyone or go to voicemail, depending on the workspace's settings.
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
 
@@ -12988,6 +12989,108 @@ visits and keep the third. So far that meant moving the day and then putting vis
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
 
+## D365 - a disputed payment says until when to answer, and how it ended (extends D133, D259)
+
+A customer can tell their bank that they don't know a card payment. The bank takes the money back at once, and Stripe gives the business a week or two to answer. Nobody answers in time if nobody says so, and then the money is gone. We said "Disputed" and left it there, also after the business had won.
+
+- **The payment says until when to answer, and leads the conversation until then.** "Open Stripe" stands beside it for whoever looks after billing, because the answer is given there. We still don't answer for anybody (D133).
+- **"Export texts and calls" is in its menu.** What was agreed and sent is what a bank wants to see, and it is already here.
+- **It is at the top of For you**, with the day, for whoever can answer it. A deadline that only shows inside one conversation is missed. It isn't under "Money you're owed", because the customer doesn't owe it and the business may keep it.
+- **Once it is answered, it says that the bank decides.** There is nothing to press then, so it no longer leads, and an hourglass takes the place of the triangle.
+- **Won, it is a paid payment again**: "$450 paid", and under it "You won the dispute". Lost, it says "$450 lost". Both are a line in the conversation and tell whoever hears about payments.
+- **A dispute is always shown**, however long ago the payment was. Most start weeks later, when a payment that was settled had already left the list.
+- **An app from before this reads the same row rightly.** The day of the dispute is left out of the answer once it is won, so an old app says "paid" and not "disputed".
+
+## D364 - crew members connect their own apps once that is switched on, and the switch holds those apps (extends D275)
+
+D275 says crew members connect apps "once an owner switches it on". Nothing set that switch, and it only stopped a new app: one a crew member had connected before went on reading with the switch off.
+
+- **One rule for an app that works for a person: it is at work only while that person could connect it now.** So with the switch off, a crew member's app is held the way a paused one is. It reads and changes nothing, it keeps what it was given, and switching on again gives it back as it was. The same holds for somebody whose role changed to one that connects no apps.
+- **The switch is changed by an owner or an admin.** They are who D275 lets connect from the start, and an admin can already let an app in for the whole workspace.
+- **Switching off takes away, so it asks nothing.** No proof, and it is taken while "This wasn't me" holds (D331).
+- **Switching on gives back and lets more in, so it asks what a press on Allow asks**: proof that is newer than the last change of the switch and was not used for anything else, a workspace that takes changes, and room in the workspace's count of changes that take proof. The history says who switched it, both ways.
+- **"This wasn't me" switches it off again** when it was switched on in the time it looks back over, and the history says so with nobody's name.
+- **Restoring one company (D334) leaves the switch as it is.** The connections stay too, and a restore gives nobody a way in.
+- **Anybody is shown the apps that work for them, whatever their role.** On the website the Connections page opens for every role. Somebody who does not run the workspace sees their own apps there and nothing else, and Settings lists the page for them only while they have one. The addresses stay with owners and admins.
+- **Who lets an app in is one word the database answers**: go, ask an admin, or crew apps off. A press on Allow, the look before it and the hold all ask that one rule, and the server keeps no copy of it. So with the switch on, a crew member is let in for an app that works for them, and for nothing that works for the whole workspace.
+- **With the switch off, the Allow page tells a crew member so**: "Crew members' apps are off", and to ask an owner or admin of that workspace to switch them on.
+- **The switch is the first row of "The crew's" on that page**, for whoever may change it, and it is named "Crew members' apps", since switching it off also stops the apps they connected. The crew's apps are listed under it, five at first.
+- **An app it holds says "Off"**, with its own sign, so that it is not taken for a pause somebody set. To the person it works for, the app says who can switch it back on, or that their role connects no apps.
+- An owner or admin who wants one person's app gone disconnects it. A pause they set on it is lifted only by them, but it does not outlast a disconnect and a new press on Allow. To stop all of them at once, they switch this off.
+- The phones get the list with their own step. Until then an email about a connected app leads to the website's page.
+
+## D362 - a Canadian mobile number moves without a PIN, and its owner hears about the carrier's text
+
+We asked everybody who brings a mobile number for a transfer PIN. US carriers hand one out. Canadian carriers go by the account number, and many have no PIN to give, so a crew on a Canadian mobile plan could not get past that step. Once the request is sent, a Canadian carrier texts the number and cancels the transfer unless the owner answers "Yes" within 90 minutes, and nothing in Loonext said so.
+
+- **The PIN is asked for where it exists.** A US mobile number needs one. For a Canadian one the box says "if you have one" and may stay empty. If a carrier turns the transfer down over a PIN, the form asks for it then.
+- **Once a Canadian mobile transfer is sent, the one thing we say is what to do**: a text is coming, answer Yes within 90 minutes, leave the SIM in the phone. It stands on the list of numbers, on the transfer, on the setup page, and in the email that goes out as the request does, because the text can come when nobody has Loonext open.
+- **The country of the number decides**, not the language or where the reader is. The rule is in `packages/shared/src/porting.ts`, and the apps follow it.
+- **Every screen of a transfer has its own dot**, like every other step of signing up. Four screens with dots that stood still looked as if nothing had been saved.
+
+Sources, read on 2 January 2027: Rogers' page on moving a number (at least one of account number, PIN or device number; "Oui" within 90 minutes; the old SIM card stays in), Twilio's guideline for Canadian numbers (PIN "if required", 90 minutes).
+
+## D368 - one person at a time is on call, and the list says who is rung
+
+An owner pressed "Tonight" for two people in the same afternoon. The list said that both were on call, one phone rang, and
+nothing decided whose. The call and the alert after it could each pick another one.
+
+- **The shift written down last wins** where two start together. Otherwise it stays as it was: tonight covers the week it
+  lies in, and a shift for one number covers one for every number. Call and alert ask the same function.
+- **The list names the person who is rung, and nobody else.** Somebody covered for one evening stands under "Coming up",
+  from when they are rung again. A shift that is covered to its end isn't listed.
+  Somebody who has left the team covers nobody.
+- **Somebody who will be covered later keeps their own end.** "Sam is on call until Thursday" with "Mia, Tue 6 PM to Wed
+  8 AM" under "Coming up" reads as it is. Ended at Tuesday, Sam's row would say that nobody has Wednesday.
+- **Nothing is deleted.** End the newer shift and the older one is back, so a change of mind costs one press.
+- **Two people are not rung at once.** Two who each think the other has it is what being on call is there to end. If the
+  one on call doesn't answer, everybody hears about it, as before.
+- The server works this out, so the apps people already have on their phones show it too.
+
+## D357 - "Book all" waits for a customer who is picking a time (extends D277, amends D246)
+
+Maria was texted Tuesday 8 AM and Wednesday 1 PM for her water heater. "Book all" then booked the heater for Monday, and
+gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to call her.
+
+- **While a customer picks, the task isn't ours to book.** It is out of the "tasks to book" count and out of "Book all". It
+  stands below the others with the reason: "Maria Alvarez is picking a time".
+- **The times somebody can still pick count as taken**, for "Book all" and for the first free time the booking form
+  proposes, as they already did for the next customer who is offered times.
+- **Once they answered it is our turn again.** An answer that couldn't book itself is a task to book and stands first, in
+  amber: "Priya Natarajan picked Wed 1 PM". A calendar and quiet words would read as booked.
+- **"Book all" books it for the time they picked**, before anything else. Whoever is on the task goes. With nobody on it,
+  it is whoever they were promised, or else somebody who is free then. When nobody is, it is among the tasks there is no
+  room for, with the time they picked. That list is headed "No room", because this task was tried for one time only.
+- **Another time than they picked says so**, in the form and in the list: "Priya Natarajan picked Wed 1 PM". It stays on the
+  day they picked until another one is pressed, and keeps their hour. This is the one promise "Book all" has to keep (D355).
+- "Nobody yet" has the amber sign in "Book all" too, as when a day moves. It was plain grey, and two quick presses could book
+  a customer's time with nobody going.
+- **Pressing one of these opens the task and not the booking form.** The times, "Stop waiting" and "Book it" are there.
+  Somebody who agrees on a time over the phone still books it with "Book a task" or from the task.
+- "Move day" doesn't keep these times free. A visit that is agreed isn't moved to another hour for one that is only offered.
+- **Booking over such a time says so and isn't stopped**: "Also offered to Maria Alvarez", in the form, in "Move day" and
+  on the visit, until Maria answers. Somebody already busy, off or outside their hours is said first. It was chosen knowing
+  that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
+  "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
+- When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+
+## D370 - a workspace's own app is made, given more and given a new token by a press that proves itself (extends D275)
+
+D275 lets a workspace make an app of its own, with a token for its developer. The steps for it asked one thing, that whoever presses runs the workspace. Every other press that gives an app something asks more since (D331, D344, D364).
+
+- **Making an app, giving it more and a new token give something, so each asks what a press on Allow asks**: proof that this sign-in is the person's own and was not used to give anything before, a workspace that takes changes, and room in the workspace's count of changes that take proof. The press spends the proof.
+- **More is**: a permission it did not hold, every number where it had some, a number it did not have, a later end, or no end where it had one. The database says which a change is, from what the app holds under its lock. The server sends the whole of what the app may do and decides nothing.
+- **Less asks nothing.** Fewer permissions, fewer numbers and an earlier end need no proof and are taken while "This wasn't me" holds (D331), so that somebody who fears a break-in can narrow an app at once. Less writes no stamp of somebody having given.
+- **Another name and removing it ask nothing either.** Removing ends its token for good. A removed app does not come back, and its name is free again.
+- **An app has every number or some of the workspace's own**, and never none.
+- **Each press answers one word**, and the page has a sentence for each: gone, not yours, name taken, a name that cannot be kept, numbers, too many today, too many apps, too many changes. The server no longer runs the steps underneath.
+- **A token is shown once, in the answer that made it.** The database keeps its hash and its first characters. A new token stops the one before in the same step.
+- **"This wasn't me" removes an app of the workspace's own that was made, given a new token or given more** in the time it looks back over. One that was only narrowed stays.
+- **So an app that was narrowed and then given back what it had is one that was given more.** If that giving falls in the time "This wasn't me" looks back over, the app is removed with the rest, and the owner makes it again afterwards. Somebody who broke in can remove an app outright in any case, since removing asks nothing. Taking away has to stay free, so this is the price of it.
+- **Which permissions there are is the server's list**, as for every app (D275). The database holds that a permission is well formed and that an own app holds neither webhooks nor drafts.
+- **Owners are told when an app of the workspace's own is made, given more or given a new token**, the way D344 tells them about a press on Allow. That comes before anybody can reach these presses.
+- The website's "Create an app" comes with its own step. Until then nothing reaches these presses, and the server answers that they are not there while it has no keys for app tokens.
+
 ## D367 - a QR code people scan to text a number
 
 The "Text us" button (D124) helps a crew that can change its website. Most crews meet their customers somewhere else: at the door, on the truck, on a card or a flyer. There, somebody has to type ten digits.
@@ -12998,6 +13101,18 @@ The "Text us" button (D124) helps a crew that can change its website. Most crews
 - **Whoever can open Settings > Numbers has it**, and "QR" or "truck" finds it in the settings. With several numbers it asks which one, above the picture.
 - **The code holds only the number.** No words are filled in for the customer, and we count nobody. It works for as long as the number does.
 - **We draw it ourselves** on the website and on Android (`packages/shared/src/text-code.ts`). Our numbers are all equally long, so one size of code is enough, and that is less than a library. It still reads with a quarter of it dirty or torn. The iPhone has it built in.
+
+## D363 - every email is in the language its reader uses
+
+Somebody who uses Loonext in French still got about forty of our emails in English: a number that moves, US registration, a cancelled plan, a closed workspace, a colleague who left. Several of them ask for something before a deadline.
+
+- **The reader's own language decides**, not the company's. Two owners of one business can each get theirs. Somebody without an account gets the language of the page they wrote from.
+- **An email can't be written without saying which language it is in.** `sendEmail` asks for it, so a new email that forgets doesn't compile. Emails to a team go through `apps/api/src/email/readers.ts`, and a new one joins the table in `readers.test.ts`, which compares both languages: the same numbers, the same links, the same number of paragraphs.
+- **One language that fails doesn't keep the other from going out**, and a second try sends only what is missing.
+- **An email says what happened, what to do and until when, once.** A day is written in words, never as a timestamp.
+- **One button, which says what it does.** A paragraph that is only "Open your inbox: https://…" becomes that button by itself. Where the answer is to write back, there is no button, because it would lead away from it. Our name stands above and below every email, so there is no "Hi" and no signature.
+- **Why a carrier turned something down is said in the words the app uses**, with how to mend it. Words of theirs that we don't know stay as they wrote them, and the French email says that they are in English. A code alone is left out.
+- **The carriers' daily limit counts from midnight to midnight Pacific time**, so that is the day our warning counts.
 
 ## D369 - the website button looks like the business, and somebody else may put it there
 

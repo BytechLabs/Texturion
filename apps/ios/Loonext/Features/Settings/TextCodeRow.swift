@@ -97,7 +97,7 @@ func drawTextCode(e164: String, words: String, label: String) -> UIImage? {
     let square: CGFloat = 36
     let margin = 4 * square
     let wordsHeight: CGFloat = 150
-    // The system leaves one light square around the 25 of the code.
+    // The system leaves one light square around the code.
     let inside = CGFloat(code.width - 2) * square
     let size = CGSize(width: inside + 2 * margin, height: inside + 2 * (margin + wordsHeight))
     let format = UIGraphicsImageRendererFormat()

@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.44.0](https://github.com/BytechLabs/Texturion/compare/api-v0.43.0...api-v0.44.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** confirm it's you with a passkey ([#1736](https://github.com/BytechLabs/Texturion/issues/1736)) ([63655c7](https://github.com/BytechLabs/Texturion/commit/63655c7c2ba579eabe1b50b8c6a4ed35dee33031))
+* **clients:** leave a visit where it is when a day moves ([#1713](https://github.com/BytechLabs/Texturion/issues/1713)) ([ba3515a](https://github.com/BytechLabs/Texturion/commit/ba3515a6f69de9b8683634f582cf5f6d48d77c85))
+
+
+### Bug Fixes
+
+* **api:** lou adds to a checklist and minds a record's state ([#1734](https://github.com/BytechLabs/Texturion/issues/1734)) ([ecd26a4](https://github.com/BytechLabs/Texturion/commit/ecd26a4a29c8c5caffd04d46e533afe3c95382c3))
+* **api:** lou has cards for the team and for time off ([#1721](https://github.com/BytechLabs/Texturion/issues/1721)) ([1a2d40a](https://github.com/BytechLabs/Texturion/commit/1a2d40a19f5a71c9c017bca3bf20c21512dd4738))
+* **api:** lou ticks, rewords and removes one checklist item ([#1740](https://github.com/BytechLabs/Texturion/issues/1740)) ([bea4860](https://github.com/BytechLabs/Texturion/commit/bea48609eb70d57f5b8c05341eb4b21f77d1487e))
+* **clients:** business details are checked before they're sent ([#1725](https://github.com/BytechLabs/Texturion/issues/1725)) ([233d898](https://github.com/BytechLabs/Texturion/commit/233d898b397108dd622c0f480994a12a529bea1b))
+* **clients:** the inbox names the colleague who sent the last text ([#1724](https://github.com/BytechLabs/Texturion/issues/1724)) ([84e4d8a](https://github.com/BytechLabs/Texturion/commit/84e4d8a535d44c2b56855f3cc50a19e37fdf3d72))
+
 ## [0.43.0](https://github.com/BytechLabs/Texturion/compare/api-v0.42.0...api-v0.43.0) (2027-01-02)
 
 

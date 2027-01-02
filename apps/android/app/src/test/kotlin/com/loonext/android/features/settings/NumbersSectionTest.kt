@@ -210,6 +210,25 @@ class NumbersSectionTest {
     }
 
     @Test
+    fun `the code people scan to text a number is shared as a picture`() {
+        show("starter", number("+14165550142"), number("+14165550177"))
+        waitFor("QR code to text you")
+        compose.onNodeWithText("QR code to text you").performScrollTo().performClick()
+        waitFor("Share picture")
+        compose.onNodeWithContentDescription("QR code that starts a text to (416) 555-0142").assertExists()
+        compose.keepPicture("text-code")
+        compose.onNodeWithText("Share picture").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            shadowOf(compose.activity).peekNextStartedActivity() != null
+        }
+        val sent = shadowOf(compose.activity).nextStartedActivity
+            .getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals("image/png", sent.type)
+        assertEquals("qr-code-4165550142.png", sent.clipData!!.getItemAt(0).uri.lastPathSegment)
+    }
+
+    @Test
     fun `one number keeps the settings it already has`() {
         show("starter", number("+14165550142", hasOwnSettings = true))
         open("(416) 555-0142")

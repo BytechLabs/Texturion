@@ -1,3 +1,4 @@
+import { formatNanpNumber } from "@loonext/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { checkPortability, handlePortingEvent, pollPortRequests, PortDocumentsMissingError, startPortSaga, submitPortRequest } from './porting';
@@ -328,6 +329,20 @@ describe("submitPortRequest — §3.5/§6 documents-gated confirm", () => {
     expect(emails).toHaveLength(1);
     expect(emails[0].subject).toContain("transfer is underway");
   });
+
+  it("tells the owner of a Canadian mobile number to answer their carrier's text", async () => {
+    const { env, telnyx, emails } = setup({
+      telnyx_porting_order_id: ORDER_ID,
+      status: "draft",
+      country: "CA",
+      is_wireless: true,
+      telnyx_loa_document_id: "doc-loa",
+      telnyx_invoice_document_id: "doc-invoice",
+    });
+    sagaTelnyx(telnyx);
+    await submitPortRequest(env, { companyId: COMPANY_ID, portRequestId: PORT_ID });
+    expect(emails.map(({ subject }) => subject)).toEqual(["Reply Yes to your carrier's text within 90 minutes"]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -434,7 +449,7 @@ describe("handlePortingEvent — §5.1 transitions", () => {
     // FOC date came from the GET, not the (dateless) webhook body.
     expect(portRow(rest).foc_date).toBe("2026-07-20T17:00:00Z");
     expect(telnyx.callsTo("GET", /porting_orders/)).toHaveLength(1);
-    expect(emails.some((e) => e.subject.includes("date is locked in"))).toBe(true);
+    expect(emails.some((e) => e.subject.includes("Your number moves on July 20"))).toBe(true);
   });
 
   it("#319: a cancelled transfer says what happened to the bridge number", async () => {
@@ -476,11 +491,11 @@ describe("handlePortingEvent — §5.1 transitions", () => {
     );
     expect(nudge, "no bridge email on cancellation").toBeDefined();
     // Both numbers named: which transfer stopped, and which number they keep.
-    expect(nudge?.text).toContain(BRIDGE_E164);
-    expect(nudge?.text).toContain(PORT_E164);
+    expect(nudge?.text).toContain(formatNanpNumber(BRIDGE_E164));
+    expect(nudge?.text).toContain(formatNanpNumber(PORT_E164));
     // The cost is stated, because that is the part they would otherwise only
     // discover on an invoice.
-    expect(nudge?.text).toContain("counts against your plan");
+    expect(nudge?.text).toContain("counts towards your plan");
     // The bridge is NOT released out from under them.
     const bridge = rest
       .rows("phone_numbers")

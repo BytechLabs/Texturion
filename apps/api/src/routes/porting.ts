@@ -1,4 +1,4 @@
-import { lookupAreaCode, stateMachines } from "@loonext/shared";
+import { lookupAreaCode, needsTransferPin, stateMachines } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -527,7 +527,7 @@ portingRoutes.post("/", requireCapability("numbers.manage"), async (c) => {
       { key: "apiRefusals.portCarrierRefused" },
     );
   }
-  if (isWireless && !body.pin_passcode) {
+  if (needsTransferPin({ country: local.country, is_wireless: isWireless }) && !body.pin_passcode) {
     return errorResponse(
       c,
       "validation_failed",

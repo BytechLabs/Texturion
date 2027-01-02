@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { LouLedger } from "./lou-facts";
 import { LouToolRefusalError } from "./lou-loop";
 import { LOU_UNDO_WORDS } from "./lou-operations";
-import { LOU_PROPOSAL_REFUSALS, LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
+import { LOU_ONCE_ONLY, LOU_ONLY_WHILE, LOU_PROPOSAL_REFUSALS, LOU_PROPOSALS_AT_ONCE, LOU_STILL_ON_THE_TEAM, louJoinProposals } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import { LOU_CHANGES_AT_ONCE, LOU_NOT_TO_THEM, LOU_RULED_OUT, LOU_WHY_NOT, LOU_WHYS_MOST, louFollowWith, louProposeTool, LouProposing, louWhySentence } from "./lou-propose";
-import type { LouQuery, LouReader } from "./lou-reader";
+import type { LouQuery, LouReader, LouRow } from "./lou-reader";
 
 /** Sample ids, each plainly made up. */
 const TASK = (at: number) => `aaaaaaaa-0000-4000-8000-${String(at).padStart(12, "0")}`;
@@ -946,6 +946,7 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
       ["unreadable", "change"],
       ["ones_own", "change"],
       ["already_left", "person"],
+      ["holds_already", "person"],
       ["stays", "person"],
       ["someone_elses", "change"],
       ["not_shown", "change"],
@@ -955,18 +956,19 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
       ["by_card", "record"],
       ["called_off", "record"],
       ["would_remove", "record"],
+      ["there_twice", "record"],
     ]);
     const all: { about: string; words: readonly [string, string] }[] = [];
     for (const reason of Object.values(LOU_WHY_NOT)) {
       if (reason.about === "change") all.push({ about: reason.about, words: reason.words });
       else for (const words of Object.values<readonly [string, string]>(reason.of)) all.push({ about: reason.about, words });
     }
-    expect(all).toHaveLength(14);
+    expect(all).toHaveLength(17);
     // What is said of a record is worded for the change it stops too.
     expect(Object.keys(LOU_WHY_NOT.not_accepted.of)).toEqual(["POST /v1/quotes/:id/settled"]);
     for (const why of ["still_owed", "by_card", "called_off", "would_remove"] as const) expect(Object.keys(LOU_WHY_NOT[why].of), why).toEqual(["POST /v1/payment-requests/:id/unpaid"]);
     // What is said of a person is worded for each change it stops, and each of those has a card.
-    expect(Object.keys(LOU_WHY_NOT.already_left.of)).toEqual(["DELETE /v1/members/:id", "POST /v1/planner/time-off"]);
+    expect(Object.keys(LOU_WHY_NOT.already_left.of)).toEqual(["DELETE /v1/members/:id", "POST /v1/planner/time-off", "POST /v1/on-call"]);
     expect(Object.keys(LOU_WHY_NOT.stays.of)).toEqual(["DELETE /v1/members/:id"]);
     for (const { about, words } of all) {
       const [english, french] = words;
@@ -1002,7 +1004,7 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
   });
 
   it("has words for every reason, with nothing of a request in them", () => {
-    expect(Object.keys(LOU_NOT_TO_THEM).toSorted()).toEqual(["already_left", "ones_own", "same_person", "stays", "unreadable"]);
+    expect(Object.keys(LOU_NOT_TO_THEM).toSorted()).toEqual(["already_left", "holds_already", "ones_own", "same_person", "stays", "unreadable"]);
     for (const words of Object.values(LOU_NOT_TO_THEM)) expect(words).not.toMatch(/[{}$[\]]|undefined|null/u);
   });
 });
@@ -1067,6 +1069,58 @@ describe("time off at the propose tool", () => {
     await louProposeTool(ledger, proposing).run({ changes: [{ op: "POST /v1/planner/time-off", body: { assignee_id: "L1.1", from: "2026-03-12", to: "2026-03-14" } }] }, { role: "owner", userId: USER_ME, reader: reads });
     expect(proposing.proposals).toMatchObject([{ op: "POST /v1/planner/time-off", body: { assignee_id: USER_1, from: "2026-03-12", to: "2026-03-14", day: "2026-03-12", days: 7, undo: false }, press: "crew_change" }]);
     expect([...ledger.whys]).toEqual([]);
+  });
+
+  it.each([
+    ["somebody who is off the team", [{ lou_left: true }], "That person is already off the team, so there is nothing to do.", "Jo Sample (Member, no longer on the crew) is no longer on the team, so I can't put them on call."],
+    ["somebody who cannot be read", [], "Loonext could not read who that is, so this change is theirs to make in the app.", "Put somebody on call: I couldn't read who this is about, so this one is yours to do in the app."],
+  ])("keeps no shift for %s, and hands Lou the server's reason for the person", async (_who, rows, words, sentence) => {
+    const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
+    const selects: LouQuery[] = [];
+    const usual = reader(selects, [{ lou_id: USER_1, name: "Jo Sample", role: "member", gone: true }, CREW[1] ?? twin]);
+    const reads: LouReader = { read: (query) => (query.text.includes(" as lou_left from ") ? (selects.push(query), Promise.resolve(rows)) : usual.read(query)) };
+    const proposing = new LouProposing();
+    const shift = { op: "POST /v1/on-call", body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" } };
+    const told = louProposeTool(ledger, proposing).run({ changes: [shift] }, { role: "owner", userId: USER_ME, reader: reads });
+    await expect(told).rejects.toThrow(`Change 1: ${words} None of these changes was kept. To tell the person why, write [[why W1]] on a line of its own, and no sentence of your own about it.`);
+    expect(proposing.proposals).toEqual([]);
+    expect([...ledger.whys]).toEqual([[1, sentence]]);
+    expect(selects.filter((one) => one.text.includes(" as lou_left from ")).map((one) => one.values)).toEqual([[USER_1]]);
+  });
+
+  it("keeps a shift for somebody who is on the team, for an owner and never for a member", async () => {
+    const made = () => {
+      const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+      ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
+      return ledger;
+    };
+    const usual = reader();
+    const reads: LouReader = {
+      read(query) {
+        if (query.text.includes(" as lou_left from ")) return Promise.resolve([{ lou_left: false }]);
+        return query.text.includes(" as lou_holds") ? Promise.resolve([{ lou_holds: false }]) : usual.read(query);
+      },
+    };
+    const shift = { op: "POST /v1/on-call", body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" } };
+    const proposing = new LouProposing();
+    const ledger = made();
+    await louProposeTool(ledger, proposing).run({ changes: [shift] }, { role: "owner", userId: USER_ME, reader: reads });
+    expect(proposing.proposals).toEqual([
+      { op: "POST /v1/on-call", ids: {}, body: { user_id: USER_1, starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" }, query: null, press: "careful", reaches: [], leftOut: [], more: false },
+    ]);
+    expect([...ledger.whys]).toEqual([]);
+    // Who is on call is an owner's or an admin's to say, in the app and here.
+    const members = new LouProposing();
+    await expect(louProposeTool(made(), members).run({ changes: [shift] }, { role: "member", userId: USER_ME, reader: reads })).rejects.toThrow(
+      "Change 1: There is no such operation for this person. Use a name from your list exactly as written. None of these changes was kept.",
+    );
+    expect(members.proposals).toEqual([]);
+  });
+
+  it("has a sentence about the person for every change the app refuses once they have left", () => {
+    expect(Object.keys(LOU_STILL_ON_THE_TEAM).toSorted()).toEqual(["POST /v1/on-call", "POST /v1/planner/time-off"]);
+    for (const op of Object.keys(LOU_STILL_ON_THE_TEAM)) expect(Object.keys(LOU_WHY_NOT.already_left.of), op).toContain(op);
   });
 
   it("keeps nothing where whose days they are reads like another of the crew", async () => {
@@ -1173,5 +1227,97 @@ describe("what a record's own state rules out, at the propose tool", () => {
       expect(Object.hasOwn(LOU_WHY_NOT, why), why).toBe(true);
       expect(LOU_RULED_OUT[why as keyof typeof LOU_RULED_OUT]).toMatch(/^[A-Z].*\.$/u);
     }
+  });
+});
+
+describe("a shift that is there already, at the propose tool", () => {
+  const SHIFT = "99999999-0000-4000-8000-000000000003";
+  const [FROM, UNTIL] = ["2026-03-10T22:00:00Z", "2026-03-11T12:00:00Z"];
+  const PUT = { op: "POST /v1/on-call", body: { user_id: "L1.1", starts_at: FROM, ends_at: UNTIL } };
+  const OFF = { op: "DELETE /v1/on-call/:id", ids: { id: "L2.1" } };
+  const TOLD = "None of these changes was kept. To tell the person why, write [[why W1]] on a line of its own, and no sentence of your own about it.";
+  const asked = (answers: { held?: LouRow[]; twin?: LouRow[] }, changes: unknown[], locale: "en" | "fr" = "en") => {
+    const selects: LouQuery[] = [];
+    const usual = reader();
+    const reads: LouReader = {
+      read(query) {
+        selects.push(query);
+        if (query.text.includes(" as lou_left from ")) return Promise.resolve([{ lou_left: false }]);
+        if (query.text.includes(" as lou_holds")) return Promise.resolve(answers.held ?? [{ lou_holds: false }]);
+        if (query.text.includes(" as lou_twin from ")) return Promise.resolve(answers.twin ?? [{ lou_twin: false }]);
+        if (query.text.includes('from "on_call_shifts" as r')) {
+          return Promise.resolve([{ lou_id: SHIFT, lou_part: null, who: "Jo Sample", first: FROM, last: UNTIL, one: false, line: null, lou_from: [USER_1, null], lou_crew: USER_1 }]);
+        }
+        return usual.read(query);
+      },
+    };
+    const ledger = new LouLedger({ timezone: "America/Toronto", locale, now: new Date("2026-03-10T15:00:00Z") });
+    ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
+    ledger.record("query", { table: "on_call_shifts", columns: ["starts_at"] }, { rows: [{ starts_at: FROM }], more: false, ids: [SHIFT] });
+    const proposing = new LouProposing();
+    const told = louProposeTool(ledger, proposing).run({ changes }, { role: "owner", userId: USER_ME, reader: reads });
+    return { proposing, told, selects, ledger };
+  };
+
+  it("keeps no second shift for somebody who is on call for the whole of that time already, and asks with the request's own person and times", async () => {
+    const twice = asked({ held: [{ lou_holds: true }] }, [PUT]);
+    await expect(twice.told).rejects.toThrow(`Change 1: That person already holds that for the whole of that time, so there is nothing to add. ${TOLD}`);
+    expect(twice.proposing.proposals).toEqual([]);
+    expect([...twice.ledger.whys]).toEqual([[1, "Jo Sample (Member) is already on call for the whole of that time, so there is nothing to add."]]);
+    const reads = twice.selects.filter((one) => one.text.includes(" as lou_holds"));
+    expect(reads.map((one) => one.values)).toEqual([[USER_1, FROM, UNTIL]]);
+    // Only a shift for every number covers it, and only one that starts no later and ends no sooner, to the minute as a card shows a time.
+    expect(reads[0]?.text).toContain(
+      `from "on_call_shifts" as r where r."user_id" = $1::uuid and r."phone_number_id" is null and date_trunc('minute', r."starts_at") <= date_trunc('minute', $2::timestamptz) and date_trunc('minute', r."ends_at") >= date_trunc('minute', $3::timestamptz)`,
+    );
+    // In French.
+    const french = asked({ held: [{ lou_holds: true }] }, [PUT], "fr");
+    await expect(french.told).rejects.toThrow(/\[\[why W1\]\]/u);
+    expect([...french.ledger.whys]).toEqual([[1, "Jo Sample (Membre) est déjà de garde pendant toute cette période. Il n'y a rien à ajouter."]]);
+  });
+
+  it.each([
+    ["no answer", []],
+    ["an answer that is neither yes nor no", [{ lou_holds: "f" }]],
+  ])("keeps no shift where whether they hold one came back as %s", async (_what, held) => {
+    const unread = asked({ held }, [PUT]);
+    await expect(unread.told).rejects.toThrow(`Change 1: Loonext could not read who that is, so this change is theirs to make in the app. ${TOLD}`);
+    expect(unread.proposing.proposals).toEqual([]);
+  });
+
+  it("keeps the removal of a shift that stands alone, and none where another reads the same", async () => {
+    const alone = asked({}, [OFF]);
+    await alone.told;
+    expect(alone.proposing.proposals).toMatchObject([{ op: "DELETE /v1/on-call/:id", ids: { id: SHIFT }, press: "careful" }]);
+    const twins = alone.selects.filter((one) => one.text.includes(" as lou_twin from "));
+    expect(twins.map((one) => one.values)).toEqual([[SHIFT]]);
+    // The same person, the same times to the minute and the same numbers, in another row the person asking may read.
+    expect(twins[0]?.text).toContain(
+      `select exists (select 1 from "on_call_shifts" as o where o.id <> r.id and o."user_id" is not distinct from r."user_id" and date_trunc('minute', o."starts_at") is not distinct from date_trunc('minute', r."starts_at") and date_trunc('minute', o."ends_at") is not distinct from date_trunc('minute', r."ends_at") and o."phone_number_id" is not distinct from r."phone_number_id") as lou_twin`,
+    );
+
+    const twice = asked({ twin: [{ lou_twin: true }] }, [OFF]);
+    await expect(twice.told).rejects.toThrow(`Change 1: Another one reads the same as that one, so taking one away would leave the other. It is theirs to do in the app. ${TOLD}`);
+    expect(twice.proposing.proposals).toEqual([]);
+    expect([...twice.ledger.whys]).toEqual([
+      [1, "Jo Sample on call (Tuesday, March 10, 2026 at 6:00 p.m. to Wednesday, March 11, 2026 at 8:00 a.m.) is there twice, so removing one would leave the other in place. That one is yours to do in the app."],
+    ]);
+    const french = asked({ twin: [{ lou_twin: true }] }, [OFF], "fr");
+    await expect(french.told).rejects.toThrow(/\[\[why W1\]\]/u);
+    expect([...french.ledger.whys][0]?.[1]).toMatch(/^Jo Sample de garde \(Du .* au .*\) est là deux fois, alors en retirer un laisserait l'autre en place\. C'est à vous de le faire dans l'application\.$/u);
+  });
+
+  it.each([
+    ["no answer", []],
+    ["an answer that is neither yes nor no", [{ lou_twin: null }]],
+  ])("keeps no removal where whether another reads the same came back as %s", async (_what, twin) => {
+    const unread = asked({ twin }, [OFF]);
+    await expect(unread.told).rejects.toThrow(`Change 1: Loonext could not tell what that would do to the record as it stands, so this change is theirs to make in the app. ${TOLD}`);
+    expect(unread.proposing.proposals).toEqual([]);
+  });
+
+  it("has a sentence for each of the two, for the change it stops and no other", () => {
+    expect(Object.keys(LOU_WHY_NOT.holds_already.of)).toEqual(Object.keys(LOU_ONCE_ONLY));
+    expect(Object.keys(LOU_WHY_NOT.there_twice.of)).toEqual(Object.entries(LOU_ONLY_WHILE).filter(([, only]) => only.twins !== undefined).map(([op]) => op));
   });
 });

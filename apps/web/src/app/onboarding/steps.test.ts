@@ -476,8 +476,15 @@ describe(stepProgress, () => {
     expect(stepProgress("name")).toEqual({ index: 1, total: 3 });
     expect(stepProgress("plan")).toEqual({ index: 3, total: 3 });
     expect(stepProgress("business")).toEqual({ index: 1, total: 4 });
-    expect(stepProgress("business", "contact")).toEqual({ index: 3, total: 4 });
+    expect(stepProgress("business", { part: "contact" })).toEqual({ index: 3, total: 4 });
     expect(stepProgress("texting")).toEqual({ index: 4, total: 4 });
+  });
+
+  it("moves with every screen of bringing a number", () => {
+    const seen = (["number", "carrier", "address", "timing"] as const).map((port) => stepProgress("number", { port }));
+    expect(seen.map(({ index }) => index)).toEqual([3, 4, 5, 6]);
+    expect(stepProgress("plan", { bringsNumber: true })).toEqual({ index: 7, total: 7 });
+    expect(seen.every(({ total }) => total === 7)).toBe(true);
   });
 });
 

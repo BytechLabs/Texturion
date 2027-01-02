@@ -511,4 +511,92 @@ begin
   end if;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- OC-10: two people put down for the same evening. The one put down last is rung, and the
+-- list names that person alone.
+-- OC-11: somebody covered for one evening is listed from when they are rung again.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_company uuid := '6a000000-0000-4000-8000-0000000000c2';
+  v_number uuid := '6a000000-0000-4000-8000-0000000000f3';
+  v_sam uuid := '6a000000-0000-4000-8000-00000000000a';
+  v_dana uuid := '6a000000-0000-4000-8000-00000000000b';
+  v_lee uuid := '6a000000-0000-4000-8000-00000000000c';
+  v_six timestamptz := '2026-10-07T22:00:00Z';
+  v_eight timestamptz := '2026-10-08T12:00:00Z';
+  v_rota text;
+begin
+  insert into public.phone_numbers (id, company_id, provisioning_key, country, number_e164, status)
+  values (v_number, v_company, 'oncall-3', 'US', '+12125557303', 'active');
+
+  insert into public.company_members (company_id, user_id, role)
+  select v_company, who, 'member' from unnest(array[v_sam, v_dana, v_lee]) who
+  on conflict do nothing;
+
+  -- The older shift has the higher id, so the id alone would pick the wrong one.
+  insert into public.on_call_shifts (id, company_id, user_id, starts_at, ends_at, created_at) values
+    ('6a000000-0000-4000-8000-00000000d00f'::uuid, v_company, v_sam, v_six, v_eight, v_six - interval '3 hours'),
+    ('6a000000-0000-4000-8000-00000000d001'::uuid, v_company, v_dana, v_six, v_eight, v_six - interval '2 hours');
+
+  if public.api_on_call_now(v_company, v_number, v_six + interval '1 hour') is distinct from v_dana then
+    raise exception 'OC-10: the person put on call last is not the one who is rung';
+  end if;
+  select string_agg(r.user_id::text, ',') into v_rota
+    from public.api_on_call_rota(v_company, v_six - interval '1 hour') r;
+  if v_rota is distinct from v_dana::text then
+    raise exception 'OC-10: the list names somebody who is never rung: %', v_rota;
+  end if;
+
+  -- Written down at the same moment too: still one answer, and the list gives the same.
+  update public.on_call_shifts set created_at = v_six - interval '2 hours' where company_id = v_company;
+  select string_agg(r.user_id::text, ',') into v_rota
+    from public.api_on_call_rota(v_company, v_six) r;
+  if v_rota is distinct from public.api_on_call_now(v_company, v_number, v_six)::text then
+    raise exception 'OC-10: the list and the phone name two different people: %', v_rota;
+  end if;
+
+  -- Somebody who left the team covers nobody.
+  update public.on_call_shifts set created_at = v_six - interval '1 hour'
+   where company_id = v_company and user_id = v_dana;
+  update public.company_members set deactivated_at = now() where company_id = v_company and user_id = v_dana;
+  select string_agg(r.user_id::text, ',') into v_rota from public.api_on_call_rota(v_company, v_six) r;
+  if v_rota is distinct from v_sam::text
+     or public.api_on_call_now(v_company, v_number, v_six) is distinct from v_sam then
+    raise exception 'OC-10: somebody who left the team still holds the phone: %', v_rota;
+  end if;
+  update public.company_members set deactivated_at = null where company_id = v_company and user_id = v_dana;
+
+  delete from public.on_call_shifts where company_id = v_company and user_id = v_dana;
+  if public.api_on_call_now(v_company, v_number, v_six) is distinct from v_sam then
+    raise exception 'OC-10: ending the newer shift did not bring the older one back';
+  end if;
+
+  -- Lee has the week, Sam tonight.
+  insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at)
+  values (v_company, v_lee, v_six - interval '2 days', v_six + interval '5 days');
+  select string_agg(r.user_id::text || ' ' || extract(epoch from r.starts_at - v_six)::int / 3600, ',' order by r.starts_at)
+    into v_rota from public.api_on_call_rota(v_company, v_six + interval '1 hour') r;
+  if v_rota is distinct from v_sam::text || ' 0,' || v_lee::text || ' 14' then
+    raise exception 'OC-11: covered tonight, back in the morning was expected: %', v_rota;
+  end if;
+  -- Before the evening Lee is on call, and has been for two days.
+  select string_agg(r.user_id::text || ' ' || extract(epoch from r.starts_at - v_six)::int / 3600, ',' order by r.starts_at)
+    into v_rota from public.api_on_call_rota(v_company, v_six - interval '1 hour') r;
+  if v_rota is distinct from v_lee::text || ' -48,' || v_sam::text || ' 0' then
+    raise exception 'OC-11: the week and tonight were expected: %', v_rota;
+  end if;
+
+  -- A shift for one number says nothing about the others, so both are listed.
+  insert into public.on_call_shifts (company_id, user_id, phone_number_id, starts_at, ends_at)
+  values (v_company, v_dana, v_number, v_six, v_eight);
+  if (select count(*) from public.api_on_call_rota(v_company, v_six + interval '1 hour')) is distinct from 3 then
+    raise exception 'OC-11: a shift for one number took another shift off the list';
+  end if;
+  if exists (select 1 from public.api_on_call_rota('6a000000-0000-4000-8000-0000000000c1'::uuid, v_six) r
+              join public.on_call_shifts s on s.id = r.id where s.company_id = v_company) then
+    raise exception 'OC-11: another workspace''s shift is on the list';
+  end if;
+end $$;
+
 rollback;

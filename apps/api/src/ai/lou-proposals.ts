@@ -55,6 +55,7 @@ export const LOU_PATH_TABLES: Readonly<Record<string, Readonly<Record<string, st
   "lead-sources": { id: "lead_sources" },
   members: { id: "company_members" },
   messages: { id: "messages" },
+  "on-call": { id: "on_call_shifts" },
   "payment-requests": { id: "payment_requests" },
   planner: { id: "member_time_off" },
   quotes: { id: "quotes" },
@@ -150,6 +151,7 @@ export const LOU_FIELD_TABLES: Readonly<Record<string, string>> = {
   mention_user_ids: PERSON,
   worker_id: PERSON,
   reassign_to: PERSON,
+  user_id: PERSON,
 };
 
 /** `ids` names rows of the table the route is about: a set of tasks, of customers, of conversations, of texts. */
@@ -162,10 +164,10 @@ const SET_OF: Readonly<Record<string, string>> = {
 
 /**
  * Fields that take an id and that Lou cannot fill yet: a block on the planner, a checklist
- * line, what the Trash holds, who is on call, a saved view. A request that needs one is not proposed. The test beside
+ * line, what the Trash holds, a saved view. A request that needs one is not proposed. The test beside
  * this file fails when a body gains an id field that is in neither list.
  */
-export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id", "user_id", "view_id"];
+export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id", "view_id"];
 
 /** The table a body field's record is of, or undefined where the field takes no record. */
 function tableFor(field: string, first: string): string | undefined {
@@ -286,16 +288,20 @@ export const LOU_NEVER_ONESELF: Readonly<Record<string, LouNeverOneself>> = {
  */
 export const LOU_STILL_ON_THE_TEAM: Readonly<Record<string, string>> = {
   "POST /v1/planner/time-off": "assignee_id",
+  "POST /v1/on-call": "user_id",
 };
 
 /**
- * Operations about days to come, by the field of the body that holds the last of them. The
- * app's own picker starts at today, and a model gets a year wrong easily: days that are
- * over where the workspace is are not proposed.
+ * Operations about days or a time to come, by the field of the body that holds the last of
+ * them. The app's own picker starts at today, and a model gets a year wrong easily: days
+ * that are over where the workspace is are not proposed, and neither is a time that has passed.
  */
 export const LOU_NOT_OVER: Readonly<Record<string, string>> = {
   "POST /v1/planner/time-off": "to",
+  "POST /v1/on-call": "ends_at",
 };
+
+
 
 /**
  * Why a record, as it stands, rules a change out, or would make something else of it than
@@ -313,7 +319,9 @@ export type LouRuledOut =
   /** It was called off with nobody's name on that: the app does not take such a one back. */
   | "called_off"
   /** The app may remove the record: it is for a quote, and no text of it is kept. */
-  | "would_remove";
+  | "would_remove"
+  /** Another record reads the same, so the change would leave one like it standing and no card could say which. */
+  | "there_twice";
 
 /**
  * Operations a record's own state decides. The app refuses one, does nothing, or does
@@ -321,13 +329,16 @@ export type LouRuledOut =
  * tool reads the record as the person, and a press reads it again before it sends
  * anything. `param` is the part of the path that names the record, `reads` the columns
  * read of it, each as text or as nothing, and `rules` says why not, as the route itself
- * decides it.
+ * decides it. `twins` are the columns that say all a person reads of such a record: where
+ * another record of the table holds the same in each, taking this one away changes nothing
+ * a person would see, and it is not proposed.
  */
 export interface LouOnlyWhile {
   readonly param: string;
   readonly table: string;
   readonly reads: readonly string[];
   readonly rules: (held: Readonly<Record<string, string | null>>) => LouRuledOut | null;
+  readonly twins?: readonly string[];
 }
 
 const BY_HAND: ReadonlySet<string> = new Set(PAID_BY_HAND);
@@ -360,6 +371,33 @@ export const LOU_ONLY_WHILE: Readonly<Record<string, LouOnlyWhile>> = {
       return null;
     },
   },
+  // The app keeps two shifts that read the same side by side. With one of them gone the person is on call as before.
+  "DELETE /v1/on-call/:id": {
+    param: "id",
+    table: "on_call_shifts",
+    reads: [],
+    rules: () => null,
+    twins: ["user_id", "starts_at", "ends_at", "phone_number_id"],
+  },
+};
+
+/**
+ * Operations that give somebody a stretch of time, where the app would keep a second one
+ * over a stretch they hold already: such a one adds nothing, and taking it away later would
+ * change nothing either, so it is not proposed. `who`, `first` and `last` name the fields of
+ * the body and the columns of the table alike, and a row counts only where `all` holds
+ * nothing: a shift for one number does not cover the others.
+ */
+export interface LouOnceOnly {
+  readonly table: string;
+  readonly who: string;
+  readonly first: string;
+  readonly last: string;
+  readonly all: string;
+}
+
+export const LOU_ONCE_ONLY: Readonly<Record<string, LouOnceOnly>> = {
+  "POST /v1/on-call": { table: "on_call_shifts", who: "user_id", first: "starts_at", last: "ends_at", all: "phone_number_id" },
 };
 
 /** One request, ready to be written down for its person's press. */
@@ -558,6 +596,21 @@ export function louChangeSize(change: LouChange, ledger: LouLedger): number | Lo
 /** The day it is where the workspace is, written as the database writes a day. */
 function louToday(showing: { readonly timezone: string; readonly now?: Date }): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: showing.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(showing.now ?? new Date());
+}
+
+/** A time written whole, as a route takes one: a day, a clock and where it is counted from. */
+const A_TIME = /^\d{4}-\d{2}-\d{2}T/u;
+
+/**
+ * Whether what a request is about is over, where its operation is only for what is to come:
+ * a last day before today where the workspace is, or a time that has passed, whatever day it
+ * is on. Asked when a change is proposed and again when it is pressed, since a card can wait.
+ */
+export function louIsOver(op: string, body: unknown, showing: { readonly timezone: string; readonly now?: Date }): "day" | "time" | null {
+  const last: unknown = Object.hasOwn(LOU_NOT_OVER, op) && isRecord(body) ? body[LOU_NOT_OVER[op] ?? ""] : undefined;
+  if (typeof last !== "string") return null;
+  if (A_TIME.test(last)) return new Date(last).getTime() > (showing.now ?? new Date()).getTime() ? null : "time";
+  return last < louToday(showing) ? "day" : null;
 }
 
 interface Pointed {
@@ -777,8 +830,11 @@ export async function louResolveChange(
         const own = checked.problems.filter((problem) => servers?.names.every((name) => !problem.startsWith(`${servers.in}.${name}:`)) ?? true);
         return { ok: false, why: "not_valid", problems: own.length > 0 ? own : checked.problems };
       }
-      const last: unknown = Object.hasOwn(LOU_NOT_OVER, kept.op) ? (isRecord(checked.body) ? checked.body : {})[LOU_NOT_OVER[kept.op] ?? ""] : undefined;
-      if (typeof last === "string" && last < today) {
+      const past = louIsOver(kept.op, checked.body, ledger.showing);
+      if (past === "time") {
+        return { ok: false, why: "not_valid", problems: [`body.${LOU_NOT_OVER[kept.op] ?? ""}: that time has passed. It is ${(ledger.showing.now ?? new Date()).toISOString()} now, so give a time still to come`] };
+      }
+      if (past === "day") {
         return { ok: false, why: "not_valid", problems: [`body.${LOU_NOT_OVER[kept.op] ?? ""}: that day is over. It is ${today} today, so give days from today on`] };
       }
       // A route that is not strict reads a request and drops what it does not know. What Lou wrote and the route

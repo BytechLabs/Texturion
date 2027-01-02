@@ -32,8 +32,14 @@ function planWith(customer_text: { customer: string; on: boolean } | null) {
   };
 }
 
-async function book(texts: string[], saved: object, asked?: object, there: object[] = []) {
+function stubbed(offers: object[] = []) {
   const sb = supabaseStub(env);
+  sb.on("POST", "/rest/v1/rpc/api_visit_offers", () => offers);
+  return sb;
+}
+
+async function book(texts: string[], saved: object, asked?: object, there: object[] = []) {
+  const sb = stubbed();
   sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
   sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith({ customer: "Ana", on: false }));
   sb.on("GET", "/rest/v1/task_assignees", () => []);
@@ -93,7 +99,7 @@ describe("booking a visit", () => {
 
   it("moves a booking to a day outside the week, keeps what it holds and can put it back", async () => {
     const id = "77777777-0000-4000-8000-0000000000b1";
-    const sb = supabaseStub(env);
+    const sb = stubbed();
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
     sb.on("GET", "/rest/v1/task_schedule_blocks", () => [
@@ -178,7 +184,7 @@ describe("booking a visit", () => {
   });
 
   it("makes the task repeat from the visit, and Undo takes that back too", async () => {
-    const sb = supabaseStub(env);
+    const sb = stubbed();
     const repeat_undo = { task_id: TASK_ID, due_on: null, due_at: null };
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
@@ -205,7 +211,8 @@ describe("booking a visit", () => {
 
   it("shows where a day's visits would go, and refuses a day that has passed", async () => {
     const visit = "5e000000-0000-4000-8000-000000000001";
-    const sb = supabaseStub(env);
+    // Somebody else may still pick an hour in the middle of where it goes.
+    const sb = stubbed([{ task_id: "other", times: [{ starts_at: "2027-01-08T15:00:00Z", ends_at: "2027-01-08T17:00:00Z" }], assignee_ids: [MEMBER_ID], picked: null }]);
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => {
       const plan = planWith(null);
@@ -220,6 +227,7 @@ describe("booking a visit", () => {
     const move = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-07", { companyId: COMPANY_ID });
     await expect(move.json()).resolves.toMatchObject({
       to: "2027-01-08", remove: [], save: [{ id: visit, assignee_id: MEMBER_ID, date: "2027-01-08", start: "09:00", end: "11:00" }],
+      visits: [{ warning: { reason: "offered", customer: null } }],
     });
     // The two weeks on screen are read from their Monday.
     expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read").map(({ body }) => body)).toMatchObject([
@@ -235,7 +243,7 @@ describe("booking a visit", () => {
 
   it("shows where today's visits land when somebody runs late", async () => {
     vi.setSystemTime("2027-01-08T02:00:00Z");
-    const sb = supabaseStub(env);
+    const sb = stubbed([{ task_id: "other", times: [{ starts_at: "2027-01-08T04:00:00Z", ends_at: "2027-01-08T05:00:00Z" }], assignee_ids: [MEMBER_ID], picked: null }]);
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => ({
       ...planWith(null),
@@ -248,7 +256,7 @@ describe("booking a visit", () => {
     const ask = (query: string) => apiRequest(app, env, token, `/v1/planner/late?${query}`, { companyId: COMPANY_ID });
     // It is still the 7th in Toronto.
     await expect((await ask(`person=${MEMBER_ID}&by=60`)).json()).resolves.toMatchObject({
-      to: "2027-01-07", visits: [{ start: "22:30", was: { start: "21:30", end: "22:30" } }], save: [{ id: "b1", date: "2027-01-07", start: "22:30", end: "23:30" }],
+      to: "2027-01-07", visits: [{ start: "22:30", was: { start: "21:30", end: "22:30" }, warning: { reason: "offered" } }], save: [{ id: "b1", date: "2027-01-07", start: "22:30", end: "23:30" }],
     });
     expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read")[0].body).toMatchObject({ p_day: "2027-01-07", p_days: 4 });
     // The customer was told 21:50, twenty minutes after the visit was to begin.
@@ -259,7 +267,7 @@ describe("booking a visit", () => {
   });
 
   it("books what waits on paper, and refuses a day that has passed or somebody it doesn't know", async () => {
-    const sb = supabaseStub(env);
+    const sb = stubbed();
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
     stubFetch(jwksRoute(auth), sb.route);
@@ -275,10 +283,25 @@ describe("booking a visit", () => {
     expect(refused.map(({ status }) => status)).toEqual([422, 404]);
   });
 
+  it("says whose customer is picking a time, and books nothing for them", async () => {
+    const times = [{ starts_at: "2027-01-07T14:00:00Z", ends_at: "2027-01-07T16:00:00Z" }, { starts_at: "2027-01-07T18:00:00Z", ends_at: "2027-01-07T20:00:00Z" }];
+    const sb = stubbed([{ task_id: TASK_ID, times, assignee_ids: [MEMBER_ID], picked: null }]);
+    sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
+    sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
+    stubFetch(jwksRoute(auth), sb.route);
+    const token = await auth.token();
+    const ask = async (path: string) => {
+      const response = await apiRequest(app, env, token, path, { companyId: COMPANY_ID });
+      return response.json();
+    };
+    await expect(ask("/v1/planner?day=2027-01-07&days=1")).resolves.toMatchObject({ tasks: [{ id: TASK_ID, offer: { picked_at: null } }] });
+    await expect(ask("/v1/planner/fill?from=2027-01-07")).resolves.toMatchObject({ visits: [], save: [], left: 0 });
+  });
+
   it("saves days off, says what is still booked, and tells whoever plans the work", async () => {
     vi.mocked(tellTimeOff).mockClear();
     const OFF_ID = "99999999-0000-4000-8000-000000000001";
-    const sb = supabaseStub(env);
+    const sb = stubbed();
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_time_off_add", () => ({ outcome: "ok", id: OFF_ID, visits: 1, first_visit: "2027-01-07" }));
     sb.on("POST", "/rest/v1/rpc/api_time_off_remove", () => ({ outcome: "ok", assignee_id: MEMBER_ID, from: "2027-01-07", to: "2027-01-08" }));

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  carrierAsksByText,
   isPortDated,
   needsHumanHelp,
   PORT_DATED_ADVICE,
@@ -72,7 +73,7 @@ export function portRowLine(port: PortRequest, t: Translate): string {
       ? t("settingsMore.portRowDate", { date: switchDate(port.foc_date, t) })
       : t(PORT_STEP_LABELS.date_confirmed);
   }
-  return t("settingsMore.portRowWaiting");
+  return t(carrierAsksByText(port) ? "settingsMore.portRowAnswerText" : "settingsMore.portRowWaiting");
 }
 
 const STEP_WORDS = {
@@ -128,7 +129,9 @@ function stateSentence(port: PortRequest, ui: PortUiState, t: Translate): string
   if (port.status === "draft") {
     return ui.documentsPending ? t("settingsMore.portStateDocumentsPending") : null;
   }
-  return t("settingsMore.portStateSubmitted");
+  return carrierAsksByText(port)
+    ? t("settingsMore.portStateSubmittedMobile", { number: formatPhone(port.phone_e164) })
+    : t("settingsMore.portStateSubmitted");
 }
 
 type Panel = "details" | "fix" | "cancel" | "help";

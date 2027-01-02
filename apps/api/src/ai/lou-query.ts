@@ -44,6 +44,11 @@ const STANDS_FOR: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 
 /** The most rows one query gives back. */
 export const LOU_QUERY_ROWS = 50;
+/**
+ * What can happen to money after it came in, by the columns that say so: it went back, some of
+ * it or all, or the customer's bank is asking about it. Read beside anything of such a record.
+ */
+export const LOU_SINCE_PAID: readonly string[] = ["amount_refunded_cents", "refunded_at", "disputed_at"];
 /** Rows given when the model does not say how many. */
 export const LOU_QUERY_DEFAULT_ROWS = 20;
 /** The most columns and the most conditions in one query. */
@@ -56,35 +61,36 @@ export const LOU_QUERY_CONDITIONS = 8;
  */
 export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   attachments: "files on a conversation, a task or a contact",
-  calls: "phone calls, with who called, the outcome and when",
-  company_members: "the crew: one row for each person, with their role",
+  calls: "phone calls",
+  company_members: "the crew, each with their role",
   contact_addresses: "addresses of a contact",
-  contact_phones: "extra phone numbers of a contact",
-  contact_tags: "which tags are on which contact",
+  contact_phones: "a contact's extra numbers",
+  contact_tags: "tags on a contact",
   contacts: "customers and other people the business texts or calls",
-  conversation_events: "what happened in a conversation besides texts: assigned, closed, tagged",
-  conversation_summaries: "short summaries of long conversations",
+  conversation_events: "what happened in a conversation besides texts",
+  conversation_summaries: "summaries of long conversations",
   conversations: "one thread of texts with a contact on one phone number",
-  job_ratings: "the rating a customer gave after a task was done",
-  lead_sources: "where customers say they heard of the business",
+  job_ratings: "a customer's rating of a done task",
+  lead_sources: "where customers heard of the business",
   member_time_off: "days a crew member is off",
-  message_attachments: "pictures and files in a text",
+  message_attachments: "files in a text",
   messages: "texts in and out, and the crew's notes in a conversation",
-  opt_outs: "phone numbers that asked not to be texted",
+  on_call_shifts: "who is on call now or later; no phone number means every number",
+  opt_outs: "numbers that asked for no texts",
   payment_requests: "payment requests sent to customers, and whether they were paid",
   phone_numbers: "the business's phone numbers",
-  profiles: "the name of each person on the crew, by their user id",
+  profiles: "each crew member's name, by user id",
   quotes: "quotes sent to customers, and whether they were accepted",
   scheduled_messages: "texts set to go out later",
-  tags: "the tags the business uses",
+  tags: "the business's tags",
   task_assignees: "who is assigned to which task",
   task_comments: "the crew's comments on a task",
-  task_events: "what changed on a task, and who changed it",
+  task_events: "what changed on a task, and by whom",
   task_schedule_blocks: "when a task is booked on the planner, and for whom",
-  task_series: "the rule of a task that repeats",
-  task_tags: "which tags are on which task",
+  task_series: "how a task repeats",
+  task_tags: "tags on a task",
   tasks: "work to do, with its due time, its address and whether it is done",
-  templates: "saved texts the crew reuses",
+  templates: "texts the crew reuses",
 };
 
 const OPERATORS = ["=", "!=", "<", "<=", ">", ">=", "contains", "in", "empty"] as const;
@@ -626,6 +632,10 @@ export interface LouSelect {
   readonly limit: number | null;
   /** The name each such column comes back under, and the name its row should carry. */
   readonly names: Readonly<Record<string, string>>;
+  /** Columns nobody asked for that say what happened to money since it came in, by the name their rows carry. */
+  readonly since: readonly string[];
+  /** The currency read only for an amount among them. */
+  readonly sinceIn: readonly string[];
 }
 
 /**
@@ -657,13 +667,16 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
       query: louSql`select ${value} as value, count(*)::int as count from ${from}${where} group by ${value} order by count(*) desc limit ${LOU_QUERY_ROWS + 1}`,
       limit: LOU_QUERY_ROWS,
       names: {},
+      since: [],
+      sinceIn: [],
     };
   }
   if (input.count === true) {
-    return { query: louSql`select count(*)::int as count from ${from}${where}`, limit: null, names: {} };
+    return { query: louSql`select count(*)::int as count from ${from}${where}`, limit: null, names: {}, since: [], sinceIn: [] };
   }
 
   const wanted = new Map<string, Path>();
+  const sinceOf = new Map<string, Path>();
   for (const column of Array.isArray(input.columns) ? input.columns : []) {
     const read = path(table, column);
     wanted.set(keyOf(read), read);
@@ -676,6 +689,14 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
     if (read.column.endsWith("_cents") && own(own(LOU_READABLE, read.table), "status") !== undefined) {
       const status = { ...read, column: "status", kind: own(own(LOU_READABLE, read.table), "status") ?? "text" };
       if (!wanted.has(keyOf(status))) wanted.set(keyOf(status), status);
+    }
+    // Nor anything of a record that money came in for without what happened to that money since: "paid" beside a
+    // payment that was refunded, or that the customer's bank is asking about, would read as money kept.
+    for (const what of LOU_SINCE_PAID) {
+      const kind = own(own(LOU_READABLE, read.table), what);
+      if (kind === undefined) continue;
+      const after = { ...read, column: what, kind };
+      sinceOf.set(keyOf(after), after);
     }
     // Nor a customer's name without the link it was reached by, and the customer's number. An empty name alone
     // would not say which it is: no customer, a customer saved with no name, or one this person cannot read.
@@ -692,6 +713,19 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
       const direction = { ...read, column: "direction", kind: own(own(LOU_READABLE, "messages"), "direction") ?? "text" };
       if (!wanted.has(keyOf(direction))) wanted.set(keyOf(direction), direction);
     }
+  }
+  // One that was asked for itself is the asker's, and stays whatever it holds.
+  const since: string[] = [];
+  const sinceIn: string[] = [];
+  for (const [key, after] of sinceOf) {
+    if (wanted.has(key)) continue;
+    wanted.set(key, after);
+    since.push(key);
+    // An amount that went back is shown as money, so its currency is read with it.
+    const currency = { ...after, column: "currency", kind: "text" };
+    if (!after.column.endsWith("_cents") || own(own(LOU_READABLE, after.table), "currency") === undefined || wanted.has(keyOf(currency))) continue;
+    wanted.set(keyOf(currency), currency);
+    sinceIn.push(keyOf(currency));
   }
   // A task read in the order of a time is read with whether it is done: one finished early is not the next one.
   const [ordered] = Array.isArray(input.order) ? (input.order as { column: string }[]) : [];
@@ -733,7 +767,7 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
 
   const limit = typeof input.limit === "number" ? input.limit : LOU_QUERY_DEFAULT_ROWS;
   // One more than asked, to say whether there are more without counting them all.
-  return { query: louSql`select ${select} from ${from}${where}${order} limit ${limit + 1}`, limit, names };
+  return { query: louSql`select ${select} from ${from}${where}${order} limit ${limit + 1}`, limit, names, since, sinceIn };
 }
 
 const value = { description: "Text, a number, true or false. For in: a list of them." };
@@ -796,7 +830,7 @@ export const louQueryTool: LouTool<LouQueryContext> = {
     return louQueryUnderstood(input, timezone);
   },
   async run(input, { reader, timezone }) {
-    const { query, limit, names } = louQuerySql(input, timezone, true);
+    const { query, limit, names, since, sinceIn } = louQuerySql(input, timezone, true);
     let rows;
     try {
       rows = await reader.read(query);
@@ -813,13 +847,17 @@ export const louQueryTool: LouTool<LouQueryContext> = {
     if (limit === null) return { rows };
     const read = rows.slice(0, limit);
     // A column read through a link goes back under the name it was asked by. The row's own id stays here, beside the rows.
-    const named = read.map((row) =>
+    const whole = read.map((row) =>
       Object.fromEntries(
         Object.entries(row)
           .filter(([name]) => name !== LOU_QUERY_OWN_ID)
           .map(([name, cell]) => [own(names, name) ?? name, cell]),
       ),
     );
+    // What happened to money since it came in is handed on only where a row read holds it: nothing, for nearly every record.
+    const empty = new Set(since.filter((name) => whole.every((row) => (row[name] ?? null) === null)));
+    if (since.every((name) => !name.endsWith("_cents") || empty.has(name))) for (const name of sinceIn) empty.add(name);
+    const named = empty.size === 0 ? whole : whole.map((row) => Object.fromEntries(Object.entries(row).filter(([name]) => !empty.has(name))));
     const more = rows.length > limit;
     // Rows of a table that has no id of its own, and the values of a count by a column, are told by none.
     if (!read.some((row) => Object.hasOwn(row, LOU_QUERY_OWN_ID))) return { rows: named, more };

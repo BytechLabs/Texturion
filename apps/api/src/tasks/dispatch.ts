@@ -90,7 +90,19 @@ export interface DispatchPlan {
 /** The plan as stored: a booking can be waiting for somebody to go. */
 export type StoredPlan = Omit<DispatchPlan, "blocks"> & {
   blocks: (Omit<DispatchBlock, "assignee_id"> & { assignee_id: string | null })[];
+  /** Only where a week is shown or filled. */
+  offers?: OpenOffer[];
 };
+
+/** Times a customer was texted for a task that still has no visit (D277). */
+export interface OpenOffer {
+  task_id: string;
+  times: { starts_at: string; ends_at: string }[];
+  /** Who would go. */
+  assignee_ids: string[];
+  /** The number they answered with, when that couldn't be booked by itself. */
+  picked: number | null;
+}
 
 export interface DispatchDetail {
   task_id: string;

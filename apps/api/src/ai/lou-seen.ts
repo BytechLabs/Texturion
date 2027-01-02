@@ -21,7 +21,7 @@ import type { LouCalled, LouNames, LouSeen } from "./lou-card";
 import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { louOperation } from "./lou-operations";
-import { LOU_NEVER_ONESELF, LOU_ONE_THING, LOU_ONLY_WHILE, LOU_STILL_ON_THE_TEAM, louFieldTable, louHeldEntries, louPathTables } from "./lou-proposals";
+import { LOU_NEVER_ONESELF, LOU_ONCE_ONLY, LOU_ONE_THING, LOU_ONLY_WHILE, LOU_STILL_ON_THE_TEAM, louFieldTable, louHeldEntries, louPathTables } from "./lou-proposals";
 import type { LouHeldPart, LouProposal, LouRuledOut } from "./lou-proposals";
 import { LOU_READABLE } from "./lou-query";
 import { louName, louSql } from "./lou-reader";
@@ -110,7 +110,7 @@ const listed = (...parts: readonly (string | null)[]): string | null => {
 };
 
 /** A name made with a customer in it: "Text to Avery Stone". Nothing where the customer has no name to give. */
-function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor"): Calling["name"] {
+function withWho(pattern: "textTo" | "quoteFor" | "paymentTo" | "callWith" | "timeOffFor" | "onCall"): Calling["name"] {
   return function named(row, said) {
     const who = words(row.who);
     if (who === null) return null;
@@ -137,6 +137,25 @@ function days(row: LouRow, said: Said): string | null {
   if (first === null || last === null) return null;
   const shown = (day: string): string => louShown(day, said.showing);
   return first === last ? shown(first) : filled(LOU_CARD_WORDS.names.daysThrough[said.at], { first: shown(first), last: shown(last) });
+}
+
+/** The stretch of time of the row, from its start to its end, as the person reads times. */
+function stretch(row: LouRow, said: Said): string | null {
+  const [first, last] = [words(row.first), words(row.last)];
+  if (first === null || last === null) return null;
+  return filled(LOU_CARD_WORDS.names.timesThrough[said.at], { first: louShown(first, said.showing), last: louShown(last, said.showing) });
+}
+
+/**
+ * When a shift runs, and the one number it is for where it is for one only. A shift for a
+ * number the person cannot read has nothing that says which it is, so it has no name.
+ */
+function shift(row: LouRow, said: Said): string | null {
+  const when = stretch(row, said);
+  if (when === null || typeof row.one !== "boolean") return null;
+  if (!row.one) return when;
+  const line = words(row.line);
+  return line === null ? null : listed(when, filled(LOU_CARD_WORDS.names.onlyFor[said.at], { line }));
 }
 
 /** Who wrote it and when. */
@@ -324,6 +343,16 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
     name: ownWords((row) => (row.direction === "note" ? "noWordsNote" : "noWords")),
     which: byAndAt,
     quoted: true,
+  },
+  // A shift is called by who is on call, and when it runs says which.
+  on_call_shifts: {
+    key: "id",
+    read: louSql`${member(louSql`r.user_id`)} as who, ${time(louSql`r.starts_at`)} as first, ${time(louSql`r.ends_at`)} as last, (r.phone_number_id is not null) as one, (select coalesce(nullif(btrim(n.label), ''), n.number_e164) from phone_numbers as n where n.id = r.phone_number_id limit 1) as line`,
+    from: louSql`jsonb_build_array(r.user_id, r.phone_number_id)`,
+    crew: louSql`r.user_id`,
+    // Who is on call alone does not say which of their shifts it is: without its times it has no name.
+    name: (row, said) => (shift(row, said) === null ? null : withWho("onCall")(row, said)),
+    which: shift,
   },
   payment_requests: {
     key: "id",
@@ -636,7 +665,9 @@ export type LouNotToThem =
   /** It is never done to them, as the app itself refuses. */
   | "stays"
   /** It names that same person again for what cannot be theirs. */
-  | "same_person";
+  | "same_person"
+  /** They hold it already for the whole of that time: a second one would add nothing. */
+  | "holds_already";
 
 /** What was found of a change that is not to be done to the one it names: why, which request, and the record that names them. */
 export interface LouNotToThemFound<Why extends LouNotToThem = LouNotToThem> {
@@ -707,6 +738,50 @@ export async function louRuledOut(proposals: readonly LouProposal[], reader: Lou
     }
     const why = only.rules(held);
     if (why !== null) return found(why);
+    if (only.twins !== undefined) {
+      let same = louSql`o.id <> r.id`;
+      // A time is told apart as a card shows it, to the minute: the app starts a shift at the second its button was pressed.
+      for (const column of only.twins) {
+        const [theirs, its] = [louSql`o.${louName(column)}`, louSql`r.${louName(column)}`];
+        const timed = own(own(LOU_READABLE, only.table) ?? {}, column) === "time";
+        same = timed ? louSql`${same} and ${toTheMinute(theirs)} is not distinct from ${toTheMinute(its)}` : louSql`${same} and ${theirs} is not distinct from ${its}`;
+      }
+      const [twin] = await reader.read(louSql`select exists (select 1 from ${louName(only.table)} as o where ${same}) as lou_twin from ${louName(only.table)} as r where r.id = ${id}::uuid limit 1`);
+      // Gone since it was read a moment ago, or an answer that is neither yes nor no: not known to stand alone.
+      if (typeof twin?.lou_twin !== "boolean") return found("unclear_state");
+      if (twin.lou_twin) return found("there_twice");
+    }
+  }
+  return null;
+}
+
+/** A time as every card shows one: its seconds left off. */
+function toTheMinute(moment: LouQuery): LouQuery {
+  return louSql`date_trunc('minute', ${moment})`;
+}
+
+/** A time written whole, as a route takes one. Anything else is not compared as a time. */
+const WHOLE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
+
+/**
+ * Whether any of these gives somebody a stretch of time they hold already, from before its
+ * start until after its end, told to the minute as a card shows it: the first found, or null. Read as the person, one read for each
+ * such change, before it is proposed and again before a press sends anything. What cannot be
+ * read is not known to be new.
+ */
+export async function louHeldAlready(proposals: readonly LouProposal[], reader: LouReader): Promise<LouNotToThemFound<"unreadable" | "holds_already"> | null> {
+  for (const proposal of proposals) {
+    const once = own(LOU_ONCE_ONLY, proposal.op);
+    if (once === undefined) continue;
+    const body = isRecord(proposal.body) ? proposal.body : {};
+    const [who, first, last] = [body[once.who], body[once.first], body[once.last]];
+    if (typeof who !== "string") return { why: "unreadable", proposal, who: null };
+    if (typeof first !== "string" || typeof last !== "string" || !WHOLE_TIME.test(first) || !WHOLE_TIME.test(last)) return { why: "unreadable", proposal, who };
+    const [row] = await reader.read(
+      louSql`select exists (select 1 from ${louName(once.table)} as r where r.${louName(once.who)} = ${who}::uuid and r.${louName(once.all)} is null and ${toTheMinute(louSql`r.${louName(once.first)}`)} <= ${toTheMinute(louSql`${first}::timestamptz`)} and ${toTheMinute(louSql`r.${louName(once.last)}`)} >= ${toTheMinute(louSql`${last}::timestamptz`)}) as lou_holds`,
+    );
+    if (typeof row?.lou_holds !== "boolean") return { why: "unreadable", proposal, who };
+    if (row.lou_holds) return { why: "holds_already", proposal, who };
   }
   return null;
 }

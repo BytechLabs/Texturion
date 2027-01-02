@@ -1,4 +1,8 @@
-import { registrationPhone, registrationPostalCode } from "@loonext/shared";
+import {
+  carrierAsksByText,
+  registrationPhone,
+  registrationPostalCode,
+} from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { TelnyxApiError, telnyxRequest, telnyxUpload } from "./client";
@@ -16,11 +20,11 @@ import { ensureMessagingProfile, fetchProvisioningCompany, lookupOwnedNumber, re
 import type { PhoneNumberRow } from './provisioning';
 import { assignNumbersToCampaign, fetchRegistrationRows } from "./registration";
 import { regionCode } from "./wizard";
-import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
 import { pushNumberNotice } from "../notifications/number-notice";
 import { pushPortCompleted } from "../notifications/port-completed";
-import { sendEmail } from "../email/send";
+import { emailTeam } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import type { Env } from "../env";
 import { captureException } from "../observability/capture";
 
@@ -570,11 +574,10 @@ export async function sendPortEmail(
   env: Env,
   db: SupabaseClient,
   companyId: string,
-  copy: { subject: string; text: string; html: string },
+  write: WriteEmail,
 ): Promise<void> {
   try {
-    const to = await billingRecipients(env, companyId, db, "numbers.manage");
-    if (to.length > 0) await sendEmail(env, { to, ...copy });
+    await emailTeam(env, db, companyId, "numbers.manage", write);
   } catch (error) {
     // Best-effort side effect of an already-applied transition (like
     // registration.ts) — an email outage must not wedge the state machine.
@@ -825,7 +828,7 @@ async function runPortConfirmSteps(
     env,
     db,
     submitted.company_id,
-    portSubmittedCopy(submitted.phone_e164, env),
+    portSubmittedCopy(submitted.phone_e164, env, carrierAsksByText(submitted)),
   );
   return submitted;
 }

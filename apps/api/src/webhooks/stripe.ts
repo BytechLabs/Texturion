@@ -31,7 +31,7 @@ import {
   grantPrepaidYear,
   isPrepayCheckout,
 } from "../billing/prepay";
-import { billingRecipients, billingRecipientsByLocale } from "../billing/recipients";
+import { billingRecipientsByLocale } from "../billing/recipients";
 import { emailLedger, sendLedgered } from "../billing/send-ledgered";
 import { getStripe, retrieveSubscription, Stripe, stripeCryptoProvider } from '../billing/stripe';
 import type { AppEnv } from "../context";
@@ -41,6 +41,7 @@ import type { Env } from '../env';
 import { captureException, errorLogText, reportHandledFailure, workerEnv } from "../observability/capture";
 import { liveStripeEventRefusal } from "../environments/policy";
 import { renderEmailHtml } from "../email/html";
+import { emailReaders, teamReaders } from "../email/readers";
 import { sendEmail } from "../email/send";
 import { portDocumentsNeededCopy } from "../telnyx/emails";
 import { startPortSaga } from "../telnyx/porting";
@@ -524,15 +525,8 @@ async function noticeHeldNumbers(
       const companyName =
         (data?.[0] as { name?: string } | undefined)?.name ?? "your workspace";
 
-      const billing = `${env.APP_ORIGIN}/settings/billing`;
-      const { subject, text } = heldNumbersCopy({
-        companyName,
-        plan: args.plan,
-        allowance: args.allowance,
-        held: args.held,
-      });
-      const to = await billingRecipients(env, args.companyId, db);
-      if (to.length === 0) {
+      const readers = await teamReaders(db, args.companyId, "billing.manage");
+      if (readers.size === 0) {
         void captureException(
           env,
           heldNoticeNoRecipientsAlert({
@@ -543,16 +537,13 @@ async function noticeHeldNumbers(
         );
         return false;
       }
-
-      const email = await sendEmail(env, {
-        to,
-        subject,
-        text: `${text}${billing}\n\nLoonext`,
-        html: renderEmailHtml(`${text}${billing}\n\nLoonext`),
-        critical: true,
-        idempotencyKey: `${args.companyId}:${args.emailKey}`,
-      });
-      return email.id !== null;
+      return emailReaders(env, readers, heldNumbersCopy({
+        companyName,
+        plan: args.plan,
+        allowance: args.allowance,
+        held: args.held,
+        billingUrl: `${env.APP_ORIGIN}/settings/billing`,
+      }), { critical: true, idempotencyKey: `${args.companyId}:${args.emailKey}` });
     },
   });
 }
@@ -851,20 +842,17 @@ export async function handleCheckoutCompleted(
       await sendLedgered({
         ...emailLedger(db, companyId, key),
         send: async () => {
-          const to = await billingRecipients(env, companyId, db, "numbers.manage");
-          if (to.length === 0) {
+          const readers = await teamReaders(db, companyId, "numbers.manage");
+          if (readers.size === 0) {
             void captureException(env, "No contacts for the port documents notice", {
               source: "api",
               company_id: companyId,
             });
             return false;
           }
-          const email = await sendEmail(env, {
-            to,
-            ...portDocumentsNeededCopy(port.phone_e164, env),
+          return emailReaders(env, readers, portDocumentsNeededCopy(port.phone_e164, env), {
             idempotencyKey: `${companyId}:${key}`,
           });
-          return email.id !== null;
         },
       });
     }
@@ -1520,20 +1508,16 @@ async function handleInvoicePaymentFailed(
             : "Your Loonext payment failed: you can’t text or call out";
           const text = french
             ? [
-                "Bonjour,",
                 `Le paiement de l’abonnement Loonext de ${company.name} a échoué. Vous ne pouvez ni texter ni appeler pour l’instant. Les textos et les appels de vos clients entrent encore.`,
-                `Mettez à jour votre mode de paiement pour recommencer à texter et à appeler : ${portal}`,
+                `Mettre à jour le mode de paiement : ${portal}`,
                 invoiceUrl ? `Vous pouvez aussi régler la facture directement : ${invoiceUrl}` : "",
                 "Stripe tentera de prélever le paiement de nouveau au cours des deux prochaines semaines.",
-                "Loonext",
               ].filter(Boolean).join("\n\n")
             : [
-                "Hi,",
                 `A payment for ${company.name}'s Loonext subscription failed, so you can’t text or call out for now. Your customers’ texts and calls still come in.`,
-                `Update your payment method to text and call out again: ${portal}`,
-                invoiceUrl ? `You can also pay the open invoice directly: ${invoiceUrl}` : "",
+                `Update your payment method: ${portal}`,
+                invoiceUrl ? `You can also pay the open invoice directly here: ${invoiceUrl}` : "",
                 "Stripe retries the charge automatically over the next two weeks.",
-                "Loonext",
               ].filter(Boolean).join("\n\n");
           return sendEmail(env, {
             to,
@@ -1593,8 +1577,8 @@ async function handlePaymentActionRequired(
           ? "Action requise : confirmez votre paiement Loonext"
           : "Action needed: confirm your Loonext payment";
         const text = french
-          ? `Bonjour,\n\nVotre banque vous demande de confirmer le dernier paiement Loonext pour ${company.name}.\n\nConfirmez le paiement ici : ${link}\n\nLoonext`
-          : `Hi,\n\nYour bank needs you to confirm the latest Loonext payment for ${company.name}.\n\nConfirm the payment here: ${link}\n\nLoonext`;
+          ? `Votre banque vous demande de confirmer le dernier paiement Loonext pour ${company.name}.\n\nConfirmer le paiement : ${link}`
+          : `Your bank needs you to confirm the latest Loonext payment for ${company.name}.\n\nConfirm the payment: ${link}`;
         const email = await sendEmail(env, {
           to,
           subject,

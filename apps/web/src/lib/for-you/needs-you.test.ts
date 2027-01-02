@@ -59,7 +59,19 @@ describe("how many things need this member", () => {
         { ...told, id: "s2", conversation_id: "c2", phone_e164: "+14155550143", opted_out: true },
       ],
     });
-    expect(needsYou(data, NOW).map((need) => need.kind === "text_alert" && need.item.kind)).toEqual(["not_told", "not_told_opted_out"]);
+    expect(needsYou(data, NOW).map((need) => "kind" in need.item && need.item.kind)).toEqual(["not_told", "not_told_opted_out"]);
+  });
+
+  it("has a dispute to answer first, once for its conversation, and counts it (D365)", () => {
+    const contact = { name: "Maria", phone_e164: "+14155550142" };
+    const data = queue({
+      disputes: [{ conversation_id: "c1", answer_by: at(20, 9), contact }],
+      text_alerts: [{ conversation_id: "c1", kind: "text_failed", contact }, { conversation_id: "c2", kind: "text_failed", contact }],
+      totals: { waiting_on_you: 0, my_tasks: 0, triage_conversations: 0, triage_tasks: 0, distinct_work: 2 },
+    });
+    expect(needsYou(data, NOW).map(({ id, item }) => [id, "answer_by" in item])).toEqual([["c1", true], ["c2", false]]);
+    expect(needsYouCount(data, NOW)).toBe(2);
+    expect(needsYouCount({ ...data, text_alerts: [], totals: undefined }, NOW)).toBe(1);
   });
 
   it("is the rows with a server that sends no totals, each thing once", () => {

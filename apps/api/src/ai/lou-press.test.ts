@@ -38,6 +38,7 @@ const OWN_ROW = id(81);
 const LEFT_ROW = id(82);
 /** Days Sam is off. */
 const SAMS_DAYS = id(85);
+const SAMS_SHIFT = id(86);
 const OWNERS_ROW = id(83);
 const LEE = id(72);
 const KIM = id(73);
@@ -66,14 +67,20 @@ function world() {
   const reply = { name: "Thanks" };
   const avery = { name: "Avery Stone" };
   const asked: LouQuery[] = [];
+  /** What the rota answers about a shift: whether its person is on call over all of it already, and whether another reads the same. Null is an answer that is neither yes nor no. */
+  const rota: { held: boolean | null; twin: boolean | null } = { held: false, twin: false };
   const reader: LouReader = {
     read(query) {
       asked.push(query);
+      if (query.text.includes(" as lou_holds")) return Promise.resolve([{ lou_holds: rota.held }]);
+      if (query.text.includes(" as lou_twin from ")) return Promise.resolve([{ lou_twin: rota.twin }]);
       const table = /from "([a-z_]+)" as r/u.exec(query.text)?.[1] ?? "";
       const all = !query.text.includes(" as r where ");
       // Whose a row on the team is, is asked for one row by its id.
       const whose = query.text.includes(" as lou_whose,");
-      const wanted = whose ? [String(query.values[0])] : (query.values.find((value): value is string[] => Array.isArray(value)) ?? []);
+      // So is whether a record is there at all, before its state is judged.
+      const byId = whose || query.text.startsWith("select r.id::text as lou_id from ");
+      const wanted = byId ? [String(query.values[0])] : (query.values.find((value): value is string[] => Array.isArray(value)) ?? []);
       const held: Record<string, () => LouRow[]> = {
         company_members: () => [
           { lou_id: SAMS_ROW, lou_part: null, name: "Sam Sample", role: "member", gone: false, lou_from: [SAM], lou_whose: SAM, lou_left: false, lou_stays: "member" },
@@ -95,6 +102,7 @@ function world() {
           })),
         profiles: () => people.map((one) => ({ ...one })),
         member_time_off: () => [{ lou_id: SAMS_DAYS, lou_part: null, who: "Sam Sample", first: "2027-03-12", last: "2027-03-14", lou_from: [SAM], lou_crew: SAM }],
+        on_call_shifts: () => [{ lou_id: SAMS_SHIFT, lou_part: null, who: "Sam Sample", first: "2027-03-12T22:00:00Z", last: "2027-03-15T12:00:00Z", one: false, line: null, lou_from: [SAM, null], lou_crew: SAM }],
         tags: () => tags.map((one) => ({ ...one })),
         templates: () => [{ lou_id: REPLY, lou_part: null, name: reply.name, was_name: reply.name }],
         contacts: () => [{ lou_id: AVERY, lou_part: null, name: avery.name, number: "+12125550144", was_name: avery.name }],
@@ -147,7 +155,7 @@ function world() {
     if (request.method === "PATCH" && request.path === `/v1/contacts/${AVERY}` && typeof body.name === "string") avery.name = body.name;
     return Promise.resolve(answer ?? { status: 200, code: null });
   };
-  return { tasks, people, avery, reader, asked, sent, send, answers };
+  return { tasks, people, avery, reader, asked, sent, send, answers, rota };
 }
 
 type Kept = Record<string, unknown> & { id: string; status: string };
@@ -1170,6 +1178,106 @@ describe("a press for time off", () => {
     const pressed = await louPressSet(SET, [kept(1), kept(2)], p.as);
     expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done"]);
     expect(p.sent.map((one) => `${one.method} ${one.path}`)).toEqual(["POST /v1/planner/time-off", `PATCH /v1/tasks/${id(1)}`]);
+  });
+});
+
+describe("a press for who is on call", () => {
+  const shift = { user_id: SAM, starts_at: "2027-03-12T22:00:00Z", ends_at: "2027-03-15T12:00:00Z" };
+  const put = (more: Record<string, unknown> = {}): LouProposal => ({ op: "POST /v1/on-call", ids: {}, body: { ...shift, ...more }, query: null, press: "careful", reaches: [], leftOut: [], more: false });
+  const off = (): LouProposal => ({ op: "DELETE /v1/on-call/:id", ids: { id: SAMS_SHIFT }, body: null, query: null, press: "careful", reaches: [], leftOut: [], more: false });
+  const at = (p: Awaited<ReturnType<typeof pressing>>, now: string): LouPressing => ({ ...p.as, showing: { ...showing, now: new Date(now) } });
+
+  it("puts somebody on call with exactly who and when the card said", async () => {
+    const p = await pressing([put()], { role: "owner" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ id: kept(1), outcome: "done", code: null });
+    expect(p.sent).toEqual([{ method: "POST", path: "/v1/on-call", body: shift, key: kept(1), went: null }]);
+  });
+
+  it("takes a shift away by its id, and says so only on the route's yes", async () => {
+    const p = await pressing([off()], { role: "admin" });
+    await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ id: kept(1), outcome: "done", code: null });
+    expect(p.sent).toEqual([{ method: "DELETE", path: `/v1/on-call/${SAMS_SHIFT}`, body: null, key: kept(1), went: null }]);
+    // Somebody else took it away first: the route says it is gone, and nothing is called done.
+    const late = await pressing([off()], { role: "owner" });
+    late.answers.set(`/v1/on-call/${SAMS_SHIFT}`, { status: 404, code: "not_found" });
+    const pressed = await louPressOne(kept(1), late.as);
+    expect(pressed.outcome).not.toBe("done");
+  });
+
+  it.each([
+    ["a shift for one number only", put({ phone_number_id: null })],
+    ["a shift for one number, named", put({ phone_number_id: id(70) })],
+    ["a shift that ends before it starts", put({ starts_at: "2027-03-15T12:00:00Z", ends_at: "2027-03-12T22:00:00Z" })],
+  ])("sends nothing for a kept request that asks for %s", async (_what, proposal) => {
+    const p = await pressing([proposal], { role: "owner" });
+    const pressed = await louPressOne(kept(1), p.as);
+    expect(pressed.outcome).not.toBe("done");
+    expect(p.sent).toEqual([]);
+  });
+
+  it.each([
+    ["on call over all of that time by now", true],
+    ["somebody of whom that cannot be read", null],
+  ])("does not put somebody on call who is %s, though their card was true when it was made", async (_what, held) => {
+    const p = await pressing([put()], { role: "owner" });
+    // A colleague put them down in the app while the card waited, or the same was asked of Lou twice and the other card was pressed first.
+    p.rota.held = held;
+    const pressed = await louPressOne(kept(1), p.as);
+    expect(pressed.outcome).not.toBe("done");
+    expect(p.sent).toEqual([]);
+    // It asked with the request's own person and times, as the person pressing.
+    expect(p.asked.filter((query) => query.text.includes(" as lou_holds")).map((query) => query.values)).toEqual([[SAM, shift.starts_at, shift.ends_at]]);
+  });
+
+  it.each([
+    ["has one beside it that reads the same by now", true],
+    ["may have one beside it, for all the answer says", null],
+  ])("does not take a shift away that %s", async (_what, twin) => {
+    const p = await pressing([off()], { role: "owner" });
+    p.rota.twin = twin;
+    const pressed = await louPressOne(kept(1), p.as);
+    expect(pressed.outcome).not.toBe("done");
+    expect(p.sent).toEqual([]);
+    expect(p.asked.filter((query) => query.text.includes(" as lou_twin from ")).map((query) => query.values)).toEqual([[SAMS_SHIFT]]);
+  });
+
+  it("is an owner's or an admin's press, whoever the card was kept for", async () => {
+    for (const role of ["member", "read_only", "bookkeeper"] as const) {
+      for (const proposal of [put(), off()]) {
+        const p = await pressing([proposal], { role });
+        const pressed = await louPressOne(kept(1), p.as);
+        expect(pressed.outcome, `${role} ${proposal.op}`).not.toBe("done");
+        expect(p.sent, `${role} ${proposal.op}`).toEqual([]);
+      }
+    }
+  });
+
+  it("is not pressed once the shift is over, though its card was true when it was made", async () => {
+    const p = await pressing([put()], { role: "owner" });
+    // A card can wait. While the shift is still to come, or running, the press goes through.
+    const running = await pressing([put()], { role: "owner" });
+    await expect(louPressOne(kept(1), at(running, "2027-03-15T11:59:00Z"))).resolves.toMatchObject({ outcome: "done" });
+    // Once it has ended, nothing is sent.
+    for (const now of ["2027-03-15T12:00:00Z", "2027-03-20T09:00:00Z"]) {
+      const pressed = await louPressOne(kept(1), at(p, now));
+      expect(pressed.outcome, now).not.toBe("done");
+    }
+    expect(p.sent).toEqual([]);
+  });
+
+  it("does not add days off that are over by the time their card is pressed", async () => {
+    const days: LouProposal = {
+      op: "POST /v1/planner/time-off", ids: {}, body: { assignee_id: SAM, from: "2027-03-12", to: "2027-03-14", day: "2027-03-12", days: 7, undo: false }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false,
+    };
+    const onTheLastDay = await pressing([days], { role: "owner" });
+    await expect(louPressOne(kept(1), at(onTheLastDay, "2027-03-14T20:00:00Z"))).resolves.toMatchObject({ outcome: "done" });
+    const after = await pressing([days], { role: "owner" });
+    // The day is the workspace's: at four in the morning in Greenwich it is still the fourteenth in Toronto.
+    await expect(louPressOne(kept(1), at(after, "2027-03-15T03:30:00Z"))).resolves.toMatchObject({ outcome: "done" });
+    const over = await pressing([days], { role: "owner" });
+    const pressed = await louPressOne(kept(1), at(over, "2027-03-15T05:30:00Z"));
+    expect(pressed.outcome).not.toBe("done");
+    expect(over.sent).toEqual([]);
   });
 });
 

@@ -55,7 +55,7 @@ export default function PortAddressPage() {
       : t("onboarding.provinceLabel");
   const postalLabel =
     country === "US" ? t("onboarding.zipLabel") : t("onboarding.postalLabel");
-  const progress = stepProgress("number");
+  const progress = stepProgress("number", { port: "address" });
 
   function onContinue() {
     const isUs = country === "US";

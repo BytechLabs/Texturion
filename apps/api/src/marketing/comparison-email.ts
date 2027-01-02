@@ -191,6 +191,7 @@ export async function sendComparisonEmail(
     // "service message about your Loonext account" footer would both misdescribe
     // this email and sit underneath its unsubscribe line.
     kind: "commercial",
+    locale: row.consent_locale,
     headers: {
       // RFC 8058 one-click goes to the API, not the localized browser GET page
       // linked in the body. A mail client POSTs the marker below directly; a

@@ -206,8 +206,11 @@ const paymentsEn = {
     "Stripe's own card fee is the only deduction.",
   stripeOpenFailed: "Couldn't open Stripe. Try again in a moment.",
   refundedPart: "{refunded} of {amount} refunded",
-  disputedNote:
-    "Their bank has pulled this back. Stripe has emailed you what it needs.",
+  disputeAnswerBy: "Answer in Stripe by {date}",
+  disputeDeciding: "Waiting for their bank to decide",
+  disputeWon: "You won the dispute",
+  disputeLost: "You lost the dispute",
+  disputeLostAmount: "{amount} lost",
   // The customer's page (#224). Drawn in the BUSINESS's language, because the
   // reader has a relationship with them and not with us.
   linkUnavailableTitle: "This link isn't available",
@@ -357,8 +360,11 @@ const paymentsFr: Translated<typeof paymentsEn> = {
     "carte de Stripe sont retenus.",
   stripeOpenFailed: "Impossible d'ouvrir Stripe. Réessayez dans un moment.",
   refundedPart: "{refunded} sur {amount} remboursés",
-  disputedNote:
-    "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
+  disputeAnswerBy: "Répondez dans Stripe d'ici le {date}",
+  disputeDeciding: "Sa banque doit encore décider",
+  disputeWon: "Vous avez gagné la contestation",
+  disputeLost: "Vous avez perdu la contestation",
+  disputeLostAmount: "{amount} perdus",
   linkUnavailableTitle: "Ce lien n'est pas disponible",
   customerPageTitle: "Payer",
   paymentTo: "Paiement à {business}",
