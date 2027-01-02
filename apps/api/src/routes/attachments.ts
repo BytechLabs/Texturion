@@ -72,6 +72,7 @@ import type { Env } from "../env";
 import { hasLiveSubscription, PLAN_FILE_STORAGE_GB } from "../billing/plans";
 import type { LocalSubscriptionStatus, PlanId } from "../billing/plans";
 import { recordAuditFromRequest } from "../audit/log";
+import type { ErrorMessageReference } from "../http/errors";
 import { ApiError, errorResponse } from "../http/errors";
 import { captureException } from "../observability/capture";
 import { dispositionOptions } from "../storage/disposition";
@@ -316,7 +317,7 @@ type MintOutcome =
       ttlSeconds: number;
       variant: AttachmentVariant;
     }
-  | { kind: "refused"; code: ErrorCode; message: string }
+  | { kind: "refused"; code: ErrorCode; message: string; reference?: ErrorMessageReference }
   | { kind: "failed"; detail: string };
 
 /** One row found for a requested id, in whichever table it lives. */
@@ -1085,7 +1086,7 @@ attachmentsRoutes.get(
     ]);
     if (outcome.kind === "failed") throw new Error(outcome.detail);
     if (outcome.kind === "refused") {
-      return errorResponse(c, outcome.code, outcome.message);
+      return errorResponse(c, outcome.code, outcome.message, outcome.reference);
     }
     return c.json({
       url: outcome.url,
@@ -1324,7 +1325,12 @@ async function mintAttachmentUrls(
     // through one (there is no side door) and mints are short-lived (D19
     // §2.5), so the window on any URL already in flight closes on its own.
     if (candidate.quarantinedAt) {
-      return { kind: "refused", code: "forbidden", message: QUARANTINED_MESSAGE };
+      return {
+        kind: "refused",
+        code: "forbidden",
+        message: QUARANTINED_MESSAGE,
+        reference: { key: "apiRefusals.fileOnHold" },
+      };
     }
     // The egress claim charges what is actually SERVED. Claiming the
     // original's size for a 200 KB preview would spend a workspace's
@@ -1354,7 +1360,7 @@ async function mintAttachmentUrls(
     const target = lost.includes(outcome) && outcome.whole ? outcome.whole : outcome;
     const result = servedWhole.get(target) ?? minted.get(target);
     if (result instanceof ApiError) {
-      return { kind: "refused", code: result.code, message: result.message };
+      return { kind: "refused", code: result.code, message: result.message, reference: result.reference };
     }
     if (!result || "error" in result) {
       return {

@@ -372,6 +372,7 @@ scheduledMessageRoutes.patch(
       throw new ApiError(
         "validation_failed",
         "That message is no longer waiting to send.",
+        { key: "apiRefusals.messageNotWaiting" },
       );
     }
 
@@ -389,6 +390,7 @@ scheduledMessageRoutes.patch(
         throw new ApiError(
           "validation_failed",
           "That time has already passed. Pick one in the future.",
+          { key: "apiRefusals.timeAlreadyPassed" },
         );
       }
       if (sendAt.getTime() > now + SCHEDULED_HORIZON_DAYS * 86_400_000) {
@@ -480,6 +482,7 @@ scheduledMessageRoutes.patch(
       throw new ApiError(
         "validation_failed",
         "That message is no longer waiting to send.",
+        { key: "apiRefusals.messageNotWaiting" },
       );
     }
     const [row] = updated;
@@ -562,7 +565,7 @@ scheduledMessageRoutes.delete(
       "cancel scheduled message",
     );
     if (result.outcome !== "canceled") {
-      throw new ApiError("not_found", "That message is not waiting to send.");
+      throw new ApiError("not_found", "That message is not waiting to send.", { key: "apiRefusals.messageNotWaiting" });
     }
     if (c.req.query("undo_receipt") === "1" && result.scheduled_message) {
       return c.json({ canceled_at: result.scheduled_message.canceled_at });

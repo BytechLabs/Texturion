@@ -1079,6 +1079,7 @@ publicApiRoutes.post(
           c,
           "conflict",
           `A workspace may have at most ${WEBHOOK_ENDPOINT_CAP} webhook endpoints.`,
+          { key: "apiRefusals.webhookLimit", vars: { limit: String(WEBHOOK_ENDPOINT_CAP) } },
         );
       }
       throw new Error(`public webhook subscribe failed: ${error.message}`);

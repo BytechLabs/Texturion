@@ -429,6 +429,7 @@ function resolutionResult<T extends { outcome: string }>(
     throw new ApiError(
       "conflict",
       "The calendar connection changed. Reconnect and try again.",
+      { key: "apiRefusals.calendarReconnect" },
     );
   }
   if (result.outcome === "task_ineligible") {
@@ -922,6 +923,7 @@ calendarConnectionRoutes.post(
       throw new ApiError(
         "conflict",
         "The calendar could not be connected. Start again from your settings.",
+        { key: "apiRefusals.calendarNotConnected" },
       );
     }
     return c.json({ outcome });
@@ -965,6 +967,7 @@ calendarConnectionRoutes.delete(
       throw new ApiError(
         "conflict",
         "This calendar connection is already disconnecting.",
+        { key: "apiRefusals.calendarDisconnecting" },
       );
     }
 

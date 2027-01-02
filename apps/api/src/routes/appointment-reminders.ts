@@ -108,6 +108,7 @@ appointmentReminderRoutes.put(
       throw new ApiError(
         "validation_failed",
         "Two reminders cannot go out the same length of time before an appointment. The customer would get the same text twice.",
+        { key: "apiRefusals.remindersSameTime" },
       );
     }
 

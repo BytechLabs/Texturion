@@ -209,6 +209,7 @@ webhooksRoutes.post("/webhooks", requireCapability("settings.manage"), async (c)
         c,
         "conflict",
         `A workspace may have at most ${WEBHOOK_ENDPOINT_CAP} webhook endpoints.`,
+        { key: "apiRefusals.webhookLimit", vars: { limit: String(WEBHOOK_ENDPOINT_CAP) } },
       );
     }
     throw new Error(`webhook endpoint create failed: ${error.message}`);

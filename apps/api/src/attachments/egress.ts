@@ -188,6 +188,7 @@ export async function assertMintRateWithinLimit(
     throw new ApiError(
       "rate_limited",
       "That's a lot of downloads at once. Give it a moment and try again.",
+      { key: "apiRefusals.tooManyDownloads" },
     );
   }
 }

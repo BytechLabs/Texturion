@@ -422,6 +422,7 @@ paymentRequestRoutes.post(
       throw new ApiError(
         "conflict",
         "This conversation's number can't send texts right now.",
+        { key: "apiRefusals.conversationNumberCantText" },
       );
     }
 
@@ -693,6 +694,7 @@ paymentRequestRoutes.post(
         c,
         "conflict",
         "This one is already paid. Refund it from your Stripe dashboard instead.",
+        { key: "apiRefusals.paymentAlreadyPaid" },
       );
     }
     if (state === "cancelled") {
@@ -710,7 +712,7 @@ paymentRequestRoutes.post(
         )
         .includes("cancel")
     ) {
-      return errorResponse(c, "conflict", "This request can no longer be cancelled.");
+      return errorResponse(c, "conflict", "This request can no longer be cancelled.", { key: "apiRefusals.paymentCantBeCancelled" });
     }
 
     await deactivateStripeLink(env, row.stripe_account_id, row.stripe_payment_link_id);

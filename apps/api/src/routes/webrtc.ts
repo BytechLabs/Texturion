@@ -117,6 +117,7 @@ webrtcRoutes.post("/webrtc/token", requireCapability("conversations.send"), asyn
       c,
       "service_unavailable",
       "Calling is paused while we fix a problem. Texting still works.",
+      { key: "apiRefusals.callingPausedByUs" },
     );
   }
 

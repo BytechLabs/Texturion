@@ -102,7 +102,8 @@ onCallRoutes.post("/on-call", requireCapability("team.manage"), async (c) => {
   if (members.length === 0) {
     throw new ApiError(
       "validation_failed",
-      "That person is not in this crew",
+      "That person is not on your team.",
+      { key: "apiRefusals.personNotInCrew" },
     );
   }
 
@@ -138,7 +139,7 @@ onCallRoutes.delete("/on-call/:id", requireCapability("team.manage"), async (c) 
     "delete on-call shift",
   );
   if (deleted.length === 0) {
-    throw new ApiError("not_found", "That shift is already gone");
+    throw new ApiError("not_found", "That shift is already gone.", { key: "apiRefusals.shiftGone" });
   }
 
   return c.body(null, 204);
@@ -180,7 +181,7 @@ onCallRoutes.post(
     );
 
     if (result.outcome === "not_found") {
-      throw new ApiError("not_found", "That alert is no longer open");
+      throw new ApiError("not_found", "That alert is no longer open.", { key: "apiRefusals.alertClosed" });
     }
 
     // 200 either way, with the outcome named. `already_acknowledged` is not an

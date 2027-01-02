@@ -103,7 +103,7 @@ blockedSendersRoutes.get(
       .eq("company_id", c.get("companyId"));
     if (digits !== undefined) {
       const phone = blockSchema.shape.phone_e164.safeParse(`+${digits}`);
-      if (!phone.success) return errorResponse(c, "validation_failed", "Enter a complete phone number.");
+      if (!phone.success) return errorResponse(c, "validation_failed", "Enter a complete phone number.", { key: "apiRefusals.phoneNumberIncomplete" });
       query.eq("phone_e164", phone.data);
     }
     const rows = unwrap<BlockedSenderRow[]>(
@@ -147,6 +147,7 @@ blockedSendersRoutes.post(
         c,
         "validation_failed",
         `You can block up to ${MAX_BLOCKED} numbers. Unblock one to add another.`,
+        { key: "apiRefusals.blockedLimit", vars: { limit: String(MAX_BLOCKED) } },
       );
     }
 

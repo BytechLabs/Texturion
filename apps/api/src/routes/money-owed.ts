@@ -242,7 +242,7 @@ moneyOwedRoutes.post("/payment-requests/:id/remind", requireCapability("conversa
   const view = await loadPaymentView(db, companyId, row.conversation_id);
   const from = view.phone_numbers.number_e164;
   if (!from || view.phone_numbers.status !== "active") {
-    throw new ApiError("conflict", "This conversation's number can't send texts right now.");
+    throw new ApiError("conflict", "This conversation's number can't send texts right now.", { key: "apiRefusals.conversationNumberCantText" });
   }
   const clearance = await runPreSendGates(env, companyId, view.contact_phone_e164);
 

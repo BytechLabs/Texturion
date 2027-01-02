@@ -195,6 +195,7 @@ savedViewsRoutes.post(
         c,
         "forbidden",
         "Only an owner or admin can save a view for the whole crew. You can still save it for yourself.",
+        { key: "apiRefusals.viewForCrewNotAllowed" },
       );
     }
 
@@ -219,14 +220,16 @@ savedViewsRoutes.post(
       return errorResponse(
         c,
         "conflict",
-        `That is ${String(result.limit)} saved views already, which is the most one list can hold. Delete one you no longer open.`,
+        `You already have ${String(result.limit)} saved views, the most one list can hold. Delete one you no longer open.`,
+        { key: "apiRefusals.viewLimit", vars: { limit: String(result.limit) } },
       );
     }
     if (result.outcome === "duplicate_name") {
       return errorResponse(
         c,
         "conflict",
-        "A view with that name already exists. Two views a letter apart are two views nobody can tell you to open.",
+        "A view with that name already exists.",
+        { key: "apiRefusals.viewNameTaken" },
       );
     }
     return c.json(toClient(result.view!), 201);
@@ -268,6 +271,7 @@ savedViewsRoutes.patch(
         c,
         "forbidden",
         "This view belongs to the whole crew. Ask an owner or admin to change it.",
+        { key: "apiRefusals.viewOfCrew" },
       );
     }
     if (body.shared === true && !canManageShared) {
@@ -275,6 +279,7 @@ savedViewsRoutes.patch(
         c,
         "forbidden",
         "Only an owner or admin can share a view with the crew.",
+        { key: "apiRefusals.viewShareNotAllowed" },
       );
     }
 
@@ -333,6 +338,7 @@ savedViewsRoutes.delete(
         c,
         "forbidden",
         "This view belongs to the whole crew. Ask an owner or admin to delete it.",
+        { key: "apiRefusals.viewOfCrewDelete" },
       );
     }
 

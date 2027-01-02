@@ -131,6 +131,7 @@ describe("#251 the number picker and the account's Telnyx budget", () => {
       error: {
         code: "service_unavailable",
         message: "The phone network is busy right now. Try that again in a moment.",
+        message_key: "apiRefusals.phoneNetworkBusy",
       },
     });
   });
@@ -154,7 +155,11 @@ describe("#251 the number picker and the account's Telnyx budget", () => {
 
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toEqual({
-      error: { code: "rate_limited", message: expect.any(String) },
+      error: {
+        code: "rate_limited",
+        message: expect.any(String),
+        message_key: "apiRefusals.tooManyNumberSearches",
+      },
     });
   });
 

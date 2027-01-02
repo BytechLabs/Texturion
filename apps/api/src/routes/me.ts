@@ -365,6 +365,7 @@ meRoutes.post("/me/email/retry", async (c) => {
       c,
       "validation_failed",
       "This address reported our email as spam, so we can't start sending to it again. Use a different address.",
+      { key: "apiRefusals.emailReportedSpam" },
     );
   }
   return c.json({ cleared: result.cleared === true });

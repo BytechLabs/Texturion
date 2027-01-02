@@ -117,10 +117,10 @@ async function changeLink(
       throw new ApiError("validation_failed", "task_id: that would make a loop.");
     }
     case "has_parent": {
-      throw new ApiError("conflict", "That task already has a parent. Remove it first.");
+      throw new ApiError("conflict", "That task already has a parent. Remove it first.", { key: "apiRefusals.taskHasParent" });
     }
     case "too_many": {
-      throw new ApiError("validation_failed", "A task has at most 50 links.");
+      throw new ApiError("validation_failed", "A task has at most 50 links.", { key: "apiRefusals.taskLinkLimit" });
     }
     default: {
       throw new ApiError("validation_failed", "task_id: not a valid link.");
