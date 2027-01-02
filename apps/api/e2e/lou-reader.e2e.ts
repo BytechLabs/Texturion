@@ -3708,6 +3708,132 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("has no card for a change the record's state rules out, and says of which record", async () => {
+      const SETTLED = "POST /v1/quotes/:id/settled";
+      const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+      const OFFER = id(91);
+      const MONEY = id(92);
+      const customer = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** One answer in which Lou looks the record up, proposes the change and points at whatever the server has to say. */
+      const asks = async (table: "quotes" | "payment_requests", record: string, op: string, body?: unknown) => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}'; delete from lou_private.proposals where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table, columns: ["status"], where: [{ column: "id", op: "=", value: record }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op, ids: { id: "L1.1" }, ...(body === undefined ? {} : { body }) }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[why W1]]", toolCalls: [], usage, costCents: 0.2 },
+          // Where there was no reason to point at, the answer is checked and written once more.
+          { model: LOU_DEFAULT_MODELS.first, text: "[[proposed]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Sort the money out." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        return { answer, told: told.join("\n") };
+      };
+      /** The payment anew, as it is asked for, and then as the test wants it. */
+      const money = (set = "", more = "") => {
+        h.sql(`
+          delete from public.payment_requests where id = '${MONEY}';
+          insert into public.payment_requests (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by${more === "" ? "" : ", quote_id"})
+          values ('${MONEY}', '${OURS}', '${OPEN_TALK}', '${customer}', 8000, 'usd', 'Second visit', now() + interval '14 days', '${OWNER_ID}'${more === "" ? "" : `, '${more}'`});
+        `);
+        if (set !== "") h.sql(`update public.payment_requests set ${set} where id = '${MONEY}';`);
+      };
+      const moneyIs = () => h.sql(`copy (select status || ' ' || coalesce(paid_by, '') from public.payment_requests where id = '${MONEY}') to stdout;`).trim();
+      const settledAt = () => h.sql(`copy (select coalesce(settled_at::text, '') from public.quotes where id = '${OFFER}') to stdout;`).trim();
+      const none = async (asked: Awaited<ReturnType<typeof asks>>, words: string, sentence: RegExp) => {
+        expect(asked.told).toContain(`Change 1: ${words} None of these changes was kept. To tell the person why, write [[why W1]]`);
+        expect(asked.answer.parts[0]).toMatchObject({ kind: "server" });
+        expect((asked.answer.parts[0] as { text: string }).text).toMatch(sentence);
+        expect(asked.answer.waiting.cards).toEqual([]);
+      };
+      const PAYMENT_NAME = String.raw`Payment request of \$80\.00 to Sample Customer One \(Second visit, [^)]+\)`;
+      try {
+        h.sql(`
+          insert into public.quotes (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by)
+          values ('${OFFER}', '${OURS}', '${OPEN_TALK}', '${customer}', 12000, 'cad', 'New drain', now() + interval '14 days', '${OWNER_ID}');
+          update public.quotes set status = 'sent', sent_at = now() where id = '${OFFER}';
+        `);
+        // A quote the customer has not accepted: the app would answer "no such quote", so there is no card, and the person reads why.
+        await none(
+          await asks("quotes", OFFER, SETTLED, { settled: true }),
+          "That quote has not been accepted, and only an accepted quote has anything left to bill.",
+          /^Quote of \$120\.00 for Sample Customer One \(New drain, [^)]+\) has not been accepted, and only an accepted quote has anything left to bill\.$/u,
+        );
+        // Once it is accepted there is one. If the acceptance is taken back before the press, the press sends nothing.
+        h.sql(`update public.quotes set status = 'accepted', decided_at = now() where id = '${OFFER}';`);
+        const accepted = await asks("quotes", OFFER, SETTLED, { settled: true });
+        expect(accepted.answer.waiting.cards).toHaveLength(1);
+        const [settle] = accepted.answer.waiting.cards;
+        h.sql(`update public.quotes set status = 'sent', decided_at = null where id = '${OFFER}';`);
+        await expect(through(`proposals/${settle?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(settledAt()).toBe("");
+
+        // Money that is owed as it is: nothing to change.
+        money();
+        await none(await asks("payment_requests", MONEY, UNPAID), "That money is owed as it is, so there is nothing to do.", new RegExp(`^${PAYMENT_NAME} is still waiting to be paid, so there is nothing to change\\.$`, "u"));
+        // Paid by card: the app refuses to take that back.
+        money("status = 'paid', paid_at = now(), paid_by = 'card'");
+        await none(
+          await asks("payment_requests", MONEY, UNPAID),
+          "That was paid by card, and a card payment is not taken back here.",
+          new RegExp(`^${PAYMENT_NAME} was paid by card, and a card payment can't be undone here\\. It is refunded from Stripe\\.$`, "u"),
+        );
+        expect(moneyIs()).toBe("paid card");
+        // Called off with nobody's name on it: the app does not take such a one back.
+        money("status = 'cancelled', cancelled_at = now()");
+        await none(await asks("payment_requests", MONEY, UNPAID), "That payment was called off, and that cannot be taken back.", new RegExp(`^${PAYMENT_NAME} was called off, and that can't be taken back\\.$`, "u"));
+        // Only written down for a quote and paid in cash: the app would remove it, and the card could not say so.
+        money("status = 'paid', paid_at = now(), paid_by = 'cash'", OFFER);
+        await none(
+          await asks("payment_requests", MONEY, UNPAID),
+          "That payment was only written down for a quote, and this would remove it, so it is theirs to do in the app.",
+          new RegExp(`^${PAYMENT_NAME} was only written down for a quote and never sent to the customer\\. Making it owed again would remove it, so that one is yours to do in the app\\.$`, "u"),
+        );
+        expect(moneyIs()).toBe("paid cash");
+        // Why: pressed in the app itself, that payment is gone. The quote says by itself what is left to bill.
+        await expect(through(`../payment-requests/${MONEY}/unpaid`, OWNER_ID)).resolves.toMatchObject({ status: 200 });
+        expect(moneyIs()).toBe("");
+        // And a payment by card, which the app refuses.
+        money("status = 'paid', paid_at = now(), paid_by = 'card'");
+        await expect(through(`../payment-requests/${MONEY}/unpaid`, OWNER_ID)).resolves.toMatchObject({ status: 409 });
+        // A quote nobody accepted is "no such quote" to it.
+        await expect(through(`../quotes/${OFFER}/settled`, OWNER_ID, { settled: true })).resolves.toMatchObject({ status: 404 });
+
+        // Paid in cash and written down for no quote: the app takes it back, so there is a card, and the press does it.
+        money("status = 'paid', paid_at = now(), paid_by = 'cash'");
+        const cash = await asks("payment_requests", MONEY, UNPAID);
+        expect(cash.answer.waiting.cards).toHaveLength(1);
+        expect(cash.answer.waiting.cards[0]?.card).toMatchObject({ title: "Mark money as still owed", press: "customer_or_money" });
+        await expect(through(`proposals/${cash.answer.waiting.cards[0]?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(moneyIs()).toBe("requested");
+
+        // A card made while somebody had called it off is not pressed once the record says another thing.
+        money(`status = 'cancelled', cancelled_at = now(), cancelled_by = '${OWNER_ID}'`);
+        const dropped = await asks("payment_requests", MONEY, UNPAID);
+        expect(dropped.answer.waiting.cards).toHaveLength(1);
+        h.sql(`update public.payment_requests set cancelled_by = null where id = '${MONEY}';`);
+        await expect(through(`proposals/${dropped.answer.waiting.cards[0]?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(moneyIs()).toBe("cancelled");
+      } finally {
+        h.sql(`
+          delete from lou_private.proposals where company_id = '${OURS}';
+          delete from public.conversation_events where company_id = '${OURS}' and type in ('payment_requested', 'payment_paid') and (payload ->> 'payment_request_id') = '${MONEY}';
+          delete from public.payment_requests where id = '${MONEY}';
+          delete from public.quotes where id = '${OFFER}';
+        `);
+      }
+    });
+
     it("adds days off for a colleague and takes them back, and only for who the app lets", async () => {
       const ADD = "POST /v1/planner/time-off";
       const GONE = "DELETE /v1/planner/time-off/:id";

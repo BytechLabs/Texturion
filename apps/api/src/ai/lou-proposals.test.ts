@@ -15,6 +15,7 @@ import {
   LOU_NEVER_ONESELF,
   LOU_NOT_OVER,
   LOU_ONE_THING,
+  LOU_ONLY_WHILE,
   LOU_OWN_OR_ROLE,
   LOU_PATCH_VALUES,
   LOU_PATH_TABLES,
@@ -1193,5 +1194,74 @@ describe("time off", () => {
     await expect(as("member", { op: GONE, ids: { id: "L2.3" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
     // The words say who does it for somebody else, and nothing of the request.
     expect(LOU_PROPOSAL_REFUSALS.someone_elses).toBe("That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else.");
+  });
+});
+
+describe("what a record's own state rules out", () => {
+  const SETTLED = "POST /v1/quotes/:id/settled";
+  const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  /** Paid in cash, after it was texted to the customer. */
+  const paid = { status: "paid", paid_at: "2027-03-01 10:00:00+00", paid_by: "cash", refunded_at: null, disputed_at: null, cancelled_by: null, quote_id: null, message_id: id(70), reminded_at: null };
+  const asked = { ...paid, status: "requested", paid_at: null, paid_by: null };
+  const dropped = { ...asked, status: "cancelled", cancelled_by: id(3) };
+  const A_TIME = "2027-03-02 10:00:00+00";
+
+  it("is asked of the two changes the app decides by the record, with columns Lou may read", () => {
+    expect(Object.keys(LOU_ONLY_WHILE).toSorted()).toEqual([UNPAID, SETTLED].toSorted());
+    for (const [op, only] of Object.entries(LOU_ONLY_WHILE)) {
+      expect(louOperation(op), op).toBeDefined();
+      expect(op).toContain(`:${only.param}`);
+      expect(louPathTables(op), op).toEqual([{ name: only.param, table: only.table }]);
+      const columns = Object.keys((readable as Record<string, Record<string, string>>)[only.table] ?? {});
+      expect(only.reads.filter((column) => !columns.includes(column)), op).toEqual([]);
+      expect(new Set(only.reads).size, op).toBe(only.reads.length);
+    }
+  });
+
+  it.each([
+    ["accepted", null],
+    ["draft", "not_accepted"],
+    ["sent", "not_accepted"],
+    ["declined", "not_accepted"],
+    ["expired", "not_accepted"],
+    ["withdrawn", "not_accepted"],
+    ["Accepted", "not_accepted"],
+    [null, "not_accepted"],
+  ])("says what is left to bill only of a quote the customer accepted: %s", (status, why) => {
+    expect(LOU_ONLY_WHILE[SETTLED]?.rules({ status })).toBe(why);
+  });
+
+  it.each([
+    ["paid in cash, and the customer was texted", paid, null],
+    ["paid by cheque", { ...paid, paid_by: "cheque" }, null],
+    ["paid by transfer", { ...paid, paid_by: "transfer" }, null],
+    ["paid some other way", { ...paid, paid_by: "other" }, null],
+    ["written down for nothing else and paid by hand", { ...paid, message_id: null }, null],
+    ["written down for a quote, and the customer was reminded of it", { ...paid, quote_id: id(90), message_id: null, reminded_at: A_TIME }, null],
+    ["for a quote, and texted", { ...paid, quote_id: id(90) }, null],
+    ["called off by somebody", dropped, null],
+    // The app would remove it: nobody was ever asked for it, and the quote says by itself what is left to bill.
+    ["only written down for a quote", { ...paid, quote_id: id(90), message_id: null }, "would_remove"],
+    ["paid by card", { ...paid, paid_by: "card" }, "by_card"],
+    ["paid by card and refunded", { ...paid, paid_by: "card", refunded_at: A_TIME }, "by_card"],
+    ["paid by card and disputed", { ...paid, paid_by: "card", disputed_at: A_TIME }, "by_card"],
+    ["still asked for", asked, "still_owed"],
+    ["run out", { ...asked, status: "expired" }, "still_owed"],
+    ["called off with nobody's name on it", { ...dropped, cancelled_by: null }, "called_off"],
+    // Nothing the app writes: what a press would do to it is not known.
+    ["paid with no word on how", { ...paid, paid_by: null }, "unclear_state"],
+    ["paid in a way the app does not know", { ...paid, paid_by: "barter" }, "unclear_state"],
+    ["paid by hand and refunded", { ...paid, refunded_at: A_TIME }, "unclear_state"],
+    ["paid by hand and disputed", { ...paid, disputed_at: A_TIME }, "unclear_state"],
+    ["asked for and with a day it was paid", { ...asked, paid_at: A_TIME }, "unclear_state"],
+    ["asked for and refunded", { ...asked, refunded_at: A_TIME }, "unclear_state"],
+    ["run out and disputed", { ...asked, status: "expired", disputed_at: A_TIME }, "unclear_state"],
+    ["called off and with a day it was paid", { ...dropped, paid_at: A_TIME }, "unclear_state"],
+    ["called off and refunded", { ...dropped, refunded_at: A_TIME }, "unclear_state"],
+    ["in a state the app does not know", { ...paid, status: "settled" }, "unclear_state"],
+    ["in no state", { ...paid, status: null }, "unclear_state"],
+  ])("makes money owed again only where the app would take the payment back: %s", (_what, held, why) => {
+    expect(LOU_ONLY_WHILE[UNPAID]?.rules(held)).toBe(why);
   });
 });

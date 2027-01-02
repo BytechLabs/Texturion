@@ -35,7 +35,7 @@ import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 import { LOU_ONE_THING, LOU_REACH, louKeptAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouReader } from "./lou-reader";
-import { louNotToThem, louSee, louStable } from "./lou-seen";
+import { louNotToThem, louRuledOut, louSee, louStable } from "./lou-seen";
 import type { LouSaw } from "./lou-seen";
 
 type Db = ReturnType<typeof getDb>;
@@ -367,6 +367,8 @@ async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map
   // What is only ever done to somebody else is never run on the person's own row, on somebody who has left
   // or on whoever it is never done to, whatever was kept.
   if ((await louNotToThem(kept.map((one) => one.proposal), pressing.reader, pressing.userId)) !== null) return "changed";
+  // What the record, as it stands now, rules out or would turn into something else is not run on the strength of its card.
+  if ((await louRuledOut(kept.map((one) => one.proposal), pressing.reader)) !== null) return "changed";
   const seen = await louSee(
     kept.map((one) => one.proposal),
     { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency(), by: pressing.userId },

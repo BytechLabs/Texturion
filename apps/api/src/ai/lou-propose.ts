@@ -25,10 +25,10 @@ import {
   louResolveChange,
   louSets,
 } from "./lou-proposals";
-import type { LouChange, LouFollow, LouJoined, LouProposal, LouProposalRefusal } from "./lou-proposals";
+import type { LouChange, LouFollow, LouJoined, LouProposal, LouProposalRefusal, LouRuledOut } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
-import { louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louSee, louUnclearCrew } from "./lou-seen";
+import { louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louRuledOut, louSee, louUnclearCrew } from "./lou-seen";
 import type { LouNotToThem } from "./lou-seen";
 
 /** The most changes Lou writes in one call. Each may stand for many requests, one a row. */
@@ -288,6 +288,16 @@ export const LOU_NOT_TO_THEM: Readonly<Record<LouNotToThem, string>> = {
   same_person: "It names the same person twice. Name somebody else for the second, or leave it out.",
 };
 
+/** Why a change is not proposed for a record as it stands. Fixed words: nothing of the request or the record is in them. */
+export const LOU_RULED_OUT: Readonly<Record<LouRuledOut, string>> = {
+  unclear_state: "Loonext could not tell what that would do to the record as it stands, so this change is theirs to make in the app.",
+  not_accepted: "That quote has not been accepted, and only an accepted quote has anything left to bill.",
+  still_owed: "That money is owed as it is, so there is nothing to do.",
+  by_card: "That was paid by card, and a card payment is not taken back here.",
+  called_off: "That payment was called off, and that cannot be taken back.",
+  would_remove: "That payment was only written down for a quote, and this would remove it, so it is theirs to do in the app.",
+};
+
 /** Fixed words, with nobody's name in them: the row Lou used says who. */
 const UNCLEAR_CREW = "Two people of the crew have the same name and role, so Loonext cannot show the person which of them this means, and the change is theirs to make in the app.";
 
@@ -303,12 +313,19 @@ const UNCLEAR_CREW = "Two people of the crew have the same name and role, so Loo
  * change opens with that operation's title, as its card would, and its words follow a
  * colon. One `about` a person names them as a card does, in place of `{who}`, and has
  * its words for each operation it can stop, so that what it says of them fits the change
- * that was asked for. Where the title, the person or the words are missing, no mark is
- * handed out.
+ * that was asked for. One `about` a record does the same for the record the change is
+ * for, in place of `{what}`. Where the title, the person, the record or the words are
+ * missing, no mark is handed out.
  */
 type LouWhyWords =
   | { readonly about: "change"; readonly words: readonly [string, string] }
-  | { readonly about: "person"; readonly of: Readonly<Record<string, readonly [string, string]>> };
+  | { readonly about: "person" | "record"; readonly of: Readonly<Record<string, readonly [string, string]>> };
+
+/** Where a sentence names whoever or whatever it is about. */
+const NAMED_AT = { person: "{who}", record: "{what}" } as const;
+
+const SETTLED = "POST /v1/quotes/:id/settled";
+const UNPAID = "POST /v1/payment-requests/:id/unpaid";
 
 export const LOU_WHY_NOT = {
   unclear_crew: {
@@ -332,6 +349,31 @@ export const LOU_WHY_NOT = {
   stays: { about: "person", of: { "DELETE /v1/members/:id": ["{who} stays on the team: the owner can't be removed.", "{who} reste dans l'équipe : le propriétaire ne peut pas être retiré."] } },
   someone_elses: { about: "change", words: ["only an owner or an admin can do this for somebody else.", "seul un propriétaire ou un administrateur peut faire cela pour quelqu'un d'autre."] },
   not_shown: { about: "change", words: ["I can't show you this change in full yet, so it is yours to do in the app.", "je ne peux pas encore vous montrer ce changement en entier. Il est à faire dans l'application."] },
+  // What a record's own state rules out. A quote and a payment request are both called by a feminine name in French.
+  unclear_state: {
+    about: "change",
+    words: ["I couldn't tell what this would do to the record as it stands, so this one is yours to do in the app.", "je n'ai pas pu savoir ce que cela ferait à la fiche dans son état actuel. Ce changement est à faire dans l'application."],
+  },
+  not_accepted: {
+    about: "record",
+    of: { [SETTLED]: ["{what} has not been accepted, and only an accepted quote has anything left to bill.", "{what} n'a pas été acceptée, et seule une soumission acceptée a quelque chose à facturer."] },
+  },
+  still_owed: { about: "record", of: { [UNPAID]: ["{what} is still waiting to be paid, so there is nothing to change.", "{what} attend toujours d'être payée. Il n'y a rien à changer."] } },
+  // The second half is the app's own words for it.
+  by_card: {
+    about: "record",
+    of: { [UNPAID]: ["{what} was paid by card, and a card payment can't be undone here. It is refunded from Stripe.", "{what} a été payée par carte, et un paiement par carte ne s'annule pas ici. Il se rembourse dans Stripe."] },
+  },
+  called_off: { about: "record", of: { [UNPAID]: ["{what} was called off, and that can't be taken back.", "{what} a été annulée, et cela ne peut pas être repris."] } },
+  would_remove: {
+    about: "record",
+    of: {
+      [UNPAID]: [
+        "{what} was only written down for a quote and never sent to the customer. Making it owed again would remove it, so that one is yours to do in the app.",
+        "{what} a seulement été notée pour une soumission et jamais envoyée au client. La rendre due de nouveau la supprimerait, alors c'est à vous de le faire dans l'application.",
+      ],
+    },
+  },
 } as const satisfies Readonly<Record<string, LouWhyWords>>;
 
 export type LouWhyNot = keyof typeof LOU_WHY_NOT;
@@ -373,7 +415,7 @@ export async function louWhySentence(why: LouWhyNot, refused: LouRefused, reader
     if (called === undefined) return null;
     const name = called.quoted ? `"${louMarked(called.name)}"` : louMarked(called.name);
     const who = called.which === null ? name : `${name} (${louMarked(called.which)})`;
-    return words.replace("{who}", () => who);
+    return words.replace(NAMED_AT[reason.about], () => who);
   } catch {
     // Whoever cannot be read has no sentence about them.
     return null;
@@ -496,6 +538,12 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
         if (notDone !== null) {
           const point = await pointAt(ledger, reader, NOT_TO_THEM_WHY[notDone.why], { op: notDone.proposal.op, proposal: notDone.proposal, who: notDone.who });
           throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[notDone.why]} None of these changes was kept.${point}`);
+        }
+        // What the record, as it stands, rules out or would make something else of than its card says.
+        const ruledOut = await louRuledOut(resolved.proposals, reader);
+        if (ruledOut !== null) {
+          const point = await pointAt(ledger, reader, ruledOut.why, { op: ruledOut.proposal.op, proposal: ruledOut.proposal, who: ruledOut.what });
+          throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_RULED_OUT[ruledOut.why]} None of these changes was kept.${point}`);
         }
         made.push([...resolved.proposals]);
         used.push([...resolved.used]);

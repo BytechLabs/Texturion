@@ -24,6 +24,7 @@
  * press told from the request, and holds nothing of the model's but the values it wrote
  * for fields that take words, numbers and times.
  */
+import { PAID_BY_HAND } from "@loonext/shared";
 import type { MemberRole } from "@loonext/shared";
 
 import type { LouLedger, LouLookup } from "./lou-facts";
@@ -225,6 +226,71 @@ export const LOU_STILL_ON_THE_TEAM: Readonly<Record<string, string>> = {
  */
 export const LOU_NOT_OVER: Readonly<Record<string, string>> = {
   "POST /v1/planner/time-off": "to",
+};
+
+/**
+ * Why a record, as it stands, rules a change out, or would make something else of it than
+ * its card says.
+ */
+export type LouRuledOut =
+  /** What the record holds could not be read, or is nothing the app writes. */
+  | "unclear_state"
+  /** Only an accepted quote has anything left to bill. */
+  | "not_accepted"
+  /** The money is owed as it is. */
+  | "still_owed"
+  /** A card payment is not taken back in the app. */
+  | "by_card"
+  /** It was called off with nobody's name on that: the app does not take such a one back. */
+  | "called_off"
+  /** The app would remove the record: it was only written down for a quote. */
+  | "would_remove";
+
+/**
+ * Operations a record's own state decides. The app refuses one, does nothing, or does
+ * something else than the card for it says, and none of those is proposed: the propose
+ * tool reads the record as the person, and a press reads it again before it sends
+ * anything. `param` is the part of the path that names the record, `reads` the columns
+ * read of it, each as text or as nothing, and `rules` says why not, as the route itself
+ * decides it.
+ */
+export interface LouOnlyWhile {
+  readonly param: string;
+  readonly table: string;
+  readonly reads: readonly string[];
+  readonly rules: (held: Readonly<Record<string, string | null>>) => LouRuledOut | null;
+}
+
+const BY_HAND: ReadonlySet<string> = new Set(PAID_BY_HAND);
+
+export const LOU_ONLY_WHILE: Readonly<Record<string, LouOnlyWhile>> = {
+  // The route changes only a quote the customer accepted, and answers "no such quote" for any other.
+  "POST /v1/quotes/:id/settled": {
+    param: "id",
+    table: "quotes",
+    reads: ["status"],
+    rules: (held) => (held.status === "accepted" ? null : "not_accepted"),
+  },
+  // As the route in routes/money-owed.ts decides it. Whether a link to pay was made is not Lou's to read, so a
+  // payment for a quote that was never sent or reminded counts as one the route would remove.
+  "POST /v1/payment-requests/:id/unpaid": {
+    param: "id",
+    table: "payment_requests",
+    reads: ["status", "paid_at", "paid_by", "refunded_at", "disputed_at", "cancelled_by", "quote_id", "message_id", "reminded_at"],
+    rules(held) {
+      const touched = held.refunded_at !== null || held.disputed_at !== null;
+      if (held.status === "requested" || held.status === "expired") return touched || held.paid_at !== null ? "unclear_state" : "still_owed";
+      if (held.status === "cancelled") {
+        if (touched || held.paid_at !== null) return "unclear_state";
+        return held.cancelled_by === null ? "called_off" : null;
+      }
+      if (held.status !== "paid") return "unclear_state";
+      if (held.paid_by === "card") return "by_card";
+      if (held.paid_by === null || !BY_HAND.has(held.paid_by) || touched) return "unclear_state";
+      if (held.quote_id !== null && held.message_id === null && held.reminded_at === null) return "would_remove";
+      return null;
+    },
+  },
 };
 
 /** One request, ready to be written down for its person's press. */
