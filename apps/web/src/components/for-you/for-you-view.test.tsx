@@ -377,7 +377,7 @@ describe("the list of what needs this member", () => {
       has_teammates: true,
     });
     show();
-    expect(link(/Wendy Lead.*Sam Rivera is off/)).toBe("/inbox/conv-w");
+    expect(link(/Wendy Lead.*Sam is off/)).toBe("/inbox/conv-w");
   });
 
   it("shows five and then the rest, and more to begin with on a computer", () => {

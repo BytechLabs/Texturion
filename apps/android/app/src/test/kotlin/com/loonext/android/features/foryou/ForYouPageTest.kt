@@ -279,19 +279,37 @@ class ForYouPageTest {
         shoot("for-you-missed-call")
     }
 
-    @Test
-    fun `a customer of somebody who is off says whose they are`() {
+    private fun dayWithSomebodyOff(customer: String, assignee: String): ForYouContent {
         val day = fullDay()
         val maria = day.forYou.waiting_on_you.first { it.contact?.name == "Maria Alvarez" }
-        val sams = ForYouCovering(
-            "c10", "open", ContactSummary("p10", "Omar Haddad", "+14155560156"), "Sam Rivera",
+        val theirs = ForYouCovering(
+            "c10", "open", ContactSummary("p10", customer, "+14155560156"), assignee,
             Instant.now().minus(25, ChronoUnit.MINUTES).toString(),
             maria.last_message?.copy(body = "Is somebody still coming today?"),
         )
-        open(day.copy(forYou = day.forYou.copy(covering = listOf(sams))))
+        return day.copy(forYou = day.forYou.copy(covering = listOf(theirs)))
+    }
+
+    @Test
+    fun `a customer of somebody who is off says whose they are`() {
+        open(dayWithSomebodyOff("Omar Haddad", "Sam Rivera"))
         assertShown("Omar Haddad")
-        assertShown("Sam Rivera is off")
+        assertShown("Sam is off")
         shoot("for-you-off-today")
+    }
+
+    @Test
+    fun `long names in French keep the customer's in sight`() {
+        open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), dark = true, locale = "fr-CA")
+        assertShown("Alexandre est en congé")
+        shoot("for-you-off-today-long")
+    }
+
+    @Test
+    fun `large text puts who is off under the name`() {
+        open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), fontScale = 1.6f)
+        scrollTo("Marie-Christine Thibodeau-Lafleur")
+        shoot("for-you-off-today-large")
     }
 
     @Test

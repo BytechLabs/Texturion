@@ -55,7 +55,9 @@ function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageCon
   }
   function chip() {
     if ("assignee_name" in item) {
-      return { says: t("inbox.forYouOff", { name: item.assignee_name ?? t("thread.aTeammate") }), quiet: true };
+      // The first name alone, so the customer's own name keeps its room.
+      const [first = t("thread.aTeammate")] = item.assignee_name?.trim().split(/\s+/) ?? [];
+      return { says: t("inbox.forYouOff", { name: first }), quiet: true };
     }
     if (item.status === "new") return { says: t("inbox.forYouNewLead") };
     return isUntaken ? { says: t("thread.unassigned"), quiet: true } : undefined;

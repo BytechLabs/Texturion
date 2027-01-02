@@ -108,7 +108,9 @@ struct NeedsYouList: View {
 
     private func chip(_ customer: WaitingCustomer) -> DsChip? {
         if let name = customer.offToday {
-            return quietChip(text("inbox.forYouOff", ["name": name.isBlank ? text("settingsMore.aTeammateCapital") : name]))
+            // The first name alone, so the customer's own name keeps its room.
+            let first = name.split(separator: " ").first.map(String.init) ?? text("settingsMore.aTeammateCapital")
+            return quietChip(text("inbox.forYouOff", ["name": first]))
         }
         if customer.isNew { return DsChip(text: text("inbox.forYouNewLead")) }
         guard customer.isUntaken else { return nil }

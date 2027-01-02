@@ -12668,7 +12668,7 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 
 When somebody has a day off, the crew hears about a new text from one of their customers (D347). But For you didn't show it to anybody else, so whoever missed the alert, or started later, never knew that a customer waits.
 
-- **A customer who waits for somebody with time off today is in everybody else's For you**, among the other customers who wait, with "Sam Rivera is off" beside the name. It takes the place of "Unassigned" and "New lead".
+- **A customer who waits for somebody with time off today is in everybody else's For you**, among the other customers who wait, with "Sam is off" beside the name. It takes the place of "Unassigned" and "New lead".
 - **Nothing is handed over.** The conversation stays theirs, and is gone from the others' list as soon as somebody answers or the day is over. Who can't see the number doesn't see it here either.
 - **Only time off counts**, as for the alerts: not the hours somebody works, and not that they haven't looked at their phone.
 - They are counted in the number at the top and in the morning's message. An app that was installed before counts what it shows.
