@@ -176,6 +176,36 @@ class RegistrationTest {
     }
 
     @Test
+    fun `a detail carriers would turn down is asked for again before anything is sent`() {
+        show()
+        waitForText("Legal business name")
+        compose.waitUntil(10_000) { shows("Texas") && shows("jo@example.test") }
+        type("Legal business name", "Harbour Painting LLC")
+        type("EIN", "1234-567")
+        type("Contact phone", "555 0100")
+        typeAddress()
+        type("ZIP code", "7870")
+        press("Submit registration")
+        waitForText("Enter the 9 digits of your EIN.")
+        assertTrue(shows("Enter a 10-digit US or Canadian phone number."))
+        assertTrue(shows("Enter a ZIP code with 5 digits."))
+        entry("EIN").assertIsFocused()
+        // Mending one leaves the others marked, and the cursor where it is.
+        type("EIN", "12 3456789")
+        compose.waitForIdle()
+        assertFalse(shows("Enter the 9 digits of your EIN."))
+        entry("EIN").assertIsFocused()
+        type("Contact phone", "(512) 555-0100")
+        press("Submit registration")
+        compose.waitForIdle()
+        entry("ZIP code").assertIsFocused()
+        assertTrue(sent.isEmpty())
+        type("ZIP code", "78701-1234")
+        press("Submit registration")
+        waitForText(SENT)
+    }
+
+    @Test
     fun `in review says since when, and nothing else`() {
         answers["GET /v1/registration"] = """{"brand":{"id":"b","kind":"brand","status":"submitted",
             "submitted_at":"2026-12-24T17:00:00Z"},"campaign":${row("campaign", "draft")}}"""
@@ -249,13 +279,13 @@ class RegistrationTest {
         waitForText("Legal business name")
         type("Legal business name", "Harbour Painting LLC")
         press("Submit registration")
-        waitForText("Enter your 9-digit EIN (numbers only, dashes ok).")
+        waitForText("Enter the 9 digits of your EIN.")
         entry("EIN").assertIsFocused()
         assertTrue(sent.isEmpty())
 
         type("EIN", "12-3456789")
         compose.waitForIdle()
-        assertFalse(shows("Enter your 9-digit EIN (numbers only, dashes ok)."))
+        assertFalse(shows("Enter the 9 digits of your EIN."))
     }
 
     @Test

@@ -624,12 +624,8 @@ export const settingsMoreEn = {
   regFieldLastName: "your last name",
   regFieldCompanyName: "your legal business name",
   regEmailInvalid: "Enter a contact email address.",
-  regPhoneInvalid: "Enter a contact phone number.",
-  regMobileInvalid:
-    "Enter a US or Canadian mobile number; it gets the verification text.",
   regWebsiteInvalid:
     "Enter a web address (e.g. mikesplumbing.com) or leave it blank.",
-  regCraInvalid: "Enter your CRA business number.",
   regMessageFlowShort:
     "Carriers need at least 40 characters here: describe how customers ask " +
     "you to text them.",
@@ -644,7 +640,7 @@ export const settingsMoreEn = {
   regLegalNameHelpUs: "Exactly as it appears on your EIN letter.",
   regLegalNameHelpCa: "Exactly as it appears on your CRA registration.",
   regEinLabel: "EIN",
-  regBusinessNumberLabel: "Business number",
+  regBusinessNumberLabel: "CRA business number",
   regDisplayNameLabel: "Business name customers know",
   regEmailLabel: "Contact email",
   regPhoneLabel: "Contact phone",
@@ -1617,14 +1613,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regFieldLastName: "votre nom de famille",
   regFieldCompanyName: "votre dénomination sociale",
   regEmailInvalid: "Entrez une adresse courriel de contact.",
-  regPhoneInvalid: "Entrez un numéro de téléphone de contact.",
-  regMobileInvalid:
-    "Entrez un numéro de cellulaire américain ou canadien ; c'est lui qui " +
-    "reçoit le texto de vérification.",
   regWebsiteInvalid:
     "Entrez une adresse web (par exemple plomberiemichel.com) ou laissez le " +
     "champ vide.",
-  regCraInvalid: "Entrez votre numéro d'entreprise de l'ARC.",
   regMessageFlowShort:
     "Les fournisseurs exigent au moins 40 caractères ici : décrivez comment " +
     "les clients vous demandent de leur écrire.",
@@ -1641,7 +1632,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regLegalNameHelpUs: "Exactement comme sur votre lettre d'EIN.",
   regLegalNameHelpCa: "Exactement comme sur votre inscription à l'ARC.",
   regEinLabel: "EIN",
-  regBusinessNumberLabel: "Numéro d'entreprise",
+  regBusinessNumberLabel: "Numéro d'entreprise de l'ARC",
   regDisplayNameLabel: "Nom d'entreprise que vos clients connaissent",
   regEmailLabel: "Courriel de contact",
   regPhoneLabel: "Téléphone de contact",
@@ -1652,7 +1643,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   regMessageFlowLabel: "Comment les clients vous demandent de leur écrire",
   regMessageFlowHelp:
     "Des mots simples fonctionnent le mieux. Par exemple : « Les clients " +
-    "textent d'abord notre numéro d'entreprise, ou nous demandent en personne " +
+    "textent d'abord notre numéro d'affaires, ou nous demandent en personne " +
     "ou par téléphone de leur écrire. »",
   regSample1Label: "Exemple de texto que vous envoyez",
   regSample2Label: "Un autre exemple",
@@ -1811,7 +1802,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   textEnableNumberHint:
     "Vous téléverserez ensuite une autorisation signée et une facture récente.",
   textEnableNumberInvalid:
-    "Entrez votre numéro d'entreprise américain ou canadien, par exemple " +
+    "Entrez votre numéro d'affaires américain ou canadien, par exemple " +
     "+16135551234.",
   textEnableStartAction: "Ajouter les textos",
   textEnableStarted:
@@ -1981,7 +1972,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   tfaTurnItOn: "L'activer",
   tfaCodesTitle: "Enregistrez vos codes de récupération",
   tfaCodesBody:
-    "C'est la seule fois où vous les verrez. Si vous perdez votre téléphone, un de ces codes vous permet de revenir. Sans eux, il nous faut des semaines pour vous redonner accès à votre numéro d'entreprise.",
+    "C'est la seule fois où vous les verrez. Si vous perdez votre téléphone, un de ces codes vous permet de revenir. Sans eux, il nous faut des semaines pour vous redonner accès à votre numéro d'affaires.",
   tfaCopy: "Copier",
   tfaCopied: "Copié.",
   tfaDownload: "Télécharger",

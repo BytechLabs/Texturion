@@ -538,10 +538,12 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.taskCreateKeyUsed" to "Idempotency-Key was already used for a task.",
         "apiRefusals.registrationChanged" to
             "The registration changed. Refresh before editing it.",
+        "apiRefusals.registrationBusinessNumber" to
+            "Enter the 9 digits of your CRA business number.",
         "apiRefusals.registrationEin" to
             "Enter the 9 digits of your EIN.",
         "apiRefusals.registrationPhone" to
-            "Enter a US or Canadian phone number.",
+            "Enter a 10-digit US or Canadian phone number.",
         "apiRefusals.registrationPostalCode" to
             "Enter a postal code like A1A 1A1.",
         "apiRefusals.registrationRegion" to
@@ -1134,10 +1136,12 @@ object ApiErrorStrings : AppStrings.Section {
         "apiRefusals.taskCreateKeyUsed" to "Cet en-tête Idempotency-Key a déjà servi à créer une tâche.",
         "apiRefusals.registrationChanged" to
             "L’inscription a changé. Actualisez la page avant de la modifier.",
+        "apiRefusals.registrationBusinessNumber" to
+            "Entrez les 9 chiffres de votre numéro d’entreprise de l’ARC.",
         "apiRefusals.registrationEin" to
             "Entrez les 9 chiffres de votre EIN.",
         "apiRefusals.registrationPhone" to
-            "Entrez un numéro de téléphone américain ou canadien.",
+            "Entrez un numéro de téléphone américain ou canadien à 10 chiffres.",
         "apiRefusals.registrationPostalCode" to
             "Entrez un code postal comme A1A 1A1.",
         "apiRefusals.registrationRegion" to

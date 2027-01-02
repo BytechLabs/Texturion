@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import BusinessTitleLayout, {
-  metadata as businessMetadata,
+  generateMetadata as businessMetadata,
 } from "./business/layout";
 import { metadata as onboardingMetadata } from "./layout";
-import NameTitleLayout, { metadata as nameMetadata } from "./name/layout";
-import NumberTitleLayout, { metadata as numberMetadata } from "./number/layout";
-import PlanTitleLayout, { metadata as planMetadata } from "./plan/layout";
-import PortTitleLayout, { metadata as portMetadata } from "./port/layout";
+import NameTitleLayout, { generateMetadata as nameMetadata } from "./name/layout";
+import NumberTitleLayout, { generateMetadata as numberMetadata } from "./number/layout";
+import PlanTitleLayout, { generateMetadata as planMetadata } from "./plan/layout";
+import PortTitleLayout, { generateMetadata as portMetadata } from "./port/layout";
 import SettingUpTitleLayout, {
-  metadata as settingUpMetadata,
+  generateMetadata as settingUpMetadata,
 } from "./setting-up/layout";
 import TextingTitleLayout, {
-  metadata as textingMetadata,
+  generateMetadata as textingMetadata,
 } from "./texting/layout";
 
 // The onboarding group layout pulls in the app shell providers and the shared
@@ -25,6 +25,7 @@ vi.mock("./session-gate", () => ({
 vi.mock("../app-providers", () => ({
   AppProviders: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("../root-document", () => ({ metadata: {} }));
 
 describe("onboarding group metadata", () => {
@@ -38,25 +39,14 @@ describe("onboarding group metadata", () => {
 });
 
 describe("per-step onboarding tab titles", () => {
-  it("names each wizard step and inherits robots (no override)", () => {
-    expect(nameMetadata.title).toBe("Your business name");
-    expect(numberMetadata.title).toBe("Your business number");
-    expect(businessMetadata.title).toBe("About your business");
-    expect(textingMetadata.title).toBe("How you'll text");
-    expect(planMetadata.title).toBe("Choose your plan");
-    expect(settingUpMetadata.title).toBe("Setting up");
-    expect(portMetadata.title).toBe("Port your number");
-    for (const m of [
-      nameMetadata,
-      numberMetadata,
-      businessMetadata,
-      textingMetadata,
-      planMetadata,
-      settingUpMetadata,
-      portMetadata,
-    ]) {
-      expect(m.robots).toBeUndefined();
-    }
+  it("names each wizard step and inherits robots (no override)", async () => {
+    await expect(nameMetadata()).resolves.toEqual({ title: "Your business name" });
+    await expect(numberMetadata()).resolves.toEqual({ title: "Your business number" });
+    await expect(businessMetadata()).resolves.toEqual({ title: "About your business" });
+    await expect(textingMetadata()).resolves.toEqual({ title: "How you'll text" });
+    await expect(planMetadata()).resolves.toEqual({ title: "Choose your plan" });
+    await expect(settingUpMetadata()).resolves.toEqual({ title: "Setting up your number" });
+    await expect(portMetadata()).resolves.toEqual({ title: "Port your number" });
   });
 
   it("renders children untouched (metadata-only segment layouts)", () => {

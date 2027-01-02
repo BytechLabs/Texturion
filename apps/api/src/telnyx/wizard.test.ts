@@ -53,6 +53,7 @@ describe("a brand draft", () => {
     ["US", "New Hampshire", "NH"],
     ["CA", "Québec", "QC"],
     ["CA", "Colombie-Britannique", "BC"],
+    ["CA", "Newfoundland and Labrador", "NL"],
   ])("sends carriers the postal code when somebody in %s types %s", (country, state, code) => {
     expect(brandDraftSchema.parse({ ...draft, country, state })).toMatchObject({ state: code });
   });
@@ -87,12 +88,13 @@ describe("a brand draft", () => {
       postalCode: "78701",
     });
     expect(
-      brandDraftSchema.parse({ ...draft, country: "CA", state: "ON", ein: "123456789RT0001", postalCode: "l3y1a1" }),
+      brandDraftSchema.parse({ ...draft, country: "CA", state: "ON", ein: "12345 6789 RT 0001", postalCode: "l3y1a1" }),
     ).toMatchObject({ ein: "123456789", postalCode: "L3Y 1A1" });
   });
 
   it.each([
     ["US", { ein: "1234-ABCD" }, "registrationEin"],
+    ["CA", { state: "ON", postalCode: "L3Y 1A1", ein: "1234" }, "registrationBusinessNumber"],
     ["US", { phone: "555-555-0100" }, "registrationPhone"],
     ["US", { state: "Somewhere" }, "registrationRegion"],
     ["US", { postalCode: "7870" }, "registrationZip"],

@@ -96,14 +96,14 @@ function buildSchema(country: "US" | "CA", t: Translate) {
           ctx.addIssue({
             code: "custom",
             path: ["ein"],
-            message: t(country === "US" ? "apiRefusals.registrationEin" : "settingsMore.regCraInvalid"),
+            message: t(country === "US" ? "apiRefusals.registrationEin" : "apiRefusals.registrationBusinessNumber"),
           });
         }
         if (registrationPhone(v.phone) === null) {
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
-            message: t("onboarding.bizPhoneInvalid"),
+            message: t("apiRefusals.registrationPhone"),
           });
         }
         // Website is optional on every path (G7). When present it must look
@@ -127,7 +127,7 @@ function buildSchema(country: "US" | "CA", t: Translate) {
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
-            message: t("onboarding.bizMobileInvalid"),
+            message: t("apiRefusals.registrationPhone"),
           });
         }
       }
@@ -228,10 +228,6 @@ function BusinessIdentity() {
   const saveRegistration = useSaveOnboardingRegistration();
   const [formError, setFormError] = useState<string | null>(null);
   const [seeded, setSeeded] = useState(false);
-
-  useEffect(() => {
-    document.title = `${t("onboarding.tabBusinessDetails")} · Loonext`;
-  }, [t]);
 
   const country = state.company?.country ?? "US";
   const schema = useMemo(() => buildSchema(country, t), [country, t]);
@@ -392,7 +388,7 @@ function BusinessIdentity() {
                 )}
               />
               {soleProp ? (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 items-start gap-3">
                   <TextField name="firstName" label={t("onboarding.legalFirstName")} autoComplete="given-name" />
                   <TextField name="lastName" label={t("onboarding.legalLastName")} autoComplete="family-name" />
                 </div>
@@ -414,7 +410,7 @@ function BusinessIdentity() {
           {part === "address" ? (
             <>
               <TextField name="street" label={t("onboarding.streetLabel")} autoComplete="street-address" />
-              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3">
+              <div className="grid grid-cols-2 items-start gap-x-3 gap-y-6 sm:grid-cols-3">
                 <TextField name="city" label={t("onboarding.cityLabel")} autoComplete="address-level2" />
                 <FormField
                   control={form.control}
@@ -424,6 +420,7 @@ function BusinessIdentity() {
                       <FormLabel>{regionLabel}</FormLabel>
                       <FormControl>
                         <SimpleSelect
+                          ref={field.ref}
                           value={field.value}
                           onValueChange={(value) => field.onChange(value)}
                           placeholder={regionLabel}

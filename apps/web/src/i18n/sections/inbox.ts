@@ -516,10 +516,10 @@ export const inboxFr: Translated<typeof inboxEn> = {
   emptyNothingWaiting: "Rien n'attend après vous.",
   activationCheckoutOwner:
     "Une étape reste : terminez le paiement pour obtenir votre numéro " +
-    "d'entreprise et commencer à texter.",
+    "d'affaires et commencer à texter.",
   activationCheckoutMember:
     "Le paiement n'est pas terminé. Demandez au propriétaire du compte de le " +
-    "finaliser, et votre numéro d'entreprise apparaîtra ici.",
+    "finaliser, et votre numéro d'affaires apparaîtra ici.",
   activationFinishSetup: "Terminer la configuration",
   activationCanceledOwner:
     "Votre abonnement est annulé, donc aucun numéro n'est actif. Reprenez-le " +
@@ -529,9 +529,9 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "propriétaire du compte de le reprendre.",
   activationGoToBilling: "Aller à la facturation",
   activationSeeProgress: "Voir la progression dans les paramètres",
-  activationCopyNumber: "Copier votre numéro d'entreprise",
+  activationCopyNumber: "Copier votre numéro d'affaires",
   activationCaption:
-    "Voici votre numéro d'entreprise. Textez-le depuis votre téléphone dès " +
+    "Voici votre numéro d'affaires. Textez-le depuis votre téléphone dès " +
     "maintenant, et votre message apparaîtra ici.",
 
   // --- One row of the list ---------------------------------------------------
@@ -650,7 +650,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   startedMemberReplyLabel: "Répondre à un client",
   startedMemberReplyHint:
     "Ouvrez une conversation et répondez. Le texto part du numéro " +
-    "d'entreprise, et toute l'équipe le voit.",
+    "d'affaires, et toute l'équipe le voit.",
   startedMemberNoteLabel: "Laisser une note à l'équipe",
   startedMemberNoteHint:
     "Basculez le champ de rédaction en mode Note. Les notes restent dans " +
@@ -661,7 +661,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
     "l'équipe sache que personne n'a à le relancer.",
   startedOwnerTitle: "Premiers pas",
   startedOwnerSignupLabel: "Configurer votre espace de travail",
-  startedOwnerNumberLabel: "Obtenir votre numéro d'entreprise",
+  startedOwnerNumberLabel: "Obtenir votre numéro d'affaires",
   startedOwnerNumberHint: "Il arrive, habituellement en moins d'une minute.",
   startedOwnerNumberStalledHint:
     "Cela prend un peu plus de temps que d'habitude. Vous n'avez rien à faire.",
@@ -694,7 +694,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   composeFromLabel: "De",
   composeChooseNumber: "Choisissez un numéro",
   composeNumberProvisioning:
-    "Votre numéro d'entreprise est encore en préparation. L'envoi se " +
+    "Votre numéro d'affaires est encore en préparation. L'envoi se " +
     "débloquera dès qu'il sera prêt.",
   composeMessageLabel: "Message",
   composeAttachAria: "Joindre des fichiers",
@@ -891,7 +891,7 @@ export const inboxFr: Translated<typeof inboxEn> = {
   whileWaitCallsBody:
     "Votre numéro sonne, prend les messages vocaux et renvoie un texto à " +
     "toute personne que vous manquez. Rien de tout cela n'attend les " +
-    "opérateurs.",
+    "fournisseurs.",
   whileWaitContacts: "Importer vos clients",
   whileWaitInvite: "Inviter votre équipe",
   whileWaitHours: "Définir vos heures d'ouverture",

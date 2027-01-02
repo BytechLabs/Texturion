@@ -54,12 +54,6 @@ export const TCR_VERTICALS = [
 
 const nonEmpty = (max: number) => z.string().trim().min(1).max(max);
 
-/** Loose contact-phone shape (brand contact line, not an SMS destination). */
-const contactPhone = z
-  .string()
-  .trim()
-  .regex(/^\+?[0-9()\-. ]{10,20}$/, "must be a phone number");
-
 /**
  * Optional website (G7: optional on every path). A blank string is treated as
  * absent (the web form omits it, but an empty string from any client coerces
@@ -76,12 +70,12 @@ const brandCommonShape = {
   displayName: nonEmpty(255),
   /** Brand contact email + phone (required by the Telnyx brand payload). */
   email: z.email().max(320),
-  phone: contactPhone,
+  phone: nonEmpty(40),
   vertical: z.enum(TCR_VERTICALS).default("PROFESSIONAL"),
   street: nonEmpty(255),
   city: nonEmpty(100),
-  state: nonEmpty(20),
-  postalCode: nonEmpty(10),
+  state: nonEmpty(40),
+  postalCode: nonEmpty(20),
   country: z.enum(["US", "CA"]),
 };
 
@@ -94,10 +88,7 @@ const brandCommonShape = {
 export const standardBrandSchema = z.strictObject({
   ...brandCommonShape,
   companyName: nonEmpty(255),
-  ein: z
-    .string()
-    .trim()
-    .regex(/^[0-9A-Za-z][0-9A-Za-z-]{7,14}$/, "must be an EIN or BN"),
+  ein: nonEmpty(40),
   website: optionalWebsite,
 });
 
@@ -115,7 +106,7 @@ export const soleProprietorBrandSchema = z.strictObject({
 }).transform(({ ein: _legacyEin, ...draft }) => draft);
 
 /** "Texas" → "TX". Carriers take the postal code, people type the name. */
-function regionCode(country: "US" | "CA", typed: string): string | null {
+export function regionCode(country: "US" | "CA", typed: string): string | null {
   const wanted = normalizePlaceSearch(typed);
   for (const locale of LOCALES) {
     const found = Object.entries(regionNames(country, locale)).find(
@@ -172,10 +163,11 @@ export function refuseWrongBrandDetails(draft: BrandDraft): void {
     throw new ApiError("validation_failed", message, { key: `apiRefusals.${key}` });
   };
   if ("ein" in draft && registrationTaxId(country, draft.ein) === null) {
-    refuse("registrationEin", "Enter the 9 digits of your EIN.");
+    if (country === "US") refuse("registrationEin", "Enter the 9 digits of your EIN.");
+    refuse("registrationBusinessNumber", "Enter the 9 digits of your CRA business number.");
   }
   if (registrationPhone(draft.phone) === null) {
-    refuse("registrationPhone", "Enter a US or Canadian phone number.");
+    refuse("registrationPhone", "Enter a 10-digit US or Canadian phone number.");
   }
   if (regionCode(country, draft.state) === null) {
     refuse("registrationRegion", "Enter the state or province by its name or its two letters.");

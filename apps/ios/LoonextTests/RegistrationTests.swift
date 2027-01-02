@@ -50,7 +50,7 @@ final class RegistrationTests: XCTestCase {
         values[.ein] = "12-3456789"
         values[.phone] = "512 555 0100"
         fillAddress(&values)
-        XCTAssertNil(values.problem(shape(), locale: "en"))
+        XCTAssertNil(values.problems(shape(), locale: "en").first)
 
         let business = try part("brand", values.payload(shape()))
         XCTAssertEqual(business["displayName"], .string("Harbour Painting"))
@@ -67,7 +67,7 @@ final class RegistrationTests: XCTestCase {
         var values = try values()
         values[.mobilePhone] = "512 555 0100"
         fillAddress(&values)
-        XCTAssertNil(values.problem(shape(hasTaxId: false), locale: "en"))
+        XCTAssertNil(values.problems(shape(hasTaxId: false), locale: "en").first)
 
         let business = try part("brand", values.payload(shape(hasTaxId: false)))
         XCTAssertEqual(business["firstName"], .string("Jo"))
@@ -89,11 +89,47 @@ final class RegistrationTests: XCTestCase {
     func testAMissingAnswerIsNamedForItsFieldInTheirLanguage() throws {
         var values = try values()
         values[.companyName] = "Harbour Painting LLC"
-        XCTAssertEqual(values.problem(shape(), locale: "en")?.field, .ein)
+        XCTAssertEqual(values.problems(shape(), locale: "en").first?.field, .ein)
         XCTAssertEqual(
-            values.problem(shape(), locale: "fr-CA")?.message,
-            AppStrings.translate("fr-CA", "settingsMore.enterEin")
+            values.problems(shape(), locale: "fr-CA").first?.message,
+            AppStrings.translate("fr-CA", "apiRefusals.registrationEin")
         )
+    }
+
+    func testEveryWrongFieldIsNamedAtOnceInTheOrderTheyAreDrawn() throws {
+        var values = try values()
+        values[.companyName] = "Harbour Painting LLC"
+        fillAddress(&values)
+        values[.ein] = "1234-567"
+        values[.phone] = "555 0100"
+        values[.postalCode] = "7870"
+        values[.sample1] = "Hi"
+        XCTAssertEqual(
+            values.problems(shape(), locale: "en").map(\.field),
+            [.ein, .phone, .postalCode, .sample1]
+        )
+    }
+
+    func testADetailCarriersWouldTurnDownIsNamedBeforeItIsSent() throws {
+        let canada = RegistrationShape(hasBusinessPart: true, hasTextingPart: true, hasTaxId: true, country: "CA")
+        func wrongField(_ shape: RegistrationShape, _ change: (inout RegistrationValues) -> Void) throws -> RegistrationField? {
+            var values = try values()
+            values[.companyName] = "Harbour Painting LLC"
+            values[.ein] = "12 3456789"
+            values[.phone] = "(512) 555-0100"
+            fillAddress(&values)
+            change(&values)
+            return values.problems(shape, locale: "en").first?.field
+        }
+        XCTAssertNil(try wrongField(shape()) { $0[.postalCode] = "78701-1234" })
+        XCTAssertEqual(try wrongField(shape()) { $0[.ein] = "1234-ABCD" }, .ein)
+        XCTAssertEqual(try wrongField(shape()) { $0[.phone] = "555-0100-00" }, .phone)
+        XCTAssertEqual(try wrongField(shape()) { $0[.postalCode] = "7870" }, .postalCode)
+        XCTAssertEqual(try wrongField(canada) { _ in }, .postalCode)
+        XCTAssertNil(try wrongField(canada) { values in
+            values[.ein] = "123456789 RT0001"
+            values[.postalCode] = "l3y 1a1"
+        })
     }
 
     func testAFixKeepsWhatWasSentBefore() throws {

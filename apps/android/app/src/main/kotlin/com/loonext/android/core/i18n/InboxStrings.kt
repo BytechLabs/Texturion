@@ -594,7 +594,7 @@ object InboxStrings : AppStrings.Section {
         // --- The first-run checklist -------------------------------------------------------
         "inbox.startedOwnerTitle" to "Premiers pas",
         "inbox.startedOwnerSignupLabel" to "Configurer votre espace de travail",
-        "inbox.startedOwnerNumberLabel" to "Obtenir votre numéro d'entreprise",
+        "inbox.startedOwnerNumberLabel" to "Obtenir votre numéro d'affaires",
         "inbox.startedOwnerNumberHint" to
             "Il arrive, habituellement en moins d'une minute.",
         "inbox.startedOwnerNumberStalledHint" to
@@ -611,7 +611,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.startedMemberReplyLabel" to "Répondre à un client",
         "inbox.startedMemberReplyHint" to
             "Ouvrez une conversation et répondez. Le texto part du numéro " +
-            "d'entreprise, et toute l'équipe le voit.",
+            "d'affaires, et toute l'équipe le voit.",
         "inbox.startedMemberNoteLabel" to "Laisser une note à l'équipe",
         "inbox.startedMemberNoteHint" to
             "Basculez le champ de rédaction en mode Note. Les notes restent dans " +
@@ -742,7 +742,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.whileWaitCallsBody" to
             "Votre numéro sonne, prend les messages vocaux et renvoie un texto à " +
             "toute personne que vous manquez. Rien de tout cela n'attend les " +
-            "opérateurs.",
+            "fournisseurs.",
         "inbox.whileWaitContacts" to "Importer vos clients",
         "inbox.whileWaitInvite" to "Inviter votre équipe",
         "inbox.whileWaitHours" to "Définir vos heures d'ouverture",

@@ -131,9 +131,9 @@ const FR: NumberNoticeCopy = {
   graceDay27Title: (daysLeft) =>
     `Dernier avis : votre numéro Loonext est libéré dans ${daysLeft} jours`,
   graceBody: "Ouvrez Loonext pour garder votre numéro.",
-  // « numéro d'entreprise » is kept in full here because the sentence has room:
+  // « numéro d'affaires » is kept in full here because the sentence has room:
   // 45 chars, the same as the English.
-  numberReleasedTitle: "Votre numéro d'entreprise Loonext a été libéré",
+  numberReleasedTitle: "Votre numéro d'affaires Loonext a été libéré",
   // Deliberately plain, like the English. The reader has just lost the number
   // and the sentence must not sound like a form letter.
   numberReleasedBody:

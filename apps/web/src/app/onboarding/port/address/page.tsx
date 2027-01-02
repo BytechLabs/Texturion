@@ -1,5 +1,6 @@
 "use client";
 
+import { registrationPostalCode } from "@loonext/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -10,6 +11,7 @@ import { useT } from "@/i18n/provider";
 import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 
 import { StepError, StepLoading, StepShell } from "../../step-shell";
+import { StepProblem, useStepProblems } from "../../step-problem";
 import { stepProgress } from "../../steps";
 import { usePortWizardGuard } from "../use-port-wizard";
 
@@ -29,7 +31,7 @@ export default function PortAddressPage() {
   const [adminArea, setAdminArea] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [seeded, setSeeded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { problems, wrong, findWrong } = useStepProblems();
 
   useEffect(() => {
     if (!ready || seeded) return;
@@ -56,21 +58,22 @@ export default function PortAddressPage() {
   const progress = stepProgress("number");
 
   function onContinue() {
-    setError(null);
-    if (
-      !street.trim() ||
-      !locality.trim() ||
-      !adminArea.trim() ||
-      !postalCode.trim()
-    ) {
-      setError(
-        t("onboarding.portAddressMissing", {
-          region: regionLabel.toLowerCase(),
-          postal: postalLabel.toLowerCase(),
-        }),
-      );
-      return;
-    }
+    const isUs = country === "US";
+    const isWrong = findWrong([
+      ["street", street.trim() !== "", t("onboarding.bizStreetRequired")],
+      ["locality", locality.trim() !== "", t("onboarding.bizCityRequired")],
+      [
+        "admin-area",
+        adminArea.trim() !== "",
+        t(isUs ? "onboarding.portStateRequired" : "onboarding.portProvinceRequired"),
+      ],
+      [
+        "postal-code",
+        registrationPostalCode(country, postalCode) !== null,
+        t(isUs ? "apiRefusals.registrationZip" : "apiRefusals.registrationPostalCode"),
+      ],
+    ]);
+    if (isWrong) return;
     onboarding.savePortDraft({
       serviceStreet: street.trim(),
       serviceExtended: extended.trim() || undefined,
@@ -91,19 +94,28 @@ export default function PortAddressPage() {
       title={t("onboarding.portAddressTitle")}
       subtitle={t("onboarding.portAddressSubtitle")}
     >
-      <div className="space-y-5">
+      <form
+        className="space-y-5"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          onContinue();
+        }}
+      >
         <div className="space-y-2">
           <Label htmlFor="street">{t("onboarding.streetLabel")}</Label>
           <Input
             id="street"
+            {...wrong("street")}
             value={street}
             onChange={(e) => setStreet(e.target.value)}
             autoComplete="street-address"
           />
+          <StepProblem of="street" problems={problems} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="extended">
+          <Label htmlFor="extended" className="block">
             {t("onboarding.suiteLabel")}{" "}
             <span className="font-normal text-muted-foreground">
               {t("onboarding.optional")}
@@ -121,45 +133,45 @@ export default function PortAddressPage() {
           <Label htmlFor="locality">{t("onboarding.cityLabel")}</Label>
           <Input
             id="locality"
+            {...wrong("locality")}
             value={locality}
             onChange={(e) => setLocality(e.target.value)}
             autoComplete="address-level2"
           />
+          <StepProblem of="locality" problems={problems} />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-5 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="admin-area">{regionLabel}</Label>
             <Input
               id="admin-area"
+              {...wrong("admin-area")}
               value={adminArea}
               onChange={(e) => setAdminArea(e.target.value)}
               autoComplete="address-level1"
             />
+            <StepProblem of="admin-area" problems={problems} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="postal-code">{postalLabel}</Label>
             <Input
               id="postal-code"
+              {...wrong("postal-code")}
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
               autoComplete="postal-code"
               inputMode={country === "US" ? "numeric" : "text"}
               className="tabular-nums"
             />
+            <StepProblem of="postal-code" problems={problems} />
           </div>
         </div>
 
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-
-        <Button size="lg" className="w-full" onClick={onContinue}>
+        <Button type="submit" size="lg" className="w-full">
           {t("onboarding.continue")}
         </Button>
-      </div>
+      </form>
     </StepShell>
   );
 }

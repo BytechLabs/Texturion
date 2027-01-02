@@ -539,10 +539,12 @@ enum ApiErrorStrings {
             "apiRefusals.taskCreateKeyUsed": "Idempotency-Key was already used for a task.",
             "apiRefusals.registrationChanged":
                 "The registration changed. Refresh before editing it.",
+            "apiRefusals.registrationBusinessNumber":
+                "Enter the 9 digits of your CRA business number.",
             "apiRefusals.registrationEin":
                 "Enter the 9 digits of your EIN.",
             "apiRefusals.registrationPhone":
-                "Enter a US or Canadian phone number.",
+                "Enter a 10-digit US or Canadian phone number.",
             "apiRefusals.registrationPostalCode":
                 "Enter a postal code like A1A 1A1.",
             "apiRefusals.registrationRegion":
@@ -1136,10 +1138,12 @@ enum ApiErrorStrings {
             "apiRefusals.taskCreateKeyUsed": "Cet en-tête Idempotency-Key a déjà servi à créer une tâche.",
             "apiRefusals.registrationChanged":
                 "L’inscription a changé. Actualisez la page avant de la modifier.",
+            "apiRefusals.registrationBusinessNumber":
+                "Entrez les 9 chiffres de votre numéro d’entreprise de l’ARC.",
             "apiRefusals.registrationEin":
                 "Entrez les 9 chiffres de votre EIN.",
             "apiRefusals.registrationPhone":
-                "Entrez un numéro de téléphone américain ou canadien.",
+                "Entrez un numéro de téléphone américain ou canadien à 10 chiffres.",
             "apiRefusals.registrationPostalCode":
                 "Entrez un code postal comme A1A 1A1.",
             "apiRefusals.registrationRegion":

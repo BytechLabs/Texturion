@@ -38,6 +38,7 @@ import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SelectField
 import com.loonext.android.ui.common.SelectOption
+import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.Locale
 
 /** The carriers' kinds of work, commonest first. Same list as apps/api/src/telnyx/wizard.ts. */
 private val KINDS_OF_WORK = listOf(
@@ -73,10 +75,15 @@ private val KINDS_OF_WORK = listOf(
     "GAMBLING" to "settingsMore.verticalGambling",
 )
 
-private const val CONTACT_PHONE_PATTERN = """^\+?[0-9()\-. ]{10,20}$"""
 private const val EMAIL_PATTERN = """^[^\s@]+@[^\s@]+\.[^\s@]+$"""
-private const val EIN_PATTERN = """^[0-9A-Za-z][0-9A-Za-z-]{7,14}$"""
 private const val WEBSITE_PATTERN = """^https?://[^\s/.]+\.[^\s/]{2,}"""
+
+// What carriers take, as in packages/shared/src/registration-details.ts. The server writes it their way.
+private val TYPED_DASHES = Regex("""[\s\u2010-\u2015-]""")
+private val US_TAX_ID = Regex("""\d{9}""")
+private val CANADIAN_TAX_ID = Regex("""[0-9A-Z]{8,15}""")
+private val ZIP_CODE = Regex("""\d{5}(\d{4})?""")
+private val CANADIAN_POSTAL_CODE = Regex("""[A-CEGHJ-NPR-TVXY]\d[A-Z]\d[A-Z]\d""")
 
 /** The form's fields, named as the server and the rejection advice name them. */
 private object Field {
@@ -128,7 +135,8 @@ private fun webAddress(input: String): String {
     return if (typed.isEmpty() || typed.startsWith("http://") || typed.startsWith("https://")) typed else "https://$typed"
 }
 
-private fun firstProblem(values: Map<String, String>, shape: FormShape, locale: String?): Problem? {
+/** What would be refused, one thing for each field, in the order the fields are drawn. */
+private fun problemsIn(values: Map<String, String>, shape: FormShape, locale: String?): List<Problem> {
     fun say(key: String, vararg vars: Pair<String, String>) = AppStrings.translate(locale, key, vars.toMap())
     fun value(field: String) = values[field].orEmpty().trim()
     fun blank(field: String, nameKey: String, max: Int): Problem? = when {
@@ -138,44 +146,56 @@ private fun firstProblem(values: Map<String, String>, shape: FormShape, locale: 
         else -> null
     }
     fun check(field: String, isRight: Boolean, messageKey: String) = if (isRight) null else Problem(field, say(messageKey))
+    fun plain(field: String) = value(field).replace(TYPED_DASHES, "").uppercase(Locale.ROOT)
     fun matches(field: String, pattern: String) = Regex(pattern).containsMatchIn(value(field))
     fun sample(field: String) =
         check(field, value(field).length >= 20, "settingsMore.sampleTooShort")
             ?: check(field, value(field).length <= 1024, "settingsMore.sampleTooLong")
 
     val isUs = shape.country == "US"
-    val taxId = {
-        blank(Field.COMPANY_NAME, "settingsMore.fieldLegalName", 255)
-            ?: check(Field.EIN, matches(Field.EIN, EIN_PATTERN), if (isUs) "settingsMore.enterEin" else "settingsMore.enterCra")
-            ?: check(Field.PHONE, matches(Field.PHONE, CONTACT_PHONE_PATTERN), "settingsMore.enterContactPhone")
+    fun whoItIs() = if (shape.hasTaxId) {
+        listOf(
+            blank(Field.COMPANY_NAME, "settingsMore.fieldLegalName", 255),
+            check(
+                Field.EIN,
+                plain(Field.EIN).matches(if (isUs) US_TAX_ID else CANADIAN_TAX_ID),
+                if (isUs) "apiRefusals.registrationEin" else "apiRefusals.registrationBusinessNumber",
+            ),
+            check(Field.PHONE, normalizeNanpInput(value(Field.PHONE)) != null, "apiRefusals.registrationPhone"),
+        )
+    } else {
+        listOf(
+            blank(Field.FIRST_NAME, "settingsMore.fieldFirstName", 100),
+            blank(Field.LAST_NAME, "settingsMore.fieldLastName", 100),
+            check(Field.MOBILE_PHONE, normalizeNanpInput(value(Field.MOBILE_PHONE)) != null, "apiRefusals.registrationPhone"),
+        )
     }
-    val onePerson = {
-        blank(Field.FIRST_NAME, "settingsMore.fieldFirstName", 100)
-            ?: blank(Field.LAST_NAME, "settingsMore.fieldLastName", 100)
-            ?: check(Field.MOBILE_PHONE, normalizeNanpInput(value(Field.MOBILE_PHONE)) != null, "settingsMore.enterMobileForCode")
-    }
-    val business = {
-        (if (shape.hasTaxId) taxId() else onePerson())
-            ?: check(Field.EMAIL, matches(Field.EMAIL, EMAIL_PATTERN) && value(Field.EMAIL).length <= 320, "settingsMore.enterContactEmail")
-            ?: blank(Field.DISPLAY_NAME, "settingsMore.fieldKnownName", 255)
-            ?: blank(Field.STREET, "settingsMore.fieldStreet", 255)
-            ?: blank(Field.CITY, "settingsMore.fieldCity", 100)
-            ?: blank(Field.STATE, if (isUs) "settingsMore.fieldState" else "settingsMore.fieldProvince", 20)
-            ?: blank(Field.POSTAL_CODE, if (isUs) "settingsMore.fieldZip" else "settingsMore.fieldPostal", 10)
-            ?: check(
-                Field.WEBSITE,
-                value(Field.WEBSITE).isEmpty() ||
-                    webAddress(value(Field.WEBSITE)).let { it.length <= 255 && Regex(WEBSITE_PATTERN).containsMatchIn(it) },
-                "settingsMore.enterWebsite",
-            )
-    }
-    val texting = {
+    fun business() = whoItIs() + listOf(
+        check(Field.EMAIL, matches(Field.EMAIL, EMAIL_PATTERN) && value(Field.EMAIL).length <= 320, "settingsMore.enterContactEmail"),
+        blank(Field.DISPLAY_NAME, "settingsMore.fieldKnownName", 255),
+        blank(Field.STREET, "settingsMore.fieldStreet", 255),
+        blank(Field.CITY, "settingsMore.fieldCity", 100),
+        blank(Field.STATE, if (isUs) "settingsMore.fieldState" else "settingsMore.fieldProvince", 40),
+        check(
+            Field.POSTAL_CODE,
+            plain(Field.POSTAL_CODE).matches(if (isUs) ZIP_CODE else CANADIAN_POSTAL_CODE),
+            if (isUs) "apiRefusals.registrationZip" else "apiRefusals.registrationPostalCode",
+        ),
+        check(
+            Field.WEBSITE,
+            value(Field.WEBSITE).isEmpty() ||
+                webAddress(value(Field.WEBSITE)).let { it.length <= 255 && Regex(WEBSITE_PATTERN).containsMatchIn(it) },
+            "settingsMore.enterWebsite",
+        ),
+    )
+    fun texting() = listOf(
         check(Field.MESSAGE_FLOW, value(Field.MESSAGE_FLOW).length >= 40, "settingsMore.optInTooShort")
-            ?: check(Field.MESSAGE_FLOW, value(Field.MESSAGE_FLOW).length <= 2048, "settingsMore.optInTooLong")
-            ?: sample(Field.SAMPLE_1)
-            ?: sample(Field.SAMPLE_2)
-    }
-    return (if (shape.hasBusinessPart) business() else null) ?: (if (shape.hasTextingPart) texting() else null)
+            ?: check(Field.MESSAGE_FLOW, value(Field.MESSAGE_FLOW).length <= 2048, "settingsMore.optInTooLong"),
+        sample(Field.SAMPLE_1),
+        sample(Field.SAMPLE_2),
+    )
+    return ((if (shape.hasBusinessPart) business() else emptyList()) + (if (shape.hasTextingPart) texting() else emptyList()))
+        .filterNotNull()
 }
 
 /** The server takes whole parts only, and refuses a tax number beside a person's name. */
@@ -229,6 +249,7 @@ private fun startingValues(
     val saved = listOfNotNull(registration.brand?.data, registration.campaign?.data)
         .flatMap { it.entries }
         .mapNotNull { (field, value) -> (value as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }?.let { field to it.content } }
+        .map { (field, text) -> field to if (field == Field.PHONE || field == Field.MOBILE_PHONE) formatPhone(text) else text }
     return known + saved
 }
 
@@ -257,7 +278,9 @@ internal fun RegistrationForm(
     var hasTaxId by remember(brand?.id) { mutableStateOf(brand?.sole_proprietor != true) }
     var isOpen by remember { mutableStateOf(startsOpen) }
     var changesTexts by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<Problem?>(null) }
+    var problems by remember { mutableStateOf(emptyList<Problem>()) }
+    // Where the last press put the cursor. Mending one field must not pull it to the next.
+    var firstWrong by remember { mutableStateOf<Problem?>(null) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val focusRequesters = remember { mutableMapOf<String, FocusRequester>() }
@@ -282,9 +305,9 @@ internal fun RegistrationForm(
         }
     }
 
-    val target = focusField ?: problem?.field
+    val target = focusField ?: firstWrong?.field
     val isTargetOpen = isOpen && (showsTextFields || target !in TEXTING_FIELDS)
-    LaunchedEffect(target, problem, isTargetOpen) {
+    LaunchedEffect(target, firstWrong, isTargetOpen) {
         if (target == null) return@LaunchedEffect
         if (!isTargetOpen) {
             isOpen = true
@@ -297,8 +320,12 @@ internal fun RegistrationForm(
     }
 
     fun submit() {
-        problem = firstProblem(values, shape, locale)
-        if (problem != null) return
+        problems = problemsIn(values, shape, locale)
+        // A new one each time, so a second press moves the cursor again.
+        firstWrong = problems.firstOrNull()
+        // Words behind "Change" can't be mended until they are open.
+        if (problems.any { it.field in TEXTING_FIELDS }) changesTexts = true
+        if (problems.isNotEmpty()) return
         saving = true
         error = null
         coroutines.launch {
@@ -328,13 +355,13 @@ internal fun RegistrationForm(
         modifier: Modifier = Modifier,
     ) {
         val requester = remember(field) { focusRequesters.getOrPut(field) { FocusRequester() } }
-        val message = problem?.takeIf { it.field == field }?.message
+        val message = problems.find { it.field == field }?.message
         val keepsTypedCase = lines > 1 || keyboard != KeyboardType.Text
         OutlinedTextField(
             value = values[field].orEmpty(),
             onValueChange = {
                 values = values + (field to it)
-                if (message != null) problem = null
+                if (message != null) problems = problems.filter { it.field != field }
             },
             modifier = modifier
                 .fillMaxWidth()
@@ -377,7 +404,7 @@ internal fun RegistrationForm(
                     selected = hasTaxId,
                     onSelect = {
                         hasTaxId = it
-                        problem = null
+                        problems = emptyList()
                     },
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                     fill = true,

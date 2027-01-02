@@ -221,14 +221,14 @@ export function RegistrationFixForm({
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
-            message: t("settingsMore.regPhoneInvalid"),
+            message: t("apiRefusals.registrationPhone"),
           });
         }
         need("street", 255, "settingsMore.regFieldStreet");
         need("city", 100, "settingsMore.regFieldCity");
         need(
           "state",
-          20,
+          40,
           country === "US"
             ? "settingsMore.regFieldState"
             : "settingsMore.regFieldProvince",
@@ -255,7 +255,7 @@ export function RegistrationFixForm({
             ctx.addIssue({
               code: "custom",
               path: ["mobilePhone"],
-              message: t("settingsMore.regMobileInvalid"),
+              message: t("apiRefusals.registrationPhone"),
             });
           }
         } else {
@@ -267,7 +267,7 @@ export function RegistrationFixForm({
               message:
                 country === "US"
                   ? t("apiRefusals.registrationEin")
-                  : t("settingsMore.regCraInvalid"),
+                  : t("apiRefusals.registrationBusinessNumber"),
             });
           }
         }
@@ -416,7 +416,7 @@ export function RegistrationFixForm({
           <div className="space-y-4">
             {soleProp ? (
               <>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="firstName"
@@ -448,7 +448,7 @@ export function RegistrationFixForm({
                     )}
                   />
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="mobilePhone"
@@ -525,7 +525,7 @@ export function RegistrationFixForm({
                 </FormItem>
               )}
             />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="email"
@@ -571,7 +571,7 @@ export function RegistrationFixForm({
                 </FormItem>
               )}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid items-start gap-4 sm:grid-cols-3">
               <FormField
                 control={form.control}
                 name="city"
@@ -620,7 +620,7 @@ export function RegistrationFixForm({
                 )}
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="website"

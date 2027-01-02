@@ -147,7 +147,7 @@ export const homeFr: Translated<typeof homeEn> = {
   feeStart: "Le premier mois comprend des frais d’inscription uniques de",
   feeEnd: "aux États-Unis.",
   activationUs:
-    "Recevez des appels et des textos dès le départ. L’approbation des opérateurs américains pour l’envoi de textos prend généralement de 3 à 7 jours ouvrables.",
+    "Recevez des appels et des textos dès le départ. L’approbation des fournisseurs américains pour l’envoi de textos prend généralement de 3 à 7 jours ouvrables.",
   activationCa:
     "Avec un nouveau numéro, vous pouvez appeler vos clients canadiens et leur envoyer des textos dès le premier jour. Les prix sont en dollars américains.",
   dealSeePricing: "Voir tous les tarifs",
@@ -155,9 +155,9 @@ export const homeFr: Translated<typeof homeEn> = {
   faqTitle: "Avant de changer",
   faqNumberQ: "Peut-on garder notre numéro actuel?",
   faqNumberA:
-    "Oui. Pendant la configuration, choisissez « Utiliser le numéro que j'ai déjà ». Vous pouvez aussi demander un transfert gratuit plus tard dans les paramètres. Votre numéro reste actif chez votre opérateur jusqu’à la date convenue.",
+    "Oui. Pendant la configuration, choisissez « Utiliser le numéro que j'ai déjà ». Vous pouvez aussi demander un transfert gratuit plus tard dans les paramètres. Votre numéro reste actif chez votre fournisseur jusqu’à la date convenue.",
   faqNumberLandline:
-    "Avec une ligne fixe admissible, vous pouvez aussi ajouter les textos et garder vos appels chez votre opérateur.",
+    "Avec une ligne fixe admissible, vous pouvez aussi ajouter les textos et garder vos appels chez votre fournisseur.",
   faqCallsQ: "Faut-il acheter de nouveaux téléphones?",
   faqCallsA:
     "Non. Invitez chaque membre de l’équipe à utiliser Loonext sur son téléphone. Vous partagez une ligne d’entreprise. Loonext n’inclut ni menus téléphoniques, ni files d’attente, ni téléphones de bureau.",
@@ -186,7 +186,7 @@ export const homeFr: Translated<typeof homeEn> = {
   timelineDay0Title: "Votre numéro entre en service.",
   timelineDay0Body: "Vos clients peuvent appeler et envoyer des textos tout de suite.",
   timelineReviewLabel: "De 3 à 7 jours ouvrables",
-  timelineReviewTitle: "Les opérateurs américains vérifient votre inscription.",
+  timelineReviewTitle: "Les fournisseurs américains vérifient votre inscription.",
   timelineReviewBody:
     "Nous déposons votre dossier à l’inscription et le soumettons à nouveau sans frais au besoin.",
   timelineApprovedLabel: "Après l’approbation",

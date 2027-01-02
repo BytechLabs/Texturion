@@ -2,18 +2,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import AuthLayout, { metadata as authMetadata } from "./layout";
 import InviteTitleLayout, {
-  metadata as inviteMetadata,
+  generateMetadata as inviteMetadata,
 } from "./invite/[token]/layout";
-import LoginTitleLayout, { metadata as loginMetadata } from "./login/layout";
+import LoginTitleLayout, { generateMetadata as loginMetadata } from "./login/layout";
 import NativeCaptchaPage from "./native-captcha/page";
 import ResetTitleLayout, {
-  metadata as resetMetadata,
+  generateMetadata as resetMetadata,
 } from "./reset-password/layout";
 import SignupTitleLayout, {
-  metadata as signupMetadata,
+  generateMetadata as signupMetadata,
 } from "./signup/layout";
 import UpdateTitleLayout, {
-  metadata as updateMetadata,
+  generateMetadata as updateMetadata,
 } from "./update-password/layout";
 
 // The (auth) group layout pulls in the app shell providers (TanStack Query,
@@ -27,7 +27,8 @@ vi.mock("@/components/shell/gate-header", () => ({
 vi.mock("../app-providers", () => ({
   AppProviders: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+const request = { headers: new Headers() };
+vi.mock("next/headers", () => ({ headers: async () => request.headers }));
 vi.mock("../root-document", () => ({
   metadata: {},
   RootDocument: ({ children }: { children: React.ReactNode }) => children,
@@ -51,21 +52,18 @@ describe("(auth) group layout", () => {
 });
 
 describe("per-route auth tab titles (wrapped by the root '%s · Loonext')", () => {
-  it("names each auth screen and never restates robots (inherited)", () => {
-    expect(loginMetadata.title).toBe("Sign in");
-    expect(signupMetadata.title).toBe("Create your account");
-    expect(resetMetadata.title).toBe("Reset your password");
-    expect(updateMetadata.title).toBe("Choose a new password");
-    expect(inviteMetadata.title).toBe("Accept your invitation");
-    for (const m of [
-      loginMetadata,
-      signupMetadata,
-      resetMetadata,
-      updateMetadata,
-      inviteMetadata,
-    ]) {
-      expect(m.robots).toBeUndefined();
-    }
+  it("names each auth screen and never restates robots (inherited)", async () => {
+    await expect(loginMetadata()).resolves.toEqual({ title: "Sign in" });
+    await expect(signupMetadata()).resolves.toEqual({ title: "Create your account" });
+    await expect(resetMetadata()).resolves.toEqual({ title: "Reset your password" });
+    await expect(updateMetadata()).resolves.toEqual({ title: "Choose a new password" });
+    await expect(inviteMetadata()).resolves.toEqual({ title: "Accept your invitation" });
+  });
+
+  it("names the tab in the reader's language", async () => {
+    request.headers = new Headers({ "accept-language": "fr-CA,fr;q=0.9" });
+    await expect(loginMetadata()).resolves.toEqual({ title: "Connexion" });
+    request.headers = new Headers();
   });
 
   it("renders children untouched (metadata-only segment layouts)", () => {
