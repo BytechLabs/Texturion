@@ -4199,6 +4199,52 @@ describe("money that went back, and a payment that is disputed", () => {
     expect(shown("Together: [[sum L1: amount_refunded_cents]].", back, asked)).toBe("Together: $200.00 (amount refunded, payment requests where status is “paid”, status: “paid”, disputed: 1 of 2).");
   });
 
+  it("says how a dispute ended, and nothing of one the business won", () => {
+    const DISPUTED = { ...ROWS[1], refunded_at: null };
+    const after = (outcome: string | null, showing: LouShowing = TORONTO): LouLedger => paid(showing, [{ ...DISPUTED, dispute_outcome: outcome }]);
+    const STANDS = "[[L1.1.description]] is [[L1.1.status]].";
+    // While the bank decides, the day it began to ask.
+    expect(shown(STANDS, after(null), asked)).toBe("“Duct cleaning” is “paid” (customer: “Riley Marsh”, disputed: Wednesday, March 3, 2027 at 11:30 a.m.).");
+    // Lost: the money is gone. That is said, and the day no longer.
+    expect(shown(STANDS, after("lost"), asked)).toBe("“Duct cleaning” is “paid” (customer: “Riley Marsh”, dispute outcome: “lost”).");
+    expect(shown("It is from [[L1.1.contact_id.name]].", after("lost"), asked)).toBe("It is from “Riley Marsh” (dispute outcome: “lost”).");
+    expect(shown(STANDS, after("lost", MONTREAL), ["Qu'est-ce que Riley a payé?"])).toBe("« Duct cleaning » is « paid » (client: « Riley Marsh », issue de la contestation: « lost »).");
+    // Won: the money is where it was, the app shows no dispute any more, and nothing is said.
+    expect(shown(STANDS, after("won"), asked)).toBe("“Duct cleaning” is “paid” (customer: “Riley Marsh”).");
+    // Unless the day is shown, which alone would read as a dispute still open. Then how it ended stands beside it, won or lost.
+    const DAY = "[[L1.1.description]]: [[L1.1.disputed_at]].";
+    expect(shown(DAY, after("won"), asked)).toBe("“Duct cleaning”: Wednesday, March 3, 2027 at 11:30 a.m. (disputed, customer: “Riley Marsh”, dispute outcome: “won”).");
+    expect(shown(DAY, after("lost"), asked)).toBe("“Duct cleaning”: Wednesday, March 3, 2027 at 11:30 a.m. (disputed, customer: “Riley Marsh”, dispute outcome: “lost”).");
+    expect(shown(DAY, after(null), asked)).toBe("“Duct cleaning”: Wednesday, March 3, 2027 at 11:30 a.m. (disputed, customer: “Riley Marsh”).");
+    // What Lou shows of it itself is said once.
+    expect(shown("[[L1.1.description]]: [[L1.1.dispute_outcome]].", after("lost"), asked)).toBe("“Duct cleaning”: “lost” (dispute outcome, customer: “Riley Marsh”).");
+    // An ending nobody wrote words for is not taken for money that stayed.
+    expect(shown(STANDS, after("withdrawn"), asked)).toContain("dispute outcome: “withdrawn”)");
+    // A list, each line with its own. A sum counts a dispute while the bank decides and one that was lost, each as what it is, and not one that was won.
+    const four = paid(TORONTO, [
+      { ...DISPUTED, description: "Lost one", dispute_outcome: "lost" },
+      { ...DISPUTED, description: "Won one", dispute_outcome: "won" },
+      { ...DISPUTED, description: "Open one", dispute_outcome: null },
+      { ...ROWS[2], dispute_outcome: null },
+    ]);
+    expect(shown("The requests:\n[[rows L1: description]]", four, asked).split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- “Lost one” (customer: “Riley Marsh”, dispute outcome: “lost”)",
+      "- “Won one” (customer: “Riley Marsh”)",
+      "- “Open one” (customer: “Riley Marsh”, disputed: Wednesday, March 3, 2027 at 11:30 a.m.)",
+      "- “New filter” (customer: “Riley Marsh”)",
+    ]);
+    expect(shown("Together: [[sum L1: amount_cents]].", four, asked)).toBe(
+      "Together: $310.00 (amount, payment requests where status is “paid”, status: “paid”, disputed: 1 of 4, dispute outcome “lost”: 1 of 4).",
+    );
+    // Only money is counted so: a sum of anything else says nothing of it. (Made up: no other table holds these columns.)
+    const scores = new LouLedger(TORONTO);
+    scores.record("query", { table: "job_ratings", columns: ["score"] }, { rows: [{ score: 4, disputed_at: "2027-03-03T16:30:00.000Z" }, { score: 5, disputed_at: null }], more: false });
+    expect(shown("Together: [[sum L1: score]].", scores, ["How did we score?"])).toBe("Together: 9 (rating, ratings, all of them).");
+    expect(shown("Ensemble : [[sum L1: amount_cents]].", paid(MONTREAL, [{ ...DISPUTED, dispute_outcome: "lost" }]), ["Qu'est-ce que Riley a payé?"]).replaceAll(/[\u00A0\u202F]/gu, " ")).toBe(
+      "Ensemble : 90,00 $ (montant, demandes de paiement où statut est « paid », statut: « paid », issue de la contestation « lost »: 1 sur 1).",
+    );
+  });
+
   it("stands under a draft that is filled in from that payment, and beside the status the person's word is set against", () => {
     const thanks = shown("[[L1.1.status]]\n\n> Hi Riley, thanks for [[L1.1.description]], it shows as [[L1.1.status]].", paid(), ["Draft a thank-you to Riley."]);
     expect(thanks).toContain("> Hi Riley, thanks for Furnace repair, it shows as paid.\nFilled in from a payment request (customer: “Riley Marsh”, amount refunded: $180.00)");

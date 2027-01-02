@@ -40,7 +40,7 @@
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
 import { louColumnName, louStateName, louTableName } from "./lou-names";
-import { LOU_FOLLOWS, LOU_READABLE, LOU_SINCE_PAID } from "./lou-query";
+import { LOU_DISPUTE_WON, LOU_FOLLOWS, LOU_READABLE, LOU_SINCE_PAID } from "./lou-query";
 import { louSearchWordsCut } from "./lou-search";
 import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
 import {
@@ -1689,8 +1689,16 @@ function sincePaid(row: Row, shown: readonly string[]): string[] {
   }
   for (const of of ways) {
     const held = LOU_SINCE_PAID.map((column) => `${of}${column}`).filter((column) => (row[column] ?? null) !== null);
-    // The amount that went back says more than the day it did, and one of the two is enough.
-    const telling = held.some((column) => column.endsWith("_cents")) ? held.filter((column) => ownName(column) !== "refunded_at") : held;
+    const [opened, ended] = [`${of}disputed_at`, `${of}dispute_outcome`];
+    // The business won: the money is where it was, and nothing is said. Unless the day of the dispute is shown, which alone would read as one still open.
+    const stayed = row[ended] === LOU_DISPUTE_WON && !shown.includes(opened);
+    const telling = held.filter((column) => {
+      // The amount that went back says more than the day it did, and one of the two is enough.
+      if (ownName(column) === "refunded_at") return !held.some((other) => other.endsWith("_cents"));
+      // A dispute that has ended is said by how it ended: the bank is no longer asking.
+      if (column === opened) return !held.includes(ended);
+      return column !== ended || !stayed;
+    });
     out.push(...telling.filter((column) => !shown.includes(column)));
   }
   return out;
@@ -2460,12 +2468,21 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const stands = stand.length === 0 ? "" : `, ${nameShown(lookup, status, showing.locale)}: ${stand.map((value) => quoted(value, showing)).join(", ")}`;
       // And how many of them had money go back, or are disputed: what was added up is then more than what stayed.
       const of = column.slice(0, column.lastIndexOf(".") + 1);
-      const sinces = [["refunded_at", "amount_refunded_cents"], ["disputed_at"]].flatMap((columns) => {
-        const count = lookup.rows.filter((row) => columns.some((one) => (row[`${of}${one}`] ?? null) !== null)).length;
-        // Only money is counted so, and a sum of what went back is of nothing else.
-        if (count === 0 || !column.endsWith("_cents") || columns.includes(ownName(column))) return [];
-        return [`, ${WORDS[showing.locale].soOf(nameShown(lookup, `${of}${columns[0] ?? ""}`, showing.locale), count, lookup.rows.length)}`];
-      });
+      const has = (row: Row, one: string): boolean => (row[`${of}${one}`] ?? null) !== null;
+      const back = ["refunded_at", "amount_refunded_cents"];
+      // A dispute counts as one while the bank decides, and after that by how it ended. One the business won is money that stayed.
+      const ends = [...new Set(lookup.rows.map((row) => row[`${of}dispute_outcome`]).filter((end): end is string => isWords(end) && end !== LOU_DISPUTE_WON))];
+      const tallies: [string, number][] = [
+        // A sum of what went back is of nothing else.
+        [nameShown(lookup, `${of}refunded_at`, showing.locale), back.includes(ownName(column)) ? 0 : lookup.rows.filter((row) => back.some((one) => has(row, one))).length],
+        [nameShown(lookup, `${of}disputed_at`, showing.locale), lookup.rows.filter((row) => has(row, "disputed_at") && !has(row, "dispute_outcome")).length],
+        ...ends.map((end): [string, number] => [
+          `${nameShown(lookup, `${of}dispute_outcome`, showing.locale)} ${quoted(end, showing)}`,
+          lookup.rows.filter((row) => row[`${of}dispute_outcome`] === end).length,
+        ]),
+      ];
+      // Only money is counted so.
+      const sinces = tallies.filter(([, count]) => count > 0 && column.endsWith("_cents")).map(([name, count]) => `, ${WORDS[showing.locale].soOf(name, count, lookup.rows.length)}`);
       parts.push(figure(louShown(total, showing, column, first)), server(` (${nameShown(lookup, column, showing.locale)}, ${ledger.words(lookup)}${stands}${sinces.join("")})`));
       return;
     }

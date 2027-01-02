@@ -4,6 +4,7 @@ import type { Env } from "../env";
 import { completeEnv } from "../test/support";
 import { LouToolRefusalError } from "./lou-loop";
 import {
+  LOU_DISPUTE_WON,
   LOU_FOLLOWS,
   LOU_QUERY_COLUMNS,
   LOU_QUERY_CONDITIONS,
@@ -135,7 +136,7 @@ describe("the select Lou's query tool writes", () => {
 
   it("never reads an amount without its currency", () => {
     expect(louQuerySql({ table: "payment_requests", columns: ["description", "amount_cents"] }).query.text).toBe(
-      'select "description", "amount_cents", "currency", "status", "amount_refunded_cents", "refunded_at", "disputed_at" from "payment_requests" limit $1',
+      'select "description", "amount_cents", "currency", "status", "amount_refunded_cents", "refunded_at", "disputed_at", "dispute_outcome" from "payment_requests" limit $1',
     );
     // An amount is read with how its record stands, so that it is never shown as money that came in.
     // Asked for already, each is read once. And a table with no amounts is read as asked.
@@ -147,29 +148,31 @@ describe("the select Lou's query tool writes", () => {
   it("reads what happened to money since it came in beside anything of its record", () => {
     // Whatever is asked of a payment request: how it stands, what it is for. The amount that went back comes with its currency.
     const stands = louQuerySql({ table: "payment_requests", columns: ["status"] });
-    expect(stands.query.text).toBe('select "status", "amount_refunded_cents", "currency", "refunded_at", "disputed_at" from "payment_requests" limit $1');
-    expect(stands.since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(stands.query.text).toBe('select "status", "amount_refunded_cents", "currency", "refunded_at", "disputed_at", "dispute_outcome" from "payment_requests" limit $1');
+    expect(stands.since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at", "dispute_outcome"]);
     expect(stands.sinceIn).toEqual(["currency"]);
     // One that was asked for is the asker's, and a currency asked for or read with an amount is nobody's extra.
     const asked = louQuerySql({ table: "payment_requests", columns: ["refunded_at", "amount_cents"] });
-    expect(asked.query.text).toBe('select "refunded_at", "amount_cents", "currency", "status", "amount_refunded_cents", "disputed_at" from "payment_requests" limit $1');
-    expect(asked.since).toEqual(["amount_refunded_cents", "disputed_at"]);
+    expect(asked.query.text).toBe('select "refunded_at", "amount_cents", "currency", "status", "amount_refunded_cents", "disputed_at", "dispute_outcome" from "payment_requests" limit $1');
+    expect(asked.since).toEqual(["amount_refunded_cents", "disputed_at", "dispute_outcome"]);
     expect(asked.sinceIn).toEqual([]);
     const late = louQuerySql({ table: "payment_requests", columns: ["status", "disputed_at", "currency"] });
-    expect(late.query.text).toBe('select "status", "disputed_at", "currency", "amount_refunded_cents", "refunded_at" from "payment_requests" limit $1');
-    expect(late.since).toEqual(["amount_refunded_cents", "refunded_at"]);
+    expect(late.query.text).toBe('select "status", "disputed_at", "currency", "amount_refunded_cents", "refunded_at", "dispute_outcome" from "payment_requests" limit $1');
+    expect(late.since).toEqual(["amount_refunded_cents", "refunded_at", "dispute_outcome"]);
     expect(late.sinceIn).toEqual([]);
     // Asked for only by who it is from, the payment is still the record looked up: a customer's name says nothing of the money.
     const whose = louQuerySql({ table: "payment_requests", columns: ["contact_id.name"] });
-    expect(whose.query.text).toMatch(/ as "followed_3", "amount_refunded_cents", "currency", "refunded_at", "disputed_at" from "payment_requests" limit \$1$/u);
-    expect(whose.since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(whose.query.text).toMatch(/ as "followed_3", "amount_refunded_cents", "currency", "refunded_at", "disputed_at", "dispute_outcome" from "payment_requests" limit \$1$/u);
+    expect(whose.since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at", "dispute_outcome"]);
     expect(whose.sinceIn).toEqual(["currency"]);
     // The same by the quote it was written down for. A record that is not a payment and leads to none is read as asked.
-    expect(louQuerySql({ table: "payment_requests", columns: ["quote_id.description"] }).since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(louQuerySql({ table: "payment_requests", columns: ["quote_id.description"] }).since).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at", "dispute_outcome"]);
     expect(louQuerySql({ table: "quotes", columns: ["contact_id.name"] })).toMatchObject({ since: [], sinceIn: [] });
-    expect(LOU_SINCE_PAID).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at"]);
+    expect(LOU_SINCE_PAID).toEqual(["amount_refunded_cents", "refunded_at", "disputed_at", "dispute_outcome"]);
     expect(Object.keys(LOU_READABLE).filter((table) => LOU_SINCE_PAID.some((column) => Object.hasOwn(LOU_READABLE[table] ?? {}, column)))).toEqual(["payment_requests"]);
     for (const column of LOU_SINCE_PAID) expect(LOU_READABLE.payment_requests).toHaveProperty(column);
+    // Won is the one ending that leaves nothing to say. Another ending than these two would need its own words here.
+    expect(LOU_READABLE.payment_requests?.dispute_outcome).toBe(`one of ${LOU_DISPUTE_WON}|lost`);
     // A count reads no rows, and a table without them is read as asked.
     expect(louQuerySql({ table: "payment_requests", count: true })).toMatchObject({ since: [], sinceIn: [] });
     expect(louQuerySql({ table: "payment_requests", count_by: "status" })).toMatchObject({ since: [], sinceIn: [] });
@@ -357,7 +360,7 @@ describe("Lou's query tool", () => {
   });
 
   it("hands on what happened to money since only where a row read holds it", async () => {
-    const nothing = { amount_refunded_cents: null, refunded_at: null, disputed_at: null };
+    const nothing = { amount_refunded_cents: null, refunded_at: null, disputed_at: null, dispute_outcome: null };
     // Nearly always nothing happened: the rows go back as they were asked for.
     const quiet = answering([
       { status: "paid", ...nothing, currency: "cad" },
@@ -382,7 +385,12 @@ describe("Lou's query tool", () => {
       rows: [{ status: "paid", amount_refunded_cents: 0, refunded_at: "2027-03-01T15:00:00.000Z", currency: "cad" }],
       more: false,
     });
-    // A row past the ones handed on decides nothing.
+    // How a dispute ended goes on beside the day it began, also where the business won: the day alone would read as one still open.
+    const ended = answering([{ status: "paid", ...nothing, disputed_at: "2027-03-02T15:00:00.000Z", dispute_outcome: "won", currency: "cad" }]);
+    await expect(louQueryTool.run({ table: "payment_requests", columns: ["status"] }, ended)).resolves.toEqual({
+      rows: [{ status: "paid", disputed_at: "2027-03-02T15:00:00.000Z", dispute_outcome: "won" }],
+      more: false,
+    });
     const past = answering([
       { status: "paid", ...nothing, currency: "cad" },
       { status: "paid", ...nothing, disputed_at: "2027-03-02T15:00:00.000Z", currency: "cad" },

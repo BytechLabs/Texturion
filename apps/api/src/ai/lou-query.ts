@@ -48,7 +48,10 @@ export const LOU_QUERY_ROWS = 50;
  * What can happen to money after it came in, by the columns that say so: it went back, some of
  * it or all, or the customer's bank is asking about it. Read beside anything of such a record.
  */
-export const LOU_SINCE_PAID: readonly string[] = ["amount_refunded_cents", "refunded_at", "disputed_at"];
+export const LOU_SINCE_PAID: readonly string[] = ["amount_refunded_cents", "refunded_at", "disputed_at", "dispute_outcome"];
+
+/** How a dispute ended where the business kept the money: the one ending that leaves nothing to say of the payment. */
+export const LOU_DISPUTE_WON = "won";
 /** Rows given when the model does not say how many. */
 export const LOU_QUERY_DEFAULT_ROWS = 20;
 /** The most columns and the most conditions in one query. */
@@ -77,19 +80,19 @@ export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   messages: "texts in and out, and the crew's notes in a conversation",
   on_call_shifts: "who is on call now or later; no phone number means every number",
   opt_outs: "numbers that asked for no texts",
-  payment_requests: "payment requests sent to customers, and whether they were paid",
+  payment_requests: "payment requests to customers",
   phone_numbers: "the business's phone numbers",
   profiles: "each crew member's name, by user id",
-  quotes: "quotes sent to customers, and whether they were accepted",
+  quotes: "prices offered to customers",
   scheduled_messages: "texts set to go out later",
   tags: "the business's tags",
   task_assignees: "who is assigned to which task",
   task_comments: "the crew's comments on a task",
-  task_events: "what changed on a task, and by whom",
-  task_schedule_blocks: "when a task is booked on the planner, and for whom",
+  task_events: "what changed on a task",
+  task_schedule_blocks: "when a task is booked, and for whom",
   task_series: "how a task repeats",
   task_tags: "tags on a task",
-  tasks: "work to do, with its due time, its address and whether it is done",
+  tasks: "work to do",
   templates: "texts the crew reuses",
 };
 
