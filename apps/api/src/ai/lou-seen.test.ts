@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { LOU_CARD_NOT_YET, louCard, louCardFields, louProposable } from "./lou-card";
 import { louShown } from "./lou-facts";
@@ -493,19 +494,75 @@ describe("what a press takes in beyond the record it names", () => {
     expect(after[1]).not.toBe(before[1]);
   });
 
-  it("reads it as the person, by the conversation's own id, and shows it nowhere", async () => {
+  it("reads it as the person, by the conversation's own id, to the last digit of a second, and shows it nowhere", async () => {
     const asked: string[] = [];
     await mark(READ, "2027-03-20T15:00:00Z", asked);
     const read = asked.find((text) => text.includes("as lou_takes")) ?? "";
-    expect(read).toContain('(select max(m.created_at) from messages as m where m.conversation_id = r.id)');
+    // The newest text, the newest call, and when a text of the crew's last failed: each moves the mark.
+    expect(read).toContain("(select max(m.created_at) from messages as m where m.conversation_id = r.id)");
+    expect(read).toContain("(select max(k.created_at) from calls as k where k.conversation_id = r.id)");
+    expect(read).toContain("r.last_outbound_failed_at");
+    // Two texts in one second are two times: none of the three is cut to whole seconds.
+    expect(read.match(/HH24:MI:SS\.US"Z"/gu)).toHaveLength(3);
+    expect(read).not.toMatch(/HH24:MI:SS"Z"/u);
     expect(read).toContain('from "conversations" as r where r.id = any(');
     const [seen] = await louSee([proposal(READ, { id: TALK })], { reader: reader("2027-03-20T15:00:00Z"), showing, currency: "usd" });
     expect(seen?.before).toBeNull();
     expect(JSON.stringify(louCard(proposal(READ, { id: TALK }), seen as never, showing))).not.toContain("2027");
   });
 
-  it("is asked for the one press that takes in what the card did not show, and leaves every other mark as it was", async () => {
-    expect(Object.keys(LOU_TAKES_IN)).toEqual([READ]);
+  it("holds for the Trash and for spam too, which take along whatever is in the conversation by then", async () => {
+    const TRASH = "DELETE /v1/conversations/:id";
+    const first = await mark(TRASH, "2027-03-20T15:00:00.100000Z");
+    await expect(mark(TRASH, "2027-03-20T15:00:00.100000Z")).resolves.toBe(first);
+    await expect(mark(TRASH, "2027-03-20T15:00:00.900000Z")).resolves.not.toBe(first);
+    // Marking as spam is a change of the conversation like any other, and only that one takes anything in.
+    const change = async (body: unknown, newest: string, asked: string[] = []) => {
+      const [seen] = await louSee([proposal("PATCH /v1/conversations/:id", { id: TALK }, body)], { reader: reader(newest, asked), showing, currency: "usd" });
+      return seen?.mark ?? "none";
+    };
+    const spam = await change({ is_spam: true }, "2027-03-20T15:00:00Z");
+    await expect(change({ is_spam: true }, "2027-03-20T15:00:01Z")).resolves.not.toBe(spam);
+    for (const body of [{ is_spam: false }, { status: "closed" }, { assigned_user_id: null }, { is_spam: "true" }]) {
+      const asked: string[] = [];
+      const before = await change(body, "2027-03-20T15:00:00Z", asked);
+      expect(asked.some((text) => text.includes("as lou_takes")), JSON.stringify(body)).toBe(false);
+      await expect(change(body, "2027-03-20T15:00:01Z"), JSON.stringify(body)).resolves.toBe(before);
+    }
+  });
+
+  it("reads every conversation of a set that goes to the Trash, and one that moved moves the card", async () => {
+    const OTHER = id(5);
+    const SET = "POST /v1/conversations/delete";
+    const set = async (first: string, second: string | undefined, ids = [TALK, OTHER]) => {
+      const rows = [{ ...talk, lou_takes: first }, ...(second === undefined ? [] : [{ ...talk, lou_id: OTHER, name: "Sam Example", lou_takes: second }])];
+      const inner = reading({ conversations: rows });
+      const asked: LouQuery[] = [];
+      const through: LouReader = {
+        read: async (query) => {
+          asked.push(query);
+          const found = await inner.read(query);
+          return query.text.includes("as lou_takes") ? found.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes })) : found.map(({ lou_takes: _left, ...row }) => row);
+        },
+      };
+      const [seen] = await louSee([proposal(SET, {}, { ids })], { reader: through, showing, currency: "usd" });
+      return { mark: seen?.mark ?? "none", asked: asked.filter((query) => query.text.includes("as lou_takes")) };
+    };
+    const first = await set("2027-03-20T15:00:00Z", "2027-03-20T15:00:00Z");
+    // One read for the whole set, asking for both.
+    expect(first.asked).toHaveLength(1);
+    expect(first.asked[0]?.values).toEqual([[TALK, OTHER]]);
+    await expect(set("2027-03-20T15:00:00Z", "2027-03-20T15:00:00Z")).resolves.toMatchObject({ mark: first.mark });
+    // A text in the second of the two, or in the first, moves the mark. So does one that can no longer be read.
+    const moved = [await set("2027-03-20T15:00:00Z", "2027-03-20T15:00:01Z"), await set("2027-03-20T15:00:01Z", "2027-03-20T15:00:00Z"), await set("2027-03-20T15:00:00Z", undefined)];
+    expect(new Set([first.mark, ...moved.map((one) => one.mark)]).size).toBe(4);
+    // What is no id is not asked for.
+    const odd = await set("2027-03-20T15:00:00Z", "2027-03-20T15:00:00Z", [TALK, 7 as never]);
+    expect(odd.asked[0]?.values).toEqual([[TALK]]);
+  });
+
+  it("is asked only for a press that takes in what the card did not show, and leaves every other mark as it was", async () => {
+    expect(Object.keys(LOU_TAKES_IN)).toEqual([READ, "DELETE /v1/conversations/:id", "POST /v1/conversations/delete", "PATCH /v1/conversations/:id"]);
     // Following a conversation takes in nothing: no such read is made, and a newer text moves nothing.
     const asked: string[] = [];
     const follow = await mark("PUT /v1/conversations/:id/follow", "2027-03-20T15:00:00Z", asked);
@@ -513,11 +570,20 @@ describe("what a press takes in beyond the record it names", () => {
     await expect(mark("PUT /v1/conversations/:id/follow", "2027-03-21T09:00:00Z")).resolves.toBe(follow);
     // A mark kept before this was built is still the mark: nothing was added to what it is made of.
     expect(follow).toBe("257a43b873bc5fbd7f0af0a84a5835038ede5214c1120593262aa2e4595cee9e");
-    // Every press named here is one Lou may propose, on the record its path names.
+    // Every press named here is one Lou may propose. Its records are the one its path names, or a list its body takes.
+    const offered = louProposable("owner");
     for (const [op, takes] of Object.entries(LOU_TAKES_IN)) {
-      expect(louProposable("owner").map((one) => one.op)).toContain(op);
-      expect(louPathTables(op)).toEqual([{ name: takes.param, table: takes.table }]);
+      const operation = offered.find((one) => one.op === op);
+      expect(operation, op).toBeDefined();
+      expect(takes.table, op).toBe("conversations");
+      expect(louPathTables(op), op).toEqual(takes.param === undefined ? [] : [{ name: takes.param, table: takes.table }]);
+      const fields = Object.keys((z.toJSONSchema(operation?.body ?? z.object({})) as { properties?: Record<string, unknown> }).properties ?? {});
+      expect(fields, op).toEqual(expect.arrayContaining([...(takes.list === undefined ? [] : [takes.list]), ...(takes.only === undefined ? [] : [takes.only.field])]));
+      expect(takes.param === undefined, op).toBe(takes.list !== undefined);
     }
+    // Every route Lou may propose that moves a conversation out of sight, or says that it was read, is named here.
+    const hides = offered.map((one) => one.op).filter((op) => /^(?:DELETE \/v1\/conversations\/:id|POST \/v1\/conversations\/(?:delete|bulk|:id\/read))$/u.test(op));
+    expect(hides.toSorted()).toEqual(Object.keys(LOU_TAKES_IN).filter((op) => !op.startsWith("PATCH")).toSorted());
   });
 });
 
