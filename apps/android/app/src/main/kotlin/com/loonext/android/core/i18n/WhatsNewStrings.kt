@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.partOfADayTitle" to "Move only part of a day",
+        "whatsNew.partOfADayBody" to "In Move day, take the tick off a visit that can stay. Press one to give it a day, time or person of its own. You see it all before anything is saved, and one Undo takes it back.",
         "whatsNew.changeBeforeBookingTitle" to "Plan the week your way",
         "whatsNew.changeBeforeBookingBody" to "Press a visit in Book all to give it another day, time or person before anything is booked. The new time fits beside the others.",
         "whatsNew.dayWithNoSignalTitle" to "Your day opens with no signal",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.worksAloneBody" to "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team.",
         "whatsNew.shortTaskNamesTitle" to "Tasks made from a text get a short name",
         "whatsNew.shortTaskNamesBody" to "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
-        "whatsNew.dueBeforeVisitTitle" to "See when a visit comes too late",
-        "whatsNew.dueBeforeVisitBody" to "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.partOfADayTitle" to "Déplacez une partie de la journée",
+        "whatsNew.partOfADayBody" to "Dans Déplacer la journée, décochez une visite qui peut rester. Touchez-en une pour lui donner un autre jour, une autre heure ou une autre personne. Vous voyez tout avant d’enregistrer.",
         "whatsNew.changeBeforeBookingTitle" to "Planifiez la semaine à votre façon",
         "whatsNew.changeBeforeBookingBody" to "Touchez une visite dans Tout planifier pour changer le jour, l’heure ou la personne avant de planifier. La nouvelle heure tient compte des autres visites.",
         "whatsNew.dayWithNoSignalTitle" to "Votre journée, même sans réseau",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.worksAloneBody" to "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe.",
         "whatsNew.shortTaskNamesTitle" to "Un nom court pour une tâche tirée d’un texto",
         "whatsNew.shortTaskNamesBody" to "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
-        "whatsNew.dueBeforeVisitTitle" to "Voyez quand une visite arrive trop tard",
-        "whatsNew.dueBeforeVisitBody" to "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
     )
 }

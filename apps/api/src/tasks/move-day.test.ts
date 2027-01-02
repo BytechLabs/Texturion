@@ -64,6 +64,22 @@ describe("moving a day", () => {
     ]), { from: TUESDAY })).toEqual([`sink ${THURSDAY} 09:00 11:00 sam`, `paint ${FRIDAY} 13:00 17:00 sam`]);
   });
 
+  it("leaves the visits that stay where they are, and gives their place on the new day to the others", () => {
+    const stored = plan([
+      visit("1", "fence", "sam", TUESDAY, 8, 12), visit("2", "fence", "mia", TUESDAY, 8, 12), visit("3", "sink", "sam", TUESDAY, 13, 17),
+      visit("4", "roof", "sam", WEDNESDAY, 8, 12), visit("5", "attic", "mia", WEDNESDAY, 13, 17),
+    ]);
+    expect(landing(stored, { from: TUESDAY })).toEqual([`sink ${WEDNESDAY} 13:00 17:00 sam`, `fence ${THURSDAY} 08:00 12:00 sam mia`]);
+    // One of a crew is enough: the whole visit stays.
+    const move = dayMove(stored, { from: TUESDAY, keep: ["2"] }, NOW);
+    expect(move.visits).toMatchObject([{ ids: ["3"], title: "sink", date: WEDNESDAY }]);
+    expect(move.save.map(({ id }) => id)).toEqual(["3"]);
+    expect(dayMove(stored, { from: TUESDAY, keep: ["1", "3"] }, NOW)).toMatchObject({ visits: [], save: [], remove: [], texts: [], full: [] });
+    const two = plan([visit("1", "paint", "sam", TUESDAY, 9, 12), visit("2", "sink", "sam", TUESDAY, 12, 17), visit("3", "roof", "sam", WEDNESDAY, 8, 12)]);
+    expect(landing(two, { from: TUESDAY })).toEqual([`sink ${WEDNESDAY} 12:00 17:00 sam`, `paint ${THURSDAY} 09:00 12:00 sam`]);
+    expect(landing(two, { from: TUESDAY, keep: ["2"] })).toEqual([`paint ${WEDNESDAY} 12:00 15:00 sam`]);
+  });
+
   it("names the day a crew's visit really lands on, when they are on the same task all week", () => {
     const week = [DATES[0], TUESDAY, WEDNESDAY, THURSDAY, FRIDAY].flatMap((date) =>
       ["sam", "mia"].map((id) => visit(`${id}/${date}`, "paint", id, date, 8, 16)));
@@ -74,6 +90,17 @@ describe("moving a day", () => {
     expect(move.full).toEqual([DATES[0], WEDNESDAY, THURSDAY, FRIDAY]);
     expect(dayMove(plan(week), { from: TUESDAY, to: WEDNESDAY, person: "sam" }, NOW))
       .toMatchObject({ to: WEDNESDAY, visits: [{ date: "2026-12-14" }], full: [DATES[0], THURSDAY, FRIDAY] });
+  });
+
+  it("marks the day most of the visits go to, and the first of those", () => {
+    const stored = plan([
+      visit("1", "paint", "sam", TUESDAY, 9, 11), visit("2", "quote", "mia", TUESDAY, 9, 11), visit("3", "sink", "mia", TUESDAY, 13, 15),
+      visit("4", "gate", "mia", WEDNESDAY, 8, 17),
+    ]);
+    const move = dayMove(stored, { from: TUESDAY }, NOW);
+    expect(move.visits.map(({ date }) => date)).toEqual([WEDNESDAY, THURSDAY, THURSDAY]);
+    expect(move.to).toBe(THURSDAY);
+    expect(dayMove(stored, { from: TUESDAY, keep: ["3"] }, NOW).to).toBe(WEDNESDAY);
   });
 
   it("leaves a day open while there is room for one of the visits", () => {

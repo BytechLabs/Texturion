@@ -93,8 +93,8 @@ final class BookingSheetTests: XCTestCase {
                         to: "2026-12-29",
                         visits: [
                             MovedVisit(
-                                task_id: "t1", title: "Swap the water heater", date: "2026-12-29", start: "09:00",
-                                end: "12:00", assignee_ids: ["Dana", "Sam"]
+                                ids: ["Dana", "Sam"], task_id: "t1", title: "Swap the water heater", date: "2026-12-29",
+                                start: "09:00", end: "12:00", assignee_ids: ["Dana", "Sam"]
                             ),
                         ],
                         save: [
@@ -121,11 +121,15 @@ final class BookingSheetTests: XCTestCase {
                         to: "2026-12-29",
                         visits: [
                             MovedVisit(
-                                task_id: "t1", title: "Swap the water heater", date: "2026-12-29", start: "09:00",
-                                end: "12:00", assignee_ids: ["Sam"]
+                                ids: ["Dana", "Sam"], task_id: "t1", title: "Swap the water heater", date: "2026-12-29",
+                                start: "09:00", end: "12:00", assignee_ids: ["Dana", "Sam"]
                             ),
                         ],
-                        save: [],
+                        save: ["Dana", "Sam"].map {
+                            SavedBooking(
+                                id: $0, task_id: "t1", assignee_id: $0, date: "2026-12-29", start: "09:00", end: "12:00"
+                            )
+                        },
                         remove: [],
                         texts: []
                     )
@@ -189,6 +193,11 @@ final class BookingSheetTests: XCTestCase {
                 )
             }
         }
+        try await keepPictures("book everything, one visit left out", height: 844) { _ in
+            FillWeekSheet(
+                week: week, from: "2026-12-28", load: { _, _ in filled }, loadWeek: { _ in week }, onBook: { _, _ in }, skipped: ["t2"]
+            )
+        }
         for (name, times) in [("before it is booked", tuesday), ("into one that is about to be booked", early)] {
             try await keepPictures("change a visit \(name)", height: 844) { _ in
                 BookingSheet(
@@ -241,8 +250,8 @@ final class BookingSheetTests: XCTestCase {
                         to: day,
                         visits: [
                             MovedVisit(
-                                task_id: "t1", title: "Swap the water heater", date: day, start: "09:00", end: "12:00",
-                                assignee_ids: ["Sam"]
+                                ids: ["b1"], task_id: "t1", title: "Swap the water heater", date: day, start: "09:00",
+                                end: "12:00", assignee_ids: ["Sam"]
                             ),
                         ],
                         save: [SavedBooking(id: "b1", task_id: "t1", assignee_id: "Sam", date: day, start: "09:00", end: "12:00")],
@@ -276,6 +285,71 @@ final class BookingSheetTests: XCTestCase {
             people: [AssigneeFace(id: "Sam", name: "Sam Rivera")], customer: TaskCustomer(contactId: "c1", name: "Priya Shah")
         )
         try await keepPictures("a task with its visit after the due date", height: 480) { _ in taskPage(values) }
+    }
+
+    /// Rain stops the fence and not the kitchen: one visit stays, and one goes to a day of its own.
+    func testADayMovesWithoutTheVisitsThatStay() async throws {
+        let monday = "2026-12-28"
+        let tuesday = "2026-12-29"
+        let days = (0 ..< 14).map { PlannerClock.shift(monday, by: $0) }
+        let working = Dictionary(uniqueKeysWithValues: days.map {
+            ($0, PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00"))
+        })
+        let day: [(id: String, title: String, who: String, start: String, end: String)] = [
+            ("fence", "Mend the fence", "Sam", "08:00", "12:00"), ("deck", "Stain the deck", "Dana", "08:00", "16:00"),
+            ("faucet", "Swap the faucet", "Sam", "12:30", "14:00"), ("gate", "Hang the gate", "Sam", "14:30", "16:30"),
+        ]
+        let week = PlannerWeek(
+            today: monday, days: days,
+            people: ["Dana", "Sam"].map { PlannerPerson(id: $0, name: $0, hours: [:], own_hours: false, days: working) },
+            tasks: day.map {
+                PlannerTask(id: $0.id, title: $0.title, due: nil, done: false, booked: true, minutes: nil, assignee_ids: [$0.who])
+            },
+            bookings: day.map {
+                PlannerBooking(id: $0.id, task_id: $0.id, assignee_id: $0.who, date: monday, start: $0.start, end: $0.end)
+            },
+            more_tasks: false
+        )
+        func move(_ ask: DayMoveAsk) -> DayMove {
+            let going = day.filter { !ask.keep.contains($0.id) }
+            return DayMove(
+                to: tuesday,
+                visits: going.map {
+                    MovedVisit(
+                        ids: [$0.id], task_id: $0.id, title: $0.title, date: tuesday, start: $0.start, end: $0.end,
+                        assignee_ids: [$0.who]
+                    )
+                },
+                save: going.map {
+                    SavedBooking(id: $0.id, task_id: $0.id, assignee_id: $0.who, date: tuesday, start: $0.start, end: $0.end)
+                },
+                remove: [], texts: []
+            )
+        }
+        func sheet(keep: [String] = [], chosen: [String: ChosenVisit] = [:]) -> some View {
+            MoveDaySheet(
+                week: week, date: monday, keep: keep, chosen: chosen, loadWeek: { _ in week }, loadMove: { move($0) },
+                onMove: { _, _ in }
+            )
+        }
+        let thursday = BookingChoice(
+            taskId: "gate", assigneeIds: ["Sam"], dates: ["2026-12-31"], times: BookingTimes(start: "14:30", end: "16:30")
+        )
+        try await keepPictures("move a day, everything goes", height: 844) { _ in sheet() }
+        try await keepPictures("move a day, one visit stays", height: 844) { _ in sheet(keep: ["faucet"]) }
+        try await keepPictures("move a day, one visit goes elsewhere", height: 844) { _ in
+            sheet(keep: ["faucet"], chosen: ["gate": ChosenVisit(choice: thursday, looked: week)])
+        }
+        try await keepPictures("change a visit while its day moves", height: 844) { _ in
+            BookingSheet(
+                week: week,
+                start: BookingStart(
+                    taskId: "gate", assigneeIds: ["Sam"], booking: week.bookings[3],
+                    planned: PlannedTime(dates: [tuesday], times: thursday.times)
+                ),
+                loadWeek: { _ in week }, onBook: { _, _ in nil }, onRemove: { _, _ in nil }, onOpenTask: nil, offers: nil, besides: []
+            )
+        }
     }
 
     /// The task list marks the visit that comes too late, beside one that is in time.
@@ -473,8 +547,8 @@ final class BookingSheetTests: XCTestCase {
                         to: thursday,
                         visits: [
                             MovedVisit(
-                                task_id: "garage", title: "Frame the garage", date: thursday, start: "08:00",
-                                end: "16:00", assignee_ids: crew
+                                ids: crew.map { "\($0) \(date)" }, task_id: "garage", title: "Frame the garage",
+                                date: thursday, start: "08:00", end: "16:00", assignee_ids: crew
                             ),
                         ],
                         save: [],

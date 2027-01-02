@@ -12942,3 +12942,23 @@ A plumber texts a quote. Before the customer reads it, their phone may fetch the
 - **The box leaves a visit out, the row changes it.** A visit that was left out and is changed after all is booked again.
 - A job whose days differ in their hours or people is booked as it was or left out, because one form can't show it. It has no arrow.
 - The form doesn't ask about repeating here. That is a question for one task, and it is asked where a task is booked alone.
+
+## D355 - a visit can stay, or go somewhere else, when its day moves (amends D218, D246, D354)
+
+"Move day" took everything along. Rain stops the fence and not the kitchen, and somebody who is sick can hand over two
+visits and keep the third. So far that meant moving the day and then putting visits back one by one, or never using it.
+
+- **Each visit has a tick.** Without it the visit stays, in the same row, which turns grey and says so: "Stays
+  12:30 – 2 PM". The server works the day out again without it, so the others can use the room it leaves or keeps.
+- **Pressing a visit opens the form it is booked with**, as in "Book all" (D354). It takes another day, time or person for
+  that visit alone. Only the list saves it, together with everything else, so one Undo takes all of it back.
+- **On another day a booked visit keeps its own time**, unless somebody going is busy then and another time is free. The
+  customer said yes to ten o'clock, so a new time has to solve something. "Book all" has no such promise and takes the
+  first time that is free.
+- **Put back exactly where it was, it stays.** That is the same as taking the tick off, and nobody is asked about a text.
+- **The rows keep the order of the day.** D246 put the ones to look at first, under a heading for each day. Rows that can
+  be pressed must not jump away under a thumb, so a problem is said in its own row.
+- **The day that is marked is the one most visits go to**, and not the first one with room for any. Only a visit that goes
+  somewhere else says its day, so the exception is what stands out.
+- Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
+- One visit alone has no tick. Leaving it out would be the same as Cancel.
