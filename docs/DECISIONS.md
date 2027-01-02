@@ -12960,3 +12960,15 @@ We asked everybody who brings a mobile number for a transfer PIN. US carriers ha
 - **Every screen of a transfer has its own dot**, like every other step of signing up. Four screens with dots that stood still looked as if nothing had been saved.
 
 Sources, read on 2 January 2027: Rogers' page on moving a number (at least one of account number, PIN or device number; "Oui" within 90 minutes; the old SIM card stays in), Twilio's guideline for Canadian numbers (PIN "if required", 90 minutes).
+
+## D363 - every email is in the language its reader uses
+
+Somebody who uses Loonext in French still got about forty of our emails in English: a number that moves, US registration, a cancelled plan, a closed workspace, a colleague who left. Several of them ask for something before a deadline.
+
+- **The reader's own language decides**, not the company's. Two owners of one business can each get theirs. Somebody without an account gets the language of the page they wrote from.
+- **An email can't be written without saying which language it is in.** `sendEmail` asks for it, so a new email that forgets doesn't compile. Emails to a team go through `apps/api/src/email/readers.ts`, and a new one joins the table in `readers.test.ts`, which compares both languages: the same numbers, the same links, the same number of paragraphs.
+- **One language that fails doesn't keep the other from going out**, and a second try sends only what is missing.
+- **An email says what happened, what to do and until when, once.** A day is written in words, never as a timestamp.
+- **One button, which says what it does.** A paragraph that is only "Open your inbox: https://…" becomes that button by itself. Where the answer is to write back, there is no button, because it would lead away from it. Our name stands above and below every email, so there is no "Hi" and no signature.
+- **Why a carrier turned something down is said in the words the app uses**, with how to mend it. Words of theirs that we don't know stay as they wrote them, and the French email says that they are in English. A code alone is left out.
+- **The carriers' daily limit counts from midnight to midnight Pacific time**, so that is the day our warning counts.

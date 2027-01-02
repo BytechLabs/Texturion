@@ -351,7 +351,7 @@ describe("POST /v1/company/ownership/claim", () => {
     );
     expect(res.status).toBe(200);
     // The loudest message in the feature: the owner has a week and one click.
-    expect(mail.sent[0].subject).toContain("Action needed");
+    expect(mail.sent[0].subject).toContain("Somebody is asking to take over");
     expect(mail.sent[0].to).toHaveLength(2);
   });
 

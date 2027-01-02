@@ -18,13 +18,11 @@ import { canonicalMmsType, companySettingDefault, looksLikeOptOut, parseTapback 
 
 import { PLAN_NOTIFY_LIMITS } from '../billing/plans';
 import type { PlanId } from '../billing/plans';
-import { billingRecipients } from "../billing/recipients";
 
 import { capture } from "../analytics/posthog";
 import { recordAudit } from "../audit/log";
 import { getDb } from "../db";
-import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/send";
+import { emailTeam } from "../email/readers";
 import type { Env } from "../env";
 import { deadline } from "../http/deadline";
 import { ApiError } from "../http/errors";
@@ -837,23 +835,13 @@ async function sendNotificationBudgetAlert(
   const name =
     (companies?.[0] as { name: string } | undefined)?.name ?? "Your company";
 
-  const to = await billingRecipients(env, companyId, db, "settings.manage");
-  if (to.length === 0) return;
-
-  const copy = budgetAlertCopy({
+  await emailTeam(env, db, companyId, "settings.manage", budgetAlertCopy({
     companyName: name,
     channel: crossing.channel,
     threshold: crossing.threshold,
     limit: crossing.channel === "email" ? limits.email : limits.push,
     inboxUrl: `${env.APP_ORIGIN}/inbox`,
-  });
-
-  await sendEmail(env, {
-    to,
-    subject: copy.subject,
-    text: copy.text,
-    html: renderEmailHtml(copy.text),
-  });
+  }));
 }
 
 /**

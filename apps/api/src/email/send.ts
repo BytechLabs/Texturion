@@ -15,8 +15,8 @@ export interface SendEmailInput {
   subject: string;
   html: string;
   text: string;
-  /** Language of the shared service footer. */
-  locale?: Locale;
+  /** The language its words are in. The footer under them follows. */
+  locale: Locale;
   /**
    * Per-send Reply-To override (e.g. the contact form sets it to the
    * submitter so support can reply directly). When absent, the env-level

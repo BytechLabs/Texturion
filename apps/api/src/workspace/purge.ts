@@ -23,6 +23,7 @@
  * The Stripe customer goes last, after the rows: it is the one step whose
  * failure should not stop the rest, and re-running the sweep retries it.
  */
+import { resolveLocale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getStripe } from "../billing/stripe";
@@ -36,7 +37,7 @@ import { releaseCompanyNumbers } from "../telnyx/provisioning";
 import { deactivateCampaign } from "../telnyx/registration";
 import { withoutAskedFor } from "./asked-for";
 import { removeExportObjects } from "./export";
-import { sendDeletionEmail, workspacePurgedEmail } from "./deletion-emails";
+import { lookupReader, sendDeletionEmail, workspacePurgedEmail } from "./deletion-emails";
 import { captureException } from "../observability/capture";
 
 /** Rows per delete, and objects per Storage call. */
@@ -147,7 +148,7 @@ export async function purgeClosedWorkspaces(
     // run, because both are cleared by the anonymise at the end of it. A
     // resumed purge that finishes today still carries what it needs to say so.
     .select(
-      "id,name,stripe_customer_id,purge_receipt_email,calendar_cleanup_unconfirmed_at,calendar_cleanup_unconfirmed_count,purge_failures",
+      "id,name,owner_user_id,stripe_customer_id,purge_receipt_email,calendar_cleanup_unconfirmed_at,calendar_cleanup_unconfirmed_count,purge_failures",
     )
     // The erasure date, or the later day a workspace that did not finish tries
     // again. Null while no erasure is scheduled, so it never matches then.
@@ -167,6 +168,7 @@ export async function purgeClosedWorkspaces(
   for (const row of await withoutAskedFor(db, (data ?? []) as {
     id: string;
     name: string | null;
+    owner_user_id: string;
     stripe_customer_id: string | null;
     purge_receipt_email: string | null;
     calendar_cleanup_unconfirmed_at: string | null;
@@ -178,6 +180,7 @@ export async function purgeClosedWorkspaces(
       // Before the work, so a run that is cut off has still given up its place:
       // tomorrow starts with the workspaces that have waited longest.
       await setRetry(db, row.id, now, row.purge_failures);
+      const locale = resolveLocale((await lookupReader(db, row.owner_user_id))?.locale, null);
       const result = await purgeWorkspace(env, db, row.id, row.stripe_customer_id);
       summary.rowsDeleted += result.rowsDeleted;
       summary.objectsRemoved += result.objectsRemoved;
@@ -191,9 +194,9 @@ export async function purgeClosedWorkspaces(
           (
             await sendDeletionEmail(
             env,
-            row.purge_receipt_email,
+            { email: row.purge_receipt_email, locale },
             workspacePurgedEmail({
-              companyName: row.name ?? "your workspace",
+              companyName: row.name,
               purgedAt: now,
               calendarCleanupUnconfirmed:
                 row.calendar_cleanup_unconfirmed_at !== null ||

@@ -1,399 +1,442 @@
-import { formatNanpNumber } from "@loonext/shared";
+import { formatNanpNumber, readRejection } from "@loonext/shared";
+import type { Locale, RejectionDomain } from "@loonext/shared";
 
-import { renderEmailHtml } from "../email/html";
+import { inBothLanguages } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import type { Env } from "../env";
+import { dayOfMove } from "../notifications/number-notice-copy";
+import { rejectionWords } from "./rejection-words";
 
 /**
- * Email copy for the telnyx track (SPEC §4.3 failure hook, §4.4 R3/R4 +
- * OTP nudge). Registration/provisioning emails are operational (SPEC §8):
- * they go to the owner + active admins and bypass notification_prefs — the
- * recipient resolution lives in billing/recipients (shared audience).
+ * Emails about a business's numbers and its US registration (SPEC §4.3, §4.4, PORTING.md §9).
+ * They go to whoever manages numbers, whatever their notification settings.
  */
 
-export interface EmailCopy {
-  subject: string;
-  text: string;
-  html: string;
-}
+const numbersPage = (env: Env) => `${env.APP_ORIGIN}/settings/numbers`;
+const billingPage = (env: Env) => `${env.APP_ORIGIN}/settings/billing`;
+const inboxPage = (env: Env) => `${env.APP_ORIGIN}/inbox`;
 
-function copy(subject: string, text: string): EmailCopy {
-  return { subject, text, html: renderEmailHtml(text) };
-}
-
-/** SPEC §4.3 failure handling — reassuring, no action required (exact tone). */
-export function provisioningDelayedCopy(companyName: string): EmailCopy {
-  return copy(
-    "We're still setting up your Loonext number",
-    `Hi,\n\nWe're setting up the business number for ${companyName}. This is ` +
-      `taking longer than usual. You don't need to do anything: we retry ` +
-      `automatically and will have it ready shortly.\n\nLoonext`,
-  );
-}
-
-/** SPEC §4.4 R3: campaign approved → "US texting is live". */
-export function usTextingLiveCopy(companyName: string, env: Env): EmailCopy {
-  return copy(
-    "US texting is live 🎉",
-    `Hi,\n\nGreat news: US carriers approved ${companyName}'s texting ` +
-      `registration. You can now text US numbers from your Loonext inbox.\n\n` +
-      `Open your inbox: ${env.APP_ORIGIN}\n\nLoonext`,
-  );
-}
-
-/**
- * #525 — the same approval, to a workspace whose plan is PAUSED.
- *
- * Carrier registration takes days to weeks, so a seasonal crew can start it in
- * their quiet winter and have the wait cost them nothing — `enable-us` is
- * deliberately open during a pause for exactly that reason. The consequence is
- * that approval routinely lands on somebody who cannot send: `runPreSendGates`
- * refuses every outbound text while `companies.paused_at` is set, and it will
- * keep refusing until they resume.
- *
- * So {@link usTextingLiveCopy} would be a lie told at the worst moment. "You can
- * now text US numbers from your Loonext inbox" invites somebody to open the app,
- * try, and be refused by a gate whose sentence they then have to reconcile with
- * an email we sent five seconds earlier. A customer who has just paid $29 needs
- * the opposite: the thing they bought is DONE, and the reason nothing is sending
- * is the pause they chose, not a problem with the registration.
- *
- * IT LEADS WITH THE APPROVAL ANYWAY, because that is the news and it is good
- * news — the approval does not expire, it is not re-bought on resume, and the
- * 3-7 business day wait is now behind them forever rather than ahead of them in
- * spring. Burying it under the pause would turn the one moment that justifies
- * registering early into an apology.
- *
- * The held-things sentence is deliberately the send gate's own list ("Your
- * number, your history and your carrier registration are all being held" —
- * messaging/send.ts), so the email and the in-app refusal describe one situation
- * rather than two.
- */
-export function usTextingApprovedWhilePausedCopy(
-  companyName: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "US texting is approved and waiting for you",
-    `Hi,
-
-Good news: US carriers approved ${companyName}'s texting registration. That ` +
-      `part is finished, and it does not expire.
-
-` +
-      `Your plan is paused, so nothing is going out yet, US texts included. ` +
-      `Your number, your history and this approval are all being held exactly ` +
-      `where you left them.
-
-` +
-      `Resume whenever your season starts and US texts send straight away. ` +
-      `There is no second carrier wait: keeping the registration up while you ` +
-      `are paused is precisely so you never sit through that again.
-
-` +
-      `Resume your plan: ${env.APP_ORIGIN}/settings/billing
-
-Loonext`,
-  );
-}
-
-/** SPEC §4.4 R4: rejection email with a link to the fix-and-resubmit form. */
-export function registrationRejectedCopy(
-  companyName: string,
-  rejectionReason: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "US registration needs a fix",
-    `Hi,\n\nUS carrier registration for ${companyName} needs a fix:\n\n` +
-      `${rejectionReason}\n\n` +
-      `Update your details and resubmit. It takes 2 minutes:\n` +
-      `${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
-
-/**
- * #423: the carrier took an approved registration away.
- *
- * Deliberately NOT the rejection copy. That one says "update your details and
- * resubmit", which is the right instruction for a review that said no and the
- * wrong one here — nothing about their details changed, they were live, and
- * the fix is usually a conversation rather than a form. Telling somebody to
- * edit a wizard they already completed correctly wastes the one hour that
- * matters and teaches them our messages are not worth reading.
- *
- * It leads with the consequence, because that is the part that is urgent and
- * the part they can act on: US texts are not going out right now.
- */
-export function registrationSuspendedCopy(
-  companyName: string,
-  reason: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "US texting is paused. The carrier suspended your registration",
-    `Hi,
-
-US texts for ${companyName} have stopped going out. The carrier ` +
-      `suspended your 10DLC registration, which is the approval that lets ` +
-      `business texts reach US numbers.
-
-` +
-      `What the carrier told us:
-${reason}
-
-` +
-      `What still works: texts to Canadian numbers, all your calls, and ` +
-      `everything already in your inbox. Nothing has been lost.
-
-` +
-      `What to do: reply to this email and we will take it up with the ` +
-      `carrier for you. Suspensions are usually lifted once the underlying ` +
-      `issue is sorted, and we will tell you the moment yours is.
-
-` +
-      `Your registration: ${env.APP_ORIGIN}/settings/numbers
-
-Loonext`,
-  );
-}
-
-/**
- * #423: and the carrier gave it back. Sent on suspended → approved, because a
- * customer who was told their texting stopped is owed the sentence saying it
- * started again — otherwise they keep not using the product they are paying
- * for.
- */
-/**
- * #525: the same news, for a workspace whose plan is paused.
- *
- * The running version says texts "are sending again, right now, with nothing
- * for you to do", which is the exact sentence the approval path already had to
- * branch: a paused workspace cannot send at all, so "right now" is false and
- * "nothing for you to do" is the opposite of true - there is one thing, and it
- * is the resume.
- *
- * The suspension really was lifted, so this is still good news and is still
- * worth sending. What changes is which of the two facts is in front.
- */
-export function registrationReinstatedWhilePausedCopy(
-  companyName: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "US texting is back on, for when you are",
-    `Hi,
-
-Good news: the carrier lifted the suspension on ${companyName}'s ` +
-      `US registration, so the paperwork is settled and stays settled.
-
-` +
-      `Your plan is paused, so nothing sends yet. Resume whenever you are ` +
-      `ready and US texting works from that moment, with no second wait on ` +
-      `the carrier.
-
-` +
-      `Resume: ${env.APP_ORIGIN}/settings/billing
-
-Loonext`,
-  );
-}
-
-export function registrationReinstatedCopy(
-  companyName: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "US texting is back on",
-    `Hi,
-
-Good news: the carrier lifted the suspension on ${companyName}'s ` +
-      `US registration. Texts to US numbers are sending again, right now, ` +
-      `with nothing for you to do.
-
-` +
-      `Your inbox: ${env.APP_ORIGIN}/inbox
-
-Loonext`,
-  );
-}
-
-/** SPEC §4.2 / §11: +12h sole-prop OTP nudge (sent once per submission). */
-export function otpNudgeCopy(companyName: string, env: Env): EmailCopy {
-  return copy(
-    "One step left to finish your US texting registration",
-    `Hi,\n\nOne step left for ${companyName}: enter the verification code we ` +
-      `texted to your mobile number to finish US registration. The code ` +
-      `expires 24 hours after it was sent. You can request a fresh one from ` +
-      `Settings.\n\nFinish up: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
+/** SPEC §4.3. */
+export const provisioningDelayedCopy = (companyName: string): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "We're still setting up your Loonext number",
+      `The number for ${companyName} is taking longer than usual to set up. We keep trying, and ` +
+        "you don't need to do anything.",
+    ],
+    "fr-CA": [
+      "Nous préparons encore votre numéro Loonext",
+      `La préparation du numéro de ${companyName} prend plus de temps que d’habitude. Nous ` +
+        "continuons d’essayer, et vous n’avez rien à faire.",
+    ],
+  });
 
 // ---------------------------------------------------------------------------
-// Number porting (PORTING.md §9 email triggers) — owner + admins, operational.
+// The US registration
 // ---------------------------------------------------------------------------
 
-/** PORTING.md §9: submitted to the losing carrier. */
-export function portSubmittedCopy(number: string, env: Env, asksByText = false): EmailCopy {
-  if (asksByText) {
-    return copy(
-      "Reply Yes to your carrier's text within 90 minutes",
-      `Hi,\n\nWe've asked your carrier to move ${formatNanpNumber(number)} to Loonext. They will text ` +
-        `that number. Reply Yes within 90 minutes, or they cancel the transfer.\n\n` +
-        `Leave your current SIM in your phone until the number moves. Your number works as ` +
-        `before until then.\n\n` +
-        `Track it: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-    );
+export const usTextingLiveCopy = (companyName: string, env: Env): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "US texting is live",
+      `The US carriers approved ${companyName}'s registration. You can text US numbers now.`,
+      `Open your inbox: ${inboxPage(env)}`,
+    ],
+    "fr-CA": [
+      "Vous pouvez texter aux États-Unis",
+      `Les fournisseurs américains ont approuvé l’inscription de ${companyName}. Vous pouvez ` +
+        "maintenant texter des numéros américains.",
+      `Ouvrir la boîte de réception : ${inboxPage(env)}`,
+    ],
+  });
+
+/**
+ * #525: the same approval while the plan is paused, when nothing sends. It leads with the
+ * approval, because that is done for good, and then says what the texts wait for.
+ */
+export const usTextingApprovedWhilePausedCopy = (companyName: string, env: Env): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "US texting is approved and waiting for you",
+      `The US carriers approved ${companyName}'s registration, and that does not expire.`,
+      "Your plan is paused, so no texts go out yet. Your number and your history are being held. " +
+        "Once you resume, US texts send straight away.",
+      `Resume your plan: ${billingPage(env)}`,
+    ],
+    "fr-CA": [
+      "Les textos vers les États-Unis sont approuvés et vous attendent",
+      `Les fournisseurs américains ont approuvé l’inscription de ${companyName}, et cette ` +
+        "approbation n’expire pas.",
+      "Votre forfait est en pause, donc aucun texto ne part pour l’instant. Nous gardons votre " +
+        "numéro et votre historique. Dès la reprise, vos textos vers les États-Unis partiront.",
+      `Reprendre votre forfait : ${billingPage(env)}`,
+    ],
+  });
+
+/** What a carrier wrote is in English, so a French reader is told so. */
+const theirWords = (locale: Locale, reason: string | null) =>
+  reason !== null &&
+  (locale === "fr-CA" ? `Leur réponse, en anglais :\n${reason}` : `What they told us:\n${reason}`);
+
+/**
+ * What they turned down and how to mend it, in the words the page behind the button has. A
+ * code nobody can act on is left out, as it is there.
+ */
+function whatToMend(domain: RejectionDomain, locale: Locale, reason: string): (string | false)[] {
+  const { known, said } = readRejection(domain, reason);
+  if (known.length === 0 && said === null) {
+    return [
+      locale === "fr-CA"
+        ? "Ils n’ont pas donné de raison claire. Vérifiez vos renseignements et renvoyez-les, ou " +
+          "répondez à ce courriel et nous le leur demanderons."
+        : "They didn't give a clear reason. Check your details and send them again, or reply to this " +
+          "email and we'll ask them.",
+    ];
   }
-  return copy(
-    "Your number transfer is underway",
-    `Hi,\n\nTransfer in progress. We've sent the request to move ${formatNanpNumber(number)} to ` +
-      `Loonext to your current carrier. They usually respond within a couple ` +
-      `of business days. Your number still works on your old carrier for now; ` +
-      `nothing changes for your customers until the switch-over date.\n\n` +
-      `Track it: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
+  return [
+    ...known.map(({ whatKey, fixKey }) => rejectionWords(locale, whatKey, fixKey)),
+    theirWords(locale, said),
+  ];
 }
 
-/** PORTING.md §9: FOC date confirmed. */
-export function portFocConfirmedCopy(
-  number: string,
-  focDate: string | null,
+/** SPEC §4.4 R4. */
+export const registrationRejectedCopy = (companyName: string, reason: string, env: Env): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "US registration needs a fix",
+      `The US carriers turned ${companyName}'s registration down for now.`,
+      ...whatToMend("registration", "en", reason),
+      `Correct your registration: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      "Votre inscription américaine est à corriger",
+      `Les fournisseurs américains ont refusé l’inscription de ${companyName} pour l’instant.`,
+      ...whatToMend("registration", "fr-CA", reason),
+      `Corriger votre inscription : ${numbersPage(env)}`,
+    ],
+  });
+
+/** #423: nothing about their details changed, so this asks for a reply and not for a form. */
+export const registrationSuspendedCopy = (companyName: string, reason: string): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "Your US texts have stopped",
+      `The carriers suspended ${companyName}'s US registration, so texts to US numbers don't go out.`,
+      theirWords("en", readRejection("registration", reason).said),
+      "Texts to Canadian numbers and your calls still work, and nothing is lost.",
+      "Reply to this email and we'll take it up with the carriers. We'll write again when your US " +
+        "texts are back.",
+    ],
+    "fr-CA": [
+      "Vos textos vers les États-Unis sont arrêtés",
+      `Les fournisseurs ont suspendu l’inscription américaine de ${companyName}. Les textos vers ` +
+        "les numéros américains ne partent donc plus.",
+      theirWords("fr-CA", readRejection("registration", reason).said),
+      "Les textos vers les numéros canadiens et vos appels fonctionnent toujours, et rien n’est perdu.",
+      "Répondez à ce courriel et nous nous en occuperons avec les fournisseurs. Nous vous écrirons " +
+        "quand vos textos vers les États-Unis repartiront.",
+    ],
+  });
+
+export const registrationReinstatedCopy = (companyName: string, env: Env): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "US texting is back on",
+      `The carriers cleared ${companyName}'s US registration. Texts to US numbers send again.`,
+      `Open your inbox: ${inboxPage(env)}`,
+    ],
+    "fr-CA": [
+      "Vos textos vers les États-Unis repartent",
+      `Les fournisseurs ont rétabli l’inscription américaine de ${companyName}. Les textos vers ` +
+        "les numéros américains partent de nouveau.",
+      `Ouvrir la boîte de réception : ${inboxPage(env)}`,
+    ],
+  });
+
+/** #525: a paused plan sends nothing, so this one names the resume. */
+export const registrationReinstatedWhilePausedCopy = (companyName: string, env: Env): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "US texting is cleared again",
+      `The carriers cleared ${companyName}'s US registration. Your plan is paused, so texts send ` +
+        "once you resume it.",
+      `Resume your plan: ${billingPage(env)}`,
+    ],
+    "fr-CA": [
+      "Votre inscription américaine est rétablie",
+      `Les fournisseurs ont rétabli l’inscription américaine de ${companyName}. Votre forfait est ` +
+        "en pause, donc les textos partiront à sa reprise.",
+      `Reprendre votre forfait : ${billingPage(env)}`,
+    ],
+  });
+
+/** SPEC §4.2 and §11, once for each submission. */
+export const otpNudgeCopy = (companyName: string, env: Env): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "One step left to finish your US texting registration",
+      `Enter the code we texted to your mobile number, and ${companyName}'s registration goes to ` +
+        "the US carriers. The code works for 24 hours, and you can ask for a new one.",
+      `Enter the code: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      "Il reste une étape à votre inscription américaine",
+      `Entrez le code reçu par texto sur votre cellulaire, et l’inscription de ${companyName} ira ` +
+        "aux fournisseurs américains. Le code est valide 24 heures, et vous pouvez en demander un autre.",
+      `Entrer le code : ${numbersPage(env)}`,
+    ],
+  });
+
+/** #40: sent when one submission is left. */
+export const submissionsNearlyUsedCopy = (
+  companyName: string,
+  cause: "review" | "reactivation",
   env: Env,
-): EmailCopy {
-  const when = focDate ? `on ${focDate}` : "soon (date confirmed by your carrier)";
-  return copy(
-    "Your number transfer date is locked in",
-    `Hi,\n\nLocked in. ${formatNanpNumber(number)} switches to Loonext ${when}. Nothing works ` +
-      `differently until then. We'll email you the moment it switches.\n\n` +
-      `Details: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
+): WriteEmail =>
+  cause === "reactivation"
+    ? inBothLanguages({
+        en: [
+          "Your US registration can be sent once more for free",
+          `We sent ${companyName}'s registration to the US carriers again, because you came back. ` +
+            "Your plan includes one more restart like this. After that, write to us.",
+          `See your registration: ${numbersPage(env)}`,
+        ],
+        "fr-CA": [
+          "Votre inscription américaine peut être envoyée encore une fois sans frais",
+          `Nous avons renvoyé l’inscription de ${companyName} aux fournisseurs américains, parce ` +
+            "que vous êtes de retour. Votre forfait comprend encore un envoi comme celui-ci. Après cela, " +
+            "il faudra nous écrire.",
+          `Voir votre inscription : ${numbersPage(env)}`,
+        ],
+      })
+    : inBothLanguages({
+        en: [
+          "One more try at US registration is included",
+          `The US carriers are looking at ${companyName}'s registration again. Your fee includes one ` +
+            "more try after this one. If they say no after that, we'll finish it with you, and " +
+            "nothing more is charged unless you agree.",
+          `See your registration: ${numbersPage(env)}`,
+        ],
+        "fr-CA": [
+          "Il vous reste un essai pour votre inscription américaine",
+          `Les fournisseurs américains examinent de nouveau l’inscription de ${companyName}. Vos ` +
+            "frais comprennent encore un essai après celui-ci. S’ils refusent ensuite, nous la " +
+            "terminerons avec vous, et rien de plus ne sera facturé sans votre accord.",
+          `Voir votre inscription : ${numbersPage(env)}`,
+        ],
+      });
 
-/** PORTING.md §9: needs-a-fix (carrier rejection / exception). */
-export function portExceptionCopy(
-  number: string,
-  reason: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "Your number transfer needs a quick fix",
-    `Hi,\n\nYour carrier flagged something on the transfer of ${formatNanpNumber(number)}:\n\n` +
-      `${reason}\n\nFix it and resubmit. It usually takes a couple of ` +
-      `minutes, and there's no fee to try again:\n` +
-      `${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
+/** #40: all submissions are used, so nothing is sent or charged until we have talked. */
+export const submissionsUsedCopy = (companyName: string): WriteEmail =>
+  inBothLanguages({
+    en: [
+      "Write to us to finish your US registration",
+      `The US carriers haven't approved ${companyName}, and every try that is included has been ` +
+        "used. We've stopped sending the registration, and nothing more is charged.",
+      "Reply to this email and we'll finish it with you.",
+    ],
+    "fr-CA": [
+      "Écrivez-nous pour terminer votre inscription américaine",
+      `Les fournisseurs américains n’ont pas approuvé ${companyName}, et tous les essais compris ` +
+        "ont servi. Nous avons cessé d’envoyer l’inscription, et rien de plus n’est facturé.",
+      "Répondez à ce courriel et nous terminerons l’inscription avec vous.",
+    ],
+  });
 
-/** PORTING.md §9: messaging exception (no customer action needed). */
-export function portMessagingExceptionCopy(number: string): EmailCopy {
-  return copy(
-    "Your number moved, but texting is taking a little longer",
-    `Hi,\n\n${formatNanpNumber(number)} moved over to Loonext, but texting is taking a bit ` +
-      `longer. Your old provider hasn't released the texting routing yet. ` +
-      `We're escalating with the carrier on your behalf; this usually clears ` +
-      `within a business day or two and there's nothing you need to do.\n\nLoonext`,
-  );
-}
+// ---------------------------------------------------------------------------
+// Moving a number to Loonext (PORTING.md §9)
+// ---------------------------------------------------------------------------
+
+/** A Canadian mobile carrier asks the owner by text, and gives up after 90 minutes (D362). */
+export const portSubmittedCopy = (e164: string, env: Env, asksByText = false): WriteEmail => {
+  const number = formatNanpNumber(e164);
+  return asksByText
+    ? inBothLanguages({
+        en: [
+          "Reply Yes to your carrier's text within 90 minutes",
+          `We've asked your carrier to move ${number} to Loonext. They will text that number. ` +
+            "Reply Yes within 90 minutes of getting it, or they cancel the transfer.",
+          "Leave your current SIM in your phone until the number moves. Your number works as before until then.",
+          `Track the transfer: ${numbersPage(env)}`,
+        ],
+        "fr-CA": [
+          "Répondez Oui au texto de votre fournisseur dans les 90 minutes",
+          `Nous avons demandé à votre fournisseur de transférer le ${number} à Loonext. Il enverra ` +
+            "un texto à ce numéro. Répondez Oui (ou Yes, s’il est en anglais) dans les 90 minutes après l’avoir reçu, sinon il annule " +
+            "le transfert.",
+          "Laissez votre carte SIM actuelle dans votre téléphone tant que le numéro n’est pas " +
+            "transféré. D’ici là, votre numéro fonctionne comme avant.",
+          `Suivre le transfert : ${numbersPage(env)}`,
+        ],
+      })
+    : inBothLanguages({
+        en: [
+          "Your number transfer is underway",
+          `We've asked your carrier to move ${number} to Loonext. They usually answer within a ` +
+            "business day or two. Your number works as before until it moves.",
+          `Track the transfer: ${numbersPage(env)}`,
+        ],
+        "fr-CA": [
+          "Le transfert de votre numéro est en cours",
+          `Nous avons demandé à votre fournisseur de transférer le ${number} à Loonext. Il répond ` +
+            "d’habitude en un jour ouvrable ou deux. D’ici là, votre numéro fonctionne comme avant.",
+          `Suivre le transfert : ${numbersPage(env)}`,
+        ],
+      });
+};
+
+export const portFocConfirmedCopy = (e164: string, day: string | null, env: Env): WriteEmail => {
+  const number = formatNanpNumber(e164);
+  const [on, le] = [dayOfMove("en", day), dayOfMove("fr-CA", day)];
+  return inBothLanguages({
+    en: [
+      on ? `Your number moves on ${on}` : "Your number moves to Loonext soon",
+      on
+        ? `${number} moves to Loonext on ${on}. It works as before until then, and we'll write when it has moved.`
+        : `Your carrier confirmed the transfer of ${number}. It works as before until ` +
+          "it moves, and we'll write when it has.",
+      `Track the transfer: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      le ? `Votre numéro arrive le ${le}` : "Votre numéro passera bientôt à Loonext",
+      le
+        ? `Le ${number} passe à Loonext le ${le}. D’ici là, il fonctionne comme avant, et nous vous ` +
+          "écrirons quand il sera transféré."
+        : `Votre fournisseur a confirmé le transfert du ${number}. Jusqu’au transfert, il ` +
+          "fonctionne comme avant, et nous vous écrirons quand il sera transféré.",
+      `Suivre le transfert : ${numbersPage(env)}`,
+    ],
+  });
+};
+
+export const portExceptionCopy = (e164: string, reason: string, env: Env): WriteEmail => {
+  const number = formatNanpNumber(e164);
+  return inBothLanguages({
+    en: [
+      "Your number transfer needs a quick fix",
+      `Your carrier turned down the transfer of ${number}. Sending it again is free.`,
+      ...whatToMend("port", "en", reason),
+      `Correct the transfer: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      "Le transfert de votre numéro est à corriger",
+      `Votre fournisseur a refusé le transfert du ${number}. Vous pouvez renvoyer la demande sans frais.`,
+      ...whatToMend("port", "fr-CA", reason),
+      `Corriger le transfert : ${numbersPage(env)}`,
+    ],
+  });
+};
+
+export const portMessagingExceptionCopy = (e164: string): WriteEmail => {
+  const number = formatNanpNumber(e164);
+  return inBothLanguages({
+    en: [
+      "Your number moved, but texting is taking a little longer",
+      `${number} is with Loonext now, but your old provider hasn't let its texting go yet. We're ` +
+        "chasing them, and it usually takes a business day or two. You don't need to do anything.",
+    ],
+    "fr-CA": [
+      "Votre numéro est transféré, mais les textos prendront plus de temps",
+      `Le ${number} est maintenant chez Loonext, mais votre ancien fournisseur n’a pas ` +
+        "encore libéré les textos de ce numéro. Nous le relançons, et cela prend d’habitude un jour ouvrable ou deux. Vous n’avez rien à faire.",
+    ],
+  });
+};
 
 /**
- * PORTING.md §9: 10DLC campaign assignment FAILED post-port — the one
- * customer-actionable messaging failure (contrast the messaging exception,
- * where Telnyx escalates and the customer does nothing). Typically the LOSING
- * provider still holds the number in their carrier campaign; only the
- * customer can ask them to release it. Sent ONCE per stuck number — the
- * `assignmentFailureNotified` stamp in registration.ts guards it across the
- * §4.4 retry cron's re-runs.
+ * The one texting fault after a transfer that only the customer can solve: their old provider
+ * still has the number in its campaign. Sent once (`assignmentFailureNotified`).
  */
-export function portAssignmentBlockedCopy(number: string, env: Env): EmailCopy {
-  return copy(
-    "Action needed to finish activating texting",
-    `Hi,\n\n${formatNanpNumber(number)} moved over to Loonext. One more step finishes ` +
-      `activating texting: ask your previous texting provider to remove ` +
-      `${formatNanpNumber(number)} from their carrier campaign, then we'll finish connecting ` +
-      `it. We'll retry automatically once they do.\n\n` +
-      `Details: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
+export const portAssignmentBlockedCopy = (e164: string, env: Env): WriteEmail => {
+  const number = formatNanpNumber(e164);
+  return inBothLanguages({
+    en: [
+      "One step left to start texting",
+      `${number} is with Loonext now, but your old texting provider still has it ` +
+        "registered for texting. Ask them to remove it. We keep trying, and texting starts once they have.",
+      `See your numbers: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      "Il reste une étape avant de texter",
+      `Le ${number} est maintenant chez Loonext, mais il est encore inscrit chez votre ancien ` +
+        "fournisseur de textos. Demandez-lui de retirer ce numéro de son inscription. Nous continuons " +
+        "d’essayer, et les textos partiront dès que ce sera fait.",
+      `Voir vos numéros : ${numbersPage(env)}`,
+    ],
+  });
+};
 
-/** PORTING.md §9 / §4 P6d: texting live — the port completed. */
-export function portCompletedCopy(number: string, env: Env): EmailCopy {
-  return copy(
-    "🎉 Your number is live on Loonext",
-    `Hi,\n\nGreat news: ${formatNanpNumber(number)} is now live on Loonext. You can text your ` +
-      `customers straight from your inbox.\n\nOpen your inbox: ${env.APP_ORIGIN}\n\n` +
-      `Loonext`,
-  );
-}
+export const portCompletedCopy = (e164: string, env: Env): WriteEmail => {
+  const number = formatNanpNumber(e164);
+  return inBothLanguages({
+    en: [
+      "Your number is live on Loonext",
+      `${number} has moved. You can text and call your customers from it now.`,
+      `Open your inbox: ${inboxPage(env)}`,
+    ],
+    "fr-CA": [
+      "Votre numéro est chez Loonext",
+      `Le ${number} est transféré. Vous pouvez maintenant texter et appeler vos clients avec ce numéro.`,
+      `Ouvrir la boîte de réception : ${inboxPage(env)}`,
+    ],
+  });
+};
 
-/**
- * PORTING.md §9 / paid-checkout tail: the transfer can't start until the
- * customer uploads the signed LOA + a recent bill (the §3.5 documents gate),
- * an upload only possible AFTER payment — so the moment they've paid is the
- * moment to tell them. Sent once from the checkout webhook (the webhook
- * ledger dedupes redelivery); skipped when the documents are already on file.
- */
-export function portDocumentsNeededCopy(number: string, env: Env): EmailCopy {
-  return copy(
-    "Next step: two documents start your number transfer",
-    `Hi,\n\nYou're in. One step starts the transfer of ${formatNanpNumber(number)}: upload a ` +
-      `signed authorization (LOA) and a recent bill from your current ` +
-      `carrier. The transfer can't move until we have both; it takes about ` +
-      `two minutes, and your number keeps working the whole time.\n\n` +
-      `Upload them here: ${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
+/** Sent once after paying, because the papers can only be uploaded then (§3.5). */
+export const portDocumentsNeededCopy = (e164: string, env: Env): WriteEmail => {
+  const number = formatNanpNumber(e164);
+  return inBothLanguages({
+    en: [
+      "We need two documents to move your number",
+      `To move ${number}, we need a signed letter of authorization and a recent bill from your ` +
+        "carrier. Your number keeps working during the whole transfer.",
+      `Upload the documents: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      "Il nous faut deux documents pour transférer votre numéro",
+      `Pour transférer le ${number}, il nous faut une lettre d’autorisation signée et une facture ` +
+        "récente de votre fournisseur. Votre numéro continue de fonctionner pendant tout le transfert.",
+      `Téléverser les documents : ${numbersPage(env)}`,
+    ],
+  });
+};
 
-/**
- * PORTING.md §4 P6e: the port completed and a tide-me-over bridge number is
- * still active — nudge the owner to release it so it stops holding a plan
- * slot (releasing is their call; nothing is released automatically). Fires
- * with P6d under the same P6 idempotency guard, so it sends once.
- */
-/**
- * #319 — the transfer stopped, and the temporary number did not.
- *
- * Cancellation released the placeholder slot for the number that never arrived
- * and said nothing about the bridge. So a customer whose transfer failed kept a
- * tide-me-over number on their plan, still billed, for a transfer that is not
- * happening, and nothing on any screen connected the two.
- *
- * NOT released automatically, for the same reason the success nudge is not:
- * by now they may have given that number to customers, and taking it back
- * because a port failed would turn one disappointment into a second, larger
- * one. The decision is theirs; ours is to make sure they know they have it.
- *
- * The reason is deliberately not restated here. Whoever cancelled knows why,
- * and a rejection they are still arguing with their old provider about should
- * not be re-litigated inside a billing note.
- */
-export function portBridgeAfterCancelCopy(
-  attemptedNumber: string,
-  bridgeNumber: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "Your temporary number is still yours",
-    `Hi,\n\nThe transfer of ${formatNanpNumber(attemptedNumber)} has been cancelled, so the ` +
-      `temporary number we set up (${formatNanpNumber(bridgeNumber)}) is now your only number ` +
-      `here. It still works and it still counts against your plan.\n\n` +
-      `Keep it if your customers have it, or release it if you no longer ` +
-      `need it:\n\n${env.APP_ORIGIN}/settings/numbers\n\n` +
-      `If you want to try the transfer again, start it from the same ` +
-      `screen.\n\nLoonext`,
-  );
-}
+/** #319: the transfer stopped and the temporary number didn't. Its owner decides what happens to it. */
+export const portBridgeAfterCancelCopy = (attempted: string, temporary: string, env: Env): WriteEmail => {
+  const [number, bridge] = [formatNanpNumber(attempted), formatNanpNumber(temporary)];
+  return inBothLanguages({
+    en: [
+      "Your temporary number is still yours",
+      `The transfer of ${number} was cancelled. Your temporary number, ${bridge}, still works and ` +
+        "counts towards your plan.",
+      "Keep it, release it, or start the transfer again.",
+      `See your numbers: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      "Vous avez toujours votre numéro temporaire",
+      `Le transfert du ${number} est annulé. Votre numéro temporaire, le ${bridge}, fonctionne ` +
+        "toujours et compte dans votre forfait.",
+      "Gardez-le, libérez-le ou relancez le transfert.",
+      `Voir vos numéros : ${numbersPage(env)}`,
+    ],
+  });
+};
 
-export function portBridgeReleaseNudgeCopy(
-  portedNumber: string,
-  bridgeNumber: string,
-  env: Env,
-): EmailCopy {
-  return copy(
-    "Your real number is live, so you can release the temporary one",
-    `Hi,\n\n${formatNanpNumber(portedNumber)} is live on Loonext, so the temporary number we ` +
-      `set up (${formatNanpNumber(bridgeNumber)}) has done its job. Conversations stay right ` +
-      `where they are. Releasing it just frees the number slot on your ` +
-      `plan. Keep it if you're still using it; release it whenever you're ` +
-      `ready:\n\n${env.APP_ORIGIN}/settings/numbers\n\nLoonext`,
-  );
-}
+/** Once, when the real number arrives. Nothing is released by itself. */
+export const portBridgeReleaseNudgeCopy = (ported: string, temporary: string, env: Env): WriteEmail => {
+  const [number, bridge] = [formatNanpNumber(ported), formatNanpNumber(temporary)];
+  return inBothLanguages({
+    en: [
+      "You can release your temporary number",
+      `${number} has moved to Loonext, so you may not need ${bridge} any more. The temporary ` +
+        "number counts towards your plan until you release it, and its conversations stay.",
+      `See your numbers: ${numbersPage(env)}`,
+    ],
+    "fr-CA": [
+      "Vous pouvez libérer votre numéro temporaire",
+      `Le ${number} est transféré à Loonext, et vous n’avez peut-être plus besoin du ${bridge}. Le ` +
+        "numéro temporaire compte dans votre forfait tant que vous ne le libérez pas. Ses conversations restent.",
+      `Voir vos numéros : ${numbersPage(env)}`,
+    ],
+  });
+};

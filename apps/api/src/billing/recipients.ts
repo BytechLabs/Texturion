@@ -2,22 +2,8 @@ import { MEMBER_ROLES, resolveLocale, roleHasCapability } from "@loonext/shared"
 import type { Capability, Locale } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { getDb } from "../db";
-import type { Env } from "../env";
-
 export function noticeRoles(capability: Capability) {
   return MEMBER_ROLES.filter((role) => roleHasCapability(role, capability));
-}
-
-/** Gets member addresses from Supabase Auth for the notice’s capability. */
-export async function billingRecipients(
-  env: Env,
-  companyId: string,
-  db: SupabaseClient = getDb(env),
-  capability: Capability = "billing.manage",
-): Promise<string[]> {
-  const users = await billingRecipientUsers(db, companyId, capability);
-  return users.map((user) => user.email);
 }
 
 export async function billingRecipientsByLocale(
@@ -44,7 +30,8 @@ export async function billingRecipientsByLocale(
   return groups;
 }
 
-async function billingRecipientUsers(db: SupabaseClient, companyId: string, capability: Capability) {
+/** Who in the workspace may do what the notice is about. */
+export async function billingRecipientUsers(db: SupabaseClient, companyId: string, capability: Capability) {
   const { data, error } = await db
     .from("company_members")
     .select("user_id")
