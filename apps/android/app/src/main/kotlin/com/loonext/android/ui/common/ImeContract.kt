@@ -217,7 +217,8 @@ fun Modifier.assertAboveIme(host: String): Modifier =
 fun AppSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(),
+    /** Opens whole. Half open, the button at its end is below the edge of the screen. */
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     shape: Shape = BottomSheetDefaults.ExpandedShape,
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     /** False while a stray swipe or a tap outside would lose what was typed. Back still closes it. */

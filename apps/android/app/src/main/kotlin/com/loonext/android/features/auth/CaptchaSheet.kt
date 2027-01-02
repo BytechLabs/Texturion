@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,7 +89,6 @@ internal fun CaptchaCopy() {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun CaptchaSheet(onResult: (String?) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val currentOnResult by rememberUpdatedState(onResult)
     // Turnstile can re-mint on its own refresh timer — deliver only the first.
     val delivered = remember { AtomicBoolean(false) }
@@ -104,7 +102,6 @@ fun CaptchaSheet(onResult: (String?) -> Unit) {
 
     AppSheet(
         onDismissRequest = { deliver(null) },
-        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         CaptchaCopy()
