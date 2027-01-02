@@ -17,7 +17,9 @@ import type { MemberRole, SettingsSectionId } from '@loonext/shared';
 import { SETTINGS_SECTIONS } from "@/components/settings/settings-nav";
 
 import {
+  canOpenSettingsSection,
   firstVisibleSettingsSection,
+  SECTIONS_WITH_YOUR_OWN,
   settingsAccessFor,
   settingsSectionForPath,
   settingsSectionHref,
@@ -107,6 +109,8 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
   // still refused server-side.
   member: [
     "team",
+    // D364: every role opens Connections, for the apps that work for them.
+    "webhooks",
     // #696: a member can mark a thread spam, so a member can see the blocks.
     "blockedNumbers",
     "notifications",
@@ -119,6 +123,8 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
   // the same place for settings, because both hold only the baseline.
   read_only: [
     "team",
+    // D364: every role opens Connections, for the apps that work for them.
+    "webhooks",
     "notifications",
     "account",
     "devices",
@@ -129,6 +135,8 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
   // billing WITHOUT handing over every customer conversation.
   bookkeeper: [
     "team",
+    // D364: every role opens Connections, for the apps that work for them.
+    "webhooks",
     "usage",
     "billing",
     // #224: text-to-pay setup and the Stripe dashboard where refunds happen.
@@ -173,13 +181,30 @@ describe("settingsAccessFor — every role against every section", () => {
     // The whole point: one model. If these ever disagree, a row is hidden from
     // somebody who can still open the page, or shown to somebody who cannot —
     // and #461's courtesy turns back into a lie.
+    //
+    // D364 is the one difference, and it is written down: a section that holds
+    // something of the person's own opens by URL for every role, and the nav
+    // lists it for a role it is not shown to only while they have something there.
     for (const role of MEMBER_ROLES) {
       for (const section of SETTINGS_SECTIONS) {
         const access = settingsAccessFor(settingsSectionHref(section), role);
         expect(access.kind === "allowed", `${role}/${section.id}`).toBe(
-          canSeeSettingsSection(section.id, role),
+          canSeeSettingsSection(section.id, role) || SECTIONS_WITH_YOUR_OWN.has(section.id),
         );
+        expect(canOpenSettingsSection(section.id, role), `${role}/${section.id}`).toBe(access.kind === "allowed");
       }
+    }
+  });
+
+  it("D364: Connections is the one section that opens for a role it is not shown to", () => {
+    expect([...SECTIONS_WITH_YOUR_OWN]).toEqual(["webhooks"]);
+    for (const role of MEMBER_ROLES) {
+      expect(settingsAccessFor("/settings/webhooks", role).kind, role).toBe("allowed");
+    }
+    // The keys beside it stay shut: a key is the workspace's, never a person's own.
+    for (const role of ["member", "read_only", "bookkeeper"] as const) {
+      expect(canSeeSettingsSection("webhooks", role), role).toBe(false);
+      expect(settingsAccessFor("/settings/api-keys", role).kind, role).toBe("denied");
     }
   });
 

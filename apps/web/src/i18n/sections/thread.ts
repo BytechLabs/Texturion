@@ -619,9 +619,9 @@ export const threadEn = {
   sysNoteAttachmentAdded: "{by} attached a file to a note",
   sysNoteAttachmentRemoved: "{by} removed a file from a note",
   /*
-   * #607 A3 — THE FIVE PAYMENT LINES. LOAD-BEARING FOR THREE CLIENTS.
+   * #607 A3 — THE PAYMENT LINES. LOAD-BEARING FOR THREE CLIENTS.
    *
-   * The same five sentences are hand-ported into `Timeline.kt` and
+   * The same sentences are hand-ported into `Timeline.kt` and
    * `Timeline.swift`. A crew comparing the phone and the laptop must not read
    * two different histories for one conversation (#273), so a reword here is a
    * reword in three places or it is a defect.
@@ -638,7 +638,7 @@ export const threadEn = {
    * in it. `paymentEventAmount` decides which (components/thread/payment-line.ts).
    *
    * ONE VOCABULARY WITH THE STRIP. "asked for" matches `payments.askFor`,
-   * and "pulled back" matches `payments.disputedNote` — the timeline is the same product speaking about
+   * and "pulled back" the push about a dispute — the timeline is the same product speaking about
    * the same money, not a second glossary for it.
    */
   sysPaymentRequested: "{by} asked for {amount}",
@@ -654,6 +654,11 @@ export const threadEn = {
   sysPaymentRefundedGeneric: "The money went back to them",
   sysPaymentDisputed: "Their bank pulled back {amount}",
   sysPaymentDisputedGeneric: "Their bank pulled this payment back",
+  /** How a dispute ended (D365). */
+  sysPaymentDisputeWon: "Their bank decided you keep {amount}",
+  sysPaymentDisputeLost: "Their bank decided they keep {amount}",
+  sysPaymentDisputeWonGeneric: "Their bank decided you keep the payment",
+  sysPaymentDisputeLostGeneric: "Their bank decided they keep the payment",
   /**
    * …and what it was for, appended to any of the ten above.
    *
@@ -1428,7 +1433,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysTaskUpdated: "{by} a mis à jour une tâche",
   sysNoteAttachmentAdded: "{by} a joint un fichier à une note",
   sysNoteAttachmentRemoved: "{by} a retiré un fichier d'une note",
-  // #607 A3. « repris » is the verb `payments.disputedNote` already uses for a
+  // #607 A3. « repris » is the verb the push already uses for a
   // chargeback, and « remboursé » the one `payments.refundedPart` uses — the
   // French timeline speaks the French strip's vocabulary, not a translation of
   // the English one.
@@ -1445,6 +1450,10 @@ export const threadFr: Translated<typeof threadEn> = {
   sysPaymentRefundedGeneric: "L'argent lui a été remboursé",
   sysPaymentDisputed: "Sa banque a repris {amount}",
   sysPaymentDisputedGeneric: "Sa banque a repris ce paiement",
+  sysPaymentDisputeWon: "Sa banque a décidé que vous gardez {amount}",
+  sysPaymentDisputeLost: "Sa banque a décidé de lui rendre {amount}",
+  sysPaymentDisputeWonGeneric: "Sa banque a décidé que vous gardez le paiement",
+  sysPaymentDisputeLostGeneric: "Sa banque a décidé de lui rendre le paiement",
   sysPaymentWithDescription: "{line}, {description}",
   sysQuoteSent: "{by} a envoyé une soumission",
   sysQuoteAccepted: "Le client a dit oui à la soumission",

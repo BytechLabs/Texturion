@@ -148,6 +148,14 @@ export type AuditAction =
   | "app_connection.turned_on"
   | "app_connection.disconnected"
   /**
+   * D364: the switch that lets crew connect apps of their own, switched on and
+   * off. The database writes each itself, in the same step
+   * (`app_crew_switch_set`). "This wasn't me" writes the second with nobody's
+   * name when it switches off what was switched on since.
+   */
+  | "crew_apps.switched_on"
+  | "crew_apps.switched_off"
+  /**
    * D275: a workspace's own app made, given other permissions, numbers or
    * another end, given a new token, renamed and removed. The database writes
    * each itself (20261231235900_a_workspace_makes_an_app_of_its_own.sql).

@@ -149,6 +149,7 @@ internal fun rememberThreadMoney(
     graph: AppGraph,
     controller: ThreadController,
     canAct: Boolean,
+    isOwner: Boolean,
     /** Opens the planner with this task's booking up. */
     onBook: (taskId: String) -> Unit,
     onNotice: (String) -> Unit,
@@ -184,6 +185,7 @@ internal fun rememberThreadMoney(
         messageLocale = MessageLocale.resolve(detail.contact.locale, controller.company?.locale),
         country = controller.company?.country,
         canAct = canAct,
+        isOwner = isOwner,
         onNotice = onNotice,
         onUndoable = controller::offerUndo,
         // The ask went out as an ordinary text, so the transcript has a
@@ -333,7 +335,7 @@ internal fun rememberThreadWork(
     val facts = LeadFacts(
         now = now.toInstant().toString(),
         seenUntil = controller.seenUntil,
-        payments = money.payments.map { LeadPayment(it.id, it.state.wire, it.paid_at, isLate(it), undelivered = it.failed_text != null) },
+        payments = money.payments.map { LeadPayment(it.id, leadState(it), it.paid_at, isLate(it), undelivered = it.failed_text != null) },
         quotes = money.quotes.map {
             val at = now.toInstant().toEpochMilli()
             LeadQuote(
@@ -470,7 +472,8 @@ private class LeadWords(
             return LeadLine(row.id, tone = LeadTone.GOOD, title = t("thread.leadPaid", said), detail = row.description)
         }
         if (kind == LeadKind.DISPUTED) {
-            return LeadLine(row.id, tone = LeadTone.LATE, title = t("thread.leadDisputed", said), detail = row.description)
+            val note = row.dispute?.let { disputeNote(it) }
+            return LeadLine(row.id, tone = LeadTone.LATE, title = t("thread.leadDisputed", said), detail = note ?: row.description, step = stepOf(row.id))
         }
         // Everything they owe, so nobody takes the first amount for all of it.
         val owed = money.payments.filter { it.state == PaymentState.REQUESTED || it.can("mark_paid") }

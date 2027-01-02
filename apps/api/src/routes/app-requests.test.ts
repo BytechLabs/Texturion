@@ -147,10 +147,14 @@ interface People {
   changesStoppedUntil?: string;
 }
 
+/** The database's word for who lets an app in: yes, unless a test says another. */
+const letsIn = (word: unknown = "go"): Answers => ({ app_let_in_seen: () => [{ word }] });
+
 function world(role: string, rpc: Answers = {}, options: People = {}) {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, role));
-  for (const [name, respond] of Object.entries(rpc)) {
+  const answers = { ...letsIn(), ...rpc };
+  for (const [name, respond] of Object.entries(answers)) {
     sb.on("POST", `/rest/v1/rpc/${name}`, (req) => respond(req.body as Rpc));
   }
   // An email is sent once: the database keeps its key.
@@ -173,6 +177,8 @@ const counter = (answer = true): Counter => ({ limit: vi.fn(async () => ({ succe
 
 interface CallOptions {
   env?: object;
+  /** Headers a browser could add for itself, which name nobody to this server. */
+  headers?: Record<string, string>;
   sent?: Sent[];
   /** An address the email service fails for, and where each try for it is noted. */
   failsFor?: string;
@@ -201,6 +207,7 @@ async function call(sb: ReturnType<typeof world>, path: string, body?: unknown, 
         Authorization: `Bearer ${await auth.token()}`,
         "X-Company-Id": COMPANY_ID,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...options.headers,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
@@ -215,6 +222,8 @@ async function call(sb: ReturnType<typeof world>, path: string, body?: unknown, 
 const reached = (sb: ReturnType<typeof world>) =>
   sb.calls
     .filter((one) => one.path.startsWith("/rest/v1/rpc/") && !/api_(authorize_request|claim_email_send|finish_email_send)$/.test(one.path))
+    // Who lets an app in is asked on every route, and has its own tests.
+    .filter((one) => !one.path.endsWith("/app_let_in_seen"))
     .map((one) => one.path.slice("/rest/v1/rpc/".length));
 const sentTo = (sb: ReturnType<typeof world>, step: string) => sb.find("POST", `/rest/v1/rpc/${step}`).map((one) => one.body);
 
@@ -232,6 +241,7 @@ describe("what a refusal is told with", () => {
     expect(APP_REQUEST_REFUSALS).toEqual({
       link: 422,
       ask_an_admin: 403,
+      crew_apps_off: 403,
       ran_out: 410,
       numbers: 422,
       too_many_today: 409,
@@ -373,6 +383,7 @@ describe("POST /v1/app-requests", () => {
   it.each([
     ["LXOFF", "off", "300"],
     ["55P03", "busy", "5"],
+    ["40P01", "busy", "5"],
     ["57014", "busy", "5"],
   ] as const)("says %s from the database as %s, to come back", async (code, word, wait) => {
     const sb = world("owner", { app_allow_open: () => fails(code) });
@@ -441,17 +452,48 @@ describe.each(BOTH)("what POST /v1/app-requests%s takes", (path) => {
     expect(path === LOOK ? shown : stored.p_scopes).toEqual(["conversations:read", "tasks:read"]);
   });
 
-  // The plan gives a crew member their own apps once an owner switches that on. Until that switch exists, nobody but an admin.
+  // D364: who lets an app in is the database's to say, whatever role the sign-in holds.
   it.each([
-    ["member", askedByPersonApp],
-    ["read_only", askedByPersonApp],
-    ["bookkeeper", askedByPersonApp],
-    ["member", askedByBot],
-    ["read_only", askedByBot],
-    ["bookkeeper", askedByBot],
-  ])("tells a %s to ask an admin, whichever kind of app asks", async (role, asked) => {
-    const sb = sbFor(role);
-    await expect(refused(await call(sb, path, await handsOver(asked)))).resolves.toEqual(refusal("ask_an_admin"));
+    ["ask_an_admin", "owner", askedByPersonApp],
+    ["ask_an_admin", "member", askedByBot],
+    ["crew_apps_off", "member", askedByPersonApp],
+    ["crew_apps_off", "owner", askedByBot],
+  ] as const)("says %s when the database does, to a %s, and stores nothing", async (word, role, asked) => {
+    const sb = world(role, { ...letsIn(word), app_allow_open: () => REQUEST_ID });
+    await expect(refused(await call(sb, path, await handsOver(asked)))).resolves.toEqual(refusal(word));
+    expect(reached(sb)).toEqual([]);
+  });
+
+  it("stores nothing when asking who lets it in fails", async () => {
+    const sb = world("owner", { app_let_in_seen: () => Response.json({ code: "42501", message: "sample" }, { status: 400 }), app_allow_open: () => REQUEST_ID });
+    expect((await call(sb, path, await handsOver(askedByPersonApp))).status).toBe(500);
+    expect(reached(sb)).toEqual([]);
+  });
+
+  it.each(["member", "read_only", "bookkeeper"])("goes on for a %s the database says yes to", async (role) => {
+    expect((await call(sbFor(role), path, await handsOver(askedByPersonApp))).status).toBe(took);
+  });
+
+  it.each([
+    ["a person's own app", askedByPersonApp, true],
+    ["a bot", askedByBot, false],
+  ])("asks for who is signed in, in the workspace they are in, about %s", async (_, asked, forPerson) => {
+    const sb = sbFor("owner");
+    expect((await call(sb, path, await handsOver(asked))).status).toBe(took);
+    expect(sentTo(sb, "app_let_in_seen")).toEqual([
+      { p_company_id: COMPANY_ID, p_person_id: auth.subject, p_for_person: forPerson },
+    ]);
+  });
+
+  it.each([
+    ["no row", []],
+    ["two rows", [{ word: "go" }, { word: "go" }]],
+    ["a word it does not know", [{ word: "yes" }]],
+    ["no word", [{}]],
+    ["a word that is true", [{ word: true }]],
+  ])("throws on %s from the database, and stores nothing", async (_, answer) => {
+    const sb = world("owner", { app_let_in_seen: () => answer, app_allow_open: () => REQUEST_ID });
+    expect((await call(sb, path, await handsOver(askedByPersonApp))).status).toBe(500);
     expect(reached(sb)).toEqual([]);
   });
 
@@ -596,16 +638,48 @@ describe("POST /v1/app-requests/:id/allow", () => {
   });
 
   it.each([
-    ["member", storedForPerson],
-    ["read_only", storedForPerson],
-    ["bookkeeper", storedForPerson],
-    ["member", storedForBot],
-    ["read_only", storedForBot],
-    ["bookkeeper", storedForBot],
-  ])("does not press when a %s asks, whichever kind of app it is", async (role, stored) => {
-    const sb = world(role, pressed({ app_allow_read: () => stored }));
-    await expect(refused(await call(sb, ALLOW, EVERY_NUMBER))).resolves.toEqual(refusal("ask_an_admin"));
+    ["ask_an_admin", storedForPerson],
+    ["ask_an_admin", storedForBot],
+    ["crew_apps_off", storedForPerson],
+  ] as const)("does not press when the database says %s, whichever kind of app it is", async (word, stored) => {
+    const sb = world("owner", pressed({ ...letsIn(word), app_allow_read: () => stored }));
+    await expect(refused(await call(sb, ALLOW, EVERY_NUMBER))).resolves.toEqual(refusal(word));
     expect(reached(sb)).toEqual(["app_allow_read"]);
+  });
+
+  it.each([
+    ["a person's own app", storedForPerson, true],
+    ["a bot", storedForBot, false],
+  ])("asks whether this person lets in %s, as the request was stored", async (_, stored, forPerson) => {
+    const sb = world("member", pressed({ app_allow_read: () => stored }));
+    await call(sb, ALLOW, EVERY_NUMBER);
+    expect(sentTo(sb, "app_let_in_seen")).toEqual([
+      { p_company_id: COMPANY_ID, p_person_id: auth.subject, p_for_person: forPerson },
+    ]);
+  });
+
+  it("asks about who is signed in and the workspace they are in, whatever else the request names", async () => {
+    const other = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+    const sb = world("member", pressed());
+    const named = { "X-User-Id": other, "X-Person-Id": other };
+    await call(sb, `${ALLOW}?company_id=${other}&person_id=${other}&user_id=${other}`, EVERY_NUMBER, { headers: named });
+    expect(sentTo(sb, "app_let_in_seen")).toEqual([
+      { p_company_id: COMPANY_ID, p_person_id: auth.subject, p_for_person: true },
+    ]);
+  });
+
+  it.each(["42501", "23514", "XX000"])("does not press when asking who lets it in fails (%s)", async (code) => {
+    const sb = world("owner", pressed({ app_let_in_seen: () => Response.json({ code, message: "sample" }, { status: 400 }) }));
+    expect((await call(sb, ALLOW, EVERY_NUMBER)).status).toBe(500);
+    expect(reached(sb)).toEqual(["app_allow_read"]);
+  });
+
+  it("presses for a crew member the database says yes to, and throws on a word it does not know", async () => {
+    const crew = world("member", pressed());
+    expect((await call(crew, ALLOW, EVERY_NUMBER)).status).toBe(200);
+    const odd = world("member", pressed({ ...letsIn("maybe") }));
+    expect((await call(odd, ALLOW, EVERY_NUMBER)).status).toBe(500);
+    expect(reached(odd)).toEqual(["app_allow_read"]);
   });
 
   it.each([
@@ -940,10 +1014,36 @@ describe("POST /v1/app-requests/:id/refuse", () => {
     ]);
   });
 
-  it("is not for somebody who lets no app in: the database is asked to cancel nothing", async () => {
-    const sb = world("member", cancelled());
-    await expect(refused(await call(sb, REFUSE))).resolves.toEqual(refusal("ask_an_admin"));
+  it.each(["ask_an_admin", "crew_apps_off"] as const)(
+    "is not for somebody the database says %s to: it is asked to cancel nothing",
+    async (word) => {
+      const sb = world("owner", cancelled(letsIn(word)));
+      await expect(refused(await call(sb, REFUSE))).resolves.toEqual(refusal(word));
+      expect(reached(sb)).toEqual(["app_allow_read"]);
+      expect(sentTo(sb, "app_let_in_seen")).toEqual([
+        { p_company_id: COMPANY_ID, p_person_id: auth.subject, p_for_person: true },
+      ]);
+    },
+  );
+
+  it("asks about a bot as a bot: the kind is the stored request's", async () => {
+    const sb = world("owner", cancelled({ app_allow_read: () => storedForBot }));
+    await call(sb, REFUSE);
+    expect(sentTo(sb, "app_let_in_seen")).toEqual([
+      { p_company_id: COMPANY_ID, p_person_id: auth.subject, p_for_person: false },
+    ]);
+  });
+
+  it("cancels nothing when asking who lets it in fails", async () => {
+    const sb = world("owner", cancelled({ app_let_in_seen: () => Response.json({ code: "42501", message: "sample" }, { status: 400 }) }));
+    expect((await call(sb, REFUSE)).status).toBe(500);
     expect(reached(sb)).toEqual(["app_allow_read"]);
+  });
+
+  it("is for a crew member the database says yes to", async () => {
+    const sb = world("member", cancelled());
+    expect((await call(sb, REFUSE)).status).toBe(200);
+    expect(reached(sb)).toEqual(["app_allow_read", "app_allow_refuse"]);
   });
 
   it.each([

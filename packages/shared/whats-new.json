@@ -1208,6 +1208,10 @@
   ],
   "quietReleases": [
     {
+      "date": "2027-01-02",
+      "reason": "A disputed card payment says until when to answer and how it ended; card payments aren't switched on for anyone yet."
+    },
+    {
       "date": "2027-01-01",
       "reason": "A sample business on the website for people who have no workspace yet; nothing in the app changed."
     },
