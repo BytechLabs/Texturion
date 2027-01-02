@@ -293,7 +293,7 @@ final class OutboxWorkTests: XCTestCase {
     private func makeTask() async throws -> TaskRowPatch? {
         try await outbox.createTask(
             companyId: "c1", title: "Order the valve",
-            task: QueuedTask(body: ["title": "Order the valve"], newTags: ["parts"]), idempotencyKey: "k2"
+            task: KeptTask(body: ["title": "Order the valve"], newTags: ["parts"]), idempotencyKey: "k2"
         )
     }
 
@@ -367,13 +367,18 @@ final class OutboxWorkTests: XCTestCase {
         XCTAssertNil(text.quiet_hours_confirmed)
     }
 
-    func testANewTaskWithNoSignalIsMadeLaterWithItsNewTag() async throws {
+    func testANewTaskWithNoSignalIsMadeLaterWithItsNewTagEvenAfterARefusal() async throws {
         await server.set { _, _ in .dropped }
         let answer = try await makeTask()
         XCTAssertNil(answer)
-        await server.set { _, _ in .ok }
+        await server.set { _, _ in .refused(403, "forbidden") }
         await outbox.flush(.task)
-        let sent = await server.seen
+        XCTAssertEqual(store.all().first?.blocked, true)
+
+        await server.set { _, _ in .ok }
+        outbox.retry("k2")
+        await outbox.flush(.task)
+        let sent = await server.seen.dropFirst()
         XCTAssertEqual(sent.map(\.path), ["/v1/tasks", "/v1/tasks/t9/tags"])
         XCTAssertEqual(sent.first?.key, "k2")
         XCTAssertTrue(store.all().isEmpty)

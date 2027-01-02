@@ -7,7 +7,7 @@ enum QueuedKind: String, Codable, CaseIterable, Sendable {
 }
 
 /// A new task as the server is asked for it.
-struct QueuedTask: Codable, Equatable, Sendable {
+struct KeptTask: Codable, Equatable, Sendable {
     let body: JSONValue
     /// Tags typed by name, which can only be added once the task exists.
     var newTags: [String] = []
@@ -72,7 +72,7 @@ struct QueuedSend: Codable, Equatable, Identifiable, Sendable {
     var firstText: ComposeBody? = nil
     /// It was turned down only because it is night where the customer is.
     var asksAboutNight: Bool? = nil
-    var task: QueuedTask? = nil
+    var task: KeptTask? = nil
 
     var what: QueuedKind { kind ?? .text }
     var id: String { localId }

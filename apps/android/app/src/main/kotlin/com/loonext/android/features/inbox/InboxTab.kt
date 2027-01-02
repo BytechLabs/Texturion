@@ -2196,11 +2196,12 @@ private fun ConversationListPane(
                     }
                 }
             }
-            if (rows.isNotEmpty()) {
-                item(key = "rest-header") {
-                    Spacer(Modifier.height(14.dp))
-                    SectionHeader(t("inbox.sectionConversations"))
-                }
+        }
+        // Alone, the list needs no name.
+        if (rows.isNotEmpty() && (waiting != null || pinned.isNotEmpty())) {
+            item(key = "rest-header") {
+                if (pinned.isNotEmpty()) Spacer(Modifier.height(14.dp))
+                SectionHeader(t("inbox.sectionConversations"))
             }
         }
         itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->

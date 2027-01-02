@@ -60,6 +60,7 @@ import com.loonext.android.features.compose.AttachmentPicker
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.MessageActionId
 import com.loonext.android.ui.common.RecordViewer
+import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.messageActions
 import com.loonext.android.ui.common.visible
 import com.loonext.android.ui.common.rememberHaptics
@@ -98,10 +99,10 @@ fun MessageActionsSheet(
         // viewport height (inert on tall screens).
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(
-                messageDetails(message, authorName, theirZone, LocalAppLocale.current),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                if (selecting) t("thread.selectMessageText") else messageDetails(message, authorName, theirZone, LocalAppLocale.current),
+                style = if (selecting) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
+                color = if (selecting) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = (if (selecting) Modifier.asHeading() else Modifier).padding(horizontal = 20.dp, vertical = 8.dp),
             )
             if (selecting) {
                 SelectionContainer {
@@ -243,7 +244,7 @@ private fun messageActionIcon(id: String): ImageVector = when (id) {
  * everywhere.
  */
 @Composable
-private fun ActionRow(
+internal fun ActionRow(
     icon: ImageVector,
     label: String,
     /** Null = an action. Non-null = a state, drawn with a trailing mark. */

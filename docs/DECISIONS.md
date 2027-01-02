@@ -12669,8 +12669,8 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 With no signal a phone kept a reply, a tick, a note and a photo. Starting a conversation or adding a task failed, and the form had to stay open until there was a bar again. Both happen at a customer's door or in a basement.
 
 - **Both phone apps save them on the phone first** and send them when there is a signal. The form closes and says so. When the server says no right away, the form stays open with the reason, as before, and nothing is kept.
-- **They stand over the list they will be in**, under "Waiting for a signal", until they go. Pressing one offers Delete.
-- **One that is refused later stands under "Not sent" or "Not added"** with the reason and one button, and a notification says so.
+- **They stand over the list they will be in**, under "Waiting for a signal", until they go. Three show, and the rest on request, so the day's work stays in sight. Pressing one opens the whole of it, with Delete.
+- **One that is refused later stands under "Not sent" or "Not added"** with the reason, and a notification says so. Trying again is where it opens, beside Delete, so that no thumb sends a text at night by accident.
 - **Night where the customer is still needs a yes.** A first text that gets its signal late in the evening asks, and "Send anyway" is that yes. A text with a time that went by doesn't go by itself: "Send now" sends it.
 - A first text older than a day asks before it goes, as every text does. A task never goes stale.
 - Each goes once, even when a phone sends it twice, and the tags typed for a new task come with it.

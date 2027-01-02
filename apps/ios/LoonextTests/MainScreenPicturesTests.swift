@@ -118,10 +118,8 @@ final class MainScreenPicturesTests: XCTestCase {
     }
 
     func testNewTasksWaitingForASignal() async throws {
-        let rows = [
-            waiting("1", .task, "Quote the new boiler", refusal: "You can't add tasks any more."),
-            waiting("2", .task, "Order the shower valve"), waiting("3", .task, "Basement job"),
-        ]
+        let refused = waiting("1", .task, "Quote the new boiler", refusal: "You can't add tasks any more.")
+        let rows = [refused] + (2 ... 6).map { waiting("\($0)", .task, "Basement job \($0)") }
         try await keepWaiting("tasks with new ones waiting", rows) { graph in
             TasksTab(graph: graph, companyId: A11yFixtureData.companyId, me: A11yFixtureData.me())
         }

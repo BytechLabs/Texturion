@@ -10,8 +10,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,12 +43,10 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.tasks.TASK_CIRCLE
 import com.loonext.android.features.tasks.TASK_SIDE
-import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.PaperCard
-import com.loonext.android.ui.common.RecordAction
-import com.loonext.android.ui.common.RecordMenu
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionHeader
@@ -51,7 +56,8 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
-private val DELETE = listOf(RecordAction("delete", "common.delete", ActionGroup.DANGER, destructive = true))
+/** What a group shows before somebody asks for the rest, so the work under it stays in sight. */
+private const val PREVIEW = 3
 
 /** D351: first texts or new tasks this phone has kept. [onSent] is called when one has gone. */
 @Composable
@@ -83,14 +89,22 @@ internal fun WaitingStarts(graph: AppGraph, rows: List<QueuedSend>, kind: Queued
         listOf(t(if (kind == QueuedKind.TASK) "thread.taskNotAdded" else "thread.outboxNotSent") to refused, t("thread.noteWaiting") to kept)
             .filter { (_, group) -> group.isNotEmpty() }
             .forEach { (heading, group) ->
+                var isOpen by rememberSaveable(heading) { mutableStateOf(false) }
+                val shown = if (isOpen) group else group.take(PREVIEW)
                 WaitingGroup(heading, kind) {
-                    group.forEachIndexed { index, row ->
+                    shown.forEachIndexed { index, row ->
                         if (index > 0 && kind == QueuedKind.FIRST_TEXT) RowDivider()
                         WaitingStart(
                             row,
                             onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
                             onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
                         )
+                    }
+                    if (shown.size < group.size) {
+                        val start = if (kind == QueuedKind.TASK) TASK_SIDE else 16.dp
+                        SecondaryButton(onClick = { isOpen = true }, Modifier.padding(start = start, bottom = 8.dp), compact = true) {
+                            Text(t("contactsTasks.showMoreTasks", "count" to "${group.size - shown.size}"))
+                        }
                     }
                 }
             }
@@ -113,18 +127,26 @@ private fun WaitingGroup(heading: String, kind: QueuedKind, rows: @Composable ()
     }
 }
 
-/** It goes by itself, so it offers nothing until it is pressed. One that was refused offers the next step. */
+/**
+ * It goes by itself, so it offers nothing. One that was refused says why. Pressing it opens the whole of it,
+ * and what can be done is there: no thumb beside a row sends a text at night.
+ */
 @Composable
 private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> Unit) {
     var deleting by rememberSaveable(row.localId) { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
+    var isOpen by rememberSaveable(row.localId) { mutableStateOf(false) }
     val isText = row.kind == QueuedKind.FIRST_TEXT
-    val sign = if (row.blocked) Icons.Outlined.ErrorOutline else Icons.Outlined.WifiOff
+    val sign = when {
+        row.blocked -> Icons.Outlined.ErrorOutline
+        // Once there is a signal it still waits for its time, as the inbox shows it then.
+        row.goesAt != null -> Icons.Outlined.Schedule
+        else -> Icons.Outlined.WifiOff
+    }
     val color = if (row.blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = t("thread.more")) { menuOpen = true }
+            .clickable { isOpen = true }
             .padding(horizontal = if (isText) 16.dp else TASK_SIDE, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -143,36 +165,48 @@ private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> U
             )
             if (isText) {
                 Text(
-                    // The list under it says the same about a first text with a time.
-                    row.goesAt?.takeUnless { row.blocked }?.atZone(ZoneId.systemDefault())
-                        ?.let { t("inbox.rowScheduledFor", "when" to sendAtLabel(it, LocalAppLocale.current)) } ?: row.body,
+                    row.body,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (row.blocked) {
-                Text(row.lastError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = color)
-                SecondaryButton(onClick = onRetry, compact = true) {
-                    Text(
-                        t(
-                            when {
-                                row.goesAt?.isBefore(Instant.now()) == true -> "thread.sendNow"
-                                row.asksAboutNight -> "thread.sendAnyway"
-                                else -> "common.retry"
-                            },
-                        ),
-                    )
+            WaitingState(row)
+        }
+    }
+    if (isOpen) {
+        AppSheet(onDismissRequest = { isOpen = false }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                Column(
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(row.title.orEmpty(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
+                    if (row.body.isNotEmpty()) {
+                        SelectionContainer { Text(row.body, style = MaterialTheme.typography.bodyLarge) }
+                    }
+                    if (row.media.isNotEmpty()) {
+                        Text(
+                            if (row.media.size == 1) t("thread.oneAttachment")
+                            else t("thread.manyAttachments", "count" to "${row.media.size}"),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    WaitingState(row)
+                }
+                if (row.blocked) {
+                    ActionRow(if (isText) Icons.AutoMirrored.Outlined.Send else Icons.Outlined.Refresh, t(nextStep(row))) {
+                        isOpen = false
+                        onRetry()
+                    }
+                }
+                ActionRow(Icons.Outlined.DeleteOutline, t("common.delete"), destructive = true) {
+                    isOpen = false
+                    deleting = true
                 }
             }
         }
-        RecordMenu(
-            expanded = menuOpen,
-            onDismiss = { menuOpen = false },
-            actions = DELETE,
-            onSelect = { _, _ -> deleting = true },
-        )
     }
     if (deleting) {
         ConfirmDialog(
@@ -188,4 +222,24 @@ private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> U
             dismissLabel = t("thread.keepIt"),
         )
     }
+}
+
+/** Why it didn't go, or the time it was asked to go at. */
+@Composable
+private fun WaitingState(row: QueuedSend) {
+    val goesAt = row.goesAt?.atZone(ZoneId.systemDefault())
+    val (words, color) = when {
+        row.blocked -> row.lastError.orEmpty() to MaterialTheme.colorScheme.error
+        goesAt != null ->
+            t("inbox.rowScheduledFor", "when" to sendAtLabel(goesAt, LocalAppLocale.current)) to
+                MaterialTheme.colorScheme.onSurfaceVariant
+        else -> return
+    }
+    Text(words, style = MaterialTheme.typography.bodySmall, color = color)
+}
+
+private fun nextStep(row: QueuedSend): String = when {
+    row.goesAt?.isBefore(Instant.now()) == true -> "thread.sendNow"
+    row.asksAboutNight -> "thread.sendAnyway"
+    else -> "common.retry"
 }

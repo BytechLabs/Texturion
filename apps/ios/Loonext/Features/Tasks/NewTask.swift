@@ -383,7 +383,7 @@ struct NewTaskSheet: View {
     private func send(_ task: NewTaskDraft.Filled, _ body: JSONValue) async throws -> TaskRowPatch? {
         do {
             return try await graph.outbox.createTask(
-                companyId: companyId, title: task.title, task: QueuedTask(body: body, newTags: task.newTags),
+                companyId: companyId, title: task.title, task: KeptTask(body: body, newTags: task.newTags),
                 idempotencyKey: key.value(for: body)
             )
         } catch let error as ApiError where error.code == ApiErrorCode.conflict {

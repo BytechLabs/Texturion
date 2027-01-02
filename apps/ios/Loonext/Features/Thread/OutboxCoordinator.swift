@@ -219,7 +219,7 @@ final class OutboxCoordinator {
 
     /// D351: makes a task, or answers nil when the phone has kept it for when there is a signal.
     func createTask(
-        companyId: String, title: String, task: QueuedTask, idempotencyKey: String
+        companyId: String, title: String, task: KeptTask, idempotencyKey: String
     ) async throws -> TaskRowPatch? {
         var row = start(.task, companyId: companyId, title: title, idempotencyKey: idempotencyKey)
         row.task = task

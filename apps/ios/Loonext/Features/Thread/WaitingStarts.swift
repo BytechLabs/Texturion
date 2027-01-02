@@ -12,12 +12,17 @@ extension Outbox {
 }
 
 /// D351: they stand over the list they will be in, and look like its rows. It goes by itself, so it
-/// offers nothing until it is pressed. One that was refused says why and offers the next step.
+/// offers nothing. One that was refused says why. Pressing it opens the whole of it, and what can be done
+/// is there: no thumb beside a row sends a text at night.
 struct WaitingStarts: View {
     let outbox: OutboxCoordinator
     let rows: [QueuedSend]
     let kind: QueuedKind
 
+    /// What a group shows before somebody asks for the rest, so the work under it stays in sight.
+    private static let preview = 3
+
+    @State private var opened: Set<String> = []
     @Environment(\.appLocale) private var appLocale
 
     private var refused: [QueuedSend] { rows.filter(\.blocked) }
@@ -35,10 +40,10 @@ struct WaitingStarts: View {
             EmptyView()
         } else if kind == .task {
             TaskListHeading(title: title) { EmptyView() }
-            list(rows)
+            list(rows, in: heading)
         } else {
             Section {
-                list(rows)
+                list(rows, in: heading)
                     .listRowBackground(BrandColor.paper)
                     .listRowSeparatorTint(BrandColor.inset)
             } header: {
@@ -47,9 +52,18 @@ struct WaitingStarts: View {
         }
     }
 
-    private func list(_ rows: [QueuedSend]) -> some View {
-        ForEach(rows) { row in
+    @ViewBuilder
+    private func list(_ rows: [QueuedSend], in heading: String) -> some View {
+        let shown = opened.contains(heading) ? rows : Array(rows.prefix(Self.preview))
+        ForEach(shown) { row in
             WaitingStart(row: row, onRetry: { outbox.retry(row.localId) }, onDelete: { outbox.store.remove(row.localId) })
+        }
+        if shown.count < rows.count {
+            let more = ["count": String(rows.count - shown.count)]
+            Button(AppStrings.translate(appLocale, "contactsTasks.showCount", more)) { opened.insert(heading) }
+                .buttonStyle(.secondary)
+                .controlSize(.small)
+                .padding(.horizontal, kind == .task ? 18 : 0)
         }
     }
 }
@@ -59,6 +73,9 @@ private struct WaitingStart: View {
     let onRetry: @MainActor () -> Void
     let onDelete: @MainActor () -> Void
 
+    @State private var isOpen = false
+    /// The question comes once the sheet is gone.
+    @State private var wantsDelete = false
     @State private var isDeleting = false
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
@@ -67,25 +84,18 @@ private struct WaitingStart: View {
     private var isLargeText: Bool { textSize.isAccessibilitySize }
 
     var body: some View {
-        layout {
-            sign
-            VStack(alignment: .leading, spacing: 8) {
-                Menu {
-                    Button(text("common.delete"), systemImage: "trash", role: .destructive) { isDeleting = true }
-                } label: {
-                    words
-                }
-                .buttonStyle(.plain)
-                if row.blocked {
-                    Button(text(nextStep), action: onRetry)
-                        .buttonStyle(.secondary)
-                        .controlSize(.small)
-                }
+        Button { isOpen = true } label: {
+            layout {
+                sign
+                words
             }
+            .padding(.vertical, isText ? 0 : 12)
+            .padding(.leading, isText ? 0 : taskTitleInset - 44)
+            .padding(.trailing, isText ? 0 : 18)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, isText ? 0 : 12)
-        .padding(.leading, isText ? 0 : taskTitleInset - 44)
-        .padding(.trailing, isText ? 0 : 18)
+        .buttonStyle(.plain)
+        .sheet(isPresented: $isOpen, onDismiss: { isDeleting = wantsDelete }) { whole }
         .confirmDialog(
             text(isText ? "thread.deleteTextTitle" : "thread.deleteKeptTaskTitle"),
             isPresented: $isDeleting,
@@ -104,11 +114,17 @@ private struct WaitingStart: View {
 
     /// Where the list has a face or a ring, in line with the first words.
     private var sign: some View {
-        Image(systemName: row.blocked ? "exclamationmark.circle" : "wifi.slash")
+        Image(systemName: symbol)
             .font(.scaled(IconSize.standard))
             .foregroundStyle(row.blocked ? BrandColor.destructive : BrandColor.muted600)
             .frame(width: isText ? 40 : 44)
             .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        if row.blocked { return "exclamationmark.circle" }
+        // Once there is a signal it still waits for its time, as the inbox shows it then.
+        return row.goesAt == nil ? "wifi.slash" : "clock"
     }
 
     private var words: some View {
@@ -118,26 +134,72 @@ private struct WaitingStart: View {
                 .foregroundStyle(BrandColor.ink)
                 .lineLimit(isLargeText ? nil : isText ? 1 : 2)
             if isText {
-                Text(preview)
+                Text(row.body)
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
                     .lineLimit(2)
             }
-            if row.blocked {
-                Text(row.lastError ?? "")
-                    .font(.golos(isText ? 12 : 13))
-                    .foregroundStyle(BrandColor.destructive)
-            }
+            state.font(.golos(isText ? 12 : 13))
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
     }
 
-    /// The list under it says the same about a first text with a time.
-    private var preview: String {
-        guard let goesAt = row.goesAt, !row.blocked else { return row.body }
-        return AppStrings.translate(appLocale, "inbox.rowScheduledFor", ["when": sendAtLabel(goesAt, locale: appLocale)])
+    /// Why it didn't go, or the time it was asked to go at.
+    @ViewBuilder
+    private var state: some View {
+        if row.blocked {
+            Text(row.lastError ?? "").foregroundStyle(BrandColor.destructive)
+        } else if let goesAt = row.goesAt {
+            let when = ["when": sendAtLabel(goesAt, locale: appLocale)]
+            Text(AppStrings.translate(appLocale, "inbox.rowScheduledFor", when)).foregroundStyle(BrandColor.muted600)
+        }
+    }
+
+    private var whole: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !isText { Text(row.title ?? "").font(.golos(16)) }
+                    if !row.body.isEmpty {
+                        Text(row.body).font(.golos(16)).textSelection(.enabled)
+                    }
+                    if !row.media.isEmpty { Text(attachments).font(.golos(14)) }
+                    state.font(.golos(14))
+                    if row.blocked {
+                        Button(text(nextStep)) {
+                            isOpen = false
+                            onRetry()
+                        }
+                        .buttonStyle(.secondary)
+                    }
+                    Button(text("common.delete")) {
+                        wantsDelete = true
+                        isOpen = false
+                    }
+                    .buttonStyle(.secondary(BrandColor.destructive))
+                }
+                .foregroundStyle(BrandColor.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+            }
+            .background(BrandColor.canvas.ignoresSafeArea())
+            .navigationTitle(isText ? row.title ?? "" : text("thread.newTask"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                SheetDismissAction(placement: .confirmationAction) {
+                    Button(text("common.close")) { isOpen = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .onAppear { wantsDelete = false }
+    }
+
+    private var attachments: String {
+        row.media.count == 1
+            ? text("thread.oneAttachment")
+            : AppStrings.translate(appLocale, "thread.manyAttachments", ["count": String(row.media.count)])
     }
 
     private var nextStep: String {

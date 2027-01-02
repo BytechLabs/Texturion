@@ -2,6 +2,8 @@ package com.loonext.android.features.thread
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasClickAction
@@ -18,11 +20,11 @@ import com.loonext.android.features.shell.ShellCounts
 import com.loonext.android.features.shell.ShellTab
 import com.loonext.android.features.tasks.TaskTestServer
 import com.loonext.android.features.tasks.TasksTab
+import com.loonext.android.ui.common.MainActionButton
 import com.loonext.android.ui.common.keepPicture
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,25 +55,41 @@ class WaitingStartsTest {
 
     private fun show(tab: ShellTab, rows: List<QueuedSend>, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
         runBlocking { rows.forEach { server.graph.outbox.store.put(it) } }
+        fun page(rows: List<String>) = """{"data":[${rows.joinToString(",")}],"next_cursor":null}"""
         server.answer(
             "GET /v1/tasks",
-            """{"data":[{"id":"t1","company_id":"co_1","title":"Fix the sink","done":false,"created_by_user_id":"usr_1",
-                "created_at":"2026-07-01T00:00:00Z","updated_at":"2026-07-01T00:00:00Z"}],"next_cursor":null}""",
+            page(
+                listOf("Fix the sink", "Replace the sump pump", "Check the water heater", "Seal the shower", "Quote a new faucet").mapIndexed { i, title ->
+                    """{"id":"t$i","company_id":"co_1","title":"$title","done":false,"created_by_user_id":"usr_1",
+                    "created_at":"2026-07-01T00:00:0${i}Z","updated_at":"2026-07-01T00:00:00Z"}"""
+                },
+            ),
         )
         server.answer(
             "GET /v1/conversations",
-            """{"data":[{"id":"c1","company_id":"co_1","contact_id":"p1","phone_number_id":"n1","status":"open","is_spam":false,
-                "last_message_at":"2026-12-25T09:00:00Z","created_at":"2026-12-25T09:00:00Z","updated_at":"2026-12-25T09:00:00Z",
-                "last_message_preview":"Is somebody still coming today?",
-                "contact":{"id":"p1","name":"Omar Haddad","phone_e164":"+14165550101"}}],"next_cursor":null}""",
+            page(
+                listOf(
+                    "Omar Haddad" to "Is somebody still coming today?", "Lee Brennan" to "Thanks, see you Thursday.",
+                    "Priya Natarajan" to "The gate code is 4410.", "Marie Tremblay" to "Parfait, merci !",
+                ).mapIndexed { i, (name, words) ->
+                    """{"id":"c$i","company_id":"co_1","contact_id":"p$i","phone_number_id":"n1","status":"open","is_spam":false,
+                    "last_message_at":"2026-12-25T09:00:00Z","created_at":"2026-12-25T09:00:00Z","updated_at":"2026-12-25T09:00:00Z",
+                    "last_message":{"id":"m$i","direction":"inbound","body":"$words","created_at":"2026-12-25T09:00:00Z","has_attachments":false},
+                    "contact":{"id":"p$i","name":"$name","phone_e164":"+1416555010$i"}}"""
+                },
+            ),
         )
+        server.answer("GET /v1/conversations?status=open&pinned=only&limit=100", page(emptyList()))
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
                 CompositionLocalProvider(
                     LocalAppLocale provides locale,
                     LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 ) {
-                    MainShell(ShellCounts(), 0, tab, {}, {}, {}) { shown, modifier ->
+                    MainShell(
+                        ShellCounts(), 0, tab, {}, {}, {},
+                        floatingAction = { if (tab == ShellTab.Inbox) MainActionButton(Icons.Outlined.Edit, "New conversation", onClick = {}) },
+                    ) { shown, modifier ->
                         if (shown != tab) return@MainShell
                         if (tab == ShellTab.Tasks) {
                             TasksTab(server.graph, "co_1", previewMe(), modifier, onOpenTask = {})
@@ -104,7 +122,8 @@ class WaitingStartsTest {
 
     private fun kept() = runBlocking { server.graph.outbox.store.all() }
 
-    private val words = "Hi Maria, it's Sam from Brightside. I can look at the leak on Tuesday morning."
+    private val words = "Hi Maria, it's Sam from Brightside. I can look at the leak on Tuesday morning, and bring the new valve. " +
+        "Could you leave the side gate open?"
 
     @Test
     fun `a first text stands over the inbox until it goes, and can be deleted`() {
@@ -115,7 +134,7 @@ class WaitingStartsTest {
 
         press("Maria Alvarez")
         waitFor("Delete")
-        compose.keepPicture("waiting-first-text-menu")
+        compose.keepPicture("waiting-first-text-open")
         press("Delete")
         waitFor("It hasn’t been sent.")
         compose.keepPicture("waiting-first-text-delete")
@@ -124,7 +143,7 @@ class WaitingStartsTest {
     }
 
     @Test
-    fun `a refused one says why and offers the next step, in French with large text`() {
+    fun `a refused one says why, and pressing it offers the next step, in French with large text`() {
         show(
             ShellTab.Inbox,
             listOf(
@@ -136,8 +155,13 @@ class WaitingStartsTest {
             ),
             dark = true, locale = "fr-CA", fontScale = 1.6f,
         )
-        waitFor("Envoyer quand même")
+        waitFor("Marie-Christine Thibodeau-Lafleur")
+        // A thumb beside the row must not send a text at night.
+        assertFalse(shows("Envoyer quand même"))
         compose.keepPicture("waiting-first-text-large")
+        press("Marie-Christine Thibodeau-Lafleur")
+        waitFor("Envoyer quand même")
+        compose.keepPicture("waiting-first-text-refused")
     }
 
     @Test
@@ -145,11 +169,18 @@ class WaitingStartsTest {
         show(
             ShellTab.Tasks,
             (1..7).map { row("$it", QueuedKind.TASK, if (it == 1) "Order the shower valve" else "Basement job $it") } +
-                row("8", QueuedKind.TASK, "Quote the new boiler").copy(blocked = true, lastError = "You can't add tasks any more."),
+                row("8", QueuedKind.TASK, "Quote the new boiler")
+                    .copy(blocked = true, lastError = "You can't add tasks any more."),
         )
         waitFor("Order the shower valve")
         assertTrue(shows("Fix the sink"))
         compose.keepPicture("waiting-tasks")
-        assertEquals(8, kept().size)
+
+        press("Quote the new boiler")
+        waitFor("Try again")
+        compose.keepPicture("waiting-tasks-refused")
+        assertFalse(shows("Basement job 7"))
+        press("Show 4 more")
+        waitFor("Basement job 7")
     }
 }

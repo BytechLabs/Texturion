@@ -307,11 +307,17 @@ class OutboxWorkTest {
     }
 
     @Test
-    fun `a new task with no signal is made later with its new tag`() = runTest {
+    fun `a new task with no signal is made later with its new tag, even after a refusal`() = runTest {
         signal = false
         assertNull(makeTask())
         signal = true
+        answer = { MockResponse(code = 403, body = """{"error":{"code":"forbidden","message":"No."}}""") }
+        outbox.flush()
+        assertTrue(store.rows.single().blocked)
+        requests.clear()
+
         answer = { MockResponse(code = 201, body = if (it.path == "/v1/tasks") madeTask else """{"labels":[]}""") }
+        outbox.retry("k2")
         outbox.flush()
         assertEquals(listOf("/v1/tasks", "/v1/tasks/t9/tags"), requests.map { it.path })
         assertEquals("k2", requests.first().key)
