@@ -274,6 +274,7 @@ enum InboxStrings {
             "inbox.forYouWhyNoReply": "No reply since {when}",
             "inbox.forYouWhyOverdueSince": "Overdue since {when}",
             "inbox.forYouNewLead": "New lead",
+            "inbox.forYouOff": "{name} is off",
             "inbox.forYouTeammateVisit": "{name} is booked {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------
@@ -661,6 +662,7 @@ enum InboxStrings {
             "inbox.forYouWhyNoReply": "Aucune réponse depuis {when}",
             "inbox.forYouWhyOverdueSince": "En retard, échéance {when}",
             "inbox.forYouNewLead": "Nouveau",
+            "inbox.forYouOff": "{name} est en congé",
             "inbox.forYouTeammateVisit": "{name} y va {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------

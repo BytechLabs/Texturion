@@ -102,8 +102,8 @@ private fun ReminderRow(reminder: ForYouFollowUp, onOpen: () -> Unit, onDone: ()
 
 /** Quiet, because it is a fact and not a new customer. */
 @Composable
-private fun UntakenChip() = DsChip(
-    t("thread.unassigned"),
+private fun QuietChip(says: String) = DsChip(
+    says,
     container = MaterialTheme.colorScheme.surfaceContainerHigh,
     content = MaterialTheme.colorScheme.onSurfaceVariant,
 )
@@ -125,8 +125,11 @@ private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
         detailColor = if (missed == null && !failed) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
         at = need.at,
         chip = when {
+            need.offToday != null -> ({
+                QuietChip(t("inbox.forYouOff", "name" to need.offToday.ifBlank { t("settingsMore.aTeammateCapital") }))
+            })
             need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
-            need.isUntaken -> ({ UntakenChip() })
+            need.isUntaken -> ({ QuietChip(t("thread.unassigned")) })
             else -> null
         },
         sign = when {

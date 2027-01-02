@@ -13,7 +13,7 @@ import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useFinishReminder } from "@/lib/api/for-you";
-import type { ForYouFollowUp, ForYouTextAlert, ForYouTriageConversation, ForYouWaiting } from "@/lib/api/types";
+import type { ForYouCovering, ForYouFollowUp, ForYouTextAlert, ForYouTriageConversation, ForYouWaiting } from "@/lib/api/types";
 import type { NeedRow } from "@/lib/for-you/needs-you";
 import { contactDisplayName } from "@/lib/format/phone";
 import { formatTimestamp } from "@/lib/format/time";
@@ -42,7 +42,7 @@ function TextAlertRow({ item }: { item: ForYouTextAlert }) {
   );
 }
 
-function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageConversation; isUntaken: boolean }) {
+function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageConversation | ForYouCovering; isUntaken: boolean }) {
   const t = useT();
   const name = contactDisplayName(item.contact, t);
   const { missed_call: missed, last_message: said } = item;
@@ -53,6 +53,13 @@ function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageCon
     if (failed) return t("inbox.forYouTextFailed");
     return said && previewLine(previewFromSnippet(said), t);
   }
+  function chip() {
+    if ("assignee_name" in item) {
+      return { says: t("inbox.forYouOff", { name: item.assignee_name ?? t("thread.aTeammate") }), quiet: true };
+    }
+    if (item.status === "new") return { says: t("inbox.forYouNewLead") };
+    return isUntaken ? { says: t("thread.unassigned"), quiet: true } : undefined;
+  }
   function sign() {
     if (missed) return <Sign icon={missed.voicemail ? Voicemail : PhoneMissed} tone="failed" />;
     return failed ? <Sign icon={MessageCircleWarning} tone="failed" /> : <Avatar name={name} />;
@@ -62,10 +69,7 @@ function WaitingRow({ item, isUntaken }: { item: ForYouWaiting | ForYouTriageCon
       href={`/inbox/${item.conversation_id}`}
       lead={sign()}
       title={name}
-      chip={
-        item.status === "new" ? { says: t("inbox.forYouNewLead") }
-          : (isUntaken ? { says: t("thread.unassigned"), quiet: true } : undefined)
-      }
+      chip={chip()}
       detail={why()}
       tone={missed || failed ? "failed" : undefined}
       figure={<Timestamp at={missed?.at ?? item.last_message_at} style="short" />}

@@ -2848,6 +2848,12 @@ export interface ForYouTriageConversation {
   missed_call?: ForYouMissedCall | null;
 }
 
+/** A customer of somebody who is off today, so anybody's answer will do (D350). */
+export interface ForYouCovering extends ForYouTriageConversation {
+  assigned_user_id: string;
+  assignee_name: string | null;
+}
+
 /** One unassigned task in the owner/admin "Needs an owner" strip. */
 export interface ForYouTriageTask {
   task_id: string;
@@ -2892,6 +2898,8 @@ export interface ForYouTotals {
   my_tasks: number;
   triage_conversations: number;
   triage_tasks: number;
+  /** Not in `distinct_work`, so that apps that don't know it count what they show. */
+  covering?: number;
   /** #293: follow-up reminders that have come due. */
   follow_ups?: number;
   /** Each conversation counted once, plus every task. The headline number. */
@@ -2908,6 +2916,7 @@ export interface ForYou {
   /** Unsent texts for customers who still believe what they were told before. */
   not_told?: TextOffer[];
   waiting_on_you: ForYouWaiting[];
+  covering?: ForYouCovering[];
   my_tasks: ForYouTask[];
   /** null for a plain member (never leaked); the strip for owner/admin. */
   triage: ForYouTriage | null;

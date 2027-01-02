@@ -42,6 +42,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.model.ForYou
+import com.loonext.android.core.model.ForYouCovering
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.LeadSourceReport
@@ -276,6 +277,21 @@ class ForYouPageTest {
         assertShown("Unassigned")
         assertTrue(top("Leo Martin") < top("Maria Alvarez"))
         shoot("for-you-missed-call")
+    }
+
+    @Test
+    fun `a customer of somebody who is off says whose they are`() {
+        val day = fullDay()
+        val maria = day.forYou.waiting_on_you.first { it.contact?.name == "Maria Alvarez" }
+        val sams = ForYouCovering(
+            "c10", "open", ContactSummary("p10", "Omar Haddad", "+14155560156"), "Sam Rivera",
+            Instant.now().minus(25, ChronoUnit.MINUTES).toString(),
+            maria.last_message?.copy(body = "Is somebody still coming today?"),
+        )
+        open(day.copy(forYou = day.forYou.copy(covering = listOf(sams))))
+        assertShown("Omar Haddad")
+        assertShown("Sam Rivera is off")
+        shoot("for-you-off-today")
     }
 
     @Test

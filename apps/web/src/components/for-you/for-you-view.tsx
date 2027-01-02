@@ -178,7 +178,7 @@ function ForYouPage({ data, entries, oneLine }: { data: ForYou; entries: readonl
   const { totals, triage } = data;
   const later = data.my_tasks.filter((task) => !isForToday(task, clock));
   const missed = new Map(
-    [...data.waiting_on_you, ...(triage?.conversations ?? [])].flatMap(({ conversation_id: id, missed_call: call }) =>
+    [...data.waiting_on_you, ...(data.covering ?? []), ...(triage?.conversations ?? [])].flatMap(({ conversation_id: id, missed_call: call }) =>
       call ? [[id, call.at]] : [],
     ),
   );

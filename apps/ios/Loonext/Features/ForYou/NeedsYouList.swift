@@ -107,9 +107,16 @@ struct NeedsYouList: View {
     }
 
     private func chip(_ customer: WaitingCustomer) -> DsChip? {
+        if let name = customer.offToday {
+            return quietChip(text("inbox.forYouOff", ["name": name.isBlank ? text("settingsMore.aTeammateCapital") : name]))
+        }
         if customer.isNew { return DsChip(text: text("inbox.forYouNewLead")) }
         guard customer.isUntaken else { return nil }
-        return DsChip(text: text("thread.unassigned"), container: BrandColor.inset, content: BrandColor.muted700)
+        return quietChip(text("thread.unassigned"))
+    }
+
+    private func quietChip(_ says: String) -> DsChip {
+        DsChip(text: says, container: BrandColor.inset, content: BrandColor.muted700)
     }
 
     private func whyTheyWait(_ customer: WaitingCustomer) -> String {
