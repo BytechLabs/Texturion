@@ -211,7 +211,7 @@ object Nanp {
      */
     fun nationalDigits(input: String): String {
         val digits = input.filter { it in '0'..'9' }
-        return if (input.trim().startsWith("+1") || (digits.length == 11 && digits.startsWith("1"))) {
+        return if (ContactNanp.plain(input).startsWith("+1") || (digits.length == 11 && digits.startsWith("1"))) {
             digits.drop(1)
         } else {
             digits

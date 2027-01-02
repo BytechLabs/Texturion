@@ -573,6 +573,7 @@ private fun ThreadLoaded(
         ?.takeIf { it.direction == MessageDirection.OUTBOUND }?.id
     val zone = remember { ZoneId.systemDefault() }
     val (visibleMessages, reactions) = remember(controller.messages) { foldTapbacks(controller.messages) }
+    val saysOthers = remember(visibleMessages) { lastToSameOthers(visibleMessages) }
     val timeline = remember(
         controller.messages,
         controller.events,
@@ -1054,6 +1055,9 @@ private fun ThreadLoaded(
                                                     (message.automated || message.sent_by_user_id != me.user_id),
                                                 ownNote = !controller.members.hasTeammates && message.sent_by_user_id == me.user_id,
                                                 showsArrival = message.id == arrivalOf,
+                                                showsOthers = message.id in saysOthers,
+                                                canReply = allowFailureActions,
+                                                onOpenContact = onOpenContact,
                                                 task = workTasks[taskOf(message)?.id],
                                                 pressed = actionsFor?.id == message.id,
                                                 // The hold performs its own haptic; a second would double it.
@@ -1537,6 +1541,7 @@ private fun ThreadLoaded(
             authorName = authorOf(message),
             theirZone = detail.destination_clock?.takeIf { it.source != "company" }?.timezone
                 ?.let(::zoneOf),
+            showsOthers = message.id in saysOthers,
             viewer = RecordViewer(canWrite = canWrite, canDelete = canDelete),
             meUserId = me.user_id,
             onToggleDone = { controller.toggleDone(message) },

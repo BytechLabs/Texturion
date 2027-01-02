@@ -154,6 +154,8 @@ private struct BubbleLook {
     let allowFailureActions: Bool
     /// The newest text, when it is ours.
     let arrivalId: String?
+    /// The texts that say who else got them.
+    let othersIds: Set<String>
     let tasks: [String: WorkTask]
     let theirZone: TimeZone?
 }
@@ -1052,6 +1054,7 @@ private struct ThreadBody: View {
             reactions: reactions,
             allowFailureActions: allowFailureActions,
             arrivalId: newest?.direction == MessageDirection.outbound ? newest?.id : nil,
+            othersIds: lastToSameOthers(messages),
             tasks: Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
             theirZone: theirZone(detail)
         )
@@ -1300,6 +1303,8 @@ private struct ThreadBody: View {
             namesSender: opensRun && message.direction == MessageDirection.outbound && !isMine,
             ownNote: !controller.members.hasTeammates && message.sent_by_user_id == me.user_id,
             showsArrival: message.id == look.arrivalId,
+            showsOthers: look.othersIds.contains(message.id),
+            canReply: look.allowFailureActions,
             task: taskLink(of: message).flatMap { look.tasks[$0.id] },
             theirZone: look.theirZone,
             onOpenFile: { openFile($0) },

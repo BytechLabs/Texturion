@@ -12,11 +12,10 @@ import { Hono } from "hono";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_BOT, SAMPLE_PERSON_APP } from "../../../../packages/shared/src/registered-apps-sample";
-import { APP_CONNECTIONS_PATH } from "../auth/account-notices";
 import { appAuthorizeRoutes } from "../connected-apps/oauth-authorize";
 import { appKeySignature, appTokenKeyring, readAppTokenOfKind } from "../connected-apps/token";
 import type { AppEnv } from "../context";
-import { EMAIL_URL, sentEmail } from "../test/email-support";
+import { EMAIL_URL, sendKey, sentEmail } from "../test/email-support";
 import { buildTestApp, membershipResponder, supabaseStub } from "../test/routes-harness";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from "../test/support";
 import type { TestAuth } from "../test/support";
@@ -46,7 +45,7 @@ const keyring = appTokenKeyring(settings)!;
 const COMPANY_ID = "8a1b3c5d-7e9f-4a2b-8c4d-6e8f0a2b4c6d";
 const MEMBER_ID = "0d9c8b7a-6f5e-4d3c-9b2a-1f0e9d8c7b6a";
 const REQUEST_ID = "aaaaaaaa-1111-4222-8333-444444444444";
-const OWNER_ID = "99999999-1111-4222-8333-444444444444";
+const CONNECTION_ID = "dddddddd-1111-4222-8333-444444444444";
 const NUMBER_A = "bbbbbbbb-1111-4222-8333-444444444444";
 const NUMBER_B = "cccccccc-1111-4222-8333-444444444444";
 const [PERSON_BACK] = SAMPLE_PERSON_APP.redirect_uris;
@@ -86,7 +85,14 @@ const stands = (by: unknown = null, over: Record<string, unknown> = {}) => [
   { stopped: by !== null, stopped_by: by, ...over },
 ];
 const goesBack = (redirect: unknown = PERSON_BACK, state: unknown = STATE) => [
-  { connection_id: "dddddddd-1111-4222-8333-444444444444", redirect_uri: redirect, state },
+  { connection_id: CONNECTION_ID, redirect_uri: redirect, state },
+];
+/** What the press wrote down for the person who pressed and for the owner, as the database hands it over. */
+const NOTICE_THEIRS = "eeeeeeee-1111-4222-8333-444444444444";
+const NOTICE_OWNERS = "ffffffff-1111-4222-8333-444444444444";
+const written = (over: Record<string, unknown> = {}) => [
+  { id: NOTICE_THEIRS, email: "pressed@crew.test", locale: null, workspace: "Brightside  Plumbing", registered_app: SAMPLE_PERSON_APP.id, for_person: true, pressed: true, member: "pressed@crew.test", ...over },
+  { id: NOTICE_OWNERS, email: "owner@crew.test", locale: null, workspace: "Brightside  Plumbing", registered_app: SAMPLE_PERSON_APP.id, for_person: true, pressed: false, member: "pressed@crew.test", ...over },
 ];
 
 /** The database failing the way PostgREST says it. */
@@ -122,21 +128,21 @@ afterEach(() => {
 type Rpc = Record<string, unknown>;
 type Answers = Record<string, (args: Rpc) => unknown>;
 
-/** A press that goes through, for a person's own app, unless a step is replaced. */
+/**
+ * A press that goes through, for a person's own app, unless a step is replaced.
+ * Two emails are written down for whichever connection is asked about, so a
+ * test that expects none sent holds that nobody asked.
+ */
 const pressed = (over: Answers = {}): Answers => ({
   app_allow_read: () => storedForPerson,
   app_allow_standing: () => stands(),
   app_allow: () => goesBack(),
+  app_notices_claim: () => written(),
+  app_notices_told: ({ p_ids: ids }) => (ids as unknown[]).length,
   ...over,
 });
 
 interface People {
-  /** The language both people read. */
-  reads?: string;
-  /** The person signed in is the owner. */
-  ownerPressed?: boolean;
-  /** The person signed in has no address on file. */
-  pressedHasNoAddress?: boolean;
   /** Somebody said a change in this workspace was not theirs, and nothing changes until then. */
   changesStoppedUntil?: string;
 }
@@ -147,21 +153,12 @@ function world(role: string, rpc: Answers = {}, options: People = {}) {
   for (const [name, respond] of Object.entries(rpc)) {
     sb.on("POST", `/rest/v1/rpc/${name}`, (req) => respond(req.body as Rpc));
   }
-  const pressedAddress = options.pressedHasNoAddress ? undefined : "pressed@crew.test";
-  // Who an email would go to: the owner is somebody else than the person signed in.
+  // An email is sent once: the database keeps its key.
+  sb.on("POST", "/rest/v1/rpc/api_claim_email_send", () => null);
+  sb.on("POST", "/rest/v1/rpc/api_finish_email_send", () => null);
   sb.on("GET", "/rest/v1/companies", () => [
-    {
-      name: "Brightside  Plumbing",
-      owner_user_id: options.ownerPressed ? auth.subject : OWNER_ID,
-      changes_stopped_until: options.changesStoppedUntil ?? null,
-      timezone: "America/Toronto",
-    },
+    { name: "Brightside  Plumbing", changes_stopped_until: options.changesStoppedUntil ?? null, timezone: "America/Toronto" },
   ]);
-  sb.on("GET", "/rest/v1/profiles", () => (options.reads ? { locale: options.reads } : null));
-  sb.on("GET", /^\/auth\/v1\/admin\/users\//, (req) => ({
-    id: req.path.split("/").at(-1),
-    email: req.path.endsWith(OWNER_ID) ? "owner@crew.test" : pressedAddress,
-  }));
   return sb;
 }
 
@@ -214,10 +211,10 @@ async function call(sb: ReturnType<typeof world>, path: string, body?: unknown, 
   return res;
 }
 
-/** The steps that reached the database, but for the sign-in's own. */
+/** The steps that reached the database, but for the sign-in's own and the two that keep an email from going twice. */
 const reached = (sb: ReturnType<typeof world>) =>
   sb.calls
-    .filter((one) => one.path.startsWith("/rest/v1/rpc/") && !one.path.endsWith("api_authorize_request"))
+    .filter((one) => one.path.startsWith("/rest/v1/rpc/") && !/api_(authorize_request|claim_email_send|finish_email_send)$/.test(one.path))
     .map((one) => one.path.slice("/rest/v1/rpc/".length));
 const sentTo = (sb: ReturnType<typeof world>, step: string) => sb.find("POST", `/rest/v1/rpc/${step}`).map((one) => one.body);
 
@@ -348,7 +345,7 @@ describe("POST /v1/app-requests", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("the door fetches nothing"))));
     const asked = { ...askedByPersonApp, response_type: "code", code_challenge_method: "S256" };
     const door = await appAuthorizeRoutes.request(`http://localhost/oauth/authorize?${new URLSearchParams(asked).toString()}`, {}, env);
-    const ticket = new URL(door.headers.get("Location")!).searchParams.get("ticket")!;
+    const ticket = new URLSearchParams(new URL(door.headers.get("Location")!).hash.slice(1)).get("ticket")!;
     const sb = world("owner", { app_allow_open: () => REQUEST_ID });
     expect((await call(sb, LOOK, { ticket })).status).toBe(200);
     expect((await call(sb, STORE, { ticket })).status).toBe(201);
@@ -559,7 +556,8 @@ describe("POST /v1/app-requests/:id/allow", () => {
     await expect(readAppTokenOfKind(keyring, code, "code")).resolves.toMatchObject({ hash: await sha256(code) });
 
     // The database is asked what would stop the press, and then the press: both for this sign-in.
-    expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "app_allow"]);
+    // Then what the press wrote down for that connection is sent, and said to have gone.
+    expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "app_allow", "app_notices_claim", "app_notices_told"]);
     const whose = { p_request_id: REQUEST_ID, p_person_id: auth.subject, p_company_id: COMPANY_ID };
     expect(sentTo(sb, "app_allow_read")).toEqual([whose]);
     expect(sentTo(sb, "app_allow_standing")).toEqual([{ ...whose, p_session_id: auth.sessionId }]);
@@ -835,85 +833,87 @@ describe("POST /v1/app-requests/:id/allow", () => {
   });
 
   describe("the email", () => {
-    const botPressed = () => pressed({ app_allow_read: () => storedForBot, app_allow: () => goesBack(BOT_BACK) });
-    const byAddress = (sent: Sent[]) => Object.fromEntries(sent.map((one) => [one.to.join(","), one]));
+    const told = (sb: ReturnType<typeof world>) => sentTo(sb, "app_notices_told");
+    /** What was reported as gone wrong with the emails, so that somebody hears of it. */
+    const reports = () => {
+      const said = vi.spyOn(console, "error").mockImplementation(() => {});
+      return () => said.mock.calls.filter(([what]) => what === "app-connected-notice:").map(([, why]) => String(why));
+    };
+    afterEach(() => vi.restoreAllMocks());
 
-    it("tells the person who let their own app in and the owner, each in their own words, and never carries the code", async () => {
+    it("sends what the press wrote down for this connection, says which went, and never carries the code", async () => {
       const sent: Sent[] = [];
-      const res = await call(world("admin", pressed()), ALLOW, EVERY_NUMBER, { sent });
+      const reported = reports();
+      const sb = world("admin", pressed());
+      const res = await call(sb, ALLOW, EVERY_NUMBER, { sent });
+      expect(reported()).toEqual([]);
       const code = new URL((await res.json<{ go_to: string }>()).go_to).searchParams.get("code")!;
-      expect(sent).toHaveLength(2);
-      const { "pressed@crew.test": theirs, "owner@crew.test": owners } = byAddress(sent);
-      expect(theirs.subject).toBe("Sample Assistant is now connected to your Loonext account");
-      expect(theirs.text).toContain("You just let Sample Assistant see what you see in Brightside Plumbing.");
-      expect(owners.subject).toBe("Sample Assistant is now connected to an account in Brightside Plumbing");
-      expect(owners.text).toContain("pressed@crew.test just let Sample Assistant see what they see in Brightside Plumbing.");
-      // The address and nothing after it: a page that is not built is linked to by nothing.
-      for (const email of sent) expect(email.text.split(/\s+/)).toContain(`${env.APP_ORIGIN}${APP_CONNECTIONS_PATH}`);
-      expect(JSON.stringify(sent)).not.toContain(code);
-    });
-
-    it("tells the person who let a bot in and the owner the same thing", async () => {
-      const sent: Sent[] = [];
-      await call(world("admin", botPressed()), ALLOW, EVERY_NUMBER, { sent });
-      expect(sent).toHaveLength(2);
-      expect(sent.map((one) => one.to.join(",")).toSorted()).toEqual(["owner@crew.test", "pressed@crew.test"]);
-      for (const email of sent) {
-        expect(email.subject).toBe("Sample Connector is now connected to Brightside Plumbing");
-        expect(email.text).toContain("If you were not expecting this, disconnect it.");
-      }
+      // Only this connection's, and only what no server tried yet: the task has the rest.
+      expect(sentTo(sb, "app_notices_claim")).toEqual([{ p_limit: 50, p_connection_id: CONNECTION_ID }]);
+      expect(sent.map((one) => [one.to.join(","), one.subject])).toEqual([
+        ["pressed@crew.test", "Sample Assistant is now connected to your Loonext account"],
+        ["owner@crew.test", "Sample Assistant is now connected to an account in Brightside Plumbing"],
+      ]);
+      expect(told(sb)).toEqual([{ p_ids: [NOTICE_THEIRS, NOTICE_OWNERS] }]);
+      // Each is sent once whoever tries it again: its key is the row's own.
+      expect(sentTo(sb, "api_claim_email_send")).toEqual([
+        { p_key: sendKey(`app-connected:${NOTICE_THEIRS}`, "pressed@crew.test") },
+        { p_key: sendKey(`app-connected:${NOTICE_OWNERS}`, "owner@crew.test") },
+      ]);
+      expect(JSON.stringify([sent, sb.calls.filter((one) => /notices|email/.test(one.path))])).not.toContain(code);
     });
 
     it.each([
-      ["their own app", () => pressed(), "Sample Assistant is now connected to your Loonext account"],
-      ["a bot", botPressed, "Sample Connector is now connected to Brightside Plumbing"],
-    ])("tells an owner who let %s in once, and not a second time as the owner", async (_what, answers, subject) => {
-      const sent: Sent[] = [];
-      await call(world("owner", answers(), { ownerPressed: true }), ALLOW, EVERY_NUMBER, { sent });
-      expect(sent).toHaveLength(1);
-      expect(sent.map((one) => [one.to.join(","), one.subject])).toEqual([["pressed@crew.test", subject]]);
-    });
-
-    it.each(["pressed@crew.test", "owner@crew.test"])("still tells the other one when the email to %s fails", async (address) => {
+      [NOTICE_THEIRS, "pressed@crew.test", NOTICE_OWNERS],
+      [NOTICE_OWNERS, "owner@crew.test", NOTICE_THEIRS],
+    ])("leaves an email that did not go written down, and says only the other went (%s)", async (_id, address, other) => {
       const sent: Sent[] = [];
       const failed: Sent[] = [];
-      const res = await call(world("admin", pressed()), ALLOW, EVERY_NUMBER, { sent, failed, failsFor: address });
+      const reported = reports();
+      const sb = world("admin", pressed());
+      const res = await call(sb, ALLOW, EVERY_NUMBER, { sent, failed, failsFor: address });
       expect(res.status).toBe(200);
+      expect(reported()).toHaveLength(1);
       expect([sent.length, failed.length]).toEqual([1, 1]);
-      expect(sent[0].to).not.toContain(address);
       expect(failed[0].to).toEqual([address]);
+      expect(told(sb)).toEqual([{ p_ids: [other] }]);
     });
 
-    it("tells the owner about a member with no address on file, without naming them", async () => {
-      const sent: Sent[] = [];
-      await call(world("admin", pressed(), { pressedHasNoAddress: true }), ALLOW, EVERY_NUMBER, { sent });
-      expect(sent).toHaveLength(1);
-      expect(sent[0].to).toEqual(["owner@crew.test"]);
-      expect(sent[0].text).toContain("Somebody on your team just let Sample Assistant see what they see in Brightside Plumbing.");
+    it("says nothing went when none did", async () => {
+      const sb = world("admin", pressed({ app_notices_claim: () => written().slice(0, 1) }));
+      const res = await call(sb, ALLOW, EVERY_NUMBER, { failsFor: "pressed@crew.test" });
+      expect(res.status).toBe(200);
+      expect(told(sb)).toEqual([]);
     });
 
-    it("says it in French to somebody who reads French", async () => {
+    it.each([
+      ["the emails cannot be asked for", { app_notices_claim: () => fails("57014") }, "app notices claim failed"],
+      ["the database hands over rows it does not understand", { app_notices_claim: () => [{ ...written()[0], email: "" }] }, "app_notices_claim answered 1 rows"],
+      ["the database hands over something that is no list", { app_notices_claim: () => ({ id: NOTICE_THEIRS }) }, "app_notices_claim answered no list"],
+      ["it cannot say which went", { app_notices_told: () => fails("57014") }, "app notices told failed"],
+      ["fewer are taken off than went", { app_notices_told: () => 1 }, "app_notices_told answered a number"],
+    ] as [string, Answers, string][])("answers the press all the same when %s, and says so to us: the task sends what is written", async (_what, over, why) => {
+      const reported = reports();
+      const sb = world("admin", pressed(over));
+      const res = await call(sb, ALLOW, EVERY_NUMBER);
+      expect(res.status).toBe(200);
+      await expect(res.json<{ go_to: string }>()).resolves.toMatchObject({ go_to: expect.stringContaining("code=") as unknown });
+      expect(reported()).toEqual([expect.stringContaining(why)]);
+    });
+
+    it.each([
+      ["no connection", [{ redirect_uri: PERSON_BACK, state: STATE }]],
+      ["a connection that is no id", [{ connection_id: "sample", redirect_uri: PERSON_BACK, state: STATE }]],
+      ["a connection that is null", [{ connection_id: null, redirect_uri: PERSON_BACK, state: STATE }]],
+    ])("asks for no emails when the press answers %s, which would be everybody's", async (_what, answer) => {
       const sent: Sent[] = [];
-      await call(world("admin", pressed(), { reads: "fr-CA" }), ALLOW, EVERY_NUMBER, { sent });
-      expect(sent).toHaveLength(2);
-      await call(world("admin", botPressed(), { reads: "fr-CA" }), ALLOW, EVERY_NUMBER, { sent });
-      expect(sent).toHaveLength(4);
-      await call(world("admin", pressed(), { reads: "fr-CA", pressedHasNoAddress: true }), ALLOW, EVERY_NUMBER, { sent });
-      expect(sent).toHaveLength(5);
-      expect(new Set(sent.map((one) => `${one.to.join(",")}: ${one.subject}`))).toEqual(
-        new Set([
-          "owner@crew.test: Sample Assistant est maintenant connecté à un compte de Brightside Plumbing",
-          "owner@crew.test: Sample Connector est maintenant connecté à Brightside Plumbing",
-          "pressed@crew.test: Sample Assistant est maintenant connecté à votre compte Loonext",
-          "pressed@crew.test: Sample Connector est maintenant connecté à Brightside Plumbing",
-        ]),
-      );
-      const texts = sent.map((one) => one.text).join("\n");
-      expect(texts).toContain("Vous venez de permettre à Sample Assistant de voir ce que vous voyez dans Brightside Plumbing.");
-      expect(texts).toContain("pressed@crew.test vient de permettre à Sample Assistant de voir ce que cette personne voit dans Brightside Plumbing.");
-      expect(texts).toContain("Un membre de votre équipe vient de permettre à Sample Assistant");
-      expect(texts).toContain("Sample Connector vient d’être connecté à Brightside Plumbing.");
-      expect(texts).not.toContain("just");
+      const reported = reports();
+      const sb = world("admin", pressed({ app_allow: () => answer }));
+      const res = await call(sb, ALLOW, EVERY_NUMBER, { sent });
+      expect(res.status).toBe(200);
+      expect(reached(sb)).toEqual(["app_allow_read", "app_allow_standing", "app_allow"]);
+      expect(sent).toEqual([]);
+      expect(reported()).toEqual([expect.stringContaining("app_allow answered no connection to tell people about")]);
     });
   });
 });

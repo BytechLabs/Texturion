@@ -81,7 +81,7 @@ import {
 import { changeManualOptOut } from "./core/manual-opt-out";
 import { kindOfWho, nameOfWho, resolveWhoNames } from "./core/attribution";
 import { writtenTogether } from "./core/written-together";
-import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactFileText, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
+import { CONTACT_FIELD_KINDS, CONTACT_FIELD_OPTIONS_CAP, CONTACT_FIELD_VALUE_MAX, CONTACT_FIELDS_CAP, CONTACT_IMPORT_COLUMN_FIELD, CONTACT_IMPORT_CONSENT_FIELD, CONTACT_IMPORT_CONSENT_REFUSED_NOTE, CONTACT_IMPORT_CONSENT_REQUIRED, CONTACT_IMPORT_CONSENT_VALUE, CONTACT_IMPORT_IGNORE, CONTACT_IMPORT_MAX_BYTES, CONTACT_IMPORT_MAX_ROWS, CONTACT_IMPORT_UNREADABLE_ENCODING, CONTACT_IMPORT_VCARD_PROPERTY_FIELD, contactFieldValueError, contactFileText, contactImportColumnCount, contactImportColumnMismatchMessage, contactImportConsentRefusedReason, contactImportPhone, contactImportUndeclaredColumnsMessage, contactImportUndeclaredColumnsReference, contactImportUndeclaredPropertiesMessage, contactImportUndeclaredPropertiesReference, contactImportUnreadableFlagMessage, contactImportUnreadableFlagReference, contactImportUnterminatedQuoteMessage, contactImportVCardMergedCardMessage, contactImportVCardNamelessPropertyMessage, formatContactImportColumn, formatVCardProperty, joinContactName, LOCALES, mappingFromDeclarations, parseContactImportColumn, parseVCardProperty, readContactFlag, roleHasCapability, TAGS_PER_WORKSPACE, unreadableFlagValues, VCARD_IMPORT_MAX_BYTES, VCARD_IMPORT_MAX_CARDS, VCARD_MAPPED_PROPERTIES } from '@loonext/shared';
 import type { ContactFieldKind, ContactImportColumnDeclaration, ContactImportMapping, VCardPropertyDeclaration } from '@loonext/shared';
 
 import { recordActivity } from "../activity/record";
@@ -2802,13 +2802,17 @@ contactsRoutes.post(
       // reason was pinned to the wrong original line.
       const rowNumber = line;
       const rawPhone = cells[phoneCol]?.trim() ?? "";
-      const phone = normalizeNanpPhone(csvUnguardText(rawPhone) ?? "");
+      const rawOthers = cells[mapping.other_phone ?? -1] ?? "";
+      const phone = contactImportPhone(rawPhone, rawOthers);
       if (!phone) {
         errors.push({
           row: rowNumber,
           reason: `invalid phone: ${rawPhone === "" ? "(empty)" : rawPhone}`,
         });
         continue;
+      }
+      if (rawPhone !== "" && !contactImportPhone(rawPhone, "")) {
+        warnings.push({ row: rowNumber, reason: `Invalid phone: ${rawPhone}` });
       }
       // Read BEFORE the duplicate check, because the duplicate check used to
       // `return` above this line and take the restriction with it. A file that
@@ -2825,7 +2829,7 @@ contactsRoutes.post(
       const optedOut =
         optedOutCol !== -1 && readContactFlag(cells[optedOutCol]) === true;
       const otherPhones = new Set<string>();
-      const alternateValues = (cells[mapping.other_phone ?? -1] ?? "").split(";", CONTACT_PHONE_CAP + 1);
+      const alternateValues = rawOthers.split(";", CONTACT_PHONE_CAP + 1);
       if (alternateValues.length > CONTACT_PHONE_CAP) {
         throw new ApiError("validation_failed", `Row ${rowNumber} exceeds ${CONTACT_PHONE_CAP} other phone numbers.`, {
           key: "apiRefusals.contactImportTooManyOtherNumbers",

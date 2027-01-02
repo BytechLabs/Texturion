@@ -482,7 +482,10 @@ class ForYouPageTest {
         waitForSent("POST /v1/quotes/q1/accept")
         assertTrue(server.sent.single { "q1/accept" in it }.endsWith("""{"option":1}"""))
         assertGone("Which price did they say yes to?")
-        compose.waitUntil(10_000) { pressed.isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            pressed.isNotEmpty()
+        }
         assertEquals(listOf("Priya Natarajan said yes"), pressed)
     }
 

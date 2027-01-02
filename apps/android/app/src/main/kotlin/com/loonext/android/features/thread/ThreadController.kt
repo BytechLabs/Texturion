@@ -19,6 +19,7 @@ import com.loonext.android.core.snooze.DeferralKind
 import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.ConversationStatus
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.Conversation
 import com.loonext.android.core.model.ConversationDetail
@@ -1365,9 +1366,14 @@ class ThreadController(
     }
 
     fun setStatus(status: String) {
+        val before = conversation?.status
         scope.launch {
             try {
                 applyConversationRow(repo.setStatus(companyId, conversationId, status))
+                // #295: closing takes it out of the inbox, the one status with no way back in sight.
+                if (status == ConversationStatus.CLOSED && before != null && before != status) {
+                    offerUndo(say("inbox.conversationClosed")) { setStatus(before) }
+                }
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
@@ -1393,13 +1399,28 @@ class ThreadController(
     }
 
     fun setAssignee(userId: String?) {
+        val before = conversation?.assigned_user_id
+        if (userId != before) giveTo(userId) { offerUndo(whoseNow(userId)) { giveTo(before) } }
+    }
+
+    private fun giveTo(userId: String?, done: () -> Unit = {}) {
         scope.launch {
             try {
                 applyConversationRow(repo.setAssignee(companyId, conversationId, userId))
+                done()
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }
+        }
+    }
+
+    private fun whoseNow(userId: String?): String = when (userId) {
+        null -> say("thread.unassigned")
+        meUserId -> say("thread.assignedToYou")
+        else -> {
+            val name = members.firstOrNull { it.user_id == userId }?.display_name.orEmpty()
+            say("thread.assignedTo", "name" to name.ifBlank { say("thread.teammate") })
         }
     }
 
