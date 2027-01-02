@@ -135,24 +135,26 @@ export function PhoneLineMenu() {
   const several = lines.length > 1;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`${t("shell.phoneLine")}: ${selected.name}`}
-        className="tap-target flex h-9 min-w-11 shrink-[999] items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-app-muted hover:bg-app-line-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Phone className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        {several && <span className="min-w-0 truncate">{selected.name}</span>}
-        <ChevronDown className="size-3.5 shrink-0" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        {several ? <LineMenuItems /> : <DropdownMenuLabel><LineName line={selected} /></DropdownMenuLabel>}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => { void copyPhoneNumber(selected.e164); }}>
-          <Copy className="size-4" strokeWidth={1.75} aria-hidden />
-          {t("recordMenu.copyNumber")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="@container flex min-w-11 flex-1 justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`${t("shell.phoneLine")}: ${selected.name}`}
+          className="tap-target flex h-9 min-w-11 max-w-full items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-app-muted hover:bg-app-line-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Phone className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          {several && <span className="hidden min-w-0 truncate @min-[6rem]:block">{selected.name}</span>}
+          <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          {several ? <LineMenuItems /> : <DropdownMenuLabel><LineName line={selected} /></DropdownMenuLabel>}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => { void copyPhoneNumber(selected.e164); }}>
+            <Copy className="size-4" strokeWidth={1.75} aria-hidden />
+            {t("recordMenu.copyNumber")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
