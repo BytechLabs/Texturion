@@ -2656,6 +2656,16 @@ describe("a number alone on a line", () => {
     }
   });
 
+  it("numbers a list whose lines open with a sign before the reference", () => {
+    for (const [open, close] of [["**", "**"], ['"', '"'], ["(", ")"], ["_", "_"], ["“", "”"], ["- ", ""], ["\u00A0", ""]]) {
+      const listed = louCheckAnswer(`1. ${open}[[L1.1.title]]${close}\n2. ${open}[[L1.2.title]]${close}`, withTasks(), HEARD);
+      expect(listed.ok ? [] : listed.problems, `${open} ${close}`).not.toContain(LOU_BARE_NUMBER_PROBLEM);
+    }
+    // The number of one line does not borrow from the next: a reference a line further down numbers nothing.
+    const below = louCheckAnswer("3. **\n[[L1.1.title]]", withTasks(), HEARD);
+    expect(below.ok ? [] : below.problems).toContain(LOU_BARE_NUMBER_PROBLEM);
+  });
+
   it("numbers a list where something stands after it on its line, as before", () => {
     const listed = louCheckAnswer("1. [[L1.1.title]]\n2. [[L1.2.title]]", withTasks(), HEARD);
     expect(listed.ok ? [] : listed.problems).toEqual([]);
