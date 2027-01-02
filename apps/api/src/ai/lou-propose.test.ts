@@ -1053,7 +1053,7 @@ describe("what a record's own state rules out, at the propose tool", () => {
       { ...paid, lou_quote_id: QUOTE, lou_message_id: null },
       OWED,
       "would_remove",
-      "Payment request of $80.00 to Sam Example (New drain, Monday, March 2, 2026 at 10:00 a.m.) was only written down for a quote and never sent to the customer. Making it owed again would remove it, so that one is yours to do in the app.",
+      "Payment request of $80.00 to Sam Example (New drain, Monday, March 2, 2026 at 10:00 a.m.) is for a quote, and no text of it is kept here. Making it owed again may remove it, so that one is yours to do in the app.",
     ],
     ["a record that cannot be read", null, OWED, "unclear_state", "Mark money as still owed: I couldn't tell what this would do to the record as it stands, so this one is yours to do in the app."],
   ] as const)("keeps nothing for %s, tells Lou why in fixed words, and keeps a sentence for the person that names the record", async (_what, state, change, why, sentence) => {

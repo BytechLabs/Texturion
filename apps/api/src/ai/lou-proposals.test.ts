@@ -1241,7 +1241,7 @@ describe("what a record's own state rules out", () => {
     ["written down for a quote, and the customer was reminded of it", { ...paid, quote_id: id(90), message_id: null, reminded_at: A_TIME }, null],
     ["for a quote, and texted", { ...paid, quote_id: id(90) }, null],
     ["called off by somebody", dropped, null],
-    // The app would remove it: nobody was ever asked for it, and the quote says by itself what is left to bill.
+    // The app may remove it: no text of it is kept, and the quote says by itself what is left to bill.
     ["only written down for a quote", { ...paid, quote_id: id(90), message_id: null }, "would_remove"],
     ["paid by card", { ...paid, paid_by: "card" }, "by_card"],
     ["paid by card and refunded", { ...paid, paid_by: "card", refunded_at: A_TIME }, "by_card"],

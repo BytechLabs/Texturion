@@ -243,7 +243,7 @@ export type LouRuledOut =
   | "by_card"
   /** It was called off with nobody's name on that: the app does not take such a one back. */
   | "called_off"
-  /** The app would remove the record: it was only written down for a quote. */
+  /** The app may remove the record: it is for a quote, and no text of it is kept. */
   | "would_remove";
 
 /**

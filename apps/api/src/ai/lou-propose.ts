@@ -295,7 +295,7 @@ export const LOU_RULED_OUT: Readonly<Record<LouRuledOut, string>> = {
   still_owed: "That money is owed as it is, so there is nothing to do.",
   by_card: "That was paid by card, and a card payment is not taken back here.",
   called_off: "That payment was called off, and that cannot be taken back.",
-  would_remove: "That payment was only written down for a quote, and this would remove it, so it is theirs to do in the app.",
+  would_remove: "That payment is for a quote and no text of it is kept, so this may remove it. It is theirs to do in the app.",
 };
 
 /** Fixed words, with nobody's name in them: the row Lou used says who. */
@@ -369,8 +369,8 @@ export const LOU_WHY_NOT = {
     about: "record",
     of: {
       [UNPAID]: [
-        "{what} was only written down for a quote and never sent to the customer. Making it owed again would remove it, so that one is yours to do in the app.",
-        "{what} a seulement été notée pour une soumission et jamais envoyée au client. La rendre due de nouveau la supprimerait, alors c'est à vous de le faire dans l'application.",
+        "{what} is for a quote, and no text of it is kept here. Making it owed again may remove it, so that one is yours to do in the app.",
+        "{what} est pour une soumission, et aucun texto de cette demande n'est conservé ici. La rendre due de nouveau pourrait la supprimer, alors c'est à vous de le faire dans l'application.",
       ],
     },
   },

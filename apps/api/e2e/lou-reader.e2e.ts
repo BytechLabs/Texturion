@@ -3792,12 +3792,12 @@ describe("what a card is told, on the real database", () => {
         // Called off with nobody's name on it: the app does not take such a one back.
         money("status = 'cancelled', cancelled_at = now()");
         await none(await asks("payment_requests", MONEY, UNPAID), "That payment was called off, and that cannot be taken back.", new RegExp(`^${PAYMENT_NAME} was called off, and that can't be taken back\\.$`, "u"));
-        // Only written down for a quote and paid in cash: the app would remove it, and the card could not say so.
+        // For a quote, paid in cash, and no text of it kept: the app may remove it, and the card could not say so.
         money("status = 'paid', paid_at = now(), paid_by = 'cash'", OFFER);
         await none(
           await asks("payment_requests", MONEY, UNPAID),
-          "That payment was only written down for a quote, and this would remove it, so it is theirs to do in the app.",
-          new RegExp(`^${PAYMENT_NAME} was only written down for a quote and never sent to the customer\\. Making it owed again would remove it, so that one is yours to do in the app\\.$`, "u"),
+          "That payment is for a quote and no text of it is kept, so this may remove it. It is theirs to do in the app.",
+          new RegExp(`^${PAYMENT_NAME} is for a quote, and no text of it is kept here\\. Making it owed again may remove it, so that one is yours to do in the app\\.$`, "u"),
         );
         expect(moneyIs()).toBe("paid cash");
         // Why: pressed in the app itself, that payment is gone. The quote says by itself what is left to bill.
