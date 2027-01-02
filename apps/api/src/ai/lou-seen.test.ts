@@ -507,10 +507,10 @@ describe("what a press takes in beyond the record it names", () => {
     // Two texts in one second are two times: no time in it is cut to whole seconds.
     expect(read).toMatch(/HH24:MI:SS\.US"Z"/u);
     expect(read).not.toMatch(/HH24:MI:SS"Z"/u);
-    // Beside it, in the same read, what no change of Lou's can move: the customer's own newest text, not a note.
+    // Beside it, in the same read, what came in from others. With nobody named as pressing, that is everything.
     const [, theirs = ""] = read.split(" as lou_takes, ");
-    expect(theirs).toContain("from messages as m where m.conversation_id = r.id and m.direction = 'inbound')");
-    expect(theirs).not.toContain("from messages as m where m.conversation_id = r.id)");
+    expect(theirs).toContain("from messages as m where m.conversation_id = r.id)");
+    expect(theirs).not.toContain("sent_by_user_id");
     expect(theirs).toContain("r.last_outbound_failed_at");
     expect(theirs).toContain("from calls as k");
     expect(theirs).toContain(" as lou_outside from ");
@@ -570,7 +570,26 @@ describe("what a press takes in beyond the record it names", () => {
     expect(odd.asked[0]?.values).toEqual([[TALK]]);
   });
 
-  it("hands the server what came in from outside the crew, apart from the mark, and nothing for any other press", async () => {
+  it("counts as come in from others every text and note that the person pressing did not write", async () => {
+    const inner = reading({ conversations: [{ ...talk, lou_takes: "x" }] });
+    await louSee([proposal(READ, { id: TALK })], { reader: inner, showing, currency: "usd", by: id(9) });
+    const asked = inner.asked.find((query) => query.text.includes("as lou_takes"));
+    const [mine = "", theirs = ""] = (asked?.text ?? "").split(" as lou_takes, ");
+    // The mark counts every text and note, the person's own too.
+    expect(mine).toContain("from messages as m where m.conversation_id = r.id)");
+    expect(mine).not.toContain("sent_by_user_id");
+    // Beside it: a customer's text, a colleague's note and what went out by itself, and never the person's own.
+    expect(theirs).toMatch(/from messages as m where m\.conversation_id = r\.id and m\.sent_by_user_id is distinct from \$\d+::uuid\)/u);
+    expect(theirs).not.toContain("from messages as m where m.conversation_id = r.id)");
+    expect(theirs).not.toContain("direction");
+    expect(theirs).toContain("from calls as k where k.conversation_id = r.id and k.voicemail_seconds is not null");
+    expect(theirs).toContain("r.last_outbound_failed_at");
+    // Who is pressing goes beside the question, never into its words.
+    expect(asked?.text).not.toContain(id(9));
+    expect(asked?.values).toContain(id(9));
+  });
+
+  it("hands the server what came in from others, apart from the mark, and nothing for any other press", async () => {
     const saw = async (op: string, row: Record<string, unknown> | null, body: unknown = null, ids?: Record<string, string>) => {
       const inner = reading({ conversations: row === null ? [] : [{ ...talk, ...row }] });
       const through: LouReader = {

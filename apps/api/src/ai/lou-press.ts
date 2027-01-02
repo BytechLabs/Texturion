@@ -319,7 +319,7 @@ async function stands(kept: readonly Kept[], pressing: LouPressing, cameIn?: Map
   }
   const seen = await louSee(
     kept.map((one) => one.proposal),
-    { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency() },
+    { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency(), by: pressing.userId },
   );
   for (const [index, one] of kept.entries()) {
     const saw = seen[index];
@@ -417,7 +417,7 @@ async function waysBack(done: readonly Kept[], pressing: LouPressing): Promise<M
   try {
     const seen = await louSee(
       backs.map((each) => each.back),
-      { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency() },
+      { reader: pressing.reader, showing: pressing.showing, currency: await pressing.currency(), by: pressing.userId },
     );
     for (const [index, { id, pressed, back }] of backs.entries()) {
       const saw = seen[index];
@@ -531,7 +531,7 @@ interface Ran {
 async function turn(one: Kept, ran: Ran, currency: string | null, pressing: LouPressing, cameIn: ReadonlyMap<string, LouSaw["outside"]>): Promise<"changed" | "unread" | null> {
   let saw: LouSaw | undefined;
   try {
-    [saw] = await louSee([one.proposal], { reader: pressing.reader, showing: pressing.showing, currency });
+    [saw] = await louSee([one.proposal], { reader: pressing.reader, showing: pressing.showing, currency, by: pressing.userId });
   } catch (error) {
     pressing.onProblem?.("read", problemOf(error));
     return "unread";

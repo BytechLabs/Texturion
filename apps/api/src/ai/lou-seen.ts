@@ -319,15 +319,25 @@ const HELD_BESIDE: Readonly<Record<string, Readonly<Record<string, LouQuery>>>> 
 /** A time with every digit the database holds. Two texts in one second are two times. */
 const exact = (column: LouQuery): LouQuery => louSql`coalesce(to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '-')`;
 
-/** The newest text the customer wrote in the conversation `r`, the newest call, how many calls hold a voicemail, and when a text of the crew's last failed. */
-const FROM_OUTSIDE: LouQuery = louSql`(${exact(louSql`(select max(m.created_at) from messages as m where m.conversation_id = r.id and m.direction = 'inbound')`)} || ' ' || ${exact(louSql`(select max(k.created_at) from calls as k where k.conversation_id = r.id)`)} || ' ' || (select count(*) from calls as k where k.conversation_id = r.id and k.voicemail_seconds is not null)::text || ' ' || ${exact(louSql`r.last_outbound_failed_at`)})`;
+/** On the conversation `r`: the newest call, how many calls hold a voicemail, and when a text of the crew's last failed. */
+const BESIDE_TEXTS: LouQuery = louSql`(${exact(louSql`(select max(k.created_at) from calls as k where k.conversation_id = r.id)`)} || ' ' || (select count(*) from calls as k where k.conversation_id = r.id and k.voicemail_seconds is not null)::text || ' ' || ${exact(louSql`r.last_outbound_failed_at`)})`;
 
 /**
  * What has come in on the conversation `r`: its newest text or note, whoever wrote it,
- * and everything that comes from outside the crew. Read as the person, so what they may
- * not open is not counted.
+ * and the calls, voicemails and failed texts. Read as the person, so what they may not
+ * open is not counted.
  */
-const CAME_IN: LouQuery = louSql`(${exact(louSql`(select max(m.created_at) from messages as m where m.conversation_id = r.id)`)} || ' ' || ${FROM_OUTSIDE})`;
+const CAME_IN: LouQuery = louSql`(${exact(louSql`(select max(m.created_at) from messages as m where m.conversation_id = r.id)`)} || ' ' || ${BESIDE_TEXTS})`;
+
+/**
+ * The same with only the texts and notes that the person pressing did not write: a
+ * customer's, a colleague's, and what went out by itself. What a set of theirs wrote is
+ * left out. With nobody named, everything counts.
+ */
+const fromOthers = (by: string | null): LouQuery =>
+  by === null
+    ? CAME_IN
+    : louSql`(${exact(louSql`(select max(m.created_at) from messages as m where m.conversation_id = r.id and m.sent_by_user_id is distinct from ${by}::uuid)`)} || ' ' || ${BESIDE_TEXTS})`;
 
 /** A press that takes in more than the card showed: which records, and what is read of each. */
 export interface LouTakesIn {
@@ -339,11 +349,11 @@ export interface LouTakesIn {
   readonly only?: { readonly field: string; readonly is: unknown };
   readonly read: LouQuery;
   /**
-   * The part of it that no change of Lou's can move: what the customer, a caller or the
-   * carrier did. A set that wrote a note in the conversation itself moves `read`, and is
-   * still stopped by this.
+   * The part of it that no change the person's own press makes can move: what a customer,
+   * a colleague, a caller or the carrier did. A set that wrote a note in the conversation
+   * itself moves `read`, and is still stopped by this. Given who is pressing.
    */
-  readonly outside: LouQuery;
+  readonly outside: (by: string | null) => LouQuery;
 }
 
 /**
@@ -355,10 +365,10 @@ export interface LouTakesIn {
  * mark, and the press finds the card changed and does nothing.
  */
 export const LOU_TAKES_IN: Readonly<Record<string, LouTakesIn>> = {
-  "POST /v1/conversations/:id/read": { table: "conversations", param: "id", read: CAME_IN, outside: FROM_OUTSIDE },
-  "DELETE /v1/conversations/:id": { table: "conversations", param: "id", read: CAME_IN, outside: FROM_OUTSIDE },
-  "POST /v1/conversations/delete": { table: "conversations", list: "ids", read: CAME_IN, outside: FROM_OUTSIDE },
-  "PATCH /v1/conversations/:id": { table: "conversations", param: "id", only: { field: "is_spam", is: true }, read: CAME_IN, outside: FROM_OUTSIDE },
+  "POST /v1/conversations/:id/read": { table: "conversations", param: "id", read: CAME_IN, outside: fromOthers },
+  "DELETE /v1/conversations/:id": { table: "conversations", param: "id", read: CAME_IN, outside: fromOthers },
+  "POST /v1/conversations/delete": { table: "conversations", list: "ids", read: CAME_IN, outside: fromOthers },
+  "PATCH /v1/conversations/:id": { table: "conversations", param: "id", only: { field: "is_spam", is: true }, read: CAME_IN, outside: fromOthers },
 };
 
 /** The records of which a proposal's press takes in more than its card showed, and how they are read. None for most. */
@@ -468,9 +478,10 @@ export interface LouSaw extends LouSeen {
    */
   readonly from: ReadonlySet<string>;
   /**
-   * For a press that takes in more than its card showed: what had come in from outside the
-   * crew on each record it takes in, null for one that could not be read. Null for every
-   * other press. For the server alone, to tell a set's own note from a customer's text.
+   * For a press that takes in more than its card showed: what had come in from anybody but
+   * the person pressing on each record it takes in, null for one that could not be read.
+   * Null for every other press. For the server alone, to tell a set's own note from what
+   * a customer or a colleague wrote.
    */
   readonly outside: readonly (string | null)[] | null;
 }
@@ -502,6 +513,8 @@ export interface LouSeeing {
   readonly showing: LouShowing;
   /** The workspace's currency, for an amount whose record names none. */
   readonly currency: string | null;
+  /** Who is pressing, where somebody is. What they wrote themselves is not something that came in from others. */
+  readonly by?: string;
 }
 
 /**
@@ -547,7 +560,7 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
   for (const proposal of proposals) {
     const takes = takenIn(proposal);
     if (takes === null) continue;
-    const of = taking.get(takes.takes.table) ?? { ids: new Set<string>(), read: takes.takes.read, outside: takes.takes.outside };
+    const of = taking.get(takes.takes.table) ?? { ids: new Set<string>(), read: takes.takes.read, outside: takes.takes.outside(seeing.by ?? null) };
     for (const id of takes.ids) of.ids.add(id);
     taking.set(takes.takes.table, of);
   }

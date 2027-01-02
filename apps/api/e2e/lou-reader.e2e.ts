@@ -3531,25 +3531,30 @@ describe("what a card is told, on the real database", () => {
         }
       });
 
-      it("stops a later change of a set at a customer's text that landed while the set ran, and not at the set's own note", async () => {
+      it("stops a later change of a set at what a customer or a colleague wrote while the set ran, and not at the set's own note", async () => {
         const NOTE = "POST /v1/conversations/:id/notes";
         const LANDS = "the set wrote this";
-        const lands = (on: boolean) =>
+        // What lands in the conversation just as the set's note is saved: a customer's text, or a colleague's note.
+        const LANDED = {
+          customer: `(company_id, conversation_id, direction, status, body) values (new.company_id, new.conversation_id, 'inbound', 'received', 'landed while the set ran')`,
+          colleague: `(company_id, conversation_id, direction, body, sent_by_user_id) values (new.company_id, new.conversation_id, 'note', 'landed while the set ran', '${MEMBER_ID}')`,
+        };
+        const lands = (from: keyof typeof LANDED | null) =>
           h.sql(
-            on
+            from === null
               ? `
+          drop trigger if exists lou_e2e_lands on public.messages;
+          drop function if exists public.lou_e2e_lands();`
+              : `
           create or replace function public.lou_e2e_lands() returns trigger language plpgsql as $$
           begin
             if new.direction = 'note' and new.body = '${LANDS}' then
-              insert into public.messages (company_id, conversation_id, direction, status, body) values (new.company_id, new.conversation_id, 'inbound', 'received', 'landed while the set ran');
+              insert into public.messages ${LANDED[from]};
             end if;
             return null;
           end $$;
           drop trigger if exists lou_e2e_lands on public.messages;
-          create trigger lou_e2e_lands after insert on public.messages for each row execute function public.lou_e2e_lands();`
-              : `
-          drop trigger if exists lou_e2e_lands on public.messages;
-          drop function if exists public.lou_e2e_lands();`,
+          create trigger lou_e2e_lands after insert on public.messages for each row execute function public.lou_e2e_lands();`,
           );
         const outcomes = async (own: string, second: LouProposal) => {
           const cards = await waiting("owner", [request(NOTE, { id: own }, { body: LANDS }), second]);
@@ -3558,7 +3563,7 @@ describe("what a card is told, on the real database", () => {
         };
         try {
           // Nothing lands: the note moves the card of the change after it, and the set knows its own note.
-          lands(false);
+          lands(null);
           clear();
           const quiet = talk();
           await expect(outcomes(quiet, request(READ, { id: quiet }))).resolves.toEqual(["done", "done"]);
@@ -3567,18 +3572,20 @@ describe("what a card is told, on the real database", () => {
           const calm = talk();
           await expect(outcomes(calm, request(SPAM, { id: calm }, { is_spam: true }))).resolves.toEqual(["done", "done"]);
           expect(state(calm)).toBe("0\tf\tt");
-          // The customer writes just as the note is saved: what comes after the note in the set does not take it in.
-          lands(true);
-          clear();
-          const read = talk();
-          await expect(outcomes(read, request(READ, { id: read }))).resolves.toEqual(["done", "changed"]);
-          expect(state(read)).toBe("0\tf\tf");
-          clear();
-          const spam = talk();
-          await expect(outcomes(spam, request(SPAM, { id: spam }, { is_spam: true }))).resolves.toEqual(["done", "changed"]);
-          expect(state(spam)).toBe("0\tf\tf");
+          // Somebody else writes just as the note is saved: what comes after the note in the set does not take it in.
+          for (const from of ["customer", "colleague"] as const) {
+            lands(from);
+            clear();
+            const read = talk();
+            await expect(outcomes(read, request(READ, { id: read })), from).resolves.toEqual(["done", "changed"]);
+            expect(state(read), from).toBe("0\tf\tf");
+            clear();
+            const spam = talk();
+            await expect(outcomes(spam, request(SPAM, { id: spam }, { is_spam: true })), from).resolves.toEqual(["done", "changed"]);
+            expect(state(spam), from).toBe("0\tf\tf");
+          }
         } finally {
-          lands(false);
+          lands(null);
         }
       });
 
