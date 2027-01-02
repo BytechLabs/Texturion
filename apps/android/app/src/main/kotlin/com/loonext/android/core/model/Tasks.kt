@@ -349,6 +349,8 @@ data class TaskAttachmentItem(
     val uploaded_by_user_id: String? = null,
     /** A smaller picture stands in for it: for a video, one still of it. */
     val has_preview: Boolean = false,
+    /** Set while a reported file is on hold (D349). */
+    val quarantined_at: String? = null,
 ) : JobPhotoLike {
     override val noteId: String? get() = note_id
     override val workPhase: String? get() = work_phase

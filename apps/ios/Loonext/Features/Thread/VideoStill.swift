@@ -62,20 +62,23 @@ struct SignedVideoStill: View {
     @State private var url: URL?
     @State private var open = false
     @Environment(\.appLocale) private var appLocale
+    @Environment(FileHolds.self) private var holds: FileHolds?
 
     private var name: String { AppStrings.translate(appLocale, "thread.videoAttachment") }
+    private var isHeld: Bool { attachment.isHeld(by: holds) }
 
     var body: some View {
-        Button { open = true } label: {
-            AsyncImage(url: url) { VideoStill(picture: $0.image, corner: 14, sign: 48) }
-                .frame(width: 240, height: 180)
-                .contentShape(Rectangle())
+        Group {
+            if isHeld {
+                HeldPhoto(file: attachment, name: name).frame(width: 220, height: 140)
+            } else {
+                still
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(AppStrings.translate(appLocale, "thread.playNamed", ["name": name]))
-        .task(id: attachment.id) {
+        .task(id: [attachment.id, String(isHeld)]) {
+            guard !isHeld else { return }
             // Losing the still takes nothing away: the video plays all the same.
-            guard let minted = try? await mintUrl(attachment.id, "preview") else { return }
+            guard let minted = try? await mint("preview") else { return }
             url = URL(string: minted)
         }
         .fullScreenCover(isPresented: $open) {
@@ -84,11 +87,32 @@ struct SignedVideoStill: View {
                 contentType: attachment.content_type,
                 fileName: attachment.file_name,
                 preview: url,
-                mintOriginal: { try await mintUrl(attachment.id, "original") },
+                mintOriginal: { try await mint("original") },
                 onDelete: onDelete
             )
         }
         .padding(.bottom, 4)
+    }
+
+    private var still: some View {
+        Button { open = true } label: {
+            AsyncImage(url: url) { VideoStill(picture: $0.image, corner: 14, sign: 48) }
+                .frame(width: 240, height: 180)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AppStrings.translate(appLocale, "thread.playNamed", ["name": name]))
+    }
+
+    /// A video reported since the list was read closes its player and shows its sign.
+    private func mint(_ variant: String) async throws -> String {
+        do {
+            return try await mintUrl(attachment.id, variant)
+        } catch where error.isFileOnHold {
+            holds?.set(attachment, isHeld: true)
+            open = false
+            throw error
+        }
     }
 }
 

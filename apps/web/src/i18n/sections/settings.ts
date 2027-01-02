@@ -367,7 +367,6 @@ export const settingsEn = {
   giveUpAccessTitle: "Give up your own access?",
   giveUpAccessKeep: "Keep my access",
   giveUpAccessChanging: "Changing…",
-  giveUpAccessMakeMe: "Make me a {role}",
   roleAdminWord: "admin",
   roleMemberWord: "member",
 
@@ -875,7 +874,6 @@ export const settingsFr: Translated<typeof settingsEn> = {
   giveUpAccessTitle: "Renoncer à votre propre accès ?",
   giveUpAccessKeep: "Garder mon accès",
   giveUpAccessChanging: "Changement…",
-  giveUpAccessMakeMe: "Faire de moi un {role}",
   roleAdminWord: "administrateur",
   roleMemberWord: "membre",
 

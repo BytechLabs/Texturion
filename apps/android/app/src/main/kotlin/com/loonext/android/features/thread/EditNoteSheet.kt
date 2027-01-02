@@ -34,18 +34,30 @@ import kotlinx.coroutines.launch
 
 private const val NOTE_MAX_LENGTH = 4_096
 
-/** Changes the words of a note. What was typed stays when a save fails. */
+/** Changes the words of a note. */
 @Composable
-internal fun EditNoteSheet(note: Message, save: suspend (String) -> Unit, onDismiss: () -> Unit) {
+internal fun EditNoteSheet(note: Message, save: suspend (String) -> Unit, onDismiss: () -> Unit) = EditWordsSheet(
+    title = t("recordMenu.editNote"), was = note.body, mayBeEmpty = note.attachments.isNotEmpty(), save = save, onDismiss = onDismiss,
+)
+
+/** What was typed stays when a save fails. */
+@Composable
+internal fun EditWordsSheet(
+    title: String,
+    was: String,
+    save: suspend (String) -> Unit,
+    onDismiss: () -> Unit,
+    mayBeEmpty: Boolean = false,
+    maxLength: Int = NOTE_MAX_LENGTH,
+) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
-    var draft by rememberSaveable(note.id) { mutableStateOf(note.body) }
+    var draft by rememberSaveable(was) { mutableStateOf(was) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val title = t("recordMenu.editNote")
     val words = draft.trim()
 
-    AppSheet(onDismissRequest = { if (!saving) onDismiss() }, closesOnTouch = words == note.body) {
+    AppSheet(onDismissRequest = { if (!saving) onDismiss() }, closesOnTouch = words == was) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -53,7 +65,7 @@ internal fun EditNoteSheet(note: Message, save: suspend (String) -> Unit, onDism
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
             OutlinedTextField(
                 value = draft,
-                onValueChange = { draft = it.take(NOTE_MAX_LENGTH) },
+                onValueChange = { draft = it.take(maxLength) },
                 minLines = 3,
                 maxLines = 8,
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
@@ -61,7 +73,7 @@ internal fun EditNoteSheet(note: Message, save: suspend (String) -> Unit, onDism
             InlineError(error)
             Button(
                 onClick = {
-                    if (words == note.body) {
+                    if (words == was) {
                         onDismiss()
                         return@Button
                     }
@@ -80,7 +92,7 @@ internal fun EditNoteSheet(note: Message, save: suspend (String) -> Unit, onDism
                         }
                     }
                 },
-                enabled = !saving && (words.isNotEmpty() || note.attachments.isNotEmpty()),
+                enabled = !saving && (words.isNotEmpty() || mayBeEmpty),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(t(if (saving) "common.saving" else "common.save")) }
         }

@@ -612,6 +612,7 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
 
   theirs("keys_and_apps", "API keys", "apiKeys:api-key-create", ["POST /v1/api-keys", "DELETE /v1/api-keys/:id"]),
   theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
+  theirs("keys_and_apps", "Disconnecting a connected app", "webhooks:webhook-add", ["POST /v1/app-connections/:id/disconnect"]),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
@@ -765,6 +766,7 @@ export const LOU_NO_ACTION: readonly string[] = [
   "DELETE /v1/push-subscriptions/:id",
   "POST /v1/ring-beacons",
   "POST /v1/tasks/enrich",
+  "POST /v1/visit-offers/preview",
 ];
 
 /**
@@ -776,6 +778,9 @@ export const LOU_NOT_YET: Readonly<Record<string, string>> = {
   "PATCH /v1/company": "One route sets everything about the workspace, from its name to what customers are texted when nobody answers. It needs a written list of the fields Lou may send, and which of them a customer hears.",
   "PATCH /v1/numbers/:id/identity": "The same for what a number is called and says: a list of the fields Lou may send.",
   "POST /v1/attachments/:id/report": "The route reads its note in a way the test beside this file cannot follow.",
+  "POST /v1/visit-offers": "It texts a customer times to pick from, and their answer books the visit. Its card has to show the text, each time and who is going.",
+  "POST /v1/visit-offers/:id/book": "The visit is booked as the customer answered. Its card has to show the time they picked and who is going.",
+  "DELETE /v1/visit-offers/:id": "A number the customer texts after it books nothing. Its card has to show who was offered which times.",
 };
 
 /** Every route that changes something and has no row: kept out for a reason, no action at all, or not yet. */

@@ -88,6 +88,11 @@ extension [PlannerPerson] {
     }
 }
 
+/// The customer who can be texted about a task, by the name somebody typed.
+struct CustomerText: Decodable, Equatable, Sendable {
+    let customer: String?
+}
+
 struct PlannerTask: Decodable, Identifiable, Sendable {
     let id: String
     let title: String
@@ -102,6 +107,8 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var place: [String]? = nil
     let minutes: Int?
     let assignee_ids: [String]
+    /// Nil when there is no customer to text.
+    var customer_text: CustomerText? = nil
     /// It is booked again by itself each time it comes round.
     var repeats: Bool? = nil
     /// How it repeats.
@@ -110,6 +117,11 @@ struct PlannerTask: Decodable, Identifiable, Sendable {
     var placeLine: String? {
         guard let place, !place.isEmpty else { return nil }
         return place.joined(separator: ", ")
+    }
+
+    /// Whether its customer can be texted times to pick from: only for a visit that is new, and just one.
+    func canBeOffered(editing: PlannerBooking? = nil, repeats: TaskRepeatChoice? = nil) -> Bool {
+        customer_text != nil && !booked && !done && editing == nil && repeats == nil
     }
 
     var goesOn: Bool { goes_on ?? false }
@@ -452,8 +464,11 @@ enum PlannerClock {
         taskDay(key, calendar: calendar) ?? Date(timeIntervalSince1970: 0)
     }
 
+    /// The day a GMT time is on, as `day` gave it.
+    static func key(_ date: Date) -> String { taskDateKey(date, calendar: calendar) }
+
     static func shift(_ key: String, by days: Int) -> String {
-        taskDateKey(day(key).addingTimeInterval(Double(days) * 86_400), calendar: calendar)
+        self.key(day(key).addingTimeInterval(Double(days) * 86_400))
     }
 
     /// The first and the last day of each run of days in a row.

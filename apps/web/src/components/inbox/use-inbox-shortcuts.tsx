@@ -13,7 +13,7 @@ import {
   useSnoozeConversation,
 } from "@/lib/api/conversations";
 import { useTags } from "@/lib/api/tags";
-import { useHasTeammates, useMembers } from "@/lib/api/team";
+import { useHasTeammates, useWorkers } from "@/lib/api/team";
 import type { ConversationListItem } from "@/lib/api/types";
 import { sendEach } from "@/lib/api/send-each";
 import type { BulkConversationsBody } from "@/lib/inbox/bulk-selection";
@@ -68,7 +68,7 @@ export function useInboxShortcuts({
   const focus = useInboxFocus();
   const [helpOpen, setHelpOpen] = useState(false);
   const [picker, setPicker] = useState<{ kind: PickerKind; id: string } | null>(null);
-  const members = useMembers();
+  const workers = useWorkers();
   const hasTeammates = useHasTeammates();
   const tags = useTags();
   const snooze = useSnoozeConversation();
@@ -225,9 +225,7 @@ export function useInboxShortcuts({
       );
     } else if (picker.kind === "assign") {
       const options: PickerOption[] = [
-        ...(members.data?.data ?? [])
-          .filter((m) => m.deactivated_at === null)
-          .map((m) => ({ id: m.user_id, label: m.display_name })),
+        ...workers.map((m) => ({ id: m.user_id, label: m.display_name })),
         { id: UNASSIGN, label: t("inbox.shortcutUnassigned") },
       ];
       overlays = (

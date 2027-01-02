@@ -15,7 +15,7 @@ import { filterToTaskViewers } from "../tasks/notify";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
 
 const timestamp = z.iso.datetime({ offset: true });
-const duration = z.number().int().min(5).max(720);
+export const duration = z.number().int().min(5).max(720);
 export const date = z.iso.date();
 const id = z.uuid();
 export const range = z.object({ day: date, days: z.coerce.number().int().min(1).max(14).default(7), task: id.optional() });

@@ -39,6 +39,7 @@ const DEFAULT_EXCEPTIONS: Record<string, string> = {
   "components/contacts/import-csv-steps.tsx": "import step: what each column is",
   "components/contacts/quote-customer.tsx": "form: a price for this customer",
   "components/tasks/time-off-form.tsx": "picker: the days somebody is away",
+  "components/tasks/offer-times.tsx": "form: the times a customer can pick from",
   "components/onboarding/member-orientation.tsx":
     "welcome: a new teammate reads it, and nothing is being confirmed",
   "components/settings/change-plan-dialog.tsx":

@@ -130,8 +130,9 @@ export const threadEn = {
   automationEmergencyAck: "Urgent reply",
   automationMissedCallText: "Missed-call text",
   automationJobRating: "Rating request",
-  automationReminder: "Task reminder",
+  automationReminder: "Appointment",
   automationQuoteReminder: "Quote reminder",
+  automationFrontDesk: "New customer questions",
 
   // --- The timeline (message-list.tsx) --------------------------------------
   conversationLoadFailed: "We couldn't load this conversation.",
@@ -944,8 +945,9 @@ export const threadFr: Translated<typeof threadEn> = {
   automationEmergencyAck: "Réponse urgente",
   automationMissedCallText: "Texto d’appel manqué",
   automationJobRating: "Demande d’évaluation",
-  automationReminder: "Rappel de tâche",
+  automationReminder: "Rendez-vous",
   automationQuoteReminder: "Rappel de soumission",
+  automationFrontDesk: "Questions aux nouveaux clients",
 
   // --- The timeline ---------------------------------------------------------
   conversationLoadFailed: "Impossible de charger cette conversation.",
@@ -1129,10 +1131,10 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- Lou's reply drafts ---------------------------------------------------
   drafting: "Rédaction…",
-  lousDrafts: "Les propositions de Lou",
+  lousDrafts: "Les brouillons de Lou",
   suggestedRepliesAria: "Réponses suggérées",
   louDoesntKnowYou: "Lou ne sait pas encore ce que vous faites.",
-  tellLouLink: "Dites-le-lui, et les propositions deviendront précises",
+  tellLouLink: "Dites-le-lui, et les brouillons deviendront précis",
 
   // --- Dictating a wrap-up --------------------------------------------------
   stopAndWriteDown: "Arrêter et transcrire",
@@ -1567,11 +1569,11 @@ export const threadFr: Translated<typeof threadEn> = {
   draftsOverCap:
     "La rédaction de ce mois-ci est épuisée. Elle reprend le mois prochain.",
   draftsRateLimited:
-    "Cela fait beaucoup de propositions d'un coup. Réessayez dans un moment.",
+    "Cela fait beaucoup de brouillons d'un coup. Réessayez dans un moment.",
   draftsUnusable:
     "Rien de valable à envoyer n'est revenu. Réessayez, ou ajoutez d'abord " +
     "quelques mots.",
-  draftsNone: "Aucune proposition cette fois-ci. Réessayez.",
+  draftsNone: "Aucun brouillon cette fois-ci. Réessayez.",
 
   wrapUpTooLong:
     "Cet enregistrement était trop long à transcrire. Gardez un compte rendu " +

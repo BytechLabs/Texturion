@@ -20,6 +20,7 @@ import {
 // evaluating that heavy graph under parallel load.
 import {
   hideFileFromThread,
+  holdFileInThread,
   invalidateAfterNoteUpload,
   showFileOnNote,
 } from "./attachment-invalidation";
@@ -360,6 +361,20 @@ describe("a note's files in the open thread", () => {
 
     hideFileFromThread(qc, "company-1", "file-1");
     expect(shown()).toEqual([[[], []], [[], []]]);
+  });
+
+  it("keeps a reported file in its place, on hold, until it is released", () => {
+    const { qc, shown } = openThread();
+    const held = () =>
+      qc.getQueryData<ThreadData>(keys.thread("company-1", "conv-3"))?.pages[0]?.data[0]?.attachments?.[0]
+        ?.quarantined_at;
+    showFileOnNote(qc, "company-1", "note-9", file);
+    holdFileInThread(qc, "company-1", "file-1", true);
+    expect(shown()).toEqual([[["file-1"], []], [["file-1"], []]]);
+    expect(held()).toEqual(expect.any(String));
+
+    holdFileInThread(qc, "company-1", "file-1", false);
+    expect(held()).toBeNull();
   });
 });
 

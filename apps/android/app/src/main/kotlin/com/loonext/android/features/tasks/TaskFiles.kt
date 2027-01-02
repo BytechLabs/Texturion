@@ -55,8 +55,11 @@ import com.loonext.android.features.thread.isVideoWithStill
 import com.loonext.android.features.thread.AttachmentMenu
 import com.loonext.android.features.thread.AttachmentViewer
 import com.loonext.android.features.thread.DeleteFileDialog
+import com.loonext.android.features.thread.LocalFileHolds
+import com.loonext.android.features.thread.HeldPhoto
 import com.loonext.android.features.thread.SaveInWords
 import com.loonext.android.features.thread.attachmentFileName
+import com.loonext.android.features.thread.isFileOnHold
 import com.loonext.android.features.thread.rememberAttachmentSaver
 import com.loonext.android.ui.common.ChoiceChip
 import com.loonext.android.ui.common.userMessage
@@ -189,6 +192,8 @@ private fun AttachmentCell(
         PhotoCell(file, { mutations.attachmentUrl(companyId, file.id).url }, original, onDelete, modifier, about, phase, onLabel)
         return
     }
+    val holds = LocalFileHolds.current
+    val isHeld = holds.isHeld(file)
     val saver = rememberAttachmentSaver(file.content_type, attachmentFileName(file), original)
     var menuOpen by remember(file.id) { mutableStateOf(false) }
     Column(modifier) {
@@ -202,17 +207,17 @@ private fun AttachmentCell(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (cause: Exception) {
-                        onError(cause.userMessage(locale))
+                        if (cause.isFileOnHold) holds.setAndExplain(file) else onError(cause.userMessage(locale))
                     }
                 }
             },
             mintOriginal = original,
             onDelete = onDelete,
-            onLongPress = { menuOpen = true },
+            onLongPress = if (isHeld && onDelete == null) null else ({ menuOpen = true }),
             offersSave = false,
         )
         if (saver.saving || saver.failed) SaveInWords(saver)
-        AttachmentMenu(saver, menuOpen, onDismiss = { menuOpen = false }, onDelete = onDelete)
+        AttachmentMenu(saver, menuOpen, onDismiss = { menuOpen = false }, onDelete = onDelete, offersSave = !isHeld)
     }
 }
 
@@ -233,18 +238,26 @@ private fun PhotoCell(
     val name = listOfNotNull(t(if (video) "thread.mmsKindVideo" else "contactsTasks.photo"), label, about).joinToString(", ")
     var url by remember(file.id) { mutableStateOf<String?>(null) }
     var failed by remember(file.id) { mutableStateOf(false) }
+    val holds = LocalFileHolds.current
+    val isHeld = holds.isHeld(file)
     var attempt by remember(file.id) { mutableIntStateOf(0) }
     var open by remember(file.id) { mutableStateOf(false) }
-    LaunchedEffect(file.id, attempt) {
+    LaunchedEffect(file.id, isHeld, attempt) {
         failed = false
+        if (isHeld) return@LaunchedEffect
         try {
             url = preview()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (cause: Exception) {
+            if (cause.isFileOnHold) holds.set(file, true)
             // A video plays without its still.
-            failed = !video
+            else failed = !video
         }
+    }
+    if (isHeld) {
+        HeldPhoto(file, name, modifier)
+        return
     }
     Surface(
         onClick = { if (failed) attempt++ else open = true },
@@ -325,4 +338,5 @@ private fun TaskAttachmentItem.summary() = AttachmentSummary(
     size_bytes = size_bytes,
     file_name = file_name,
     has_preview = has_preview,
+    quarantined_at = quarantined_at,
 )

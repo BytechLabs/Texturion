@@ -43,13 +43,14 @@ extension EnvironmentValues {
 /// where times are picked and planned (D271).
 struct ZoneLine: View {
     let zone: TimeZone
+    var color = BrandColor.muted600
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         if TaskClock(in: zone).isElsewhere() {
             Text(TimestampFormat.timezoneTitle(zone.identifier, locale: appLocale))
                 .font(.golos(14))
-                .foregroundStyle(BrandColor.muted600)
+                .foregroundStyle(color)
         }
     }
 }

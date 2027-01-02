@@ -17,6 +17,7 @@ export interface AttachmentLike {
   created_at: string;
   /** A smaller picture stands in for it: for a video, one still of it. */
   has_preview?: boolean;
+  quarantined_at?: string | null;
 }
 
 /** A readable name for a row: the stored name, else a type-derived fallback. */

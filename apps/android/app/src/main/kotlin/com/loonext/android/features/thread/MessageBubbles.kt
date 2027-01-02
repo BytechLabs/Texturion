@@ -1,6 +1,7 @@
 package com.loonext.android.features.thread
 
 import androidx.compose.foundation.layout.heightIn
+import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.LocalIndication
@@ -643,17 +644,20 @@ fun SignedAttachmentImage(
     var mintKey by remember(attachment.id) { mutableStateOf(0) }
     var autoRetried by remember(attachment.id) { mutableStateOf(false) }
     var failed by remember(attachment.id) { mutableStateOf(false) }
+    val holds = LocalFileHolds.current
+    val isHeld = holds.isHeld(attachment)
     var open by remember(attachment.id) { mutableStateOf(false) }
     val photo = attachment.file_name ?: t("thread.photo")
 
-    LaunchedEffect(attachment.id, mintKey) {
+    LaunchedEffect(attachment.id, isHeld, mintKey) {
         failed = false
+        if (isHeld) return@LaunchedEffect
         url = try {
             mintUrl(attachment.id)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            failed = true
+        } catch (cause: Exception) {
+            if (cause.isFileOnHold) holds.set(attachment, true) else failed = true
             null
         }
     }
@@ -668,6 +672,8 @@ fun SignedAttachmentImage(
                 mintKey++
             },
         )
+
+        isHeld -> HeldPhoto(attachment, photo, modifier.size(width = 220.dp, height = 140.dp), onLongPress)
 
         url == null -> Box(
             modifier
@@ -737,7 +743,12 @@ fun AttachmentFileChip(
     val kind = mmsKindOf(attachment.content_type)
     val video = kind == MmsKind.Video
     var open by remember(attachment.id) { mutableStateOf(false) }
+    val holds = LocalFileHolds.current
     val label = attachment.file_name ?: t(kind.labelKey)
+    if (holds.isHeld(attachment)) {
+        HeldFileRow(attachment, label, modifier, onLongPress)
+        return
+    }
     val chipBg = if (onInk) MaterialTheme.colorScheme.surface
     else MaterialTheme.colorScheme.surfaceContainer
     val interaction = remember { MutableInteractionSource() }
@@ -796,7 +807,17 @@ fun AttachmentFileChip(
             label = t(kind.labelKey),
             contentType = attachment.content_type,
             fileName = attachmentFileName(attachment),
-            mintOriginal = mintOriginal,
+            mintOriginal = {
+                try {
+                    mintOriginal()
+                } catch (cause: ApiException) {
+                    if (cause.isFileOnHold) {
+                        open = false
+                        holds.setAndExplain(attachment)
+                    }
+                    throw cause
+                }
+            },
             onDelete = onDelete,
             onClose = { open = false },
         )

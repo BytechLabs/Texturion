@@ -372,7 +372,6 @@ enum DomainStrings {
             "domain.autoTextsHoldUnverifiedCaption":
                 "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
             "domain.autoTextsRatingEnabled": "Ask how it went after a task",
-            "domain.autoTextsRatingPreview": "What the customer gets",
             "domain.autoTextsRatingDelay": "Wait before asking",
             "domain.autoTextsRatingExpiry": "Stop trying to ask how it went after",
             "domain.autoTextsRatingCooldown": "Ask the same customer again after",
@@ -777,12 +776,12 @@ enum DomainStrings {
                 "La rédaction de ce mois-ci est épuisée. Elle reprend le mois "
                 + "prochain.",
             "domain.draftsRateLimited":
-                "Cela fait beaucoup de propositions d'un coup. Réessayez dans un "
+                "Cela fait beaucoup de brouillons d'un coup. Réessayez dans un "
                 + "moment.",
             "domain.draftsUnusable":
                 "Rien de valable à envoyer n'est revenu. Réessayez, ou ajoutez "
                 + "d'abord quelques mots.",
-            "domain.draftsNone": "Aucune proposition cette fois-ci. Réessayez.",
+            "domain.draftsNone": "Aucun brouillon cette fois-ci. Réessayez.",
             "domain.louUnreachable": "Impossible de joindre Lou pour l'instant. Réessayez.",
             "domain.louPausedForBilling":
                 "Lou est en pause le temps de régler l'abonnement. Un propriétaire "
@@ -871,7 +870,6 @@ enum DomainStrings {
             "domain.autoTextsHoldUnverifiedCaption":
                 "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
             "domain.autoTextsRatingEnabled": "Demander comment ça s'est passé après une tâche",
-            "domain.autoTextsRatingPreview": "Ce que le client reçoit",
             "domain.autoTextsRatingDelay": "Attendre avant de demander",
             "domain.autoTextsRatingExpiry": "Cesser de demander comment ça s'est passé après",
             "domain.autoTextsRatingCooldown": "Redemander au même client après",

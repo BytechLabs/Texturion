@@ -13,6 +13,7 @@ import type {
   CallEndReason,
   CallRouting,
   DeferralKind,
+  FrontDeskKind,
   HoursException,
   Locale,
   MemberRole,
@@ -417,6 +418,12 @@ export interface RegistrationSummary {
 }
 
 /** GET /v1/company and the GET /v1/me `company` hydration. */
+/** One question the front desk asks, in the words that go out. */
+export interface AskedQuestion {
+  kind: FrontDeskKind;
+  text: string;
+}
+
 export interface CompanyView {
   id: string;
   name: string;
@@ -572,6 +579,13 @@ export interface CompanyView {
   mctb_effective_message: string;
   /** #192: true when the owner's own text is in effect. */
   mctb_message_is_custom: boolean;
+  /** D301: somebody new is asked these when nobody answers. */
+  front_desk_enabled: boolean;
+  front_desk_effective_questions: AskedQuestion[];
+  /** What a question of each kind starts as. Empty for one only the owner can write. */
+  front_desk_default_texts: Record<FrontDeskKind, string>;
+  /** What they get after their last answer. */
+  front_desk_thanks: string;
   /** #393: whether a first outbound message to a contact is signed with the
    *  business name. Default false — D4's 2026-07 reversal stands. */
   first_message_identification: boolean;
@@ -791,6 +805,8 @@ export interface ConversationSnippet {
   /** The kind they all share, 'file' for a mixed set, null when there are none.
    * The inbox labels from THIS instead of guessing (migration 20260724080000). */
   attachment_kind: MmsMediaKind | null;
+  /** The app sent it by itself, so nobody on the crew has answered. */
+  automated?: boolean;
   /** It never reached them. Only /v1/for-you says so. */
   failed?: boolean;
 }
@@ -856,6 +872,8 @@ export interface AttachmentSummary {
   size_bytes: number | null;
   /** A smaller picture stands in for it: for a video, one still of it. */
   has_preview?: boolean;
+  /** Set while a reported file is on hold (D349). */
+  quarantined_at?: string | null;
 }
 
 /** Somebody else a received text went to (D339). */
@@ -1448,6 +1466,8 @@ export interface TaskCommentFile {
   uploaded_by_user_id?: string | null;
   /** A smaller picture stands in for it: for a video, one still of it. */
   has_preview?: boolean;
+  /** Set while a reported file is on hold (D349). */
+  quarantined_at?: string | null;
 }
 
 /** What a history line says changed: a task_events.kind. */
@@ -1578,6 +1598,8 @@ export interface TaskAttachmentItem {
   uploaded_by_user_id?: string | null;
   /** A smaller picture stands in for it: for a video, one still of it. */
   has_preview?: boolean;
+  /** Set while a reported file is on hold (D349). */
+  quarantined_at?: string | null;
 }
 
 /** The customer's live link to a task's photos, and what became of the text that carried it. */
@@ -2864,6 +2886,12 @@ export interface ForYouTriageConversation {
   missed_call?: ForYouMissedCall | null;
 }
 
+/** A customer of somebody who is off today, so anybody's answer will do (D350). */
+export interface ForYouCovering extends ForYouTriageConversation {
+  assigned_user_id: string;
+  assignee_name: string | null;
+}
+
 /** One unassigned task in the owner/admin "Needs an owner" strip. */
 export interface ForYouTriageTask {
   task_id: string;
@@ -2908,6 +2936,8 @@ export interface ForYouTotals {
   my_tasks: number;
   triage_conversations: number;
   triage_tasks: number;
+  /** Not in `distinct_work`, so that apps that don't know it count what they show. */
+  covering?: number;
   /** #293: follow-up reminders that have come due. */
   follow_ups?: number;
   /** Each conversation counted once, plus every task. The headline number. */
@@ -2924,6 +2954,7 @@ export interface ForYou {
   /** Unsent texts for customers who still believe what they were told before. */
   not_told?: TextOffer[];
   waiting_on_you: ForYouWaiting[];
+  covering?: ForYouCovering[];
   my_tasks: ForYouTask[];
   /** null for a plain member (never leaked); the strip for owner/admin. */
   triage: ForYouTriage | null;

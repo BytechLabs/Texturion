@@ -183,16 +183,16 @@ class RecordActionsTest {
     @Test
     fun `a message offers make a task, done, copy and pin, with delete last for owners only`() {
         assertEquals(
-            listOf("make-task", "done", "copy-text", "pin", "delete"),
+            listOf("make-task", "done", "copy-text", "select-text", "pin", "delete"),
             messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds(),
         )
         assertEquals(
-            listOf("make-task", "done", "copy-text", "pin"),
+            listOf("make-task", "done", "copy-text", "select-text", "pin"),
             messageActions(message(), viewer(MemberRole.MEMBER), "usr_1").visibleIds(),
         )
         assertEquals(
             // The server refuses the rest to somebody who only reads.
-            listOf("copy-text"),
+            listOf("copy-text", "select-text"),
             messageActions(message(), viewer(MemberRole.READ_ONLY), "usr_1").visibleIds(),
         )
     }
@@ -201,7 +201,7 @@ class RecordActionsTest {
     fun `making a task comes first, and what never arrived can only be sent again`() {
         val failed = message(status = MessageStatus.FAILED).copy(telnyx_message_id = null, error_code = "internal")
         assertEquals(
-            listOf("retry", "copy-text", "pin", "delete"),
+            listOf("retry", "copy-text", "select-text", "pin", "delete"),
             messageActions(failed, viewer(MemberRole.OWNER), "usr_1").visibleIds(),
         )
         assertEquals(listOf("make-task", "done", "copy-text"), messageActions(message(), viewer(MemberRole.OWNER), "usr_1").visibleIds().take(3))

@@ -120,6 +120,7 @@ struct TaskFileCell: View {
     @State private var asksDelete = false
     @State private var saver = AttachmentSaver()
     @Environment(\.openURL) private var openURL
+    @Environment(FileHolds.self) private var holds: FileHolds?
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
@@ -129,6 +130,8 @@ struct TaskFileCell: View {
             file
         }
     }
+
+    private var isHeld: Bool { summary.isHeld(by: holds) }
 
     private var file: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -144,8 +147,10 @@ struct TaskFileCell: View {
 
     @ViewBuilder
     private var fileMenu: some View {
-        Button(action: save) {
-            Label(AppStrings.translate(appLocale, "thread.saveAttachment"), systemImage: "square.and.arrow.down")
+        if !isHeld {
+            Button(action: save) {
+                Label(AppStrings.translate(appLocale, "thread.saveAttachment"), systemImage: "square.and.arrow.down")
+            }
         }
         if onDelete != nil {
             Button(role: .destructive) { asksDelete = true } label: {
@@ -171,6 +176,17 @@ struct TaskFileCell: View {
     }
 
     private var photo: some View {
+        Group {
+            if isHeld {
+                HeldPhoto(file: summary, name: photoName)
+            } else {
+                square
+            }
+        }
+        .task(id: [String(isHeld), String(attempt)]) { await load() }
+    }
+
+    private var square: some View {
         Button(action: press) {
             Color.clear
                 .overlay { picture }
@@ -181,7 +197,6 @@ struct TaskFileCell: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .task(id: attempt) { await load() }
         .accessibilityLabel(photoName)
         .fullScreenCover(isPresented: $isOpen) { viewer }
     }
@@ -236,12 +251,17 @@ struct TaskFileCell: View {
     }
 
     private func load() async {
+        guard !isHeld else { return }
         failed = false
         do {
             url = URL(string: try await address(item.id, "preview"))
         } catch {
-            // A video plays without its still.
-            failed = !isVideo && !(error is CancellationError)
+            if error.isFileOnHold, let holds {
+                holds.set(summary, isHeld: true)
+            } else {
+                // A video plays without its still.
+                failed = !isVideo && !(error is CancellationError)
+            }
         }
     }
 
@@ -251,7 +271,8 @@ struct TaskFileCell: View {
             content_type: item.content_type ?? "application/octet-stream",
             size_bytes: item.size_bytes,
             file_name: item.file_name,
-            has_preview: item.has_preview
+            has_preview: item.has_preview,
+            quarantined_at: item.quarantined_at
         )
     }
 
@@ -263,6 +284,8 @@ struct TaskFileCell: View {
         Task {
             do {
                 if let url = URL(string: try await address(item.id, "original")) { openURL(url) }
+            } catch where error.isFileOnHold {
+                holds?.setAndExplain(summary)
             } catch {
                 onError(error.userMessage)
             }

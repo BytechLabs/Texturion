@@ -1429,6 +1429,52 @@ describe("PATCH /v1/members/:id (O/A; owner immutable)", () => {
     expect(down.status).toBe(200);
   });
 
+  it("hands the open work on with a role that can't answer customers (D348)", async () => {
+    const taker = "77777777-7777-4777-8777-777777777777";
+    let outcome = "done";
+    let role = "member";
+    const sb = stubWithRole("admin");
+    sb.on("GET", "/rest/v1/company_members", (call) =>
+      call.url.searchParams.get("id") === `eq.${TARGET_MEMBER_ID}`
+        ? [{ id: TARGET_MEMBER_ID, role, user_id: "88888888-8888-4888-8888-888888888888" }] : [{ user_id: taker }]);
+    sb.on("PATCH", "/rest/v1/company_members", ({ body }) => [{ id: TARGET_MEMBER_ID, ...(body as object) }]);
+    sb.on("GET", "/rest/v1/member_telephony_credentials", () => []);
+    sb.on("GET", "/rest/v1/profiles", () => []);
+    sb.on("GET", "/rest/v1/notification_prefs", () => [{ user_id: taker, push_enabled: false }]);
+    sb.on("POST", "/rest/v1/rpc/change_role_and_hand_over", ({ body }) => {
+      if (outcome === "done") role = (body as { p_role: string }).p_role;
+      return { outcome, conversations: 2, tasks: 1, bookings: 1 };
+    });
+    sb.on("POST", "/rest/v1/audit_log", () => []);
+    stubFetch(jwksRoute(auth), sb.route);
+    const change = async (body: object) => {
+      role = "member";
+      return apiRequest(app, env, await auth.token(), `/v1/members/${TARGET_MEMBER_ID}`, { method: "PATCH", companyId: COMPANY_ID, body });
+    };
+
+    const done = await change({ role: "read_only", reassign_to: taker });
+    expect(done.status).toBe(200);
+    await expect(done.json()).resolves.toMatchObject({ id: TARGET_MEMBER_ID, role: "read_only" });
+    expect(sb.find("POST", "/rest/v1/rpc/change_role_and_hand_over")[0].body).toEqual({
+      p_company_id: COMPANY_ID, p_member_id: TARGET_MEMBER_ID, p_was: "member", p_role: "read_only", p_reassign_to: taker,
+    });
+    expect(auditRow(sb)).toMatchObject({
+      action: "member.role_changed",
+      after: { role: "read_only", reassigned_to: taker, conversations_moved: 2, tasks_moved: 1, bookings_moved: 1 },
+    });
+
+    outcome = "bad_destination";
+    expect((await change({ role: "bookkeeper", reassign_to: taker })).status).toBe(422);
+    outcome = "changed";
+    expect((await change({ role: "bookkeeper", reassign_to: null })).status).toBe(409);
+
+    // An app that doesn't ask, and a role that still answers customers, leave the work where it is.
+    const asked = sb.find("POST", "/rest/v1/rpc/change_role_and_hand_over").length;
+    expect((await change({ role: "read_only" })).status).toBe(200);
+    expect((await change({ role: "admin", reassign_to: taker })).status).toBe(200);
+    expect(sb.find("POST", "/rest/v1/rpc/change_role_and_hand_over")).toHaveLength(asked);
+  });
+
   it("changes nothing when the role moved after it was read", async () => {
     const sb = stubWithRole("admin");
     sb.on("GET", "/rest/v1/company_members", (call) =>

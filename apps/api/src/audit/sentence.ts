@@ -910,6 +910,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who }) => `${who} disconnected an app because a copy of its access was used`,
     fr: ({ who }) => `${who} a déconnecté une application, car une copie de son accès a été utilisée`,
   },
+  "app_connection.disconnected": {
+    kind: "settings",
+    en: ({ who }) => `${who} disconnected an app`,
+    fr: ({ who }) => `${who} a déconnecté une application`,
+  },
   "app_connection.refresh_sent_twice": {
     kind: "settings",
     en: ({ who }) => `${who} refused a request that a connected app sent twice`,

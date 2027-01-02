@@ -2348,6 +2348,8 @@ interface TaskAttachmentItem {
   /** Who uploaded the file, and so may delete it. Null for a customer's own media. */
   uploaded_by_user_id: string | null;
   has_preview?: true;
+  /** Set while a reported file is on hold: it is shown, and its link is refused (D349). */
+  quarantined_at: string | null;
 }
 
 /** `kind` mirrors the gallery's Images | Files split (T7.3). */
@@ -2392,7 +2394,7 @@ async function loadTaskAttachments(
   // Arms (b) + (c) share the generic table; each is a separate live-rows read
   // because their owner scoping differs (note ids vs task ids).
   const genericSelect =
-    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id,preview_path";
+    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id,quarantined_at,preview_path";
   interface GenericRow {
     id: string;
     owner_id: string;
@@ -2402,6 +2404,7 @@ async function loadTaskAttachments(
     created_at: string;
     uploaded_by_user_id: string | null;
     preview_path: string | null;
+    quarantined_at: string | null;
   }
   interface NoteRow {
     id: string;
@@ -2415,6 +2418,7 @@ async function loadTaskAttachments(
     content_type: string | null;
     size_bytes: number | null;
     created_at: string;
+    quarantined_at: string | null;
   }
 
   const filesOn = async (ownerType: "note" | "task_comment", ownerIds: string[]) =>
@@ -2437,7 +2441,7 @@ async function loadTaskAttachments(
       ? ([] as MmsRow[])
       : db
           .from("message_attachments")
-          .select("id,message_id,content_type,size_bytes,created_at")
+          .select("id,message_id,content_type,size_bytes,created_at,quarantined_at")
           .eq("company_id", companyId)
           .in("message_id", [...tasksByMessage.keys()])
           .then((res) => unwrap<MmsRow[]>(res, "task mms attachments")),
@@ -2492,6 +2496,7 @@ async function loadTaskAttachments(
       work_phase: null,
       added_by_user_id: null,
       uploaded_by_user_id: null,
+      quarantined_at: row.quarantined_at,
     };
     for (const taskId of tasksByMessage.get(row.message_id) ?? []) byTask.get(taskId)?.push(attachment);
   }
@@ -2525,6 +2530,7 @@ async function loadTaskAttachments(
       added_by_user_id: note?.sent_by_user_id ?? null,
       uploaded_by_user_id: row.uploaded_by_user_id,
       ...previewFlag(row.preview_path),
+      quarantined_at: row.quarantined_at,
     });
   };
 

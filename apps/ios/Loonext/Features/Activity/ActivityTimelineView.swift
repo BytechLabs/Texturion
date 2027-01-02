@@ -49,15 +49,25 @@ func newestFirst(_ items: [ActivityItem]) -> [ActivityItem] {
 
 /// A task's log says how each thing stands, not every turn it took: ticked, reopened and
 /// ticked again is one line. Takes the newest first and keeps the first about each thing.
-/// A customer's log also holds what happened on their tasks, so there only their details fold.
+/// A customer's log also holds what happened on their tasks, so there only their details fold,
+/// and a day's texts: one line for theirs, one for ours. What was said is in the conversation.
 ///
 /// Mirrors `latestOfEach` in `apps/web/src/components/activity/task-edit.ts`.
 func latestOfEach(_ items: [ActivityItem], ofContact: Bool = false) -> [ActivityItem] {
     var seen = Set<String>()
     return items.filter { item in
-        guard !ofContact || item.kind == "edited", let about = activityThingChanged(item) else { return true }
+        let foldsAll = !ofContact || item.kind == "edited"
+        guard let about = foldsAll ? activityThingChanged(item) : dayOfTexts(item) else { return true }
         return seen.insert(about).inserted
     }
+}
+
+/// The same for every text one person or automation sent on one day. Nil for anything else.
+private func dayOfTexts(_ item: ActivityItem) -> String? {
+    guard item.kind == "text_in" || item.kind == "text_out" else { return nil }
+    let by = item.payload["automation"]?.stringValue ?? item.actor.user_id ?? item.actor.type
+    let day = parseWireTimestamp(item.occurred_at).map { Calendar.current.startOfDay(for: $0) }
+    return "\(item.kind):\(by):\(day?.timeIntervalSince1970 ?? 0)"
 }
 
 /// What the timeline holds once a page has loaded.

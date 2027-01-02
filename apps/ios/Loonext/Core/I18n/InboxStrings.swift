@@ -102,6 +102,7 @@ enum InboxStrings {
             "inbox.teammateFallback": "Teammate",
             "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "You: {body}",
+            "inbox.rowPreviewAutomatic": "Automatic: {body}",
             "inbox.rowScheduledFor": "Scheduled: {when}",
             "inbox.rowNotDelivered": "Not delivered",
             "inbox.rowTextNotDelivered": "A text wasn't delivered",
@@ -263,6 +264,7 @@ enum InboxStrings {
             "inbox.forYouNotToldOptedOut": "Opted out, doesn’t know about the change",
             "inbox.forYouOptOutHint": "May want to stop getting texts",
             "inbox.forYouTextFailed": "Text not delivered",
+            "inbox.forYouNotBooked": "{picked}, not booked yet",
             "inbox.forYouFinishReminder": "Clear the reminder about {name}",
             "inbox.forYouReminderDone": "Reminder cleared",
             "inbox.forYouSectionTasks": "My other tasks",
@@ -274,6 +276,7 @@ enum InboxStrings {
             "inbox.forYouWhyNoReply": "No reply since {when}",
             "inbox.forYouWhyOverdueSince": "Overdue since {when}",
             "inbox.forYouNewLead": "New lead",
+            "inbox.forYouOff": "{name} is off",
             "inbox.forYouTeammateVisit": "{name} is booked {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------
@@ -500,6 +503,7 @@ enum InboxStrings {
             "inbox.teammateFallback": "Coéquipier",
             "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "Vous : {body}",
+            "inbox.rowPreviewAutomatic": "Automatique : {body}",
             "inbox.rowScheduledFor": "Programmé : {when}",
             "inbox.rowNotDelivered": "Non livré",
             "inbox.rowTextNotDelivered": "Un texto n'a pas été livré",
@@ -650,6 +654,7 @@ enum InboxStrings {
             "inbox.forYouNotToldOptedOut": "Désabonné, pas au courant du changement",
             "inbox.forYouOptOutHint": "Ne veut peut-être plus de textos",
             "inbox.forYouTextFailed": "Texto non livré",
+            "inbox.forYouNotBooked": "{picked}, à planifier",
             "inbox.forYouFinishReminder": "Effacer le rappel pour {name}",
             "inbox.forYouReminderDone": "Rappel effacé",
             "inbox.forYouSectionTasks": "Mes autres tâches",
@@ -661,6 +666,7 @@ enum InboxStrings {
             "inbox.forYouWhyNoReply": "Aucune réponse depuis {when}",
             "inbox.forYouWhyOverdueSince": "En retard, échéance {when}",
             "inbox.forYouNewLead": "Nouveau",
+            "inbox.forYouOff": "{name} est en congé",
             "inbox.forYouTeammateVisit": "{name} y va {when}",
 
             // --- Response time and satisfaction detail toggles ---------------------------------

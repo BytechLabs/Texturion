@@ -15,6 +15,7 @@ import {
 
 import {
   hideFileFromThread,
+  holdFileInThread,
   invalidateAfterNoteUpload,
   showFileOnNote,
 } from "./attachment-invalidation";
@@ -47,8 +48,6 @@ const STALE_MARGIN_MS = 60_000;
 const SPENT_MARGIN_MS = 30_000;
 /** A file link with this little left is re-minted before it opens. */
 const OPEN_MARGIN_MS = 60_000;
-
-type ReportAttachmentResult = { id: string; quarantined: true };
 
 function lifetimeMs(url: AttachmentUrl | undefined): number {
   return (url?.ttl_seconds ?? FALLBACK_TTL_SECONDS) * 1000;
@@ -334,39 +333,30 @@ export function useDeleteAttachment() {
 }
 
 /**
- * POST /v1/attachments/:id/report — #317: pull a file back for the WHOLE
- * workspace, not just for the person who noticed.
- *
- * The scan (D101) stops what it can recognise and is explicitly not antivirus,
- * so this is the path for what gets past it. It is available to any member on
- * purpose: behind owner-only, the person holding the phone cannot stop the
- * thing they just spotted, and waiting is how somebody ends up opening it to
- * check.
- *
- * Every list that can show or sign the file is invalidated, because the point
- * of reporting is that it disappears for everybody — a report that left the
- * thumbnail sitting in a teammate's gallery would be theatre.
+ * POST /v1/attachments/:id/report (#317): any member pulls a file back for the whole
+ * workspace, without waiting for an owner. It stays where it was and says it is on hold.
  */
 export function useReportAttachment() {
+  return useHold("report");
+}
+
+/** POST /v1/attachments/:id/release: an owner or admin decides it was fine (D102). */
+export function useReleaseAttachment() {
+  return useHold("release");
+}
+
+function useHold(action: "report" | "release") {
   const companyId = useCompanyId();
   const queryClient = useQueryClient();
-  return useMutation<ReportAttachmentResult, ApiError, { attachmentId: string; note?: string }>({
-    mutationFn: ({ attachmentId, note }) =>
-      apiFetch<ReportAttachmentResult>(`/v1/attachments/${attachmentId}/report`, {
-        method: "POST",
-        companyId,
-        body: note ? { note } : {},
-      }),
+  return useMutation<{ id: string; quarantined: boolean }, ApiError, { attachmentId: string }>({
+    mutationFn: ({ attachmentId }) =>
+      apiFetch(`/v1/attachments/${attachmentId}/${action}`, { method: "POST", companyId, body: {} }),
     onSuccess: (_data, { attachmentId }) => {
-      // Owner lists still list a held file; a reset, unlike a remove, re-mints a mounted row into its held state.
-      void queryClient.resetQueries({
-        queryKey: attachmentUrlsKey(companyId, attachmentId),
-      });
-      hideFileFromThread(queryClient, companyId, attachmentId);
+      // A reset, unlike a remove, asks again for a file that is on screen.
+      void queryClient.resetQueries({ queryKey: attachmentUrlsKey(companyId, attachmentId) });
+      holdFileInThread(queryClient, companyId, attachmentId, action === "report");
       void queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] });
-      void queryClient.invalidateQueries({
-        queryKey: [companyId, "conversations", "attachments"],
-      });
+      void queryClient.invalidateQueries({ queryKey: [companyId, "conversations", "attachments"] });
     },
   });
 }

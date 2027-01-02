@@ -18,7 +18,6 @@ import {
   useAttachmentUrl,
   useReportAttachment,
 } from "@/lib/api/attachments";
-import { heldReason } from "@/lib/attachments/held";
 import { Timestamp } from "@/components/ui/timestamp";
 import type { RecordAction } from "@/lib/record-actions/types";
 import { cn } from "@/lib/utils";
@@ -27,6 +26,7 @@ import { useThumbnailReveal, VideoRowStill } from "@/components/thread/attachmen
 import { AttachmentViewer } from "@/components/thread/attachment-viewer";
 import { attachmentFileName } from "@/lib/attachments/download";
 
+import { HeldFile, isOnHold } from "./held-file";
 import { attachmentLabel, isImageAttachment, isVideoAttachment } from './derived-attachments';
 import type { AttachmentLike } from './derived-attachments';
 
@@ -88,31 +88,6 @@ export function AttachmentItem({
   );
 }
 
-/**
- * #317: the file was reported, so it is on hold for the whole workspace.
- *
- * This is NOT the generic error row. The distinction is the point: a failed
- * mint is "try again", and a hold is "somebody stopped this on purpose".
- * Offering Retry here would invite a crew member to keep tapping at a thing
- * that is working exactly as intended, and — worse — read as a glitch rather
- * than as a decision a teammate made.
- */
-function HeldRow({ label, reason }: { label: string; reason: string }) {
-  return (
-    <div className="flex items-start gap-3 rounded-lg border border-app-amber-line bg-app-amber-bg px-3 py-2.5">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-app-amber-bg text-app-amber">
-        <ShieldAlert className="size-4" strokeWidth={1.75} aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-app-amber-ink">{label}</span>
-        <span className="block text-[11px] leading-[1.5] text-app-amber-ink/80">
-          {reason}
-        </span>
-      </span>
-    </div>
-  );
-}
-
 /** Asks before a file is held for everybody. One dialog, opened from a row's menu or a photo's. */
 export function ReportFileDialog({ file, onClose }: { file: AttachmentLike | null; onClose: () => void }) {
   const t = useT();
@@ -151,7 +126,7 @@ function ImageAttachmentRow({
   // the ORIGINAL's: it is what "12.4 MB" means to somebody deciding whether to
   // open it on mobile data.
   const t = useT();
-  const url = useAttachmentUrl(attachment.id);
+  const url = useAttachmentUrl(attachment.id, !attachment.quarantined_at);
   const { loaded, onLoad } = useThumbnailReveal(url.data?.url);
   const [open, setOpen] = useState(false);
   const fullSize = useAttachmentUrl(
@@ -161,8 +136,7 @@ function ImageAttachmentRow({
   );
   const label = attachmentLabel(attachment);
 
-  const imageHeld = heldReason(url.error);
-  if (imageHeld) return <HeldRow label={label} reason={imageHeld} />;
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={label} />;
 
   if (url.isError) {
     return (
@@ -288,11 +262,10 @@ function FileAttachmentRow({
   // original explicitly is what keeps that true if the rule ever widens: a
   // download that quietly saved a thumbnail would be a silent data loss.
   const t = useT();
-  const url = useAttachmentUrl(attachment.id, true, "original");
+  const url = useAttachmentUrl(attachment.id, !attachment.quarantined_at, "original");
   const label = attachmentLabel(attachment);
 
-  const fileHeld = heldReason(url.error);
-  if (fileHeld) return <HeldRow label={label} reason={fileHeld} />;
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={label} />;
 
   if (url.isError) {
     return (

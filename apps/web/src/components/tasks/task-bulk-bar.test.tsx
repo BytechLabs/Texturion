@@ -24,7 +24,7 @@ vi.mock("@/lib/api/tags", () => ({
   useTags: () => ({ data: { data: [{ id: "tag-1", name: "Warranty", color: null }] } }),
 }));
 vi.mock("@/lib/api/tasks", () => ({ useBulkTasks: () => ({ mutate, isPending: false }) }));
-vi.mock("@/lib/api/team", () => ({ useActiveMembers: () => Array.from({ length: state.people }) }));
+vi.mock("@/lib/api/team", () => ({ useWorkers: () => Array.from({ length: state.people }) }));
 
 const tasks = [{ id: "a", labels: [] }, { id: "b", labels: [] }] as unknown as Task[];
 

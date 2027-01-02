@@ -153,10 +153,30 @@ final class TeamSectionTests: XCTestCase {
         let member: Member = try decoded(person("3", "Jo Painter", "member"))
         let path = "GET /v1/numbers/access/explain/u3"
         let answer = numbers([("n1", "Main office", "text"), ("n2", "Emergency", "none")])
-        try await keepPictures("team person", height: 620, answers: [path: answer], until: path) { server in
+        let answers = [path: answer, "GET /v1/members/m3/holdings": #"{"conversations":0,"tasks":0}"#]
+        try await keepPictures("team person", height: 620, answers: answers, until: path) { server in
             PersonSheet(
                 scope: scope(server, role: MemberRole.owner), member: member, name: "Jo Painter", teammates: [],
                 onChanged: {}
+            )
+        }
+    }
+
+    func testWhoTakesOverInBothThemes() async throws {
+        let sam: Member = try decoded(person("3", "Sam Rivera", "member"))
+        let others: [Member] = [
+            try decoded(person("1", "Dana Sample", "owner")), try decoded(person("4", "Kit Ledger", "bookkeeper")),
+        ]
+        XCTAssertEqual(others.workers().map(\.display_name), ["Dana Sample"])
+        XCTAssertEqual(others.workers(onIt: ["u4"]).count, 2)
+        let change = RoleChange(member: sam, name: "Sam Rivera", isSelf: false, role: MemberRole.readOnly)
+        XCTAssertTrue(change.stopsAnswering)
+        XCTAssertFalse(change.givesUp)
+        let holdings: MemberHoldings = try decoded(#"{"conversations":2,"tasks":1}"#)
+        try await keepPictures("team new role", height: 420, answers: [:], until: nil) { _ in
+            RoleChangeSheet(
+                change: change, holdings: holdings, loading: false, teammates: others, meUserId: "u1",
+                pending: false, error: nil, takesOver: .constant("u1"), onConfirm: {}, onDismiss: {}
             )
         }
     }

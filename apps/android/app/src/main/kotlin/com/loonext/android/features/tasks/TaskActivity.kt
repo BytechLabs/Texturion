@@ -62,6 +62,7 @@ import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.Timestamp
 import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.userMessage
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -167,16 +168,25 @@ internal fun newestFirst(changes: List<ActivityItem>): List<ActivityItem> =
 /**
  * A task's log says how each thing stands, not every turn it took: ticked, reopened and
  * ticked again is one line. Takes the newest first and keeps the first about each thing.
- * A customer's log also holds what happened on their tasks, so there only their details fold.
+ * A customer's log also holds what happened on their tasks, so there only their details fold,
+ * and a day's texts: one line for theirs, one for ours. What was said is in the conversation.
  *
  * Mirrors `latestOfEach` in apps/web/src/components/activity/task-edit.ts.
  */
 internal fun latestOfEach(items: List<ActivityItem>, ofContact: Boolean = false): List<ActivityItem> {
     val seen = mutableSetOf<String>()
     return items.filter { item ->
-        val about = if (ofContact && item.kind != "edited") null else thingChanged(item)
+        val about = if (ofContact && item.kind != "edited") dayOfTexts(item) else thingChanged(item)
         about?.let(seen::add) ?: true
     }
+}
+
+/** The same for every text one person or automation sent on one day. Null for anything else. */
+private fun dayOfTexts(item: ActivityItem): String? {
+    if (item.kind != "text_in" && item.kind != "text_out") return null
+    val by = (item.payload["automation"] as? JsonPrimitive)?.contentOrNull ?: item.actor.user_id ?: item.actor.type
+    val day = parseInstant(item.occurred_at)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+    return "${item.kind}:$by:$day"
 }
 
 /** What a line is about. Null when it stands for itself, like a text or a mention. */

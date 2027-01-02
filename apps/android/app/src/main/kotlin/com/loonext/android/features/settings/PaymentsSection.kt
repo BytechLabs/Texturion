@@ -166,7 +166,7 @@ private fun PayoutCard(
 
         if (account.requirements_due.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            OutstandingRequirements(account.requirements_due)
+            OutstandingRequirements(account.requirements_due, account.requirements_deadline)
         }
 
         val label = account.action?.let { readinessWords(account.action_key, it, locale) }
@@ -265,7 +265,7 @@ private fun PayoutCard(
  * matters.
  */
 @Composable
-private fun OutstandingRequirements(requirements: List<String>) {
+private fun OutstandingRequirements(requirements: List<String>, deadline: String?) {
     val locale = LocalAppLocale.current
     val dark = isDarkTheme()
     val bg = if (dark) BrandColor.DarkAmberBg else BrandColor.AmberBg
@@ -277,7 +277,7 @@ private fun OutstandingRequirements(requirements: List<String>) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(
-            t("payments.stripeNeeds"),
+            Payments.stripeNeeds(deadline, locale),
             style = MaterialTheme.typography.labelLarge,
             color = ink,
         )

@@ -2,9 +2,12 @@ package com.loonext.android.features.payments
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.MessageLocale
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * #224 / D133 — text-to-pay, the parts all four surfaces have to agree on.
@@ -273,6 +276,19 @@ object Payments {
     /** A wire readiness this build recognises, or null for one it does not. */
     fun readinessNamed(wire: String?): PayoutReadiness? =
         PayoutReadiness.entries.firstOrNull { it.wire == wire }
+
+    /** The line above what Stripe is missing, with its date while that is still to come. */
+    fun stripeNeeds(
+        deadline: String?,
+        locale: String?,
+        now: Instant = Instant.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String {
+        val at = parseServerTime(deadline)?.takeIf { it > now }
+            ?: return AppStrings.translate(locale, "payments.stripeNeeds")
+        val date = TimestampFormat.shortDate(at.atZone(zone).toLocalDate(), locale, includeYear = true)
+        return AppStrings.translate(locale, "payments.stripeNeedsBy", mapOf("date" to date))
+    }
 
     /**
      * A Stripe requirement identifier, in plain words.

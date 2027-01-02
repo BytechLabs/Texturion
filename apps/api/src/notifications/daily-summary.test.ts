@@ -49,9 +49,11 @@ function world(options: Options = {}) {
   sb.on("DELETE", "/rest/v1/pending_notifications", () => options.held ?? []);
   sb.on("POST", "/rest/v1/rpc/api_for_you", () => ({
     totals: {
-      waiting_on_you: options.waiting ?? 2,
+      waiting_on_you: options.waiting ?? 1,
       // Nobody has taken this one yet.
       triage_conversations: 1,
+      // Somebody who is off today has this one.
+      covering: 1,
       my_tasks: options.tasks ?? 2,
     },
     my_tasks: [],

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
+import com.loonext.android.core.model.workers
 import com.loonext.android.ui.common.AppSheet
 
 @Composable
@@ -95,7 +96,7 @@ fun MultiMemberPickerSheet(
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(selected) }
     var capHit by remember { mutableStateOf(false) }
-    val active = members.filter { it.deactivated_at == null }
+    val active = members.workers(selected)
     val matches = if (query.isBlank()) active
     else active.filter { it.display_name.contains(query.trim(), ignoreCase = true) }
 

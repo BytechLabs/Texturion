@@ -30,6 +30,8 @@ const state: {
   /** Wide enough for the lines to stand beside the list. */
   computer?: boolean;
   lines?: { id: string; name: string; number: string }[];
+  /** Times customers were texted for a visit. */
+  offers?: unknown[];
 } = {
   forYou: { waiting_on_you: [], my_tasks: [], triage: null },
   calls: [],
@@ -148,6 +150,7 @@ vi.mock("@/lib/api/quotes", () => ({
 }));
 vi.mock("@/lib/api/messages", () => ({ useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }) }));
 
+vi.mock("@/lib/api/visit-offers", async (actual) => ({ ...(await actual<object>()), useVisitOffers: () => state.offers ?? [] }));
 vi.mock("@/lib/api/calls", () => ({
   useCalls: () => ({
     data: { pages: [{ data: state.calls, next_cursor: null }] },
@@ -264,6 +267,7 @@ beforeEach(() => {
     pending: false,
     computer: false,
     lines: [],
+    offers: [],
   });
   for (const list of [world.went, world.changed, world.saved, world.asked]) list.length = 0;
   window.location.hash = "";
@@ -271,6 +275,28 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the list of what needs this member", () => {
+  it("says which time a customer picked in place of the number they texted", () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const offers = ["conv-w", "conv-x"].map((id) => ({
+      id, conversation_id: id, picked: 1, clash: false, times: [{ starts_at: at(48), ends_at: at(50) }],
+    }));
+    state.offers = [...offers, { ...offers[0], conversation_id: "conv-y", picked: null }];
+    const answer = { body: "2", direction: "inbound", has_attachments: false, attachment_count: 0, attachment_kind: null };
+    const asks = { ...waitingItem, last_message: answer } as typeof waitingItem;
+    state.forYou = queue({ has_teammates: true, triage: { tasks: [], conversations: [
+      asks,
+      { ...asks, conversation_id: "conv-x", contact: { id: "x", name: "Xen", phone_e164: "+16135550112" }, missed_call: { at: waitingItem.last_message_at, voicemail: false } },
+      { ...asks, conversation_id: "conv-y", contact: { id: "y", name: "Yan", phone_e164: "+16135550113" } },
+    ] } });
+    show();
+    expect(screen.getAllByText(/^They picked .*, not booked yet$/)).toHaveLength(1);
+    expect(link(/Wendy Lead.*They picked/)).toBe("/inbox/conv-w");
+    expect(link(/Xen.*Missed call/)).toBe("/inbox/conv-x");
+    // Whose conversation it is reads as whose visit it is, so it isn't said beside the time.
+    expect(screen.queryByRole("link", { name: /Wendy Lead.*Unassigned/ })).toBeNull();
+    expect(link(/Xen.*Unassigned/)).toBe("/inbox/conv-x");
+  });
+
   it("holds every kind, in the order to deal with them, with no headings", () => {
     state.forYou = queue({
       text_alerts: [{ conversation_id: "conv-a", kind: "text_failed", contact: { id: "a", name: "Al Failed", phone_e164: "+14155550100" } }],
@@ -369,6 +395,15 @@ describe("the list of what needs this member", () => {
     state.forYou = queue({ waiting_on_you: [waitingItem], has_teammates: true });
     show();
     expect(screen.queryByText("Unassigned")).toBeNull();
+  });
+
+  it("says whose customer it is when that person is off today", () => {
+    state.forYou = queue({
+      covering: [{ ...waitingItem, status: "new", assigned_user_id: "sam", assignee_name: "Sam Rivera" }],
+      has_teammates: true,
+    });
+    show();
+    expect(link(/Wendy Lead.*Sam is off/)).toBe("/inbox/conv-w");
   });
 
   it("shows five and then the rest, and more to begin with on a computer", () => {

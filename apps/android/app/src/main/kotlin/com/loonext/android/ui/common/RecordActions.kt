@@ -327,6 +327,7 @@ fun conversationActions(input: ConversationActionsInput): List<RecordAction> {
 
 object MessageActionId {
     const val COPY_TEXT = "copy-text"
+    const val SELECT_TEXT = "select-text"
     const val EDIT = "edit"
     const val RETRY = "retry"
     const val DONE = "done"
@@ -366,6 +367,10 @@ fun messageActions(message: Message, viewer: RecordViewer, meUserId: String): Li
         ),
         RecordAction(
             MessageActionId.COPY_TEXT, "recordMenu.copyText", ActionGroup.PRIMARY,
+            allowed = message.body.isNotBlank(),
+        ),
+        RecordAction(
+            MessageActionId.SELECT_TEXT, "thread.selectMessageText", ActionGroup.PRIMARY,
             allowed = message.body.isNotBlank(),
         ),
         RecordAction(

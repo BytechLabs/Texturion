@@ -688,10 +688,19 @@ struct SignedAttachmentImage: View {
     @State private var open = false
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(FileHolds.self) private var holds: FileHolds?
+
+    private var isHeld: Bool { attachment.isHeld(by: holds) }
 
     var body: some View {
         Group {
-            if failed {
+            if isHeld {
+                HeldPhoto(
+                    file: attachment,
+                    name: attachment.file_name ?? AppStrings.translate(appLocale, "thread.photo")
+                )
+                .frame(width: 220, height: 140)
+            } else if failed {
                 Text(AppStrings.translate(appLocale, "thread.photoUnavailable"))
                     .font(.golos(11))
                     .foregroundStyle(BrandColor.muted500)
@@ -743,14 +752,18 @@ struct SignedAttachmentImage: View {
                 loadingPlaceholder
             }
         }
-        .task(id: "\(attachment.id)|\(mintKey)") {
-            guard url == nil, !failed else { return }
+        .task(id: [attachment.id, String(isHeld), String(mintKey)]) {
+            guard url == nil, !failed, !isHeld else { return }
             do {
                 let minted = try await mintUrl(attachment.id, "preview")
                 url = URL(string: minted)
                 if url == nil { failed = true }
             } catch {
-                failed = true
+                if error.isFileOnHold, let holds {
+                    holds.set(attachment, isHeld: true)
+                } else {
+                    failed = true
+                }
             }
         }
         .padding(.bottom, 4)

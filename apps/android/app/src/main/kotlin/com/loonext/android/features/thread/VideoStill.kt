@@ -80,12 +80,15 @@ internal fun isVideoWithStill(contentType: String?, hasPreview: Boolean): Boolea
 /** The link to a video's still, or null. Losing it takes nothing away: the video plays all the same. */
 @Composable
 private fun rememberStillUrl(attachment: AttachmentSummary, mint: suspend () -> String): String? {
-    val url by produceState<String?>(null, attachment.id) {
-        value = try {
+    val holds = LocalFileHolds.current
+    val isHeld = holds.isHeld(attachment)
+    val url by produceState<String?>(null, attachment.id, isHeld) {
+        value = if (isHeld) null else try {
             mint()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (cause: Exception) {
+            if (cause.isFileOnHold) holds.set(attachment, true)
             null
         }
     }
@@ -130,8 +133,13 @@ internal fun SignedVideoStill(
     onLongPress: (() -> Unit)? = null,
 ) {
     var open by remember(attachment.id) { mutableStateOf(false) }
+    val holds = LocalFileHolds.current
     val still = rememberStillUrl(attachment) { mintUrl(attachment.id) }
     val name = t("thread.mmsKindVideo")
+    if (holds.isHeld(attachment)) {
+        HeldPhoto(attachment, name, modifier.size(width = 220.dp, height = 140.dp), onLongPress)
+        return
+    }
     VideoStill(
         still,
         modifier
@@ -153,7 +161,18 @@ internal fun SignedVideoStill(
             contentType = attachment.content_type,
             fileName = attachmentFileName(attachment),
             preview = still,
-            mintOriginal = mintOriginal,
+            mintOriginal = {
+                // One reported since the list was read closes its player and shows its sign.
+                try {
+                    mintOriginal()
+                } catch (cause: Exception) {
+                    if (cause.isFileOnHold) {
+                        holds.set(attachment, true)
+                        open = false
+                    }
+                    throw cause
+                }
+            },
             onDelete = onDelete,
             onClose = { open = false },
         )

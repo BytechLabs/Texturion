@@ -383,12 +383,14 @@ class SettingsRepository(
         memberId: String,
         role: String,
         confirmLosingAccess: Boolean = false,
+        handOver: HandOver? = null,
     ): Member =
         api.patch(
             "/v1/members/${pathSegment(memberId)}",
             buildJsonObject {
                 put("role", role)
                 if (confirmLosingAccess) put(SelfDowngrade.ACK, true)
+                if (handOver != null) put("reassign_to", handOver.to)
             },
             companyId,
         )

@@ -272,6 +272,8 @@ struct TaskAttachmentItem: Codable, Sendable, JobPhotoLike {
     var uploaded_by_user_id: String?
     /// A smaller picture stands in for it: for a video, one still of it.
     var has_preview: Bool?
+    /// Set while a reported file is on hold (D349).
+    var quarantined_at: String?
 
     var noteId: String? { note_id }
     var workPhase: String? { work_phase }

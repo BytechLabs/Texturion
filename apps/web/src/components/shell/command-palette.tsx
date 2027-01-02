@@ -41,7 +41,7 @@ import type { Translate } from "@/i18n/translate";
 import { useConversation, useUpdateConversation } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
 import { useSearch } from "@/lib/api/search";
-import { useActiveMembers, useHasTeammates } from "@/lib/api/team";
+import { useHasTeammates, useWorkers } from "@/lib/api/team";
 import type { ConversationStatus } from "@/lib/api/types";
 import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { CopyablePhoneNumber } from "@/components/ui/copyable-phone-number";
@@ -137,7 +137,7 @@ export function ConversationActions({
   const t = useT();
   const detail = useConversation(conversationId);
   const update = useUpdateConversation(conversationId);
-  const members = useActiveMembers();
+  const members = useWorkers();
   const hasTeammates = useHasTeammates();
   const name = detail.data
     ? contactDisplayName(detail.data.contact)

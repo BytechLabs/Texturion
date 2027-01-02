@@ -15,7 +15,10 @@ const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
   apiFetch: (path: string, options?: RequestOptions) => apiFetch(path, options),
 }));
-vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "co-1" }));
+vi.mock("@/lib/company/provider", () => ({
+  useCompanyId: () => "co-1",
+  useActiveCompany: () => ({ companyId: "co-1", role: "member" }),
+}));
 
 
 type Item = { id: string; variant: AttachmentVariant };
@@ -153,7 +156,7 @@ describe("AttachmentItem file row", () => {
     expect(prevented).toBe(true);
     await waitFor(() => expect(tab.close).toHaveBeenCalled());
     await expect(
-      screen.findByText("This file was reported and is on hold."),
+      screen.findByRole("button", { name: "quote.pdf, On hold" }),
     ).resolves.toBeInstanceOf(Element);
     expect(batches()).toEqual([
       { items: [{ id: "quote", variant: "original" }] },

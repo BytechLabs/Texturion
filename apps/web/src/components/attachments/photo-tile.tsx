@@ -19,11 +19,11 @@ import { useT } from "@/i18n/provider";
 import { useAttachmentUrl } from "@/lib/api/attachments";
 import type { TaskAttachmentItem } from "@/lib/api/types";
 import { attachmentFileName } from "@/lib/attachments/download";
-import { heldReason } from "@/lib/attachments/held";
 import { formatTimestamp } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { isVideoAttachment } from "./derived-attachments";
+import { HeldFile, isOnHold } from "./held-file";
 
 /**
  * One photo of the work, as a small square. The only words on it are Before or After.
@@ -47,23 +47,16 @@ export function PhotoTile({
   onDelete?: () => void;
 }) {
   const t = useT();
-  const url = useAttachmentUrl(photo.id);
+  const url = useAttachmentUrl(photo.id, !photo.quarantined_at);
   const { loaded, failed, onLoad, onError, reset } = useThumbnailReveal(url.data?.url);
   const [open, setOpen] = useState(false);
   // A video plays without its still, so a lost one takes nothing away.
   const isVideo = isVideoAttachment(photo);
   const label = phase && t(WORK_PHASE_LABELS[phase]);
   const about = `${who}, ${formatTimestamp(photo.created_at, { style: "long", t })}`;
-  const held = heldReason(url.error);
   const frame = "relative flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border bg-muted";
 
-  if (held) {
-    return (
-      <div className={cn(frame, "border-app-amber-line bg-app-amber-bg text-app-amber")} role="img" aria-label={held} title={held}>
-        <ShieldAlert className="size-5" strokeWidth={1.75} aria-hidden />
-      </div>
-    );
-  }
+  if (isOnHold(photo, url.error)) return <HeldFile id={photo.id} name={about} isPhoto className="w-full" />;
   if (!isVideo && (url.isError || failed)) {
     return (
       <button

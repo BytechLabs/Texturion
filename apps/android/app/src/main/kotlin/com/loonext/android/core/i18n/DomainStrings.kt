@@ -430,7 +430,6 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldUnverifiedCaption" to
             "A reminder repeats a time from your calendar, so it waits until that calendar was checked recently.",
         "domain.autoTextsRatingEnabled" to "Ask how it went after a task",
-        "domain.autoTextsRatingPreview" to "What the customer gets",
         "domain.autoTextsRatingDelay" to "Wait before asking",
         "domain.autoTextsRatingExpiry" to "Stop trying to ask how it went after",
         "domain.autoTextsRatingCooldown" to "Ask the same customer again after",
@@ -896,11 +895,11 @@ object DomainStrings : AppStrings.Section {
         "domain.draftsOverCap" to
             "La rédaction de ce mois-ci est épuisée. Elle reprend le mois prochain.",
         "domain.draftsRateLimited" to
-            "Cela fait beaucoup de propositions d'un coup. Réessayez dans un moment.",
+            "Cela fait beaucoup de brouillons d'un coup. Réessayez dans un moment.",
         "domain.draftsUnusable" to
             "Rien de valable à envoyer n'est revenu. Réessayez, ou ajoutez d'abord " +
             "quelques mots.",
-        "domain.draftsNone" to "Aucune proposition cette fois-ci. Réessayez.",
+        "domain.draftsNone" to "Aucun brouillon cette fois-ci. Réessayez.",
         "domain.louUnreachable" to "Impossible de joindre Lou pour l'instant. Réessayez.",
         "domain.louPausedForBilling" to
             "Lou est en pause le temps de régler l'abonnement. Un propriétaire peut " +
@@ -1023,7 +1022,6 @@ object DomainStrings : AppStrings.Section {
         "domain.autoTextsHoldUnverifiedCaption" to
             "Un rappel répète une heure de votre calendrier : il attend que ce calendrier ait été vérifié récemment.",
         "domain.autoTextsRatingEnabled" to "Demander comment ça s'est passé après une tâche",
-        "domain.autoTextsRatingPreview" to "Ce que le client reçoit",
         "domain.autoTextsRatingDelay" to "Attendre avant de demander",
         "domain.autoTextsRatingExpiry" to "Cesser de demander comment ça s'est passé après",
         "domain.autoTextsRatingCooldown" to "Redemander au même client après",

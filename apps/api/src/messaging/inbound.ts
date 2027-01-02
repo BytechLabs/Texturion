@@ -34,6 +34,8 @@ import type { CrewNotifyVerdict } from "../notifications/pending-inbound";
 import { captureEvent, errorLogText, reportHandledFailure } from "../observability/capture";
 import { phoneCountry } from "./delivery-by-country";
 import { classifyInbound } from "./spam-flag";
+import { answerVisitOffer } from "./visit-answers";
+import type { VisitAnswer } from "./visit-answers";
 import { stripLocation } from "../attachments/location";
 import { qualifyReferral } from "../referrals/referrals";
 import { scanAttachment } from "../attachments/scan";
@@ -42,6 +44,7 @@ import type { ConversationEventRow } from "../routes/core/events";
 import { listCarrierOptOuts } from "../telnyx/opt-outs";
 import { enqueueWebhookEvent } from "../webhooks/outbound";
 import { maybeSendAwayReply } from "./away-reply";
+import { frontDeskHears } from "./front-desk";
 import { maybeSendOffRamp } from "./off-ramp";
 import { sendEmergencyAcknowledgment } from "./emergency-ack";
 import { sendHelpReply } from "./help-reply";
@@ -74,7 +77,7 @@ const INBOUND_MEDIA_DOWNLOAD_TIMEOUT_MS = 15_000;
 export const INBOUND_COMPANY_COLUMNS =
   "timezone,plan,notify_email_limit,notify_push_limit," +
   "emergency_keyword_enabled,emergency_keywords,emergency_message," +
-  "first_inbound_reply_at,country,us_texting_enabled,locale,name,subscription_status,telnyx_messaging_profile_id";
+  "first_inbound_reply_at,country,us_texting_enabled,locale,name,subscription_status,telnyx_messaging_profile_id,front_desk_enabled";
 
 export interface InboundCompany {
   timezone?: string | null;
@@ -91,6 +94,7 @@ export interface InboundCompany {
   name?: string | null;
   subscription_status?: string | null;
   telnyx_messaging_profile_id?: string | null;
+  front_desk_enabled?: boolean | null;
 }
 
 export function inboundNotificationLimits(company: InboundCompany | null): { email: number; push: number } {
@@ -147,6 +151,8 @@ interface ThreadedInboundInput {
   source: "carrier" | "widget";
   carrierResponse?: string;
   receivingNumberActive?: boolean;
+  /** When the customer sent it, as far as the carrier says. */
+  saidAt?: string | null;
 }
 
 function isInboundEmergency(company: InboundCompany | null, body: string): boolean {
@@ -325,6 +331,7 @@ export async function handleInboundMessage(
   const alsoTo = othersInText(payload, [fromE164, toE164]);
   const occurrence = event.data?.occurred_at;
   const occurredAt = typeof occurrence === "string" ? Date.parse(occurrence) : Number.NaN;
+  const saidAt = Number.isFinite(occurredAt) ? new Date(occurredAt).toISOString() : null;
   const { data, error } = await db.rpc("thread_inbound_message", {
     p_company_id: number.company_id,
     p_phone_number_id: number.id,
@@ -336,7 +343,7 @@ export async function handleInboundMessage(
     p_push_limit: limits.push,
     p_notify_emergency: emergency,
     p_notify_media_count: media.length,
-    p_occurred_at: Number.isFinite(occurredAt) ? new Date(occurredAt).toISOString() : null,
+    p_occurred_at: saidAt,
     ...(alsoTo.length > 0 ? { p_also_to: alsoTo } : {}),
     ...(reaction ? { p_reaction: reaction } : {}),
     ...(optOutHint ? { p_notify_opt_out_hint: true } : {}),
@@ -364,6 +371,7 @@ export async function handleInboundMessage(
       ? payload.autoresponse_type.toUpperCase()
       : undefined,
     receivingNumberActive: number.status === "active",
+    saidAt,
   });
 
   // Notify first so a retryable download failure cannot suppress the alert.
@@ -461,11 +469,29 @@ export async function finishThreadedInbound(
     keywordFailure = { error };
   }
 
+  // D277: "2" answering "which of these times?". On a replay too: the customer
+  // believes somebody is coming, so a failure here is tried again, and reading
+  // the same text twice books once. Before the rating below, which takes a bare
+  // number for anything.
+  let answered: VisitAnswer | null = null;
+  let answerFailure: { error: unknown } | undefined;
+  const isJustText = (input.receivedMediaCount ?? mediaCount) === 0;
+  if (carrier && isJustText && !keywordFailure && !carrierOwnedIt && !threaded.opted_out) {
+    try {
+      answered = await answerVisitOffer(env, db, {
+        companyId, conversationId: threaded.conversation_id, messageId: threaded.message_id, fromE164, body,
+        saidAt: input.saidAt ?? null, isNew: threaded.created, company,
+      });
+    } catch (error) {
+      answerFailure = { error };
+    }
+  }
+
   // YES and OUI from an opted-out contact belong to the opt-in handler first.
   //
   // Best-effort: the inbound message is already durable, and a job that could
   // not be marked confirmed must never wedge a delivery in a retry loop.
-  if (carrier && !keywordFailure && !carrierOwnedIt && threaded.created) {
+  if (carrier && !keywordFailure && !carrierOwnedIt && !answered && !answerFailure && threaded.created) {
     try {
       await confirmAppointmentFromReply(db, {
         companyId,
@@ -560,14 +586,24 @@ export async function finishThreadedInbound(
 
   let notificationFailure: { error: unknown } | undefined;
   try {
-    if (pendingAlert && threaded.crew_notify_verdict) {
+    if (answered?.tell && !spamSilences) {
+      // Somebody expects us at a time, or has to be called back about one. That
+      // is said even right after another alert, and when the day's are used up.
+      await notifyInboundMessage(env, {
+        companyId, conversationId: threaded.conversation_id, messageId: threaded.message_id,
+        optedOut: threaded.opted_out, body: answered.alert, mediaCount: 0,
+        allowEmail: answered.tell.byEmail || (threaded.crew_notify_verdict?.allow_email ?? allowEmail), allowPush: true, lead: true, alsoTell: answered.tell.userId,
+      }, db);
+      await answered.tell.done();
+      if (pendingAlert) await clearSavedInboundAlert(db, companyId, threaded.message_id);
+    } else if (pendingAlert && threaded.crew_notify_verdict) {
       await (spamSilences
         ? clearSavedInboundAlert(db, companyId, threaded.message_id)
         : deliverSavedInboundAlert(env, db, {
             messageId: threaded.message_id,
             companyId,
             conversationId: threaded.conversation_id,
-            body,
+            body: answered?.alert ?? body,
             optedOut: threaded.opted_out || carrierOwnedIt,
             verdict: threaded.crew_notify_verdict,
             requireUnread: !threaded.created,
@@ -583,7 +619,7 @@ export async function finishThreadedInbound(
           conversationId: threaded.conversation_id,
           messageId: threaded.message_id,
           optedOut: threaded.opted_out,
-          body,
+          body: answered?.alert ?? body,
           mediaCount,
           allowEmail: emergency || allowEmail,
           allowPush: emergency || allowPush,
@@ -627,6 +663,25 @@ export async function finishThreadedInbound(
       }
     }
   }
+  // D301: somebody new is asked the owner's questions, starting a minute from
+  // now. The first one carries the away reply, so that isn't sent here as well.
+  let isAsking = false;
+  if (carrier && threaded.created && company?.front_desk_enabled) {
+    try {
+      isAsking = await frontDeskHears(env, db, {
+        companyId, conversationId: threaded.conversation_id, messageId: threaded.message_id, fromE164, body,
+        saidAt: input.saidAt ?? null,
+        emergencyWords: company.emergency_keywords,
+        isForAPerson: emergency || optOutHint || carrierOwnedIt || isCarrierKeyword(body) || isFrenchHelpKeyword(body) ||
+          spam.blocked || spam.suspected || answered !== null || answerFailure !== undefined,
+        mayAnswer: canReply && input.receivingNumberActive === true,
+      });
+    } catch (error_) {
+      void reportHandledFailure(env, "inbound-front-desk", error_, {
+        ids: { conversationId: threaded.conversation_id },
+      });
+    }
+  }
   // After-hours away auto-reply (FEATURE-GAPS Step 1) — only on the first
   // delivery. Best-effort: a failure here (e.g. a not-ready send gate) must
   // NOT wedge the already-durable inbound message in a retry loop, and the
@@ -634,7 +689,8 @@ export async function finishThreadedInbound(
   // Reply-exempt (D4); opt-out + STOP/HELP honored inside the guard. An
   // emergency is suppressed inside the guard too (#414 ask 4) — it gets the
   // acknowledgment below instead, which promises no human.
-  if (canReply && !optOutHint) {
+  // Nor to somebody who just picked a time: they are told it's booked.
+  if (canReply && !optOutHint && !answered?.isBooked && !isAsking) {
     try {
       await maybeSendAwayReply(env, db, {
         companyId,
@@ -750,6 +806,7 @@ export async function finishThreadedInbound(
 
   if (keywordFailure) throw keywordFailure.error;
   if (notificationFailure) throw notificationFailure.error;
+  if (answerFailure) throw answerFailure.error;
 }
 
 /**

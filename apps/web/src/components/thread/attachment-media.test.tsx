@@ -23,7 +23,10 @@ const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
   apiFetch: (path: string, options?: RequestOptions) => apiFetch(path, options),
 }));
-vi.mock("@/lib/company/provider", () => ({ useCompanyId: () => "co-1" }));
+vi.mock("@/lib/company/provider", () => ({
+  useCompanyId: () => "co-1",
+  useActiveCompany: () => ({ companyId: "co-1", role: "member" }),
+}));
 
 
 type Item = { id: string; variant: AttachmentVariant };
@@ -246,6 +249,12 @@ describe(AttachmentFileChip, () => {
     expect(video.hasAttribute("autoplay")).toBe(true);
   });
 
+  it("says a reported video is on hold, and asks for no link to it", () => {
+    renderWith(<AttachmentVideoStill attachment={{ ...VIDEO, has_preview: true, quarantined_at: "2027-01-02T00:00:00Z" }} label="pump.mp4" />);
+    expect(screen.getByRole("button", { name: "pump.mp4, On hold" })).toBeDefined();
+    expect(batches()).toHaveLength(0);
+  });
+
   it("opens a link with time left as it is", async () => {
     renderWith(<AttachmentFileChip attachment={PDF} />);
     const link = await screen.findByRole("link", { name: "Open pdf" });
@@ -273,7 +282,7 @@ describe(AttachmentFileChip, () => {
     expect(tab.close).not.toHaveBeenCalled();
   });
 
-  it("closes the tab and shows the retry state when the re-mint is refused", async () => {
+  it("closes the tab and says the file is on hold when it was reported meanwhile", async () => {
     renderWith(<AttachmentFileChip attachment={PDF} />);
     const link = await screen.findByRole("link", { name: "Open pdf" });
     const tab = fakeTab();
@@ -286,8 +295,18 @@ describe(AttachmentFileChip, () => {
     await waitFor(() => expect(tab.close).toHaveBeenCalled());
     expect(tab.location.href).toBe("");
     await expect(
-      screen.findByRole("button", { name: "Didn't load. Retry" }),
+      screen.findByRole("button", { name: /On hold$/ }),
     ).resolves.toBeInstanceOf(Element);
+  });
+});
+
+describe("a reported video", () => {
+  it("closes its player and says it is on hold", async () => {
+    refuse.add("video");
+    renderWith(<AttachmentFileChip attachment={VIDEO} />);
+    fireEvent.click(screen.getByRole("button", { name: /video/i }));
+    await expect(screen.findByRole("button", { name: /On hold$/ })).resolves.toBeInstanceOf(Element);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

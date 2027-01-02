@@ -560,9 +560,9 @@ enum class NoteTone { Neutral, Warn }
 /** A quiet message-bubble preview: exactly what the customer receives. */
 @Composable
 fun PreviewBubble(
-    label: String?,
     text: String,
     modifier: Modifier = Modifier,
+    label: String? = null,
     color: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     Column(modifier.padding(top = 10.dp)) {
