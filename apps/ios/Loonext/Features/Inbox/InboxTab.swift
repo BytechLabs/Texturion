@@ -396,12 +396,18 @@ final class InboxController {
     /// and Open would quietly drop the ones somebody closed without replying.
     ///
     /// Idempotent: arriving twice is arriving once.
-    func landOnAwaiting() {
-        let alreadyThere = awaitingOnly && tab == .all && !assignedToMe && assigneeUserId == nil
+    func landOnAwaiting() { land(on: .all, awaiting: true) }
+
+    func landOnMine() { land(on: .all, mine: true) }
+
+    func landOnOpen() { land(on: .open) }
+
+    private func land(on landing: InboxStatusTab, awaiting: Bool = false, mine: Bool = false) {
+        let alreadyThere = awaitingOnly == awaiting && tab == landing && assignedToMe == mine && assigneeUserId == nil
             && tagId == nil && !unreadOnly && !spamOnly && !snoozedOnly && !unassignedOnly && lineId == nil
         if alreadyThere { return }
-        tab = .all
-        assignedToMe = false
+        tab = landing
+        assignedToMe = mine
         assigneeUserId = nil
         unassignedOnly = false
         lineId = nil
@@ -409,7 +415,7 @@ final class InboxController {
         unreadOnly = false
         spamOnly = false
         snoozedOnly = false
-        awaitingOnly = true
+        awaitingOnly = awaiting
         reload(showLoading: true)
     }
 
@@ -1521,7 +1527,11 @@ private struct InboxList: View {
         appliedDestinationToken = destination.token
         switch destination.filter {
         case .awaiting: controller.landOnAwaiting()
+        case .mine: controller.landOnMine()
+        case .open: controller.landOnOpen()
         }
+        controller.query = ""
+        searchOpen = false
         Task { @MainActor in AppRouter.shared.inboxDestination = nil }
     }
 

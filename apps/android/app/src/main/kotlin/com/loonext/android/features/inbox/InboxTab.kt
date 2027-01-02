@@ -242,6 +242,10 @@ data class InboxDestination(val filter: Filter, val token: Long) {
     enum class Filter {
         /** Threads nobody has replied to yet (the #388 lead clock). */
         Awaiting,
+        /** What is assigned to the reader, whatever its state. */
+        Mine,
+        /** The list as it opens by itself. */
+        Open,
     }
 }
 
@@ -695,13 +699,19 @@ internal class InboxController(
      *
      * Idempotent: arriving twice is arriving once.
      */
-    fun landOnAwaiting() {
-        val alreadyThere = awaitingOnly && tab == InboxStatusTab.All &&
-            !assignedToMe && assigneeUserId == null && tagId == null && !unreadOnly && !spamOnly &&
+    fun landOnAwaiting() = landOn(InboxStatusTab.All, awaiting = true)
+
+    fun landOnMine() = landOn(InboxStatusTab.All, mine = true)
+
+    fun landOnOpen() = landOn(InboxStatusTab.Open)
+
+    private fun landOn(on: InboxStatusTab, awaiting: Boolean = false, mine: Boolean = false) {
+        val alreadyThere = awaitingOnly == awaiting && tab == on &&
+            assignedToMe == mine && assigneeUserId == null && tagId == null && !unreadOnly && !spamOnly &&
             !snoozedOnly && !unassignedOnly && lineId == null
         if (alreadyThere) return
-        tab = InboxStatusTab.All
-        assignedToMe = false
+        tab = on
+        assignedToMe = mine
         assigneeUserId = null
         unassignedOnly = false
         lineId = null
@@ -709,7 +719,7 @@ internal class InboxController(
         unreadOnly = false
         spamOnly = false
         snoozedOnly = false
-        awaitingOnly = true
+        awaitingOnly = awaiting
         showPane()
     }
 
@@ -1632,6 +1642,7 @@ private fun InboxList(
     val kept = rememberWaitingStarts(graph, companyId, me.user_id, QueuedKind.FIRST_TEXT, onSent = controller::scheduleRealtimeRefresh)
     val waiting: (@Composable () -> Unit)? =
         if (kept.isEmpty()) null else ({ WaitingStarts(graph, kept, QueuedKind.FIRST_TEXT) })
+    var searchOpen by rememberSaveable(companyId) { mutableStateOf(controller.query.isNotEmpty()) }
     // #508: land on the filter another surface asked for. Keyed on the token so
     // a repeat request re-fires, and reported as consumed so it cannot re-apply
     // on the next recomposition and undo a filter the reader changed by hand.
@@ -1639,7 +1650,11 @@ private fun InboxList(
         val pending = destination ?: return@LaunchedEffect
         when (pending.filter) {
             InboxDestination.Filter.Awaiting -> controller.landOnAwaiting()
+            InboxDestination.Filter.Mine -> controller.landOnMine()
+            InboxDestination.Filter.Open -> controller.landOnOpen()
         }
+        controller.query = ""
+        searchOpen = false
         onDestinationConsumed()
     }
     LaunchedEffect(controller) {
@@ -1687,7 +1702,6 @@ private fun InboxList(
             .collect { controller.runSearch() }
     }
 
-    var searchOpen by rememberSaveable(companyId) { mutableStateOf(controller.query.isNotEmpty()) }
     var filtersOpen by remember { mutableStateOf(false) }
     LaunchedEffect(controller, scheduledOpen) { if (scheduledOpen) controller.refreshScheduled() }
     val haptics = rememberHaptics()

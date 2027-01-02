@@ -68,6 +68,7 @@ import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -82,6 +83,12 @@ internal val TASK_LIST_EVENTS = setOf("task.changed", "message.status", "contact
 /** The refresh is silent, so the indicator holds for a beat of its own. */
 private const val PULL_INDICATOR_MS = 650L
 
+/** What the Tasks tab opens with. */
+sealed interface TasksStart {
+    data class Of(val assignee: String) : TasksStart
+    data class Planner(val day: LocalDate? = null) : TasksStart
+}
+
 /** Every open task in one list, by the day it falls on. A row opens the task above the shell. */
 @Composable
 fun TasksTab(
@@ -90,9 +97,11 @@ fun TasksTab(
     me: Me,
     modifier: Modifier = Modifier,
     onOpenTask: (taskId: String) -> Unit,
-    /** Whose tasks to land on, for somebody sent here from a shorter list of them. */
-    startWith: String? = null,
+    /** What to land on, for somebody sent here from a shorter list or a notice. */
+    startWith: TasksStart? = null,
     onStarted: () -> Unit = {},
+    /** The Planner covers the app, so it closes when this changes and another link is opened. */
+    linksOpened: Int = 0,
 ) {
     val cache = graph.storeCache
     val mutations = remember(companyId) { TaskMutations(graph.api) }
@@ -114,7 +123,7 @@ fun TasksTab(
     var loadingMore by remember { mutableStateOf(false) }
     var savingBulk by remember { mutableStateOf(false) }
     var newTaskOpen by remember { mutableStateOf(false) }
-    var plannerOpen by remember { mutableStateOf(false) }
+    var planner by remember(linksOpened) { mutableStateOf<TasksStart.Planner?>(null) }
     var assigning by remember { mutableStateOf<Task?>(null) }
     var asksWhichToDelete by remember { mutableStateOf<Task?>(null) }
 
@@ -139,9 +148,14 @@ fun TasksTab(
     val openTasks = rememberLastLoaded(open, companyId)?.data
 
     LaunchedEffect(startWith) {
-        if (startWith == null) return@LaunchedEffect
-        search = ""
-        filters = TaskListFilters(assignee = startWith)
+        when (startWith) {
+            null -> return@LaunchedEffect
+            is TasksStart.Planner -> planner = startWith
+            is TasksStart.Of -> {
+                search = ""
+                filters = TaskListFilters(assignee = startWith.assignee)
+            }
+        }
         onStarted()
     }
     LaunchedEffect(search) {
@@ -322,7 +336,7 @@ fun TasksTab(
                 TasksHeader(
                     isPicking = selection != null,
                     canWrite = canWrite,
-                    onPlanner = { plannerOpen = true },
+                    onPlanner = { planner = TasksStart.Planner() },
                     onSelect = { selection = emptySet() }.takeIf { canWrite && selection == null && !openTasks.isNullOrEmpty() },
                     onExport = { csv.start("tasks.csv") }.takeIf { MemberRole.has(role, Capability.CONTACTS_BULK) },
                     isExporting = csv.isSaving,
@@ -459,9 +473,9 @@ fun TasksTab(
             onCreated = { refreshKey++ },
         )
     }
-    if (plannerOpen) {
+    planner?.let { start ->
         Dialog(
-            onDismissRequest = { plannerOpen = false },
+            onDismissRequest = { planner = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Planner(
@@ -470,9 +484,10 @@ fun TasksTab(
                 meUserId = me.user_id,
                 role = role,
                 timezone = me.company?.timezone,
-                onClose = { plannerOpen = false },
+                startOn = start.day,
+                onClose = { planner = null },
                 onOpenTask = {
-                    plannerOpen = false
+                    planner = null
                     onOpenTask(it)
                 },
             )

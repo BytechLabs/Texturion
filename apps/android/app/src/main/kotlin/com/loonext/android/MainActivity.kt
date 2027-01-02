@@ -138,15 +138,18 @@ import com.loonext.android.features.shell.readShellData
 import com.loonext.android.features.shell.selectedPhoneLine
 import com.loonext.android.features.shell.ShellTab
 import com.loonext.android.features.shell.WorkspaceMenu
+import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.TaskNoticeHost
 import com.loonext.android.features.tasks.TaskDetailScreen
 import com.loonext.android.features.tasks.TaskMutations
+import com.loonext.android.features.tasks.TasksStart
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.ThreadScreen
 import com.loonext.android.push.APP_HOST
 import com.loonext.android.push.CALLBACK_PATTERN
 import com.loonext.android.push.PushHooks
 import com.loonext.android.push.clearConversationNotifications
+import com.loonext.android.push.settingIn
 import com.loonext.android.telephony.SoftphoneManager
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.CenteredLoading
@@ -207,7 +210,11 @@ sealed interface DeepLink {
     data class Calls(val sessionId: String? = null, val transferId: String? = null) : DeepLink
 
     data object Inbox : DeepLink
+    /** What is assigned to the reader, for a notice about several at once. */
+    data class MyInbox(val lineId: String? = null) : DeepLink
     data object Tasks : DeepLink
+    data object MyTasks : DeepLink
+    data class Planner(val day: LocalDate? = null) : DeepLink
     data object ForYou : DeepLink
 
     /**
@@ -215,7 +222,7 @@ sealed interface DeepLink {
      * for the hub — see [settingsSectionFor] for why an unrecognised one lands
      * there rather than nowhere.
      */
-    data class Settings(val section: SettingsSection? = null) : DeepLink
+    data class Settings(val section: SettingsSection? = null, val anchor: String? = null) : DeepLink
 
     /**
      * #183 part 3 (Connected Apps): "Call with Loonext" on a system-Contacts
@@ -243,6 +250,10 @@ fun deepLinkFor(
     callParam: String? = null,
     messageParam: String? = null,
     transferParam: String? = null,
+    assigneeParam: String? = null,
+    dayParam: String? = null,
+    lineParam: String? = null,
+    fragment: String? = null,
 ): DeepLink? = when {
     segments.size >= 2 && (segments[0] == "inbox" || segments[0] == "conversations") -> {
         // A task reminder links to the JOB over its customer's thread, so the
@@ -257,10 +268,17 @@ fun deepLinkFor(
         }
     }
 
-    segments.firstOrNull() == "inbox" -> DeepLink.Inbox
+    segments.firstOrNull() == "inbox" ->
+        if (assigneeParam == ASSIGNEE_ME) DeepLink.MyInbox(lineParam.asRecordId()) else DeepLink.Inbox
+    segments == listOf("tasks", "planner") ->
+        DeepLink.Planner(dayParam?.let { runCatching { LocalDate.parse(it) }.getOrNull() })
     segments.firstOrNull() == "tasks" -> {
-        val taskId = (segments.getOrNull(1)?.takeUnless { it == "planner" } ?: taskParam).asRecordId()
-        if (taskId == null) DeepLink.Tasks else DeepLink.Task(taskId)
+        val taskId = (segments.getOrNull(1) ?: taskParam).asRecordId()
+        when {
+            taskId != null -> DeepLink.Task(taskId)
+            assigneeParam == ASSIGNEE_ME -> DeepLink.MyTasks
+            else -> DeepLink.Tasks
+        }
     }
 
     // #336: a call now has an address, so `/calls/<session>` is a real link
@@ -288,7 +306,7 @@ fun deepLinkFor(
     // back", and the screen it names was two navigations away from where the
     // tap landed.
     segments.firstOrNull() == "settings" ->
-        DeepLink.Settings(settingsSectionFor(segments.getOrNull(1)))
+        DeepLink.Settings(settingsSectionFor(segments.getOrNull(1)), settingIn(fragment))
 
     segments.firstOrNull() == "for-you" -> DeepLink.ForYou
 
@@ -364,6 +382,10 @@ internal fun parseDeepLink(uri: Uri?): DeepLink? {
         callParam = uri.getQueryParameter("call"),
         messageParam = uri.getQueryParameter("message"),
         transferParam = uri.getQueryParameter("transfer"),
+        assigneeParam = uri.getQueryParameter("assignee"),
+        dayParam = uri.getQueryParameter("day"),
+        lineParam = uri.getQueryParameter("line"),
+        fragment = uri.fragment,
     )
 }
 
@@ -707,6 +729,10 @@ private fun ReadyShell(
     var rememberedLineId by rememberSaveable(linePreferenceKey) {
         mutableStateOf(linePreferences.getString(linePreferenceKey, null))
     }
+    fun selectLine(id: String?) {
+        rememberedLineId = id
+        linePreferences.edit().putString(linePreferenceKey, id).apply()
+    }
     val routeStack = rememberSaveable(saver = OverlayStackSaver) {
         androidx.compose.runtime.mutableStateListOf<Overlay>().apply {
             if (justPaid && me.company?.registration?.completion_step != null) add(Overlay.Registration)
@@ -738,7 +764,9 @@ private fun ReadyShell(
     // navigation they no longer remember making.
     var inboxDestination by remember { mutableStateOf<InboxDestination?>(null) }
     var destinationSeq by remember { mutableLongStateOf(0L) }
-    var tasksFor by remember { mutableStateOf<String?>(null) }
+    var tasksStart by remember { mutableStateOf<TasksStart?>(null) }
+    /** Counts the links opened, so that what covers the app closes for the next one. */
+    var linksOpened by remember { mutableIntStateOf(0) }
     var hydratedMe by remember(companyId) { mutableStateOf(me) }
 
     // #201: the avatar dot and the account sheet badge collect the SAME
@@ -812,6 +840,7 @@ private fun ReadyShell(
     // Notification taps / app links.
     LaunchedEffect(companyId) {
         deepLinks.collect { link ->
+            if (link != null) linksOpened++
             when (link) {
                 is DeepLink.Thread -> {
                     push(Overlay.Thread(link.conversationId, link.messageId))
@@ -835,12 +864,25 @@ private fun ReadyShell(
                     }
                 }
 
-                DeepLink.Inbox -> {
+                DeepLink.Inbox, is DeepLink.MyInbox -> {
+                    (link as? DeepLink.MyInbox)?.lineId
+                        ?.takeIf { id -> hydratedMe.company?.numbers.orEmpty().any { it.id == id } }
+                        ?.let(::selectLine)
+                    destinationSeq += 1
+                    inboxDestination = InboxDestination(
+                        if (link is DeepLink.MyInbox) InboxDestination.Filter.Mine else InboxDestination.Filter.Open,
+                        destinationSeq,
+                    )
                     routeStack.clear()
                     tab = ShellTab.Inbox
                 }
 
-                DeepLink.Tasks -> {
+                DeepLink.Tasks, DeepLink.MyTasks, is DeepLink.Planner -> {
+                    tasksStart = when (link) {
+                        DeepLink.MyTasks -> TasksStart.Of(ASSIGNEE_ME)
+                        is DeepLink.Planner -> TasksStart.Planner(link.day)
+                        else -> null
+                    }
                     routeStack.clear()
                     tab = ShellTab.Tasks
                 }
@@ -862,7 +904,7 @@ private fun ReadyShell(
                     if (routeStack.lastOrNull() is Overlay.Settings) {
                         routeStack.removeAt(routeStack.lastIndex)
                     }
-                    push(Overlay.Settings(link.section))
+                    push(Overlay.Settings(link.section, link.anchor))
                 }
 
                 // #183 part 3: "Call with Loonext" — land on the Calls tab and
@@ -1096,18 +1138,16 @@ private fun ReadyShell(
                     },
                     inboxDestination = inboxDestination,
                     onInboxDestinationConsumed = { inboxDestination = null },
-                    tasksFor = tasksFor,
+                    tasksStart = tasksStart,
+                    linksOpened = linksOpened,
                     onOpenTasks = { assignee ->
-                        tasksFor = assignee
+                        tasksStart = TasksStart.Of(assignee)
                         tab = ShellTab.Tasks
                     },
-                    onTasksShown = { tasksFor = null },
+                    onTasksShown = { tasksStart = null },
                     onViewedConversationChanged = { tabViewedConversation = it },
                     selectedLine = selectedPhoneLine(hydratedMe.company?.numbers.orEmpty(), rememberedLineId),
-                    onSelectLine = { id ->
-                        rememberedLineId = id
-                        linePreferences.edit().putString(linePreferenceKey, id).apply()
-                    },
+                    onSelectLine = ::selectLine,
                     onSelectConversationsTab = { tab = it },
                 )
             }

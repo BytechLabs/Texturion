@@ -121,6 +121,7 @@ internal fun Planner(
     timezone: String?,
     onClose: () -> Unit,
     onOpenTask: (String) -> Unit,
+    startOn: LocalDate? = null,
 ) {
     val scope = rememberCoroutineScope()
     val locale = LocalAppLocale.current
@@ -129,7 +130,7 @@ internal fun Planner(
     val zone = workspaceZone(timezone)
     val today = LocalDate.now(zone)
     /** Null until the first answer says which day to open on. */
-    var picked by remember(companyId) { mutableStateOf<LocalDate?>(null) }
+    var picked by remember(companyId, startOn) { mutableStateOf(startOn) }
     val date = picked ?: today
     val monday = mondayOf(date)
 

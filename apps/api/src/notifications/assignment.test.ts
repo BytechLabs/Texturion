@@ -234,7 +234,7 @@ describe("what the alert actually says", () => {
     expect(one?.title("fr-CA")).toBe("Sam Ortiz vous a assigné 1 conversation");
     // Nothing a customer wrote is in here, so #430 has nothing to withhold.
     expect(many?.written).toBe("us");
-    expect(many?.url).toBe(`${ORIGIN}/inbox`);
+    expect(many?.url).toBe(`${ORIGIN}/inbox?assignee=me`);
   });
 
   it("counts a selection of tasks, and opens the tasks", () => {
@@ -244,7 +244,7 @@ describe("what the alert actually says", () => {
     expect(tasks(6)?.title("en")).toBe("Sam Ortiz assigned you 6 tasks");
     expect(tasks(1)?.title("fr-CA")).toBe("Sam Ortiz vous a assigné 1 tâche");
     expect(tasks(6)?.body("en")).toBe("Open your tasks to see them");
-    expect(tasks(6)?.url).toBe(`${ORIGIN}/tasks`);
+    expect(tasks(6)?.url).toBe(`${ORIGIN}/tasks?assignee=me`);
     expect(tasks(6)?.nativeKind).toBe("task_assigned");
     expect(tasks(0)).toBeNull();
   });
@@ -255,9 +255,9 @@ describe("what the alert actually says", () => {
 
     expect(takeOver(3, 1)?.title("en")).toBe("You're taking over from Dana Reyes");
     expect(takeOver(3, 1)?.body("en")).toBe("3 conversations and 1 task");
-    expect(takeOver(3, 1)?.url).toBe(`${ORIGIN}/tasks`);
+    expect(takeOver(3, 1)?.url).toBe(`${ORIGIN}/tasks?assignee=me`);
     expect(takeOver(1, 0)?.body("fr-CA")).toBe("1 conversation");
-    expect(takeOver(1, 0)?.url).toBe(`${ORIGIN}/inbox`);
+    expect(takeOver(1, 0)?.url).toBe(`${ORIGIN}/inbox?assignee=me`);
     expect(takeOver(0, 0)).toBeNull();
   });
 

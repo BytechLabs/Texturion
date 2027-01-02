@@ -80,6 +80,7 @@ import com.loonext.android.features.inbox.InboxDestination
 import com.loonext.android.features.inbox.InboxKeeper
 import com.loonext.android.features.inbox.InboxTab
 import com.loonext.android.features.settings.SettingsSection
+import com.loonext.android.features.tasks.TasksStart
 import com.loonext.android.features.tasks.TasksTab
 import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.assertAboveIme
@@ -534,16 +535,18 @@ fun ShellContent(
     /** #508: the filter the inbox should land on, and the way to report it applied. */
     inboxDestination: InboxDestination?,
     onInboxDestinationConsumed: () -> Unit,
-    /** Whose tasks the Tasks tab should land on, then null once it has. */
-    tasksFor: String?,
+    /** What the Tasks tab should land on, then null once it has. */
+    tasksStart: TasksStart?,
     onOpenTasks: (assignee: String) -> Unit,
     onTasksShown: () -> Unit,
     onViewedConversationChanged: (conversationId: String?) -> Unit,
     selectedLine: PhoneNumberSummary? = null,
     onSelectLine: (String?) -> Unit = {},
     onSelectConversationsTab: (ShellTab) -> Unit = {},
+    linksOpened: Int = 0,
 ) {
-    var scheduledOpen by rememberSaveable { mutableStateOf(false) }
+    // Closed by the next notice, which would open behind it.
+    var scheduledOpen by rememberSaveable(linksOpened) { mutableStateOf(false) }
     val inboxKeeper = remember { InboxKeeper() }
     when (tab) {
         ShellTab.Inbox, ShellTab.Calls -> Column(modifier) {
@@ -607,8 +610,9 @@ fun ShellContent(
         ShellTab.Tasks -> TasksTab(
             graph, companyId, me, modifier,
             onOpenTask = onOpenTask,
-            startWith = tasksFor,
+            startWith = tasksStart,
             onStarted = onTasksShown,
+            linksOpened = linksOpened,
         )
 
         ShellTab.Contacts -> ContactsTab(

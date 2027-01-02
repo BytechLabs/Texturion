@@ -16,6 +16,9 @@ final class NotificationsPushPayloadTests: XCTestCase {
         let sessionId: String?
         let transferId: String?
         let section: String?
+        let day: String?
+        let line: String?
+        let anchor: String?
     }
 
     private struct RejectUnexpectedRequest: HTTPClient {
@@ -452,7 +455,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
         }
         XCTAssertFalse(cases.isEmpty, "Missing push-routes.json")
         let sections: [String: SettingsSection] = [
-            "billing": .billing, "notifications": .notifications, "numbers": .numbers,
+            "hours": .hours, "billing": .billing, "notifications": .notifications, "numbers": .numbers,
             "profile": .account, "account": .account, "usage": .usage,
         ]
         for vector in cases {
@@ -466,8 +469,11 @@ final class NotificationsPushPayloadTests: XCTestCase {
             case "calls": expected = .calls(sessionId: vector.sessionId, transferId: vector.transferId)
             case "forYou": expected = .forYou
             case "tasks": expected = .tasks
+            case "myTasks": expected = .myTasks
+            case "myInbox": expected = .myInbox(line: vector.line)
+            case "planner": expected = .planner(day: vector.day)
             case "settings":
-                expected = .settings(section: try XCTUnwrap(sections[vector.section ?? ""]))
+                expected = .settings(section: try XCTUnwrap(sections[vector.section ?? ""]), anchor: vector.anchor)
             default:
                 XCTFail("Unknown fixture route: \(vector.route)")
                 continue
@@ -540,7 +546,7 @@ final class NotificationsPushPayloadTests: XCTestCase {
     }
 
     func testATasksLinkOpensTheListWhateverViewItNames() {
-        for link in ["/tasks", "/tasks?view=calendar", "/tasks?view=map&tab=open", "/tasks/planner", "/tasks/views/v1"] {
+        for link in ["/tasks", "/tasks?view=calendar", "/tasks?view=map&tab=open", "/tasks/views/v1"] {
             XCTAssertEqual(parsePushRoute(url: link), .tasks, link)
         }
         XCTAssertEqual(parsePushRoute(url: "/tasks?view=board&task=70000000-0000-4000-8000-000000000009"), .task(taskId: "70000000-0000-4000-8000-000000000009"))

@@ -49,10 +49,20 @@ struct InboxDestination: Equatable, Sendable {
     enum Filter: Equatable, Sendable {
         /// Threads nobody has replied to yet (the #388 lead clock).
         case awaiting
+        /// What is assigned to the reader, whatever its state.
+        case mine
+        /// The list as it opens by itself.
+        case open
     }
 
     let filter: Filter
     let token: Int
+}
+
+/// The Planner, on `day` when somebody was sent to one.
+struct PlannerOpening: Identifiable, Equatable {
+    let id = UUID()
+    var day: String?
 }
 
 @MainActor final class AppRouter: ObservableObject {
@@ -81,6 +91,10 @@ struct InboxDestination: Equatable, Sendable {
     @Published var inboxDestination: InboxDestination?
     /// Shows the Tasks tab with only these. The shell switches, the tab narrows and clears it.
     @Published var openTasksFor: TaskWho?
+    /// Shows the Planner over the Tasks tab, which clears it.
+    @Published var openPlanner: PlannerOpening?
+    /// Counts the links opened. The Planner covers the shell, so it closes for the next one.
+    @Published var linksOpened = 0
     // #459 command: compose to a raw number (the dialer's Text action). A
     // number rather than a contact id, because the point of dialing a stranger
     // is that we have never met them.
