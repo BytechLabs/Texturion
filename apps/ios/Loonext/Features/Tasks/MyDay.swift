@@ -25,6 +25,8 @@ final class MyDay {
     private let now: () -> Date
     private var kept: Kept?
     private var last: Day?
+    /// The server was in trouble over one of them.
+    private var isMissingSome = false
 
     init(api: ApiClient, now: @escaping () -> Date = Date.init) {
         self.api = api
@@ -70,6 +72,7 @@ final class MyDay {
     }
 
     private func readAll(_ day: Day) async throws {
+        isMissingSome = false
         let started = Date()
         let soon = [day.today, PlannerClock.shift(day.today, by: 1)]
         let tasks = try await bookings(day)
@@ -87,7 +90,11 @@ final class MyDay {
         }
         kept?.customers = customers
         for id in customers { try await customer(day, id) }
-        await api.forgetContacts(before: started)
+        if isMissingSome {
+            kept?.until = now().addingTimeInterval(Self.tryAgainAfter)
+        } else {
+            await api.forgetContacts(before: started, in: day.companyId, except: customers)
+        }
     }
 
     /// At the end of a week the next one is needed too, for a Monday that starts with no signal.
@@ -112,7 +119,9 @@ final class MyDay {
         do {
             return try await api.get(path, companyId: day.companyId, useOfflineFallback: false)
         } catch {
-            if Self.hasNoSignal(error) || (error as? ApiError)?.isTransient == true { throw error }
+            let refusal = error as? ApiError
+            if Self.hasNoSignal(error) || refusal?.httpStatus == 429 { throw error }
+            if refusal?.isTransient == true { isMissingSome = true }
             return nil
         }
     }

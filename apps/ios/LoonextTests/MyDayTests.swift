@@ -10,15 +10,18 @@ final class MyDayTests: XCTestCase {
         private(set) var asked: [String] = []
         private var status: Int? = 200
         private var gone: String?
+        private var broken: String?
 
         func setStatus(_ status: Int?) { self.status = status }
         func setGone(_ path: String?) { gone = path }
+        func setBroken(_ path: String?) { broken = path }
         func forgetAsked() { asked = [] }
 
         func data(for request: URLRequest) async throws -> (Data, URLResponse) {
             guard var status else { throw URLError(.notConnectedToInternet) }
             let url = try XCTUnwrap(request.url)
             if url.path == gone { status = 404 }
+            if url.path == broken { status = 503 }
             let day = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "day" }?.value
             asked.append(url.path + (day.map { "?\($0)" } ?? ""))
             let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
@@ -245,6 +248,21 @@ final class MyDayTests: XCTestCase {
         XCTAssertNil(kept)
         isLess = await api.keepOnly(for: "c1", sees: ["n1", "n3", "role:member"])
         XCTAssertFalse(isLess)
+    }
+
+    func testOneTaskTheServerCannotReadDoesNotCostTheOthersAndIsAskedForAgainSoon() async {
+        var now = Date()
+        let day = MyDay(api: client(), now: { now })
+        await server.setBroken("/v1/tasks/\(Self.id(1))/activity")
+        await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        let last = await server.asked.last
+        XCTAssertEqual(last, "/v1/contacts/\(Self.id(9))")
+        await server.setBroken(nil)
+        await server.forgetAsked()
+        now = now.addingTimeInterval(2 * 60)
+        await day.keep(companyId: "c1", userId: "me", today: "2027-01-06")
+        let asked = await server.asked.count
+        XCTAssertEqual(asked, 6)
     }
 
     func testAServerInTroubleIsAskedAgainAfterTwoMinutes() async {

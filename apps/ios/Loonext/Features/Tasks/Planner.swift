@@ -91,6 +91,11 @@ struct Planner: View {
                 if let shown {
                     dayHeading(shown)
                     dayCard(shown)
+                } else if failure != nil, ConnectionWatch.shared.offline {
+                    Text(text("contactsTasks.planNotKept"))
+                        .font(.golos(15))
+                        .foregroundStyle(BrandColor.muted700)
+                        .padding(.top, 8)
                 } else if let failure {
                     LoadError(message: failure, variant: .card) { refreshKey += 1 }
                 } else {
@@ -118,6 +123,9 @@ struct Planner: View {
         // It stays open after a change, and covers the shell, which would say it otherwise.
         .appNotices(bottom: MainAction.size + MainAction.bottom * 2)
         .task(id: "\(monday):\(refreshKey)") { await load() }
+        .onChange(of: ConnectionWatch.shared.offline) { _, offline in
+            if !offline, failure != nil || isOld { refreshKey += 1 }
+        }
         // A phone with a network that leads nowhere isn't told when it does again.
         .task(id: isOld && !ConnectionWatch.shared.offline) {
             while isOld, !ConnectionWatch.shared.offline {

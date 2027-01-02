@@ -116,7 +116,10 @@ actor ApiClient {
     /// Changes when what the phone kept is gone, or may be old.
     func keptForgotten() async -> StoreCache.Forgotten { await offlineReads?.forgotten ?? .init() }
 
-    func forgetContacts(before time: Date) async { await offlineReads?.forgetContacts(before: time) }
+    func forgetContacts(before time: Date, in companyId: String, except needed: Set<String>) async {
+        let keys = needed.compactMap { cacheScope("/v1/contacts/\($0)", [:], companyId, allowMemory: false)?.key }
+        await offlineReads?.forgetContacts(before: time, except: keys)
+    }
 
     /// What the phone keeps is for somebody who `sees` these numbers in this role. When one of them is
     /// gone, all of it goes. Returns whether it did. This is asked each time the numbers are read, because
@@ -124,6 +127,7 @@ actor ApiClient {
     func keepOnly(for companyId: String, sees: [String]) async -> Bool {
         guard let offlineReads, let userId = sessionStore.current()?.userId else { return false }
         let key = "sees \(userId) \(companyId)"
+        if await offlineReads.isLocked(key) { return false }
         let before = await offlineReads.read(key).map { String(decoding: $0, as: UTF8.self) } ?? ""
         let isLess = !Set(before.split(separator: ",").map(String.init)).isSubset(of: sees)
         if isLess { await offlineReads.clear() }

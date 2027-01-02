@@ -12736,7 +12736,8 @@ reads "Ask, or say what to change".
 A phone showed with no signal only what somebody had opened before. The visit at nine is usually opened for the first time in the customer's driveway or basement, and then the address, the gate code and the customer's number were not there.
 
 - **The phone apps keep somebody's own visits of today and tomorrow by themselves**, each with its task, its notes and its customer, and the Planner's week. Late in the week the next one comes along, for a Monday that starts with no signal.
-- **Only their own visits, and at most twelve.** Nothing is read that they could not open themselves, and it happens at most every half hour while the app is in use.
-- **The Planner says "You're offline" when it is**, because a colleague may have changed the week since. After somebody changes the Planner on this phone, its old weeks are gone at once, so a visit never looks as if it had not been booked.
-- **What is kept is encrypted, and leaves the phone** when the session ends, when somebody's access changes, when the customer is deleted, and after two weeks in which nobody opened it.
+- **Only their own visits, and at most twelve.** Nothing is read that they could not open themselves, and the whole day is read at most every half hour while the app is in use, or again after two minutes when the server was in trouble. What changed in between is read sooner.
+- **The Planner says so at the top when it can't be read**, because a colleague may have changed the week since. Then it only shows: what would change it is gone, and a visit opens its task. A week the phone doesn't have says that, so it is never taken for a free one.
+- After somebody changes the Planner on this phone, its old weeks are gone at once. When the answer to that change got lost, the week stays and is read again as soon as it can be.
+- **What is kept is encrypted, and leaves the phone** when the session ends, and when a line or a role was taken away, as soon as the app is connected again. A deleted customer goes at once while the app is open, otherwise the next time the day is read. Tasks of earlier visits can still name them for up to two weeks. What nobody opened for two weeks goes the next time the app is used.
 - Booking or moving a visit still needs a signal (D351). The website is unchanged (D118).

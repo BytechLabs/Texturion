@@ -38,6 +38,7 @@ class MyDayTest {
     private var elapsed = 0L
     private var status = 200
     private var refused: String? = null
+    private var broken: String? = null
     private var signal = true
 
     private val api by lazy {
@@ -77,6 +78,7 @@ class MyDayTest {
                         "created_by_user_id":"me","created_at":"2027-01-01T00:00:00Z","updated_at":"2027-01-01T00:00:00Z"}"""
                     else -> """{"id":"$last","phone_e164":"+14165550142","created_at":"2027-01-01T00:00:00Z","updated_at":"2027-01-01T00:00:00Z"}"""
                 }
+                if (path == broken) return MockResponse(code = 503, body = "{}")
                 return if (status == 200 && path != refused) MockResponse(body = body) else MockResponse(code = if (status == 200) 404 else status, body = "{}")
             }
         }
@@ -210,6 +212,18 @@ class MyDayTest {
         assertTrue(api.keepOnlyFor("c1", listOf("n1", "n3", "role:member")))
         assertTrue(runCatching { TaskMutations(api).detail("c1", id(1)) }.isFailure)
         assertFalse(api.keepOnlyFor("c1", listOf("n1", "n3", "role:member")))
+    }
+
+    @Test
+    fun `one task the server can't read doesn't cost the others, and is asked for again soon`() = runTest {
+        broken = "/v1/tasks/${id(1)}/activity"
+        day.keep("c1", "me", today)
+        assertEquals("/v1/contacts/${id(9)}", asked.last())
+        broken = null
+        asked.clear()
+        elapsed = 2 * 60 * 1000L
+        day.keep("c1", "me", today)
+        assertEquals(6, asked.size)
     }
 
     @Test

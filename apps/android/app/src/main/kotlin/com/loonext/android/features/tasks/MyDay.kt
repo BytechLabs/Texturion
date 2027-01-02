@@ -36,6 +36,9 @@ internal class MyDay(private val api: ApiClient, private val clock: () -> Long =
     private var kept: Kept? = null
     private var last: Day? = null
 
+    /** The server was in trouble over one of them. */
+    private var isMissingSome = false
+
     suspend fun keep(companyId: String, userId: String, today: LocalDate) = keep(Day(companyId, userId, today))
 
     /** After what was kept has gone. */
@@ -74,6 +77,7 @@ internal class MyDay(private val api: ApiClient, private val clock: () -> Long =
     }
 
     private suspend fun readAll(day: Day) {
+        isMissingSome = false
         val started = System.currentTimeMillis()
         val soon = setOf("${day.today}", "${day.today.plusDays(1)}")
         val customers = bookings(day).filter { it.assignee_id == day.userId && it.date in soon }
@@ -90,7 +94,11 @@ internal class MyDay(private val api: ApiClient, private val clock: () -> Long =
             .toSet()
         kept = kept?.copy(customers = customers)
         customers.forEach { customer(day, it) }
-        api.forgetContactsBefore(started)
+        if (isMissingSome) {
+            kept = kept?.copy(until = clock() + TRY_AGAIN_MS)
+        } else {
+            api.forgetContactsBefore(started, day.companyId, customers)
+        }
     }
 
     /** At the end of a week the next one is needed too, for a Monday that starts with no signal. */
@@ -107,7 +115,9 @@ internal class MyDay(private val api: ApiClient, private val clock: () -> Long =
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (failure: Exception) {
-        if ((failure as? ApiException)?.isTransient() == true) throw failure
+        val refusal = failure as? ApiException
+        if (refusal?.code == ApiErrorCode.NETWORK || refusal?.httpStatus == 429) throw failure
+        if (refusal?.isTransient() == true) isMissingSome = true
         null
     }
 }

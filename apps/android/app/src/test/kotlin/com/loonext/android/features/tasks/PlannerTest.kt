@@ -363,6 +363,11 @@ class PlannerTest {
         compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
         compose.onNodeWithText("Inspect sink leak").performClick()
         compose.waitUntil(10_000) { opened.isNotEmpty() }
+        // A week the phone doesn't have isn't an empty one.
+        reachable = false
+        repeat(2) { compose.onNodeWithContentDescription("Next week").performClick() }
+        waitFor("This week isn’t on your phone. It opens when there is a signal.")
+        compose.keepPicture("planner-not-kept")
     }
 
     @Test

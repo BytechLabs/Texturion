@@ -410,7 +410,7 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
     private suspend fun keepOnlyWhatTheyMaySee(me: Me, companyId: String) {
         val numbers = me.company?.numbers ?: return
         val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
-        if (graph.api.keepOnlyFor(companyId, numbers.map { it.id } + "role:$role")) graph.myDay.keepAgain()
+        if (graph.api.keepOnlyFor(companyId, numbers.map { it.id } + "role:$role")) graph.appScope.launch { graph.myDay.keepAgain() }
     }
 
     private suspend fun bootstrap(staleOnly: Boolean = false) {

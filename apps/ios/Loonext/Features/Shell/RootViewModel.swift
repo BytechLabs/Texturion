@@ -610,7 +610,9 @@ final class RootViewModel {
     /// D352: with a number or a role gone, nothing the phone kept for it may stay.
     private func keepOnlyWhatTheyMaySee(_ me: Me, _ companyId: String, _ numberIds: [String]) async {
         let role = me.memberships.first { $0.company_id == companyId }?.role ?? ""
-        if await graph.api.keepOnly(for: companyId, sees: numberIds + ["role:\(role)"]) { await graph.myDay.keepAgain() }
+        if await graph.api.keepOnly(for: companyId, sees: numberIds + ["role:\(role)"]) {
+            Task { await graph.myDay.keepAgain() }
+        }
     }
 
     /// Re-derive the number list and move the realtime subscription onto it.
@@ -636,6 +638,7 @@ final class RootViewModel {
         guard let numberIds = await visibleNumberIds(companyId) else { return false }
         guard generation == numbersGeneration else { return false }
         await keepOnlyWhatTheyMaySee(me, companyId, numberIds)
+        guard generation == numbersGeneration else { return false }
         await graph.realtime.setNumbers(numberIds)
         return true
     }

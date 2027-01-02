@@ -67,7 +67,7 @@ export const legalPrivacyEn = {
   phoneRecent:
     "**Recent conversations, contacts and unread counts,** so the app opens to something rather than a spinner on a weak signal.",
   phoneDay:
-    "**Your own visits of today and tomorrow,** each with its task, its notes and its customer, and the crew’s week in the Planner. So your day opens with no signal. They are encrypted on the phone. What nobody has opened for two weeks is removed.",
+    "**Your own visits of today and tomorrow,** each with its task, its notes and its customer, and the crew’s week in the Planner. So your day opens with no signal. They are encrypted on the phone. What nobody has opened for two weeks is removed the next time the app is used.",
   phoneOffline:
     "**Messages you sent while offline,** with any photos attached, until the phone gets signal and they go.",
   phoneDeleted:
@@ -195,7 +195,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
   phoneRecent:
     "**Les conversations récentes, les contacts et les compteurs de messages non lus,** pour que l'application s'ouvre sur du contenu plutôt que sur un indicateur de chargement lorsque le signal est faible.",
   phoneDay:
-    "**Vos propres visites d'aujourd'hui et de demain,** chacune avec sa tâche, ses notes et son client, et la semaine de l'équipe dans le Planificateur. Votre journée s'ouvre ainsi même sans signal. Elles sont chiffrées sur le téléphone. Ce que personne n'a ouvert depuis deux semaines est supprimé.",
+    "**Vos propres visites d'aujourd'hui et de demain,** chacune avec sa tâche, ses notes et son client, et la semaine de l'équipe dans le Planificateur. Votre journée s'ouvre ainsi même sans signal. Elles sont chiffrées sur le téléphone. Ce que personne n'a ouvert depuis deux semaines est supprimé à la prochaine utilisation de l'application.",
   phoneOffline:
     "**Les messages que vous avez envoyés hors ligne,** avec leurs photos jointes, jusqu'à ce que le téléphone capte un signal et qu'ils partent.",
   phoneDeleted:

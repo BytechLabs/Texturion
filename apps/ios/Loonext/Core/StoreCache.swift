@@ -107,8 +107,17 @@ actor StoreCache {
         forget(contactFiles)
     }
 
-    /// Customers nobody needed since `time`. One that was deleted while the app was closed goes with them.
-    func forgetContacts(before time: Date) { forget(contactFiles) { $0 < time } }
+    /// Customers nobody needed since `time`, but `needed`. One that was deleted while the app was closed goes with them.
+    func forgetContacts(before time: Date, except needed: [String]) {
+        let files = Set(needed.map { fileURL($0).lastPathComponent })
+        forget(contactFiles) { !files.contains($0.lastPathComponent) && (used($0) ?? .distantPast) < time }
+    }
+
+    /// It is there, and the phone was not unlocked yet since it started.
+    func isLocked(_ key: String) -> Bool {
+        guard let used = used(fileURL(key)), !Self.isOld(used) else { return false }
+        return read(key) == nil
+    }
 
     /// When `key` was last used, or nil when it isn't kept. An answer on its way is too old to keep from here on.
     func doubt(_ key: String) -> Date? {
@@ -125,11 +134,11 @@ actor StoreCache {
         (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
 
-    private func forget(_ kind: String, where isOut: (Date) -> Bool = { _ in true }) {
+    private func forget(_ kind: String, where isOut: (URL) -> Bool = { _ in true }) {
         // Left in memory it would be shown from there. What stays on the disk is read again from it.
         for key in inMemory.removeValue(forKey: kind) ?? [] { memory.removeObject(forKey: key as NSString) }
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.lastPathComponent.hasPrefix(kind) && isOut(used(file) ?? .distantPast) {
+        for file in files where file.lastPathComponent.hasPrefix(kind) && isOut(file) {
             try? FileManager.default.removeItem(at: file)
         }
     }

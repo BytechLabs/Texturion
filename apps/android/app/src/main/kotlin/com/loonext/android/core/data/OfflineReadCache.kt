@@ -114,8 +114,12 @@ class OfflineReadCache(private val directory: File, private val diskKey: SecretK
         forget(CONTACT_FILES)
     }
 
-    /** Customers nobody needed since [time]. One that was deleted while the app was closed goes with them. */
-    suspend fun forgetContactsBefore(time: Long) = locked { forget(CONTACT_FILES) { it.lastModified() < time } }
+    /** Customers nobody needed since [time], but [needed]. One that was deleted while the app was closed goes with them. */
+    suspend fun forgetContactsBefore(time: Long, needed: List<String>) = locked {
+        val files = needed.map(::fileFor)
+        // Android 9 to 13 tell the time of a file in whole seconds.
+        forget(CONTACT_FILES) { it.lastModified() < time / 1000 * 1000 && it !in files }
+    }
 
     /** When [key] was last used, or null when it isn't kept. An answer on its way is too old to keep from here on. */
     suspend fun doubt(key: String): Long? = locked {

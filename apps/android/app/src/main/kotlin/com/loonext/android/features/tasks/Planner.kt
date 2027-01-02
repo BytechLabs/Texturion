@@ -178,6 +178,9 @@ internal fun Planner(
         }
     }
     // A phone with a network that leads nowhere isn't told when it does again.
+    LaunchedEffect(isOffline) {
+        if (!isOffline && loadError != null) refresh++
+    }
     LaunchedEffect(isOld, isOffline) {
         while (isOld && !isOffline) {
             delay(TRY_AGAIN_MS)
@@ -397,7 +400,16 @@ internal fun Planner(
             }
             if (week == null) {
                 item(key = "waiting") {
-                    if (loadError == null) SkeletonList(rows = 6) else LoadError(loadError, onRetry = { refresh++ })
+                    when {
+                        loadError == null -> SkeletonList(rows = 6)
+                        isOffline -> Text(
+                            t("contactsTasks.planNotKept"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 16.dp),
+                        )
+                        else -> LoadError(loadError, onRetry = { refresh++ })
+                    }
                 }
             } else {
                 item(key = "day") {

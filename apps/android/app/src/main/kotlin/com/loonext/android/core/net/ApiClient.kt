@@ -137,7 +137,10 @@ class ApiClient(
     internal val plannerChanges get() = offlineReads?.plannerChanges ?: 0
     internal val contactChanges get() = offlineReads?.contactChanges ?: 0
 
-    internal suspend fun forgetContactsBefore(time: Long) = offlineReads?.forgetContactsBefore(time) ?: Unit
+    internal suspend fun forgetContactsBefore(time: Long, companyId: String, needed: Collection<String>) {
+        val userId = sessionStore.current()?.userId ?: return
+        offlineReads?.forgetContactsBefore(time, needed.map { keptKey(userId, companyId, "/v1/contacts/${pathSegment(it)}", emptyMap()) })
+    }
 
     /**
      * What the phone keeps is for somebody who [sees] these numbers in this role. When one of them is
