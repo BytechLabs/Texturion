@@ -1266,8 +1266,10 @@ describe("a shift that is there already, at the propose tool", () => {
     expect([...twice.ledger.whys]).toEqual([[1, "Jo Sample (Member) is already on call for the whole of that time, so there is nothing to add."]]);
     const reads = twice.selects.filter((one) => one.text.includes(" as lou_holds"));
     expect(reads.map((one) => one.values)).toEqual([[USER_1, FROM, UNTIL]]);
-    // Only a shift for every number covers it, and only one that starts no later and ends no sooner.
-    expect(reads[0]?.text).toContain('from "on_call_shifts" as r where r."user_id" = $1::uuid and r."phone_number_id" is null and r."starts_at" <= $2::timestamptz and r."ends_at" >= $3::timestamptz');
+    // Only a shift for every number covers it, and only one that starts no later and ends no sooner, to the minute as a card shows a time.
+    expect(reads[0]?.text).toContain(
+      `from "on_call_shifts" as r where r."user_id" = $1::uuid and r."phone_number_id" is null and date_trunc('minute', r."starts_at") <= date_trunc('minute', $2::timestamptz) and date_trunc('minute', r."ends_at") >= date_trunc('minute', $3::timestamptz)`,
+    );
     // In French.
     const french = asked({ held: [{ lou_holds: true }] }, [PUT], "fr");
     await expect(french.told).rejects.toThrow(/\[\[why W1\]\]/u);
@@ -1289,9 +1291,9 @@ describe("a shift that is there already, at the propose tool", () => {
     expect(alone.proposing.proposals).toMatchObject([{ op: "DELETE /v1/on-call/:id", ids: { id: SHIFT }, press: "careful" }]);
     const twins = alone.selects.filter((one) => one.text.includes(" as lou_twin from "));
     expect(twins.map((one) => one.values)).toEqual([[SHIFT]]);
-    // The same person, the same times and the same numbers, in another row the person asking may read.
+    // The same person, the same times to the minute and the same numbers, in another row the person asking may read.
     expect(twins[0]?.text).toContain(
-      'select exists (select 1 from "on_call_shifts" as o where o.id <> r.id and o."user_id" is not distinct from r."user_id" and o."starts_at" is not distinct from r."starts_at" and o."ends_at" is not distinct from r."ends_at" and o."phone_number_id" is not distinct from r."phone_number_id") as lou_twin',
+      `select exists (select 1 from "on_call_shifts" as o where o.id <> r.id and o."user_id" is not distinct from r."user_id" and date_trunc('minute', o."starts_at") is not distinct from date_trunc('minute', r."starts_at") and date_trunc('minute', o."ends_at") is not distinct from date_trunc('minute', r."ends_at") and o."phone_number_id" is not distinct from r."phone_number_id") as lou_twin`,
     );
 
     const twice = asked({ twin: [{ lou_twin: true }] }, [OFF]);

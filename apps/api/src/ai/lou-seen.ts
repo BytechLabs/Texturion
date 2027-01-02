@@ -740,7 +740,12 @@ export async function louRuledOut(proposals: readonly LouProposal[], reader: Lou
     if (why !== null) return found(why);
     if (only.twins !== undefined) {
       let same = louSql`o.id <> r.id`;
-      for (const column of only.twins) same = louSql`${same} and o.${louName(column)} is not distinct from r.${louName(column)}`;
+      // A time is told apart as a card shows it, to the minute: the app starts a shift at the second its button was pressed.
+      for (const column of only.twins) {
+        const [theirs, its] = [louSql`o.${louName(column)}`, louSql`r.${louName(column)}`];
+        const timed = own(own(LOU_READABLE, only.table) ?? {}, column) === "time";
+        same = timed ? louSql`${same} and ${toTheMinute(theirs)} is not distinct from ${toTheMinute(its)}` : louSql`${same} and ${theirs} is not distinct from ${its}`;
+      }
       const [twin] = await reader.read(louSql`select exists (select 1 from ${louName(only.table)} as o where ${same}) as lou_twin from ${louName(only.table)} as r where r.id = ${id}::uuid limit 1`);
       // Gone since it was read a moment ago, or an answer that is neither yes nor no: not known to stand alone.
       if (typeof twin?.lou_twin !== "boolean") return found("unclear_state");
@@ -750,12 +755,17 @@ export async function louRuledOut(proposals: readonly LouProposal[], reader: Lou
   return null;
 }
 
+/** A time as every card shows one: its seconds left off. */
+function toTheMinute(moment: LouQuery): LouQuery {
+  return louSql`date_trunc('minute', ${moment})`;
+}
+
 /** A time written whole, as a route takes one. Anything else is not compared as a time. */
 const WHOLE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
 /**
  * Whether any of these gives somebody a stretch of time they hold already, from before its
- * start until after its end: the first found, or null. Read as the person, one read for each
+ * start until after its end, told to the minute as a card shows it: the first found, or null. Read as the person, one read for each
  * such change, before it is proposed and again before a press sends anything. What cannot be
  * read is not known to be new.
  */
@@ -768,7 +778,7 @@ export async function louHeldAlready(proposals: readonly LouProposal[], reader: 
     if (typeof who !== "string") return { why: "unreadable", proposal, who: null };
     if (typeof first !== "string" || typeof last !== "string" || !WHOLE_TIME.test(first) || !WHOLE_TIME.test(last)) return { why: "unreadable", proposal, who };
     const [row] = await reader.read(
-      louSql`select exists (select 1 from ${louName(once.table)} as r where r.${louName(once.who)} = ${who}::uuid and r.${louName(once.all)} is null and r.${louName(once.first)} <= ${first}::timestamptz and r.${louName(once.last)} >= ${last}::timestamptz) as lou_holds`,
+      louSql`select exists (select 1 from ${louName(once.table)} as r where r.${louName(once.who)} = ${who}::uuid and r.${louName(once.all)} is null and ${toTheMinute(louSql`r.${louName(once.first)}`)} <= ${toTheMinute(louSql`${first}::timestamptz`)} and ${toTheMinute(louSql`r.${louName(once.last)}`)} >= ${toTheMinute(louSql`${last}::timestamptz`)}) as lou_holds`,
     );
     if (typeof row?.lou_holds !== "boolean") return { why: "unreadable", proposal, who };
     if (row.lou_holds) return { why: "holds_already", proposal, who };

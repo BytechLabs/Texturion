@@ -4242,6 +4242,15 @@ describe("what a card is told, on the real database", () => {
           expect(twice.answer.parts[0]).toEqual({ kind: "server", text: "Sample Member (Member) is already on call for the whole of that time, so there is nothing to add." });
           expect(twice.answer.waiting.cards).toEqual([]);
         }
+        // A card shows a time to the minute, and the app starts "Tonight" at the second its button was pressed: seconds make nothing new.
+        h.sql(`update public.on_call_shifts set starts_at = starts_at + interval '1 minute 46.5 seconds' where id = '${row}';`);
+        const seconds = await asks("owner", MEMBER_ID, ["2031-06-02T22:01:00Z", "2031-06-03T12:00:30Z"], "[[why W1]]");
+        expect(seconds.answer.parts[0]).toEqual({ kind: "server", text: "Sample Member (Member) is already on call for the whole of that time, so there is nothing to add." });
+        expect(seconds.answer.waiting.cards).toEqual([]);
+        // A minute is a minute: one that starts a minute sooner is new for that minute.
+        const sooner = await asks("owner", MEMBER_ID, ["2031-06-02T22:00:59Z", UNTIL]);
+        expect(sooner.answer.waiting.cards).toHaveLength(1);
+        h.sql(`update public.on_call_shifts set starts_at = '${FROM}' where id = '${row}'; delete from lou_private.proposals where company_id = '${OURS}';`);
         // A stretch that reaches past what they hold is new for a part of it, and has a card.
         const longer = await asks("owner", MEMBER_ID, [FROM, "2031-06-03T18:00:00Z"]);
         expect(longer.answer.waiting.cards).toHaveLength(1);
@@ -4269,7 +4278,8 @@ describe("what a card is told, on the real database", () => {
         expect(again).not.toBe(row);
         // The app keeps two shifts that read the same. With one gone the person would be on call as before, and no card could
         // say which of the two it means: Lou has none, the person reads why, and a press for one that was kept sends nothing.
-        h.sql(`insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at) values ('${OURS}', '${MEMBER_ID}', '${FROM}', '${UNTIL}');`);
+        // They read the same where only seconds tell them apart, as two made with the app's own button do.
+        h.sql(`insert into public.on_call_shifts (company_id, user_id, starts_at, ends_at) values ('${OURS}', '${MEMBER_ID}', '${FROM}'::timestamptz + interval '21.5 seconds', '${UNTIL}');`);
         const twin = await removes(MEMBER_ID, "[[why W1]]");
         expect(twin.told).toContain("Change 1: Another one reads the same as that one, so taking one away would leave the other. It is theirs to do in the app. None of these changes was kept. To tell the person why, write [[why W1]]");
         expect(twin.answer.parts[0]).toEqual({
