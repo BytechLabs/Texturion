@@ -31,7 +31,7 @@ import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 import { normalizeNanpPhone, normalizeWebsite } from "../normalize";
 import { LaterLink, StepError, StepLoading, StepShell } from "../step-shell";
-import { BUSINESS_PARTS, stepProgress } from "../steps";
+import { BUSINESS_PARTS, businessPartHref, pathForLocation, stepProgress } from "../steps";
 import type { BusinessPart } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";
 import { TCR_VERTICALS, verticalOptions } from "../verticals";
@@ -157,11 +157,6 @@ const PART_TITLES = {
   address: "onboarding.businessAddressTitle",
   contact: "onboarding.businessContactTitle",
 } as const;
-
-/** Each part has its own address, so the browser's back button works too. */
-function partHref(part: BusinessPart): string {
-  return part === "legal" ? "/onboarding/business" : `/onboarding/business?part=${part}`;
-}
 
 const EMPTY_VALUES: FormValues = {
   hasEin: "yes",
@@ -320,6 +315,7 @@ function BusinessIdentity() {
     try {
       await saveRegistration.mutateAsync({ companyId, brand });
       trackOnboardingStepCompleted("business");
+      router.push(pathForLocation({ kind: "step", step: "texting" }));
     } catch (error) {
       setFormError(
         error instanceof ApiError
@@ -333,13 +329,13 @@ function BusinessIdentity() {
     event.preventDefault();
     if (part !== "contact") {
       const isFilled = await form.trigger(PART_FIELDS[part], { shouldFocus: true });
-      if (isFilled) router.push(partHref(BUSINESS_PARTS[at + 1]));
+      if (isFilled) router.push(businessPartHref(BUSINESS_PARTS[at + 1]));
       return;
     }
     await form.handleSubmit(onSubmit, (errors) => {
       // Someone who reloaded on a later part has nothing in the earlier ones.
       const unfilled = BUSINESS_PARTS.find((p) => PART_FIELDS[p].some((name) => name in errors));
-      if (unfilled && unfilled !== part) router.push(partHref(unfilled));
+      if (unfilled && unfilled !== part) router.push(businessPartHref(unfilled));
     })();
   }
 
@@ -348,7 +344,7 @@ function BusinessIdentity() {
   return (
     <StepShell
       step="business"
-      backHref={at > 0 ? partHref(BUSINESS_PARTS[at - 1]) : undefined}
+      backHref={at > 0 ? businessPartHref(BUSINESS_PARTS[at - 1]) : undefined}
       index={progress.index}
       total={progress.total}
       title={t(PART_TITLES[part])}
@@ -411,7 +407,12 @@ function BusinessIdentity() {
             <>
               <TextField name="street" label={t("onboarding.streetLabel")} autoComplete="street-address" />
               <div className="grid grid-cols-2 items-start gap-x-3 gap-y-6 sm:grid-cols-3">
-                <TextField name="city" label={t("onboarding.cityLabel")} autoComplete="address-level2" />
+                <TextField
+                  name="city"
+                  label={t("onboarding.cityLabel")}
+                  autoComplete="address-level2"
+                  className="col-span-2 sm:col-span-1"
+                />
                 <FormField
                   control={form.control}
                   name="state"
@@ -438,7 +439,6 @@ function BusinessIdentity() {
                   name="postalCode"
                   label={t(inUs ? "onboarding.zipLabel" : "onboarding.postalLabel")}
                   autoComplete="postal-code"
-                  className="col-span-2 sm:col-span-1"
                 />
               </div>
               <TextField

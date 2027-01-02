@@ -22,7 +22,7 @@ import { ApiError } from "@/lib/api/error";
 import { useSaveOnboardingRegistration } from "@/lib/api/onboarding";
 
 import { LaterLink, StepError, StepLoading, StepShell } from "../step-shell";
-import { stepProgress } from "../steps";
+import { businessPartHref, stepAllowed, stepProgress } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";
 
 /*
@@ -135,6 +135,7 @@ export default function TextingDetailsPage() {
   return (
     <StepShell
       step="texting"
+      backHref={stepAllowed("business", state.snapshot) ? businessPartHref("contact") : undefined}
       index={progress.index}
       total={progress.total}
       title={t("onboarding.textingTitle")}
