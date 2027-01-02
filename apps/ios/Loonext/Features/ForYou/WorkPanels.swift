@@ -63,6 +63,7 @@ extension ForYouContent {
     var callsToShow: [FoldedCall] {
         var named: [String: String] = [:]
         for row in forYou.waiting_on_you { named[row.conversation_id] = row.missed_call?.at }
+        for row in forYou.covering ?? [] { named[row.conversation_id] = row.missed_call?.at }
         for row in forYou.triage?.conversations ?? [] { named[row.conversation_id] = row.missed_call?.at }
         let rest = recentCalls.filter { call in
             guard let id = call.conversation_id, let at = named[id] else { return true }

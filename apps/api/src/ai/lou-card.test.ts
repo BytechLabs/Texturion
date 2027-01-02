@@ -108,6 +108,13 @@ describe("the words of a card", () => {
       const operation = louOperation(key.slice(0, cut));
       expect(operation === undefined ? [] : takes(operation), key).toContain(key.slice(cut + 1));
     }
+    // A choice said for one operation has a word for each value its route takes, and for no other.
+    for (const [key, said] of Object.entries(LOU_CARD_WORDS.valuesOf)) {
+      const cut = key.lastIndexOf(" ");
+      const shape = louRequestShape(operationOf(key.slice(0, cut))).body as { properties?: Record<string, { enum?: unknown[] }>; anyOf?: { properties?: Record<string, { enum?: unknown[] }> }[] } | null;
+      const taken = [shape ?? {}, ...(shape?.anyOf ?? [])].flatMap((way) => way.properties?.[key.slice(cut + 1)]?.enum ?? []).filter((value) => value !== null);
+      expect(Object.keys(said).toSorted(), key).toEqual(taken.map(String).toSorted());
+    }
     const params = new Set(LOU_OPERATIONS.flatMap((one) => [...one.op.matchAll(/:(\w+)/gu)].map((found) => found[1])));
     expect(Object.keys(LOU_CARD_WORDS.ids).filter((name) => !params.has(name))).toEqual([]);
     expect(Object.keys(LOU_CARD_WORDS.reaches).toSorted()).toEqual([...LOU_REACHES].toSorted());
@@ -138,8 +145,28 @@ describe("what a card can show", () => {
       "DELETE /v1/tasks/:id/checklist/:lineId",
       "POST /v1/trash/restore",
     ];
+    // What moved over with D324 and still waits for its card: a record Lou cannot name yet (a view, a shift, a
+    // member, an invitation, a notification), or a field with no word. A PUT that may leave a field out waits
+    // until the server fills in what is stored, whatever words it has.
+    const moved = [
+      "POST /v1/calendar/attention/:id/resolve",
+      "PUT /v1/me/dashboard",
+      "PUT /v1/me/dashboard-layout",
+      "DELETE /v1/members/:id",
+      "DELETE /v1/invites/:id",
+      "PUT /v1/notification-prefs",
+      "POST /v1/notifications/:id/read",
+      "POST /v1/notifications/mark-read",
+      "POST /v1/on-call",
+      "DELETE /v1/on-call/:id",
+      "POST /v1/saved-views",
+      "PATCH /v1/saved-views/:id",
+      "DELETE /v1/saved-views/:id",
+      "POST /v1/saved-views/reorder",
+      "PUT /v1/saved-views/default",
+    ];
     const left = LOU_OPERATIONS.filter((one) => !louCardFields(one).offered).map((one) => one.op);
-    expect(left.toSorted()).toEqual([...servers, ...sets, ...richer].toSorted());
+    expect(left.toSorted()).toEqual([...servers, ...sets, ...richer, ...moved].toSorted());
     expect(servers).toEqual([
       "POST /v1/tasks/:id/photos/send",
       "POST /v1/messages/:id/retry",
@@ -155,8 +182,45 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 29);
-    expect(louProposable("bookkeeper")).toEqual([]);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 44);
+    expect(louProposable("owner")).toHaveLength(71);
+    // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
+    expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read"]);
+  });
+
+  it("offers a PUT only where nothing can be left out, since what a PUT leaves out is cleared", () => {
+    const puts = LOU_OPERATIONS.filter((one) => one.op.startsWith("PUT ") && louCardFields(one).offered).map((one) => one.op);
+    expect(puts).toEqual(["PUT /v1/conversations/:id/mute", "PUT /v1/conversations/:id/follow", "PUT /v1/tasks/:id/confirmation", "PUT /v1/tasks/:id/reminders"]);
+    for (const op of puts) {
+      const shape = louRequestShape(operationOf(op)).body as { properties?: object; required?: string[]; anyOf?: { properties?: object; required?: string[] }[] } | null;
+      for (const way of shape === null ? [] : [shape, ...(shape.anyOf ?? [])]) {
+        if (op.endsWith("/mute") && way.properties !== undefined && Object.keys(way.properties).length === 0) continue;
+        expect(Object.keys(way.properties ?? {}).toSorted(), op).toEqual([...(way.required ?? [])].toSorted());
+      }
+    }
+    // Every word in place is not enough for one that may leave a field out: the same body is shown whole
+    // as a PATCH, which leaves alone what it does not name, and not offered as a PUT.
+    const loose = z.object({ off: z.boolean(), title: z.string().optional() });
+    expect(louCardFields({ ...operationOf("PATCH /v1/tasks/:id"), body: loose })).toMatchObject({ offered: true, unshown: [] });
+    expect(louCardFields({ ...operationOf("PUT /v1/tasks/:id/reminders"), body: loose })).toMatchObject({ offered: false, unshown: [] });
+    expect(louCardFields({ ...operationOf("PUT /v1/tasks/:id/reminders"), body: z.object({ off: z.boolean(), title: z.string() }) }).offered).toBe(true);
+    expect(louCardFields(operationOf("PUT /v1/notification-prefs")).offered).toBe(false);
+  });
+
+  it("shows a change to what is only a person's own with its record and nothing made up", () => {
+    const card = (op: string, body: unknown = null) => louCard(proposal(op, { id: CONVERSATION_1 }, body), SEEN, EN);
+    expect(card("POST /v1/conversations/:id/read")).toMatchObject({ title: "Mark a conversation as read", about: { text: "Sam Example" }, lines: [], hears: [] });
+    expect(card("PUT /v1/conversations/:id/follow")).toMatchObject({ title: "Follow a conversation", lines: [] });
+    expect(card("PUT /v1/conversations/:id/mute", { duration: "8h" })?.lines).toEqual([{ label: "For", now: [t("Eight hours")], was: null, words: false, kept: false }]);
+    expect(louCard(proposal("PUT /v1/conversations/:id/mute", { id: CONVERSATION_1 }, { duration: "forever" }), SEEN, FR)?.lines[0]).toMatchObject({ label: "Pendant", now: [t("Jusqu'à ce que vous la réactiviez")] });
+    // A mute's end as a time is not Lou's: no time at all means for good, and a card would say "Nothing".
+    const mute = operationOf("PUT /v1/conversations/:id/mute");
+    expect(louCheckRequest(mute, { until: null })).toMatchObject({ ok: false, why: "not_lous", fields: ["until"] });
+    expect(JSON.stringify(louRequestShape(mute))).not.toContain("until");
+    expect(louCheckRequest(mute, { duration: "1w" })).toMatchObject({ ok: true, press: "crew_change", reaches: [] });
+    // A voicemail goes to the Trash with a press of its own, and it is only the recording: no customer hears of it.
+    expect(louCheckRequest(operationOf("DELETE /v1/calls/:id/voicemail"), null)).toMatchObject({ ok: true, press: "careful", reaches: [] });
+    expect(louCard(proposal("POST /v1/notifications/mark-all-read", {}, null, { press: "careful" }), SEEN, EN)).toMatchObject({ title: "Mark all your notifications as read", about: null, press: "careful" });
   });
 
   it("leaves out the fields it cannot show, listed here too", () => {

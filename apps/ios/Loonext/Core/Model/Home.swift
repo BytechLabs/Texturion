@@ -75,6 +75,17 @@ struct ForYouTriageConversation: Codable, Sendable {
     var missed_call: ForYouMissedCall? = nil
 }
 
+/// A customer of somebody who is off today, so anybody's answer will do (D350).
+struct ForYouCovering: Codable, Sendable {
+    let conversation_id: String
+    let status: String
+    let contact: ContactSummary?
+    var assignee_name: String?
+    let last_message_at: String
+    var last_message: ConversationSnippet?
+    var missed_call: ForYouMissedCall?
+}
+
 struct ForYouTriageTask: Codable, QueuedTask {
     let task_id: String
     let title: String
@@ -165,6 +176,7 @@ struct ForYouTotals: Codable, Sendable {
     @Default<DefaultZero> var my_tasks: Int
     @Default<DefaultZero> var triage_conversations: Int
     @Default<DefaultZero> var triage_tasks: Int
+    var covering: Int? = nil
     /// #293: follow-up reminders that have come due.
     @Default<DefaultZero> var follow_ups: Int
 }
@@ -349,6 +361,7 @@ struct ForYou: Codable, Sendable {
     /// Texts about a change that wait for somebody to send them.
     @Default<DefaultEmptyList<TextOffer>> var not_told: [TextOffer] = []
     @Default<DefaultEmptyList<ForYouWaiting>> var waiting_on_you: [ForYouWaiting]
+    var covering: [ForYouCovering]? = nil
     @Default<DefaultEmptyList<ForYouTask>> var my_tasks: [ForYouTask]
     let triage: ForYouTriage?
     /// #306. Nil from an older Worker; see `ForYouTotals`.

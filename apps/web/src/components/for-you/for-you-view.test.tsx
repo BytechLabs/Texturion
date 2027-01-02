@@ -371,6 +371,15 @@ describe("the list of what needs this member", () => {
     expect(screen.queryByText("Unassigned")).toBeNull();
   });
 
+  it("says whose customer it is when that person is off today", () => {
+    state.forYou = queue({
+      covering: [{ ...waitingItem, status: "new", assigned_user_id: "sam", assignee_name: "Sam Rivera" }],
+      has_teammates: true,
+    });
+    show();
+    expect(link(/Wendy Lead.*Sam is off/)).toBe("/inbox/conv-w");
+  });
+
   it("shows five and then the rest, and more to begin with on a computer", () => {
     const waiting = Array.from({ length: 14 }, (_, i) => ({ ...waitingItem, conversation_id: `c${i}` }));
     state.forYou = queue({ waiting_on_you: waiting });

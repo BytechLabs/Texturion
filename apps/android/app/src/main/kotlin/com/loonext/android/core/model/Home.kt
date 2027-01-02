@@ -120,6 +120,18 @@ data class ForYouTriageConversation(
     val missed_call: ForYouMissedCall? = null,
 )
 
+/** A customer of somebody who is off today, so anybody's answer will do (D350). */
+@Serializable
+data class ForYouCovering(
+    val conversation_id: String,
+    val status: String,
+    val contact: ContactSummary? = null,
+    val assignee_name: String? = null,
+    val last_message_at: String,
+    val last_message: ConversationSnippet? = null,
+    val missed_call: ForYouMissedCall? = null,
+)
+
 @Serializable
 data class ForYouTriageTask(
     val task_id: String,
@@ -306,6 +318,7 @@ data class ForYouTotals(
     val my_tasks: Int = 0,
     val triage_conversations: Int = 0,
     val triage_tasks: Int = 0,
+    val covering: Int = 0,
     /** #293: follow-up reminders that have come due. */
     val follow_ups: Int = 0,
 )
@@ -329,6 +342,7 @@ data class ForYou(
     /** Unsent texts for customers who still believe what they were told before. */
     val not_told: List<TextOffer> = emptyList(),
     val waiting_on_you: List<ForYouWaiting> = emptyList(),
+    val covering: List<ForYouCovering> = emptyList(),
     val my_tasks: List<ForYouTask> = emptyList(),
     val triage: ForYouTriage? = null,
     /** #306. Null from an older Worker; see [ForYouTotals]. */

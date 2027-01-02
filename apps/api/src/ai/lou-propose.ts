@@ -12,6 +12,7 @@ import { louCardRefusal } from "./lou-card";
 import type { LouLedger } from "./lou-facts";
 import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
+import { LOU_UNDO_WORDS, louMayBeSetBack } from "./lou-operations";
 import {
   LOU_PROPOSAL_REFUSALS,
   LOU_PROPOSALS_AT_ONCE,
@@ -217,7 +218,7 @@ export interface LouProposeContext {
 }
 
 const PRESS_SAYS = {
-  crew_change: "one press for all of these, and it can be undone",
+  crew_change: "one press for all of these",
   careful: "the person presses for each one",
   customer_or_money: "the person presses for each one, with the exact words in view",
 } as const;
@@ -226,7 +227,8 @@ const PRESS_SAYS = {
 function pressSays(requests: readonly LouProposal[]): string {
   if (requests.some((one) => one.press === "customer_or_money")) return PRESS_SAYS.customer_or_money;
   if (requests.some((one) => one.press !== "crew_change" || one.reaches.length > 0)) return PRESS_SAYS.careful;
-  return PRESS_SAYS.crew_change;
+  // An Undo is said only where every change is of a kind that can have one.
+  return requests.every((one) => louMayBeSetBack(one)) ? `${PRESS_SAYS.crew_change}. ${LOU_UNDO_WORDS}` : PRESS_SAYS.crew_change;
 }
 
 /** What is said to Lou about one kept change. Nothing of a record is in it. */
