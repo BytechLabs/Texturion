@@ -148,6 +148,8 @@ class PaymentTimelineTest {
         assertEquals("Dana called off the \$250 request, Deposit", line("payment_cancelled"))
         assertEquals("\$250 went back to them, Deposit", line("payment_refunded"))
         assertEquals("Their bank pulled back \$250, Deposit", line("payment_disputed"))
+        assertEquals("Their bank decided you keep \$250, Deposit", line("payment_dispute_won"))
+        assertEquals("Their bank decided they keep \$250, Deposit", line("payment_dispute_lost"))
     }
 
     @Test

@@ -184,15 +184,17 @@ export type ConversationEventType =
   //   payment_cancelled  payload: { payment_request_id, amount_cents, currency }
   //   payment_refunded   payload: { payment_request_id, amount_cents,
   //                                 amount_refunded_cents, currency, description }
-  //   payment_disputed   payload: as refunded (actor NULL)
+  //   payment_disputed   payload: as refunded (actor NULL), and so are payment_dispute_won and _lost (D365)
   //
-  // All five are broadcast (`PAYMENT_EVENT_TYPES` in lib/realtime/events.ts,
+  // All of them are broadcast (`PAYMENT_EVENT_TYPES` in lib/realtime/events.ts,
   // pinned to the migration's trigger `WHEN`) and narrated.
   | "payment_requested"
   | "payment_paid"
   | "payment_cancelled"
   | "payment_refunded"
   | "payment_disputed"
+  | "payment_dispute_won"
+  | "payment_dispute_lost"
   | "quote_sent"
   | "quote_accepted"
   | "quote_declined"
@@ -2841,6 +2843,13 @@ export interface ForYouWaiting {
   missed_call?: ForYouMissedCall | null;
 }
 
+/** A card payment their bank took back, and until when Stripe takes an answer (D365). */
+export interface ForYouDispute {
+  conversation_id: string;
+  answer_by: string;
+  contact: ForYouTextAlert["contact"];
+}
+
 export interface ForYouTextAlert {
   conversation_id: string;
   /** `not_told`: their visit changed, and nobody has sent the text about it (D317). */
@@ -2969,6 +2978,8 @@ export interface ForYou {
    */
   follow_ups?: ForYouFollowUp[];
   text_alerts?: ForYouTextAlert[];
+  /** Only for somebody who can answer them. Absent from an older Worker. */
+  disputes?: ForYouDispute[];
   /** Unsent texts for customers who still believe what they were told before. */
   not_told?: TextOffer[];
   waiting_on_you: ForYouWaiting[];

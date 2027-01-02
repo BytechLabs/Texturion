@@ -65,8 +65,10 @@ export async function processConnectEvent(
     case "charge.refunded": {
       return handleChargeRefunded(env, event.data.object, account);
     }
-    case "charge.dispute.created": {
-      return handleConnectDispute(env, event.data.object, account);
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed": {
+      return handleConnectDispute(env, event.data.object, account, event.type);
     }
     default: {
       break;
@@ -188,80 +190,98 @@ async function handleChargeRefunded(
   charge: Stripe.Charge,
   accountId: string,
 ): Promise<void> {
-  await settle(env, {
-    chargeId: charge.id,
-    accountId,
-    kind: "refunded",
-    amount: charge.amount_refunded ?? null,
-    eventType: "payment_refunded",
+  const db = getDb(env);
+  const { data, error } = await db.rpc("api_mark_payment_request_settled", {
+    p_charge: charge.id,
+    p_account: accountId,
+    p_kind: "refunded",
+    p_amount: charge.amount_refunded ?? null,
   });
+  if (error) throw new Error(`mark payment refunded failed: ${error.message}`);
+  const result = data as SettledPayment;
+  if (result.outcome !== "refunded") return;
+  await tellOfMoney(env, db, result, "refunded");
 }
 
-/** The customer's bank pulled the money back. */
+/** Until when the business can answer. Stripe takes no answer in any other status. */
+const TAKES_AN_ANSWER: ReadonlySet<string> = new Set(["needs_response", "warning_needs_response"]);
+
+/**
+ * The customer's bank takes the money back, waits for an answer, or has decided (D365).
+ *
+ * Only `lost` loses the money. The other ends (`won`, an inquiry that was dropped, one that a refund prevented) leave
+ * the payment as it was, and a refund says so itself.
+ */
 async function handleConnectDispute(
   env: Env,
   dispute: Stripe.Dispute,
   accountId: string,
+  eventType: "charge.dispute.created" | "charge.dispute.updated" | "charge.dispute.closed",
 ): Promise<void> {
   const chargeId =
     typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id;
   if (!chargeId) return;
-  await settle(env, {
-    chargeId,
-    accountId,
-    kind: "disputed",
-    amount: null,
-    eventType: "payment_disputed",
+  const answerBy = TAKES_AN_ANSWER.has(dispute.status) ? dispute.evidence_details?.due_by : null;
+  const ended = dispute.status === "lost" ? "lost" : "won";
+  const db = getDb(env);
+  const { data, error } = await db.rpc("api_mark_payment_request_disputed", {
+    p_charge: chargeId,
+    p_account: accountId,
+    p_dispute: dispute.id,
+    p_opening: eventType === "charge.dispute.created",
+    p_answer_by: answerBy ? new Date(answerBy * 1000).toISOString() : null,
+    p_outcome: eventType === "charge.dispute.closed" ? ended : null,
   });
+  if (error) throw new Error(`mark payment disputed failed: ${error.message}`);
+  const result = data as SettledPayment;
+  switch (result.outcome) {
+    case "disputed": {
+      return tellOfMoney(env, db, result, "disputed");
+    }
+    case "won": {
+      return tellOfMoney(env, db, result, "dispute_won");
+    }
+    case "lost": {
+      return tellOfMoney(env, db, result, "dispute_lost");
+    }
+    default: {
+      // Seen before, or a charge that isn't ours.
+      break;
+    }
+  }
+}
+
+interface SettledPayment {
+  outcome: string;
+  payment_request_id?: string;
+  company_id?: string;
+  conversation_id?: string;
+  amount_cents?: number;
+  amount_refunded_cents?: number | null;
+  currency?: string;
+  description?: string;
 }
 
 /**
- * Both post-payment outcomes, which differ only in a word.
+ * What happened to money that had come in, in the conversation and on the phones.
  *
- * They land in the THREAD, not only in Stripe, and that is the point of
- * handling them at all: a refund discussed in a Stripe dashboard and invisible
- * where the job lives is how two people end up telling a customer different
+ * It lands in the THREAD, not only in Stripe: a refund that can only be seen in
+ * a Stripe dashboard is how two people end up telling a customer different
  * things about the same money.
  */
-async function settle(
+async function tellOfMoney(
   env: Env,
-  args: {
-    chargeId: string;
-    accountId: string;
-    kind: "refunded" | "disputed";
-    amount: number | null;
-    eventType: "payment_refunded" | "payment_disputed";
-  },
+  db: SupabaseClient,
+  result: SettledPayment,
+  outcome: Exclude<PaymentOutcome, "paid">,
 ): Promise<void> {
-  const db = getDb(env);
-  const { data, error } = await db.rpc("api_mark_payment_request_settled", {
-    p_charge: args.chargeId,
-    p_account: args.accountId,
-    p_kind: args.kind,
-    p_amount: args.amount,
-  });
-  if (error) throw new Error(`mark payment ${args.kind} failed: ${error.message}`);
-
-  const result = data as {
-    outcome: string;
-    payment_request_id?: string;
-    company_id?: string;
-    conversation_id?: string;
-    amount_cents?: number;
-    amount_refunded_cents?: number | null;
-    currency?: string;
-    description?: string;
-  };
-  if (result.outcome !== args.kind || !result.company_id || !result.conversation_id) {
-    return;
-  }
-
+  if (!result.company_id || !result.conversation_id) return;
   await insertConversationEvents(db, [
     {
       company_id: result.company_id,
       conversation_id: result.conversation_id,
       actor_user_id: null,
-      type: args.eventType,
+      type: `payment_${outcome}`,
       payload: {
         payment_request_id: result.payment_request_id,
         amount_cents: result.amount_cents,
@@ -279,8 +299,8 @@ async function settle(
     env,
     db,
     result,
-    args.kind,
-    (args.kind === "refunded"
+    outcome,
+    (outcome === "refunded"
       ? (result.amount_refunded_cents ?? result.amount_cents)
       : result.amount_cents) ?? null,
   );

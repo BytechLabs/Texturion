@@ -15,6 +15,7 @@ import SwiftUI
 @MainActor
 struct ThreadPaymentsHost: ViewModifier {
     let api: ApiClient
+    let contacts: ContactMutations
     let companyId: String
     let conversationId: String
     /// This viewer's role in THIS workspace, for the capability gates below.
@@ -71,11 +72,21 @@ struct ThreadPaymentsHost: ViewModifier {
                 guard tick > 0 else { return }
                 Task { await money.payments?.reloadRequests() }
             }
+            .sheet(isPresented: isExporting) {
+                ExportHistorySheet(
+                    mutations: contacts, companyId: companyId, contactId: money.exportingFor ?? "",
+                    isOwner: role == MemberRole.owner, onDismiss: { money.exportingFor = nil }
+                )
+            }
             .sheet(isPresented: Bindable(money).isAsking, onDismiss: { money.agreed = nil }) {
                 if let model = money.payments, let account = model.account {
                     form(model, account)
                 }
             }
+    }
+
+    private var isExporting: Binding<Bool> {
+        Binding(get: { money.exportingFor != nil }, set: { if !$0 { money.exportingFor = nil } })
     }
 
     private func form(_ model: ThreadPaymentsModel, _ account: PayoutAccount) -> some View {
@@ -188,10 +199,10 @@ final class ThreadPaymentsModel {
     var visibleRequests: [PaymentRequest] {
         requests.filter { request in
             // Money still owed stays, however long ago its link ran out.
-            request.can("mark_paid") || paymentRequestWorthShowing(
+            request.can("mark_paid") || request.isUndecided || paymentRequestWorthShowing(
                 state: request.resolvedState,
                 createdAt: request.created_at,
-                paidAt: request.paid_at
+                paidAt: request.lastChange
             )
         }
     }
@@ -332,13 +343,49 @@ func owedTitle(_ row: PaymentRequest, now: Date, locale: String?) -> String {
     return AppStrings.translate(locale, days == 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", said)
 }
 
+extension PaymentRequest {
+    /// Most disputes start weeks after the payment, so this one stays until their bank has decided (D365).
+    var isUndecided: Bool { resolvedState == .disputed && dispute?.outcome == nil }
+
+    var lastChange: String? {
+        [paid_at, refunded_at, dispute?.closed_at].compactMap { $0 }
+            .max { (parseWireTimestamp($0) ?? .distantPast) < (parseWireTimestamp($1) ?? .distantPast) }
+    }
+
+    /// An answered dispute leaves nothing to do, so the conversation doesn't lead with it.
+    var leadState: String {
+        if let dispute, dispute.answer_by == nil, resolvedState == .disputed { return "answered" }
+        return resolvedState.rawValue
+    }
+}
+
+/// Until when to answer, or how it ended.
+func disputeNote(_ dispute: PaymentDispute, locale: String?) -> String {
+    if let outcome = dispute.outcome {
+        return AppStrings.translate(locale, outcome == "won" ? "payments.disputeWon" : "payments.disputeLost")
+    }
+    guard let day = answerDay(dispute.answer_by, locale: locale) else {
+        return AppStrings.translate(locale, "payments.disputeDeciding")
+    }
+    return AppStrings.translate(locale, "payments.disputeAnswerBy", ["date": day])
+}
+
+/// "Jan 11". It is never more than a few weeks away, so the year goes without saying.
+func answerDay(_ by: String?, locale: String?) -> String? {
+    parseWireTimestamp(by).map {
+        TimestampFormat.shortDate($0, locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+}
+
 /// What this customer owes, or has just paid. Without a `changer`, somebody who
 /// only watches sees the money and can't move it (#315). `onWrite` puts words in the
-/// message box, and is nil where the customer can't be texted.
+/// message box, and is nil where the customer can't be texted. `onExport` saves their
+/// texts and calls, which is what a bank wants to see.
 @MainActor
 func paymentLine(
     _ request: PaymentRequest, changer: PaymentChanger?, locale: String?,
-    onWrite: (@MainActor (String) -> Void)? = nil
+    onWrite: (@MainActor (String) -> Void)? = nil,
+    onExport: (@MainActor () -> Void)? = nil
 ) -> MoneyLine {
     func t(_ key: String, _ vars: [String: String] = [:]) -> String {
         AppStrings.translate(locale, key, vars)
@@ -357,18 +404,25 @@ func paymentLine(
     } else if state == .refunded, let back = request.amount_refunded_cents, back < request.amount_cents {
         let money = request.billingCurrency
         title = t("payments.refundedPart", ["refunded": formatMoneyIn(back, money, audience: money, locale: locale), "amount": amount])
+    } else if state == .disputed, !request.isUndecided {
+        title = t("payments.disputeLostAmount", ["amount": amount])
     } else {
         title = t("payments.lineIs", ["state": t(paymentRequestLabel(state)), "amount": amount])
     }
     var line = MoneyLine(
         id: request.id,
-        rank: state == .disputed || failed != nil ? 0 : (owed || state == .requested ? 3 : 7),
+        rank: request.isUndecided || failed != nil ? 0 : (owed || state == .requested ? 3 : 7),
         symbol: wasReminded(request) ? "paperplane" : paymentSymbol(state),
         tone: isLate(request) ? .late : paymentTone(state),
         title: title,
         state: paymentNote(request, locale: locale),
         detail: request.description
     )
+    // The triangle is for what somebody has to do something about.
+    if request.leadState == "answered" {
+        line.symbol = request.isUndecided ? "hourglass" : "xmark.circle"
+        line.tone = .plain
+    }
     if failed != nil {
         line.symbol = "exclamationmark.circle"
         line.tone = .failed
@@ -384,6 +438,10 @@ func paymentLine(
         line.main = NextStep(label: label, actions: [again], isBusy: isBusy)
         // Paid anyway, while the text that asked for it goes out again.
         line.more += ways
+    } else if request.can("answer_dispute") {
+        let label = t("payments.payoutActionOpenStripe")
+        let open = LineAction(id: "stripe", label: label) { changer.openStripe(request, locale: locale) }
+        line.main = NextStep(label: label, actions: [open], isBusy: isBusy)
     } else if owed {
         line.main = NextStep(label: t("payments.markPaid"), actions: ways, isBusy: isBusy)
     }
@@ -394,6 +452,9 @@ func paymentLine(
     }
     if let receipt = request.receipt_text, let onWrite {
         line.more.append(LineAction(id: "receipt", label: t("payments.textReceipt")) { onWrite(receipt) })
+    }
+    if request.can("export_history"), let onExport {
+        line.more.append(LineAction(id: "export", label: t("recordMenu.exportHistory"), onSelect: onExport))
     }
     if request.can("mark_unpaid") {
         line.more.append(LineAction(id: "unpaid", label: t(state == .cancelled ? "payments.owedAgain" : "payments.notPaid")) {
@@ -433,12 +494,11 @@ private func wasReminded(_ request: PaymentRequest) -> Bool {
 
 /// What the title leaves out: how it was paid, that they were reminded.
 private func paymentNote(_ request: PaymentRequest, locale: String?) -> String? {
+    if let dispute = request.dispute { return disputeNote(dispute, locale: locale) }
     switch request.resolvedState {
     case .paid:
         guard let way = paidByKey(request.paid_by) else { return nil }
         return AppStrings.translate(locale, way)
-    case .disputed:
-        return AppStrings.translate(locale, "payments.disputedNote")
     default:
         guard wasReminded(request) else { return nil }
         return AppStrings.translate(locale, "quotes.reminded")

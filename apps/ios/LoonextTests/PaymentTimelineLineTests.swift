@@ -343,6 +343,8 @@ final class PaymentTimelineLineTests: XCTestCase {
             "payment_cancelled": "Dana called off the request",
             "payment_refunded": "The money went back to them",
             "payment_disputed": "Their bank pulled this payment back",
+            "payment_dispute_won": "Their bank decided you keep the payment",
+            "payment_dispute_lost": "Their bank decided they keep the payment",
         ]
         // Set-equality against the shipped list, so a sixth type cannot be added
         // to the timeline and skipped here.
@@ -482,6 +484,12 @@ final class PaymentTimelineLineTests: XCTestCase {
         ),
         "payment_disputed": (
             withAmount: "sysPaymentDisputed", generic: "sysPaymentDisputedGeneric"
+        ),
+        "payment_dispute_won": (
+            withAmount: "sysPaymentDisputeWon", generic: "sysPaymentDisputeWonGeneric"
+        ),
+        "payment_dispute_lost": (
+            withAmount: "sysPaymentDisputeLost", generic: "sysPaymentDisputeLostGeneric"
         ),
     ]
 

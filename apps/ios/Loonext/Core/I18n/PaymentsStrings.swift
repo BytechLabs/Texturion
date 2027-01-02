@@ -55,8 +55,11 @@ enum PaymentsStrings {
             "payments.stripeNeeds": "Stripe still needs:",
             "payments.stripeNeedsBy": "Stripe needs this by {date}:",
             "payments.refundedPart": "{refunded} of {amount} refunded",
-            "payments.disputedNote":
-                "Their bank has pulled this back. Stripe has emailed you what it needs.",
+            "payments.disputeAnswerBy": "Answer in Stripe by {date}",
+            "payments.disputeDeciding": "Waiting for their bank to decide",
+            "payments.disputeWon": "You won the dispute",
+            "payments.disputeLost": "You lost the dispute",
+            "payments.disputeLostAmount": "{amount} lost",
 
             /*
              * ── When the amount is refused ────────────────────────────────────
@@ -192,8 +195,11 @@ enum PaymentsStrings {
             "payments.stripeNeeds": "Stripe a encore besoin de :",
             "payments.stripeNeedsBy": "Stripe en a besoin d'ici le {date} :",
             "payments.refundedPart": "{refunded} sur {amount} remboursés",
-            "payments.disputedNote":
-                "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
+            "payments.disputeAnswerBy": "Répondez dans Stripe d'ici le {date}",
+            "payments.disputeDeciding": "Sa banque doit encore décider",
+            "payments.disputeWon": "Vous avez gagné la contestation",
+            "payments.disputeLost": "Vous avez perdu la contestation",
+            "payments.disputeLostAmount": "{amount} perdus",
 
             // ── When the amount is refused ────────────────────────────────────
             "payments.amountTooSmall":
