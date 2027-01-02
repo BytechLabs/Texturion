@@ -97,6 +97,8 @@ describe("the outbound gate cannot be bypassed (#331)", () => {
     expect(dispatchers).toEqual([
       // Away reply and missed-call text-back both come through here.
       "messaging/auto-send.ts",
+      // D301: the owner's questions, a minute after somebody new wrote.
+      "messaging/front-desk.ts",
       // The missed-call text-back's own dispatch.
       "messaging/missed-call.ts",
       // D290: a reminder about a quote, pressed or sent by itself, through the same gates.
@@ -139,6 +141,8 @@ describe("the outbound gate cannot be bypassed (#331)", () => {
       // the same gates. Before this the route minted link tokens and sent
       // nothing, so it reached no carrier and appeared on no list.
       "routes/quotes.ts",
+      // D277: times a customer can pick from, pressed by a person.
+      "routes/visit-offers.ts",
     ]);
   });
 });

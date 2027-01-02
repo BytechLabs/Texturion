@@ -114,6 +114,8 @@ struct TaskFields: View {
     var isReadOnly = false
     /// The tasks that have to be done first.
     var blockers: TaskBlockers?
+    /// The times the customer can pick from, where its visit goes.
+    var offer: TaskOfferRow?
 
     private enum Sheet: String, Identifiable {
         case due, people, customer, tag, customRepeat
@@ -254,6 +256,7 @@ struct TaskFields: View {
                 clock: clock, onOpen: actions.book
             )
         }
+        offer
         if let due = values.due {
             // Once somebody is going, its visit is the date to go by, as in the list.
             // Somebody goes after the day it is due, and that day can still be met.

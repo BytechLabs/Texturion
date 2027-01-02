@@ -132,6 +132,8 @@ struct ConversationSnippet: Codable, Sendable {
     var attachment_kind: String?
     /// It never reached them. Only /v1/for-you says so.
     var failed: Bool?
+    /// The app sent it by itself, so nobody on the crew has answered.
+    var automated: Bool?
 }
 
 /// GET /v1/conversations row (api_list_conversations RPC).
@@ -205,6 +207,13 @@ struct MessageTaskLink: Codable, Sendable {
     let title: String
 }
 
+/// Somebody else a received text went to (D339).
+struct AlsoTo: Codable, Sendable, Equatable {
+    let phone_e164: String
+    var contact_id: String?
+    var name: String?
+}
+
 struct Message: Codable, Sendable {
     let id: String
     let conversation_id: String
@@ -257,6 +266,8 @@ struct Message: Codable, Sendable {
     var edited_at: String? = nil
     /// A quote, a payment request or photos went with it as a private link.
     var public_link_ids: [String?]? = nil
+    /// Who else the customer sent it to; nil when it came to us alone.
+    var also_to: [AlsoTo]? = nil
 
     /// Its link can't be written again by hand, so the server sends this text again with a new one.
     var isResentByServer: Bool { public_link_ids?.isEmpty == false }
@@ -695,7 +706,7 @@ struct GalleryItem: Codable, Sendable {
 }
 
 /// Outbound media item for compose/send (base64 inline, jpeg/png/gif ≤1MB).
-struct OutboundMedia: Codable, Sendable {
+struct OutboundMedia: Codable, Equatable, Sendable {
     let content_type: String
     let base64: String
 }

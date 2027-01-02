@@ -30,6 +30,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -52,6 +54,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
 import com.loonext.android.core.model.TextOffer
@@ -144,7 +148,7 @@ class ConversationScreenTest {
     private val happened = listOf(
         event("e6", at(0, "07:27"), "call_completed", """{"outcome":"answered","direction":"inbound","call_session_id":"s1","forward_seconds":272}""", by = null),
         event("e5", at(2, "10:29"), "task_created", """{"task_id":"t1"}"""),
-        event("e4", at(3, "10:39"), "tag_added", """{"name":"Scheduled"}"""),
+        event("e4", at(3, "10:39"), "tag_added", """{"name":"Repeat customer"}"""),
         event("e3", at(3, "10:31"), "assigned", """{"to":"$ME"}"""),
     )
 
@@ -184,7 +188,7 @@ class ConversationScreenTest {
             """{"id":"c1","company_id":"co_1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1","status":"${given.status}","is_spam":false,
                 "assigned_user_id":"$ME","last_message_at":"${at(0, "08:27")}","last_read_at":"${from(-1.0)}","created_at":"${at(3, "10:27")}",
                 "updated_at":"${at(0, "08:27")}","viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
-                "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Scheduled","color":"#15803D"}],
+                "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Repeat customer","color":"#15803D"}],
                 "contact":{"id":"k1",$person${given.contact}},"messages":$texts${given.detail}}""",
         )
         server.answer("$route/messages", texts)
@@ -289,6 +293,34 @@ class ConversationScreenTest {
         waitFor("Consent")
     }
 
+    /** Somebody new who wrote in the morning, before anybody was up. */
+    private fun asked(vararg after: String): Given {
+        fun question(id: String, time: String, body: String) =
+            ours(id, at(0, time), body, extra = ""","automated":true,"automation":"front_desk"""")
+        return Given(
+            after.toList() + listOf(
+                question("m3", "06:36", "What's your name?"),
+                said("m2", at(0, "06:35"), "inbound", "1214 Cypress Ave, San Rafael"),
+                question("m1", "06:33", "Thanks for texting us. We're out of the office right now and will reply first thing. If this is an emergency, reply URGENT and we'll call you.\n\nWhat's the address?"),
+                said("m0", at(0, "06:32"), "inbound", "Hi, there is water coming through my kitchen ceiling, right under the bathroom"),
+            ),
+        )
+    }
+
+    @Test fun `questions the app asked by itself are not somebody on the crew's`() {
+        show(asked())
+        waitFor("What's your name?")
+        shoot("thread-new-customer-questions")
+        assertFalse("nobody on the crew wrote these", shows("Jordan Lee"))
+    }
+
+    @Test fun `your own answer after the questions says that it is yours`() {
+        show(asked(ours("m4", at(0, "06:40"), "This is Jordan. Keep the water off, I can be there at 8.")))
+        waitFor("Keep the water off")
+        shoot("thread-new-customer-answered")
+        assertTrue(shows("Jordan Lee"))
+    }
+
     @Test fun `somebody the crew wrote down as opted out can't be called or texted, and the menu takes it back`() {
         show(Given(firstTexts, detail = ""","opted_out":true,"opt_out_source":"manual""""))
         waitFor("Note, only your crew sees it")
@@ -338,6 +370,85 @@ class ConversationScreenTest {
         waitFor("Undo")
         assertTrue("booked from here", shows("Booked Sam Rivera"))
         assertTrue("and still with the customer", shows("Send the invoice"))
+    }
+
+    /** The times they were texted for the water heater. */
+    private fun offers(picked: Int? = null, clash: Boolean = false): String {
+        val times = listOf(at(-2, "13:00") to at(-2, "15:00"), at(-3, "08:00") to at(-3, "10:00"), at(-4, "08:00") to at(-4, "10:00"))
+            .joinToString(",") { (from, to) -> """{"starts_at":"$from","ends_at":"$to"}""" }
+        return """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Replace the water heater","customer":"Maria","times":[$times],
+            "assignee_ids":["$SAM"],"expires_at":"${at(-2, "13:00")}","picked":$picked,"clash":$clash}]}"""
+    }
+
+    /** They said yes, and were asked which day. With an answer, that comes last. */
+    private fun saidYes(answer: String? = null) = Given(
+        listOfNotNull(
+            answer?.let { said("m9", at(0, "08:27"), "inbound", it) },
+            ours("m8", at(0, "08:05"), "Brightside Plumbing: when can we come by? Reply with the number that suits you.\n" +
+                listOf(2L to 13, 3L to 8, 4L to 8).mapIndexed { index, (days, hour) ->
+                    "${index + 1}: " + LocalDate.now().plusDays(days).atTime(hour, 0).format(DateTimeFormatter.ofPattern("EEE, MMM d 'at' h:mm a", Locale.US))
+                }.joinToString("\n")),
+            said("m7", at(0, "07:57"), "inbound", "Yes, let's go ahead. When can you put it in?"),
+            note("n1", at(1, "10:27"), "Order the 50 gallon tank and an expansion tank."),
+            ours("m3", at(1, "10:26"), "That one is off the shelf, so we can have it here in a day."),
+            said("m2", at(1, "10:12"), "inbound", "Could it be the 50 gallon one? It's in the garage."),
+            said("m1", at(1, "10:04"), "inbound", "Hi, our water heater is leaking. Can someone come this week?"),
+        ),
+        quotes = listOf(quote("accepted", """{"id":"t1","booked":false}""")),
+        tasks = listOf(task("t1", "Replace the water heater"), task("t2", "Send the invoice")),
+    )
+
+    @Test fun `a yes with its times out waits for them, and nobody is asked to book it again`() {
+        server.answer("GET /v1/visit-offers", offers())
+        show(saidYes())
+        waitFor("Waiting for them to pick")
+        assertFalse("the times are out", shows("Said yes to"))
+        shoot("thread-offer-waiting")
+        press("Waiting for them to pick")
+        waitFor("Send the invoice")
+        assertFalse(shows("Book the work"))
+        shoot("thread-work-offer-waiting")
+    }
+
+    @Test fun `the time they picked leads, and is booked from the line`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2))
+        server.answer("POST /v1/visit-offers/o1/book", """{"task_id":"t1","starts_at":"${at(-3, "08:00")}","clash":null}""")
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        shoot("thread-offer-picked")
+        server.answer("GET /v1/visit-offers", """{"offers":[]}""")
+        press("Book it")
+        waitFor("Booked.")
+        assertEquals(listOf("POST /v1/visit-offers/o1/book {}"), server.sent.filter { "visit-offers" in it })
+        waitUntil { !shows("They picked") }
+    }
+
+    @Test fun `somebody who opted out can't be texted that it is booked, and it says so`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2))
+        server.answer(
+            "POST /v1/visit-offers/o1/book",
+            """{"task_id":"t1","offers":[{"id":"s1","task_id":"t1","conversation_id":"c1","body":"You're booked.","recipient":"Maria Alvarez","opted_out":true}]}""",
+        )
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        press("Book it")
+        waitFor("Maria Alvarez opted out and can’t be texted.")
+    }
+
+    @Test fun `a time that isn't free any more says so on the line and in the list`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2, clash = true))
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        assertTrue(shows("Not free then"))
+        assertFalse("it takes the place of the name", shows("Replace the water heater"))
+        assertFalse(shows("Book it"))
+        assertTrue(shows("Book a time"))
+        shoot("thread-offer-clash")
+        press("They picked")
+        waitFor("Send the invoice")
+        assertTrue(shows("Replace the water heater"))
+        assertTrue(shows("Not free then"))
+        shoot("thread-work-offer-clash")
     }
 
     @Test fun `a yes heard on the phone is noted from the quote, and a slip is taken back`() {
@@ -925,6 +1036,42 @@ class ConversationScreenTest {
         press("depuis")
         waitFor("Notes")
         shoot("thread-work-fr")
+    }
+
+    private fun toOthers(vararg more: String): List<String> {
+        val people = (listOf("""{"phone_e164":"+14155550122","contact_id":"k2","name":"Dana Sample"}""", """{"phone_e164":"+14155550177","contact_id":null,"name":null}""") + more)
+            .joinToString(",", prefix = ""","also_to":[""", postfix = "]")
+        return listOf(
+            said("m5", at(0, "08:34"), "inbound", "Thank you all", people),
+            ours("o4", at(0, "08:33"), "Thursday at 9 it is!"),
+            said("m4", at(0, "08:32"), "inbound", "Or Friday after lunch?", people),
+            said("m3", at(0, "08:31"), "inbound", "Does Thursday at 9 work for everybody?", people),
+        ) + firstTexts.takeLast(2)
+    }
+
+    @Test fun `picture of texts that went to others too`() {
+        show(Given(toOthers()))
+        waitFor("Also sent to Dana Sample and (415)\u00A0555-0177. Only Maria Alvarez gets your reply.")
+        shoot("thread-others")
+        press("Or Friday")
+        waitFor("Mark done")
+        assertTrue("an older one says it in its menu", shows("also sent to Dana Sample"))
+        shoot("thread-others-pressed")
+    }
+
+    @Test fun `picture of a text that went to seven others`() {
+        show(Given(toOthers(*Array(5) { """{"phone_e164":"+1415555018$it","contact_id":null,"name":null}""" })))
+        waitFor("Also sent to Dana Sample")
+        shoot("thread-others-seven")
+        compose.onNodeWithText("and 6 others", substring = true).performFirstLinkClick { (it.item as LinkAnnotation.Clickable).tag == "6 others" }
+        shoot("thread-others-seven-open")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of texts that went to others too, in French and dark`() {
+        show(Given(toOthers()), dark = true, locale = "fr-CA", fontScale = 1.4f)
+        waitFor("Aussi envoyé à Dana Sample et (415)\u00A0555-0177")
+        shoot("thread-others-fr")
     }
 
     @Test fun `picture of the ways to have been paid`() {

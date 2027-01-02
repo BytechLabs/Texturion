@@ -60,7 +60,9 @@ declare
     -- #689 D: which member follows which task, and when a push last went out.
     'task_subscribers', 'task_notify_windows',
     -- #689 C: which members are on a task. References only.
-    'task_assignees', 'task_schedule_blocks', 'member_time_off',
+    'task_assignees', 'task_schedule_blocks', 'member_time_off', 'visit_offers',
+    -- D301: whom the front desk asked something, for a month.
+    'front_desk_runs',
     -- #690: what a note, a task or a comment points at, which tasks block
     -- which, and the per-workspace task counter. References and numbers only.
     'record_references', 'task_links', 'task_counters',
@@ -176,6 +178,9 @@ declare
     -- D275: how much of a daily or hourly limit was used. A connection's id or a
     -- user id beside a number; no contact data.
     'app_counts',
+    -- D275: an email still to be sent about an app that was let in. The address
+    -- it goes to and two user ids, for three days at most.
+    'app_connection_notices',
     -- Counts and times of a member's large contact exports and deletions.
     'bulk_contact_notices',
     'data_exports', 'usage_events', 'usage_alerts', 'egress_events',

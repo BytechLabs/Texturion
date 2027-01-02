@@ -103,6 +103,15 @@ const SURFACES = [
     iosReason: "sign-in opens the web check from Features/Auth, and the app has no public forms",
   },
   {
+    key: "lou",
+    // Asking Lou in a chat, and what it proposes with Confirm, Dismiss and Undo (D323).
+    web: "lou",
+    android: null,
+    androidReason: "the phones get the same chat once the website's is through its reviews, and Lou is switched off for everybody until then",
+    ios: null,
+    iosReason: "the phones get the same chat once the website's is through its reviews, and Lou is switched off for everybody until then",
+  },
+  {
     key: "saved-views",
     // What a list shows, as its title: its queues, then its saved views.
     web: "saved-views",

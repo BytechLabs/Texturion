@@ -3,6 +3,30 @@ import type { WhatsNewEntry } from "./whats-new";
 
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
+    date: "2027-01-02",
+    title: "whatsNew.newCustomerQuestionsTitle",
+    body: "whatsNew.newCustomerQuestionsBody",
+    href: "/settings/automatic-texts",
+  },
+  {
+    date: "2027-01-02",
+    title: "whatsNew.customerPicksTitle",
+    body: "whatsNew.customerPicksBody",
+    href: "/tasks",
+  },
+  {
+    date: "2027-01-02",
+    title: "whatsNew.startWithNoSignalTitle",
+    body: "whatsNew.startWithNoSignalBody",
+    href: "/tasks",
+  },
+  {
+    date: "2027-01-01",
+    title: "whatsNew.textsToSeveralTitle",
+    body: "whatsNew.textsToSeveralBody",
+    href: "/inbox",
+  },
+  {
     date: "2027-01-01",
     title: "whatsNew.runningLateTitle",
     body: "whatsNew.runningLateBody",
@@ -49,29 +73,5 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
     title: "whatsNew.thisWasNotMeTitle",
     body: "whatsNew.thisWasNotMeBody",
     href: "/settings/account",
-  },
-  {
-    date: "2027-01-01",
-    title: "whatsNew.codeBeforePasswordTitle",
-    body: "whatsNew.codeBeforePasswordBody",
-    href: "/settings/account",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.askedBeforeTextingTitle",
-    body: "whatsNew.askedBeforeTextingBody",
-    href: "/tasks",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.doneSaysWhenTitle",
-    body: "whatsNew.doneSaysWhenBody",
-    href: "/tasks",
-  },
-  {
-    date: "2026-12-28",
-    title: "whatsNew.deletedTasksComeBackTitle",
-    body: "whatsNew.deletedTasksComeBackBody",
-    href: "/tasks",
   },
 ];

@@ -4,6 +4,8 @@
     "DELETE /v1/attachments/:id": ["Move a file to the Trash", "Mettre un fichier à la corbeille"],
     "POST /v1/blocked-senders": ["Block a number", "Bloquer un numéro"],
     "DELETE /v1/blocked-senders/:id": ["Unblock a number", "Débloquer un numéro"],
+    "POST /v1/calendar/attention/:id/resolve": ["Settle a visit the calendar disagrees on", "Régler une visite que l'agenda contredit"],
+    "DELETE /v1/calls/:id/voicemail": ["Move a voicemail to the Trash", "Mettre un message vocal à la corbeille"],
     "POST /v1/conversations": ["Send a first text", "Envoyer un premier texto"],
     "POST /v1/contacts": ["Add a customer", "Ajouter un client"],
     "PATCH /v1/contacts/:id": ["Change a customer", "Modifier un client"],
@@ -27,6 +29,12 @@
     "DELETE /v1/conversations/:id/snooze": ["Bring a conversation back", "Ramener une conversation"],
     "POST /v1/conversations/:id/tags": ["Tag a conversation", "Ajouter une étiquette à une conversation"],
     "DELETE /v1/conversations/:id/tags/:tag_id": ["Take a tag off a conversation", "Retirer une étiquette d'une conversation"],
+    "POST /v1/conversations/:id/read": ["Mark a conversation as read", "Marquer une conversation comme lue"],
+    "DELETE /v1/conversations/:id/read": ["Mark a conversation as unread", "Marquer une conversation comme non lue"],
+    "PUT /v1/conversations/:id/mute": ["Mute a conversation", "Mettre une conversation en sourdine"],
+    "DELETE /v1/conversations/:id/mute": ["Unmute a conversation", "Sortir une conversation de la sourdine"],
+    "PUT /v1/conversations/:id/follow": ["Follow a conversation", "Suivre une conversation"],
+    "DELETE /v1/conversations/:id/follow": ["Stop following a conversation", "Ne plus suivre une conversation"],
     "PUT /v1/dispatch/shifts": ["Set a shift", "Définir un quart de travail"],
     "POST /v1/dispatch/publish": ["Publish the plan", "Publier le plan"],
     "POST /v1/tasks/:id/photos/share": ["Make a link to a task's photos", "Créer un lien vers les photos d'une tâche"],
@@ -35,10 +43,20 @@
     "DELETE /v1/tasks/:id/photos/share": ["Turn off the link to a task's photos", "Désactiver le lien vers les photos d'une tâche"],
     "POST /v1/lead-sources": ["Add a source of customers", "Ajouter une source de clients"],
     "PATCH /v1/lead-sources/:id": ["Change a source of customers", "Modifier une source de clients"],
+    "PUT /v1/me/dashboard": ["Hide or show panels on For you", "Masquer ou afficher des panneaux de Pour vous"],
+    "PUT /v1/me/dashboard-layout": ["Arrange the panels on For you", "Disposer les panneaux de Pour vous"],
+    "DELETE /v1/members/:id": ["Take somebody off the team", "Retirer quelqu'un de l'équipe"],
+    "DELETE /v1/invites/:id": ["Take back an invitation", "Annuler une invitation"],
     "POST /v1/messages/send": ["Send a text", "Envoyer un texto"],
     "POST /v1/messages/:id/retry": ["Send a text again", "Renvoyer un texto"],
     "PATCH /v1/messages/:id": ["Change a text or note", "Modifier un texto ou une note"],
     "POST /v1/conversations/:id/payments": ["Record a payment", "Consigner un paiement"],
+    "PUT /v1/notification-prefs": ["Set your notifications", "Régler vos notifications"],
+    "POST /v1/notifications/mark-all-read": ["Mark all your notifications as read", "Marquer toutes vos notifications comme lues"],
+    "POST /v1/notifications/:id/read": ["Mark a notification as read", "Marquer une notification comme lue"],
+    "POST /v1/notifications/mark-read": ["Mark your notifications up to a time as read", "Marquer vos notifications comme lues jusqu'à un moment"],
+    "POST /v1/on-call": ["Put somebody on call", "Mettre quelqu'un de garde"],
+    "DELETE /v1/on-call/:id": ["Take an on-call shift away", "Retirer une garde"],
     "POST /v1/payment-requests/:id/paid": ["Mark a payment request as paid", "Marquer une demande de paiement comme payée"],
     "POST /v1/payment-requests/:id/unpaid": ["Mark a payment request as not paid", "Marquer une demande de paiement comme non payée"],
     "POST /v1/payment-requests/:id/remind": ["Send a reminder to pay", "Envoyer un rappel de paiement"],
@@ -63,6 +81,11 @@
     "PATCH /v1/scheduled-messages/:id": ["Change a scheduled text", "Modifier un texto programmé"],
     "DELETE /v1/scheduled-messages/:id": ["Cancel a scheduled text", "Annuler un texto programmé"],
     "POST /v1/scheduled-messages/:id/restore": ["Put a scheduled text back", "Rétablir un texto programmé"],
+    "POST /v1/saved-views": ["Save a view", "Enregistrer une vue"],
+    "PATCH /v1/saved-views/:id": ["Change a saved view", "Modifier une vue enregistrée"],
+    "DELETE /v1/saved-views/:id": ["Delete a saved view", "Supprimer une vue enregistrée"],
+    "POST /v1/saved-views/reorder": ["Put saved views in another order", "Changer l'ordre des vues enregistrées"],
+    "PUT /v1/saved-views/default": ["Choose the view a list opens with", "Choisir la vue à l'ouverture d'une liste"],
     "PATCH /v1/tags/:id": ["Change a tag", "Modifier une étiquette"],
     "DELETE /v1/tags/:id": ["Delete a tag", "Supprimer une étiquette"],
     "POST /v1/tags/:id/merge": ["Merge two tags", "Fusionner deux étiquettes"],
@@ -79,6 +102,8 @@
     "PATCH /v1/tasks/:id": ["Change a task", "Modifier une tâche"],
     "POST /v1/tasks/:id/tags": ["Tag a task", "Ajouter une étiquette à une tâche"],
     "DELETE /v1/tasks/:id/tags/:tag_id": ["Take a tag off a task", "Retirer une étiquette d'une tâche"],
+    "POST /v1/tasks/:id/subscription": ["Follow a task", "Suivre une tâche"],
+    "DELETE /v1/tasks/:id/subscription": ["Stop following a task", "Ne plus suivre une tâche"],
     "PUT /v1/tasks/:id/confirmation": ["Record whether a visit is confirmed", "Consigner si une visite est confirmée"],
     "PUT /v1/tasks/:id/reminders": ["Stop or restart the texts about a task", "Arrêter ou reprendre les textos d'une tâche"],
     "DELETE /v1/tasks/:id": ["Move a task to the Trash", "Mettre une tâche à la corbeille"],
@@ -162,6 +187,7 @@
   },
   "fieldsOf": {
     "POST /v1/conversations/:id/snooze kind": ["When it comes back", "À son retour"],
+    "PUT /v1/conversations/:id/mute duration": ["For", "Pendant"],
     "POST /v1/conversations body": ["Text", "Texto"],
     "POST /v1/messages/send body": ["Text", "Texto"],
     "POST /v1/scheduled-messages body": ["Text", "Texto"],
@@ -229,12 +255,13 @@
     }
   },
   "valuesOf": {
-    "POST /v1/conversations/:id/snooze kind": { "snooze": ["It returns to the inbox", "Elle revient dans la boîte de réception"], "follow_up": ["It returns as a follow-up to do", "Elle revient comme un suivi à faire"] }
+    "POST /v1/conversations/:id/snooze kind": { "snooze": ["It returns to the inbox", "Elle revient dans la boîte de réception"], "follow_up": ["It returns as a follow-up to do", "Elle revient comme un suivi à faire"] },
+    "PUT /v1/conversations/:id/mute duration": { "1h": ["An hour", "Une heure"], "8h": ["Eight hours", "Huit heures"], "1w": ["A week", "Une semaine"], "forever": ["Until you turn it back on", "Jusqu'à ce que vous la réactiviez"] }
   },
   "reaches": {
     "visit_time": [
-      "A customer who was told a time can be texted that it moved or was cancelled, and the reminders before the visit follow the new time.",
-      "Un client à qui une heure a été annoncée peut recevoir un texto disant qu'elle a changé ou qu'elle est annulée, et les rappels avant la visite suivent la nouvelle heure."
+      "The reminders before the visit follow the change. If the customer was told a time, a text about the change waits until somebody sends it.",
+      "Les rappels avant la visite suivent le changement. Si une heure a été annoncée au client, un texto sur le changement attend que quelqu'un l'envoie."
     ],
     "rating_ask": [
       "The customer can be asked by text how the work went.",

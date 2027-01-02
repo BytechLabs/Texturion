@@ -66,6 +66,39 @@ private func makeRoute(detailMessageId: String) -> @Sendable (String) -> String 
     }
 }
 
+/// A conversation that keeps what it is told, and remembers each change.
+private final class ChangingConversation: HTTPClient, @unchecked Sendable {
+    private let lock = NSLock()
+    private var status = "open"
+    private var assignee: String?
+    private var sent: [[String: String?]] = []
+    var changes: [[String: String?]] { lock.withLock { sent } }
+
+    init(assignee: String? = nil) { self.assignee = assignee }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let url = request.url ?? URL(string: "https://api.loonext.com/v1")!
+        let body = lock.withLock { () -> String in
+            if request.httpMethod == "PATCH", let data = request.httpBody,
+               let change = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                sent.append(change.mapValues { $0 as? String })
+                if let to = change["status"] as? String { status = to }
+                if let to = change["assigned_user_id"] { assignee = to as? String }
+            }
+            let path = url.path
+            if path.hasSuffix("/events") || path.hasSuffix("/pinned") { return emptyPageJSON }
+            if path.contains("/contacts/") { return contactJSON }
+            let whose = assignee.map { "\"\($0)\"" } ?? "null"
+            return detailJSON(messageId: "m1").replacingOccurrences(
+                of: #""status":"open","is_spam""#,
+                with: #""status":"\#(status)","assigned_user_id":\#(whose),"is_spam""#
+            )
+        }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        return (Data(body.utf8), response)
+    }
+}
+
 // MARK: - Merge (scrollback-preservation) fixtures
 
 /// Toggles whether page 1 carries the "missed" message yet — flipped by the
@@ -162,14 +195,15 @@ final class ThreadControllerResyncTests: XCTestCase {
 
     private func makeController(
         store: SessionStore,
-        route: @escaping @Sendable (String) -> String,
+        route: @escaping @Sendable (String) -> String = { _ in emptyPageJSON },
+        transport: (any HTTPClient)? = nil,
         outbox: Outbox = Outbox(),
         requestOutboxFlush: @escaping () -> Void = {}
     ) -> ThreadController {
         let api = ApiClient(
             sessionStore: store,
             auth: SupabaseAuth(),
-            transport: StubTransport(route: route)
+            transport: transport ?? StubTransport(route: route)
         )
         let meApi = MeApi(api: api)
         return ThreadController(
@@ -200,6 +234,46 @@ final class ThreadControllerResyncTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(20))
         }
         return predicate()
+    }
+
+    func testClosingOffersTheWayBackAndReopeningDoesNot() async throws {
+        let server = ChangingConversation()
+        let controller = makeController(store: seededStore(), transport: server)
+        controller.start()
+        let opened = await waitUntil { controller.conversation?.status == "open" }
+        XCTAssertTrue(opened)
+
+        controller.setStatus("closed")
+        let offered = await waitUntil { controller.notice != nil }
+        XCTAssertTrue(offered)
+        let notice = try XCTUnwrap(controller.notice)
+        XCTAssertEqual(notice.text, "Conversation closed")
+        XCTAssertEqual(notice.actionLabel, "Undo")
+
+        notice.action?()
+        let back = await waitUntil { controller.conversation?.status == "open" }
+        XCTAssertTrue(back)
+        XCTAssertEqual(server.changes, [["status": "closed"], ["status": "open"]])
+        XCTAssertEqual(controller.notice?.id, notice.id)
+    }
+
+    func testGivingItToSomebodyOffersTheWayBackToWhoeverHadIt() async throws {
+        let server = ChangingConversation(assignee: "u2")
+        let controller = makeController(store: seededStore(), transport: server)
+        controller.start()
+        let opened = await waitUntil { controller.conversation?.assigned_user_id == "u2" }
+        XCTAssertTrue(opened)
+
+        controller.setAssignee("u2")
+        controller.setAssignee("u1")
+        let offered = await waitUntil { controller.notice != nil }
+        XCTAssertTrue(offered)
+        XCTAssertEqual(controller.notice?.text, "Assigned to you")
+
+        controller.notice?.action?()
+        let back = await waitUntil { controller.conversation?.assigned_user_id == "u2" }
+        XCTAssertTrue(back)
+        XCTAssertEqual(server.changes, [["assigned_user_id": "u1"], ["assigned_user_id": "u2"]])
     }
 
     func testSendWritesTextPhotosAndRetryKeyBeforeStartingNetworkWork() throws {

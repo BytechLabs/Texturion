@@ -105,16 +105,19 @@ internal fun TaskList(
     modifier: Modifier = Modifier,
     /** How much of the foot of the list the selection bar covers. */
     barHeight: Dp = 0.dp,
+    /** New tasks that wait for a signal. */
+    waiting: (@Composable () -> Unit)? = null,
 ) {
     val groups = remember(tasks, now) { groupTasks(tasks, now) }
     var opened by remember { mutableStateOf(emptySet<TaskGroup>()) }
 
     LazyColumn(
         modifier.fillMaxSize(),
-        state = rememberListFromTop(groups.firstOrNull()?.group),
+        state = rememberListFromTop(if (waiting == null) groups.firstOrNull()?.group else "waiting"),
         contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight)),
     ) {
-        if (tasks.isEmpty()) item(key = "empty") { EmptyTasks(onShowAll) }
+        if (waiting != null) item(key = "waiting") { waiting() }
+        else if (tasks.isEmpty()) item(key = "empty") { EmptyTasks(onShowAll) }
         for ((group, rows) in groups) {
             val shown = if (group in opened) rows else rows.take(GROUP_PREVIEW)
             val namedDay = group == TaskGroup.Today || group == TaskGroup.Tomorrow

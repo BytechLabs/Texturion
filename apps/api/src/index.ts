@@ -8,7 +8,7 @@ import { securityHeaders } from "./http/security-headers";
 import { sweepDeletedAttachments } from "./attachments/sweep";
 import { companyContext } from "./auth/company";
 import { jwtAuth } from "./auth/jwt";
-import { sendSecondFactorNotices } from "./auth/account-notices";
+import { sendAppNotices, sendSecondFactorNotices } from "./auth/account-notices";
 import { closeEndedSessions } from "./auth/revoke-sessions";
 import { sendWorkspaceMfaNotices } from "./auth/workspace-mfa-notices";
 import { runGraceJob } from "./billing/grace";
@@ -36,6 +36,7 @@ import { servesRigRoutes } from "./environments/policy";
 import { callerNetwork } from "./public-links/guard";
 import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runFrontDeskJob } from "./messaging/front-desk";
 import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
@@ -120,6 +121,7 @@ import { savedViewsRoutes } from "./routes/saved-views";
 import { webhooksRoutes } from "./routes/webhooks";
 import { publicApiRoutes } from "./routes/public-api";
 import { apiKeysRoutes } from "./routes/api-keys";
+import { appConnectionRoutes } from "./routes/app-connections";
 import { appRequestRoutes } from "./routes/app-requests";
 import { appointmentReminderRoutes } from "./routes/appointment-reminders";
 import { onCallRoutes } from "./routes/on-call";
@@ -167,6 +169,7 @@ import { tagsRoutes } from "./routes/tags";
 import { tasksRoutes } from "./routes/tasks";
 import { dispatchRoutes } from "./routes/dispatch";
 import { plannerRoutes } from "./routes/planner";
+import { visitOfferRoutes } from "./routes/visit-offers";
 import { recordActivityRoutes } from "./routes/record-activity";
 import { taskActivityRoutes } from "./routes/task-activity";
 import { taskChecklistRoutes } from "./routes/task-checklist";
@@ -421,6 +424,7 @@ app.route("/v1", savedViewsRoutes);
 app.route("/v1", webhooksRoutes);
 app.route("/v1", apiKeysRoutes);
 app.route("/v1", appRequestRoutes);
+app.route("/v1", appConnectionRoutes);
 // #243: the public surface. Mounted at the ROOT rather than under /v1 because
 // it carries its own version in the path and its own credential — a shared
 // prefix is how a key ends up reaching a route nobody scoped.
@@ -439,6 +443,7 @@ app.route("/v1", conversationsRoutes);
 app.route("/v1", tasksRoutes); // D17 tasks + GET /v1/conversations/:id/tasks
 app.route("/v1", dispatchRoutes);
 app.route("/v1", plannerRoutes);
+app.route("/v1", visitOfferRoutes);
 app.route("/v1", taskActivityRoutes); // #689 E task history + comments
 app.route("/v1", taskChecklistRoutes); // D236 the task's checklist
 app.route("/v1", recordActivityRoutes); // #714 one activity timeline for every record
@@ -726,6 +731,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // a Telnyx stall in the carrier-bound job below must not delay it.
     job("job:batch-flush", runBatchFlush),
     job("job:pending-inbound-notifications", runPendingInboundNotifications),
+    job("job:front-desk", runFrontDeskJob),
     job("job:scheduled-send", runScheduledSendJob),
     // D337: the emails about giving a workspace back.
     job("job:support-work", doSupportWork),
@@ -754,6 +760,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     job("job:webhook-disable-emails", runWebhookDisableEmails),
     job("job:waiting-emails", sendWaitingEmails),
     job("job:second-factor-notices", sendSecondFactorNotices),
+    job("job:app-notices", sendAppNotices),
     job("job:close-ended-sessions", closeEndedSessions),
     job("job:deliver-state-transitions", deliverStateTransitions),
     // #243: a slow receiver chosen by a customer must not delay recovery jobs.

@@ -324,4 +324,27 @@ final class GettingStartedLogicTests: XCTestCase {
         XCTAssertFalse(store.isDismissed("co-1", .doingTheJob))
         XCTAssertFalse(store.isDismissed("co-2", .setup))
     }
+
+    /// A card that comes in after the conversations pushes them down under somebody's thumb.
+    @MainActor
+    func testTheListAsItWasLastReadIsThereFromTheStart() {
+        let suiteName = "started-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = StartedDismissals(defaults: defaults)
+        func me(_ userId: String) -> Me {
+            Me(user_id: userId, display_name: "Jo Painter", memberships: [], email_state: nil, company: nil)
+        }
+        let steps = memberSteps(firsts(replied: true))
+
+        XCTAssertEqual(store.remembered(.doingTheJob, companyId: "co-1", me: me("u1"), locale: nil), [])
+        store.keep(steps, .doingTheJob, companyId: "co-1", me: me("u1"))
+        XCTAssertEqual(store.remembered(.doingTheJob, companyId: "co-1", me: me("u1"), locale: nil), steps)
+        // Nobody else who signs in on this phone, and no other workspace.
+        XCTAssertEqual(store.remembered(.doingTheJob, companyId: "co-1", me: me("u2"), locale: nil), [])
+        XCTAssertEqual(store.remembered(.doingTheJob, companyId: "co-2", me: me("u1"), locale: nil), [])
+        // Setting up needs the workspace to have paid.
+        store.keep(steps, .setup, companyId: "co-1", me: me("u1"))
+        XCTAssertEqual(store.remembered(.setup, companyId: "co-1", me: me("u1"), locale: nil), [])
+    }
 }

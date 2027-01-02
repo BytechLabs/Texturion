@@ -95,7 +95,7 @@ struct PaymentsSectionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !account.requirements_due.isEmpty {
-                    requirements(account.requirements_due)
+                    requirements(account.requirements_due, deadline: account.requirements_deadline)
                 }
 
                 if let label = account.action {
@@ -156,11 +156,11 @@ struct PaymentsSectionView: View {
     }
 
     /// What Stripe is still waiting for, in words an owner can act on.
-    private func requirements(_ due: [String]) -> some View {
+    private func requirements(_ due: [String], deadline: String?) -> some View {
         var seen = Set<String>()
         let labels = due.map { payoutRequirementCopy($0, appLocale) }.filter { seen.insert($0).inserted }
         return VStack(alignment: .leading, spacing: 3) {
-            Text(AppStrings.translate(appLocale, "payments.stripeNeeds"))
+            Text(stripeNeedsLine(deadline, appLocale))
                 .font(.golos(12.5, weight: .semibold))
                 .foregroundStyle(BrandColor.overdueAmber)
             ForEach(labels, id: \.self) { label in

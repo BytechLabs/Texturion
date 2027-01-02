@@ -415,6 +415,15 @@ private val HOURS_EN = mapOf(
         "first thing. If this is an emergency, reply URGENT and we'll call you.",
     "settings.ratingAskDefault" to
         "Thanks for having {business_name} out. How did it go? Reply with a number from 1 to 5 - 5 is great.",
+    "settings.frontDeskLabel" to "Ask new customers a few questions",
+    "settings.frontDeskBody" to "Somebody new gets these by text when nobody answers, one at a time, until you write back.",
+    "settings.frontDeskAddress" to "Address",
+    "settings.frontDeskPhoto" to "Photo",
+    "settings.frontDeskName" to "Name",
+    "settings.frontDeskOther" to "Your own",
+    "settings.frontDeskAdd" to "Add a question",
+    "settings.frontDeskRemove" to "Remove “{question}”",
+    "settings.frontDeskAfter" to "Then they get “{thanks}” Never ask for card or ID numbers.",
     "settings.autoMessageClear" to "Clear the box to go back to the default.",
 )
 
@@ -445,6 +454,15 @@ private val HOURS_FR = mapOf(
         "vous appellerons.",
     "settings.ratingAskDefault" to
         "Merci d'avoir fait appel a {business_name}. Comment cela s'est-il passe? Repondez avec un chiffre de 1 a 5 - 5 est excellent.",
+    "settings.frontDeskLabel" to "Poser quelques questions aux nouveaux clients",
+    "settings.frontDeskBody" to "Quand personne ne répond, un nouveau client les reçoit par texto, une à la fois, jusqu'à ce que vous répondiez.",
+    "settings.frontDeskAddress" to "Adresse",
+    "settings.frontDeskPhoto" to "Photo",
+    "settings.frontDeskName" to "Nom",
+    "settings.frontDeskOther" to "La vôtre",
+    "settings.frontDeskAdd" to "Ajouter une question",
+    "settings.frontDeskRemove" to "Retirer « {question} »",
+    "settings.frontDeskAfter" to "Ensuite, il reçoit « {thanks} » Ne demandez jamais de numéro de carte ou de pièce d'identité.",
     "settings.autoMessageClear" to "Videz le champ pour revenir au texte par défaut.",
 )
 

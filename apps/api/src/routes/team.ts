@@ -429,7 +429,7 @@ teamRoutes.get("/members/:id/holdings", requireCapability("team.manage"), async 
 });
 
 /** Where a leaver's open work goes. Omitted = released to the whole crew. */
-const offboardSchema = z.object({
+export const offboardSchema = z.object({
   reassign_to: z.uuid().nullable().optional(),
 });
 

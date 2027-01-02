@@ -29,7 +29,7 @@ export const onCallRoutes = new Hono<AppEnv>();
 /** A shift longer than this is somebody who forgot to set an end. */
 const MAX_SHIFT_DAYS = 31;
 
-const shiftSchema = z
+export const shiftSchema = z
   .object({
     user_id: z.uuid(),
     phone_number_id: z.uuid().nullable().optional(),

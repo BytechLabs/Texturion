@@ -165,6 +165,11 @@ internal fun MessageBubble(
     ownNote: Boolean = false,
     /** The last thing said, and ours: whether it arrived is news. */
     showsArrival: Boolean = false,
+    /** The last of the texts that also went to these people. */
+    showsOthers: Boolean = false,
+    /** Somebody who can't write to the customer isn't told who gets a reply. */
+    canReply: Boolean = false,
+    onOpenContact: ((contactId: String) -> Unit)? = null,
     /** The task it became, once its day is loaded. */
     task: TaskRow? = null,
     /** Its menu is open, and this shows which one that is about. */
@@ -246,7 +251,9 @@ internal fun MessageBubble(
         }
         val made = taskOf(message).takeUnless { done || task?.task?.done == true }
         val unsent = outbound && (message.status == MessageStatus.FAILED || message.status == MessageStatus.QUEUED)
+        val others = message.also_to?.takeIf { showsOthers && it.isNotEmpty() }
         when {
+            others != null -> OthersLine(others, authorName.takeIf { canReply }, onOpenContact, onSelectPhone)
             unsent || (showsArrival && made == null) -> DeliveryLine(message, onRetry, onSendAgain, onCall)
             made != null -> TaskWords(made, ours = outbound, onOpenTask)
         }
@@ -371,18 +378,16 @@ private fun phonesPressable(body: String, onSelect: ((String) -> Unit)?): Annota
         append(body)
         if (onSelect == null) return@buildAnnotatedString
         for (phone in messagePhones(body)) {
-            addLink(
-                LinkAnnotation.Clickable(
-                    tag = phone.e164,
-                    styles = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
-                    linkInteractionListener = { onSelect(phone.e164) },
-                ),
-                phone.start,
-                phone.end,
-            )
+            addLink(pressable(phone.e164, onSelect), phone.start, phone.end)
         }
     }
 }
+
+internal fun pressable(id: String, onSelect: (String) -> Unit) = LinkAnnotation.Clickable(
+    tag = id,
+    styles = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline)),
+    linkInteractionListener = { onSelect(id) },
+)
 
 /** A message's photos, then its recordings, then its other files. */
 @Composable

@@ -19,6 +19,7 @@ import { messageReceivedEvent, restMatch, rpcMatch, storageUploadMatch, stubRout
 import type { Stub, StubCall } from '../test/messaging-support';
 import { completeEnv, requireString, stubFetch } from '../test/support';
 import { handleInboundMessage } from "./inbound";
+import type { InboundCompany } from "./inbound";
 import type { TelnyxEvent } from "./types";
 import { EMAIL_URL, emailIn } from "../test/email-support";
 
@@ -99,7 +100,7 @@ function serve(...stubs: Stub[]) {
   );
 }
 
-function numberStub(companies?: { telnyx_messaging_profile_id: string }): Stub {
+function numberStub(companies?: Partial<InboundCompany>): Stub {
   return stubRoute(restMatch(env, "GET", "phone_numbers"), () => [
     { id: NUMBER_ID, company_id: COMPANY_ID, status: "active", companies },
   ]);
@@ -655,6 +656,20 @@ describe("handleInboundMessage — notify runs before media download", () => {
 
     expect(thread.calls[0].body).toMatchObject({ p_occurred_at: occurredAt });
     expect(away.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["names who else got a group text, without the sender and our number",
+      ["+16135551000", "+16135550100", "+16135552000", "+16135553000", "+16135552000"], ["+16135552000", "+16135553000"]],
+    ["reads the numbers from records too, and leaves out what isn't one",
+      [{ phone_number: "+16135552000" }, { phone_number: "someone@example.com" }, null, 7], ["+16135552000"]],
+    ["says nothing of others for a text to us alone", ["+16135550100"], undefined],
+    ["ignores a list that isn't one", "+16135552000", undefined],
+  ])("%s", async (_name, cc, expected) => {
+    const thread = threadStub({});
+    serve(numberStub(), thread, awayDisabledStub());
+    await handleInboundMessage(env, inboundEvent({ from: "+16135551000", to: "+16135550100", cc }));
+    expect((thread.calls[0].body as Record<string, unknown>).p_also_to).toEqual(expected);
   });
 
   it("asks the threading transaction to record a texted opt-out hint", async () => {
@@ -1690,5 +1705,47 @@ describe("handleInboundMessage — a keyword with punctuation is still the keywo
     await handleInboundMessage(env, inboundEvent({ text, autoresponseType: "HELP" }));
 
     expect(away.claim.calls).toHaveLength(0);
+  });
+
+  /** The front desk is on here and would talk with this customer. */
+  function frontDeskStubs(isAsking: boolean) {
+    const number = numberStub({ name: "Ace Plumbing", country: "CA", timezone: "America/Toronto", front_desk_enabled: true });
+    const hear = stubRoute(rpcMatch(env, "front_desk_hear"), () => Response.json(isAsking));
+    return { hear, stubs: [number, hear, stubRoute(rpcMatch(env, "api_evaluate_flags"), () => ({}))] };
+  }
+
+  it.each([[true, 0], [false, 1]])("when the front desk asking is %s, the away reply goes %i times", async (isAsking, times) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AFTER_HOURS);
+    const away = awayLiveStubs();
+    const desk = frontDeskStubs(isAsking);
+    serve(...desk.stubs, threadStub({}), ...away.stubs);
+
+    await handleInboundMessage(env, inboundEvent({ text: "My shower valve is leaking" }));
+
+    expect(desk.hear.calls).toHaveLength(1);
+    expect(desk.hear.calls[0].body).toMatchObject({
+      p_company_id: COMPANY_ID, p_conversation_id: CONVERSATION_ID, p_message_id: MESSAGE_ID, p_phone: "+16135551000", p_leave: false,
+    });
+    expect(away.claim.calls).toHaveLength(times);
+  });
+
+  it.each(["Stop.", "HELP", "START", "AIDE"])("the front desk leaves %j to a person", async (text) => {
+    const { optOutUpsert, optOutRevoke, events, reminderLookup } = keywordStubs();
+    const desk = frontDeskStubs(false);
+    serve(...desk.stubs, threadStub({}), optOutUpsert, optOutRevoke, events, reminderLookup, ...awayLiveStubs().stubs);
+
+    await handleInboundMessage(env, inboundEvent({ text })).catch(() => {});
+
+    expect(desk.hear.calls[0].body).toMatchObject({ p_leave: true });
+  });
+
+  it("the front desk never hears a text that came in before", async () => {
+    const desk = frontDeskStubs(false);
+    serve(...desk.stubs, threadStub({ created: false }), ...awayLiveStubs().stubs);
+
+    await handleInboundMessage(env, inboundEvent({ text: "My shower valve is leaking" }));
+
+    expect(desk.hear.calls).toHaveLength(0);
   });
 });

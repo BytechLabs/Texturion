@@ -19,6 +19,7 @@ import com.loonext.android.core.snooze.DeferralKind
 import com.loonext.android.core.snooze.SnoozeLead
 import com.loonext.android.core.snooze.snoozeReturnLabel
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.core.model.ConversationStatus
 import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.Conversation
 import com.loonext.android.core.model.ConversationDetail
@@ -47,6 +48,8 @@ import com.loonext.android.features.tasks.TextQuestion
 import com.loonext.android.features.compose.StagedFile
 import com.loonext.android.features.compose.StagedPhoto
 import com.loonext.android.features.compose.forOutbox
+import com.loonext.android.features.tasks.VisitOffer
+import com.loonext.android.features.tasks.whoOptedOut
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
@@ -54,6 +57,8 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
@@ -94,6 +99,7 @@ private data class ThreadSnapshot(
     val pinnedMessages: List<Message>,
     val notes: List<Message>,
     val tasks: List<Task>?,
+    val offers: List<VisitOffer>,
     val members: List<Member>,
     val contact: Contact?,
     val company: CompanyView?,
@@ -263,6 +269,14 @@ class ThreadController(
     var conversationTasks by mutableStateOf<LoadState<List<Task>>?>(null)
         private set
 
+    /** D277: the times they were texted for those tasks, read with them. */
+    internal var visitOffers by mutableStateOf<List<VisitOffer>>(emptyList())
+        private set
+
+    /** The time they picked is being booked. */
+    internal var bookingPicked by mutableStateOf(false)
+        private set
+
     private var loadedNotes by mutableStateOf<List<Message>>(emptyList())
 
     /** The crew's notes, newest first, whether or not the texts go back that far. */
@@ -318,6 +332,35 @@ class ThreadController(
     fun booked() {
         taskChangedTick++
         scope.launch { refreshTasks() }
+    }
+
+    /** They were texted the times they can pick from. */
+    fun offered(news: String) {
+        notify(news)
+        taskChangedTick++
+        refreshAfterReconnect()
+    }
+
+    /** Books the time they answered with, when that couldn't happen by itself. */
+    fun bookPicked(offerId: String) {
+        if (bookingPicked) return
+        bookingPicked = true
+        scope.launch {
+            try {
+                val booked = repo.visitOffers(companyId).book(offerId)
+                textQuestion.ask(companyId, setOf(booked.task_id), booked.offers, null)
+                if (booked.offers.all { it.opted_out }) {
+                    notify(whoOptedOut(booked.offers, locale ?: MessageLocale.EN) ?: say("contactsTasks.offerBooked"))
+                }
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                notify(cause.userMessageForReader())
+            }
+            taskChangedTick++
+            refreshTasks()
+            bookingPicked = false
+        }
     }
 
     /** One of our own sentences, in the reader's language. See [locale]. */
@@ -665,6 +708,7 @@ class ThreadController(
         pinnedMessages = snapshot.pinnedMessages
         loadedNotes = snapshot.notes
         conversationTasks = snapshot.tasks?.let { LoadState.Ready(it) }
+        visitOffers = snapshot.offers
         members = snapshot.members
         contact = snapshot.contact
         company = snapshot.company
@@ -691,6 +735,7 @@ class ThreadController(
                 pinnedMessages = pinnedMessages,
                 notes = loadedNotes,
                 tasks = (conversationTasks as? LoadState.Ready)?.value,
+                offers = visitOffers,
                 members = members,
                 contact = contact,
                 company = company,
@@ -813,9 +858,13 @@ class ThreadController(
         scope.launch { refreshTasks() }
     }
 
-    private suspend fun refreshTasks() {
+    private suspend fun refreshTasks() = coroutineScope {
+        // Both are shown at once, so a task never says one thing and then the other.
+        val offers = async { runCatching { repo.visitOffers(companyId).ofConversation(conversationId) }.getOrNull() }
         try {
-            conversationTasks = LoadState.Ready(repo.conversationTasks(companyId, conversationId).data)
+            val tasks = repo.conversationTasks(companyId, conversationId).data
+            visitOffers = offers.await() ?: visitOffers
+            conversationTasks = LoadState.Ready(tasks)
             persistSnapshot()
         } catch (cause: Exception) {
             // What was read before is still the best there is to show.
@@ -1365,9 +1414,14 @@ class ThreadController(
     }
 
     fun setStatus(status: String) {
+        val before = conversation?.status
         scope.launch {
             try {
                 applyConversationRow(repo.setStatus(companyId, conversationId, status))
+                // #295: closing takes it out of the inbox, the one status with no way back in sight.
+                if (status == ConversationStatus.CLOSED && before != null && before != status) {
+                    offerUndo(say("inbox.conversationClosed")) { setStatus(before) }
+                }
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
@@ -1393,13 +1447,28 @@ class ThreadController(
     }
 
     fun setAssignee(userId: String?) {
+        val before = conversation?.assigned_user_id
+        if (userId != before) giveTo(userId) { offerUndo(whoseNow(userId)) { giveTo(before) } }
+    }
+
+    private fun giveTo(userId: String?, done: () -> Unit = {}) {
         scope.launch {
             try {
                 applyConversationRow(repo.setAssignee(companyId, conversationId, userId))
+                done()
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 notify(cause.userMessageForReader())
             }
+        }
+    }
+
+    private fun whoseNow(userId: String?): String = when (userId) {
+        null -> say("thread.unassigned")
+        meUserId -> say("thread.assignedToYou")
+        else -> {
+            val name = members.firstOrNull { it.user_id == userId }?.display_name.orEmpty()
+            say("thread.assignedTo", "name" to name.ifBlank { say("thread.teammate") })
         }
     }
 

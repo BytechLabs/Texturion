@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import { emptyThread, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, snippetFromMessage, threadApplyStatus, threadInversePatch, threadMergePage, threadPatchMessage, threadUpsertMessages } from './cache';
+import { emptyThread, findListRow, listApplyConversation, listPatchConversation, listSetUnread, pinMutationPatch, rowText, snippetFromMessage, threadApplyStatus, threadInversePatch, threadMergePage, threadPatchMessage, threadUpsertMessages } from './cache';
 import type { ConversationListData, ThreadData } from './cache';
 import { keys } from "./keys";
 import type {
@@ -422,6 +422,19 @@ describe("listPatchConversation / listSetUnread", () => {
   });
 });
 
+describe(rowText, () => {
+  const said = (direction: string, time: string, automated = false) => ({ direction, automated, created_at: `2026-07-01T${time}:00Z` });
+  it("is what they wrote when the app answered it by itself, and otherwise the newest", () => {
+    const [answer, theirs] = [said("outbound", "10:01", true), said("inbound", "10:00")];
+    expect(rowText([answer, said("outbound", "10:00", true), theirs])).toBe(theirs);
+    expect(rowText([said("outbound", "10:02"), theirs])).toMatchObject({ direction: "outbound" });
+    expect(rowText([answer, said("outbound", "10:00"), theirs])).toBe(answer);
+    expect(rowText([answer, said("inbound", "08:00")])).toBe(answer);
+    expect(rowText([answer])).toBe(answer);
+    expect(rowText([answer].slice(1))).toBeUndefined();
+  });
+});
+
 describe(snippetFromMessage, () => {
   it("maps a message to the G4 list-row snippet embed", () => {
     expect(
@@ -431,6 +444,7 @@ describe(snippetFromMessage, () => {
     ).toEqual({
       id: "m1",
       direction: "note",
+      automated: false,
       body: "check the valves",
       created_at: T1,
       has_attachments: false,

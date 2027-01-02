@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.41.0](https://github.com/BytechLabs/Texturion/compare/api-v0.40.0...api-v0.41.0) (2027-01-01)
+
+
+### Features
+
+* **api:** whoever says they are on their way goes on the visit ([0f5db93](https://github.com/BytechLabs/Texturion/commit/0f5db93da8d20db56bfcbb15dc0e94d1506da2b3))
+* **clients:** colleagues' changes show at once, nothing is lost ([#1643](https://github.com/BytechLabs/Texturion/issues/1643)) ([2503f2c](https://github.com/BytechLabs/Texturion/commit/2503f2c69e0395f7937c937e49ea7a941f364417))
+* **clients:** nothing speaks of a crew when you work alone ([a982a7c](https://github.com/BytechLabs/Texturion/commit/a982a7c48bd72b38e84611471fe9d21e08f2872d))
+* **clients:** push today's visits back when you run late ([e8afff4](https://github.com/BytechLabs/Texturion/commit/e8afff4ac1addf0052a7479e8d46f594c5747e38))
+* **web:** people can try Loonext before they sign up ([#1665](https://github.com/BytechLabs/Texturion/issues/1665)) ([a065e9c](https://github.com/BytechLabs/Texturion/commit/a065e9c5880412a7ac808a17544a2e426887dab4))
+
+
+### Bug Fixes
+
+* **api:** a task booked again is no longer called overdue ([c96c253](https://github.com/BytechLabs/Texturion/commit/c96c25388232ac68d8043654127755a77602f684))
+* **api:** customers can call while a payment is late ([#1668](https://github.com/BytechLabs/Texturion/issues/1668)) ([dc929f2](https://github.com/BytechLabs/Texturion/commit/dc929f2778603f23512764cf1560b26509d295f7))
+* **api:** texts say the right name and hour ([#1671](https://github.com/BytechLabs/Texturion/issues/1671)) ([e2e2340](https://github.com/BytechLabs/Texturion/commit/e2e2340de6464168a90287242854e2fc4489fcb0))
+* **api:** the crew hears when one person can't ([#1673](https://github.com/BytechLabs/Texturion/issues/1673)) ([7367cae](https://github.com/BytechLabs/Texturion/commit/7367cae9784523119d789b1e56731840631f96c4))
+* **clients:** a customer without a name is their number on a task ([846e33a](https://github.com/BytechLabs/Texturion/commit/846e33afd2e58ab0c412f4f389c54c98a4b266d6))
+
+
+### Performance
+
+* **api:** three slow database questions are quick ([#1659](https://github.com/BytechLabs/Texturion/issues/1659)) ([e7607ec](https://github.com/BytechLabs/Texturion/commit/e7607ecc23f2f235fc5dd27ccfc259388c1667b4))
+
 ## [0.40.0](https://github.com/BytechLabs/Texturion/compare/api-v0.39.0...api-v0.40.0) (2027-01-01)
 
 

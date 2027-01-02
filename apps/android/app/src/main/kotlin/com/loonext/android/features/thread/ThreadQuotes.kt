@@ -144,6 +144,8 @@ fun threadQuotes(
     currency: BillingCurrency,
     /** Opens the planner with this task's booking up. */
     onBook: (taskId: String) -> Unit,
+    /** Tasks their customer can pick a time for. Those say so themselves, so their quote doesn't ask for a day too. */
+    offered: Set<String> = emptySet(),
     /** Null while the workspace can't take money. */
     onAskForPayment: ((Quote) -> Unit)?,
     /** Whether a card can pay it, or it can only be written down. */
@@ -320,6 +322,7 @@ fun threadQuotes(
             quote = quote,
             now = now,
             canAct = canAct,
+            offered = quote.task?.id in offered,
             sending = sendingId == quote.id,
             onSend = { send(quote.id) },
             onSendAgain = { messageId -> textCustomer(quote.id) { onSendAgain(messageId) } },
@@ -479,6 +482,8 @@ internal fun quoteLine(
     quote: Quote,
     now: Long,
     canAct: Boolean,
+    /** The customer was texted times for it. */
+    offered: Boolean = false,
     sending: Boolean,
     onSend: () -> Unit,
     onSendAgain: (messageId: String) -> Unit = {},
@@ -496,7 +501,7 @@ internal fun quoteLine(
     val status = quote.shownStatus(now)
     val open = status == QuoteStatus.SENT || status == QuoteStatus.VIEWED
     fun allowed(action: String) = canAct && quote.allowed_actions?.contains(action) == true
-    val toBook = quote.task?.takeIf { canAct && !it.booked }
+    val toBook = quote.task?.takeIf { canAct && !it.booked && !offered }
     val booked = status == QuoteStatus.ACCEPTED && quote.task?.booked == true
     val failed = quote.failed_text
     // A quote keeps the currency it was written in.

@@ -53,7 +53,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     fileName: "Messages",
     columns:
       "id,conversation_id,direction,body,status,sent_by_user_id,done_at,created_at,source," +
-      "reaction_emoji,reaction_to_message_id,reaction_removed",
+      "also_to,reaction_emoji,reaction_to_message_id,reaction_removed",
     liveOnly: true,
     parent: "conversations",
   },
@@ -78,6 +78,12 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     table: "task_schedule_blocks",
     fileName: "Bookings",
     columns: "id,task_id,assignee_id,starts_at,ends_at,locked",
+    parent: "tasks",
+  },
+  {
+    table: "visit_offers",
+    fileName: "Offered times",
+    columns: "id,task_id,conversation_id,times,assignee_ids,created_by,created_at,expires_at,picked,booked_at",
     parent: "tasks",
   },
   {

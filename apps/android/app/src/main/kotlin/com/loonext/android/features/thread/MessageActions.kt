@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
@@ -25,11 +26,16 @@ import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +60,7 @@ import com.loonext.android.features.compose.AttachmentPicker
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.MessageActionId
 import com.loonext.android.ui.common.RecordViewer
+import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.messageActions
 import com.loonext.android.ui.common.visible
 import com.loonext.android.ui.common.rememberHaptics
@@ -83,19 +90,33 @@ fun MessageActionsSheet(
     onCopied: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    /** The line under it already names who else got it. */
+    showsOthers: Boolean = false,
 ) {
     val clipboard = LocalClipboardManager.current
     val haptics = rememberHaptics()
+    var selecting by remember { mutableStateOf(false) }
     AppSheet(onDismissRequest = onDismiss) {
         // #180 contract: sheet roots scroll so rows are reachable at ANY
         // viewport height (inert on tall screens).
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(
-                messageDetails(message, authorName, theirZone, LocalAppLocale.current),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                if (selecting) t("thread.selectMessageText") else messageDetails(message, authorName, theirZone, showsOthers, LocalAppLocale.current),
+                style = if (selecting) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
+                color = if (selecting) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = (if (selecting) Modifier.asHeading() else Modifier).padding(horizontal = 20.dp, vertical = 8.dp),
             )
+            if (selecting) {
+                SelectionContainer {
+                    Text(
+                        message.body,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+                return@Column
+            }
             // #712: the rows ARE the message's action list. The long-press sheet is
             // the only surface a bubble has, and it draws what messageActions says.
             messageActions(message, viewer, meUserId)
@@ -113,6 +134,10 @@ fun MessageActionsSheet(
                                 clipboard.setText(AnnotatedString(message.body))
                                 onCopied()
                                 onDismiss()
+                            }
+                            MessageActionId.SELECT_TEXT -> {
+                                haptics.tap()
+                                selecting = true
                             }
                             MessageActionId.EDIT -> {
                                 haptics.tap()
@@ -159,7 +184,7 @@ fun MessageActionsSheet(
 }
 
 /** Who, when and whether it arrived: what a text leaves out, said in its menu (D245). */
-internal fun messageDetails(message: Message, authorName: String, theirZone: ZoneId?, locale: String): String {
+internal fun messageDetails(message: Message, authorName: String, theirZone: ZoneId?, showsOthers: Boolean, locale: String): String {
     val at = parseServerTime(message.created_at)
     val theirs = theirZone?.takeIf { at != null && it.rules.getOffset(at) != ZoneId.systemDefault().rules.getOffset(at) }
     return listOfNotNull(
@@ -174,6 +199,7 @@ internal fun messageDetails(message: Message, authorName: String, theirZone: Zon
             message.direction == MessageDirection.OUTBOUND && message.status == MessageStatus.DELIVERED
         },
         message.edited_at?.let { AppStrings.translate(locale, "contactsTasks.commentEdited") },
+        message.also_to?.takeIf { !showsOthers && it.isNotEmpty() }?.let { alsoSentTo(it, locale).replaceFirstChar(Char::lowercase) },
     ).joinToString(", ")
 }
 
@@ -199,6 +225,7 @@ internal fun AddFilesSheet(picker: AttachmentPicker, onDismiss: () -> Unit) {
 
 private fun messageActionIcon(id: String): ImageVector = when (id) {
     MessageActionId.COPY_TEXT -> Icons.Outlined.ContentCopy
+    MessageActionId.SELECT_TEXT -> Icons.Outlined.SelectAll
     MessageActionId.EDIT -> Icons.Outlined.Edit
     MessageActionId.RETRY -> Icons.Outlined.Refresh
     MessageActionId.DONE -> Icons.Outlined.CheckCircle
@@ -220,7 +247,7 @@ private fun messageActionIcon(id: String): ImageVector = when (id) {
  * everywhere.
  */
 @Composable
-private fun ActionRow(
+internal fun ActionRow(
     icon: ImageVector,
     label: String,
     /** Null = an action. Non-null = a state, drawn with a trailing mark. */

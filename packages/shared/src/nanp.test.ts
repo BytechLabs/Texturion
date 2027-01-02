@@ -7,7 +7,28 @@ import {
   messagePhones,
   NANP_AREA_CODES,
   NANP_TIMEZONES,
+  normalizeNanpInput,
 } from "./nanp";
+
+describe(normalizeNanpInput, () => {
+  it.each([
+    "\u202A+1 (416) 555\u20110182\u202C",
+    "416\u2013555\u20130182",
+    "tel:+14165550182",
+    "TEL: 416-555-0182",
+    "416/555-0182",
+    "1 (416) / 555-0182",
+    "\u00A0416\u00A0555\u00A00182\uFEFF",
+  ])("reads %j as it was copied", (copied) => {
+    expect(normalizeNanpInput(copied)).toBe("+14165550182");
+  });
+
+  it("takes neither a date nor a number with something missing", () => {
+    for (const text of ["2027/01/01 09", "416/555-018", "416-555-0182 x12", "tel:"]) {
+      expect(normalizeNanpInput(text), text).toBeNull();
+    }
+  });
+});
 
 describe("message phone links", () => {
   it("preserves the formatted number and separates distinct destinations", () => {

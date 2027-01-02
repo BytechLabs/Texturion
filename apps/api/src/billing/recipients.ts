@@ -24,8 +24,9 @@ export async function billingRecipientsByLocale(
   db: SupabaseClient,
   companyId: string,
   companyLocale: string | null | undefined,
+  capability: Capability = "billing.manage",
 ): Promise<Map<Locale, string[]>> {
-  const users = await billingRecipientUsers(db, companyId, "billing.manage");
+  const users = await billingRecipientUsers(db, companyId, capability);
   const groups = new Map<Locale, string[]>();
   if (users.length === 0) return groups;
   const { data, error } = await db

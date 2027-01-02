@@ -95,7 +95,7 @@ struct WorkspaceExportRow: View {
 
     private func downloadLabel(_ file: DataExportFile, number: Int, of total: Int) -> String {
         let bytes = file.size_bytes ?? 0
-        let size = formatBytes(bytes)
+        let size = formatBytes(bytes, locale: appLocale)
         if total > 1 {
             return t(
                 "settingsMore.exportDataDownloadPart",

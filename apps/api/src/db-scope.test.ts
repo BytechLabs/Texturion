@@ -112,7 +112,9 @@ const TENANT_TABLES = new Set([
   // #689 D: who follows a task, and the 60-second collapse windows.
   "task_subscribers", "task_notify_windows",
   // #689 C: who is on a task.
-  "task_assignees", "task_schedule_blocks", "member_time_off",
+  "task_assignees", "task_schedule_blocks", "member_time_off", "visit_offers",
+  // D301: one round of the front desk's questions.
+  "front_desk_runs",
   // #690: references, relations and the per-workspace task counter.
   "record_references", "task_links", "task_counters",
   // #714: one activity row per event on a contact, task, conversation or call.
@@ -144,6 +146,9 @@ const TENANT_TABLES = new Set([
   // D275: how much of a daily or hourly limit was used. Counted by a function;
   // the server holds no grant on the table.
   "app_counts",
+  // D275: who is still to be told about a press on Allow. Written by the press
+  // and handed over by a function; the server holds no grant on the table.
+  "app_connection_notices",
 ]);
 
 /**

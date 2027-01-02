@@ -150,6 +150,10 @@ final class ThreadController {
     /// The conversation's tasks, open and done.
     private(set) var conversationTasks: LoadState<[TaskItem]>?
 
+    /// Times this customer was offered for them (D277).
+    private(set) var offers: [VisitOffer] = []
+    private(set) var isBookingPicked = false
+
     private var loadedNotes: [Message] = []
 
     /// The crew's notes, newest first, whether or not the texts go back that far.
@@ -263,6 +267,34 @@ final class ThreadController {
         taskChangedTick += 1
         Task { await self.refreshTasks() }
     }
+
+    /// Times went out to the customer in a text of its own, which isn't in the transcript yet.
+    func offered(_ news: String) {
+        taskChangedTick += 1
+        refreshAfterReconnect()
+        notify(news)
+    }
+
+    func bookPicked(_ offer: VisitOffer) {
+        guard !isBookingPicked else { return }
+        isBookingPicked = true
+        Task {
+            do {
+                let booked = try await offersApi.book(offer.id)
+                let texts = booked.offers ?? []
+                AskToText.shared.changed(tasks: [booked.task_id], offers: texts, api: repo.api, companyId: companyId)
+                if texts.isEmpty { notify(t("contactsTasks.offerBooked")) }
+            } catch {
+                notify(error.userMessage)
+            }
+            taskChangedTick += 1
+            // The button stays off until the conversation says how it ended.
+            await refreshTasks()
+            isBookingPicked = false
+        }
+    }
+
+    private var offersApi: VisitOffersApi { VisitOffersApi(api: repo.api, companyId: companyId) }
 
     /// UI-originated notices (copy confirmations, picker rejections) ride the
     /// same toast channel as controller notices.
@@ -723,15 +755,16 @@ final class ThreadController {
     }
 
     private func refreshTasks() async {
+        async let offered = try? offersApi.offers(conversationId: conversationId)
         do {
             conversationTasks = .ready(
                 try await repo.conversationTasks(companyId: companyId, conversationId: conversationId).data
             )
         } catch {
             // What was read before is still the best there is to show.
-            if case .ready? = conversationTasks { return }
-            conversationTasks = .failed(error.userMessage)
+            if case .ready? = conversationTasks {} else { conversationTasks = .failed(error.userMessage) }
         }
+        if let offered = await offered { offers = offered }
     }
 
     private func refreshPinned() async throws {
@@ -1310,6 +1343,7 @@ final class ThreadController {
     }
 
     func setStatus(_ status: String) {
+        let before = conversation?.status
         Task {
             do {
                 applyConversationRow(
@@ -1319,6 +1353,10 @@ final class ThreadController {
                         status: status
                     )
                 )
+                // #295: closing takes it out of the inbox, the one status with no way back in sight.
+                if status == ConversationStatus.closed, let before, before != status {
+                    notifyUndoable(t("inbox.conversationClosed")) { [weak self] in self?.setStatus(before) }
+                }
                 try? await refreshEvents()
             } catch {
                 notify(error.userMessage)
@@ -1351,6 +1389,15 @@ final class ThreadController {
     }
 
     func setAssignee(_ userId: String?) {
+        let before = conversation?.assigned_user_id
+        guard userId != before else { return }
+        giveTo(userId) { [weak self] in
+            guard let self else { return }
+            self.notifyUndoable(self.whoseNow(userId)) { [weak self] in self?.giveTo(before) }
+        }
+    }
+
+    private func giveTo(_ userId: String?, done: @escaping @MainActor () -> Void = {}) {
         Task {
             do {
                 applyConversationRow(
@@ -1360,11 +1407,19 @@ final class ThreadController {
                         userId: userId
                     )
                 )
+                done()
                 try? await refreshEvents()
             } catch {
                 notify(error.userMessage)
             }
         }
+    }
+
+    private func whoseNow(_ userId: String?) -> String {
+        guard let userId else { return t("thread.unassigned") }
+        if userId == meUserId { return t("thread.assignedToYou") }
+        let name = members.first { $0.user_id == userId }?.display_name ?? ""
+        return t("thread.assignedTo", ["name": name.isBlank ? t("thread.teammate") : name])
     }
 
     /// #301: the workspace's own source list, for the panel's picker.

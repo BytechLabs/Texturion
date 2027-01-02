@@ -390,6 +390,18 @@ describe("GET /v1/for-you", () => {
     expect(body.waiting_on_you[0].missed_call).toBeNull();
   });
 
+  it("says what the customers of somebody who is off today want too", async () => {
+    const off = { ...WAITING, assignee_name: "Sam Rivera" };
+    const sb = forYouStub("member", { ...MEMBER_PAYLOAD, waiting_on_you: [], covering: [off] }, [], [
+      { id: off.conversation_id, messages: [newestMessage()], calls: [], conversation_unread_basis: null },
+    ]);
+    stubFetch(jwksRoute(auth), sb.route);
+
+    const res = await apiRequest(app, env, await auth.token(), "/v1/for-you", { companyId: COMPANY_ID });
+    const body = await res.json<{ covering: { assignee_name: string; last_message: unknown }[] }>();
+    expect(body.covering).toMatchObject([{ assignee_name: "Sam Rivera", last_message: { direction: "inbound" } }]);
+  });
+
   it("asks for no messages when no conversation is waiting", async () => {
     const empty = { waiting_on_you: [], my_tasks: [], unread: [], triage: null };
     const sb = forYouStub("member", empty);

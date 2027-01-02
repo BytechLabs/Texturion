@@ -71,12 +71,14 @@ describe("the registry is the roster", () => {
     }
   });
 
-  it("covers exactly the four subsystems the issue names", () => {
+  it("covers exactly the subsystems that can be stopped", () => {
     expect(killSwitchKeys().toSorted()).toEqual([
       "kill:ai",
       "kill:calls",
+      "kill:front-desk",
       "kill:outbound-send",
       "kill:realtime",
+      "kill:visit-answers",
     ]);
   });
 
@@ -243,6 +245,12 @@ describe("what a client is told", () => {
       "kill:realtime": false,
       "rollout:lou": true,
     });
+    // That Lou may act is told apart from that Lou answers, and only where it is on.
+    await expect(clientFlags(env, "company-f", db({ "rollout:lou": true, "rollout:lou-acts": true }).client)).resolves.toEqual({
+      "kill:realtime": true,
+      "rollout:lou": true,
+      "rollout:lou-acts": true,
+    });
   });
 
   it("tells of no rollout when the flags cannot be read", async () => {
@@ -252,6 +260,6 @@ describe("what a client is told", () => {
   it("names no flag a client cannot act on", async () => {
     const every = Object.fromEntries(FLAG_KEYS.map((key) => [key, true]));
     const told = await clientFlags(env, "company-e", db(every).client);
-    expect(Object.keys(told).toSorted()).toEqual(["kill:realtime", "rollout:lou"]);
+    expect(Object.keys(told).toSorted()).toEqual(["kill:realtime", "rollout:lou", "rollout:lou-acts"]);
   });
 });

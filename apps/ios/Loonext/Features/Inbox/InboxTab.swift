@@ -1560,6 +1560,7 @@ private struct InboxList: View {
         }
         let outboxStatuses = Dictionary(grouping: queue, by: \.conversationId)
             .mapValues { rows in rows.contains(where: \.blocked) }
+        let waiting = graph.outbox.store.waitingStarts(.firstText, companyId: companyId, userId: me.user_id)
         let searchVisible = searchOpen || !controller.query.isEmpty
         let views = viewsModel(controller)
         VStack(spacing: 0) {
@@ -1622,10 +1623,17 @@ private struct InboxList: View {
                 case .loading:
                     ListSkeleton(rows: 7, avatar: true, lines: 2)
                 case .failed(let message):
+                    if !waiting.isEmpty {
+                        List { WaitingStarts(outbox: graph.outbox, rows: waiting, kind: .firstText) }
+                            .listStyle(.plain)
+                            .scrollContentBackground(.hidden)
+                    }
                     LoadError(message: message) { _ = controller.reload(showLoading: true) }
                 case .ready:
                     ConversationListPane(
                         controller: controller,
+                        outbox: graph.outbox,
+                        waiting: waiting,
                         compact: compact,
                         outboxStatuses: outboxStatuses,
                         selection: $selection,
@@ -1787,6 +1795,9 @@ private func inboxSearchField(_ query: Binding<String>, locale: String) -> some 
 @MainActor
 private struct ConversationListPane: View {
     let controller: InboxController
+    let outbox: OutboxCoordinator
+    /// D351: first texts that wait for a signal.
+    let waiting: [QueuedSend]
     let compact: Bool
     let outboxStatuses: [String: Bool]
     @Binding var selection: String?
@@ -1800,7 +1811,7 @@ private struct ConversationListPane: View {
 
     var body: some View {
         let empty = controller.rows.isEmpty && controller.pinnedRows.isEmpty
-        if empty {
+        if empty, waiting.isEmpty {
             // A List so pull-to-refresh works from the empty state too.
             List {
                 EmptyState(title: emptyLabel)
@@ -1814,6 +1825,7 @@ private struct ConversationListPane: View {
             .refreshable { await controller.refreshFirstPage() }
         } else {
             List(selection: $selection) {
+                WaitingStarts(outbox: outbox, rows: waiting, kind: .firstText)
                 if !controller.pinnedRows.isEmpty {
                     Section {
                         ForEach(controller.pinnedRows, id: \.id) { row in
@@ -1844,7 +1856,7 @@ private struct ConversationListPane: View {
                         .listRowBackground(BrandColor.canvas)
                     }
                 } header: {
-                    if !controller.pinnedRows.isEmpty, !controller.rows.isEmpty {
+                    if !(controller.pinnedRows.isEmpty && waiting.isEmpty), !controller.rows.isEmpty {
                         SectionHeader(
                             label: AppStrings.translate(
                                 appLocale, "inbox.sectionConversations"

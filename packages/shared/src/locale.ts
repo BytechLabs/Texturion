@@ -138,6 +138,11 @@ export interface AutomatedCopy {
    * `onMyWayText`.
    */
   onMyWay: string;
+  /** D301: what the front desk asks when the owner wrote nothing else, and its thank you. */
+  frontDeskAddress: string;
+  frontDeskPhoto: string;
+  frontDeskName: string;
+  frontDeskThanks: string;
 }
 
 /**
@@ -191,6 +196,10 @@ export const FR_CA_COPY: AutomatedCopy = {
   ],
   // Fully ASCII, so GSM-7 is not even a question here — see the header.
   onMyWay: "En route - environ {minutes} minutes.",
+  frontDeskAddress: "Quelle est votre adresse?",
+  frontDeskPhoto: "Pouvez-vous nous envoyer une photo de ce qu'il y a a faire?",
+  frontDeskName: "Quel est votre nom?",
+  frontDeskThanks: "Merci. {business_name} vous revient bientot.",
 };
 
 /**
@@ -216,6 +225,10 @@ export const EN_COPY: AutomatedCopy = {
     body: rule.body,
   })),
   onMyWay: ON_MY_WAY_TEMPLATE,
+  frontDeskAddress: "What's the address?",
+  frontDeskPhoto: "Could you send a photo of what needs doing?",
+  frontDeskName: "What's your name?",
+  frontDeskThanks: "Thanks. {business_name} will get back to you.",
 };
 
 const COPY: Record<Locale, AutomatedCopy> = {

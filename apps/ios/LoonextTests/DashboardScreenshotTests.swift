@@ -122,6 +122,14 @@ final class DashboardScreenshotTests: XCTestCase {
         try await keepPictures("for you in French", width: 360, height: 800, locale: MessageLocale.frCA) { _ in
             fixture.page(day, locale: "fr-CA")
         }
+        var picked = day
+        picked.offers = [fixture.pickedTime(in: "c3")]
+        try await keepPictures("for you with a picked time", height: 844) { _ in fixture.page(picked) }
+        try await keepPictures(
+            "for you with a picked time in French", width: 360, height: 800, locale: MessageLocale.frCA
+        ) { _ in
+            fixture.page(picked, locale: "fr-CA")
+        }
         try await keepPictures("for you with panels kept open", height: 1900) { _ in
             fixture.page(day, layout: self.keptOpen("unassigned", "money_owed", "recent_calls", "response_time"))
         }
@@ -140,9 +148,25 @@ final class DashboardScreenshotTests: XCTestCase {
          "waiting_on_you":[{"conversation_id":"c2","status":"open","last_message_at":"\(fixture.ago(90))",
           "contact":{"id":"p2","name":"Leo Martin","phone_e164":"+14155560155"}}]}
         """
-        for (name, locale, width) in [("", "en", CGFloat(390)), (" in French", MessageLocale.frCA, 320)] {
-            let content = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data(untold.utf8)))
-            try await keepPictures("for you with somebody not told\(name)", width: width, height: 500, locale: locale) { _ in
+        func off(_ customer: String, _ teammate: String) -> String {
+            """
+            {"covering":[{"conversation_id":"c1","status":"open","last_message_at":"\(fixture.ago(25))",
+              "contact":{"id":"p1","name":"\(customer)","phone_e164":"+14155560156"},"assignee_name":"\(teammate)",
+              "last_message":{"id":"m1","direction":"inbound","created_at":"\(fixture.ago(25))","has_attachments":false,
+               "body":"Is somebody still coming today?"}}]}
+            """
+        }
+        for (name, json, locale, width) in [
+            ("with somebody not told", untold, "en", CGFloat(390)),
+            ("with somebody not told in French", untold, MessageLocale.frCA, 320),
+            ("with somebody off", off("Omar Haddad", "Sam Rivera"), "en", 390),
+            (
+                "with somebody off in French",
+                off("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), MessageLocale.frCA, 360
+            ),
+        ] {
+            let content = ForYouContent(forYou: try JSONDecoder().decode(ForYou.self, from: Data(json.utf8)))
+            try await keepPictures("for you \(name)", width: width, height: 500, locale: locale) { _ in
                 fixture.page(content, lines: false, locale: locale)
             }
         }

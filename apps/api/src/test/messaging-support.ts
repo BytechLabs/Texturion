@@ -215,6 +215,7 @@ export function messageReceivedEvent(overrides: {
   autoresponseType?: string;
   from?: string;
   to?: string;
+  cc?: unknown;
   text?: string;
   media?: { url: string; content_type?: string; size?: number }[];
 } = {}): Record<string, unknown> {
@@ -239,6 +240,7 @@ export function messageReceivedEvent(overrides: {
             status: "webhook_delivered",
           },
         ],
+        cc: overrides.cc ?? [],
         text: overrides.text ?? "Hi, do you do gutters?",
         media: overrides.media ?? [],
         received_at: "2026-07-01T12:00:00.000+00:00",

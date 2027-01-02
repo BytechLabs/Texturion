@@ -126,7 +126,7 @@ function ExportDialog({
 }
 
 function downloadLabel(bytes: number, number: number, total: number, t: Translate): string {
-  const size = formatBytes(bytes) ?? "";
+  const size = formatBytes(bytes, t.locale) ?? "";
   if (total > 1) return t("settings.exportDataDownloadPart", { number, total, size });
   return bytes < SIZE_WORTH_SAYING
     ? t("settings.exportDataDownload")

@@ -14,7 +14,7 @@ export function customMessage(draft: string, defaultText: string): string | null
   return text === "" || text === defaultText.trim() ? null : text;
 }
 
-/** The message as it arrives, under a label where nothing above it says what it is. */
+/** The message as it arrives. */
 export function MessagePreview({ label, text }: { label?: string; text: string }) {
   return (
     <div className="space-y-1.5">

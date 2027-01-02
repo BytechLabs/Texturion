@@ -10,6 +10,58 @@
   ],
   "entries": [
     {
+      "id": "newCustomerQuestions",
+      "date": "2027-01-02",
+      "href": "/settings/automatic-texts",
+      "en": {
+        "title": "New customers tell you what you need to know",
+        "body": "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions."
+      },
+      "fr": {
+        "title": "Vos nouveaux clients vous disent l’essentiel",
+        "body": "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions."
+      }
+    },
+    {
+      "id": "customerPicks",
+      "date": "2027-01-02",
+      "href": "/tasks",
+      "en": {
+        "title": "Let your customer pick the time",
+        "body": "Press “Let them pick” where you book a visit. Your customer gets one text with two or three free times and answers with a number. The visit is booked and they get a text that says so."
+      },
+      "fr": {
+        "title": "Laissez votre client choisir l’heure",
+        "body": "Touchez « Laisser choisir » en planifiant une visite. Votre client reçoit deux ou trois heures libres et répond par un numéro. La visite est planifiée et un texto le lui confirme."
+      }
+    },
+    {
+      "id": "startWithNoSignal",
+      "date": "2027-01-02",
+      "href": "/tasks",
+      "en": {
+        "title": "No signal? Keep working",
+        "body": "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list."
+      },
+      "fr": {
+        "title": "Pas de réseau ? Continuez",
+        "body": "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste."
+      }
+    },
+    {
+      "id": "textsToSeveral",
+      "date": "2027-01-01",
+      "href": "/inbox",
+      "en": {
+        "title": "See who else got a text",
+        "body": "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only."
+      },
+      "fr": {
+        "title": "Voyez qui d’autre a reçu un texto",
+        "body": "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement."
+      }
+    },
+    {
       "id": "runningLate",
       "date": "2027-01-01",
       "href": "/tasks/planner",

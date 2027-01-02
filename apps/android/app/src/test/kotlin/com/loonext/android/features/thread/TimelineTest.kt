@@ -133,6 +133,25 @@ class TimelineTest {
     }
 
     @Test
+    fun `an automation is named once, and its next texts only say they were automatic`() {
+        fun asked(id: String, at: String) = message(id, at, MessageDirection.OUTBOUND)
+            .copy(sent_by_user_id = "u1", automated = true, automation = "front_desk")
+        val rows = timeline(
+            listOf(
+                asked("m1", "2026-07-15T10:00:00Z"),
+                message("m2", "2026-07-15T10:05:00Z"),
+                asked("m3", "2026-07-15T10:06:00Z"),
+                message("m4", "2026-07-15T10:20:00Z", MessageDirection.OUTBOUND).copy(sent_by_user_id = "u1"),
+                asked("m5", "2026-07-15T10:21:00Z"),
+                asked("m6", "2026-07-15T14:00:00Z"),
+            ).asReversed(),
+        )
+        val texts = rows.filterIsInstance<TimelineItem.MessageItem>()
+        assertTrue(texts.all { it.opensRun })
+        assertEquals(listOf("m3"), texts.filter { it.named }.map { it.message.id })
+    }
+
+    @Test
     fun `only the calls sit among the texts, and a voicemail's call once`() {
         val quiet = listOf("assigned", "status_changed", "quote_sent", "payment_paid", "note_attachment_added")
             .map { event("e-$it", "2026-07-15T10:00:00Z", type = it) }
