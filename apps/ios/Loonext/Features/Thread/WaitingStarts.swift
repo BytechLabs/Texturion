@@ -56,7 +56,7 @@ struct WaitingStarts: View {
     private func list(_ rows: [QueuedSend], in heading: String) -> some View {
         let shown = opened.contains(heading) ? rows : Array(rows.prefix(Self.preview))
         ForEach(shown) { row in
-            WaitingStart(row: row, onRetry: { outbox.retry(row.localId) }, onDelete: { outbox.store.remove(row.localId) })
+            WaitingStart(row: row, outbox: outbox)
         }
         if shown.count < rows.count {
             let more = ["count": String(rows.count - shown.count)]
@@ -70,12 +70,12 @@ struct WaitingStarts: View {
 
 private struct WaitingStart: View {
     let row: QueuedSend
-    let onRetry: @MainActor () -> Void
-    let onDelete: @MainActor () -> Void
+    let outbox: OutboxCoordinator
 
     @State private var isOpen = false
-    /// The question comes once the sheet is gone.
-    @State private var wantsDelete = false
+    /// What was pressed comes once the sheet is gone.
+    @State private var next: (@MainActor () -> Void)?
+    @State private var isEditing = false
     @State private var isDeleting = false
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
@@ -95,14 +95,15 @@ private struct WaitingStart: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .sheet(isPresented: $isOpen, onDismiss: { isDeleting = wantsDelete }) { whole }
+        .sheet(isPresented: $isOpen, onDismiss: { next?() }) { whole }
+        .sheet(isPresented: $isEditing) { editor }
         .confirmDialog(
             text(isText ? "thread.deleteTextTitle" : "thread.deleteKeptTaskTitle"),
             isPresented: $isDeleting,
             message: text(isText ? "thread.deleteKeptTextBody" : "thread.deleteKeptTaskBody"),
             confirmLabel: text("common.delete"),
             cancelLabel: text("thread.keepIt"),
-            onConfirm: onDelete
+            onConfirm: { outbox.store.remove(row.localId) }
         )
     }
 
@@ -169,15 +170,14 @@ private struct WaitingStart: View {
                     if row.blocked {
                         Button(text(nextStep)) {
                             isOpen = false
-                            onRetry()
+                            outbox.retry(row.localId)
                         }
                         .buttonStyle(.secondary)
                     }
-                    Button(text("common.delete")) {
-                        wantsDelete = true
-                        isOpen = false
-                    }
-                    .buttonStyle(.secondary(BrandColor.destructive))
+                    Button(text(editKey)) { close { isEditing = true } }
+                        .buttonStyle(.secondary)
+                    Button(text("common.delete")) { close { isDeleting = true } }
+                        .buttonStyle(.secondary(BrandColor.destructive))
                 }
                 .foregroundStyle(BrandColor.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,7 +193,23 @@ private struct WaitingStart: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .onAppear { wantsDelete = false }
+        .onAppear { next = nil }
+    }
+
+    private func close(then: @escaping @MainActor () -> Void) {
+        next = then
+        isOpen = false
+    }
+
+    private var editKey: String { isText ? "thread.scheduledEditText" : "contactsTasks.edit" }
+
+    private var editor: some View {
+        EditWordsSheet(
+            titleKey: editKey, was: isText ? row.body : row.title ?? "", mayBeEmpty: !row.media.isEmpty,
+            maxLength: isText ? 4_096 : taskTitleMax, onSave: { outbox.changeWords(row.localId, to: $0) }
+        )
+        .onAppear { outbox.hold(row.localId) }
+        .onDisappear { outbox.letGo(row.localId) }
     }
 
     private var attachments: String {

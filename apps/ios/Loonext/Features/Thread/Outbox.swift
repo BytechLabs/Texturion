@@ -8,7 +8,7 @@ enum QueuedKind: String, Codable, CaseIterable, Sendable {
 
 /// A new task as the server is asked for it.
 struct KeptTask: Codable, Equatable, Sendable {
-    let body: JSONValue
+    var body: JSONValue
     /// Tags typed by name, which can only be added once the task exists.
     var newTags: [String] = []
 }
@@ -413,7 +413,9 @@ final class OutboxFlusher {
         self.send = send
     }
 
-    func flush(accepts: (QueuedSend) -> Bool = { _ in true }) async -> FlushResult {
+    func flush(
+        isHeld: (String) -> Bool = { _ in false }, accepts: (QueuedSend) -> Bool = { _ in true }
+    ) async -> FlushResult {
         if isFlushing { return FlushResult() }
         isFlushing = true
         defer { isFlushing = false }
@@ -421,7 +423,7 @@ final class OutboxFlusher {
         var result = FlushResult()
         for item in outbox.all().sorted(by: { $0.createdAt < $1.createdAt }) {
             if Task.isCancelled { break }
-            guard accepts(item) else { continue }
+            guard !isHeld(item.localId), accepts(item) else { continue }
             // A blocked row waits for the person, never for the network.
             if item.blocked {
                 result.blocked.append(item.localId)

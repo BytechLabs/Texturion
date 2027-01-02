@@ -308,12 +308,20 @@ final class OutboxWorkTests: XCTestCase {
         XCTAssertNil(answer)
         XCTAssertEqual(store.waitingStarts(.firstText, companyId: "c1", userId: "u1").map(\.title), ["Maria Alvarez"])
 
+        // The old words must not go out while somebody is changing them.
+        outbox.hold("k1")
         await server.set { _, _ in .ok }
+        await outbox.flush(.firstText)
+        let sentMeanwhile = await server.seen.count
+        XCTAssertEqual(sentMeanwhile, 0)
+        outbox.changeWords("k1", to: "Hi, it's Sam from Brightside.")
+        outbox.letGo("k1")
         await outbox.flush(.firstText)
         let sent = await server.seen
         XCTAssertEqual(sent.map(\.path), ["/v1/conversations"])
         XCTAssertEqual(sent.map(\.key), ["k1"])
         let text = try await lastText()
+        XCTAssertEqual(text.body, "Hi, it's Sam from Brightside.")
         XCTAssertEqual(text.media?.map(\.base64), ["AQI="])
         XCTAssertEqual(text.phone_e164, "+14165550142")
         XCTAssertTrue(store.all().isEmpty)
@@ -375,12 +383,14 @@ final class OutboxWorkTests: XCTestCase {
         await outbox.flush(.task)
         XCTAssertEqual(store.all().first?.blocked, true)
 
+        outbox.changeWords("k2", to: "Order\ntwo valves")
         await server.set { _, _ in .ok }
         outbox.retry("k2")
         await outbox.flush(.task)
         let sent = await server.seen.dropFirst()
         XCTAssertEqual(sent.map(\.path), ["/v1/tasks", "/v1/tasks/t9/tags"])
         XCTAssertEqual(sent.first?.key, "k2")
+        XCTAssertEqual(sent.first?.body, #"{"title":"Order two valves"}"#)
         XCTAssertTrue(store.all().isEmpty)
     }
 

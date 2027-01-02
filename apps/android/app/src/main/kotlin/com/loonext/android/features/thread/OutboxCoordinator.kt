@@ -12,6 +12,7 @@ import com.loonext.android.core.net.ApiDecodeException
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.features.contacts.MultipartClient
+import com.loonext.android.features.tasks.LINE_BREAK
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.ui.common.userMessage
 import java.time.Instant
@@ -24,6 +25,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Something of [row] reached the server: its text or note, or one [file] for a note already there. */
 data class OutboxDelivery(val row: QueuedSend, val message: Message? = null, val file: Attachment? = null)
@@ -61,6 +64,9 @@ class OutboxCoordinator(
     private val watched = ConcurrentHashMap.newKeySet<String>()
     private val refusals = ConcurrentHashMap<String, Exception>()
 
+    /** Rows somebody is changing. The old words must not go out meanwhile. */
+    private val held = ConcurrentHashMap.newKeySet<String>()
+
     private fun flusher(
         agesOut: Boolean,
         onBlocked: suspend (QueuedSend) -> Unit,
@@ -84,7 +90,7 @@ class OutboxCoordinator(
 
     private suspend fun flush(kind: QueuedKind): FlushResult {
         val userId = activeUserId() ?: return FlushResult()
-        return flushers.getValue(kind).flush { row ->
+        return flushers.getValue(kind).flush(isHeld = held::contains) { row ->
             row.kind == kind && (row.ownerUserId == null || row.ownerUserId == userId) && activeUserId() == userId
         }
     }
@@ -120,6 +126,30 @@ class OutboxCoordinator(
             ),
         )
         flush(row.kind)
+    }
+
+    fun hold(localId: String) {
+        held += localId
+    }
+
+    fun release(localId: String) {
+        held -= localId
+    }
+
+    /** D351: other words for a first text, or another name for a new task, while it is still on this phone. */
+    suspend fun changeWords(localId: String, words: String) {
+        do {
+            val row = store.all().firstOrNull { it.localId == localId } ?: return
+            val changed = if (row.task != null) {
+                val title = words.replace(LINE_BREAK, " ")
+                row.copy(title = title, task = row.task.copy(body = JsonObject(row.task.body + ("title" to JsonPrimitive(title)))))
+            } else {
+                row.copy(
+                    body = words,
+                    firstText = row.firstText?.let { it.copy(body = words, template_edited = it.template_id?.let { true }) },
+                )
+            }
+        } while (!store.replaceIfUnchanged(row, changed))
     }
 
     /**

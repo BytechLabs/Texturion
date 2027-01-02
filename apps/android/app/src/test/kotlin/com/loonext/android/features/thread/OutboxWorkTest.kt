@@ -254,11 +254,18 @@ class OutboxWorkTest {
         assertNull(sendFirst())
         assertEquals("Maria Alvarez", store.rows.single().title)
 
+        // The old words must not go out while somebody is changing them.
+        outbox.hold("k1")
         signal = true
         answer = { MockResponse(code = 201, body = conversation) }
         outbox.flush()
+        assertTrue(requests.isEmpty())
+        outbox.changeWords("k1", "Hi, it's Sam from Brightside.")
+        outbox.release("k1")
+        outbox.flush()
         assertTrue(store.rows.isEmpty())
         val sent = requests.single()
+        assertTrue("Hi, it's Sam from Brightside." in sent.body)
         assertEquals("/v1/conversations" to "k1", sent.path to sent.key)
         assertTrue("AQI=" in sent.body && "+14165550142" in sent.body)
         assertTrue(notices.isEmpty())
@@ -316,11 +323,13 @@ class OutboxWorkTest {
         assertTrue(store.rows.single().blocked)
         requests.clear()
 
+        outbox.changeWords("k2", "Order\ntwo valves")
         answer = { MockResponse(code = 201, body = if (it.path == "/v1/tasks") madeTask else """{"labels":[]}""") }
         outbox.retry("k2")
         outbox.flush()
         assertEquals(listOf("/v1/tasks", "/v1/tasks/t9/tags"), requests.map { it.path })
         assertEquals("k2", requests.first().key)
+        assertTrue("Order two valves" in requests.first().body)
         assertTrue(store.rows.isEmpty())
     }
 

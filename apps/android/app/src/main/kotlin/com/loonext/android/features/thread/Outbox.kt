@@ -367,13 +367,16 @@ class OutboxFlusher(
 ) {
     private val mutex = Mutex()
 
-    suspend fun flush(accepts: suspend (QueuedSend) -> Boolean = { true }): FlushResult = mutex.withLock {
+    suspend fun flush(
+        isHeld: (String) -> Boolean = { false },
+        accepts: suspend (QueuedSend) -> Boolean = { true },
+    ): FlushResult = mutex.withLock {
         val sent = mutableListOf<String>()
         val blocked = mutableListOf<String>()
         val queued = mutableListOf<String>()
 
         for (item in outbox.all().sortedBy { it.createdAt }) {
-            if (!accepts(item)) continue
+            if (isHeld(item.localId) || !accepts(item)) continue
             // A blocked row waits for the person, never for the network.
             if (item.blocked) {
                 blocked += item.localId

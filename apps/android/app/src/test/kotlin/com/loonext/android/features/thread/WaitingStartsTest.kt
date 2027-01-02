@@ -7,10 +7,12 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.i18n.LocalAppLocale
@@ -135,6 +137,15 @@ class WaitingStartsTest {
         press("Maria Alvarez")
         waitFor("Delete")
         compose.keepPicture("waiting-first-text-open")
+        press("Edit text")
+        waitFor("Save")
+        compose.onNode(hasSetTextAction()).performTextReplacement(words.replace("Tuesday", "Monday"))
+        compose.keepPicture("waiting-first-text-edit")
+        press("Save")
+        waitUntil { "Monday" in kept().single().body && !shows("Save") }
+
+        press("Maria Alvarez")
+        waitFor("Delete")
         press("Delete")
         waitFor("It hasn’t been sent.")
         compose.keepPicture("waiting-first-text-delete")
@@ -162,6 +173,23 @@ class WaitingStartsTest {
         press("Marie-Christine Thibodeau-Lafleur")
         waitFor("Envoyer quand même")
         compose.keepPicture("waiting-first-text-refused")
+    }
+
+    @Test
+    fun `one above that goes leaves the one being changed open`() {
+        show(
+            ShellTab.Inbox,
+            listOf(row("1", QueuedKind.FIRST_TEXT, "Omar Haddad Jr", words), row("2", QueuedKind.FIRST_TEXT, "Maria Alvarez", words)),
+        )
+        waitFor("Maria Alvarez")
+        press("Maria Alvarez")
+        waitFor("Edit text")
+        press("Edit text")
+        waitFor("Save")
+        compose.onNode(hasSetTextAction()).performTextReplacement("Monday then")
+        runBlocking { server.graph.outbox.store.remove(kept().first { it.title == "Omar Haddad Jr" }.localId) }
+        waitUntil { !shows("Omar Haddad Jr") }
+        assertTrue(shows("Monday then"))
     }
 
     @Test

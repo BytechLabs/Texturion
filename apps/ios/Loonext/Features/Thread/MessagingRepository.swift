@@ -18,7 +18,7 @@ struct ComposeBody: Codable, Equatable, Sendable {
     let contact_id: String?
     let phone_e164: String?
     let phone_number_id: String
-    let body: String
+    var body: String
     var quiet_hours_confirmed: Bool?
     var media: [OutboundMedia]?
     /// #475: the saved reply this was built from, if any.

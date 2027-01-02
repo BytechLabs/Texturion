@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
@@ -24,9 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,8 +44,10 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.features.tasks.TASK_CIRCLE
 import com.loonext.android.features.tasks.TASK_SIDE
+import com.loonext.android.features.tasks.TASK_TITLE_MAX
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
@@ -94,11 +99,8 @@ internal fun WaitingStarts(graph: AppGraph, rows: List<QueuedSend>, kind: Queued
                 WaitingGroup(heading, kind) {
                     shown.forEachIndexed { index, row ->
                         if (index > 0 && kind == QueuedKind.FIRST_TEXT) RowDivider()
-                        WaitingStart(
-                            row,
-                            onRetry = { graph.appScope.launch { graph.outbox.retry(row.localId) } },
-                            onDelete = { graph.appScope.launch { graph.outbox.store.remove(row.localId) } },
-                        )
+                        // One above that goes must not close what is open here.
+                        key(row.localId) { WaitingStart(row, graph) }
                     }
                     if (shown.size < group.size) {
                         val start = if (kind == QueuedKind.TASK) TASK_SIDE else 16.dp
@@ -132,10 +134,13 @@ private fun WaitingGroup(heading: String, kind: QueuedKind, rows: @Composable ()
  * and what can be done is there: no thumb beside a row sends a text at night.
  */
 @Composable
-private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> Unit) {
+private fun WaitingStart(row: QueuedSend, graph: AppGraph) {
+    val outbox = graph.outbox
+    val isText = row.kind == QueuedKind.FIRST_TEXT
     var deleting by rememberSaveable(row.localId) { mutableStateOf(false) }
     var isOpen by rememberSaveable(row.localId) { mutableStateOf(false) }
-    val isText = row.kind == QueuedKind.FIRST_TEXT
+    var editing by rememberSaveable(row.localId) { mutableStateOf(false) }
+    val editLabel = t(if (isText) "thread.scheduledEditText" else "contactsTasks.edit")
     val sign = when {
         row.blocked -> Icons.Outlined.ErrorOutline
         // Once there is a signal it still waits for its time, as the inbox shows it then.
@@ -198,8 +203,12 @@ private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> U
                 if (row.blocked) {
                     ActionRow(if (isText) Icons.AutoMirrored.Outlined.Send else Icons.Outlined.Refresh, t(nextStep(row))) {
                         isOpen = false
-                        onRetry()
+                        graph.appScope.launch { outbox.retry(row.localId) }
                     }
+                }
+                ActionRow(Icons.Outlined.Edit, editLabel) {
+                    isOpen = false
+                    editing = true
                 }
                 ActionRow(Icons.Outlined.DeleteOutline, t("common.delete"), destructive = true) {
                     isOpen = false
@@ -208,6 +217,24 @@ private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> U
             }
         }
     }
+    if (editing) {
+        DisposableEffect(row.localId) {
+            outbox.hold(row.localId)
+            onDispose { outbox.release(row.localId) }
+        }
+        EditWordsSheet(
+            title = editLabel,
+            was = if (isText) row.body else row.title.orEmpty(),
+            save = { outbox.changeWords(row.localId, it) },
+            onDismiss = {
+                editing = false
+                outbox.release(row.localId)
+                graph.appScope.launch { outbox.flush() }
+            },
+            mayBeEmpty = row.media.isNotEmpty(),
+            maxLength = if (isText) ScheduledSend.BODY_MAX else TASK_TITLE_MAX,
+        )
+    }
     if (deleting) {
         ConfirmDialog(
             title = t(if (isText) "thread.deleteTextTitle" else "thread.deleteKeptTaskTitle"),
@@ -215,7 +242,7 @@ private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> U
             confirmLabel = t("common.delete"),
             onConfirm = {
                 deleting = false
-                onDelete()
+                graph.appScope.launch { outbox.store.remove(row.localId) }
             },
             onDismiss = { deleting = false },
             destructive = true,

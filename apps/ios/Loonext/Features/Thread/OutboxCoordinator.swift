@@ -64,6 +64,8 @@ final class OutboxCoordinator {
     /// Something was done with no signal, and is waiting for one.
     var isHoldingWork: Bool { store.all().contains { !$0.blocked } }
 
+    private var held: Set<String> = []
+
     private func flusher(
         agesOut: Bool, send: @escaping (QueuedSend) async -> SendOutcome
     ) -> OutboxFlusher {
@@ -102,9 +104,9 @@ final class OutboxCoordinator {
 
         running[kind] = Task { [weak self] in
             guard let self else { return }
-            _ = await flusher(for: kind).flush { row in
+            _ = await flusher(for: kind).flush(isHeld: { held.contains($0) }, accepts: { row in
                 row.what == kind && sessionStore.current()?.userId == userId && belongsToUser(row, userId)
-            }
+            })
             let shouldRetry = again.remove(kind) != nil && !Task.isCancelled
             running[kind] = nil
             if shouldRetry { requestFlush(kind) }
@@ -146,6 +148,34 @@ final class OutboxCoordinator {
     func retry(_ localId: String) {
         guard let row = store.release(localId) else { return }
         requestFlush(row.what)
+    }
+
+    /// Somebody is changing it, so the old words must not go out meanwhile.
+    func hold(_ localId: String) { held.insert(localId) }
+
+    func letGo(_ localId: String) {
+        held.remove(localId)
+        requestFlush()
+    }
+
+    /// D351: other words for a first text, or another name for a new task, while it is still on this phone.
+    func changeWords(_ localId: String, to words: String) {
+        guard let row = store.all().first(where: { $0.localId == localId }) else { return }
+        var changed = row
+        if var task = row.task {
+            let title = words.split(whereSeparator: \.isNewline).joined(separator: " ")
+            changed.title = title
+            if case .object(var body) = task.body {
+                body["title"] = .string(title)
+                task.body = .object(body)
+            }
+            changed.task = task
+        } else {
+            changed.body = words
+            changed.firstText?.body = words
+            if row.firstText?.template_id != nil { changed.firstText?.template_edited = true }
+        }
+        _ = store.replaceIfUnchanged(row, with: changed)
     }
 
     /// Ticks a task, or takes the tick back. It returns once the server has it or the phone has
