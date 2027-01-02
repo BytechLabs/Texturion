@@ -1131,13 +1131,33 @@ export function louNamesAColumn(word: string): boolean {
   return NAMED.has(word.toLowerCase().normalize("NFC"));
 }
 
+/** What marks a line of a list, before its first word. */
+const LINE_MARKS = "-*•>";
+
+/**
+ * Whether the word at this place opens a sentence: only space stands between it and the start
+ * of the text, the end of a sentence, a colon, a new line, or a list's mark that starts a line.
+ * Read backwards from the word, so that a word of a long text costs no more than one of a short one.
+ */
+export function louOpensSentence(text: string, at: number): boolean {
+  let before = at;
+  while (before > 0 && /\s/.test(text.charAt(before - 1))) {
+    if (text.charAt(before - 1) === "\n") return true;
+    before -= 1;
+  }
+  if (before === 0) return true;
+  const last = text.charAt(before - 1);
+  if (".!?:".includes(last)) return true;
+  return LINE_MARKS.includes(last) && (before === 1 || text.charAt(before - 2) === "\n");
+}
+
 /**
  * A draft is prose of its own, and any word may open one of its sentences. Lou's plain
  * words are few, so there a word that opens a sentence is read too.
  */
 function names(text: string, known: Support, tell: Told, everyOpening: boolean): void {
   for (const match of text.matchAll(CAPITAL)) {
-    const opens = /(?:^|[.!?:\n]|^[-*•>]|\n[-*•>])\s*$/.test(text.slice(0, match.index));
+    const opens = louOpensSentence(text, match.index);
     const run = match[0].split(/[ \t-]+/).map((word) => word.toLowerCase().normalize("NFC").replace(POSSESSIVE, ""));
     const [first = "", ...rest] = run;
     const checked = opens && (!everyOpening || common(first) || NAMED.has(first)) ? rest : run;
@@ -1160,7 +1180,7 @@ function names(text: string, known: Support, tell: Told, everyOpening: boolean):
  */
 function ownNames(text: string, known: Support, tell: Told): void {
   for (const match of text.matchAll(CAPITAL)) {
-    const opens = /(?:^|[.!?:\n]|^[-*•>]|\n[-*•>])\s*$/.test(text.slice(0, match.index));
+    const opens = louOpensSentence(text, match.index);
     const run = match[0].split(/[ \t-]+/).map((word) => word.toLowerCase().normalize("NFC").replace(POSSESSIVE, ""));
     for (const [at, word] of run.entries()) {
       if (NOT_A_NAME.has(word) || known.personWords.has(word)) continue;

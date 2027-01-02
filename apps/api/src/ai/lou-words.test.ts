@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { louClaims, louIsSum, louOwnWordsOutside, louSpeaksToPerson, louStated, louSums, louWordProblems } from "./lou-words";
+import { louClaims, louIsSum, louOpensSentence, louOwnWordsOutside, louSpeaksToPerson, louStated, louSums, louWordProblems } from "./lou-words";
 import type { LouVoice } from "./lou-words";
 
 /** What was read: two customers, a text and a task. */
@@ -498,5 +498,35 @@ describe("the language of Lou's own words", () => {
     expect(louSums(`85 +${" ".repeat(20_000)}85 ${"- ".repeat(5000)}`)).toEqual([]);
     expect(louSums(`${"(".repeat(2000)}85 + 85${" = ".repeat(2000)}${"1 2 ".repeat(2000)}`)).toEqual([]);
     expect(performance.now() - started).toBeLessThan(50);
+  });
+});
+
+describe("where a sentence opens, in the word checks", () => {
+  /** What it means, as it was first written: read from the start of the text for every word. */
+  const MEANT = /(?:^|[.!?:\n]|^[-*•>]|\n[-*•>])\s*$/;
+  const TEXTS = [
+    "Avery called. Sam did not! Why? Here: Riley\nJo \t Lee, and  Max",
+    "- Avery\n* Sam\n• Riley\n> Jo\n-Lee\n - Max - Ann * Bo > Cy",
+    "*Avery -Sam >Riley •Jo",
+    "  Avery",
+    "\n\n Avery.\r\nSam.\u2028Riley:\u00A0Jo ;Lee ,Max",
+    "a-b a - b a:b a : b a.b a . b a\n-\nb a\n- -b",
+    "",
+  ];
+
+  it("is the same answer at every place of a text as reading it from its start", () => {
+    for (const text of TEXTS) {
+      for (let at = 0; at <= text.length; at += 1) {
+        expect([text, at, louOpensSentence(text, at)]).toEqual([text, at, MEANT.test(text.slice(0, at))]);
+      }
+    }
+  });
+
+  it("reads a long text with nothing in it to find in a moment", () => {
+    const started = performance.now();
+    // Each word with a capital was once read from the start of the text: a quarter of a minute for this one.
+    const text = "Ask Avery. Is Rue right? Yes: Sample Plumbing!\n- Maple Road\n".repeat(7200);
+    expect(louWordProblems("lou", text, NOTHING_READ, { person: [], names: [] })).not.toEqual([]);
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 });
