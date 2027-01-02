@@ -2516,7 +2516,7 @@ describe("where the person does something themselves", () => {
   it("is an answer after a lookup too, which was made on the way and says nothing of it", () => {
     const after = check("[[where T9]]", told(true));
     expect(after.ok).toBe(true);
-    expect(after.ok ? after.text : "").toContain(PLAN);
+    expect(after.ok ? after.text : "").toBe(PLAN);
     // The same answer without it is not one: it shows nothing of what was found.
     expect(check("I can't do that here.", told(true)).ok).toBe(false);
   });
@@ -2554,6 +2554,51 @@ describe("where the person does something themselves", () => {
     expect(checked).toMatchObject({ ok: true, text: "Changer de forfait : Paramètres, Facturation, « Forfait »." });
     expect(louRender("[[where T9]]", ledger)).toMatchObject({ ok: true, pointed: true, used: [] });
     expect(louRender("I can list them.", withTasks())).toMatchObject({ ok: true, pointed: false });
+  });
+});
+
+describe("what stands over a change Lou proposed", () => {
+  const OVER = "Here is what I would change.";
+  const HEARD = { person: ["Give the Order filters task to Alex."], names: ["Sam", "Sample Shop"] };
+  const kept = (over: string | null = OVER): LouLedger => {
+    const ledger = withTasks();
+    ledger.proposed = over;
+    return ledger;
+  };
+
+  it("is the server's sentence, whole, while something proposed is kept", () => {
+    expect(louCheckAnswer("[[proposed]]", kept(), HEARD)).toEqual({ ok: true, text: OVER, parts: [{ kind: "server", text: OVER }] });
+    expect(louCheckAnswer("[[proposed]]", kept("Voici ce que je changerais."), HEARD)).toMatchObject({ ok: true, text: "Voici ce que je changerais." });
+    // With nothing looked up as well: a new task is proposed from the person's words alone.
+    const bare = new LouLedger(TORONTO);
+    bare.proposed = OVER;
+    expect(louCheckAnswer("[[proposed]]", bare, HEARD)).toMatchObject({ ok: true, text: OVER });
+  });
+
+  it("says of a lookup only what an answer that shows some of it leaves out", () => {
+    // Nothing of the lookup is shown: it was a step on the way, and the cards name their records.
+    expect(louCheckAnswer("[[proposed]]", kept(), HEARD)).toMatchObject({ text: OVER });
+    // One row of it is shown beside the sentence: then how many were found stands under it, as in any answer.
+    const some = louCheckAnswer("[[L1.1.title]]\n[[proposed]]", kept(), HEARD);
+    expect(some.ok ? some.text : "").toMatch(new RegExp(`${OVER}\n\nShown: 1 of ${TASK_ROWS.length} found`, "u"));
+  });
+
+  it("shows nothing while nothing is kept, which is how every ledger starts", () => {
+    expect(new LouLedger(TORONTO).proposed).toBeNull();
+    const checked = louCheckAnswer("[[proposed]]", kept(null), HEARD);
+    expect(checked.ok).toBe(false);
+    expect(checked.ok ? [] : checked.problems).toContain("[[proposed]] stands over a change the propose tool kept in this answer, and none is kept. Propose it first, or answer without it.");
+  });
+
+  it("leaves Lou's own words beside it held to what they are held to anywhere", () => {
+    for (const written of [
+      "Done. [[proposed]]",
+      "I assigned it to Alex.\n[[proposed]]",
+      "[[proposed]]\nIt goes to Alex if you press it.",
+      "Here is a draft:\n> [[proposed]]",
+      "(([[proposed]]))",
+      "[[proposed: all of them]]",
+    ]) expect(louCheckAnswer(written, kept(), HEARD).ok, written).toBe(false);
   });
 });
 

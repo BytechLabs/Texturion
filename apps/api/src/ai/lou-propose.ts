@@ -251,7 +251,7 @@ const UNCLEAR_CREW =
 
 const NOTE =
   "Nothing has changed. Loonext lists these under your answer, and the person presses Confirm or not. " +
-  "In your answer show the records by reference, such as [[rows L1: title]], and write no sentence of your own about the change.";
+  "Where this is all the person asked for, write [[proposed]] as your whole answer and Loonext words it. Write no sentence of your own about the change.";
 const LEFT_OUT_NOTE =
   " left_out names fields whose row held nothing: they are left out of that request, and the card says so. If the change is wrong without them, withdraw it.";
 const JOINED_NOTE =

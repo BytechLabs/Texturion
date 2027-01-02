@@ -684,6 +684,12 @@ export class LouLedger {
    * these and nothing else, so Lou points at a thing it was told of and words none of it.
    */
   readonly theirs = new Map<number, string>();
+  /**
+   * The server's sentence over the cards, while something Lou proposed in this request
+   * is kept, and null while nothing is. `[[proposed]]` shows it and nothing else, so what
+   * stands over a card is never a sentence of Lou's own about a change.
+   */
+  proposed: string | null = null;
 
   constructor(showing: LouShowing) {
     this.showing = showing;
@@ -2446,6 +2452,18 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       parts.push(server(told));
       return;
     }
+    // What stands over the cards is the server's sentence too, and only while a change is kept to stand under it.
+    if (reference === "proposed") {
+      if (ledger.proposed === null) {
+        problem("[[proposed]] stands over a change the propose tool kept in this answer, and none is kept. Propose it first, or answer without it.");
+        return;
+      }
+      if (inDraft) { problem("[[proposed]] tells the person that a change waits under the answer. It does not go in a draft or a note."); return; }
+      nothing = true;
+      theirsShown = true;
+      parts.push(server(ledger.proposed));
+      return;
+    }
     if (/^L\d{1,2}(?:\.\d{1,3})?$/.test(reference)) {
       problem("A reference named a row or a lookup and no column, which shows nothing. Name the column, as in [[L1.1.title]], or list rows with [[rows L1: title]].");
       return;
@@ -2632,6 +2650,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (rows.size === 1 && lookup.input.limit === 1 && Array.isArray(lookup.input.order) && lookup.input.order.length > 0) continue;
     // A lookup whose every row another lookup then asked by was a step on the way, and that lookup's words name it.
     if (rows.size === 0 && steppedOn(lookup, ledger.lookups)) continue;
+    // So was a lookup that shows nothing in an answer which points at a sentence of the server's: the cards under it
+    // name their own records, and where the person does something is no finding. One shown in part still says so.
+    if (rows.size === 0 && theirsShown) continue;
     const found = lookup.more ? WORDS[showing.locale].moreThan(counted) : String(counted);
     const filled = rowsDrafted.get(ref)?.size ?? 0;
     if (rows.size === 0 && filled > 0) {

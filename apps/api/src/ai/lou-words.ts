@@ -751,7 +751,7 @@ export const LOU_SIGN_PROBLEM = "Your own words hold a sign or an emoji. After a
 
 export function louOwnWordsProblem(words: readonly string[]): string {
   const said = words.slice(0, 4).map((word) => `"${word}"`).join(", ");
-  return `A sentence of your own after a lookup says only what can be done next, in plain words. ${said} does not fit there. You can draft, write, list, show, look up, check, count, compare and summarise. You cannot text, call, send, remind, reply or change anything, so never offer to: that is the person's to do, as in "You can send it from the app." Name nobody, say "them" or "it", and leave out "is", "has" and "they": nothing about a record or a person is said in such a sentence. These fit: "Want me to draft a reply?", "I can list them.", "Should I look up their last text?", "You can change that in the app."`;
+  return `A sentence of your own after a lookup says only what can be done next, in plain words. ${said} does not fit there. You can draft, write, list, show, look up, check, count, compare and summarise. Never offer in such a sentence to text, call, send, remind, reply or change anything: say what the person can do, as in "You can send it from the app." Name nobody, say "them" or "it", and leave out "is", "has" and "they": nothing about a record or a person is said in such a sentence. These fit: "Want me to draft a reply?", "I can list them.", "Should I look up their last text?", "You can change that in the app."`;
 }
 
 export const LOU_OWN_PROBLEM =

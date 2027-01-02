@@ -1094,6 +1094,36 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
       expect(french).toMatchObject({ outcome: "answered", answer: "Voici ce que je changerais.", parts: [{ kind: "server", text: "Voici ce que je changerais." }] });
     });
 
+    it("gives the server's sentence at once where Lou wrote what it was told to, and spends no turn on words", async () => {
+      const points = turn("[[proposed]]", [], 0.2);
+      const { ask, requests } = scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), points);
+      const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(answer).toMatchObject({ outcome: "answered", answer: "Here is what I would change.", parts: [{ kind: "server", text: "Here is what I would change." }], steps: 3 });
+      expect(answer.waiting.cards).toHaveLength(2);
+      expect(requests).toHaveLength(3);
+      // It is told to, by the tool that kept the change.
+      expect(JSON.stringify(requests[2]?.messages)).toContain("write [[proposed]] as your whole answer and Loonext words it");
+    });
+
+    it("shows that sentence for nothing: not before a change is kept, and not where the cards were lost", async () => {
+      const points = turn("[[proposed]]", [], 0.2);
+      // Nothing was proposed, so there is nothing for it to stand over, whether Lou may propose or not.
+      for (const proposes of [true, false]) {
+        const { ask } = scripted(turn(null, [lookUp], 0.2), points, points, points, points);
+        const none = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes });
+        expect(none.outcome, String(proposes)).toBe("found_only");
+        expect(JSON.stringify(none.parts), String(proposes)).not.toContain(LOU_PROPOSED_WORDS.en);
+      }
+      // Proposed, and lost on the way to being written down: the check let the sentence through, and it is not shown.
+      const { transaction } = seeing({ tasks: [{ lou_id: TASK_1, lou_part: null, name: "Change the filters", number: 7, was_assigned_user_id: null, was_assignee_ids: [] }] });
+      const { ask } = scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), points);
+      const lost = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction, embedder: embedder(0), now: () => NOW, proposes: true, onProblem: () => undefined });
+      expect(lost.waiting).toEqual({ cards: [], lost: true });
+      expect(lost.outcome).toBe("found_only");
+      expect(lost.answer).not.toContain(LOU_PROPOSED_WORDS.en);
+      expect(JSON.stringify(lost.parts)).not.toContain(LOU_PROPOSED_WORDS.en);
+    });
+
     it("never says so where the cards were lost: the person gets what was found, and that nothing waits", async () => {
       // One task cannot be shown whole, so nothing is written down.
       const { transaction } = seeing({ tasks: [{ lou_id: TASK_1, lou_part: null, name: "Change the filters", number: 7, was_assigned_user_id: null, was_assignee_ids: [] }] });
@@ -1119,7 +1149,8 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     it("is told so in its instructions, whether it may propose or not", () => {
       const may = louSystemPrompt(WHO, NOW, true);
       const mayNot = louSystemPrompt(WHO, NOW);
-      expect(may).toContain("Write no sentence of your own about the change, and never that it is done or will be");
+      expect(may).toContain("Where that is all they asked for, answer with [[proposed]] alone. Write no sentence of your own about the change, and never that it is done or will be.");
+      expect(mayNot).not.toContain("[[proposed]]");
       expect(may).toContain("so never say that you did or will");
       // A Lou that may propose is not told that it cannot change anything, or that a text is only ever drafted.
       expect(may).not.toMatch(/You cannot text, call, send|You cannot change anything|I can't send texts yet/u);
