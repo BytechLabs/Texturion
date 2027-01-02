@@ -254,6 +254,8 @@ export function ResponseTimeCard() {
 
   return (
     <Section
+      id="response-time"
+      startsOpen={window.location.hash === "#response-time"}
       label={t("inbox.responseTimeTitle")}
       glance={report.data?.median_seconds == null ? undefined : inWords(t, report.data.median_seconds)}
       action={

@@ -107,14 +107,19 @@ export function recapWords(input: {
   companyName: string;
   current: RecapStats;
   baselineMedian: number | null;
+  /** Where they are named, and where the calls are. */
+  appOrigin: string;
   /** Where it is turned off. */
   settingsUrl: string;
 }): WriteEmail {
-  const { companyName, current, baselineMedian, settingsUrl } = input;
+  const { companyName, current, baselineMedian, appOrigin, settingsUrl } = input;
   const direction = recapDirection(current.median_seconds, baselineMedian);
   // A workspace can improve this by ignoring more customers, so those are always named.
   const { unanswered, leads } = current;
   const missed = current.missed_callers?.total ? current.missed_callers : null;
+  // One button, to the people it is about.
+  const [whoUrl, callsUrl] = [`${appOrigin}/for-you#response-time`, `${appOrigin}/calls`];
+  const callsToReturn = unanswered === 0 && missed !== null && missed.unreached > 0;
 
   return (locale) => {
     if (locale === "fr-CA") {
@@ -129,14 +134,16 @@ export function recapWords(input: {
         text: [
           `Ces ${RECAP_WINDOW_DAYS} derniers jours, ${companyName} a répondu aux nouveaux clients en ` +
             `${formatResponseTime(current.median_seconds, inFrench)} en moyenne. ${arc}`,
-          unanswered > 0 &&
-            (unanswered === 1
-              ? `1 nouveau client sur ${leads} n’a pas eu de réponse.`
-              : `${unanswered} nouveaux clients sur ${leads} n’ont pas eu de réponse.`),
           missed &&
             `Appels manqués : ${missed.total} ${missed.total === 1 ? "personne" : "personnes"}, dont ` +
               `${missed.reached} à qui vous avez répondu et ${missed.unreached} qui ` +
               `${missed.unreached === 1 ? "attend" : "attendent"} encore.`,
+          unanswered > 0 &&
+            (unanswered === 1
+              ? `1 nouveau client sur ${leads} n’a pas eu de réponse.`
+              : `${unanswered} nouveaux clients sur ${leads} n’ont pas eu de réponse.`),
+          unanswered > 0 && `${unanswered === 1 ? "Voir qui c’est" : "Voir qui ils sont"} : ${whoUrl}`,
+          callsToReturn && `Ouvrir les appels : ${callsUrl}`,
           `Pour ne plus recevoir ce courriel, désactivez-le dans Paramètres : ${settingsUrl}`,
         ].filter(Boolean).join("\n\n"),
       };
@@ -152,11 +159,13 @@ export function recapWords(input: {
       text: [
         `${companyName} answered a new customer in ${formatResponseTime(current.median_seconds)} on ` +
           `average over the last ${RECAP_WINDOW_DAYS} days. ${arc}`,
-        unanswered > 0 &&
-          `${unanswered} of ${leads} new customer${leads === 1 ? "" : "s"} never got an answer.`,
         missed &&
           `${missed.total} ${missed.total === 1 ? "missed caller" : "missed callers"}, ` +
             `${missed.reached} reached and ${missed.unreached} still waiting for a call or text back.`,
+        unanswered > 0 &&
+          `${unanswered} of ${leads} new customer${leads === 1 ? "" : "s"} never got an answer.`,
+        unanswered > 0 && `See who ${unanswered === 1 ? "it is" : "they are"}: ${whoUrl}`,
+        callsToReturn && `Open your calls: ${callsUrl}`,
         `To stop these emails, turn them off in Settings: ${settingsUrl}`,
       ].filter(Boolean).join("\n\n"),
     };
@@ -226,6 +235,7 @@ export async function runResponseTimeRecapJob(
               companyName: row.name,
               current,
               baselineMedian: first.baseline.median_seconds,
+              appOrigin: env.APP_ORIGIN,
               settingsUrl: `${env.APP_ORIGIN}/settings/notifications`,
             }),
             { idempotencyKey: `${row.id}:${key}` },

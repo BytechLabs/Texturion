@@ -578,7 +578,9 @@ export function departureWords(
           "Ce que cette personne a envoyé reste à son nom.",
           bookings > 0
             ? `Ouvrir le Planificateur : ${appOrigin}/tasks/planner`
-            : open && `Ouvrir la boîte de réception : ${appOrigin}/inbox`,
+            : open && (conversations > 0
+              ? `Ouvrir la boîte de réception : ${appOrigin}/inbox?assignee=none`
+              : `Ouvrir les tâches : ${appOrigin}/tasks?unassigned=1`),
         ),
       };
     }
@@ -599,7 +601,9 @@ export function departureWords(
         "What they sent stays under their name.",
         bookings > 0
           ? `Open Planner: ${appOrigin}/tasks/planner`
-          : open && `Open your inbox: ${appOrigin}/inbox`,
+          : open && (conversations > 0
+            ? `Open your inbox: ${appOrigin}/inbox?assignee=none`
+            : `Open your tasks: ${appOrigin}/tasks?unassigned=1`),
       ),
     };
   };

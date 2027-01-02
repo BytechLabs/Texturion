@@ -116,7 +116,11 @@ const EMAILS: Record<string, WriteEmail> = {
   "transfer cancelled": numbers.portBridgeAfterCancelCopy(NUMBER, OTHER, env),
   "temporary number to release": numbers.portBridgeReleaseNudgeCopy(NUMBER, OTHER, env),
   "number on hold": heldNumbersCopy({ companyName: "Acme", plan: "starter", allowance: 1, held, billingUrl: link }),
-  "monthly recap": recapWords({ companyName: "Acme", current: recap, baselineMedian: 900, settingsUrl: link }),
+  "monthly recap": recapWords({ companyName: "Acme", current: recap, baselineMedian: 900, appOrigin: env.APP_ORIGIN, settingsUrl: link }),
+  "monthly recap, only callers left": recapWords({
+    companyName: "Acme", baselineMedian: 900, appOrigin: env.APP_ORIGIN, settingsUrl: link,
+    current: { ...recap, unanswered: 0, missed_callers: { total: 4, reached: 3, unreached: 1 } },
+  }),
   "email alerts nearly used": budgetAlertCopy({ ...budget, channel: "email", threshold: 80 }),
   "email alerts used": budgetAlertCopy({ ...budget, channel: "email", threshold: 100 }),
   "push alerts nearly used": budgetAlertCopy({ ...budget, channel: "push", threshold: 80 }),
@@ -144,10 +148,20 @@ const EMAILS: Record<string, WriteEmail> = {
   "export ready": readyWords(link),
   "near the carriers' limit": nearCeilingWords(1600, 2000),
   "somebody left": departureWords("sam@example.com", "Acme", { conversations: 1, tasks: 2, bookings: 2 }, env.APP_ORIGIN),
+  "somebody with conversations left": departureWords("sam@example.com", "Acme", { conversations: 2, tasks: 1, bookings: 0 }, env.APP_ORIGIN),
+  "somebody with tasks left": departureWords("sam@example.com", "Acme", { conversations: 0, tasks: 2, bookings: 0 }, env.APP_ORIGIN),
   "name a backup owner": backupOwnerWords("Acme", link),
   "account deleted later": accountDeletionPlannedEmail({ dueAt: "2026-08-20T00:00:00Z", signInUrl: link }),
   "account deleted": accountDeletedEmail({ workspacesLeft: 2 }),
 };
+
+describe("the button in the email about somebody who left", () => {
+  it("opens the list that the work nobody has now is in", () => {
+    expect(EMAILS["somebody left"]("en").text).toContain("/tasks/planner");
+    expect(EMAILS["somebody with conversations left"]("en").text).toMatch(/Open your inbox: \S+\/inbox\?assignee=none$/);
+    expect(EMAILS["somebody with tasks left"]("en").text).toMatch(/Open your tasks: \S+\/tasks\?unassigned=1$/);
+  });
+});
 
 const facts = (text: string) => ({
   links: text.match(/https?:\/\/\S+/g) ?? [],
@@ -160,7 +174,7 @@ describe("every email in both languages", () => {
     const [en, fr] = [write("en"), write("fr-CA")];
     expect(fr.subject).not.toBe(en.subject);
     expect(facts(fr.text)).toEqual(facts(en.text));
-    expect(fr.text).not.toMatch(/\b(the|your|you|and|with|is)\b/i);
+    expect(fr.text.replaceAll(/https?:\S+/g, "")).not.toMatch(/\b(the|your|you|and|with|is)\b/i);
     expect(fr.text).not.toMatch(/devis|opérateur/i);
     // An ordinary space stands before these in French, except inside a link.
     expect(`${fr.subject}\n${fr.text}`.replaceAll(/https?:\S+/g, "")).not.toMatch(/[^\s][:?!;]/);

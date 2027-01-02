@@ -97,6 +97,16 @@ describe("new customers nobody answered", () => {
     expect(screen.getByRole("link", { name: "2 more in your inbox" }).getAttribute("href")).toBe("/inbox?awaiting=true");
   });
 
+  it("stand open for somebody who followed the link in the monthly email", () => {
+    query.data = report(2);
+    window.location.hash = "#response-time";
+    render(<PanelLines><ResponseTimeCard /></PanelLines>);
+    expect(screen.getByRole("link", { name: /^Customer 0/ })).toBeInstanceOf(Element);
+    fireEvent.click(screen.getByRole("button", { name: /^Response time/ }));
+    expect(screen.queryByRole("link", { name: /^Customer 0/ })).toBeNull();
+    window.location.hash = "";
+  });
+
   it("are still there when somebody comes back from one of them", () => {
     query.data = report(9);
     const page = <PanelLines><ResponseTimeCard /></PanelLines>;

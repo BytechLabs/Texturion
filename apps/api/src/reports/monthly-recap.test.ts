@@ -20,8 +20,8 @@ import {
 } from "./monthly-recap";
 import { EMAIL_URL } from "../test/email-support";
 
-const recapText = (input: Omit<Parameters<typeof recapWords>[0], "settingsUrl">) =>
-  recapWords({ ...input, settingsUrl: "https://app.loonext.com/settings/notifications" })("en").text;
+const recapText = (input: Omit<Parameters<typeof recapWords>[0], "settingsUrl" | "appOrigin">) =>
+  recapWords({ ...input, appOrigin: "https://app.loonext.com", settingsUrl: "https://app.loonext.com/settings/notifications" })("en").text;
 
 const base = {
   companyName: "Bright Spark Electrical",
@@ -86,6 +86,17 @@ describe(recapWords, () => {
     // reporting only the median would reward exactly the behaviour it exists
     // to discourage.
     expect(recapText(base)).toContain("2 of 40 new customers never got an answer");
+  });
+
+  it("opens the people it counts, and the calls when only callers are left", () => {
+    expect(recapText(base)).toContain("\n\nSee who they are: https://app.loonext.com/for-you#response-time\n\n");
+    const callers = (unreached: number) =>
+      recapText({
+        ...base,
+        current: { leads: 40, answered: 40, unanswered: 0, median_seconds: 300, missed_callers: { total: 4, reached: 4 - unreached, unreached } },
+      });
+    expect(callers(1)).toContain("\n\nOpen your calls: https://app.loonext.com/calls\n\n");
+    expect(callers(0)).not.toContain("/calls");
   });
 
   it("says nothing about the leak when there is none", () => {

@@ -69,6 +69,7 @@ export function Section({
   action?: React.ReactNode;
   /** Pads the content; panels made of rows pad each row instead. */
   padded?: boolean;
+  /** Somebody followed a link to this panel. */
   startsOpen?: boolean;
   /** False when the figure is all there is: one plain row, with nothing to press. */
   opens?: boolean;
@@ -86,12 +87,12 @@ export function Section({
   // Low on a phone the rows open behind the bar, and it looks as if nothing happened.
   // The page grows a moment after the panel does, and can't scroll past its old end until then.
   useEffect(() => {
-    if (!asLine || !open || !pressed) return;
+    if (!(startsOpen || (asLine && open && pressed))) return;
     const timer = window.setTimeout(() => {
       section.current?.scrollIntoView({ behavior: reducedMotionScrollBehavior(), block: "nearest" });
     }, 100);
     return () => window.clearTimeout(timer);
-  }, [asLine, open, pressed]);
+  }, [asLine, open, pressed, startsOpen]);
 
   function toggle() {
     setPressed(true);
@@ -151,7 +152,7 @@ export function Section({
   }
 
   return (
-    <section id={id}>
+    <section id={id} ref={section} className="scroll-mb-24 lg:scroll-mb-4">
       <h2 className={cn(SECTION_LABEL_CLASS, "flex items-baseline gap-2 px-1 pb-2")}>
         {label}
         {(action ?? figure) !== undefined && <span className="ml-auto tabular-nums">{action ?? figure}</span>}
