@@ -27,7 +27,7 @@ import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { LOU_SERVER_SETS, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, louFieldTable, louIsCustomerOf, louPathTables, louSeenAs } from "./lou-proposals";
+import { LOU_ONE_THING, LOU_UNSEEN, louFieldTable, louIsCustomerOf, louPathTables, louSeenAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 
 type Pair = readonly [string, string];
@@ -410,12 +410,6 @@ class NoCardError extends Error {
   }
 }
 
-/**
- * A character nobody can see, or one that turns the words around it: whatever a screen is
- * told to leave out, a character that only directs the ones beside it, a control character,
- * a line or paragraph separator, a blank braille cell.
- */
-const UNSEEN = /\r\n|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
 const BEFORE_A_JOINER = /\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*$/u;
 const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
 
@@ -426,8 +420,8 @@ const AFTER_A_JOINER = /^\p{Extended_Pictographic}/u;
  * picture in colour.
  */
 export function louMarked(text: string): string {
-  return text.replaceAll(UNSEEN, (one: string, at: number) => {
-    if (one === "\n" || one === "\r\n" || one === "\t" || one === "\uFE0F") return one;
+  return text.replaceAll(LOU_UNSEEN, (one: string, at: number) => {
+    if (one === "\n" || one === "\t" || one === "\uFE0F" || (one === "\r" && text[at + 1] === "\n")) return one;
     if (one === "\u200D" && BEFORE_A_JOINER.test(text.slice(0, at)) && AFTER_A_JOINER.test(text.slice(at + 1))) return one;
     return `[U+${(one.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}]`;
   });

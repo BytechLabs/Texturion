@@ -6,6 +6,7 @@ import type { LouNames, LouSeen } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
 import { LOU_OPERATIONS, LOU_REACHES, louCheckRequest, louOperation, louRequestShape } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
+import { louSeenAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 
 /** Sample ids, each plainly made up. */
@@ -683,7 +684,12 @@ describe("a card", () => {
     // A character that only directs the ones beside it is read as nothing: the marks round a note over a word, a soft hyphen.
     expect(louReadsAs("\uFFF9Spring\uFFFA\uFFFB")).toBe("spring");
     expect(louReadsAs("Spr\u00ADing")).toBe("spring");
-    for (const twin of ["Spring ", "spring", "Spr\u200Bing", "Spring\uFE0F", "S\u0070ring  ", "\uFF33pring", "\uFFF9Spring", "Spring\uFFFB"]) {
+    // So is a control character and a blank braille cell, and one hidden between a letter and its accent changes nothing.
+    expect(louReadsAs("Spring\u2800\u0007\u0085")).toBe("spring");
+    expect(louReadsAs("Zoe\u034F\u0308")).toBe("zo\u00EB");
+    // A tab and a line break stand between two words, as a space does.
+    expect(louReadsAs("Avery\tStone\r\nand\nSons")).toBe("avery stone and sons");
+    for (const twin of ["Spring ", "spring", "Spr\u200Bing", "Spring\uFE0F", "S\u0070ring  ", "\uFF33pring", "\uFFF9Spring", "Spring\uFFFB", "Spring\u2800", "Spr\u0007ing", "Spring\u009F"]) {
       expect(louCard(merge, { ...SEEN, names: called(new Map([...NAMES, [TAG_2, twin]])) }, EN), JSON.stringify(twin)).toBeNull();
     }
     expect(louCard(merge, { ...SEEN, names: called(new Map([...NAMES, [TAG_2, "Spring 2"]])) }, EN)).not.toBeNull();
@@ -726,6 +732,23 @@ describe("a card", () => {
     expect(quoted?.notes).toHaveLength(1);
     // A value that is no record has nothing beside it.
     expect(louCard(proposal("PATCH /v1/tasks/:id", { id: TASK_1 }, { title: "One" }), SEEN, EN)?.lines[0]?.now).toStrictEqual([{ text: "One", which: null, quoted: false }]);
+  });
+
+  it("compares words without every character it writes as a code", () => {
+    // Every character there is, one at a time between two letters: one a card writes as its code is one nobody sees,
+    // so it tells no two names apart.
+    const kept: string[] = [];
+    for (let code = 0; code <= 0x10_FF_FF; code += 1) {
+      const one = code >= 0xD8_00 && code <= 0xDF_FF ? "" : String.fromCodePoint(code);
+      if (louMarked(`a${one}b`) !== `a${one}b` && louSeenAs(`a${one}b`) !== "ab") kept.push(code.toString(16));
+    }
+    expect(kept).toEqual([]);
+    // It is one list for both.
+    expect(louMarked("a\u2800b\u0001c")).toBe("a[U+2800]b[U+0001]c");
+    expect(louSeenAs("a\u2800b\u0001c")).toBe("abc");
+    // A line break of two characters stays one, and the first of them alone is written as its code.
+    expect(louMarked("one\r\ntwo\rthree")).toBe("one\r\ntwo[U+000D]three");
+    expect(louSeenAs("one\r\ntwo\rthree")).toBe("one twothree");
   });
 
   it("writes a character nobody can see as its code, and says so", () => {

@@ -106,16 +106,24 @@ export function louHeldEntries(held: unknown, part: LouHeldPart): readonly LouHe
 }
 
 /**
- * Words as a person sees them, in the case they are in: one form of each letter, nothing that
- * cannot be seen, one space between two words. Two that differ only in what nobody sees are
- * the same words to whoever reads a card.
+ * A character nobody can see, or one that turns the words around it: whatever a screen is
+ * told to leave out, a character that only directs the ones beside it, a control character,
+ * a line or paragraph separator, a blank braille cell. A card writes each as its code, and
+ * words are compared without them: one list, so the two cannot come apart.
+ */
+export const LOU_UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Zl}\p{Zp}\u2800]/gu;
+
+/** What stands between two words: a space of any width, a tab, a line break. */
+const BETWEEN_WORDS = /(?:\r\n|[\t\n\p{Zs}])+/gu;
+
+/**
+ * Words as a person sees them, in the case they are in: one space between two words, nothing
+ * that cannot be seen, one form of each letter. What cannot be seen comes out before the
+ * letters are put in one form, so a mark hidden between a letter and its accent changes
+ * nothing. Two that differ only in what nobody sees are the same words to whoever reads a card.
  */
 export function louSeenAs(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replaceAll(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "")
-    .replaceAll(/\s+/gu, " ")
-    .trim();
+  return text.replaceAll(BETWEEN_WORDS, " ").replaceAll(LOU_UNSEEN, "").normalize("NFKC").replaceAll(/\s+/gu, " ").trim();
 }
 
 /** The table a body field's id is of, by the field's name, wherever in the body it stands. */
