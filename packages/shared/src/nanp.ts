@@ -566,12 +566,25 @@ export function emergencyOrServiceCode(input: string): string | null {
   return /^(?:[2-9]11|112|988)$/.test(code) ? code : null;
 }
 
+/**
+ * A number as copied from a contact card, a web page or a chat: with marks nobody sees,
+ * long dashes, "tel:" in front, or a slash after the area code.
+ */
+export function plainPhoneInput(input: string): string {
+  return input
+    .replaceAll(/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "")
+    .replaceAll(/[\u2010-\u2015\u2212]/g, "-")
+    .trim()
+    .replace(/^tel:\s*/i, "")
+    .replace(/^((?:\+?1[\s.-]*)?\(?\d{3}\)?)\s*\/\s*/, "$1-");
+}
+
 /** Normalize a complete number entered by a person without losing digits. */
 export function normalizeNanpInput(
   input: string,
   destination: "reachable" | "us-ca" = "reachable",
 ): string | null {
-  const raw = input.trim();
+  const raw = plainPhoneInput(input);
   if (!/^\+?[\d\s().-]+$/.test(raw)) return null;
   if (raw.startsWith("+") && !raw.startsWith("+1")) return null;
   const digits = raw.replaceAll(/\D/g, "");

@@ -1,5 +1,7 @@
 package com.loonext.android.core.contacts
 
+import java.text.Normalizer
+
 /**
  * #248 ROUND 3 — THERE IS NO CLASSIFIER. This is what replaced it.
  *
@@ -83,33 +85,41 @@ object ImportColumns {
             "^dnc$|^dncflag$|^dnclist$",
             "^stop$|^stopped$",
             "blocked",
+            "desabonne|nepastexter|nepascontacter|nepasappeler",
         ),
-        // #248: `^phone\d*value$` outranks the loose `phone` on purpose. A Google
-        // Contacts export writes every repeatable field as a PAIR — `Phone 1 -
-        // Type` holding "Mobile", then `Phone 1 - Value` holding the number — and
-        // the label comes FIRST. Patterns are tried in order and each scans the
-        // columns left to right, so the loose one claimed the labels: every row's
-        // number read "Mobile" and every row was unusable.
-        "other_phone" to listOf("^otherphones?$", "^alternatephones?$", "^secondaryphone$"),
-        "email" to listOf("^email$", "^emailaddress$", "^email[0-9]*value$"),
-        "business_name" to listOf("^businessname$", "^companyname$", "^company$", "^organization$"),
-        "tags" to listOf("^tags?$", "^labels?$", "^categories$"),
+        "other_phone" to listOf(
+            "^otherphones?$",
+            "^alternatephones?$",
+            "^secondaryphone$",
+            "^autres?telephones?$",
+        ),
+        "email" to listOf("^email$", "^emailaddress$", "^email[0-9]*value$", "^(adresse)?courriel$"),
+        "business_name" to listOf(
+            "^businessname$",
+            "^companyname$",
+            "^company$",
+            "^organization$",
+            "^(nomdel)?entreprise$|^compagnie$|^societe$",
+        ),
+        "tags" to listOf("^tags?$", "^labels?$", "^categories$", "^etiquettes?$"),
         "custom_fields" to listOf("^customfields$"),
         FIELD_PHONE to listOf(
-            "^phone$",
             "^phone[0-9]*value$",
-            "phone",
-            "mobile",
-            "^cell",
-            "^tel",
-            "number",
+            "^(?!.*(type|label|provider|carrier|ext|extension)$).*(mobile|portable|cellphone|cellulaire|cellular)",
+            "cell$|^cell(s|no|num|numbers?)$",
+            "^phone$",
+            "^(?!.*(type|label|provider|carrier|ext|extension)$)(?!.*fax).*phone",
+            "^tel(?!.*(type|label|ext|extension)$)",
+            "^(contact|text|sms|whatsapp)?numbers?$|^numero$",
         ),
+        "other_phone" to listOf("^(?!.*(type|label|provider|carrier|ext|extension)$)(?!.*fax).*phone"),
         "first_name" to listOf(
             "^firstname$",
             "^givenname$",
             "^first$",
             "^fname$",
             "firstname|givenname",
+            "^prenom$",
         ),
         "last_name" to listOf(
             "^lastname$",
@@ -118,22 +128,24 @@ object ImportColumns {
             "^last$",
             "^lname$",
             "lastname|surname|familyname",
+            "^nomdefamille$",
         ),
         "name" to listOf(
             "^name$",
             "^fullname$",
             "^contactname$|^customername$|^clientname$",
             "^contact$|^customer$|^client$",
+            "^nom$|^nomcomplet$|^nom(du)?client$",
         ),
         "address" to listOf(
             "^address$",
-            // Google writes the label ("Home") before the address itself.
             "^address[0-9]*formatted$",
             "^(?!email)(?!.*(label|type)$).*address",
             "^addr(?!ess)",
             "street",
+            "^adresse(?!courriel)|^rue$",
         ),
-        "notes" to listOf("^notes?$", "comment", "memo", "description"),
+        "notes" to listOf("^notes?$", "comment", "memo", "description", "^remarques?$"),
     )
 
     /**
@@ -166,9 +178,9 @@ object ImportColumns {
 
     private val lastResort by lazy { Regex(NAME_LAST_RESORT) }
 
-    /** Case, spaces, and punctuation are noise: "Phone Number" → "phonenumber". */
+    /** Case, accents, spaces, and punctuation are noise: "Numéro de téléphone" → "numerodetelephone". */
     fun normalizeHeader(header: String): String =
-        header.lowercase().replace(Regex("[^a-z0-9]"), "")
+        Normalizer.normalize(header, Normalizer.Form.NFD).lowercase().replace(Regex("[^a-z0-9]"), "")
 
     /**
      * One column's answer on the wire: where it is, what it is, what it is called.
@@ -251,6 +263,7 @@ object ImportColumns {
         val mapping = mutableMapOf<String, Int>()
 
         fun claim(field: String, patterns: List<Regex>) {
+            if (field in mapping) return
             for (pattern in patterns) {
                 for (i in normalized.indices) {
                     if (i in claimed) continue
@@ -264,6 +277,12 @@ object ImportColumns {
         }
 
         for ((field, patterns) in compiled) claim(field, patterns)
+        // "Nom" beside "Prénom" is the last name.
+        val name = mapping["name"]
+        if (name != null && normalized[name] == "nom" && "first_name" in mapping && "last_name" !in mapping) {
+            mapping["last_name"] = name
+            mapping -= "name"
+        }
         if (
             mapping["name"] == null &&
             mapping["first_name"] == null &&

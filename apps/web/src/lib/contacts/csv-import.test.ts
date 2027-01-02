@@ -434,6 +434,11 @@ describe("buildPreview (dry-run row statuses)", () => {
     expect(preview[1].reason).toBe("invalid phone: (empty)");
   });
 
+  it("shows a row with only another number as one that imports, as the server does", () => {
+    const [row] = buildPreview(rows(["", "A", "416-555-0199"]), { phone: 0, name: 1, other_phone: 2 });
+    expect(row).toMatchObject({ status: "ready", phoneE164: "+14165550199" });
+  });
+
   it("marks later duplicates of the same normalized phone", () => {
     const preview = buildPreview(
       rows(["4165550199", "First", ""], ["(416) 555-0199", "Second", ""]),
