@@ -28,8 +28,9 @@ import type { MemberRole } from "@loonext/shared";
 
 import type { LouLedger, LouLookup } from "./lou-facts";
 import follows from "./lou-follows.json";
-import { LOU_OPERATIONS, louCheckRequest, louOperationsFor } from "./lou-operations";
+import { LOU_OPERATIONS, louCheckRequest, louOperationsFor, louTyped } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
+import { louOwnIdColumn } from "./lou-query";
 import { LOU_SEARCH_KIND_TABLES } from "./lou-search";
 import type { LouSearchKind } from "./lou-search";
 
@@ -120,6 +121,15 @@ const WHOLE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 /** After a row, its own record again: a found row shows an `id`, and `L1.2.id` is how a model reads that. */
 const OWN_RECORD = "id";
 
+/**
+ * Whether a column written after a row names that row's own record: `id`, or the column
+ * the table keeps its own id in, which for the crew's profiles is `user_id`. The id is
+ * never read from the row. It is the one the server kept for that row.
+ */
+function isOwnRecord(table: string, column: string): boolean {
+  return column === OWN_RECORD || column === louOwnIdColumn(table);
+}
+
 /** Why a change cannot be proposed, in fixed words a model can act on. Nothing of the request is in them. */
 export type LouProposalRefusal =
   | "no_such_operation"
@@ -171,7 +181,12 @@ export interface LouProposal {
 export type LouResolved =
   | { readonly ok: true; readonly proposals: readonly LouProposal[] }
   /** `problems` are the route's schema's own words, for the model and nobody else. */
-  | { readonly ok: false; readonly why: LouProposalRefusal; readonly problems?: readonly string[] };
+  /**
+   * `at` is where in the change it went wrong, by the route's own name for the id or the
+   * field, and `takes` what goes there. Both are the server's words: nothing a model wrote
+   * is repeated in them.
+   */
+  | { readonly ok: false; readonly why: LouProposalRefusal; readonly problems?: readonly string[]; readonly at?: string; readonly takes?: string };
 
 /** One change as a model writes it. */
 export interface LouChange {
@@ -198,12 +213,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 class RefusedError extends Error {
   readonly why: LouProposalRefusal;
+  /** The id of the path or the field of the body a record was wanted for, by the route's own name. */
+  readonly at: string | null;
+  /** The table that place takes a row of. */
+  readonly want: string | null;
 
-  constructor(why: LouProposalRefusal) {
+  constructor(why: LouProposalRefusal, at: string | null = null, want: string | null = null) {
     super(why);
     this.name = "RefusedError";
     this.why = why;
+    this.at = at;
+    this.want = want;
   }
+}
+
+/** What goes where a record is wanted, in words a model can act on. */
+function takes(want: string): string {
+  return want === PERSON ? "It takes a crew member: a row of company_members or profiles, such as L1.2, or me." : `It takes a row of ${want}, such as L1.2.`;
 }
 
 /** Where a request as it was written holds a field that the route's schema did not keep, by its path. */
@@ -362,27 +388,34 @@ export async function louResolveChange(
       return { lookup, table: one.table, at, id: one.id };
     };
 
-    /** The id of the record a value names, which must be of the table wanted. Null where a row points at none. */
-    const record = async (value: unknown, want: string, row: number): Promise<string | null> => {
+    /**
+     * The id of the record a value names, which must be of the table wanted. Null where a
+     * row points at none. `at` is the route's own name for the place, said with a refusal.
+     */
+    const record = async (value: unknown, want: string, row: number, at: string): Promise<string | null> => {
       if (want === PERSON && value === "me") return who.userId;
-      if (typeof value !== "string") throw new RefusedError("not_a_row");
+      if (typeof value !== "string") throw new RefusedError("not_a_row", at, want);
       const table = want === PERSON ? "profiles" : want;
-      const whole = ROW.exec(value);
-      if (whole !== null) {
-        const one = pointed(whole, row);
+      const found = ROW.exec(value) ?? VALUE.exec(value);
+      if (found === null) throw new RefusedError("not_a_row", at, want);
+      let one: Pointed;
+      try {
+        one = pointed(found, row);
+      } catch (error) {
+        throw error instanceof RefusedError ? new RefusedError(error.why, at, want) : error;
+      }
+      // A bare row has no third part.
+      const column = found[3] ?? null;
+      // The row itself: written bare, or with its own id column after it.
+      if (column === null || (isOwnRecord(one.table, column) && leadsTo(one.table, column) !== table)) {
         if (one.table === table) return one.id;
         // A row of the crew is a person, and whose it is the server reads.
-        if (want !== PERSON || one.table !== "company_members") throw new RefusedError("wrong_kind_of_row");
+        if (want !== PERSON || one.table !== "company_members") throw new RefusedError("wrong_kind_of_row", at, want);
         const user = await read("company_members", one.id, "user_id");
-        if (user === null) throw new RefusedError("not_a_row");
+        if (user === null) throw new RefusedError("not_a_row", at, want);
         return user;
       }
-      const through = VALUE.exec(value);
-      if (through === null) throw new RefusedError("not_a_row");
-      const one = pointed(through, row);
-      const column = through[3] ?? "";
-      if (column === OWN_RECORD && one.table === table) return one.id;
-      if (leadsTo(one.table, column) !== table) throw new RefusedError("wrong_kind_of_row");
+      if (leadsTo(one.table, column) !== table) throw new RefusedError("wrong_kind_of_row", at, want);
       return read(one.table, one.id, column);
     };
 
@@ -398,10 +431,11 @@ export async function louResolveChange(
       };
       if (want !== undefined) {
         if (value === null || value === undefined) return value;
-        if (!Array.isArray(value)) return (await record(value, want, row)) ?? nothing();
+        // The field's name is the route's own here: only a name the server knows takes a record.
+        if (!Array.isArray(value)) return (await record(value, want, row, field ?? "")) ?? nothing();
         const ids: string[] = [];
         for (const inner of value) {
-          const id = await record(inner, want, row);
+          const id = await record(inner, want, row, field ?? "");
           if (id === null) nothing();
           else ids.push(id);
         }
@@ -452,13 +486,15 @@ export async function louResolveChange(
       for (const param of params) {
         const want = Object.hasOwn(tables, param) ? tables[param] : undefined;
         if (want === undefined) throw new RefusedError("cannot_name_that_yet");
-        const id = await record(written[param], want, row);
-        if (id === null) throw new RefusedError("not_a_row");
+        const id = await record(written[param], want, row, `ids.${param}`);
+        if (id === null) throw new RefusedError("not_a_row", `ids.${param}`, want);
         ids[param] = id;
       }
       const left = new Set<string>();
-      const body = change.body === undefined || change.body === null ? null : await filled(change.body, null, row, null, left);
-      const query = change.query === undefined || change.query === null ? null : await filled(change.query, null, row, null, left);
+      const wroteBody = change.body === undefined || change.body === null ? null : await filled(change.body, null, row, null, left);
+      const wroteQuery = change.query === undefined || change.query === null ? null : await filled(change.query, null, row, null, left);
+      // "true" and "5" in quotes are read as the route's schema says, before anything is told from the request.
+      const { body, query } = louTyped(operation, wroteBody, wroteQuery);
       const checked = louCheckRequest(operation, body, query);
       if (!checked.ok) {
         return checked.why === "not_valid" ? { ok: false, why: "not_valid", problems: checked.problems } : { ok: false, why: "not_lous" };
@@ -482,7 +518,10 @@ export async function louResolveChange(
     }
     return { ok: true, proposals };
   } catch (error) {
-    if (error instanceof RefusedError) return { ok: false, why: error.why };
+    if (error instanceof RefusedError) {
+      const told = error.why === "not_a_row" || error.why === "wrong_kind_of_row";
+      return { ok: false, why: error.why, ...(error.at !== null && error.at !== "" ? { at: error.at } : {}), ...(told && error.want !== null ? { takes: takes(error.want) } : {}) };
+    }
     throw error;
   }
 }

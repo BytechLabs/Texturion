@@ -14,7 +14,7 @@ import { roleHasCapability } from "@loonext/shared";
 import { louCardFields, louCardShape, louProposable } from "./lou-card";
 import type { LouLocale } from "./lou-facts";
 import type { LouTool } from "./lou-loop";
-import { LouToolRefusalError } from "./lou-loop";
+import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
 import type { LouKeptOutThing, LouOperation, LouPress } from "./lou-operations";
 import { LOU_KEPT_OUT_THINGS, LOU_NO_ACTION, LOU_NOT_YET, LOU_UNDO_WORDS, louKeptOut, louMayBeSetBack, louOperation, louRequestShape, louWhere } from "./lou-operations";
 import { louPathRows, louRowsShape } from "./lou-proposals";
@@ -128,8 +128,8 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole; readonly local
   spec: {
     name: "actions",
     description:
-      "What you may propose. Give about to list the operations of one area, then names to learn what up to three of them take: " +
-      "path ids, body and query. Ask before you propose. You never change anything yourself: you propose, and the person presses.",
+      "What you may propose. Give about to list the operations of one area, and names to learn what up to three of them take: " +
+      "path ids, body and query. Both fit in one call. Ask before you propose. You never change anything yourself: you propose, and the person presses.",
     parameters: {
       type: "object",
       properties: {
@@ -147,27 +147,37 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole; readonly local
     const names = Array.isArray(input.names)
       ? input.names.filter((name): name is string => typeof name === "string")
       : [];
+    const asked = typeof input.about === "string" ? input.about.trim().toLowerCase() : "";
+    const areas = louActionAreas(role);
     if (names.length === 0) {
-      const about = typeof input.about === "string" ? input.about.trim().toLowerCase() : "";
-      const areas = louActionAreas(role);
-      if (about === ELSEWHERE) return Promise.resolve({ about, not_lous: louElsewhere(role, locale) });
-      if (!areas.includes(about)) {
+      if (asked === ELSEWHERE) return Promise.resolve({ about: asked, not_lous: louElsewhere(role, locale) });
+      if (!areas.includes(asked)) {
         return Promise.reject(new LouToolRefusalError(`Give about, one of: ${areas.join(", ")}. Or give one to three operation names. For what is in none of these, give about: ${ELSEWHERE}.`));
       }
-      return Promise.resolve({ about, operations: louActionList(role, about) });
+      return Promise.resolve({ about: asked, operations: louActionList(role, asked) });
     }
     const offered = new Map(louProposable(role).map((operation) => [operation.op, operation]));
     const actions = [];
     const refused = [];
+    /** Where a name that is no operation points, by how it starts: the list to choose from instead. */
+    let meant: string | null = null;
     for (const name of [...new Set(names)].slice(0, LOU_ACTIONS_AT_ONCE)) {
       const operation = offered.get(name.trim());
       if (operation === undefined) {
         // The name is the model's own text: say why, and do not repeat it back at length.
         refused.push({ name: name.slice(0, 80), why: whyNot(name.trim(), role, locale) });
+        meant ??= areas.find((area) => area === areaOf(name.trim())) ?? null;
       } else {
         actions.push(described(operation));
       }
     }
-    return Promise.resolve({ actions, refused });
+    // One call answers all of it: the list of the area that was asked about, or of the one a wrong
+    // name points at, so that what else can be done there is seen without another turn.
+    const about = areas.includes(asked) ? asked : meant;
+    const told = { actions, refused };
+    if (about === null) return Promise.resolve(told);
+    const whole = { about, operations: louActionList(role, about), ...told };
+    // A tool's answer past the limit is cut, and a cut shape is worse than no list. Then the list is asked for alone.
+    return Promise.resolve(JSON.stringify(whole).length <= LOU_TOOL_RESULT_CHARS ? whole : { about, operations_left_out: "Ask about this area alone for its list.", ...told });
   },
 };

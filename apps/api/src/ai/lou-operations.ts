@@ -890,6 +890,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** The one kind of plain value a place in a schema takes, apart from nothing: a true-or-false, a whole number or a number. Null where it takes anything else too. */
+function onlyKind(shape: unknown): "boolean" | "integer" | "number" | null {
+  if (!isRecord(shape) || "anyOf" in shape || "oneOf" in shape || "allOf" in shape || "not" in shape || "$ref" in shape) return null;
+  const types = (Array.isArray(shape.type) ? shape.type : [shape.type]).filter((type) => type !== "null");
+  const [only] = types;
+  return types.length === 1 && (only === "boolean" || only === "integer" || only === "number") ? only : null;
+}
+
+/** Exactly the two words, and a number written the one plain way: no spaces, no sign but a minus, no exponent. */
+const SAID = {
+  boolean: /^(?:true|false)$/u,
+  integer: /^-?(?:0|[1-9]\d{0,14})$/u,
+  number: /^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,6})?$/u,
+} as const;
+
+function typedBy(shape: unknown, value: unknown, depth = 0): unknown {
+  if (depth > 12 || !isRecord(shape)) return value;
+  if (typeof value === "string") {
+    const kind = onlyKind(shape);
+    if (kind === null || !SAID[kind].test(value)) return value;
+    return kind === "boolean" ? value === "true" : Number(value);
+  }
+  if (Array.isArray(value)) return shape.type === "array" && isRecord(shape.items) ? value.map((inner) => typedBy(shape.items, inner, depth + 1)) : value;
+  if (isRecord(value) && shape.type === "object" && isRecord(shape.properties)) {
+    const fields = shape.properties;
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, Object.hasOwn(fields, key) ? typedBy(fields[key], inner, depth + 1) : inner]));
+  }
+  return value;
+}
+
+/**
+ * A request as a model wrote it, with a true-or-false or a number that came in quotes read
+ * as what it says. Some models write every value of a free-form object as text, and the
+ * route would refuse `"true"` where it takes `true`. Only where the route's schema takes a
+ * true-or-false or a number there and nothing else: in a place that takes words too,
+ * "true" may be somebody's words and stays as written. Done before the request is checked,
+ * so the press, the card, the mark and the kept request all come from the one value.
+ */
+export function louTyped(operation: LouOperation, body: unknown, query: unknown = null): { readonly body: unknown; readonly query: unknown } {
+  const none: ReadonlySet<string> = new Set();
+  return { body: typedBy(shapeOf(operation.body, none), body), query: typedBy(shapeOf(operation.query, none), query) };
+}
+
 function carries(value: unknown, names: readonly string[], found: Set<string>, depth = 0): void {
   if (depth > 12) return;
   if (Array.isArray(value)) {

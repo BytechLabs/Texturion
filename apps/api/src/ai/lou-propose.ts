@@ -316,8 +316,12 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
         const resolved = await louResolveChange(one, ledger, { role, userId }, follow);
         if (!resolved.ok) {
           // The words are fixed, or the route's own about its fields. Nothing of a record is in them.
-          const more = resolved.problems === undefined ? "" : ` ${resolved.problems.slice(0, 6).join(". ").slice(0, 600)}`;
-          throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_PROPOSAL_REFUSALS[resolved.why]}${more} None of these changes was kept.`);
+          // Each problem is a sentence of its own, so that the last one does not run into what follows.
+          const more = resolved.problems === undefined ? "" : ` ${resolved.problems.slice(0, 6).join(". ").slice(0, 600)}.`;
+          // Where it went wrong and what goes there, by the route's own names.
+          const where = resolved.at === undefined ? "" : `, ${resolved.at}`;
+          const takes = resolved.takes === undefined ? "" : ` ${resolved.takes}`;
+          throw new LouToolRefusalError(`Change ${at + 1}${where}: ${LOU_PROPOSAL_REFUSALS[resolved.why]}${takes}${more} None of these changes was kept.`);
         }
         // What a card cannot say in full is not proposed: the person would press without seeing all of it.
         const unshown = resolved.proposals.map((request) => louCardRefusal(request)).find((why) => why !== null);

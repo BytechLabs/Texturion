@@ -6,6 +6,7 @@ import type { Env } from "../env";
 import { louActionsTool } from "./lou-actions";
 import {
   LOU_ANSWER_TOKENS,
+  LOU_PROPOSED_WORDS,
   LOU_SAID_CHARS,
   LOU_SAID_LOOKED_AT,
   LOU_SAID_TOKENS,
@@ -1076,6 +1077,65 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     expect(answer.answer).not.toContain("Done");
     expect(answer.answer).toContain("Change the filters");
     expect(answer.proposals).toHaveLength(2);
+  });
+
+  describe("nothing Lou writes says that a change is made", () => {
+    const done = turn("Done, I gave [[L1.1.title]] and [[L1.2.title]] to you.", [], 0.2);
+    const claims = () => scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), done, done, done, done, done);
+
+    it("shows the cards under the server's own sentence where they wait and Lou's words were not shown", async () => {
+      const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask: claims().ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(answer.waiting.lost).toBe(false);
+      expect(answer.waiting.cards).toHaveLength(2);
+      // The cards are the answer: no list of what was looked at stands over them, and the sentence promises nothing.
+      expect(answer).toMatchObject({ outcome: "answered", answer: "Here is what I would change.", parts: [{ kind: "server", text: "Here is what I would change." }] });
+      expect(LOU_PROPOSED_WORDS.en).not.toMatch(/\b(?:done|changed|sent|assigned|gave|will|have|has|is now)\b/iu);
+      const french = await louAnswer(env(), database().db, { ...WHO, locale: "fr" }, WANTS, { ask: claims().ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(french).toMatchObject({ outcome: "answered", answer: "Voici ce que je changerais.", parts: [{ kind: "server", text: "Voici ce que je changerais." }] });
+    });
+
+    it("never says so where the cards were lost: the person gets what was found, and that nothing waits", async () => {
+      // One task cannot be shown whole, so nothing is written down.
+      const { transaction } = seeing({ tasks: [{ lou_id: TASK_1, lou_part: null, name: "Change the filters", number: 7, was_assigned_user_id: null, was_assignee_ids: [] }] });
+      const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask: claims().ask, transaction, embedder: embedder(0), now: () => NOW, proposes: true, onProblem: () => undefined });
+      expect(answer.waiting).toEqual({ cards: [], lost: true });
+      expect(answer.outcome).toBe("found_only");
+      expect(answer.answer).not.toContain("Done");
+      expect(answer.answer).not.toContain(LOU_PROPOSED_WORDS.en);
+      expect(JSON.stringify(answer.parts)).not.toContain(LOU_PROPOSED_WORDS.en);
+    });
+
+    it("never says so where nothing was proposed, whether Lou may propose or not", async () => {
+      for (const proposes of [true, false]) {
+        const { ask } = scripted(turn(null, [lookUp], 0.2), done, done, done, done);
+        const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes });
+        expect(answer.outcome, String(proposes)).toBe("found_only");
+        expect(answer.answer, String(proposes)).not.toContain("Done");
+        expect(answer.answer, String(proposes)).not.toContain(LOU_PROPOSED_WORDS.en);
+        expect(answer.waiting, String(proposes)).toEqual({ cards: [], lost: false });
+      }
+    });
+
+    it("is told so in its instructions, whether it may propose or not", () => {
+      const may = louSystemPrompt(WHO, NOW, true);
+      const mayNot = louSystemPrompt(WHO, NOW);
+      expect(may).toContain("Write no sentence of your own about the change, and never that it is done or will be");
+      expect(may).toContain("so never say that you did or will");
+      // A Lou that may propose is not told that it cannot change anything, or that a text is only ever drafted.
+      expect(may).not.toMatch(/You cannot text, call, send|You cannot change anything|I can't send texts yet/u);
+      expect(may).toContain("A text to a customer is proposed like any other change: the person reads your words under your answer and presses Send.");
+      expect(may).toContain("Do not tell them to do it in the app, and do not only draft it.");
+      // One that may not is told exactly that, as before.
+      expect(mayNot).toContain("You cannot text, call, send, remind, reply to anybody or change anything, so never offer or promise to");
+      expect(mayNot).toContain("I can't send texts yet, but I can draft one.");
+      expect(mayNot).not.toContain("propose");
+      // The two differ in those sentences and the one section, and in nothing else.
+      const lines = (text: string) => new Set(text.split("\n"));
+      const [on, off] = [lines(may), lines(mayNot)];
+      expect([...off].filter((line) => !on.has(line))).toHaveLength(4);
+      // Both say that an answer ends the turn and promises nothing.
+      for (const told of [may, mayNot]) expect(told).toContain(`Never write "I'll", "I will" or "I shall"`);
+    });
   });
 
   it("tells Lou where a person does something themselves in the language of that person's screen", async () => {

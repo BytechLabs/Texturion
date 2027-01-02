@@ -237,6 +237,83 @@ describe("asking what an operation takes", () => {
     expect(refused[0]?.why).toContain("no such operation");
   });
 
+  describe("one call answers the list and what an operation takes", () => {
+    interface Both extends Told {
+      about?: string;
+      operations?: string;
+      operations_left_out?: string;
+    }
+    const both = async (input: Record<string, unknown>, role: (typeof MEMBER_ROLES)[number] = "owner") => (await louActionsTool.run(input, { role })) as Both;
+
+    it("lists the area that was asked about beside what the named operation takes", async () => {
+      const told = await both({ about: "conversations", names: ["PATCH /v1/conversations/:id"] });
+      expect(told.about).toBe("conversations");
+      expect(told.operations).toBe(louActionList("owner", "conversations"));
+      // What a model that asked only for the one it guessed would never have seen.
+      expect(told.operations).toContain("POST /v1/conversations/:id/notes: ");
+      expect(told.operations).toContain("POST /v1/conversations/:id/read: ");
+      expect(told.operations).toContain("PUT /v1/conversations/:id/follow: ");
+      expect(told.actions.map((one) => one.name)).toEqual(["PATCH /v1/conversations/:id"]);
+      expect(told.refused).toEqual([]);
+    });
+
+    it("lists the area a wrong name points at, so that the right one is one turn away", async () => {
+      const told = await both({ about: "messages", names: ["POST /v1/messages"] });
+      expect(told.actions).toEqual([]);
+      expect(told.refused).toEqual([{ name: "POST /v1/messages", why: "There is no such operation. Use a name from the list exactly as written." }]);
+      expect(told.about).toBe("messages");
+      expect(told.operations).toBe(louActionList("owner", "messages"));
+      // With no area asked about, the name's own beginning says which list.
+      const bare = await both({ names: ["POST /v1/conversations/:id/note"] });
+      expect(bare.about).toBe("conversations");
+      expect(bare.operations).toContain("POST /v1/conversations/:id/notes: ");
+      // The area that was asked about wins over the one a wrong name points at.
+      const other = await both({ about: "tasks", names: ["POST /v1/conversations/:id/note"] });
+      expect(other.about).toBe("tasks");
+      expect(other.operations).toBe(louActionList("owner", "tasks"));
+    });
+
+    it("adds no list where none was asked for and every name was right, or where a wrong name points nowhere", async () => {
+      expect(Object.keys(await both({ names: ["PATCH /v1/tasks/:id"] }))).toEqual(["actions", "refused"]);
+      expect(Object.keys(await both({ names: ["POST /v1/billing/change-plan"] }))).toEqual(["actions", "refused"]);
+      expect(Object.keys(await both({ about: "nowhere", names: ["make it so"] }))).toEqual(["actions", "refused"]);
+      // The list is the role's own: somebody who may change nothing in an area is shown no list of it.
+      const viewer = await both({ about: "templates", names: ["DELETE /v1/templates/:id"] }, "read_only");
+      expect(viewer.operations).toBeUndefined();
+      expect(viewer.refused).toEqual([{ name: "DELETE /v1/templates/:id", why: "This person's role may not do this." }]);
+    });
+
+    it("is never cut: where the list and the shapes are too long together, the list is left out and said so", async () => {
+      /** Each answer as what it is: whole with its list, or the list left out because the whole would have been cut. */
+      const seen: { where: string; kind: "whole" | "left_out" | "wrong"; long: number; withList: number; said: string | undefined; holds: number }[] = [];
+      for (const role of MEMBER_ROLES) {
+        const offered = louProposable(role);
+        for (const area of louActionAreas(role)) {
+          const names = offered.filter((operation) => operation.op.split("/")[2] === area).map((operation) => operation.op);
+          for (let from = 0; from < names.length; from += 1) {
+            for (const some of [names.slice(from, from + 3), names.slice(from, from + 1)]) {
+              const answer = await both({ about: area, names: some }, role);
+              const withList = JSON.stringify({ ...answer, operations: louActionList(role, area) }).length;
+              const whole = answer.operations === louActionList(role, area);
+              const kind = whole ? "whole" : (answer.operations === undefined ? "left_out" : "wrong");
+              seen.push({ where: `${role} ${area} ${from}`, kind, long: JSON.stringify(answer).length, withList, said: answer.operations_left_out, holds: answer.actions.length + answer.refused.length });
+            }
+          }
+        }
+      }
+      expect(seen.filter((one) => one.kind === "wrong")).toEqual([]);
+      expect(seen.filter((one) => one.holds === 0)).toEqual([]);
+      // Whole means under the limit, and a list is left out only where it would not have fitted, and says so.
+      expect(seen.filter((one) => one.kind === "whole" && (one.long > LOU_TOOL_RESULT_CHARS || one.said !== undefined))).toEqual([]);
+      expect(seen.filter((one) => one.kind === "left_out" && (one.withList <= LOU_TOOL_RESULT_CHARS || one.said !== "Ask about this area alone for its list."))).toEqual([]);
+      // One operation with its area's list nearly always fits: that is the call a model makes.
+      expect(seen.filter((one) => one.kind === "whole").length).toBeGreaterThan(seen.length / 2);
+      // The list alone always fits, so asking again gets it.
+      const lists = MEMBER_ROLES.flatMap((role) => louActionAreas(role).map((area) => JSON.stringify({ about: area, operations: louActionList(role, area) }).length));
+      expect(Math.max(...lists)).toBeLessThan(LOU_TOOL_RESULT_CHARS);
+    });
+  });
+
   it("answers for at most three names, each once", async () => {
     const { actions } = await ask([
       "POST /v1/tasks",
