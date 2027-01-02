@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,6 +78,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -84,9 +86,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowNetwork
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -178,6 +182,7 @@ class PlannerTest {
     private val sent = CopyOnWriteArrayList<Pair<String, String>>()
     private val undone = CopyOnWriteArrayList<String>()
     private val opened = mutableListOf<String>()
+    @Volatile private var reachable = true
     private val json = Json { ignoreUnknownKeys = true }
 
     private lateinit var server: MockWebServer
@@ -187,6 +192,7 @@ class PlannerTest {
         val call = "${request.method} ${request.url.encodedPath}"
         val body = request.body?.utf8().orEmpty()
         if (request.method != "GET") sent += call to body
+        if (!reachable) return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
         return when (call) {
             "GET /v1/planner" -> {
                 val day = request.url.queryParameter("day").orEmpty().also { asked += it }
@@ -339,6 +345,45 @@ class PlannerTest {
         compose.onNodeWithText("Undo").performClick()
         waitForSent(2)
         assertEquals(undo, change(1))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with no signal it only shows`() {
+        show()
+        compose.onNodeWithText("You’re offline.").assertDoesNotExist()
+        shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(ConnectivityManager::class.java)).networkCallbacks.forEach {
+            val lost = ShadowNetwork.newInstance(7)
+            it.onAvailable(lost)
+            it.onLost(lost)
+        }
+        waitFor("You’re offline.")
+        for (gone in listOf("Move day", "Book")) compose.onNodeWithText(gone).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
+        // This phone doesn't have the task, so its visit can't be pressed.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Inspect sink leak") and hasClickAction()).fetchSemanticsNodes().isEmpty() }
+        compose.keepPicture("planner-offline")
+        // A week the phone doesn't have isn't an empty one.
+        reachable = false
+        repeat(2) { compose.onNodeWithContentDescription("Next week").performClick() }
+        waitFor("This week isn’t on your phone. It opens when there is a signal.")
+        compose.keepPicture("planner-not-kept")
+    }
+
+    @Test
+    fun `a week that can't be read again stays, and says so until it can`() {
+        show()
+        reachable = false
+        // One the phone doesn't have says so, and isn't an empty week.
+        compose.onNodeWithContentDescription("Next week").performClick()
+        waitFor("Try again")
+        compose.onNodeWithContentDescription("Previous week").performClick()
+        waitFor("Can’t reach Loonext right now. Trying again.")
+        compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
+        compose.onNodeWithText("Inspect sink leak").assertExists()
+        reachable = true
+        compose.mainClock.advanceTimeBy(20_000)
+        compose.waitUntil(30_000) { compose.onAllNodes(hasContentDescription("Book a task")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -698,12 +743,17 @@ class PlannerTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w390dp-h1100dp-xhdpi")
     fun `a task can be made to repeat where it is booked`() {
+        week = week.copy(tasks = week.tasks.map { it.copy(customer_text = CustomerText("Maria")) })
         show()
         openPaint()
         waitFor("Repeat")
+        compose.onNodeWithText("Let them pick").assertExists()
+        compose.onNodeWithText("Repeat").performScrollTo().performClick()
         compose.onNodeWithText("Never").performScrollTo().performClick()
         waitFor("Every 2 weeks")
         compose.onNodeWithText("Every week").performClick()
+        // A customer picks one day, not a day for every week.
+        compose.onNodeWithText("Let them pick").assertDoesNotExist()
         shoot("planner-repeat")
         inSheet("Book").performClick()
         waitForSent(1)

@@ -12,6 +12,10 @@ struct Planner: View {
     @State private var hasOpened = false
     @State private var week: PlannerWeek?
     @State private var failure: String?
+    /// It is the week the phone kept, or a newer one couldn't be read.
+    @State private var isOld = false
+    /// The tasks that open with no signal.
+    @State private var keptTasks: Set<String> = []
     @State private var refreshKey = 0
     /// The weeks with a save on its way, so a refresh can't undo what's shown.
     @State private var saving: [String] = []
@@ -41,13 +45,16 @@ struct Planner: View {
         return taskDateKey(Date(), calendar: calendar)
     }
 
-    private var today: String { week?.today ?? Self.today(me) }
+    /// A week kept from an earlier day still says that day was today.
+    private var today: String { max(week?.today ?? "", Self.today(me)) }
     private var monday: String { PlannerClock.monday(of: date) }
     /// Two weeks are loaded at a time, so the next one shows while it refreshes.
     private var shown: PlannerWeek? { week.flatMap { $0.days.contains(date) ? $0 : nil } }
     private var role: String? { me.memberships.first { $0.company_id == companyId }?.role }
-    private var canBook: Bool { MemberRole.has(role, Capability.conversationsNote) }
-    private var canSetHours: Bool { MemberRole.has(role, Capability.settingsManage) }
+    /// D352: nothing can be changed otherwise. A visit opens its task, with the address and the notes.
+    private var isLive: Bool { !ConnectionWatch.shared.offline && !isOld }
+    private var canBook: Bool { isLive && MemberRole.has(role, Capability.conversationsNote) }
+    private var canSetHours: Bool { isLive && MemberRole.has(role, Capability.settingsManage) }
 
     // In two parts, with a function for each sheet: in one, the compiler gives up on it.
     var body: some View {
@@ -86,6 +93,11 @@ struct Planner: View {
                 if let shown {
                     dayHeading(shown)
                     dayCard(shown)
+                } else if failure != nil, ConnectionWatch.shared.offline {
+                    Text(text("contactsTasks.planNotKept"))
+                        .font(.golos(15))
+                        .foregroundStyle(BrandColor.muted700)
+                        .padding(.top, 8)
                 } else if let failure {
                     LoadError(message: failure, variant: .card) { refreshKey += 1 }
                 } else {
@@ -94,6 +106,12 @@ struct Planner: View {
             }
             .padding(18)
             .padding(.bottom, MainAction.size + MainAction.bottom)
+        }
+        // It covers the app, which says this otherwise.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !isLive {
+                ConnectionNotice(message: text(ConnectionWatch.shared.offline ? "shell.offline" : "shell.serverUnreachable"))
+            }
         }
         .background(BrandColor.canvas.ignoresSafeArea())
         .tint(BrandColor.olive)
@@ -107,6 +125,18 @@ struct Planner: View {
         // It stays open after a change, and covers the shell, which would say it otherwise.
         .appNotices(bottom: MainAction.size + MainAction.bottom * 2)
         .task(id: "\(monday):\(refreshKey)") { await load() }
+        .task(id: ["\(isLive)"] + (week?.bookings.map(\.task_id) ?? [])) { await findKeptTasks() }
+        .onChange(of: ConnectionWatch.shared.offline) { _, offline in
+            if !offline, failure != nil || isOld { refreshKey += 1 }
+        }
+        // A phone with a network that leads nowhere isn't told when it does again.
+        .task(id: isOld && !ConnectionWatch.shared.offline) {
+            while isOld, !ConnectionWatch.shared.offline {
+                try? await Task.sleep(for: .seconds(20))
+                if Task.isCancelled { return }
+                refreshKey += 1
+            }
+        }
         .task(id: companyId) {
             for await event in await graph.realtime.events()
                 where taskListEvents.contains(event.event) {
@@ -130,7 +160,9 @@ struct Planner: View {
                 loadWeek: loadWeek,
                 onBook: { choice, days in await book(choice, in: days, editing: start.booking) },
                 onRemove: remove,
-                onOpenTask: openTask
+                onOpenTask: openTask,
+                offers: VisitOffersApi(api: graph.api, companyId: companyId),
+                onOffered: { AppRouter.shared.say($0) }
             )
         }
     }
@@ -317,6 +349,7 @@ struct Planner: View {
             onLate: canBook ? runLate : nil,
             canSetOff: canSetOff,
             onTimeOff: openTimeOff,
+            canOpen: { isLive || keptTasks.contains($0.task_id) },
             onOpen: open
         )
     }
@@ -341,7 +374,7 @@ struct Planner: View {
 
     private func bookAll() { filling = true }
 
-    private func canSetOff(_ person: PlannerPerson) -> Bool { canSetHours || person.id == me.user_id }
+    private func canSetOff(_ person: PlannerPerson) -> Bool { isLive && (canSetHours || person.id == me.user_id) }
 
     private func openTimeOff(_ person: PlannerPerson) { offFor = person }
 
@@ -349,7 +382,7 @@ struct Planner: View {
 
     private func loadWeek(_ day: String) async throws -> PlannerWeek {
         try await graph.api.get(
-            "/v1/planner", query: PlannerWeek.query(day: day), companyId: companyId
+            "/v1/planner", query: PlannerWeek.query(day: day), companyId: companyId, useOfflineFallback: false
         )
     }
 
@@ -381,11 +414,26 @@ struct Planner: View {
             let fresh = try await loadWeek(asked)
             guard !Task.isCancelled, !saving.contains(asked) else { return }
             week = fresh
+            isOld = false
             openOnFirstDay(fresh)
         } catch {
             guard !Task.isCancelled else { return }
-            failure = error.userMessage
+            if shown == nil, (error as? ApiError)?.code == ApiErrorCode.network {
+                let kept: PlannerWeek? = await graph.api.cachedGet(
+                    "/v1/planner", query: PlannerWeek.query(day: asked), companyId: companyId
+                )
+                if let kept, !Task.isCancelled { week = kept }
+            }
+            if shown == nil { failure = error.userMessage } else { isOld = true }
         }
+    }
+
+    private func findKeptTasks() async {
+        var kept: Set<String> = []
+        for id in Set(week?.bookings.map(\.task_id) ?? []) where await graph.api.isKept("/v1/tasks/\(id)", companyId: companyId) {
+            kept.insert(id)
+        }
+        keptTasks = kept
     }
 
     private func openOnFirstDay(_ fresh: PlannerWeek) {

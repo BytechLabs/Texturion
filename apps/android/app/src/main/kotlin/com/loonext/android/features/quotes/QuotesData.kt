@@ -4,6 +4,7 @@ import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.net.ApiClient
 import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.features.payments.WorkToBill
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.billingCurrencyOrNull
 import java.time.Instant
@@ -144,7 +145,15 @@ data class Quote(
     val contact: QuoteContact? = null,
     /** The task an accepted quote became. */
     val task: QuoteTask? = null,
+    /** Its work is done, and nobody has asked for this much of its price (D338). */
+    val to_bill_cents: Int? = null,
+    /** Somebody said that nothing is left to bill. */
+    val settled: Boolean = false,
 ) {
+    /** The same as a row of what customers owe, while something is left to bill. */
+    val workToBill: WorkToBill?
+        get() = to_bill_cents?.let { WorkToBill(id, conversation_id, it, currency, description, can_ask = true) }
+
     fun shownStatus(nowMillis: Long): String =
         Quotes.effectiveStatus(status, expires_at, nowMillis)
 
@@ -172,7 +181,7 @@ data class QuoteContact(val name: String? = null, val phone_e164: String? = null
 
 /** [booked] once the work has a day, or is done. */
 @Serializable
-data class QuoteTask(val id: String, val booked: Boolean = false)
+data class QuoteTask(val id: String, val booked: Boolean = false, val done: Boolean = false)
 
 @Serializable
 data class QuotePage(val data: List<Quote> = emptyList(), val total: Int? = null)
@@ -205,6 +214,9 @@ private fun bodyOf(options: List<QuoteOption>?): JsonElement = options?.let { Js
 
 @Serializable
 private data class RemindersBody(val on: Boolean)
+
+@Serializable
+private data class SettledBody(val settled: Boolean)
 
 @Serializable
 private data class LastQuoteChoice(val auto_remind: Boolean = false)
@@ -303,6 +315,10 @@ class QuotesRepository(private val api: ApiClient) {
     /** Stop the reminders a quote sends by itself, or start them again. */
     suspend fun setReminders(companyId: String, quoteId: String, on: Boolean): Quote =
         api.post("/v1/quotes/${pathSegment(quoteId)}/reminders", body = RemindersBody(on), companyId = companyId)
+
+    /** Says nothing more has to be asked for, or takes that back (D338). */
+    suspend fun settle(companyId: String, quoteId: String, settled: Boolean): Quote =
+        api.post("/v1/quotes/${pathSegment(quoteId)}/settled", body = SettledBody(settled), companyId = companyId)
 
     suspend fun send(companyId: String, quoteId: String): SentQuote =
         api.post("/v1/quotes/${pathSegment(quoteId)}/send", companyId = companyId)

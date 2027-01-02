@@ -615,7 +615,7 @@ function joined(pieces: readonly LouQuery[], between: LouQuery): LouQuery {
 export const LOU_QUERY_OWN_ID = "lou_own_id";
 
 /** The column that is a row's own id, for the tables whose rows have one. */
-function ownId(table: string): string | null {
+export function louOwnIdColumn(table: string): string | null {
   if (own(own(LOU_READABLE, table), "id") !== undefined) return "id";
   return table === "profiles" ? "user_id" : null;
 }
@@ -711,7 +711,7 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
     }),
     louSql`, `,
   );
-  const key = kept ? ownId(table) : null;
+  const key = kept ? louOwnIdColumn(table) : null;
   const select = key === null ? asked : louSql`${asked}, ${louName(key)} as ${louName(LOU_QUERY_OWN_ID)}`;
 
   const orders = Array.isArray(input.order) ? input.order : [];

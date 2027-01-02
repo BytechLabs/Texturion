@@ -52,7 +52,7 @@ import {
   useUpdateConversation,
 } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/error";
-import { useMembers } from "@/lib/api/team";
+import { useWorkers } from "@/lib/api/team";
 import { isCarrierEnforcedOptOut } from '@/lib/api/types';
 import type { ConversationStatus, MuteDuration, OptOutSource } from '@/lib/api/types';
 import { sendEach } from "@/lib/api/send-each";
@@ -488,7 +488,7 @@ export function useConversationActions({
   const unmute = useUnmuteConversation();
   const follow = useFollowConversation();
   const changeOptOut = useChangeConversationOptOut();
-  const members = useMembers();
+  const members = useWorkers([conversation.assigned_user_id]);
   const memberNames = useMemberNames();
   const { userId, role } = useActiveCompany();
   const canDelete = useCanDeleteRecords();
@@ -646,13 +646,11 @@ export function useConversationActions({
       laterKind: laterKind(lastText?.direction),
       allowedActions: conversation.allowed_actions,
     },
-    members: (members.data?.data ?? [])
-      .filter((member) => member.deactivated_at === null)
-      .map((member) => ({
-        id: member.user_id,
-        name: member.display_name || t("thread.teammate"),
-        isYou: member.user_id === userId,
-      })),
+    members: members.map((member) => ({
+      id: member.user_id,
+      name: member.display_name || t("thread.teammate"),
+      isYou: member.user_id === userId,
+    })),
     viewer: { canWrite, canDelete },
     blocked: blockedNumber.blocked !== undefined,
     unblocking: blockedNumber.unblocking,

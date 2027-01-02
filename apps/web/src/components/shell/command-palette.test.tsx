@@ -45,7 +45,7 @@ vi.mock("@/lib/api/conversations", () => ({
 }));
 const roster = vi.hoisted(() => ({ hasTeammates: true }));
 vi.mock("@/lib/api/team", () => ({
-  useActiveMembers: () => [{ user_id: "u-1", display_name: "Alex Reed" }],
+  useWorkers: () => [{ user_id: "u-1", display_name: "Alex Reed" }],
   useHasTeammates: () => roster.hasTeammates,
 }));
 vi.mock("@/lib/api/search", () => ({

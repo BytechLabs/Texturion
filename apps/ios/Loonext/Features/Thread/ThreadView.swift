@@ -16,6 +16,8 @@ struct ThreadView: View {
     var findQuery: String? = nil
     var incomingShare: SharedAttachments? = nil
     var onShareConsumed: @MainActor () -> Void = {}
+    /// The work whose money was asked for elsewhere: its form opens, once (D338, D345).
+    var askFor: PaymentPrefill? = nil
     let onBack: @MainActor () -> Void
 
     @State private var controller: ThreadController?
@@ -35,9 +37,11 @@ struct ThreadView: View {
                     findQuery: findQuery,
                     incomingShare: incomingShare,
                     onShareConsumed: onShareConsumed,
+                    askFor: askFor,
                     onBack: onBack
                 )
                 .id(controller.conversationId)
+                .fileHold(api: graph.api, companyId: companyId, me: me)
             } else {
                 CenteredLoading()
             }
@@ -176,6 +180,7 @@ private struct ThreadBody: View {
     let findQuery: String?
     let incomingShare: SharedAttachments?
     let onShareConsumed: @MainActor () -> Void
+    let askFor: PaymentPrefill?
     let onBack: @MainActor () -> Void
 
     /// What is open over the texts, the way back last.
@@ -222,6 +227,7 @@ private struct ThreadBody: View {
     @State private var messagePhone: MessagePhoneSelection?
     @State private var afterMessagePhoneDismiss: (@MainActor () -> Void)?
     @Environment(\.openURL) private var openURL
+    @Environment(FileHolds.self) private var holds: FileHolds?
     @Environment(\.appLocale) private var appLocale
     @Environment(\.workspaceZone) private var workspaceZone
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -491,6 +497,7 @@ private struct ThreadBody: View {
         return ThreadMoney(
             moneyState,
             canAct: viewerRole(detail) != MemberRole.readOnly,
+            offered: Set(controller.offers.map(\.task_id)),
             locale: appLocale,
             onBook: { bookingTask = BookingTask(id: $0) },
             onWrite: canText ? write : nil,
@@ -503,7 +510,8 @@ private struct ThreadBody: View {
         BookTaskSheet(
             graph: graph, companyId: companyId, me: me, taskId: taskId,
             onOpenTask: { AppRouter.shared.openTaskId = $0 },
-            onSaved: controller.booked
+            onSaved: controller.workChanged,
+            onOffered: controller.offered
         )
     }
 
@@ -522,6 +530,7 @@ private struct ThreadBody: View {
             ),
             locale: appLocale,
             zone: workspaceZone,
+            onBookTask: { bookingTask = BookingTask(id: $0) },
             onShowNote: { jump(to: $0) }
         )
     }
@@ -627,6 +636,9 @@ private struct ThreadBody: View {
                 }
                 .onChange(of: moneyState.form.isOpen) { _, isOpen in
                     if isOpen { open(.work) }
+                }
+                .onChange(of: moneyState.canAsk, initial: true) { _, canAsk in
+                    if canAsk, let askFor { moneyState.askOnce(for: askFor) }
                 }
                 .task { await workState.keepTime() }
                 .task(id: controller.newestMessageId) {
@@ -1245,7 +1257,7 @@ private struct ThreadBody: View {
     }
 
     private func isFlashed(_ item: TimelineItem) -> Bool {
-        guard let flashMessageId, case .message(let message, _) = item else { return false }
+        guard let flashMessageId, case .message(let message, _, _) = item else { return false }
         return message.id == flashMessageId
     }
 
@@ -1265,8 +1277,8 @@ private struct ThreadBody: View {
     @ViewBuilder
     private func itemView(_ item: TimelineItem, _ look: BubbleLook) -> some View {
         switch item {
-        case .message(let message, let opensRun):
-            messageBubble(message, opensRun: opensRun, look)
+        case .message(let message, let opensRun, let isNamed):
+            messageBubble(message, opensRun: opensRun, isNamed: isNamed, look)
         case .pending(let pending):
             PendingBubble(
                 pending: pending,
@@ -1289,7 +1301,9 @@ private struct ThreadBody: View {
         }
     }
 
-    private func messageBubble(_ message: Message, opensRun: Bool, _ look: BubbleLook) -> MessageBubble {
+    private func messageBubble(
+        _ message: Message, opensRun: Bool, isNamed: Bool, _ look: BubbleLook
+    ) -> MessageBubble {
         var onSelectPhone: (@MainActor (String) -> Void)?
         if canLinkPhones {
             onSelectPhone = { messagePhone = MessagePhoneSelection(number: $0) }
@@ -1297,7 +1311,7 @@ private struct ThreadBody: View {
         let isMine = !message.automated && message.sent_by_user_id == me.user_id
         return MessageBubble(
             message: message,
-            authorName: author(of: message, look),
+            authorName: isNamed ? sentAutomaticallyLabel(nil, appLocale) : author(of: message, look),
             // #101: the first question about a text of ours is who already answered,
             // asked once for each run.
             namesSender: opensRun && message.direction == MessageDirection.outbound && !isMine,
@@ -1418,6 +1432,8 @@ private struct ThreadBody: View {
                 if let url = URL(string: minted) {
                     openURL(url)
                 }
+            } catch where error.isFileOnHold {
+                holds?.setAndExplain(attachment)
             } catch {
                 controller.notifyExternally(error.userMessage)
             }
@@ -1734,7 +1750,7 @@ private struct ThreadBody: View {
         // The form draws once the workspace's own answer is in, so the menu waits for it too.
         let onAskForPayment: (@MainActor () -> Void)?
         if detail.viewer_level == "text", !viewerReadOnly, moneyState.payments?.account != nil {
-            onAskForPayment = { @MainActor in moneyState.isAsking = true }
+            onAskForPayment = { @MainActor in moneyState.askForNewPayment() }
         } else {
             onAskForPayment = nil
         }
@@ -1922,7 +1938,7 @@ struct AssigneePickerSheet: View {
                         }
                     }
                 }
-                ForEach(members.filter { $0.deactivated_at == nil }, id: \.user_id) { member in
+                ForEach(members.workers(onIt: [selectedUserId].compactMap { $0 }), id: \.user_id) { member in
                     Button {
                         onPick(member.user_id)
                     } label: {

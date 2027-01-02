@@ -32,6 +32,8 @@ function company(changes: Partial<CompanyView> = {}) {
     numbers: [],
     mctb_enabled: true,
     away_enabled: true,
+    front_desk_enabled: false,
+    front_desk_effective_questions: [],
     emergency_keyword_enabled: true,
     registration: { brand: null, campaign: { status: "approved", deactivated_at: null } },
     ...changes,
@@ -52,6 +54,7 @@ describe("/settings/automatic-texts", () => {
       "Text back missed calls",
       "Text customers back when you&#x27;re closed",
       "Alert everyone about an emergency",
+      "Ask new customers a few questions",
       "Appointment reminders",
       "Ask how it went after a task",
     ]);

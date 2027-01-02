@@ -79,10 +79,13 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
+import com.loonext.android.features.thread.FileHoldHost
+import com.loonext.android.features.thread.MessagingRepository
+import com.loonext.android.features.thread.PAYMENT_UPDATED
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.asWaitingNote
 import com.loonext.android.features.thread.joinNames
-import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadState
@@ -100,7 +103,6 @@ import com.loonext.android.ui.common.rememberHaptics
 import com.loonext.android.ui.common.taskActions
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.common.valueOrNull
-import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +120,8 @@ internal fun TaskDetailScreen(
     onBack: () -> Unit,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Opens the conversation with the form filled in for this quote (D338). */
+    onAskForPayment: ((conversationId: String, about: PaymentPrefill) -> Unit)? = null,
     /** #690: a chip or a link in the task opens another task. */
     onOpenTask: ((taskId: String) -> Unit)? = null,
     /** #690: a customer chip opens the customer. */
@@ -168,6 +172,9 @@ internal fun TaskDetailScreen(
                     if (conversation == null || shown?.conversation_id == null || conversation == shown.conversation_id) editor.refresh()
                 }
                 "contact.changed" -> if (event.changesContact(shown?.contact_id)) editor.refresh()
+                // What is left to ask for on finished work.
+                "quote.updated", PAYMENT_UPDATED ->
+                    if (shown?.done == true && id("conversation_id") == shown.conversation_id) editor.refresh()
                 "message.status" -> if (shown == null || id("message_id") == shown.message_id) editor.refresh()
             }
         }
@@ -220,16 +227,20 @@ internal fun TaskDetailScreen(
         }
         return
     }
-    TaskDetailContent(
-        graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
-        onChanged = { writes++ },
-        onBack = onBack,
-        onOpenConversation = onOpenConversation,
-        onOpenTask = onOpenTask,
-        onOpenContact = onOpenContact,
-        onOpenCall = onOpenCall,
-        modifier = modifier,
-    )
+    val repo = remember(graph) { MessagingRepository(graph.api) }
+    FileHoldHost(repo, companyId, me) {
+        TaskDetailContent(
+            graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
+            onChanged = { writes++ },
+            onBack = onBack,
+            onOpenConversation = onOpenConversation,
+            onAskForPayment = onAskForPayment,
+            onOpenTask = onOpenTask,
+            onOpenContact = onOpenContact,
+            onOpenCall = onOpenCall,
+            modifier = modifier,
+        )
+    }
 }
 
 /** The visit whose form is open. Null in it books another, like the last one when there is one. */
@@ -253,6 +264,7 @@ private fun TaskDetailContent(
     onChanged: () -> Unit,
     onBack: () -> Unit,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    onAskForPayment: ((conversationId: String, about: PaymentPrefill) -> Unit)?,
     onOpenTask: ((taskId: String) -> Unit)?,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenCall: ((sessionId: String) -> Unit)?,
@@ -305,8 +317,18 @@ private fun TaskDetailContent(
             onClose = { booking = null },
             onOpenTask = null,
             onChanged = editor::refresh,
+            onOffered = { news ->
+                editor.refresh()
+                graph.taskNotices.tryEmit(TaskNotice(news))
+            },
         )
     }
+    val offers = rememberCacheFirst(
+        graph.storeCache,
+        CacheKeys.visitOffers(companyId, task.id),
+        refreshKey = editor.reads,
+        enabled = !noAccess && !task.done && visitsAhead(task, workspaceNow()).isEmpty(),
+    ) { VisitOffersApi(graph.api, companyId).ofTask(task.id) }.valueOrNull()
     var linking by remember { mutableStateOf<String?>(null) }
     fun changeLinks(send: suspend () -> Unit) {
         editor.report(null)
@@ -454,6 +476,7 @@ private fun TaskDetailContent(
                     task = task,
                     noAccess = noAccess,
                     canWrite = canWrite,
+                    offer = offers?.firstOrNull(),
                     blockers = { if (!noAccess) TaskBlockers(links, onOpenTask, onRemove = ::unlink.takeIf { canWrite }) },
                     editor = editor,
                     choices = TaskChoices(
@@ -468,6 +491,10 @@ private fun TaskDetailContent(
                     onLate = { isLate = true },
                     onOpenContact = onOpenContact,
                     onOpenConversation = onOpenConversation,
+                    money = { TaskMoney(graph, companyId, task, editor::refresh, onAskForPayment) },
+                    billing = task.ask_in?.takeIf { task.done && onAskForPayment != null }?.let { thread ->
+                        { AskForWork(graph, companyId) { onAskForPayment?.invoke(thread, PaymentPrefill(task.title, taskId = task.id)) } }
+                    },
                     onOpenTask = onOpenTask,
                     onAddChecklist = { startsChecklist = true }.takeUnless { noAccess || hasChecklist },
                 )
@@ -734,6 +761,8 @@ private fun TaskDetailFields(
     task: TaskDetail,
     noAccess: Boolean,
     canWrite: Boolean,
+    /** The times its customer was texted. */
+    offer: VisitOffer?,
     blockers: @Composable () -> Unit,
     editor: TaskEditor,
     choices: TaskChoices,
@@ -743,6 +772,8 @@ private fun TaskDetailFields(
     onLate: () -> Unit,
     onOpenContact: ((contactId: String) -> Unit)?,
     onOpenConversation: ((conversationId: String, messageId: String?) -> Unit)?,
+    money: @Composable () -> Unit,
+    billing: (@Composable () -> Unit)?,
     onOpenTask: ((taskId: String) -> Unit)?,
     onAddChecklist: (() -> Unit)?,
 ) {
@@ -811,11 +842,23 @@ private fun TaskDetailFields(
         now = now,
         saved = true,
         readOnly = !canWrite,
-        finished = if (task.done) ({ DoneLine(task, finisher, now) }) else null,
+        finished = if (!task.done) null else ({
+            DoneLine(task, finisher, now)
+            money()
+        }),
         onAddChecklist = onAddChecklist,
         onBook = onBook?.takeUnless { noAccess || task.done || (bookedAt != null && visits.isEmpty()) }?.let { { it(null, visits.lastOrNull()) } },
         blockers = blockers,
-        booking = if (noAccess || bookedAt == null) null else ({ TaskVisits(task, visits, now, marks, crewText, onBook?.let { book -> { book(it, null) } }) }),
+        booking = if (noAccess) null else ({
+            if (bookedAt != null) TaskVisits(task, visits, now, marks, crewText, onBook?.let { book -> { book(it, null) } })
+            if (offer != null && visits.isEmpty() && !task.done) {
+                TaskOffer(
+                    offer, now, editor.bookingPicked,
+                    onBook = onBook?.let { { editor.bookPicked(offer.id) } },
+                    onStop = onBook?.let { { editor.stopWaiting(offer.id) } },
+                )
+            }
+        }),
         peopleAreNamed = (crewText != null && crewsNameEverybody(task.assigneeIdList, visits)) ||
             (finisher != null && task.assigneeIdList == listOf(task.done_by_user_id)),
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),
@@ -829,6 +872,7 @@ private fun TaskDetailFields(
         reminder = if (!canWrite || whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
         references = references.takeUnless { noAccess },
         textingCustomer = task.contact?.name.orEmpty().takeIf { task.conversation_id != null },
+        billing = billing,
         onAgain = editor::doAgain.takeIf { onBook != null && !noAccess },
         nextOne = next?.second?.let { day -> { otherOne(next.first, day, Icons.Outlined.Repeat, "contactsTasks.nextOne") } },
         lastOne = last?.let { (id, day) -> { otherOne(id, day, Icons.Outlined.History, "contactsTasks.lastDone") } },

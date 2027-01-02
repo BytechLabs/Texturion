@@ -474,6 +474,15 @@ private let settingsHoursEn: [String: String] = [
         + "first thing. If this is an emergency, reply URGENT and we'll call you.",
     "settings.ratingAskDefault":
         "Thanks for having {business_name} out. How did it go? Reply with a number from 1 to 5 - 5 is great.",
+    "settings.frontDeskLabel": "Ask new customers a few questions",
+    "settings.frontDeskBody": "Somebody new gets these by text when nobody answers, one at a time, until you write back.",
+    "settings.frontDeskAddress": "Address",
+    "settings.frontDeskPhoto": "Photo",
+    "settings.frontDeskName": "Name",
+    "settings.frontDeskOther": "Your own",
+    "settings.frontDeskAdd": "Add a question",
+    "settings.frontDeskRemove": "Remove “{question}”",
+    "settings.frontDeskAfter": "Then they get “{thanks}” Never ask for card or ID numbers.",
     "settings.autoMessageClear": "Clear the box to go back to the default.",
 ]
 
@@ -504,6 +513,15 @@ private let settingsHoursFr: [String: String] = [
         + "vous appellerons.",
     "settings.ratingAskDefault":
         "Merci d'avoir fait appel a {business_name}. Comment cela s'est-il passe? Repondez avec un chiffre de 1 a 5 - 5 est excellent.",
+    "settings.frontDeskLabel": "Poser quelques questions aux nouveaux clients",
+    "settings.frontDeskBody": "Quand personne ne répond, un nouveau client les reçoit par texto, une à la fois, jusqu'à ce que vous répondiez.",
+    "settings.frontDeskAddress": "Adresse",
+    "settings.frontDeskPhoto": "Photo",
+    "settings.frontDeskName": "Nom",
+    "settings.frontDeskOther": "La vôtre",
+    "settings.frontDeskAdd": "Ajouter une question",
+    "settings.frontDeskRemove": "Retirer « {question} »",
+    "settings.frontDeskAfter": "Ensuite, il reçoit « {thanks} » Ne demandez jamais de numéro de carte ou de pièce d'identité.",
     "settings.autoMessageClear": "Videz le champ pour revenir au texte par défaut.",
 ]
 

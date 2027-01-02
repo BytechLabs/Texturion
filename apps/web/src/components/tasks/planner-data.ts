@@ -75,6 +75,8 @@ export interface PlannerTask {
   repeats: boolean;
   /** How it repeats. */
   repeat: TaskRepeat | null;
+  /** Null when there is no customer to text. */
+  customer_text?: { customer: string | null } | null;
   minutes: number | null;
   assignee_ids: string[];
 }

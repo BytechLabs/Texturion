@@ -618,18 +618,19 @@ func formatMoneyIn(
     return (currency == .usd ? "US" : "CA") + amount
 }
 
-/// Human bytes: "0 B", "412 KB", "1.2 GB".
-func formatBytes(_ bytes: Int) -> String {
-    if bytes < 1024 { return "\(bytes) B" }
+/// Human bytes: "0 B", "412 KB" and "1.2 GB", or "0 o", "412 ko" and "1,2 Go".
+func formatBytes(_ bytes: Int, locale: String?) -> String {
+    let isFrench = locale == "fr-CA"
+    let digits = isFrench ? Locale(identifier: "fr_CA") : settingsPosixLocale
+    if bytes < 1024 { return "\(bytes) \(isFrench ? "o" : "B")" }
     let kb = Double(bytes) / 1024.0
-    if kb < 1024 { return "\(Int(kb.rounded())) KB" }
+    if kb < 1024 { return "\(Int(kb.rounded())) \(isFrench ? "ko" : "KB")" }
     let mb = kb / 1024.0
     if mb < 1024 {
-        if mb < 10 { return String(format: "%.1f MB", locale: settingsPosixLocale, mb) }
-        return "\(Int(mb.rounded())) MB"
+        let size = mb < 10 ? String(format: "%.1f", locale: digits, mb) : String(Int(mb.rounded()))
+        return "\(size) \(isFrench ? "Mo" : "MB")"
     }
-    let gb = mb / 1024.0
-    return String(format: "%.1f GB", locale: settingsPosixLocale, gb)
+    return "\(String(format: "%.1f", locale: digits, mb / 1024.0)) \(isFrench ? "Go" : "GB")"
 }
 
 /// The shareable invite accept link (same origin the web copies).

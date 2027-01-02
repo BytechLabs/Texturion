@@ -38,6 +38,13 @@ final class TaskDetailModel {
     /// None of them could be read, so the task can't say it has none.
     private(set) var notesFailed = false
     private(set) var links: [TaskLink] = []
+    /// Whether the customer can pay by card. Nil until that is known.
+    private(set) var canCharge: Bool?
+    /// Without card payments nobody can be asked for it, and the money is only written down.
+    var askKey: String { canCharge == false ? "payments.recordAction" : "quotes.askForPayment" }
+    /// Times its customer was offered (D277).
+    private(set) var offer: VisitOffer?
+    private(set) var isChangingOffer = false
     /// Goes up when the task should be read again.
     private(set) var refreshes = 0
     /// Goes up when an edit is given up, so the fields go back to what is saved.
@@ -59,6 +66,11 @@ final class TaskDetailModel {
     /// Notes that did not save, and the saved ones each was written over.
     @ObservationIgnored private var unsavedNotes: [String: String] = [:]
     @ObservationIgnored private var checklistChanges = 0
+    /// Writes down that finished work was paid for, or that nothing is left to bill.
+    @ObservationIgnored private(set) lazy var moneyChanger = PaymentChanger(
+        payments: PaymentsApi(api: graph.api), companyId: companyId, canText: true,
+        onChanged: { [weak self] in await self?.load() }
+    )
     /// The words of the last "On my way" that isn't known to have gone out.
     @ObservationIgnored private var lastTold: (words: String, key: String)?
 
@@ -127,6 +139,14 @@ final class TaskDetailModel {
 
     func refresh() { refreshes += 1 }
 
+    func loadPayoutAccount() async {
+        guard canCharge == nil, task?.to_bill != nil || task?.ask_in != nil else { return }
+        let account = try? await PayoutAccountCache.shared.account(
+            companyId: companyId, using: PaymentsApi(api: graph.api)
+        )
+        canCharge = account?.resolvedReadiness == .ready
+    }
+
     func load() async {
         if case .loading = phase,
            let cached: TaskDetail = await graph.api.cachedGet("/v1/tasks/\(taskId)", companyId: companyId),
@@ -178,6 +198,12 @@ final class TaskDetailModel {
         if let found { links = found }
     }
 
+    /// A failed read keeps what was read before.
+    func loadOffer() async {
+        guard let task, !task.isHidden, !task.done else { return }
+        if let found = try? await offers.offers(taskId: taskId) { offer = found.first }
+    }
+
     func loadChoices() async {
         let api = mutations
         let company = companyId
@@ -200,6 +226,10 @@ final class TaskDetailModel {
             case "message.status":
                 let changed = event.payload["message_id"]?.stringValue
                 if task == nil || changed == task?.message_id { refresh() }
+            case "quote.updated", "payment.updated":
+                // What is left to ask for on finished work.
+                let changed = event.payload["conversation_id"]?.stringValue
+                if let task, task.done, changed == task.conversation_id { refresh() }
             default:
                 break
             }
@@ -495,6 +525,38 @@ final class TaskDetailModel {
         showAndSave({ $0.subscribed = isFollowing }, { [self] in
             try await mutations.follow(companyId: companyId, taskId: taskId, follow: isFollowing)
         })
+    }
+
+    // MARK: - The times its customer can pick from
+
+    private var offers: VisitOffersApi { VisitOffersApi(api: graph.api, companyId: companyId) }
+
+    func bookPicked(_ offer: VisitOffer) {
+        changeOffer { [self] in
+            let texts = try await offers.book(offer.id).offers ?? []
+            AskToText.shared.changed(tasks: [taskId], offers: texts, api: graph.api, companyId: companyId)
+            if texts.isEmpty { AppRouter.shared.say(text("contactsTasks.offerBooked")) }
+        }
+    }
+
+    func stopWaiting(for offer: VisitOffer) {
+        changeOffer { [self] in try await offers.end(offer.id) }
+    }
+
+    private func changeOffer(_ work: @escaping @MainActor () async throws -> Void) {
+        guard !isChangingOffer else { return }
+        isChangingOffer = true
+        Task {
+            do {
+                try await work()
+            } catch {
+                AppRouter.shared.say(error.userMessage)
+            }
+            // The button stays off until the task says how it ended.
+            await load()
+            await loadOffer()
+            isChangingOffer = false
+        }
     }
 
     // MARK: - The customer's photos

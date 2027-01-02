@@ -3,6 +3,7 @@
 import { AutomaticTextsGroups } from "@/components/settings/automatic-texts-groups";
 import { AwayReplyCard } from "@/components/settings/away-reply-card";
 import { EmergencyCard } from "@/components/settings/emergency-card";
+import { FrontDeskCard } from "@/components/settings/front-desk-card";
 import { MissedCallTextCard } from "@/components/settings/missed-call-text-card";
 import { ReminderRulesCard } from "@/components/settings/reminder-rules-card";
 import { SettingsPage } from "@/components/settings/section";
@@ -52,6 +53,7 @@ export default function AutomaticTextsSettingsPage() {
           <AwayReplyCard company={company.data} canEdit={canEdit} />
           {/* #460: under the away reply, whose words tell a customer what to text. */}
           <EmergencyCard company={company.data} canEdit={canEdit} />
+          <FrontDeskCard company={company.data} canEdit={canEdit} />
           <ReminderRulesCard businessName={company.data.name} canEdit={canEdit} />
           <AutomaticTextsGroups company={company.data} canEdit={canEdit} />
           {!canEdit && (

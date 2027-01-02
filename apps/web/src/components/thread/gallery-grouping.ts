@@ -1,3 +1,5 @@
+import type { Locale } from "@loonext/shared";
+
 import type { Translate } from "@/i18n/translate";
 import type { GalleryItem } from "@/lib/api/types";
 
@@ -16,15 +18,18 @@ export function itemsForTab(items: GalleryItem[], tab: GalleryTab): GalleryItem[
   return items.filter((item) => item.kind === kind);
 }
 
-/** Human file size ("1.2 MB", "8 KB"). Tabular-friendly. */
-export function formatBytes(bytes: number | null): string | null {
+/** Human file size: "1.2 MB" and "8 KB", or "1,2 Mo" and "8 ko". Tabular-friendly. */
+export function formatBytes(bytes: number | null, locale: Locale): string | null {
   if (bytes === null || bytes < 0) return null;
-  if (bytes < 1024) return `${bytes} B`;
+  const french = locale === "fr-CA";
+  const oneDecimal = (size: number) => (french ? size.toFixed(1).replace(".", ",") : size.toFixed(1));
+  const [b, kilo, mega, giga] = french ? ["o", "ko", "Mo", "Go"] : ["B", "KB", "MB", "GB"];
+  if (bytes < 1024) return `${bytes} ${b}`;
   const kb = bytes / 1024;
-  if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
+  if (kb < 1024) return `${kb < 10 ? oneDecimal(kb) : Math.round(kb)} ${kilo}`;
   const mb = kb / 1024;
-  if (mb < 1024) return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
-  return `${(mb / 1024).toFixed(1)} GB`;
+  if (mb < 1024) return `${mb < 10 ? oneDecimal(mb) : Math.round(mb)} ${mega}`;
+  return `${oneDecimal(mb / 1024)} ${giga}`;
 }
 
 /**

@@ -33,14 +33,6 @@ struct MoneyLine: Identifiable {
     var more: [LineAction] = []
     /// The task they said yes to, while nobody has booked it: green, with its button.
     var toBook: String?
-
-    /// While a form is open its button is the only one, and what the others did is in the menu of their line.
-    var withoutButton: MoneyLine {
-        var line = self
-        line.more = (main?.actions ?? []) + more
-        line.main = nil
-        return line
-    }
 }
 
 extension [MoneyLine] {

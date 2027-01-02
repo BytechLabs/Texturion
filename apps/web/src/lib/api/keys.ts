@@ -181,6 +181,8 @@ export const keys = {
     plannerWeeks: (companyId: string) => [companyId, "tasks", "planner"] as const,
     plannerWeek: (companyId: string, monday: string, task?: string) =>
       [companyId, "tasks", "planner", monday, task ?? null] as const,
+    /** Times offered to customers, and the text that would offer them. */
+    visitOffers: (companyId: string) => [companyId, "tasks", "offers"] as const,
     /** Under the detail key, so refreshing a task refreshes its activity too. */
     activity: (companyId: string, taskId: string) =>
       [companyId, "tasks", "detail", taskId, "activity"] as const,
@@ -275,6 +277,7 @@ export const keys = {
   },
 
   payments: {
+    all: (companyId: string) => [companyId, "payments"] as const,
     owed: (companyId: string) => [companyId, "payments", "owed"] as const,
     requests: (companyId: string, conversationId: string) =>
       [companyId, "payments", "requests", conversationId] as const,
@@ -327,5 +330,12 @@ export function taskMetadataInvalidationKeys(
     keys.tasks.lists(companyId),
     keys.tasks.plannerWeeks(companyId),
     keys.forYou(companyId),
+    // Work that is done asks for its money (D338).
+    ...moneyLeftKeys(companyId),
   ];
+}
+
+/** What is still to be asked for, which a finished task and a payment both change (D338). */
+export function moneyLeftKeys(companyId: string): readonly (readonly unknown[])[] {
+  return [keys.quotes.all(companyId), keys.payments.all(companyId)];
 }

@@ -912,7 +912,7 @@ final class InboxController {
         pinnedRows.first { $0.id == conversationId } ?? rows.first { $0.id == conversationId }
     }
 
-    private var people: [Member] { members.filter { $0.deactivated_at == nil } }
+    private var people: [Member] { members.workers() }
 
     /// Everybody a conversation can go to, and nobody.
     var assignChoices: [RecordSubAction] {

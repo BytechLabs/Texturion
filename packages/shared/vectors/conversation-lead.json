@@ -30,6 +30,7 @@
           "id": "q1",
           "status": "sent",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": false
@@ -69,6 +70,7 @@
           "id": "q1",
           "status": "sent",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": false
@@ -93,6 +95,7 @@
           "id": "q1",
           "status": "viewed",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": false
@@ -154,6 +157,7 @@
           "id": "q1",
           "status": "accepted",
           "to_book": true,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": false
@@ -269,6 +273,7 @@
           "id": "q1",
           "status": "draft",
           "to_book": false,
+          "to_bill": false,
           "can_send": true,
           "can_remind": false,
           "undelivered": true
@@ -324,6 +329,7 @@
           "id": "q1",
           "status": "draft",
           "to_book": false,
+          "to_bill": false,
           "can_send": true,
           "can_remind": false,
           "undelivered": true
@@ -348,6 +354,7 @@
           "id": "q1",
           "status": "sent",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": true
@@ -388,6 +395,7 @@
           "id": "q1",
           "status": "accepted",
           "to_book": true,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": false
@@ -399,6 +407,109 @@
     "lead": {
       "kind": "to_book",
       "id": "q1"
+    }
+  },
+  {
+    "name": "finished work nobody asked the money for comes before money that is late",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": false,
+          "undelivered": false
+        },
+        {
+          "id": "p2",
+          "state": "requested",
+          "paid_at": null,
+          "late": true,
+          "undelivered": false
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "accepted",
+          "to_book": false,
+          "to_bill": true,
+          "can_send": false,
+          "can_remind": false,
+          "undelivered": false
+        }
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": true
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "to_bill",
+      "id": "q1"
+    }
+  },
+  {
+    "name": "work with no day comes before finished work to bill",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [
+        {
+          "id": "p1",
+          "state": "requested",
+          "paid_at": null,
+          "late": false,
+          "undelivered": false
+        },
+        {
+          "id": "p2",
+          "state": "requested",
+          "paid_at": null,
+          "late": true,
+          "undelivered": false
+        }
+      ],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "accepted",
+          "to_book": false,
+          "to_bill": true,
+          "can_send": false,
+          "can_remind": false,
+          "undelivered": false
+        },
+        {
+          "id": "q2",
+          "status": "accepted",
+          "to_book": true,
+          "to_bill": false,
+          "can_send": false,
+          "can_remind": false,
+          "undelivered": false
+        }
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": true
+        }
+      ],
+      "note": null
+    },
+    "lead": {
+      "kind": "to_book",
+      "id": "q2"
     }
   },
   {
@@ -567,6 +678,7 @@
           "id": "q1",
           "status": "draft",
           "to_book": false,
+          "to_bill": false,
           "can_send": true,
           "can_remind": false,
           "undelivered": false
@@ -611,6 +723,7 @@
           "id": "q1",
           "status": "sent",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": true,
           "undelivered": false
@@ -619,6 +732,7 @@
           "id": "q2",
           "status": "draft",
           "to_book": false,
+          "to_bill": false,
           "can_send": true,
           "can_remind": false,
           "undelivered": false
@@ -643,6 +757,7 @@
           "id": "q1",
           "status": "draft",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": false
@@ -664,6 +779,7 @@
           "id": "q1",
           "status": "viewed",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": false,
           "undelivered": false
@@ -672,6 +788,7 @@
           "id": "q2",
           "status": "sent",
           "to_book": false,
+          "to_bill": false,
           "can_send": false,
           "can_remind": true,
           "undelivered": false
@@ -683,6 +800,105 @@
     "lead": {
       "kind": "unanswered",
       "id": "q2"
+    }
+  },
+  {
+    "name": "times they were offered, before the next task",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null,
+      "offers": [
+        {
+          "task_id": "t2",
+          "picked": false
+        }
+      ]
+    },
+    "lead": {
+      "kind": "offered",
+      "id": "t2"
+    }
+  },
+  {
+    "name": "a time they picked that still has to be booked, before a yes with no day",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "accepted",
+          "to_book": true,
+          "to_bill": false,
+          "can_send": false,
+          "can_remind": false,
+          "undelivered": false
+        }
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null,
+      "offers": [
+        {
+          "task_id": "t3",
+          "picked": false
+        },
+        {
+          "task_id": "t2",
+          "picked": true
+        }
+      ]
+    },
+    "lead": {
+      "kind": "picked",
+      "id": "t2"
+    }
+  },
+  {
+    "name": "today's work before a time they picked",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": true,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null,
+      "offers": [
+        {
+          "task_id": "t2",
+          "picked": true
+        }
+      ]
+    },
+    "lead": {
+      "kind": "today",
+      "id": "t1",
+      "under_way": false
     }
   }
 ]

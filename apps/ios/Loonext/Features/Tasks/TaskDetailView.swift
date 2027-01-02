@@ -41,10 +41,11 @@ struct TaskDetailView: View {
     var body: some View {
         screen
             .modifier(TaskDetailQuestions(model: model))
+            .fileHold(api: graph.api, companyId: companyId, me: me)
             .sheet(item: $openBooking) { open in
                 BookTaskSheet(
                     graph: graph, companyId: companyId, me: me, taskId: taskId, visit: open.visit,
-                    after: open.after, onSaved: model.refresh
+                    after: open.after, onSaved: model.refresh, onOffered: offered
                 )
             }
             .sheet(isPresented: $isLate) { runningLateSheet }
@@ -62,9 +63,12 @@ struct TaskDetailView: View {
             }
             .task(id: model.refreshes) {
                 await model.load()
+                async let offer: Void = model.loadOffer()
                 await model.loadNotes()
+                await offer
             }
             .task(id: model.refreshes) { await model.loadLinks() }
+            .task(id: model.task?.to_bill?.quote_id ?? model.task?.ask_in) { await model.loadPayoutAccount() }
             .task { await model.loadChoices() }
             .task { await model.followChanges() }
             .task {
@@ -255,7 +259,8 @@ struct TaskDetailView: View {
             ),
             isReadOnly: !canWriteNotes,
             blockers: task.isHidden
-                ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: canWriteNotes ? unlink : nil)
+                ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: canWriteNotes ? unlink : nil),
+            offer: offer(on: task)
         )
         .id(model.resets)
     }
@@ -297,6 +302,26 @@ struct TaskDetailView: View {
         AskToText.shared.changed(tasks: tasks, offers: saved.offers, done: done, api: graph.api, companyId: companyId)
     }
 
+    /// Only while there is no visit ahead: the times offered are about the next one.
+    private func offer(on task: TaskDetail) -> TaskOfferRow? {
+        guard let offer = model.offer, !task.isHidden, !task.done,
+              task.visitsAhead(clock, nameOf: { _ in nil }).isEmpty
+        else { return nil }
+        return TaskOfferRow(
+            offer: offer,
+            clock: clock,
+            isBusy: model.isChangingOffer,
+            canChange: canWriteNotes,
+            onBook: { model.bookPicked(offer) },
+            onStop: { model.stopWaiting(for: offer) }
+        )
+    }
+
+    private func offered(_ news: String) {
+        model.refresh()
+        AppRouter.shared.say(news)
+    }
+
     private func fieldActions(_ task: TaskDetail) -> TaskFieldActions {
         var actions = TaskFieldActions(
             setDue: { model.setDue($0) },
@@ -321,6 +346,26 @@ struct TaskDetailView: View {
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         if canWriteNotes { actions.again = { model.doAgain(months: $0) } }
+        let label = text(model.askKey)
+        if task.done, let conversationId = task.ask_in {
+            let ask = LineAction(id: "ask", label: label) {
+                let work = PaymentPrefill(taskId: task.id, description: task.title)
+                AppRouter.shared.askForPayment(conversationId: conversationId, for: work)
+            }
+            actions.askForWork = NextStep(label: label, actions: [ask], isBusy: model.canCharge == nil)
+        }
+        if let work = task.to_bill, model.canCharge != nil {
+            actions.bill = NextStep(label: label, actions: [LineAction(id: "bill", label: label) {
+                AppRouter.shared.askForPayment(conversationId: work.conversation_id, for: work.work.prefill)
+            }])
+            actions.money = model.moneyChanger.waysToBill(work.work, locale: appLocale)
+        } else if let payment = task.payment {
+            let line = paymentLine(payment, changer: model.moneyChanger, locale: appLocale)
+            actions.money = (line.main?.actions ?? []) + line.more
+        } else if let settled = task.settled {
+            let label = AppStrings.translate(appLocale, "quotes.unsettle")
+            actions.money = [LineAction(id: "unsettle", label: label) { model.moneyChanger.unsettle(settled.quote_id, locale: appLocale) }]
+        }
         if !task.done, canWriteNotes {
             actions.book = { visit in
                 let last = task.visitsAhead(clock, nameOf: { _ in nil }).last

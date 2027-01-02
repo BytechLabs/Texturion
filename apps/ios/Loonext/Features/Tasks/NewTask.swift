@@ -172,8 +172,8 @@ struct NewTaskSheet: View {
             now: Date(),
             timeZone: workspaceZone,
             selfUserId: meUserId,
-            members: members
-                .filter { $0.deactivated_at == nil && !$0.display_name.isBlank }
+            members: members.workers()
+                .filter { !$0.display_name.isBlank }
                 .map { QuickAddMember(userId: $0.user_id, name: $0.display_name) },
             labels: tags.map { QuickAddLabel(id: $0.id, name: $0.name) }
         )

@@ -4,8 +4,9 @@ import { z } from "zod";
 import snapshot from "../test/schema-snapshot.json";
 import { LouLedger } from "./lou-facts";
 import follows from "./lou-follows.json";
-import { LOU_OPERATIONS, louOperation, louRequestShape } from "./lou-operations";
+import { LOU_OPERATIONS, louCheckRequest, louOperation, louRequestShape, louTyped } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
+import { louOwnIdColumn } from "./lou-query";
 import {
   LOU_FIELD_TABLES,
   LOU_FIELDS_NOT_YET,
@@ -84,8 +85,12 @@ describe("a record is named by the row it was looked up as", () => {
       proposals: [
         { op: "PATCH /v1/tasks/:id", ids: { id: TASK_2 }, body: { assigned_user_id: USER_1 }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false },
       ],
+      // The rows it named, each once and as Lou writes a row: they are on its card.
+      used: ["L1.2", "L2.1"],
     });
     expect(reads).toEqual([`company_members ${MEMBER_1} user_id`]);
+    // "me" and a typed value name no lookup.
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { assigned_user_id: "me", title: "New" } })).resolves.toMatchObject({ ok: true, used: ["L1.2"] });
   });
 
   it("takes me for the person asking, and a profile for whose it is, with nothing read", async () => {
@@ -96,8 +101,8 @@ describe("a record is named by the row it was looked up as", () => {
   });
 
   it("me is a person and nothing else", async () => {
-    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "me" }, body: { title: "Check the pump" } })).resolves.toEqual({ ok: false, why: "not_a_row" });
-    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "me" } })).resolves.toEqual({ ok: false, why: "not_a_row" });
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "me" }, body: { title: "Check the pump" } })).resolves.toMatchObject({ ok: false, why: "not_a_row" });
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "me" } })).resolves.toMatchObject({ ok: false, why: "not_a_row" });
     // Where words go, it is a word.
     await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "me" } })).resolves.toMatchObject({ ok: true, proposals: [{ body: { title: "me" } }] });
   });
@@ -152,6 +157,8 @@ describe("a record is named by the row it was looked up as", () => {
     await expect(resolve({ op: "POST /v1/tasks/bulk", body: { action: "assign", ids: ["L1.1", "L3.1"], target_user_id: "me" } })).resolves.toEqual({
       ok: false,
       why: "wrong_kind_of_row",
+      at: "ids",
+      takes: "It takes a row of tasks, such as L1.2.",
     });
   });
 
@@ -172,7 +179,7 @@ describe("a record is named by the row it was looked up as", () => {
   it("two ids of a path are each of their own table", async () => {
     const made = await resolve({ op: "DELETE /v1/conversations/:id/tags/:tag_id", ids: { id: "L7.1", tag_id: "L5.1" } });
     expect(made).toMatchObject({ ok: true, proposals: [{ ids: { id: CONVERSATION_1, tag_id: TAG_1 }, body: null }] });
-    await expect(resolve({ op: "DELETE /v1/conversations/:id/tags/:tag_id", ids: { id: "L5.1", tag_id: "L7.1" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+    await expect(resolve({ op: "DELETE /v1/conversations/:id/tags/:tag_id", ids: { id: "L5.1", tag_id: "L7.1" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row" });
   });
 
   it("tells the press from what the request holds", async () => {
@@ -181,38 +188,155 @@ describe("a record is named by the row it was looked up as", () => {
   });
 });
 
+describe("a row's own id column names the row", () => {
+  it("takes a profile by the column its own id is in, with nothing read", async () => {
+    const reads: string[] = [];
+    for (const row of ["L6.1", "L6.1.user_id", "L6.1.id"]) {
+      const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1.id" }, body: { assigned_user_id: row } }, reads);
+      expect(made, row).toMatchObject({ ok: true, proposals: [{ ids: { id: TASK_1 }, body: { assigned_user_id: USER_1 } }] });
+    }
+    expect(reads).toEqual([]);
+  });
+
+  it("takes a crew row by its own id as the person the server reads, and by its link to that person", async () => {
+    for (const row of ["L2.1", "L2.1.id", "L2.1.user_id"]) {
+      const reads: string[] = [];
+      const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: row } }, reads);
+      expect(made, row).toMatchObject({ ok: true, proposals: [{ body: { assigned_user_id: USER_1 } }] });
+      expect(reads, row).toEqual([`company_members ${MEMBER_1} user_id`]);
+    }
+  });
+
+  it("takes the id the server kept for the row, never one the row shows", async () => {
+    const SHOWN = "dddddddd-0000-4000-8000-0000000000ff";
+    const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    made.record("query", { table: "tasks", columns: ["title"] }, { rows: [{ title: "Change the filters", id: SHOWN }], more: false, ids: [TASK_1] });
+    made.record("query", { table: "profiles", columns: ["user_id", "display_name"] }, { rows: [{ user_id: SHOWN, display_name: "Alex" }], more: false, ids: [USER_1] });
+    const given = await louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1.id" }, body: { assigned_user_id: "L2.1.user_id" } }, made, WHO, following());
+    expect(given).toMatchObject({ ok: true, proposals: [{ ids: { id: TASK_1 }, body: { assigned_user_id: USER_1 } }] });
+    expect(JSON.stringify(given)).not.toContain(SHOWN);
+  });
+
+  it("is still held to the table the place takes", async () => {
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L3.1.id" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row", at: "ids.id", takes: A_TASK });
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L6.1.user_id" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row", at: "ids.id", takes: A_TASK });
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L1.1.id" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row", at: "assigned_user_id", takes: A_PERSON });
+    // Another table's id column after a row is no name for it.
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1.user_id" }, body: { title: "Check" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row" });
+    // And the id itself, typed, is refused as ever, also when it is one that was shown.
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: USER_1 } })).resolves.toEqual({ ok: false, why: "typed_an_id" });
+  });
+});
+
+describe("a true-or-false or a number written in quotes", () => {
+  const task = (body: Record<string, unknown>) => resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body });
+
+  it("is read as what it says where the route takes nothing else, and everything told from the request is the same", async () => {
+    const quoted = await task({ done: "true" });
+    expect(quoted).toMatchObject({ ok: true, proposals: [{ body: { done: true } }] });
+    // The press, what it reaches and the kept request are those of the value itself.
+    const plain = await task({ done: true });
+    expect(quoted).toEqual(plain);
+    const [no, plainNo] = [await task({ done: "false" }), await task({ done: false })];
+    expect(no).toEqual(plainNo);
+    expect(no).toMatchObject({ ok: true, proposals: [{ body: { done: false } }] });
+    const days = louOperation("POST /v1/tasks/:id/photos/share");
+    if (days === undefined) throw new Error("the operation is gone");
+    expect(louTyped(days, { days: "14" })).toEqual({ body: { days: 14 }, query: null });
+    expect(louCheckRequest(days, louTyped(days, { days: "14" }).body)).toMatchObject({ ok: true, body: { days: 14 } });
+  });
+
+  it("stays as written where words go", async () => {
+    await expect(task({ title: "true" })).resolves.toMatchObject({ ok: true, proposals: [{ body: { title: "true" } }] });
+    await expect(task({ description: "12" })).resolves.toMatchObject({ ok: true, proposals: [{ body: { description: "12" } }] });
+    const note = louOperation("POST /v1/conversations/:id/notes");
+    if (note === undefined) throw new Error("the operation is gone");
+    expect(louTyped(note, { body: "false" })).toEqual({ body: { body: "false" }, query: null });
+  });
+
+  it("is only the two words and a plainly written number", async () => {
+    for (const said of ["True", "TRUE", " true", "true ", "yes", "1", "on", ""]) {
+      await expect(task({ done: said }), said).resolves.toMatchObject({ ok: false, why: "not_valid" });
+    }
+    const days = louOperation("POST /v1/tasks/:id/photos/share");
+    if (days === undefined) throw new Error("the operation is gone");
+    for (const said of ["14.0", "1e1", "014", "+14", " 14", "14 days", "0x0e", "", "1".repeat(17)]) expect(louTyped(days, { days: said }).body, said).toEqual({ days: said });
+    expect(louTyped(days, { days: "-3" }).body).toEqual({ days: -3 });
+    // What was no text is never touched, and neither is a field the route does not have.
+    expect(louTyped(days, { days: 14, other: "true", deep: { days: "14" } }).body).toEqual({ days: 14, other: "true", deep: { days: "14" } });
+    expect(louTyped(days, null, null)).toEqual({ body: null, query: null });
+    expect(louTyped(days, "true").body).toBe("true");
+  });
+
+  it("reads a value that may also be nothing, and leaves one that may also be words", () => {
+    const row = (op: string, body: z.ZodType): LouOperation => ({ op, press: "crew_change", capability: "conversations.note", says: "A sample.", body, query: null, reaches: null, withheld: [] });
+    const made = row("PATCH /v1/sample/:id", z.object({ on: z.boolean().nullable(), count: z.number().nullable(), either: z.union([z.boolean(), z.string()]), list: z.array(z.object({ ok: z.boolean() })) }));
+    expect(louTyped(made, { on: "true", count: "2.5", either: "true", list: [{ ok: "false" }, { ok: true }] }).body).toEqual({ on: true, count: 2.5, either: "true", list: [{ ok: false }, { ok: true }] });
+    // A number with a point is written the one plain way too.
+    for (const said of [" 2.5", "2.5 ", "1.2.3", ".5", "5.", "2,5", "2.5e3", "--2", "0.1234567"]) expect(louTyped(made, { count: said }).body, said).toEqual({ count: said });
+    expect(louTyped(made, { count: "-0.25" }).body).toEqual({ count: -0.25 });
+  });
+
+  it("stands on no table keeping its own id in a column that is also a link", () => {
+    // A row with its own id column after it is the row itself. Were that column a link too, which of the two was meant
+    // would have to be decided: this fails then, and somebody decides.
+    for (const [table, links] of Object.entries(follows as Record<string, Record<string, string>>)) {
+      const own = louOwnIdColumn(table);
+      expect(own === null ? [] : Object.keys(links), table).not.toContain(own);
+      expect(Object.keys(links), table).not.toContain("id");
+    }
+  });
+});
+
+const A_TASK = "It takes a row of tasks, such as L1.2.";
+const A_CUSTOMER = "It takes a row of contacts, such as L1.2.";
+const A_PERSON = "It takes a crew member: a row of company_members or profiles, such as L1.2, or me.";
+
 describe("what is refused", () => {
   it.each([
-    ["an id typed into the path", { op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { title: "Check the pump" } }, "typed_an_id"],
-    ["an id typed into the body", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: USER_1 } }, "typed_an_id"],
-    ["an id typed among words", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: `see ${TASK_2}` } }, "typed_an_id"],
-    ["an id typed in the query", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check" }, query: { at: TASK_2 } }, "typed_an_id"],
-    ["an operation that is not in the list", { op: "DELETE /v1/company", ids: {}, body: null }, "no_such_operation"],
-    ["an operation written another way", { op: "patch /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check" } }, "no_such_operation"],
-    ["no operation", { ids: { id: "L1.1" } }, "no_such_operation"],
-    ["a customer where a task goes", { op: "PATCH /v1/tasks/:id", ids: { id: "L3.1" }, body: { title: "Check" } }, "wrong_kind_of_row"],
-    ["a task where a customer goes", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L1.2" } }, "wrong_kind_of_row"],
-    ["a customer where a person goes", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L3.1" } }, "wrong_kind_of_row"],
-    ["a link that leads to another kind", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L1.1.conversation_id" } }, "wrong_kind_of_row"],
-    ["a column that is no link", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L1.1.title" } }, "wrong_kind_of_row"],
-    ["a row past the end", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.3" }, body: { title: "Check" } }, "not_a_row"],
-    ["row nought", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.0" }, body: { title: "Check" } }, "not_a_row"],
-    ["a lookup that was never made", { op: "PATCH /v1/tasks/:id", ids: { id: "L9.1" }, body: { title: "Check" } }, "not_a_row"],
-    ["a count, which has no rows", { op: "PATCH /v1/tasks/:id", ids: { id: "L4.1" }, body: { title: "Check" } }, "not_a_row"],
-    ["each row of a count", { op: "PATCH /v1/tasks/:id", ids: { id: "L4.*" }, body: { title: "Check" } }, "not_a_row"],
-    ["a path id left out", { op: "PATCH /v1/tasks/:id", ids: {}, body: { title: "Check" } }, "not_a_row"],
-    ["a path id the route does not take", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1", other: "L1.2" }, body: { title: "Check" } }, "not_a_row"],
-    ["a list where one row goes", { op: "PATCH /v1/tasks/:id", ids: { id: ["L1.1"] }, body: { title: "Check" } }, "not_a_row"],
-    ["a row where words go", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2" } }, "not_a_row"],
-    ["a value the row does not hold", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2.priority" } }, "not_a_row"],
-    ["the rows of two lookups", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "L2.*" } }, "rows_of_two_lookups"],
-    ["a path id Lou cannot name yet", { op: "DELETE /v1/tasks/:id/checklist/:lineId", ids: { id: "L1.1", lineId: "L1.2" } }, "cannot_name_that_yet"],
-    ["what only the person can say", { op: "POST /v1/contacts", body: { name: "Sam Example", consent_attested: true } }, "not_lous"],
-    ["what Lou may not set", { op: "POST /v1/tasks/bulk", body: { action: "mark_done", filter: { status: "open" } } }, "not_lous"],
-  ] as const)("%s", async (_name, change, why) => {
+    ["an id typed into the path", { op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { title: "Check the pump" } }, "typed_an_id", {}],
+    ["an id typed into the body", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: USER_1 } }, "typed_an_id", {}],
+    ["an id typed among words", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: `see ${TASK_2}` } }, "typed_an_id", {}],
+    ["an id typed in the query", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check" }, query: { at: TASK_2 } }, "typed_an_id", {}],
+    ["an operation that is not in the list", { op: "DELETE /v1/company", ids: {}, body: null }, "no_such_operation", {}],
+    ["an operation written another way", { op: "patch /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check" } }, "no_such_operation", {}],
+    ["no operation", { ids: { id: "L1.1" } }, "no_such_operation", {}],
+    ["a customer where a task goes", { op: "PATCH /v1/tasks/:id", ids: { id: "L3.1" }, body: { title: "Check" } }, "wrong_kind_of_row", { at: "ids.id", takes: A_TASK }],
+    ["a task where a customer goes", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L1.2" } }, "wrong_kind_of_row", { at: "contact_id", takes: A_CUSTOMER }],
+    ["a customer where a person goes", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L3.1" } }, "wrong_kind_of_row", { at: "assigned_user_id", takes: A_PERSON }],
+    ["a link that leads to another kind", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L1.1.conversation_id" } }, "wrong_kind_of_row", { at: "contact_id", takes: A_CUSTOMER }],
+    ["a column that is no link", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { contact_id: "L1.1.title" } }, "wrong_kind_of_row", { at: "contact_id", takes: A_CUSTOMER }],
+    ["a row past the end", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.3" }, body: { title: "Check" } }, "not_a_row", { at: "ids.id", takes: A_TASK }],
+    ["row nought", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.0" }, body: { title: "Check" } }, "not_a_row", { at: "ids.id", takes: A_TASK }],
+    ["a lookup that was never made", { op: "PATCH /v1/tasks/:id", ids: { id: "L9.1" }, body: { title: "Check" } }, "not_a_row", { at: "ids.id", takes: A_TASK }],
+    ["a count, which has no rows", { op: "PATCH /v1/tasks/:id", ids: { id: "L4.1" }, body: { title: "Check" } }, "not_a_row", { at: "ids.id", takes: A_TASK }],
+    ["each row of a count", { op: "PATCH /v1/tasks/:id", ids: { id: "L4.*" }, body: { title: "Check" } }, "not_a_row", {}],
+    ["a path id left out", { op: "PATCH /v1/tasks/:id", ids: {}, body: { title: "Check" } }, "not_a_row", { at: "ids.id", takes: A_TASK }],
+    ["a path id the route does not take", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1", other: "L1.2" }, body: { title: "Check" } }, "not_a_row", {}],
+    ["a list where one row goes", { op: "PATCH /v1/tasks/:id", ids: { id: ["L1.1"] }, body: { title: "Check" } }, "not_a_row", { at: "ids.id", takes: A_TASK }],
+    ["a row where words go", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2" } }, "not_a_row", {}],
+    ["a value the row does not hold", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "L1.2.priority" } }, "not_a_row", {}],
+    ["the rows of two lookups", { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "L2.*" } }, "rows_of_two_lookups", {}],
+    ["a path id Lou cannot name yet", { op: "DELETE /v1/tasks/:id/checklist/:lineId", ids: { id: "L1.1", lineId: "L1.2" } }, "cannot_name_that_yet", {}],
+    ["what only the person can say", { op: "POST /v1/contacts", body: { name: "Sam Example", consent_attested: true } }, "not_lous", {}],
+    ["what Lou may not set", { op: "POST /v1/tasks/bulk", body: { action: "mark_done", filter: { status: "open" } } }, "not_lous", {}],
+  ] as const)("%s", async (_name, change, why, where) => {
     const reads: string[] = [];
-    await expect(resolve(change, reads)).resolves.toEqual({ ok: false, why });
+    // Where a record was wanted, the refusal says where and what goes there, in the server's words.
+    await expect(resolve(change, reads)).resolves.toEqual({ ok: false, why, ...where });
     expect(reads).toEqual([]);
+  });
+
+  it("says where by the route's own name, and never repeats what was written", async () => {
+    const odd = "L1.1'); drop table tasks; --";
+    const made = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: odd }, body: { assigned_user_id: "Sam Example said so" } });
+    expect(made).toEqual({ ok: false, why: "not_a_row", at: "ids.id", takes: A_TASK });
+    const person = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "Sam Example said so" } });
+    expect(person).toEqual({ ok: false, why: "not_a_row", at: "assigned_user_id", takes: A_PERSON });
+    // A key the route does not know is never a place: what stands under it is words, and a row there is refused without a name.
+    const unknown = await resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { "Sam Example's own key": "L1.2" } });
+    expect(unknown).toEqual({ ok: false, why: "not_a_row" });
+    for (const told of [made, person, unknown]) expect(JSON.stringify(told)).not.toMatch(/Sam Example|drop table/u);
   });
 
   it("what the route would not take, in the route's own words", async () => {
@@ -223,13 +347,13 @@ describe("what is refused", () => {
 
   it("a crew member the server cannot find is nobody", async () => {
     const made = await louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L2.1" } }, ledger(), WHO, () => Promise.resolve(null));
-    expect(made).toEqual({ ok: false, why: "not_a_row" });
+    expect(made).toMatchObject({ ok: false, why: "not_a_row" });
   });
 
   it("a path id that points at nothing is no record", async () => {
     // L1.2 has no customer, so nothing can be said about that customer.
     const made = await resolve({ op: "PATCH /v1/contacts/:id", ids: { id: "L1.2.contact_id" }, body: { name: "Sam Example" } });
-    expect(made).toEqual({ ok: false, why: "not_a_row" });
+    expect(made).toMatchObject({ ok: false, why: "not_a_row" });
   });
 
   it("a role that may not do it has no such operation", async () => {
@@ -261,7 +385,7 @@ describe("what is refused", () => {
     odd.record("actions", { about: "tasks" }, { rows: [{ kind: "task", id: TASK_1, words: "Change the filters" }] });
     for (const row of ["L1.1", "L2.1", "L2.*", "L3.1", "L3.2", "L3.3", "L3.4", "L3.0", "L4.1", "L5.1"]) {
       const made = louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { title: "Check" } }, odd, WHO, following());
-      await expect(made, row).resolves.toEqual({ ok: false, why: "not_a_row" });
+      await expect(made, row).resolves.toMatchObject({ ok: false, why: "not_a_row" });
     }
   });
 
@@ -299,9 +423,9 @@ describe("what is refused", () => {
 
     it("is refused where another kind of record goes", async () => {
       // A customer where a task goes, and a task where a person goes.
-      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
-      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2.id" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
-      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L1.1" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { title: "Check" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row" });
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2.id" }, body: { title: "Check" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row" });
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L1.1" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row" });
     });
 
     it("leads to another record only through a link the server reads itself", async () => {
@@ -312,7 +436,7 @@ describe("what is refused", () => {
       expect(reads).toEqual([`tasks ${TASK_1} conversation_id`]);
       // What a found row only shows beside it is no link of its record.
       const beside = await made({ op: "PATCH /v1/contacts/:id", ids: { id: "L1.3.customer_id" }, body: { notes: "Call first" } });
-      expect(beside).toEqual({ ok: false, why: "wrong_kind_of_row" });
+      expect(beside).toMatchObject({ ok: false, why: "wrong_kind_of_row" });
     });
 
     it("hands over no words to copy, since it holds only the start of them under one name", async () => {
@@ -450,8 +574,8 @@ describe("every id a request can hold is one the server fills in", () => {
       ids: [TASK_1],
     });
     const copy = (from: string) => louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: from } }, held, WHO, following());
-    await expect(copy("L1.1.contact_id")).resolves.toEqual({ ok: false, why: "not_a_row" });
-    await expect(copy("L1.1.title")).resolves.toEqual({ ok: false, why: "not_a_row" });
+    await expect(copy("L1.1.contact_id")).resolves.toMatchObject({ ok: false, why: "not_a_row" });
+    await expect(copy("L1.1.title")).resolves.toMatchObject({ ok: false, why: "not_a_row" });
     await expect(copy("L1.1.contact_id.name")).resolves.toMatchObject({ ok: true, proposals: [{ body: { title: "Sam Example" } }] });
   });
 
@@ -531,6 +655,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "POST /v1/quotes/:id/remind": "id=quotes",
       "POST /v1/quotes/:id/reminders": "id=quotes",
       "POST /v1/quotes/:id/send": "id=quotes",
+      "POST /v1/quotes/:id/settled": "id=quotes",
       "POST /v1/quotes/:id/undo-acceptance": "id=quotes",
       "POST /v1/quotes/:id/withdraw": "id=quotes",
       "POST /v1/scheduled-messages/:id/restore": "id=scheduled_messages",

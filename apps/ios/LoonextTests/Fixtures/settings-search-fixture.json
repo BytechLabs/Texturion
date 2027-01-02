@@ -646,6 +646,30 @@
    ]
   },
   {
+   "id": "hours:front-desk",
+   "section": "hours",
+   "anchor": "front-desk",
+   "page": "automatic-texts",
+   "en": [
+    "Ask new customers a few questions",
+    "front desk",
+    "new customer questions",
+    "intake",
+    "receptionist",
+    "ask for the address",
+    "ask for a photo"
+   ],
+   "fr": [
+    "Poser quelques questions aux nouveaux clients",
+    "accueil",
+    "questions",
+    "nouveau client",
+    "réceptionniste",
+    "demander l'adresse",
+    "demander une photo"
+   ]
+  },
+  {
    "id": "hours:appointment-reminders",
    "section": "hours",
    "anchor": "appointment-reminders",
@@ -1605,7 +1629,6 @@
    "section": "account",
    "anchor": "shortcuts",
    "page": null,
-   "only": "web",
    "en": [
     "Keyboard shortcuts",
     "hotkeys",
@@ -1618,7 +1641,8 @@
     "touches",
     "palette de commandes",
     "raccourci"
-   ]
+   ],
+   "only": "web"
   },
   {
    "id": "account:change-email",
@@ -1823,7 +1847,6 @@
    "section": "devices",
    "anchor": "app-lock",
    "page": null,
-   "only": "phone",
    "en": [
     "Lock the app",
     "app lock",
@@ -1848,14 +1871,14 @@
     "nip",
     "déverrouiller",
     "sécurité"
-   ]
+   ],
+   "only": "phone"
   },
   {
    "id": "devices:mobile-data",
    "section": "devices",
    "anchor": "mobile-data",
    "page": null,
-   "only": "phone",
    "en": [
     "Full-size photos on Wi-Fi only",
     "mobile data",
@@ -1874,7 +1897,8 @@
     "wifi",
     "itinérance",
     "qualité des photos"
-   ]
+   ],
+   "only": "phone"
   },
   {
    "id": "help:help-message",

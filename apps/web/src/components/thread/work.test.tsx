@@ -6,6 +6,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -62,8 +63,9 @@ const note = (id: string, hours: number, over: Record<string, unknown> = {}) =>
 const onJump = vi.fn();
 const onWrite = vi.fn();
 
-function Screen({ onToggle, wide }: { onToggle: () => void; wide?: boolean }) {
-  const money = useMoney({ conversationId: "c1", contactLocale: null, onOpenForm: () => {}, onWrite });
+function Screen({ onToggle, wide, askFor: link = null, askForTask = null }: { onToggle: () => void; wide?: boolean; askFor?: string | null; askForTask?: string | null }) {
+  const [askFor, setAskFor] = useState(link);
+  const money = useMoney({ conversationId: "c1", contactLocale: null, onOpenForm: () => {}, onWrite, askFor, askForTask, onAskedFor: () => setAskFor(null) });
   const work = useWork({
     conversation: { id: "c1", last_read_at: from(-30) } as ConversationDetail,
     money, contactLocale: null, canText: true, wide, onShowNote: onJump,
@@ -81,12 +83,12 @@ function Screen({ onToggle, wide }: { onToggle: () => void; wide?: boolean }) {
   );
 }
 
-async function show({ wide, ...given }: { payments?: unknown[]; quotes?: unknown[]; tasks?: unknown[]; messages?: unknown[]; wide?: boolean }) {
+async function show({ wide, askFor, askForTask, ...given }: { askFor?: string; askForTask?: string; task?: unknown[]; done?: unknown[]; payments?: unknown[]; quotes?: unknown[]; tasks?: unknown[]; messages?: unknown[]; offers?: unknown[]; wide?: boolean }) {
   answers.current = given;
   const onToggle = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TooltipProvider><Screen onToggle={onToggle} wide={wide} /></TooltipProvider>
+      <TooltipProvider><Screen onToggle={onToggle} wide={wide} askFor={askFor} askForTask={askForTask} /></TooltipProvider>
     </QueryClientProvider>,
   );
   await waitFor(() => expect(apiFetch.mock.calls.length).toBeGreaterThan(4));
@@ -98,10 +100,13 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   apiFetch.mockReset();
   apiFetch.mockImplementation((path: string, options: { method?: string; searchParams?: Record<string, unknown> } = {}) => {
-    const { payments = [], quotes = [], tasks = [], messages = [] } = answers.current;
+    const { payments = [], quotes = [], tasks = [], messages = [], offers = [], task: [one] = [], done: [work_done] = [] } = answers.current;
     if (options.method && options.method !== "GET") return Promise.resolve({});
-    if (path.endsWith("/payment-requests")) return Promise.resolve({ payment_requests: payments });
+    if (path.endsWith("/payment-requests")) return Promise.resolve({ payment_requests: payments, work_done });
+    if (path === "/v1/tasks/t1") return Promise.resolve(one);
+    if (path === "/v1/visit-offers") return Promise.resolve({ offers });
     if (path.startsWith("/v1/quotes")) return Promise.resolve({ data: quotes });
+    if (path === "/v1/payments/account") return Promise.resolve({ readiness: "ready", charges_enabled: true, currency: "cad" });
     if (path.endsWith("/tasks")) return Promise.resolve({ data: tasks });
     if (path.endsWith("/messages")) {
       const rows = options.searchParams?.only === "notes"
@@ -120,6 +125,21 @@ afterEach(() => {
   onWrite.mockReset();
   openTask.mockReset();
   undoableToast.mockClear();
+});
+
+it("asks to book the time they picked, and for another one when it isn't free any more", async () => {
+  const picked = {
+    id: "o1", task_id: "t1", conversation_id: "c1", picked: 1, clash: false, times: [{ starts_at: from(48), ends_at: from(50) }],
+  };
+  const { bar } = await show({ tasks: [task({})], offers: [picked] });
+  await expect(bar.findByRole("button", { name: /^They picked .*, Swap the water heater/ })).resolves.toBeInstanceOf(Element);
+  expect(bar.getByRole("button", { name: "Book it" })).toBeInstanceOf(Element);
+  cleanup();
+  const taken = await show({ tasks: [task({})], offers: [{ ...picked, clash: true }] });
+  await expect(taken.bar.findByRole("button", { name: /^They picked .*, Not free then/ })).resolves.toBeInstanceOf(Element);
+  expect(taken.bar.queryByRole("button", { name: "Book it" })).toBeNull();
+  expect(taken.bar.getByRole("button", { name: "Book a time" })).toBeInstanceOf(Element);
+  expect(taken.panel.getByText("Not free then")).toBeInstanceOf(Element);
 });
 
 it("isn't there when nothing is open", async () => {
@@ -151,6 +171,95 @@ it("leads with a yes that has no day, and one button to book it", async () => {
   const { bar } = await show({ quotes: [quote()], payments: [owed()] });
   await expect(bar.findByText("Said yes to $1,800")).resolves.toBeInstanceOf(Element);
   expect(bar.getByRole("button", { name: "Book the work" })).toBeInstanceOf(Element);
+});
+
+const finished = (over: Record<string, unknown> = {}) => quote({ task: { id: "t9", booked: true, done: true }, to_bill_cents: 180_000, ...over });
+
+it("D338: leads with finished work nobody asked the money for, and fills in what to ask", async () => {
+  const { bar, panel } = await show({ quotes: [finished()], payments: [owed()] });
+  await expect(bar.findByText("Done, $1,800 to bill")).resolves.toBeInstanceOf(Element);
+  fireEvent.click(await bar.findByRole("button", { name: "Ask for payment" }));
+  await waitFor(() => expect(panel.getByLabelText("Amount")).toHaveProperty("value", "1800"));
+  expect(panel.getByLabelText("What for")).toHaveProperty("value", "Water heater");
+});
+
+it("D338: the form stands in for the work it asks for, and a payment of its own starts empty", async () => {
+  const { bar, panel } = await show({ quotes: [finished()] });
+  fireEvent.click(await bar.findByRole("button", { name: "Ask for payment" }));
+  await panel.findByLabelText("Amount");
+  expect(panel.queryByText(/to bill/)).toBeNull();
+  fireEvent.click(panel.getByRole("button", { name: "Cancel" }));
+  await expect(panel.findByText("Done, $1,800 to bill")).resolves.toBeInstanceOf(Element);
+  fireEvent.keyDown(panel.getByRole("button", { name: "Send a quote or ask for a payment" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "New payment" }));
+  await expect(panel.findByLabelText("Amount")).resolves.toHaveProperty("value", "");
+  await waitFor(() => expect(document.activeElement).toBe(panel.getByLabelText("Amount")));
+});
+
+it("D338: once the money is asked for, the request is the only line of that work", async () => {
+  const billed = finished({ to_bill_cents: null, allowed_actions: ["undo_acceptance"] });
+  const { panel } = await show({ quotes: [billed], payments: [owed()] });
+  await expect(panel.findByText(/owed for/)).resolves.toBeInstanceOf(Element);
+  expect(panel.queryByText(/Said yes/)).toBeNull();
+});
+
+it("D338: writes down cash for it from the same menu, and says when nothing is left to bill", async () => {
+  const { panel } = await show({ quotes: [finished()] });
+  fireEvent.keyDown(await panel.findByRole("button", { name: /Done, \$1,800 to bill/ }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Paid in cash" }));
+  await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/conversations/c1/payments")?.[1].body)
+    .toMatchObject({ amount_cents: 180_000, quote_id: "q1", paid_by: "cash" }));
+  cleanup();
+  const settled = await show({ quotes: [finished({ to_bill_cents: null, settled: true, allowed_actions: ["undo_acceptance"] })] });
+  fireEvent.keyDown(await settled.panel.findByRole("button", { name: /\$1,800, nothing left to bill/ }), { key: "Enter" });
+  expect(settled.panel.queryByText(/Said yes/)).toBeNull();
+  // "Undo their yes" beside the way back would be pressed for it.
+  expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Still to bill" }));
+  await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/quotes/q1/settled")?.[1].body).toEqual({ settled: false }));
+});
+
+it("D338: asks for the rest after a deposit", async () => {
+  const { bar, panel } = await show({ quotes: [finished({ to_bill_cents: 130_000 })] });
+  fireEvent.click(await bar.findByRole("button", { name: "Ask for payment" }));
+  await waitFor(() => expect(panel.getByLabelText("Amount")).toHaveProperty("value", "1300"));
+});
+
+it("D338: stops asking once somebody says there is nothing left to bill, with a way back", async () => {
+  const { panel } = await show({ quotes: [finished()] });
+  fireEvent.keyDown(await panel.findByRole("button", { name: /Done, \$1,800 to bill/ }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Nothing left to bill" }));
+  const settled = () => apiFetch.mock.calls.filter(([path]) => path === "/v1/quotes/q1/settled").map(([, options]) => options.body);
+  await waitFor(() => expect(undoableToast).toHaveBeenCalledOnce());
+  expect(settled()).toEqual([{ settled: true }]);
+  undoableToast.mock.calls[0][0].onUndo();
+  await waitFor(() => expect(settled()).toEqual([{ settled: true }, { settled: false }]));
+});
+
+it("D338: a link to ask for the money opens the form once, and not for work that was asked for meanwhile", async () => {
+  const { panel } = await show({ quotes: [finished()], askFor: "q1" });
+  await waitFor(() => expect(panel.getByLabelText("Amount")).toHaveProperty("value", "1800"));
+  cleanup();
+  const late = await show({ quotes: [finished({ to_bill_cents: null })], payments: [owed()], askFor: "q1" });
+  await late.panel.findByText(/owed for/);
+  expect(late.panel.queryByLabelText("Amount")).toBeNull();
+});
+
+it("D345: a link to ask for work nobody quoted names it and leaves the price to them, once", async () => {
+  const { panel } = await show({ task: [task({ done: true, ask_in: "c1" })], askForTask: "t1" });
+  await waitFor(() => expect(panel.getByLabelText("What for")).toHaveProperty("value", "Swap the water heater"));
+  expect(panel.getByLabelText("Amount")).toHaveProperty("value", "");
+  cleanup();
+  const late = await show({ task: [task({ done: true, ask_in: null })], payments: [owed()], askForTask: "t1" });
+  await late.panel.findByText(/owed for/);
+  expect(late.panel.queryByLabelText("Amount")).toBeNull();
+});
+
+it("D345: a new payment starts with the work finished last", async () => {
+  const { panel } = await show({ done: [{ task_id: "t1", title: "Swap the water heater" }] });
+  fireEvent.keyDown(await panel.findByRole("button", { name: "Send a quote or ask for a payment" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "New payment" }));
+  await waitFor(() => expect(panel.getByLabelText("What for")).toHaveProperty("value", "Swap the water heater"));
 });
 
 it("offers On my way on the day of a visit, and says what the press will send", async () => {
@@ -241,9 +350,12 @@ it("has one button to press while a new quote is being written", async () => {
   fireEvent.keyDown(panel.getByRole("button", { name: "Send a quote or ask for a payment" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "New quote" }));
   await expect(panel.findByLabelText("The work")).resolves.toBeInstanceOf(Element);
+  await waitFor(() => expect(document.activeElement).toBe(panel.getByLabelText("The work")));
   expect(panel.queryByRole("button", { name: "Send again" })).toBeNull();
-  fireEvent.keyDown(panel.getByRole("button", { name: /^Quote for/ }), { key: "Enter" });
-  await expect(screen.findByRole("menuitem", { name: "Send again" })).resolves.toBeInstanceOf(Element);
+  // The amount of another job beside a form gets typed into it.
+  expect(panel.queryByText(/^Quote for/)).toBeNull();
+  fireEvent.click(panel.getByRole("button", { name: "Cancel" }));
+  await expect(panel.findByRole("button", { name: "Send again" })).resolves.toBeInstanceOf(Element);
 });
 
 it("leaves sending it again to the text while that is in sight, and keeps it in the list's menu", async () => {

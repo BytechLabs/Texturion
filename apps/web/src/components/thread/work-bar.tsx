@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronRight } from "lucide-react";
+import { CalendarClock, ChevronRight, TriangleAlert } from "lucide-react";
 
 import { LEAD_TONES } from "@/components/thread/lead-tone";
 import { NextStep } from "@/components/thread/next-step";
@@ -44,7 +44,10 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
           <ChevronRight className="-mr-4.5 ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />
         </span>
         {lead.detail && (
-          <span className="block truncate text-[13px] opacity-80">{lead.detail}</span>
+          <span className={cn("block truncate text-[13px]", !lead.warns && "opacity-80")}>
+            {lead.warns && <TriangleAlert className="mr-1 inline size-3.5 align-[-2px] text-warning" strokeWidth={2} aria-hidden />}
+            {lead.detail}
+          </span>
         )}
       </span>
       {lead.action && (

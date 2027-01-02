@@ -81,7 +81,7 @@ export function showFileOnNote(
   );
 }
 
-/** Takes a deleted or reported file off its note in the thread. */
+/** Takes a deleted file off its note in the thread. */
 export function hideFileFromThread(
   queryClient: QueryClient,
   companyId: string,
@@ -90,6 +90,21 @@ export function hideFileFromThread(
   updateMessageFiles(queryClient, companyId, (files) =>
     files.some((file) => file.id === attachmentId)
       ? files.filter((file) => file.id !== attachmentId)
+      : files,
+  );
+}
+
+/** A reported file stays where it was, on hold, until somebody releases it. */
+export function holdFileInThread(
+  queryClient: QueryClient,
+  companyId: string,
+  attachmentId: string,
+  isHeld: boolean,
+) {
+  const quarantined_at = isHeld ? new Date().toISOString() : null;
+  updateMessageFiles(queryClient, companyId, (files) =>
+    files.some((file) => file.id === attachmentId)
+      ? files.map((file) => (file.id === attachmentId ? { ...file, quarantined_at } : file))
       : files,
   );
 }

@@ -1071,6 +1071,11 @@ struct MessagingRepository: Sendable {
         try await api.post("/v1/attachments/\(attachmentId)/report", companyId: companyId)
     }
 
+    /// The other way: an owner or admin decides that a reported file was fine.
+    func releaseAttachment(companyId: String, attachmentId: String) async throws {
+        let _: AttachmentReport = try await api.post("/v1/attachments/\(attachmentId)/release", companyId: companyId)
+    }
+
     func deleteAttachment(companyId: String, attachmentId: String) async throws {
         try await api.delete("/v1/attachments/\(attachmentId)", companyId: companyId)
     }

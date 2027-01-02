@@ -4,13 +4,17 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import type { OwedPayment, PaymentChange } from "@/lib/api/payments";
+import type { OwedPayment, PaymentChange, WorkToBill } from "@/lib/api/payments";
 
 import { MoneyOwedSection } from "./money-owed-section";
 import { PanelLines } from "./section";
 
 const world = vi.hoisted(() => ({
   rows: [] as OwedPayment[],
+  toBill: [] as WorkToBill[],
+  recorded: [] as Record<string, unknown>[],
+  settled: [] as unknown[],
+  canCharge: true,
   changes: [] as PaymentChange[],
   went: [] as string[],
   resent: [] as unknown[],
@@ -23,7 +27,16 @@ vi.mock("@/lib/api/payments", () => ({
     data: {
       data: world.rows,
       total: world.rows.length,
-      totals: [{ currency: "cad", amount_cents: world.rows.reduce((sum, row) => sum + row.amount_cents, 0) }],
+      totals: world.rows.length > 0 ? [{ currency: "cad", amount_cents: world.rows.reduce((sum, row) => sum + row.amount_cents, 0) }] : [],
+      to_bill: world.toBill,
+    },
+  }),
+  usePayoutAccount: () => ({ data: { charges_enabled: world.canCharge } }),
+  useRecordPayment: () => ({
+    isPending: false,
+    mutate: (args: Record<string, unknown>, { onSuccess }: { onSuccess: (row: object) => void }) => {
+      world.recorded.push(args);
+      onSuccess({ id: "p9", conversation_id: args.conversationId, amount_cents: args.amountCents, currency: "cad" });
     },
   }),
   useChangePayment: () => ({
@@ -36,6 +49,9 @@ vi.mock("@/lib/api/payments", () => ({
 }));
 vi.mock("@/lib/api/messages", () => ({
   useRetryMessage: () => ({ isPending: false, mutate: (again: unknown) => world.resent.push(again) }),
+}));
+vi.mock("@/lib/api/quotes", () => ({
+  useSettleQuote: () => ({ mutateAsync: async (change: unknown) => { world.settled.push(change); } }),
 }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ role: world.role }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: (path: string) => world.went.push(path) }) }));
@@ -68,8 +84,17 @@ const owed = (over: Partial<OwedPayment> = {}): OwedPayment => ({
   ...over,
 });
 
+const unasked = (over: Partial<WorkToBill> = {}): WorkToBill => ({
+  quote_id: "q1", conversation_id: "conv-7", amount_cents: 60_000, currency: "cad", description: "Fence panels",
+  done_at: "2026-08-09T09:00:00Z", can_ask: true, contact: { name: "Hank Howell", phone_e164: "+14155550177" }, ...over,
+});
+
 beforeEach(() => {
   world.rows = [owed()];
+  world.toBill = [];
+  world.recorded = [];
+  world.settled = [];
+  world.canCharge = true;
   world.changes = [];
   world.undo = null;
   world.went = [];
@@ -167,4 +192,56 @@ it("opens the conversation from the row", () => {
   render(<MoneyOwedSection />);
   pick(/Maria/, "Open the conversation");
   expect(world.went).toEqual(["/inbox/conv-42"]);
+});
+
+it("D338: has finished work nobody asked the money for first, and counts it", () => {
+  world.toBill = [unasked()];
+  render(<MoneyOwedSection />);
+  expect(screen.getByText("$1,050")).toBeInstanceOf(Element);
+  const rows = screen.getAllByRole("button").map((row) => row.textContent);
+  expect(rows[0]).toBe("Hank Howell$600Fence panelsTo bill");
+  pick(/Hank/, "Ask for payment");
+  expect(world.went).toEqual(["/inbox/conv-7?ask=q1"]);
+});
+
+it("D338: says on the closed line how much work is still to bill, beside what is late", () => {
+  world.toBill = [unasked()];
+  world.rows = [owed({ status: "expired", state: "expired" })];
+  render(<PanelLines><MoneyOwedSection /></PanelLines>);
+  expect(screen.getByText("1 to bill, 1 overdue")).toBeInstanceOf(Element);
+});
+
+it("D338: writes down that they paid already, for that quote, and takes it back", () => {
+  world.rows = [];
+  world.toBill = [unasked()];
+  render(<MoneyOwedSection />);
+  pick(/Hank/, "Paid by cheque");
+  expect(world.recorded).toEqual([
+    { id: expect.any(String), conversationId: "conv-7", amountCents: 60_000, description: "Fence panels", quoteId: "q1", paidBy: "cheque" },
+  ]);
+  world.undo?.();
+  expect(world.changes).toEqual([{ id: "p9", conversationId: "conv-7", action: "unpaid" }]);
+});
+
+it("D338: lets go of work that was billed another way, with Undo", async () => {
+  world.toBill = [unasked()];
+  render(<MoneyOwedSection />);
+  pick(/Hank/, "Nothing left to bill");
+  await vi.waitFor(() => expect(world.undo).not.toBeNull());
+  world.undo?.();
+  expect(world.settled).toEqual([{ id: "q1", settled: true }, { id: "q1", settled: false }]);
+});
+
+it("D338: has nothing to text them without card payments, and nothing to press for somebody who only reads", () => {
+  world.canCharge = false;
+  world.rows = [];
+  world.toBill = [unasked()];
+  render(<MoneyOwedSection />);
+  fireEvent.keyDown(screen.getByRole("button", { name: /Hank/ }), { key: "Enter" });
+  expect(screen.queryByRole("menuitem", { name: "Ask for payment" })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Nothing left to bill" })).toBeInstanceOf(Element);
+  cleanup();
+  world.toBill = [unasked({ can_ask: false })];
+  render(<MoneyOwedSection />);
+  expect(screen.getByRole("link", { name: /Hank/ }).getAttribute("href")).toBe("/inbox/conv-7");
 });

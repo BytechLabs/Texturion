@@ -204,7 +204,7 @@ Each entry lists the transitions the definition allows, the guards that exist to
 
 ### payment_request
 
-- **States:** `requested`, `paid`, `cancelled`, `expired`. `paid` by `api_mark_payment_request_paid`, `expired` by `expire_payment_requests`, `cancelled`, and `paid` and `requested` by hand (D259, `apps/api/src/routes/money-owed.ts`), by direct updates (`apps/api/src/routes/payments.ts:654,957`; **bypass**, the route does not use an RPC). Refund and dispute are thread events, not statuses.
+- **States:** `requested`, `paid`, `cancelled`, `expired`. `paid` by `api_mark_payment_request_paid`, `expired` by `expire_payment_requests`, `cancelled`, and `paid` and `requested` by hand (D259, and `cancelled` back to `requested` since D338, `apps/api/src/routes/money-owed.ts`), by direct updates (`apps/api/src/routes/payments.ts:654,957`; **bypass**, the route does not use an RPC). Refund and dispute are thread events, not statuses.
 - **Entry-only proof:** `apps/api/src/webhooks/stripe-connect.test.ts`, "writes one timeline row however many times the event is delivered". The cancel is `the same cancel applied twice writes one thread event and calls Stripe once` in `routes/payments.test.ts`.
 - **Recorded:** PostHog by `state_transition_payment_request` and `state_entered_payment_request` on `payment_requests`. Activity: audit log `payments.request_status_changed`, written by a trigger (actor null: the system) for `paid` and `expired`; `requested` and `cancelled` keep the `payments.request_sent` and `payments.request_cancelled` rows their routes write.
 

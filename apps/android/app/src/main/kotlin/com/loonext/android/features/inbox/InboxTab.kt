@@ -198,6 +198,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.platform.LocalContext
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.hasTeammates
+import com.loonext.android.core.model.workers
 import com.loonext.android.features.shell.onlyLine
 import com.loonext.android.features.shell.phoneLineName
 import com.loonext.android.features.settings.LabeledSwitchRow
@@ -1413,8 +1414,7 @@ internal class InboxController(
     fun rowById(conversationId: String): ConversationListItem? =
         pinnedRows.firstOrNull { it.id == conversationId } ?: rows.firstOrNull { it.id == conversationId }
 
-    private val people: List<Member>
-        get() = members.filter { it.deactivated_at == null }
+    private val people: List<Member> get() = members.workers()
 
     /** Everybody a conversation can go to, and nobody. */
     fun assignChoices(): List<RecordSubAction> = listOf(

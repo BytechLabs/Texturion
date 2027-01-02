@@ -131,7 +131,9 @@ struct PendingSend: Identifiable, Equatable, Sendable {
 
 enum TimelineItem: Identifiable {
     /// `opensRun` is true on the first of several from one person in a row.
-    case message(Message, opensRun: Bool)
+    /// `isNamed` is true when ours before it came from the same automation, which is named
+    /// there. This one only says it was sent automatically.
+    case message(Message, opensRun: Bool, isNamed: Bool)
     case pending(PendingSend)
     /// A call carries the time a heading would have said: one line, not two.
     case event(ConversationEvent, time: String?)
@@ -140,7 +142,7 @@ enum TimelineItem: Identifiable {
 
     var key: String {
         switch self {
-        case .message(let message, _): "m:\(message.id)"
+        case .message(let message, _, _): "m:\(message.id)"
         case .pending(let pending): "p:\(pending.localId)"
         case .event(let event, _): "e:\(event.id)"
         case .timeHeading(_, let firstKey): "t:\(firstKey)"
@@ -247,7 +249,9 @@ func buildTimeline(
         parseWireTimestamp(at).map { Said(at: $0, id: id, item: item) }
     }
     let resent = resentTexts(messages)
-    let texts = messages.filter { resent[$0.id] == nil }.compactMap { said($0.created_at, $0.id, .message($0, opensRun: true)) }
+    let texts = messages.filter { resent[$0.id] == nil }.compactMap {
+        said($0.created_at, $0.id, .message($0, opensRun: true, isNamed: false))
+    }
     let calls = shownEvents.compactMap { said($0.created_at, $0.id, .event($0, time: nil)) }
     let waiting = pending
         .sorted { $0.createdAt < $1.createdAt }
@@ -258,6 +262,7 @@ func buildTimeline(
     out.reserveCapacity(rows.count + 8)
     var last: Date?
     var lastSaid: Message?
+    var lastOfOurs: Message?
     for row in rows {
         let starts = last.map {
             row.at.timeIntervalSince($0) >= timeGap || !calendar.isDate($0, inSameDayAs: row.at)
@@ -268,15 +273,20 @@ func buildTimeline(
            event.type == "call_completed", event.payload["kind"]?.stringValue == nil {
             out.append(.event(event, time: heading))
             lastSaid = nil
+            lastOfOurs = nil
             continue
         }
         if let heading { out.append(.timeHeading(label: heading, firstKey: row.item.key)) }
-        if case .message(let message, _) = row.item {
-            out.append(.message(message, opensRun: starts || !isSameRun(lastSaid, message)))
+        if case .message(let message, _, _) = row.item {
+            if starts { lastOfOurs = nil }
+            let isNamed = message.automated && lastOfOurs.map { sender(of: $0) == sender(of: message) } ?? false
+            out.append(.message(message, opensRun: starts || !isSameRun(lastSaid, message), isNamed: isNamed))
             lastSaid = message
+            if message.direction == MessageDirection.outbound { lastOfOurs = message }
         } else {
             out.append(row.item)
             lastSaid = nil
+            lastOfOurs = nil
         }
     }
     return out.reversed()

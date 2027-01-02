@@ -20,7 +20,7 @@ import { useT } from "@/i18n/provider";
 import { useTags } from "@/lib/api/tags";
 import { useBulkTasks } from "@/lib/api/tasks";
 import type { BulkTasksBody } from "@/lib/api/tasks";
-import { useActiveMembers } from "@/lib/api/team";
+import { useWorkers } from "@/lib/api/team";
 import type { Task } from "@/lib/api/types";
 import { useCanDeleteRecords, useDeletedToast } from "@/lib/hooks/use-records-delete";
 import type { BulkDone } from "@/lib/inbox/bulk-selection";
@@ -110,7 +110,7 @@ export function TaskBulkBar({
   const t = useT();
   const canDelete = useCanDeleteRecords();
   const tags = useTags().data?.data ?? [];
-  const people = useActiveMembers();
+  const people = useWorkers();
   const bulk = useBulkTasks();
   const announceDeleted = useDeletedToast();
   const [assigning, setAssigning] = useState(false);
