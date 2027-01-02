@@ -5,9 +5,10 @@
  * Each one is sent after the thing it describes has happened, so a failed send is
  * reported and never fails the request.
  */
-import { isLocale, resolveLocale } from "@loonext/shared";
+import { isLocale, registeredAppOfId, resolveLocale } from "@loonext/shared";
 import type { Locale } from "@loonext/shared";
 import type { Context } from "hono";
+import { z } from "zod";
 
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
@@ -372,32 +373,115 @@ function appConnectedNotice(locale: Locale, workspace: string, app: string, told
       };
 }
 
+/** How many of these one run sends. The next run is five minutes later. */
+const APP_NOTICES_PER_RUN = 50;
+
+/** One email the press on Allow wrote down, as `app_notices_claim` answers it. */
+const appNoticeSchema = z.strictObject({
+  id: z.uuid(),
+  email: z.string().min(1),
+  locale: z.string().nullable(),
+  workspace: z.string(),
+  registered_app: z.string().min(1),
+  for_person: z.boolean(),
+  /** This one is to the person who pressed. */
+  pressed: z.boolean(),
+  /** The address of the person who pressed, for the others' email. */
+  member: z.string().nullable(),
+});
+
+/** What one email says: a bot is the workspace's, and a person's own app is theirs or a member's. */
+function toldAs(notice: z.infer<typeof appNoticeSchema>): AppConnectedTold {
+  if (!notice.for_person) return { as: "the_workspace" };
+  if (notice.pressed) return { as: "the_person_whose_app_it_is" };
+  return { as: "the_owner_of_a_member", member: notice.member };
+}
+
 /**
- * Tell people that an app was let in (D275), every time: the person who
- * pressed, and the owner when that is somebody else, whichever kind of app it
- * is. Each is told on their own, so one email that fails does not stop the other.
+ * Tells people that an app was let in (D275), every time. Who is told, and at
+ * which address, was written down by the press itself (`app_tell_of_press`):
+ * the person who pressed, whoever runs the workspace and whoever ran it a week
+ * ago. This sends what is written and says which went. What did not go stays
+ * written and is tried again, by the task that runs this every five minutes.
+ *
+ * After three days an email is given up, and we hear how many were.
  */
-export function announceAppConnected(c: Context<AppEnv>, app: { name: string; forPerson: boolean }): void {
-  const env = getEnv(c.env);
+export async function sendAppNotices(env: Env): Promise<void> {
+  // Whatever goes wrong with giving up, what is due is still sent.
+  const givingUp = await giveUpOldAppNotices(env).catch((error: unknown) => ({ error }));
+  await sendWrittenAppNotices(env, null);
+  if (givingUp) throw givingUp.error;
+}
+
+/**
+ * The same for one connection, and only what no server has tried yet: the
+ * server that answered a press sends its emails right after it.
+ */
+export async function sendAppNoticesOf(env: Env, connectionId: string): Promise<void> {
+  await sendWrittenAppNotices(env, connectionId);
+}
+
+async function giveUpOldAppNotices(env: Env): Promise<void> {
+  const { data, error } = await getDb(env).rpc("app_notices_give_up");
+  if (error) throw new Error(`app notices give up failed: ${error.message}`);
+  if (typeof data !== "number" || !Number.isInteger(data) || data < 0) {
+    throw new TypeError("app_notices_give_up answered a number this server does not understand");
+  }
+  if (data === 0) return;
+  void reportHandledFailure(
+    env,
+    "app-connected-notice-given-up",
+    new Error(`${data} emails about a connected app could not be sent for three days and were given up`),
+  );
+}
+
+async function sendWrittenAppNotices(env: Env, connectionId: string | null): Promise<void> {
   const db = getDb(env);
-  const companyId = c.get("companyId");
-  const userId = c.get("userId");
-  const handled = (work: Promise<unknown>) =>
-    work.catch((error: unknown) => reportHandledFailure(env, "app-connected-notice", error));
-  const work = async () => {
-    const company = await workspaceNamed(db, companyId);
-    const tell = async (told: Recipient | null, how: AppConnectedTold) => {
-      if (told) await send(env, told, appConnectedNotice(told.locale, company.name, app.name, how));
-    };
-    const pressed = await accountHolder(db, userId);
-    const toThePerson = tell(pressed, app.forPerson ? { as: "the_person_whose_app_it_is" } : { as: "the_workspace" });
-    if (company.owner_user_id === userId) return toThePerson;
-    const toTheOwner = accountHolder(db, company.owner_user_id).then((owner) =>
-      tell(owner, app.forPerson ? { as: "the_owner_of_a_member", member: pressed?.email ?? null } : { as: "the_workspace" }),
-    );
-    return Promise.all([handled(toThePerson), handled(toTheOwner)]);
-  };
-  afterResponse(c, handled(work()));
+  const claim = await db.rpc("app_notices_claim", {
+    p_limit: APP_NOTICES_PER_RUN,
+    p_connection_id: connectionId,
+  });
+  if (claim.error) throw new Error(`app notices claim failed: ${claim.error.message}`);
+  const claimed: unknown = claim.data;
+  if (!Array.isArray(claimed)) throw new TypeError("app_notices_claim answered no list of rows");
+
+  const told: string[] = [];
+  let strange = 0;
+  for (const row of claimed) {
+    const read = appNoticeSchema.safeParse(row);
+    // A row this server does not understand goes to nobody, and holds up no other.
+    if (!read.success) {
+      strange += 1;
+      continue;
+    }
+    const notice = read.data;
+    const locale = resolveLocale(isLocale(notice.locale) ? notice.locale : null, null);
+    // An app that left our list since is still named, by the id it had there.
+    const app = registeredAppOfId(notice.registered_app)?.name ?? notice.registered_app;
+    const workspace = notice.workspace.replaceAll(/\s+/g, " ").trim();
+    try {
+      await send(
+        env,
+        { email: notice.email, locale },
+        appConnectedNotice(locale, workspace, app, toldAs(notice)),
+        `app-connected:${notice.id}`,
+      );
+      told.push(notice.id);
+    } catch (error) {
+      void reportHandledFailure(env, "app-connected-notice", error);
+    }
+  }
+  if (told.length > 0) {
+    const gone = await db.rpc("app_notices_told", { p_ids: told });
+    // Still written means sent again next time, and the key of each keeps that from being a second email.
+    if (gone.error) throw new Error(`app notices told failed: ${gone.error.message}`);
+    if (gone.data !== told.length) {
+      throw new TypeError("app_notices_told answered a number this server does not understand");
+    }
+  }
+  if (strange > 0) {
+    throw new TypeError(`app_notices_claim answered ${strange} rows this server does not understand`);
+  }
 }
 
 /** Tell a member that an admin signed them out, so it does not look like a fault. */

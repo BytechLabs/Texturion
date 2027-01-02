@@ -54,6 +54,29 @@ describe(detectContactColumns, () => {
     expect(mapping.phone).toBe(1);
   });
 
+  it("takes the mobile over the home phone, and keeps the other as another number", () => {
+    expect(detectContactColumns(["Name", "Home Phone", "Mobile Phone"]))
+      .toEqual({ name: 0, phone: 2, other_phone: 1 });
+    expect(detectContactColumns(["Phone", "Cell"])).toEqual({ phone: 1, other_phone: 0 });
+  });
+
+  it("never takes a word about a number, or a number that isn't a phone", () => {
+    for (const header of ["Phone Type", "Mobile Carrier", "Account Number", "Fax Number", "Job number", "Phone Ext"]) {
+      expect(detectContactColumns([header, "Name"]), header).toEqual({ name: 1 });
+    }
+  });
+
+  it("reads a file with French headings", () => {
+    expect(detectContactColumns([
+      "Prénom", "Nom", "Téléphone", "Cellulaire", "Courriel", "Adresse", "Entreprise", "Étiquettes", "Remarques", "Ne pas texter",
+    ])).toEqual({
+      first_name: 0, last_name: 1, other_phone: 2, phone: 3, email: 4,
+      address: 5, business_name: 6, tags: 7, notes: 8, opted_out: 9,
+    });
+    expect(detectContactColumns(["Nom", "Numéro de téléphone", "Adresse courriel"]))
+      .toEqual({ name: 0, phone: 1, email: 2 });
+  });
+
   it("leaves a field absent when nothing matches", () => {
     const mapping = detectContactColumns(["phone"]);
     expect(mapping.phone).toBe(0);

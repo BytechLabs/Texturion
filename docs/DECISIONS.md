@@ -12668,6 +12668,18 @@ could answer as if only that customer, or as if everybody, would read it.
 - Another number of the same workspace isn't somebody else.
 - The others' numbers go when the text is deleted for good, and an erased customer's number leaves the texts of others too.
 
+## D344 - who is told when an app is let in (adds to D275)
+
+An app that somebody lets in reads what that person reads, or works in the workspace as a bot. The people who should know are told by email every time, whether the app is new or was allowed again.
+
+- **Told are the person who pressed Allow, everybody who runs the workspace now, and everybody who ran it a week ago** (D331). Somebody who made themselves an admin yesterday is so never the only one who hears of it.
+- **Each at the address they have, and at the one they had a week ago when it changed since.** Somebody who took an account over and changed its address does not get the email in the place of the person it belongs to. One email for an address, however many of these a person is.
+- **The press itself writes down who is told**, in the step that makes the connection. A press that cannot write it down lets nothing in. The server cannot read what is written or choose an address. It is handed the emails to send and says which went.
+- **An email that did not go is tried again for three days**, with a longer wait after each try. Each has a key of its own for a day, so a second try is not a second email. After three days it is given up, and we are told how many were.
+- **Deleting an account drops what was still to be sent to it**, and the others are no longer told its address.
+- **The email names the app, the workspace and, for an app of one person, who let it in.** It leads to Settings until the page where a connection is ended exists, and no app is listed before that page does.
+- **"This wasn't me" ends an app that is being let in at that moment too.** It waits for a press that is under way and then ends what it made.
+
 ## D346 - a text says what it means when it goes (extends D271, amends D49 and D297)
 
 A text written for later went out as "Hi {first_name}". A visit at nine was "2:00 PM" in an ordinary text, and "7:00 AM" in a reminder to somebody in Toronto who kept a Vancouver number. An old "C" confirmed a day the customer had never heard of.
@@ -12677,3 +12689,44 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 - **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
 - **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
 - The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
+
+## D323 - Lou's page on the website is a chat, and what Lou proposes waits for a press
+
+Where Lou is switched on (`rollout:lou`), Lou's page is a chat and its settings are one press
+away. Where it isn't, the page is the settings, as before. Where Lou may act
+(`rollout:lou-acts`), the first screen says so: one suggestion asks for a change, and the box
+reads "Ask, or say what to change".
+
+- **Each piece of an answer is drawn as whose words it is**: Lou's, a record's or ours. A list
+  in an answer is plain lines, since none can be pressed.
+- **What Lou proposes is one card under its answer, in steps.** A step is what one press
+  covers, with its buttons right under it. The button says what the press does: "Confirm 3
+  changes", "Send a text".
+- **Changes that stay inside the crew go with one press**, and a tick box leaves one out.
+  Anything else is pressed alone: a text, and any change that can end in a text to a customer
+  or in money. Of several such in a row, only the first that waits has buttons. The others
+  show all they would change and get theirs in turn.
+- **A record is named with which one it is beside the name** while its change waits: a task's
+  number, a person's role, a conversation's line and day. No address of a record reaches this
+  page, so a row is never a link.
+- **What several records would get alike is said once**, with each record as a row under it.
+  Words that would be sent are shown whole, as a quotation, with who wrote them.
+- **What a change can end in is said once for the changes it is true of**, where their
+  buttons are, reminders that go by themselves included. "Lou can't undo this" stands beside a
+  Confirm that Undo will not cover. It doesn't say that nobody can: the app takes a task back
+  out of the Trash.
+- **One filled button on the page**: the first step that waits in the newest answer that has
+  something to decide.
+- **After a press each proposal is one line**: a tick, a cross with "Dismissed", an arrow with
+  "Undone". A change that went through has no word beside a task's name, where "done" would
+  read as the task being finished.
+- **What was refused, was not tried, or nobody can tell about stays open** with its sentence
+  first. "We can't tell" says to check before asking again.
+- **A press whose answer never came back says so on the card**, which stays. Pressing the same
+  card again is safe and tells how it stands. Asking Lou again could do it twice.
+- **Undo stands away from where Confirm stood**, and puts back the last change first. Where
+  nobody can tell whether it was put back, the row says so and offers no second Undo.
+- **For a moment after a press ended, no button of that answer takes one** that confirms,
+  sends or undoes, so a second quick press is never taken for the next button.
+- **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
+- **The phones get the same chat next.** Lou stays off for everybody until then.

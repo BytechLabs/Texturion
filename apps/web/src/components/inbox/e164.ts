@@ -1,4 +1,4 @@
-import { lookupAreaCode } from "@loonext/shared";
+import { lookupAreaCode, plainPhoneInput } from "@loonext/shared";
 
 import type { DestinationClock } from "@/lib/api/types";
 
@@ -6,7 +6,7 @@ export { normalizeNanpInput } from "@loonext/shared";
 
 /** Format a partial NANP entry, preserving input that needs correction. */
 export function formatNanpAsYouType(raw: string): string {
-  const trimmed = raw.trim();
+  const trimmed = plainPhoneInput(raw);
   if (!/^\+?[\d\s().-]*$/.test(trimmed) || (trimmed.startsWith("+") && !trimmed.startsWith("+1"))) {
     return raw;
   }
@@ -23,7 +23,7 @@ export function formatNanpAsYouType(raw: string): string {
 
 /** True when the input contains any digit (the field is a number, not a name). */
 export function looksLikePhoneInput(raw: string): boolean {
-  return /\d/.test(raw) && !/[a-z]/i.test(raw);
+  return /\d/.test(raw) && !/[a-z]/i.test(plainPhoneInput(raw));
 }
 
 /**

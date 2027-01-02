@@ -253,6 +253,19 @@ class ImportColumnsTest {
     }
 
     @Test
+    fun `the mobile is the phone, and French headings are read`() {
+        assertEquals(
+            mapOf("name" to 0, "phone" to 2, "other_phone" to 1),
+            ImportColumns.detectColumns(listOf("Name", "Home Phone", "Mobile Phone")),
+        )
+        assertEquals(
+            mapOf("first_name" to 0, "last_name" to 1, "other_phone" to 2, "phone" to 3, "email" to 4),
+            ImportColumns.detectColumns(listOf("Prénom", "Nom", "Téléphone", "Cellulaire", "Courriel")),
+        )
+        assertEquals(mapOf("name" to 1), ImportColumns.detectColumns(listOf("Account Number", "Name")))
+    }
+
+    @Test
     fun `a company name column does not become the customer's name`() {
         // The `/name/` catch-all is held back whenever the file carries split
         // names, or a crew ends up with a book of company names.

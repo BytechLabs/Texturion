@@ -46,6 +46,7 @@ import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
 import { LOU_CEILINGS, LOU_REQUEST_CENTS } from "../src/ai/lou-spend";
 import { getDb } from "../src/db";
 import { resetFlagCache } from "../src/flags/evaluate";
+import { ownApp, setOwnApp } from "../src/http/own-app";
 import { app as worker } from "../src/index";
 import { databasePressure, markDatabaseUnreachable } from "../src/db-pressure";
 import type { Env } from "../src/env";
@@ -3009,6 +3010,102 @@ describe("what a card is told, on the real database", () => {
       expect(task(VALVE_TOO)).toMatchObject({ title: "Replace the valve", priority: "high" });
     });
 
+    it("stops a set at a change whose task a colleague changed while the ones before it ran, and leaves their words", async () => {
+      clear();
+      restore();
+      const cards = await waiting("owner", [
+        proposal("PATCH /v1/tasks/:id", { id: VALVE }, { assigned_user_id: OWNER_ID }),
+        rename(VALVE_TOO, "Replace both valves"),
+        proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { priority: "high" }),
+      ]);
+      const ids = cards.map((card) => card.id);
+      const set = cards[0]?.set ?? "";
+      const app = ownApp();
+      if (app === null) throw new Error("the app's own routes are not set");
+      let served = 0;
+      // A colleague names the second task anew once the first change has gone through.
+      setOwnApp(async (request, bindings, ctx) => {
+        const response = await app(request, bindings, ctx);
+        served += 1;
+        if (served === 1) h.sql(`update public.tasks set title = 'Replace the valve by Friday' where id = '${VALVE_TOO}';`);
+        return response;
+      });
+      let pressed: Awaited<ReturnType<typeof through>>;
+      try {
+        pressed = await through(`sets/${set}/press`, OWNER_ID, { proposals: ids });
+      } finally {
+        setOwnApp(app);
+      }
+      expect(pressed.json).toEqual({
+        outcome: "stopped",
+        results: [
+          { id: ids[0], outcome: "done", code: null, undo: true },
+          { id: ids[1], outcome: "changed", code: null, undo: false },
+          { id: ids[2], outcome: "not_run", code: null, undo: false },
+        ],
+        waiting: [],
+      });
+      // Only the first was sent. The colleague's words stand, and nothing is kept that could put older ones back.
+      expect(served).toBe(1);
+      expect(task(VALVE_TOO)).toMatchObject({ title: "Replace the valve by Friday", priority: "normal" });
+      expect(kept(ids[1] ?? "")).toEqual({ status: "refused", result: "409", undo: false });
+      expect(kept(ids[2] ?? "")).toEqual({ status: "refused", result: "424", undo: false });
+      await expect(through(`proposals/${ids[1]}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null } });
+      expect(task(VALVE_TOO).title).toBe("Replace the valve by Friday");
+    });
+
+    it("runs a later change of a set on a task that an earlier change of the same set named anew", async () => {
+      clear();
+      restore();
+      // The second is about the task the first renames: read again at its turn, its card's name has moved by the set's own doing.
+      const cards = await waiting("owner", [rename(VALVE_TOO, "Replace both valves"), proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { priority: "high" }), proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { priority: "urgent" })]);
+      const ids = cards.map((card) => card.id);
+      const pressed = await through(`sets/${cards[0]?.set ?? ""}/press`, OWNER_ID, { proposals: ids });
+      expect(pressed.json).toEqual({ outcome: "done", results: ids.map((own, at) => ({ id: own, outcome: "done", code: null, undo: at !== 1 })), waiting: [] });
+      expect(task(VALVE_TOO)).toMatchObject({ title: "Replace both valves", priority: "urgent" });
+    });
+
+    it("runs a note in a conversation after the same set named its customer anew", async () => {
+      clear();
+      restore();
+      // A conversation is called by its customer, so the note's card is no longer as it was once the first change ran. Only the set changed it.
+      const customer = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+      const was = h.sql(`copy (select coalesce(name, '') from public.contacts where id = '${customer}') to stdout;`).trim();
+      try {
+        const cards = await waiting("owner", [proposal("PATCH /v1/contacts/:id", { id: customer }, { name: "Sample Customer Renamed" }), proposal("POST /v1/conversations/:id/notes", { id: OPEN_TALK }, { body: "Call back after five" })]);
+        const ids = cards.map((card) => card.id);
+        const pressed = await through(`sets/${cards[0]?.set ?? ""}/press`, OWNER_ID, { proposals: ids });
+        expect(pressed.json).toEqual({ outcome: "done", results: [{ id: ids[0], outcome: "done", code: null, undo: true }, { id: ids[1], outcome: "done", code: null, undo: false }], waiting: [] });
+        expect(h.sql(`copy (select count(*) from public.messages where conversation_id = '${OPEN_TALK}' and direction = 'note' and body = 'Call back after five') to stdout;`).trim()).toBe("1");
+
+        // The same note where a colleague, and not the set, named the customer anew: it stops, and no second note is written.
+        clear();
+        const again = await waiting("owner", [rename(VALVE_TOO, "Replace both valves"), proposal("POST /v1/conversations/:id/notes", { id: OPEN_TALK }, { body: "Call back after six" })]);
+        const app = ownApp();
+        if (app === null) throw new Error("the app's own routes are not set");
+        let served = 0;
+        setOwnApp(async (request, bindings, ctx) => {
+          const response = await app(request, bindings, ctx);
+          served += 1;
+          if (served === 1) h.sql(`update public.contacts set name = 'Sample Customer Theirs' where id = '${customer}';`);
+          return response;
+        });
+        let stopped: Awaited<ReturnType<typeof through>>;
+        try {
+          stopped = await through(`sets/${again[0]?.set ?? ""}/press`, OWNER_ID, { proposals: again.map((card) => card.id) });
+        } finally {
+          setOwnApp(app);
+        }
+        expect((stopped.json as { results: { outcome: string }[] }).results.map((each) => each.outcome)).toEqual(["done", "changed"]);
+        expect(h.sql(`copy (select count(*) from public.messages where conversation_id = '${OPEN_TALK}' and body = 'Call back after six') to stdout;`).trim()).toBe("0");
+      } finally {
+        h.sql(`
+          update public.contacts set name = nullif('${was}', '') where id = '${customer}';
+          delete from public.messages where conversation_id = '${OPEN_TALK}' and direction = 'note' and body like 'Call back after %';
+        `);
+      }
+    });
+
     it("runs nothing of a set whose press names other proposals than the ones that wait, and says which wait", async () => {
       clear();
       restore();
@@ -3133,6 +3230,42 @@ describe("what a card is told, on the real database", () => {
       expect(task(VALVE_TOO).trashed).toBe(true);
       expect(kept(card?.id ?? "")).toEqual({ status: "done", result: expect.stringMatching(/^20[04]$/u), undo: false });
       await expect(through(`proposals/${card?.id}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null } });
+    });
+
+    it("does not call done a press for two conversations of which a colleague trashed one first", async () => {
+      clear();
+      restore();
+      const GOES = "d31c0a11-0021-4021-8021-000000000021";
+      const WENT = "d31c0a11-0022-4022-8022-000000000022";
+      h.sql(`
+        insert into public.contacts (company_id, phone_e164, name) values ('${OURS}', '+12125550121', 'Sample Customer Goes'), ('${OURS}', '+12125550122', 'Sample Customer Went');
+        insert into public.conversations (id, company_id, contact_id, phone_number_id)
+        select '${GOES}', '${OURS}', id, '${OPEN_LINE}' from public.contacts where company_id = '${OURS}' and phone_e164 = '+12125550121';
+        insert into public.conversations (id, company_id, contact_id, phone_number_id)
+        select '${WENT}', '${OURS}', id, '${OPEN_LINE}' from public.contacts where company_id = '${OURS}' and phone_e164 = '+12125550122';
+      `);
+      const operation = louProposable("owner").find((each) => each.op === "POST /v1/conversations/delete");
+      const check = operation === undefined ? { ok: false as const } : louCheckRequest(operation, { ids: [GOES, WENT] }, null);
+      if (!check.ok) throw new Error("deleting several conversations is no longer Lou's to propose");
+      const [card] = await waiting("owner", [{ ...proposal("POST /v1/conversations/delete", {}, check.body), press: check.press, reaches: check.reaches }]);
+      const app = ownApp();
+      if (app === null) throw new Error("the app's own routes are not set");
+      // Read and found as the card said. Then, before the request is served, a colleague moves one of the two to the Trash.
+      setOwnApp((request, bindings, ctx) => {
+        h.sql(`select public.api_trash_conversations('${OURS}', '${OWNER_ID}', array['${WENT}']::uuid[], '{}'::uuid[]);`);
+        return app(request, bindings, ctx);
+      });
+      let pressed: Awaited<ReturnType<typeof through>>;
+      try {
+        pressed = await through(`proposals/${card?.id}/press`, OWNER_ID);
+      } finally {
+        setOwnApp(app);
+      }
+      // The route said yes and deleted one of two. That is not what the card said, and nobody is told it is done.
+      expect(pressed).toEqual({ status: 200, json: { outcome: "failed", code: null, undo: false } });
+      expect(kept(card?.id ?? "")).toEqual({ status: "refused", result: "", undo: false });
+      const trashed = h.sql(`copy (select count(*) from public.conversations where id in ('${GOES}', '${WENT}') and deleted_at is not null) to stdout;`).trim();
+      expect(trashed).toBe("2");
     });
 
     it("records a change made by a press with the device and the place of the person who pressed", async () => {

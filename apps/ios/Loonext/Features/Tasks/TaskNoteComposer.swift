@@ -16,6 +16,8 @@ struct TaskNoteComposer: View {
     /// `#` offers tasks and customers to refer to.
     let referenceSearch: @MainActor (String) async -> [ReferencePick]
 
+    /// The words stay on the phone until they are posted, so closing the task loses none.
+    @State private var draft: ComposerState?
     @State private var body_ = ""
     @State private var staged: [StagedFile] = []
     @State private var error: String?
@@ -94,6 +96,8 @@ struct TaskNoteComposer: View {
                     .frame(minHeight: 44)
                     .lineLimit(1 ... 4)
                     .onChange(of: body_) { previous, next in
+                        guard next != draft?.text else { return }
+                        draft?.onTextChange(next)
                         if next.count > maxLength {
                             body_ = String(next.prefix(maxLength))
                         }
@@ -121,6 +125,12 @@ struct TaskNoteComposer: View {
             .padding(.vertical, 3)
             .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .shadow(color: Color.black.opacity(0.07), radius: 4, y: 2)
+        }
+        .onAppear {
+            guard draft == nil else { return }
+            let kept = ComposerState(draftKey: "task:\(taskId)", drafts: ComposerDrafts())
+            draft = kept
+            body_ = kept.text
         }
         .padding(.horizontal, 14)
         .padding(.top, 6)
@@ -160,6 +170,7 @@ struct TaskNoteComposer: View {
         staged.forEach(discardStagedFile)
         staged = []
         body_ = ""
+        draft?.clearForSend()
         error = nil
         onKept()
         outbox.requestFlush()
