@@ -3788,8 +3788,8 @@ describe("a value that says which column it is", () => {
       { rows: [{ description: "Furnace repair", amount_cents: 18_000, amount_received_cents: 5000, amount_refunded_cents: 1000, currency: "cad", status: "requested" }], more: false },
     );
     const money = ["What about the furnace request?"];
-    expect(shown("The amount of [[L1.1.description]] is [[L1.1.amount_received_cents]].", request, money)).toContain("is $50.00 (amount received, status: “requested”)");
-    expect(shown("For [[L1.1.description]], the amount received is [[L1.1.amount_received_cents]].", request, money)).toContain("is $50.00 (status: “requested”)");
+    expect(shown("The amount of [[L1.1.description]] is [[L1.1.amount_received_cents]].", request, money)).toContain("is $50.00 (amount received, status: “requested”, amount refunded: $10.00)");
+    expect(shown("For [[L1.1.description]], the amount received is [[L1.1.amount_received_cents]].", request, money)).toContain("is $50.00 (status: “requested”, amount refunded: $10.00)");
     expect(shown("[[L1.1.description]] has the amount [[L1.1.amount_refunded_cents]].", request, money)).toContain("$10.00 (amount refunded, status: “requested”)");
     // One word says which, in either language.
     expect(shown("[[L1.1.description]]: received [[L1.1.amount_received_cents]].", request, money)).toContain("received $50.00 (status");
@@ -3931,7 +3931,7 @@ describe("a value that says which column it is", () => {
     expect(shown("[[L1.1.amount_cents]] is the amount received, [[L1.1.amount_received_cents]].", request(), money)).toContain("$180.00 (amount) is the amount received, $50.00");
     expect(shown("[[L1.1.amount_cents]] received: [[L1.1.amount_received_cents]].", request(), money)).toContain("$180.00 (amount) received: $50.00");
     expect(shown("[[L1.1.amount_cents]] was refunded, [[L1.1.amount_refunded_cents]].", request(), money)).toContain("$180.00 (amount) was refunded, $10.00");
-    expect(shown("[[L1.1.description]]: [[L1.1.amount_cents]].", request(), money)).toBe("“Furnace repair”: $180.00 (status: “requested”).");
+    expect(shown("[[L1.1.description]]: [[L1.1.amount_cents]].", request(), money)).toBe("“Furnace repair”: $180.00 (status: “requested”, amount refunded: $10.00).");
     // A value's own name after it is still a name after a value: read that way round, the next one would be named by it.
     expect(shown("[[L1.1.amount_received_cents]] received and [[L1.1.amount_refunded_cents]] refunded.", request(), money)).toContain("$50.00 (amount received) received and $10.00 (amount refunded");
     expect(shown("[[L1.1.description]] has [[L1.1.amount_cents]] amount.", request(), money)).toContain("“Furnace repair” (description) has $180.00 (amount, status");
@@ -4040,5 +4040,90 @@ describe("a value that says which column it is", () => {
     expect(shown("[[L1.1.task]], the task of [[L1.1.customer]].", noted(), ["Who needs a ladder?"])).toContain("“Riley Marsh” (customer)");
     // What it says the record is, a note, is no value of it.
     expect(shown("The note reads: [[L1.1.words]]", noted(), ["Who needs a ladder?"])).not.toContain("(text found");
+  });
+});
+
+describe("money that went back, and a payment that is disputed", () => {
+  const ROWS = [
+    { description: "Furnace repair", amount_cents: 18_000, currency: "cad", status: "paid", amount_refunded_cents: 18_000, refunded_at: "2027-03-01T15:00:00.000Z", disputed_at: null, "contact_id.name": "Riley Marsh" },
+    { description: "Duct cleaning", amount_cents: 9000, currency: "cad", status: "paid", amount_refunded_cents: null, refunded_at: "2027-03-02T15:00:00.000Z", disputed_at: "2027-03-03T16:30:00.000Z", "contact_id.name": "Riley Marsh" },
+    { description: "New filter", amount_cents: 4000, currency: "cad", status: "paid", amount_refunded_cents: null, refunded_at: null, disputed_at: null, "contact_id.name": "Riley Marsh" },
+  ];
+  const paid = (showing: LouShowing = TORONTO, rows: readonly Record<string, unknown>[] = ROWS): LouLedger => {
+    const ledger = new LouLedger(showing);
+    ledger.record("query", { table: "payment_requests", columns: ["description", "amount_cents", "status", "contact_id.name"], where: [{ column: "status", op: "=", value: "paid" }] }, { rows: [...rows], more: false });
+    return ledger;
+  };
+  const asked = ["What did Riley pay?"];
+
+  it("stands beside anything shown of that payment, whatever Lou wrote", () => {
+    // "Paid" alone would read as money kept. Beside how it stands, beside its amount, and beside what it is for.
+    expect(shown("[[L1.1.description]] is [[L1.1.status]].", paid(), asked)).toBe("“Furnace repair” is “paid” (customer: “Riley Marsh”, amount refunded: $180.00).");
+    expect(shown("[[L1.1.description]]: [[L1.1.amount_cents]].", paid(), asked)).toBe("“Furnace repair”: $180.00 (customer: “Riley Marsh”, status: “paid”, amount refunded: $180.00).");
+    expect(shown("For [[L1.1.contact_id.name]]: [[L1.1.description]].", paid(), asked)).toContain("amount refunded: $180.00)");
+    // Where the amount that went back is not known, the day it did. And a dispute by the day it was opened.
+    expect(shown("[[L1.2.description]] is [[L1.2.status]].", paid(), asked)).toBe(
+      "“Duct cleaning” is “paid” (customer: “Riley Marsh”, refunded: Tuesday, March 2, 2027 at 10:00 a.m., disputed: Wednesday, March 3, 2027 at 11:30 a.m.).",
+    );
+    // A payment nothing happened to reads as before.
+    expect(shown("[[L1.3.description]] is [[L1.3.status]].", paid(), asked)).toBe("“New filter” is “paid” (customer: “Riley Marsh”).");
+    // Of a record the row leads to, what is said is that record's own and not the row's. (No link leads to a payment today: the rows here are made up.)
+    const led = new LouLedger(TORONTO);
+    led.record(
+      "query",
+      { table: "payment_requests", columns: ["description", "quote_id.description", "quote_id.status"] },
+      { rows: [{ description: "Deposit", "quote_id.description": "New furnace", "quote_id.status": "accepted", "quote_id.disputed_at": "2027-03-03T16:30:00.000Z", disputed_at: null }], more: false },
+    );
+    expect(shown("The quote [[L1.1.quote_id.description]] is [[L1.1.quote_id.status]].", led, ["What about the furnace quote?"])).toBe(
+      "The quote “New furnace” (quote description) is “accepted” (quote status, “Deposit”, quote disputed: Wednesday, March 3, 2027 at 11:30 a.m.).",
+    );
+    // Nothing went back: $0.00 is what the record holds, and is said.
+    const none = paid(TORONTO, [{ ...ROWS[0], amount_refunded_cents: 0 }]);
+    expect(shown("[[L1.1.description]] is [[L1.1.status]].", none, asked)).toContain("amount refunded: $0.00)");
+  });
+
+  it("stands on every line of a list, each line with its own", () => {
+    const list = shown("The requests:\n[[rows L1: description, amount_cents]]", paid(), asked);
+    expect(list.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- “Furnace repair”, amount: $180.00 (customer: “Riley Marsh”, status: “paid”, amount refunded: $180.00)",
+      "- “Duct cleaning”, amount: $90.00 (customer: “Riley Marsh”, status: “paid”, refunded: Tuesday, March 2, 2027 at 10:00 a.m., disputed: Wednesday, March 3, 2027 at 11:30 a.m.)",
+      "- “New filter”, amount: $40.00 (customer: “Riley Marsh”, status: “paid”)",
+    ]);
+    // The same in French, with the spaces French puts in a time and an amount read as plain ones.
+    const french = shown("Les demandes :\n[[rows L1: description, status]]", paid(MONTREAL), ["Qu'est-ce que Riley a payé?"]).replaceAll(/[\u00A0\u202F]/gu, " ");
+    expect(french).toContain("- « Furnace repair », statut: « paid » (client: « Riley Marsh », montant remboursé: 180,00 $)");
+    expect(french).toContain("- « Duct cleaning », statut: « paid » (client: « Riley Marsh », remboursement: mardi 2 mars 2027 à 10 h 00, contestation: mercredi 3 mars 2027 à 11 h 30)");
+    expect(french).toContain("- « New filter », statut: « paid » (client: « Riley Marsh »)");
+  });
+
+  it("is said once: not again beside what Lou showed of it itself", () => {
+    expect(shown("[[L1.1.description]] was refunded [[L1.1.amount_refunded_cents]].", paid(), asked)).toBe("“Furnace repair” was refunded $180.00 (customer: “Riley Marsh”, status: “paid”).");
+    // The day it went back shown, the dispute still stands beside it.
+    expect(shown("[[L1.2.description]] was refunded on [[L1.2.refunded_at]].", paid(), asked)).toBe(
+      "“Duct cleaning” was refunded on Tuesday, March 2, 2027 at 10:00 a.m. (customer: “Riley Marsh”, disputed: Wednesday, March 3, 2027 at 11:30 a.m.).",
+    );
+  });
+
+  it("is counted beside a sum, which is then more than what stayed", () => {
+    expect(shown("Together: [[sum L1: amount_cents]].", paid(), asked)).toBe("Together: $310.00 (amount, payment requests where status is “paid”, status: “paid”, refunded: 2 of 3, disputed: 1 of 3).");
+    expect(shown("Ensemble : [[sum L1: amount_cents]].", paid(MONTREAL), ["Qu'est-ce que Riley a payé?"]).replaceAll(/[\u00A0\u202F]/gu, " ")).toBe(
+      "Ensemble : 310,00 $ (montant, demandes de paiement où statut est « paid », statut: « paid », remboursement: 2 sur 3, contestation: 1 sur 3).",
+    );
+    // Nothing went back and nothing is disputed: the sum reads as before.
+    expect(shown("Together: [[sum L1: amount_cents]].", paid(TORONTO, ROWS.slice(2)), asked)).toBe("Together: $40.00 (amount, payment requests where status is “paid”, status: “paid”).");
+    // A sum of what went back is of nothing else, and still says what is disputed.
+    const back = paid(TORONTO, [ROWS[0], { ...ROWS[1], amount_refunded_cents: 2000 }].map((row) => ({ ...row })));
+    expect(shown("Together: [[sum L1: amount_refunded_cents]].", back, asked)).toBe("Together: $200.00 (amount refunded, payment requests where status is “paid”, status: “paid”, disputed: 1 of 2).");
+  });
+
+  it("stands under a draft that is filled in from that payment, and beside the status the person's word is set against", () => {
+    const thanks = shown("[[L1.1.status]]\n\n> Hi Riley, thanks for [[L1.1.description]], it shows as [[L1.1.status]].", paid(), ["Draft a thank-you to Riley."]);
+    expect(thanks).toContain("> Hi Riley, thanks for Furnace repair, it shows as paid.\nFilled in from a payment request (customer: “Riley Marsh”, amount refunded: $180.00)");
+    // The customer never reads it: it is under the draft, not in it.
+    expect(thanks).not.toContain("paid, amount refunded");
+    const owing = paid(TORONTO, [{ ...ROWS[1], status: "requested" }]);
+    expect(shown("[[L1.1.status]]\n\n> Hi Riley, thanks for [[L1.1.description]], you have paid.", owing, ["Riley has paid. Draft a thank-you to Riley."])).toContain(
+      "From your message, not from your records: “paid”. Status in your records: “requested”, refunded: Tuesday, March 2, 2027 at 10:00 a.m., disputed: Wednesday, March 3, 2027 at 11:30 a.m..",
+    );
   });
 });

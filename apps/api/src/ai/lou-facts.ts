@@ -40,7 +40,7 @@
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouTool } from "./lou-loop";
 import { louColumnName, louStateName, louTableName } from "./lou-names";
-import { LOU_FOLLOWS, LOU_READABLE } from "./lou-query";
+import { LOU_FOLLOWS, LOU_READABLE, LOU_SINCE_PAID } from "./lou-query";
 import { louSearchWordsCut } from "./lou-search";
 import { LOU_UNITS_KNOWN, louConvert } from "./lou-units";
 import {
@@ -203,6 +203,8 @@ interface Words {
   readonly cutHere: string;
   /** Ends an answer that showed some rows of a lookup one by one: how many of how many found. */
   readonly shownOf: (shown: number, found: string, looked: string) => string;
+  /** Beside a sum: how many of the records added up something is so of, under the name of what is so. */
+  readonly soOf: (name: string, count: number, of: number) => string;
   /** The same for a lookup that found something of which the answer shows nothing. */
   readonly notShown: (found: string, looked: string) => string;
   /** The same for a lookup of which only a draft used anything. */
@@ -296,6 +298,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreThan: (count) => `more than ${count}`,
     cutHere: " (cut here, the rest is in Loonext)",
     shownOf: (shown, found, looked) => `Shown: ${shown} of ${found} found (${looked}).`,
+    soOf: (name, count, of) => `${name}: ${count} of ${of}`,
     notShown: (found, looked) => `Not shown: ${found} found (${looked}).`,
     draftOnly: (used, found, looked) => `Used only in the draft: ${used} of ${found} found (${looked}).`,
     items: (count) => (count === 1 ? "1 item" : `${count} items`),
@@ -371,6 +374,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     moreThan: (count) => `plus de ${count}`,
     cutHere: " (coupé ici, la suite est dans Loonext)",
     shownOf: (shown, found, looked) => `Affichés : ${shown} sur ${found} trouvés (${looked}).`,
+    soOf: (name, count, of) => `${name}: ${count} sur ${of}`,
     notShown: (found, looked) => `Non affichés : ${found} trouvés (${looked}).`,
     draftOnly: (used, found, looked) => `Utilisés seulement dans le brouillon : ${used} sur ${found} trouvés (${looked}).`,
     items: (count) => (count === 1 ? "1 élément" : `${count} éléments`),
@@ -1665,6 +1669,24 @@ function labelsOf(row: Row, shown: readonly string[], found = false): string[] {
     const status = `${column.slice(0, column.lastIndexOf(".") + 1)}status`;
     if (column.endsWith("_cents") && holds(row, status) && !shown.includes(status) && !out.includes(status)) out.push(status);
   }
+  for (const column of sincePaid(row, shown)) if (!out.includes(column)) out.push(column);
+  return out;
+}
+
+/**
+ * "Paid" does not say that the money stayed. The columns of a row that say what happened to money
+ * after it came in, for each record something is shown of, its amount, how it stands or what it
+ * is for: how much went back, or when where the amount is not known, and when the payment was
+ * disputed. Without those shown already, and none for nearly every record.
+ */
+function sincePaid(row: Row, shown: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const of of new Set(shown.map((column) => column.slice(0, column.lastIndexOf(".") + 1)))) {
+    const held = LOU_SINCE_PAID.map((column) => `${of}${column}`).filter((column) => (row[column] ?? null) !== null);
+    // The amount that went back says more than the day it did, and one of the two is enough.
+    const telling = held.some((column) => column.endsWith("_cents")) ? held.filter((column) => ownName(column) !== "refunded_at") : held;
+    out.push(...telling.filter((column) => !shown.includes(column)));
+  }
   return out;
 }
 
@@ -1682,7 +1704,7 @@ function labelParts(lookup: LouLookup, row: Row, labels: readonly string[], show
     const name = valuePart(lookup, row, column, showing);
     // What a record is called needs no saying. Whose it is does: "(contact name: ...)" beside a crew member's name is not that person's other name.
     const whose = isCustomersNumber(column) ? WORDS[showing.locale].unnamed : `${nameShown(lookup, column, showing.locale)}: `;
-    const lead = CUSTOMER_COLUMNS.includes(column) || ownName(column) === "status" || isCustomersNumber(column) ? whose : "";
+    const lead = CUSTOMER_COLUMNS.includes(column) || ownName(column) === "status" || LOU_SINCE_PAID.includes(ownName(column)) || isCustomersNumber(column) ? whose : "";
     out.push(server(`${at === 0 ? " (" : ", "}${lead}`), { ...name, text: startOf(name.text) });
   }
   if (out.length > 0) out.push(server(")"));
@@ -2413,7 +2435,15 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
       const status = `${column.slice(0, column.lastIndexOf(".") + 1)}status`;
       const stand = column.endsWith("_cents") ? [...new Set(lookup.rows.map((row) => row[status]).filter((value) => isWords(value)))] : [];
       const stands = stand.length === 0 ? "" : `, ${nameShown(lookup, status, showing.locale)}: ${stand.map((value) => quoted(value, showing)).join(", ")}`;
-      parts.push(figure(louShown(total, showing, column, first)), server(` (${nameShown(lookup, column, showing.locale)}, ${ledger.words(lookup)}${stands})`));
+      // And how many of them had money go back, or are disputed: what was added up is then more than what stayed.
+      const of = column.slice(0, column.lastIndexOf(".") + 1);
+      const sinces = [["refunded_at", "amount_refunded_cents"], ["disputed_at"]].flatMap((columns) => {
+        const count = lookup.rows.filter((row) => columns.some((one) => (row[`${of}${one}`] ?? null) !== null)).length;
+        // Only money is counted so, and a sum of what went back is of nothing else.
+        if (count === 0 || !column.endsWith("_cents") || columns.includes(ownName(column))) return [];
+        return [`, ${WORDS[showing.locale].soOf(nameShown(lookup, `${of}${columns[0] ?? ""}`, showing.locale), count, lookup.rows.length)}`];
+      });
+      parts.push(figure(louShown(total, showing, column, first)), server(` (${nameShown(lookup, column, showing.locale)}, ${ledger.words(lookup)}${stands}${sinces.join("")})`));
       return;
     }
     const count = COUNT_OF.exec(reference);
@@ -2640,7 +2670,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
         misnames(misnamed(piece.text.replaceAll(REFERENCE, " "), drafted, new Set(), ledger, own));
         // Beside money, how its record stands, as anywhere else.
         const money = drafted.map((one) => one.column).filter((column) => column.endsWith("_cents"));
-        const labels = labelsOf(row, money, lookup.tool === "search");
+        // And beside anything of a payment, what happened to the money since: a draft that thanks for it is read with that.
+        const since = sincePaid(row, drafted.map((one) => one.column));
+        const labels = [...new Set([...labelsOf(row, money, lookup.tool === "search"), ...since])];
         // Words a customer wrote are said to be the customer's, as beside a text anywhere else: in a draft they would read as the business's own.
         const theirs = drafted.some((one) => valuePart(lookup, row, one.column, showing).writtenBy === "customer") ? "customer" : "unknown";
         const beside = labelParts(lookup, row, labels, showing, theirs);
@@ -2707,7 +2739,12 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
           const status = held.find((column) => column === "status") ?? held[0];
           if (record !== null && status !== undefined) {
             const of = status === "status" ? null : nameShown(record.lookup, status, showing.locale);
-            parts.push(server(` ${WORDS[showing.locale].statusNow(of)} `), valuePart(record.lookup, record.row, status, showing), server("."));
+            parts.push(server(` ${WORDS[showing.locale].statusNow(of)} `), valuePart(record.lookup, record.row, status, showing));
+            // With what happened to the money since, where the record says: "paid" alone would agree with the person.
+            for (const column of sincePaid(record.row, [status])) {
+              parts.push(server(`, ${nameShown(record.lookup, column, showing.locale)}: `), valuePart(record.lookup, record.row, column, showing));
+            }
+            parts.push(server("."));
           }
           parts.push(server("\n"));
         }
