@@ -2678,10 +2678,11 @@ private struct SearchResultsPane: View {
                         Text(name)
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)
-                            .lineLimit(1)
+                            .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                         if controller.blockedPhones.contains(hit.contact.phone_e164) { BlockedBadge() }
                         if hit.opted_out == true { OptedOutBadge() }
                     }
+                    if textSize.isAccessibilitySize { foundTime(hit) }
                     Text(
                         AttributedString(
                             hit.direction == "note"
@@ -2693,7 +2694,6 @@ private struct SearchResultsPane: View {
                     .font(.golos(12))
                     .foregroundStyle(BrandColor.muted600)
                     .lineLimit(2)
-                    if textSize.isAccessibilitySize { foundTime(hit) }
                 }
                 Spacer()
                 if !textSize.isAccessibilitySize { foundTime(hit) }
@@ -2721,7 +2721,7 @@ private struct SearchResultsPane: View {
                         Text(name)
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)
-                            .lineLimit(1)
+                            .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                         if controller.blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
                         if contact.opted_out == true { OptedOutBadge() }
                     }

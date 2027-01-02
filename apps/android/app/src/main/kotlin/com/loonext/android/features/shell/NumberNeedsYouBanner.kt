@@ -22,7 +22,7 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.features.tasks.warningInk
-import com.loonext.android.ui.common.BesideOrUnder
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
@@ -79,7 +79,7 @@ fun NumberNeedsYouBanner(need: NumberNeed?, onOpen: (NumberNeed) -> Unit) {
                 tint = warningInk(),
                 modifier = Modifier.size(IconSize.Default),
             )
-            BesideOrUnder(
+            BesideOrUnderIfNeeded(
                 trail = { SecondaryButton(onClick = { onOpen(need) }, compact = true) { Text(t(action)) } },
                 modifier = Modifier.weight(1f).padding(vertical = if (isLargeText()) 8.dp else 0.dp),
             ) { place ->

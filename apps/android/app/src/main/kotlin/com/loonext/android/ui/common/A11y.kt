@@ -1,6 +1,7 @@
 package com.loonext.android.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -66,9 +68,10 @@ internal fun BesideOrUnder(
     trail: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     gap: Dp = 8.dp,
+    isUnder: Boolean = isLargeText(),
     lead: @Composable (Modifier) -> Unit,
 ) {
-    if (isLargeText()) {
+    if (isUnder) {
         Column(modifier) {
             lead(Modifier.fillMaxWidth())
             trail()
@@ -77,6 +80,56 @@ internal fun BesideOrUnder(
         Row(modifier, Arrangement.spacedBy(gap), Alignment.CenterVertically) {
             lead(Modifier.weight(1f))
             trail()
+        }
+    }
+}
+
+/** Between a line and the button under it, so neither is pressed for the other. */
+private val LINES_APART = 6.dp
+
+/**
+ * [BesideOrUnder] for something that is there once, such as a page's title and its buttons: in
+ * large text [trail] goes under [lead] only when the two don't fit side by side. The rows of a
+ * list use [BesideOrUnder], so that they all look the same.
+ */
+@Composable
+internal fun BesideOrUnderIfNeeded(
+    trail: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    gap: Dp = 8.dp,
+    /** The room around [trail] when it is under [lead]. */
+    underStart: Dp = 0.dp,
+    underBottom: Dp = 0.dp,
+    lead: @Composable (Modifier) -> Unit,
+) {
+    if (!isLargeText()) {
+        BesideOrUnder(trail, modifier, gap, isUnder = false, lead)
+        return
+    }
+    Layout(
+        content = {
+            Box(propagateMinConstraints = true) { lead(Modifier) }
+            Box { trail() }
+        },
+        modifier = modifier,
+    ) { (first, second), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val trailing = second.measure(loose)
+        val taken = if (trailing.width == 0) 0 else trailing.width + gap.roundToPx()
+        val between = if (taken == 0) 0 else LINES_APART.roundToPx()
+        val isBeside = first.maxIntrinsicWidth(constraints.maxHeight) + taken <= constraints.maxWidth
+        val width = if (isBeside) constraints.maxWidth - taken else constraints.maxWidth
+        val leading = first.measure(loose.copy(minWidth = width, maxWidth = width))
+        val height = if (isBeside) maxOf(leading.height, trailing.height) else leading.height + between + trailing.height + underBottom.roundToPx()
+        val tall = maxOf(height, constraints.minHeight)
+        layout(constraints.maxWidth, tall) {
+            if (isBeside) {
+                leading.placeRelative(0, (tall - leading.height) / 2)
+                trailing.placeRelative(constraints.maxWidth - trailing.width, (tall - trailing.height) / 2)
+            } else {
+                leading.placeRelative(0, 0)
+                trailing.placeRelative(underStart.roundToPx(), leading.height + between)
+            }
         }
     }
 }

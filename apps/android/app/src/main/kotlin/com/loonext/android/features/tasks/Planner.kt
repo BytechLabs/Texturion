@@ -72,7 +72,7 @@ import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.features.thread.TitleWithArrow
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
-import com.loonext.android.ui.common.BesideOrUnder
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.MainActionButton
@@ -89,7 +89,6 @@ import com.loonext.android.ui.common.SkeletonList
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
-import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.isDarkTheme
@@ -374,7 +373,7 @@ internal fun Planner(
                 }
             } else {
                 item(key = "day") {
-                    BesideOrUnder(
+                    BesideOrUnderIfNeeded(
                         trail = {
                             if (canBook && week.movableOn(date.toString()).isNotEmpty()) {
                                 SecondaryButton(onClick = { moving = date.toString() to emptyList() }, compact = true) { Text(t("contactsTasks.planMoveDay")) }
@@ -514,7 +513,7 @@ internal fun Planner(
 
 @Composable
 private fun WeekSwitcher(monday: LocalDate, isToday: Boolean, onToday: () -> Unit, onMove: (Long) -> Unit) {
-    BesideOrUnder(
+    BesideOrUnderIfNeeded(
         // Always there, so the arrow beside it never moves from under a thumb.
         trail = { SecondaryButton(onToday, enabled = !isToday, compact = true) { Text(t("contactsTasks.today")) } },
     ) { place ->
@@ -832,17 +831,18 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
     val one = waiting.singleOrNull()
     val isLate = waiting.any { it.isOverdue(week.today) }
     PaperCard(Modifier.fillMaxWidth()) {
-        BesideOrUnder(
+        BesideOrUnderIfNeeded(
             trail = {
                 SecondaryButton(
                     onClick = { if (one != null && !one.goes_on) onPick(one) else onBookAll() },
-                    // Under the line it starts where the words do.
-                    modifier = if (isLargeText()) Modifier.padding(start = 48.dp, bottom = 8.dp) else Modifier,
                     compact = true,
                 ) { Text(t(if (one != null) "contactsTasks.planBook" else "contactsTasks.planBookAll")) }
             },
             modifier = Modifier.padding(end = 10.dp),
             gap = 0.dp,
+            // Where the words of the line start.
+            underStart = 48.dp,
+            underBottom = 8.dp,
         ) { place ->
             Row(
                 place.clickable(role = Role.Button) { isOpen = !isOpen }

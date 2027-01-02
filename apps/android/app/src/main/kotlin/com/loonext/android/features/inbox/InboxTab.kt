@@ -6,6 +6,7 @@ import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BesideOrUnder
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.ConfirmDialog
@@ -1932,7 +1933,7 @@ private fun InboxHeaderRow(
     onFilter: () -> Unit,
     onDisplayChange: (Boolean) -> Unit,
 ) {
-    BesideOrUnder(
+    BesideOrUnderIfNeeded(
         trail = {
             Row(
                 Modifier.stepsAside(isPicking),

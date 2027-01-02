@@ -1,5 +1,7 @@
 package com.loonext.android.features.contacts
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BesideOrUnder
@@ -1359,6 +1361,9 @@ private fun DeviceContactRowItem(
 }
 
 
+/** The width a row with a number and its date needs, at the usual text size. */
+private const val NUMBER_AND_DATE = 235f
+
 @Composable
 internal fun ContactRow(
     contact: Contact,
@@ -1451,7 +1456,9 @@ internal fun ContactRow(
             if (name == phone && largeText) LastActive()
             // Without a name, the number is the title already.
             if (name != phone) {
-                BesideOrUnder(::LastActive) { place ->
+                // A number and the longest date fit side by side in text that is only a little larger.
+                val isNarrow = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < NUMBER_AND_DATE
+                BesideOrUnder(::LastActive, isUnder = largeText && isNarrow) { place ->
                     Text(
                         phone,
                         style = small,

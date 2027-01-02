@@ -85,6 +85,7 @@ import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
@@ -924,7 +925,7 @@ private fun ContactMatchRow(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    maxLines = 1,
+                    maxLines = if (isLargeText()) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (blocked) BlockedBadge()
