@@ -300,7 +300,8 @@ export const LOU_WHY_NOT = {
     ],
   },
   unreadable: { about: "change", words: ["I couldn't read who this is about, so this one is yours to do in the app.", "je n'ai pas pu lire de qui il s'agit. Ce changement est à faire dans l'application."] },
-  ones_own: { about: "change", words: ["this is only ever done for somebody else, so I can't do it for you.", "cela ne se fait que pour quelqu'un d'autre, alors je ne peux pas le faire pour vous."] },
+  // "For you" would also read as "on your behalf", and that is what the card under it may be doing.
+  ones_own: { about: "change", words: ["this is only ever done to somebody else, never to yourself.", "cela ne se fait qu'à une autre personne, jamais à soi-même."] },
   already_left: {
     about: "person",
     of: {

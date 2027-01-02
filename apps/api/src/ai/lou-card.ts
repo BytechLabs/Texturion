@@ -123,7 +123,12 @@ function kindOf(op: string, field: string, shape: unknown): LouCardKind | null {
     const names = valueNames(op, field);
     return names !== undefined && listed.every((one) => Object.hasOwn(names, one)) ? "choice" : null;
   }
-  if (node.type === "boolean") return "yes_no";
+  if (node.type === "boolean") {
+    // Yes and no answer a label that asks a question. Where the label names a thing, each of the two has a name of its own.
+    const names = valueNames(op, field);
+    if (names === undefined) return "yes_no";
+    return Object.hasOwn(names, "true") && Object.hasOwn(names, "false") ? "choice" : null;
+  }
   if (node.type === "integer" || node.type === "number") return field.endsWith("_cents") ? "amount" : "number";
   if (node.type !== "string") return null;
   if (node.format === "date-time") return "time";
@@ -488,7 +493,9 @@ export function louCard(proposal: LouProposal, seen: LouSeen, showing: LouShowin
     }
     if (kind === "choice") {
       // A choice can be a word or yes and no: each has a name of its own.
-      const name = typeof value === "string" || typeof value === "boolean" ? own(valueNames(proposal.op, field) ?? {}, String(value))?.[at] : undefined;
+      // The words "true" and "false" are not a yes and a no: only the values themselves have those names.
+      const isWord = typeof value === "string" && value !== "true" && value !== "false";
+      const name = typeof value === "boolean" || isWord ? own(valueNames(proposal.op, field) ?? {}, String(value))?.[at] : undefined;
       if (name === undefined) throw new NoCardError();
       return [plain(name)];
     }

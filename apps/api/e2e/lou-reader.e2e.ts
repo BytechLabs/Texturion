@@ -3545,6 +3545,53 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("says which way it goes where nothing is left to bill, and that the pay link works again where money is owed after all", async () => {
+      const SETTLED = "POST /v1/quotes/:id/settled";
+      const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+      const settledAt = () => h.sql(`copy (select coalesce(settled_at::text, '') from public.quotes where id = '${TAKEN}') to stdout;`).trim();
+      const request = () => h.sql(`copy (select status || ' ' || coalesce(cancelled_by::text, '') from public.payment_requests where id = '${PAYMENT}') to stdout;`).trim();
+      /** A quote of its own, since one the customer accepted cannot go back to a draft. */
+      const TAKEN = id(90);
+      const customer = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+      const money = (op: string, record: string, body: unknown = null): LouProposal => ({ ...proposal(op, { id: record }, body), press: "customer_or_money" });
+      try {
+        h.sql(`
+          insert into public.quotes (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by)
+          values ('${TAKEN}', '${OURS}', '${OPEN_TALK}', '${customer}', 12000, 'cad', 'New drain', now() + interval '14 days', '${OWNER_ID}');
+          update public.quotes set status = 'sent', sent_at = now() where id = '${TAKEN}';
+          update public.quotes set status = 'accepted', decided_at = now() where id = '${TAKEN}';
+        `);
+        // Nothing left to bill: the title holds for both answers, and the line says which.
+        const [none] = await waiting("owner", [money(SETTLED, TAKEN, { settled: true })]);
+        expect(none?.card).toMatchObject({
+          title: "Say whether anything is left to bill",
+          about: { text: "Quote of $120.00 for Sample Customer One" },
+          lines: [{ label: "Left to bill", now: [{ text: "Nothing more", which: null }] }],
+          press: "customer_or_money",
+        });
+        await expect(through(`proposals/${none?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(settledAt()).not.toBe("");
+        // Taken back, the card says the other of the two under the same title.
+        const [some] = await waiting("owner", [money(SETTLED, TAKEN, { settled: false })]);
+        expect(some?.card).toMatchObject({ title: "Say whether anything is left to bill", lines: [{ label: "Left to bill", now: [{ text: "Still something", which: null }] }] });
+        await expect(through(`proposals/${some?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(settledAt()).toBe("");
+
+        // Money somebody called off is owed again, and the card says what that does to the customer's link.
+        h.sql(`update public.payment_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = '${OWNER_ID}' where id = '${PAYMENT}';`);
+        const [owed] = await waiting("owner", [money(UNPAID, PAYMENT)]);
+        expect(owed?.card).toMatchObject({ title: "Mark money as still owed", lines: [], notes: ["If the customer was sent a link to pay this, that link works again."], press: "customer_or_money" });
+        await expect(through(`proposals/${owed?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(request()).toBe("requested");
+      } finally {
+        h.sql(`
+          delete from public.quotes where id = '${TAKEN}';
+          update public.payment_requests set status = 'requested', cancelled_at = null, cancelled_by = null where id = '${PAYMENT}';
+          delete from public.conversation_events where company_id = '${OURS}' and type = 'payment_requested' and (payload ->> 'payment_request_id') = '${PAYMENT}';
+        `);
+      }
+    });
+
     it("adds days off for a colleague and takes them back, and only for who the app lets", async () => {
       const ADD = "POST /v1/planner/time-off";
       const GONE = "DELETE /v1/planner/time-off/:id";

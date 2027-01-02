@@ -111,8 +111,11 @@ describe("the words of a card", () => {
     // A choice said for one operation has a word for each value its route takes, and for no other.
     for (const [key, said] of Object.entries(LOU_CARD_WORDS.valuesOf)) {
       const cut = key.lastIndexOf(" ");
-      const shape = louRequestShape(operationOf(key.slice(0, cut))).body as { properties?: Record<string, { enum?: unknown[] }>; anyOf?: { properties?: Record<string, { enum?: unknown[] }> }[] } | null;
-      const taken = [shape ?? {}, ...(shape?.anyOf ?? [])].flatMap((way) => way.properties?.[key.slice(cut + 1)]?.enum ?? []).filter((value) => value !== null);
+      type Way = { properties?: Record<string, { enum?: unknown[]; type?: string }> };
+      const shape = louRequestShape(operationOf(key.slice(0, cut))).body as (Way & { anyOf?: Way[] }) | null;
+      // A yes or no takes the two of them.
+      const values = (node: { enum?: unknown[]; type?: string } | undefined) => (node?.type === "boolean" ? [true, false] : (node?.enum ?? []));
+      const taken = [shape ?? {}, ...(shape?.anyOf ?? [])].flatMap((way) => values(way.properties?.[key.slice(cut + 1)])).filter((value) => value !== null);
       expect(Object.keys(said).toSorted(), key).toEqual(taken.map(String).toSorted());
     }
     const params = new Set(LOU_OPERATIONS.flatMap((one) => [...one.op.matchAll(/:(\w+)/gu)].map((found) => found[1])));
@@ -432,6 +435,51 @@ describe("a card", () => {
     });
     // A card with no words of Lou's does not say so.
     expect(louCard(proposal("DELETE /v1/tasks/:id", { id: TASK_1 }, null), SEEN, EN)).toMatchObject({ title: "Move a task to the Trash", about: t("Change the filters"), lines: [], written: null });
+  });
+
+  it("says which of the two a yes or no sets, under a title that is true for both", () => {
+    const SETTLED = "POST /v1/quotes/:id/settled";
+    const card = (settled: unknown, showing = EN) => louCard(proposal(SETTLED, { id: QUOTE_1 }, { settled }, { press: "customer_or_money" }), SEEN, showing);
+    const line = (label: string, text: string) => [{ label, now: [t(text)], was: null, words: false, kept: false }];
+    expect(card(true)).toMatchObject({ title: "Say whether anything is left to bill", about: t("Quote for Sam Example"), lines: line("Left to bill", "Nothing more"), press: "customer_or_money" });
+    // Taken back, the same title still holds and the line says the other of the two. Nothing reads as its opposite.
+    expect(card(false)).toMatchObject({ title: "Say whether anything is left to bill", lines: line("Left to bill", "Still something") });
+    expect(card(true, FR)).toMatchObject({ title: "Indiquer s'il reste quelque chose à facturer", lines: line("Reste à facturer", "Plus rien") });
+    expect(card(false, FR)).toMatchObject({ lines: line("Reste à facturer", "Encore quelque chose") });
+    // The words "true" and "false" are not the values, and get no card. Neither of the two names is the word for "nothing said".
+    for (const other of ["true", "false", 1, 0]) expect(card(other), String(other)).toBeNull();
+    expect(Object.values(LOU_CARD_WORDS.valuesOf["POST /v1/quotes/:id/settled settled"] ?? {}).flat()).not.toContain(LOU_CARD_WORDS.says.nothing[0]);
+    // One named and the other not would leave a value with no words: such a field is on no card.
+    expect(louCardFields(operationOf(SETTLED)).shown.get("settled")).toBe("choice");
+    expect(louCardFields(operationOf("PUT /v1/tasks/:id/confirmation")).shown.get("confirmed")).toBe("yes_no");
+    // "Send now" has a name for yes alone, which is all its own route takes. A route that took both would have no words for no.
+    const both = louCardFields({ ...operationOf("PUT /v1/tasks/:id/reminders"), body: z.object({ send_now: z.boolean() }) });
+    expect(both.shown.has("send_now")).toBe(false);
+    expect(both.offered).toBe(false);
+  });
+
+  it("lists the changes that are one yes or no, so that one joins with a title that is true for both answers", () => {
+    const one = louProposable("owner").filter((operation) => {
+      const shape = louRequestShape(operation).body as { properties?: Record<string, { type?: string }> } | null;
+      const fields = Object.values(shape?.properties ?? {});
+      return fields.length === 1 && fields[0]?.type === "boolean";
+    });
+    // A title such as "Nothing left to bill" would stand over the request that takes it back. Each of these says
+    // "whether" or names both, and its line says which.
+    expect(one.map((operation) => [operation.op, LOU_CARD_WORDS.operations[operation.op]?.[0]])).toEqual([
+      ["POST /v1/quotes/:id/settled", "Say whether anything is left to bill"],
+      ["PUT /v1/tasks/:id/confirmation", "Record whether a visit is confirmed"],
+      ["PUT /v1/tasks/:id/reminders", "Stop or restart the texts about a task"],
+    ]);
+  });
+
+  it("says that the customer's link to pay works again where money is owed after all", () => {
+    const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+    const REQUEST_1 = "bbbbbbbb-0000-4000-8000-0000000000c1";
+    const seen = { ...SEEN, names: called(new Map([[REQUEST_1, "Payment from Sam Example"]])) };
+    const card = (showing = EN) => louCard(proposal(UNPAID, { id: REQUEST_1 }, null, { press: "customer_or_money" }), seen, showing);
+    expect(card()).toMatchObject({ title: "Mark money as still owed", about: t("Payment from Sam Example"), lines: [], notes: ["If the customer was sent a link to pay this, that link works again."], press: "customer_or_money" });
+    expect(card(FR)?.notes).toEqual(["Si le client a reçu un lien pour payer ce montant, ce lien fonctionne de nouveau."]);
   });
 
   it("writes an amount in the workspace's currency, and is no card without one", () => {

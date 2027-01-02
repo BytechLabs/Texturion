@@ -334,7 +334,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes/:id/send", "customer_or_money", "conversations.send", "Text a quote to the customer.", null),
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
   row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
-  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that finished work has nothing more to be paid for, or take that back.", quotesSettledSchema),
+  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that an accepted quote has nothing more to be billed, or take that back.", quotesSettledSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
   row("POST /v1/scheduled-messages/send", "customer_or_money", "conversations.send", "Send the texts a change to a task offered.", scheduledMessagesSendSchema),
   row("POST /v1/scheduled-messages/drop", "customer_or_money", "conversations.send", "Don't send the texts a change to a task offered.", scheduledMessagesDropSchema),

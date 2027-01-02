@@ -794,7 +794,7 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
     await expect(louProposeTool(french, new LouProposing()).run({ changes: [OFF] }, { role: "owner", userId: USER_ME, reader: reads })).rejects.toThrow(/\[\[why W1\]\]/u);
     expect([...french.whys]).toEqual([[1, "Jo Sample (Membre, ne fait plus partie de l’équipe) ne fait déjà plus partie de l'équipe. Il n'y a rien à changer."]]);
     // One about a change opens with the card's own title, and a French colon.
-    await expect(louWhySentence("ones_own", { op: "DELETE /v1/members/:id" }, reads, french.showing)).resolves.toBe("Retirer quelqu'un de l'équipe : cela ne se fait que pour quelqu'un d'autre, alors je ne peux pas le faire pour vous.");
+    await expect(louWhySentence("ones_own", { op: "DELETE /v1/members/:id" }, reads, french.showing)).resolves.toBe("Retirer quelqu'un de l'équipe : cela ne se fait qu'à une autre personne, jamais à soi-même.");
   });
 
   it("lists every reason a person hears, so that one only joins it on purpose", async () => {
@@ -828,6 +828,10 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
       }
       expect(french).not.toBe(english);
     }
+    // What is about the person asking says "to yourself": "for you" would also read as "on your behalf".
+    await expect(louWhySentence("ones_own", { op: "DELETE /v1/members/:id" }, { read: () => Promise.resolve([]) }, { timezone: "America/Toronto", locale: "en" })).resolves.toBe(
+      "Take somebody off the team: this is only ever done to somebody else, never to yourself.",
+    );
     // An operation that is not the server's, as a model might write one, has no sentence at all.
     const none: LouReader = { read: () => Promise.resolve([]) };
     const showing = { timezone: "America/Toronto", locale: "en" } as const;
