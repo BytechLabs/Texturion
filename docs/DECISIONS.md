@@ -12987,6 +12987,17 @@ visits and keep the third. So far that meant moving the day and then putting vis
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
 
+## D362 - a Canadian mobile number moves without a PIN, and its owner hears about the carrier's text
+
+We asked everybody who brings a mobile number for a transfer PIN. US carriers hand one out. Canadian carriers go by the account number, and many have no PIN to give, so a crew on a Canadian mobile plan could not get past that step. Once the request is sent, a Canadian carrier texts the number and cancels the transfer unless the owner answers "Yes" within 90 minutes, and nothing in Loonext said so.
+
+- **The PIN is asked for where it exists.** A US mobile number needs one. For a Canadian one the box says "if you have one" and may stay empty. If a carrier turns the transfer down over a PIN, the form asks for it then.
+- **Once a Canadian mobile transfer is sent, the one thing we say is what to do**: a text is coming, answer Yes within 90 minutes, leave the SIM in the phone. It stands on the list of numbers, on the transfer, on the setup page, and in the email that goes out as the request does, because the text can come when nobody has Loonext open.
+- **The country of the number decides**, not the language or where the reader is. The rule is in `packages/shared/src/porting.ts`, and the apps follow it.
+- **Every screen of a transfer has its own dot**, like every other step of signing up. Four screens with dots that stood still looked as if nothing had been saved.
+
+Sources, read on 2 January 2027: Rogers' page on moving a number (at least one of account number, PIN or device number; "Oui" within 90 minutes; the old SIM card stays in), Twilio's guideline for Canadian numbers (PIN "if required", 90 minutes).
+
 ## D368 - one person at a time is on call, and the list says who is rung
 
 An owner pressed "Tonight" for two people in the same afternoon. The list said that both were on call, one phone rang, and

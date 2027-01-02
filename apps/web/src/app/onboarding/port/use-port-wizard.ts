@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import type { PortDraft } from "../steps";
+import type { PortDraft, PortSubStep } from "../steps";
 import { useOnboardingState } from "../use-onboarding-state";
 import type { OnboardingState } from "../use-onboarding-state";
 
@@ -19,20 +19,6 @@ import type { OnboardingState } from "../use-onboarding-state";
  * sub-step), the local draft is cleared and the standard `/onboarding`
  * dispatcher takes over — routing into registration or straight to the plan.
  */
-
-export type PortSubStep =
-  | "number" // enter number + portability check
-  | "carrier" // losing-carrier entity/account
-  | "address" // service address on file
-  | "timing"; // requested FOC + honest window + bridge opt-in
-
-/** The order the sub-steps advance in (drives progress + back links). */
-export const PORT_SUB_STEPS: PortSubStep[] = [
-  "number",
-  "carrier",
-  "address",
-  "timing",
-];
 
 export interface PortWizardState {
   onboarding: OnboardingState;

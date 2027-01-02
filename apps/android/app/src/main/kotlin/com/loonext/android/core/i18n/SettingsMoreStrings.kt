@@ -280,6 +280,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.portWirelessNote" to
             "Get the transfer PIN for this mobile number from your current carrier.",
         "settingsMore.transferPin" to "Transfer PIN",
+        "settingsMore.transferPinIfAny" to "Transfer PIN (if you have one)",
         "settingsMore.streetAddress" to "Street address",
         "settingsMore.city" to "City",
         "settingsMore.bringNumber" to "Bring your existing number",
@@ -293,11 +294,15 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.portRowDocuments" to "Add your authorization and a recent bill",
         "settingsMore.portRowProblems" to "{count} things to fix",
         "settingsMore.portRowDate" to "{date}",
+        "settingsMore.portRowAnswerText" to "Reply Yes to your carrier's text",
         "settingsMore.portRowWaiting" to "Waiting for your current carrier",
         "settingsMore.portRowTexting" to "Turning on texting",
         "settingsMore.portMoving" to "Moving",
         "settingsMore.portStepDone" to ", done",
         "settingsMore.portStepUpcoming" to ", upcoming",
+        "settingsMore.portStateSubmittedMobile" to
+            "Your carrier will text {number}. Reply Yes within 90 minutes, or they cancel the transfer. " +
+            "Leave your current SIM in your phone until the number moves.",
         "settingsMore.portStateSubmitted" to
             "Transfer in progress. We've sent the request to your current carrier. They usually " +
             "respond within a couple of business days. Your number still works on your old " +
@@ -362,8 +367,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.notPortableReason" to "We can't transfer this number: {reason}.",
         "settingsMore.notPortable" to "That number can't be transferred automatically.",
         "settingsMore.canBeTransferred" to "{number} can be transferred.",
-        "settingsMore.wirelessRequires" to
-            " It's a mobile number, so a transfer PIN and ID check are required.",
         "settingsMore.mayNotText" to
             "Heads up: this number may not support texting after the " +
             "transfer. Calls will still work.",
@@ -1372,6 +1375,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.portWirelessNote" to
             "Demandez à votre fournisseur actuel le NIP de transfert de ce numéro de cellulaire.",
         "settingsMore.transferPin" to "NIP de transfert",
+        "settingsMore.transferPinIfAny" to "NIP de transfert (si vous en avez un)",
         "settingsMore.streetAddress" to "Adresse",
         "settingsMore.city" to "Ville",
         "settingsMore.bringNumber" to "Amener votre numéro actuel",
@@ -1385,11 +1389,15 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.portRowDocuments" to "Ajoutez votre autorisation et une facture récente",
         "settingsMore.portRowProblems" to "{count} choses à corriger",
         "settingsMore.portRowDate" to "Le {date}",
+        "settingsMore.portRowAnswerText" to "Répondez Oui au texto de votre fournisseur",
         "settingsMore.portRowWaiting" to "Réponse attendue de votre fournisseur actuel",
         "settingsMore.portRowTexting" to "Activation des textos",
         "settingsMore.portMoving" to "En transfert",
         "settingsMore.portStepDone" to ", terminé",
         "settingsMore.portStepUpcoming" to ", à venir",
+        "settingsMore.portStateSubmittedMobile" to
+            "Votre fournisseur enverra un texto au {number}. Répondez Oui dans les 90 minutes, sinon il annule " +
+            "le transfert. Laissez votre carte SIM actuelle dans votre téléphone tant que le numéro n'est pas transféré.",
         "settingsMore.portStateSubmitted" to
             "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il " +
             "répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez " +
@@ -1457,9 +1465,6 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.notPortable" to
             "Ce numéro ne peut pas être transféré automatiquement.",
         "settingsMore.canBeTransferred" to "{number} peut être transféré.",
-        "settingsMore.wirelessRequires" to
-            " C'est un numéro mobile : un NIP de transfert et une vérification " +
-            "d'identité sont requis.",
         "settingsMore.mayNotText" to
             "À noter : ce numéro pourrait ne pas prendre les textos après le " +
             "transfert. Les appels fonctionneront quand même.",
