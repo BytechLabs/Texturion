@@ -6,7 +6,7 @@ import { louShown } from "./lou-facts";
 import { louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
-import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewNamed, louIsOnesOwn, louSee, louUnclearCrew } from "./lou-seen";
+import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louCrewNamed, louNotToThem, louSee, louUnclearCrew } from "./lou-seen";
 
 const showing = { timezone: "America/Toronto", locale: "en" as const };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -277,32 +277,53 @@ describe("what a record is called", () => {
     expect([...louCrewNamed([take])].toSorted()).toEqual([id(4), id(11)].toSorted());
   });
 
-  it("finds a press on the person's own row, or one whose person cannot be read, and reads nothing for any other change", async () => {
+  it("finds who it is never done to: the person's own row, somebody who has left, the owner, one it cannot read, and reads nothing for any other change", async () => {
     const off = (member: string, query: unknown = {}) => ({ ...proposal("DELETE /v1/members/:id", { id: member }, null), query });
     const asked: LouQuery[] = [];
+    const on = (whose: string, more: Record<string, unknown> = {}) => ({ lou_whose: whose, lou_left: false, lou_stays: "member", ...more });
+    const held: Record<string, LouRow> = {
+      [id(11)]: on(id(2)),
+      [id(12)]: on(id(9).toUpperCase(), { lou_stays: "admin" }),
+      [id(14)]: on(id(5), { lou_left: true }),
+      [id(15)]: on(id(6), { lou_stays: "owner" }),
+      [id(16)]: on(id(9), { lou_left: true, lou_stays: "owner" }),
+      // A read that does not say whether they left, or what they are, says nothing about them.
+      [id(17)]: { lou_whose: id(7), lou_left: null, lou_stays: "member" },
+      [id(18)]: { lou_whose: id(7), lou_left: false, lou_stays: null },
+    };
     const reader: LouReader = {
       read: (query) => {
         asked.push(query);
-        const found = { [id(11)]: id(2), [id(12)]: id(9).toUpperCase() }[String(query.values[0])];
-        return Promise.resolve(found === undefined ? [] : [{ lou_whose: found }]);
+        const found = held[String(query.values[0])];
+        return Promise.resolve(found === undefined ? [] : [found]);
       },
     };
     // A colleague's row.
-    await expect(louIsOnesOwn([off(id(11))], reader, id(9))).resolves.toBe(false);
+    await expect(louNotToThem([off(id(11))], reader, id(9))).resolves.toBeNull();
     expect(asked).toHaveLength(1);
-    expect(asked[0]?.text).toBe('select r."user_id"::text as lou_whose from "company_members" as r where r.id = $1::uuid limit 1');
+    expect(asked[0]?.text).toBe(
+      'select r."user_id"::text as lou_whose, (r."deactivated_at" is not null) as lou_left, r."role"::text as lou_stays from "company_members" as r where r.id = $1::uuid limit 1',
+    );
     expect(asked[0]?.values).toEqual([id(11)]);
     // The person's own, however the id is written, and one of several.
-    await expect(louIsOnesOwn([off(id(12))], reader, id(9))).resolves.toBe(true);
-    await expect(louIsOnesOwn([off(id(11)), off(id(12))], reader, id(9))).resolves.toBe(true);
+    await expect(louNotToThem([off(id(12))], reader, id(9))).resolves.toBe("ones_own");
+    await expect(louNotToThem([off(id(11)), off(id(12))], reader, id(9))).resolves.toBe("ones_own");
     // A row that is gone or closed to them cannot be told from their own.
-    await expect(louIsOnesOwn([off(id(13))], reader, id(9))).resolves.toBe(true);
+    await expect(louNotToThem([off(id(13))], reader, id(9))).resolves.toBe("unreadable");
+    await expect(louNotToThem([off(id(17))], reader, id(9))).resolves.toBe("unreadable");
+    await expect(louNotToThem([off(id(18))], reader, id(9))).resolves.toBe("unreadable");
+    // Somebody who has left is not taken off a second time, and the owner never is.
+    await expect(louNotToThem([off(id(14))], reader, id(9))).resolves.toBe("already_left");
+    await expect(louNotToThem([off(id(15))], reader, id(9))).resolves.toBe("stays");
+    await expect(louNotToThem([off(id(11)), off(id(14))], reader, id(9))).resolves.toBe("already_left");
+    // The person's own comes first, whatever else is true of the row.
+    await expect(louNotToThem([off(id(16))], reader, id(9))).resolves.toBe("ones_own");
     // Nobody gets their own work as they leave.
-    await expect(louIsOnesOwn([off(id(11), { reassign_to: id(2) })], reader, id(9))).resolves.toBe(true);
-    await expect(louIsOnesOwn([off(id(11), { reassign_to: id(4) })], reader, id(9))).resolves.toBe(false);
+    await expect(louNotToThem([off(id(11), { reassign_to: id(2) })], reader, id(9))).resolves.toBe("same_person");
+    await expect(louNotToThem([off(id(11), { reassign_to: id(4) })], reader, id(9))).resolves.toBeNull();
     // Any other change reads nothing.
     asked.length = 0;
-    await expect(louIsOnesOwn([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "x" })], reader, id(9))).resolves.toBe(false);
+    await expect(louNotToThem([proposal("PATCH /v1/tasks/:id", { id: id(1) }, { title: "x" })], reader, id(9))).resolves.toBeNull();
     expect(asked).toEqual([]);
   });
 

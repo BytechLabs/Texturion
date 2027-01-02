@@ -27,7 +27,8 @@ import {
 import type { LouChange, LouFollow, LouJoined, LouProposal } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
-import { louCrewNamed, louUnclearCrew } from "./lou-seen";
+import { louCrewNamed, louNotToThem, louUnclearCrew } from "./lou-seen";
+import type { LouNotToThem } from "./lou-seen";
 
 /** The most changes Lou writes in one call. Each may stand for many requests, one a row. */
 export const LOU_CHANGES_AT_ONCE = 5;
@@ -260,6 +261,15 @@ interface Told {
 }
 
 /** Fixed words, with nobody's name in them: the row Lou used says who. */
+/** Why a change that is only ever done to somebody else is not proposed for the one it names. Fixed words: nothing of the request is in them. */
+export const LOU_NOT_TO_THEM: Readonly<Record<LouNotToThem, string>> = {
+  unreadable: "Loonext could not read who that is, so this change is theirs to make in the app. Say so.",
+  ones_own: LOU_PROPOSAL_REFUSALS.ones_own,
+  already_left: "That person is already off the team, so there is nothing to do. Say so.",
+  stays: "That is the owner, who cannot be taken off the team. Say so.",
+  same_person: "It names the same person twice. Name somebody else for the second, or leave it out.",
+};
+
 const UNCLEAR_CREW =
   "Two people of the crew have the same name and role, so Loonext cannot show the person which of them this means. " +
   "Say that in your answer, and that this change is theirs to make in the app.";
@@ -351,6 +361,9 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
           const unclear = await crew;
           if ([...people].some((id) => unclear.has(id))) throw new LouToolRefusalError(`Change ${at + 1}: ${UNCLEAR_CREW} None of these changes was kept.`);
         }
+        // What is only ever done to somebody else: not to whoever asks, not to somebody who has left, not to the owner.
+        const notToThem = await louNotToThem(resolved.proposals, reader, userId);
+        if (notToThem !== null) throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[notToThem]} None of these changes was kept.`);
         made.push([...resolved.proposals]);
         used.push([...resolved.used]);
       }

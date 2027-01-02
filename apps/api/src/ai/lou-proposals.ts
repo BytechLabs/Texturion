@@ -172,10 +172,20 @@ export const LOU_PROPOSAL_REFUSALS: Readonly<Record<LouProposalRefusal, string>>
  * somebody off the team is done to a colleague, and leaving is the person's own to do in
  * the app. `param` is the path id that names the crew member and `user` the column that
  * says whose row it is. `notAlso` is a field that cannot name that same person: nobody
- * gets their own work as they leave.
+ * gets their own work as they leave. `left` is the column that holds when they left: it
+ * is not done twice. `stays` is who it is never done to at all, as the app itself refuses.
  */
-export const LOU_NEVER_ONESELF: Readonly<Record<string, { readonly param: string; readonly table: string; readonly user: string; readonly notAlso?: string }>> = {
-  "DELETE /v1/members/:id": { param: "id", table: "company_members", user: "user_id", notAlso: "reassign_to" },
+export interface LouNeverOneself {
+  readonly param: string;
+  readonly table: string;
+  readonly user: string;
+  readonly notAlso?: string;
+  readonly left: string;
+  readonly stays: { readonly column: string; readonly is: string };
+}
+
+export const LOU_NEVER_ONESELF: Readonly<Record<string, LouNeverOneself>> = {
+  "DELETE /v1/members/:id": { param: "id", table: "company_members", user: "user_id", notAlso: "reassign_to", left: "deactivated_at", stays: { column: "role", is: "owner" } },
 };
 
 /** One request, ready to be written down for its person's press. */

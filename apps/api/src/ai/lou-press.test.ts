@@ -32,9 +32,13 @@ const REPLY = id(51);
 const TALK = id(60);
 const TALK_TOO = id(61);
 const AVERY = id(70);
-/** Rows on the team: Sam's, and the row of the person who presses. */
+/** Rows on the team: Sam's, the row of the person who presses, somebody who has left, and the owner's. */
 const SAMS_ROW = id(80);
 const OWN_ROW = id(81);
+const LEFT_ROW = id(82);
+const OWNERS_ROW = id(83);
+const LEE = id(72);
+const KIM = id(73);
 
 interface Task {
   number: number;
@@ -64,12 +68,14 @@ function world() {
       const table = /from "([a-z_]+)" as r/u.exec(query.text)?.[1] ?? "";
       const all = !query.text.includes(" as r where ");
       // Whose a row on the team is, is asked for one row by its id.
-      const whose = query.text.includes(" as lou_whose ");
+      const whose = query.text.includes(" as lou_whose,");
       const wanted = whose ? [String(query.values[0])] : (query.values.find((value): value is string[] => Array.isArray(value)) ?? []);
       const held: Record<string, () => LouRow[]> = {
         company_members: () => [
-          { lou_id: SAMS_ROW, lou_part: null, name: "Sam Sample", role: "member", gone: false, lou_from: [SAM], lou_whose: SAM },
-          { lou_id: OWN_ROW, lou_part: null, name: "Jo Sample", role: "admin", gone: false, lou_from: [PERSON], lou_whose: PERSON },
+          { lou_id: SAMS_ROW, lou_part: null, name: "Sam Sample", role: "member", gone: false, lou_from: [SAM], lou_whose: SAM, lou_left: false, lou_stays: "member" },
+          { lou_id: OWN_ROW, lou_part: null, name: "Jo Sample", role: "admin", gone: false, lou_from: [PERSON], lou_whose: PERSON, lou_left: false, lou_stays: "admin" },
+          { lou_id: LEFT_ROW, lou_part: null, name: "Lee Sample", role: "member", gone: true, lou_from: [LEE], lou_whose: LEE, lou_left: true, lou_stays: "member" },
+          { lou_id: OWNERS_ROW, lou_part: null, name: "Kim Sample", role: "owner", gone: false, lou_from: [KIM], lou_whose: KIM, lou_left: false, lou_stays: "owner" },
         ],
         tasks: () =>
           [...tasks].map(([lou_id, task]) => ({
@@ -839,7 +845,7 @@ describe("a press for what is only ever done to somebody else", () => {
     await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
     expect(p.sent).toEqual([{ method: "DELETE", path: `/v1/members/${SAMS_ROW}?reassign_to=${PAT}`, body: null, key: kept(1), went: null }]);
     // Whose row it is was read before anything was sent.
-    expect(p.asked.some((query) => query.text.includes(" as lou_whose ") && query.values[0] === SAMS_ROW)).toBe(true);
+    expect(p.asked.some((query) => query.text.includes(" as lou_whose,") && query.values[0] === SAMS_ROW)).toBe(true);
     // Nobody named is nothing in the query string.
     const nobody = await pressing([off(SAMS_ROW)], { role: "owner" });
     await expect(louPressOne(kept(1), nobody.as)).resolves.toMatchObject({ outcome: "done" });
@@ -864,6 +870,18 @@ describe("a press for what is only ever done to somebody else", () => {
     const gone = await pressing([off(id(89))], { role: "owner" });
     await expect(louPressOne(kept(1), gone.as)).resolves.toMatchObject({ outcome: "changed" });
     expect([same.sent, gone.sent]).toEqual([[], []]);
+  });
+
+  it("never runs it on somebody who has left already, or on the owner, whatever was kept", async () => {
+    for (const row of [LEFT_ROW, OWNERS_ROW]) {
+      const p = await pressing([off(row)], { role: "owner" });
+      await expect(louPressOne(kept(1), p.as)).resolves.toMatchObject({ id: kept(1), outcome: "changed" });
+      expect(p.sent).toEqual([]);
+    }
+    // In a set too: nothing of it runs.
+    const set = await pressing([off(SAMS_ROW), off(LEFT_ROW)], { role: "owner" });
+    await expect(louPressOne(kept(2), set.as)).resolves.toMatchObject({ outcome: "changed" });
+    expect(set.sent).toEqual([]);
   });
 
   it("is not for somebody who may not manage the team", async () => {

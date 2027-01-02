@@ -5,7 +5,7 @@ import { LouToolRefusalError } from "./lou-loop";
 import { LOU_UNDO_WORDS } from "./lou-operations";
 import { LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
-import { LOU_CHANGES_AT_ONCE, louFollowWith, louProposeTool, LouProposing } from "./lou-propose";
+import { LOU_CHANGES_AT_ONCE, LOU_NOT_TO_THEM, louFollowWith, louProposeTool, LouProposing } from "./lou-propose";
 import type { LouQuery, LouReader } from "./lou-reader";
 
 /** Sample ids, each plainly made up. */
@@ -622,5 +622,42 @@ describe("which record a row points at", () => {
     const follow = louFollowWith({ read: () => Promise.resolve([]) });
     await expect(follow('tasks"; drop', TASK(1), "contact_id")).rejects.toThrow("louName needs a plain table or column name");
     await expect(follow("tasks", TASK(1), "contact_id from x")).rejects.toThrow("louName needs a plain table or column name");
+  });
+});
+
+describe("what is only ever done to somebody else, at the propose tool", () => {
+  const OFF = { op: "DELETE /v1/members/:id", ids: { id: "L2.1" } };
+  const on = (more: Record<string, unknown> = {}) => ({ lou_whose: USER_1, lou_left: false, lou_stays: "member", ...more });
+  /** The crew member's row on the team as the tool reads it before anything is kept. */
+  const asked = (row: Record<string, unknown> | null, changes: unknown[] = [OFF]) => {
+    const selects: LouQuery[] = [];
+    const usual = reader(selects);
+    const reads: LouReader = { read: (query) => (query.text.includes(" as lou_whose,") ? (selects.push(query), Promise.resolve(row === null ? [] : [row])) : usual.read(query)) };
+    const proposing = new LouProposing();
+    const told = louProposeTool(ledgerOf(2), proposing).run({ changes }, { role: "owner", userId: USER_ME, reader: reads });
+    return { proposing, told, selects };
+  };
+
+  it("keeps taking a colleague off the team, and reads whose row it is as the person", async () => {
+    const { proposing, told, selects } = asked(on());
+    await expect(told).resolves.toMatchObject({ proposed: [{ change: "C1", requests: 1 }] });
+    expect(proposing.proposals).toMatchObject([{ op: "DELETE /v1/members/:id", ids: { id: MEMBER_1 }, press: "careful" }]);
+    expect(selects.filter((one) => one.text.includes(" as lou_whose,")).map((one) => one.values)).toEqual([[MEMBER_1]]);
+  });
+
+  it.each([
+    ["somebody who is already off the team", on({ lou_left: true }), "That person is already off the team, so there is nothing to do. Say so."],
+    ["the owner", on({ lou_stays: "owner" }), "That is the owner, who cannot be taken off the team. Say so."],
+    ["a row that cannot be read", null, "Loonext could not read who that is, so this change is theirs to make in the app. Say so."],
+  ])("keeps nothing for %s, and tells Lou why in fixed words", async (_who, row, words) => {
+    const { proposing, told } = asked(row, [ASSIGN, OFF]);
+    await expect(told).rejects.toBeInstanceOf(LouToolRefusalError);
+    await expect(told).rejects.toThrow(`Change 2: ${words} None of these changes was kept.`);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("has words for every reason, with nothing of a request in them", () => {
+    expect(Object.keys(LOU_NOT_TO_THEM).toSorted()).toEqual(["already_left", "ones_own", "same_person", "stays", "unreadable"]);
+    for (const words of Object.values(LOU_NOT_TO_THEM)) expect(words).not.toMatch(/[{}$[\]]|undefined|null/u);
   });
 });

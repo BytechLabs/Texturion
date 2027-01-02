@@ -541,25 +541,44 @@ export interface LouSeeing {
   readonly by?: string;
 }
 
+/** Why a change that is only ever done to somebody else is not done to the one it names. */
+export type LouNotToThem =
+  /** Whose row it is could not be read, so they cannot be told from the person asking. */
+  | "unreadable"
+  /** It is the person asking or pressing. */
+  | "ones_own"
+  /** They have left already: it is not done twice. */
+  | "already_left"
+  /** It is never done to them, as the app itself refuses. */
+  | "stays"
+  /** It names that same person again for what cannot be theirs. */
+  | "same_person";
+
 /**
- * Whether any of these is about the person pressing where that is never done to oneself,
- * or names the same person for what cannot be theirs. Read as the person. Whoever cannot
- * be read cannot be told from them, and counts.
+ * Whether any of these is not to be done to the one it names, where it is only ever done
+ * to somebody else: the first reason found, or null. Read as the person, one read for each
+ * such change, before it is proposed and again before a press sends anything.
  */
-export async function louIsOnesOwn(proposals: readonly LouProposal[], reader: LouReader, by: string): Promise<boolean> {
+export async function louNotToThem(proposals: readonly LouProposal[], reader: LouReader, by: string): Promise<LouNotToThem | null> {
   for (const proposal of proposals) {
     const never = own(LOU_NEVER_ONESELF, proposal.op);
     if (never === undefined) continue;
     const id = proposal.ids[never.param];
-    if (id === undefined) return true;
-    const rows = await reader.read(louSql`select r.${louName(never.user)}::text as lou_whose from ${louName(never.table)} as r where r.id = ${id}::uuid limit 1`);
-    const whose = rows[0]?.lou_whose;
-    if (typeof whose !== "string" || whose.toLowerCase() === by.toLowerCase()) return true;
+    if (id === undefined) return "unreadable";
+    const rows = await reader.read(
+      louSql`select r.${louName(never.user)}::text as lou_whose, (r.${louName(never.left)} is not null) as lou_left, r.${louName(never.stays.column)}::text as lou_stays from ${louName(never.table)} as r where r.id = ${id}::uuid limit 1`,
+    );
+    const [row] = rows;
+    const whose = row?.lou_whose;
+    if (row === undefined || typeof whose !== "string" || typeof row.lou_left !== "boolean" || typeof row.lou_stays !== "string") return "unreadable";
+    if (whose.toLowerCase() === by.toLowerCase()) return "ones_own";
+    if (row.lou_left) return "already_left";
+    if (row.lou_stays === never.stays.is) return "stays";
     const held = { ...(isRecord(proposal.body) ? proposal.body : {}), ...(isRecord(proposal.query) ? proposal.query : {}) };
     const also = never.notAlso === undefined ? undefined : held[never.notAlso];
-    if (typeof also === "string" && also.toLowerCase() === whose.toLowerCase()) return true;
+    if (typeof also === "string" && also.toLowerCase() === whose.toLowerCase()) return "same_person";
   }
-  return false;
+  return null;
 }
 
 /**

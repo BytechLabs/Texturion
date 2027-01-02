@@ -39,7 +39,7 @@ import { LOU_CARD_NOT_YET, louCard, louProposable } from "../src/ai/lou-card";
 import { louCheckRequest } from "../src/ai/lou-operations";
 import type { LouProposal } from "../src/ai/lou-proposals";
 import { louFollowWith } from "../src/ai/lou-propose";
-import { louSee } from "../src/ai/lou-seen";
+import { louNotToThem, louSee } from "../src/ai/lou-seen";
 import { LOU_WAITS_MINUTES, louWriteDown } from "../src/ai/lou-waiting";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
@@ -3492,6 +3492,44 @@ describe("what a card is told, on the real database", () => {
         const [theirs] = await waiting("member", [off(rowOf(ROOFER_ID), {})]);
         await expect(through(`proposals/${theirs?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
         expect(active(ROOFER_ID)).toBe("f");
+
+        // Somebody who is already off the team. The crew Lou reads holds who has left, so Lou is told at the
+        // proposal that there is nothing to do, and no card is kept.
+        const written = () => h.sql(`copy (select count(*) from public.audit_log where company_id = '${OURS}' and action = 'member.deactivated') to stdout;`).trim();
+        const before = written();
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const usage = { in: 100, cachedIn: 0, out: 20 };
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "company_members", columns: ["role"], where: [{ column: "user_id", op: "=", value: ROOFER_ID }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: OFF, ids: { id: "L1.1" } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[rows L1: role]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Take the roofer off the team." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        expect(told.join("\n")).toContain("Change 1: That person is already off the team, so there is nothing to do. Say so. None of these changes was kept.");
+        expect(answer.waiting.cards).toEqual([]);
+        // However one came to be kept, the press sends nothing: nothing about them is written down a second time.
+        const [again] = await waiting("owner", [off(rowOf(ROOFER_ID), {})]);
+        await expect(through(`proposals/${again?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(written()).toBe(before);
+
+        // The owner is never taken off the team: the app always refuses it, so Lou does not offer it, and a kept
+        // one is stopped before the app is asked.
+        const adminReads = await louReaderFor(env, getDb(env), { companyId: OURS, userId: MEMBER_ID, role: "member" });
+        await expect(louNotToThem([off(rowOf(OWNER_ID), {})], adminReads, MEMBER_ID)).resolves.toBe("stays");
+        const [owners] = await waiting("member", [off(rowOf(OWNER_ID), {})]);
+        await expect(through(`proposals/${owners?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(active(OWNER_ID)).toBe("t");
       } finally {
         h.sql(`
           delete from public.task_assignees where task_id = '${HELD}';
