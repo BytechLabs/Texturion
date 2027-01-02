@@ -171,6 +171,22 @@ private fun TwoFactorBody(
         }
     }
 
+    /**
+     * Somebody who has recovery codes already keeps them, because a new set would quietly
+     * end the one they saved.
+     */
+    suspend fun finishEnrolment() {
+        if (scope.repo.mfa().recovery_codes_remaining > 0) {
+            step = EnrolStep.Idle
+            onChanged()
+            scope.showMessage(AppStrings.translate(locale, "settingsMore.tfaBothOn"))
+        } else {
+            step = EnrolStep.Codes(scope.repo.issueRecoveryCodes(scope.companyId).codes)
+        }
+        choosing = false
+        haptics.confirm()
+    }
+
     fun beginPasskey() {
         busy = true
         actionError = null
@@ -211,10 +227,7 @@ private fun TwoFactorBody(
                             created.responseJson,
                         )
                         scope.graph.sessionStore.save(next.toSession())
-                        val issued = scope.repo.issueRecoveryCodes(scope.companyId)
-                        choosing = false
-                        step = EnrolStep.Codes(issued.codes)
-                        haptics.confirm()
+                        finishEnrolment()
                     }
                 }
             } catch (cause: Exception) {
@@ -345,10 +358,8 @@ private fun TwoFactorBody(
                             token, current.factorId, challenge, code.filter { it.isDigit() },
                         )
                         scope.graph.sessionStore.save(next.toSession())
-                        val issued = scope.repo.issueRecoveryCodes(scope.companyId)
+                        finishEnrolment()
                         code = ""
-                        step = EnrolStep.Codes(issued.codes)
-                        haptics.confirm()
                     } catch (cause: Exception) {
                         actionError =
                             AppStrings.translate(locale, "settingsMore.codeDidNotMatch")

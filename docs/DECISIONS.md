@@ -12212,6 +12212,7 @@ A code from an authenticator app is a dozen presses on the phone that also holds
 - **The face, the fingerprint or the screen lock is always asked for.** A passkey used without one is refused.
 - **Adding or removing one asks "confirm it's you" first**, like an authenticator app (D326). A new passkey can't vouch for the next change by itself.
 - **The apps offer one of each kind per person**, a passkey and an authenticator app. A passkey moves between somebody's own devices by itself.
+- **Adding the second kind keeps the recovery codes somebody has.** A new set ends the old one, and they wouldn't know that the codes they saved had stopped working.
 - **None is offered before every app somebody may have can ask for it.** One release teaches the website and both phones to ask. A later one names the phones, and that turns the offer on everywhere at once. That release also raises `app_release_policy.minimum_version` for both phones, because an older app offers a passkey and can't ask for it.
 - **Our apps are named in one list**, `packages/shared/src/our-apps.ts`, which the website shows Google and Apple and which the server's sign-in goes by. While one of the phones isn't in it, nobody is offered a passkey. Naming the iPhone app also lets a link to a conversation, a task or a call open in the app.
 
