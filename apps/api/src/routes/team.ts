@@ -136,6 +136,8 @@ const roleSchema = z.object({
    * overwhelming majority of calls, needs no new field.
    */
   [SELF_DOWNGRADE_ACK]: z.boolean().optional(),
+  /** Who takes over when the new role can't answer customers, or nobody (D348). Left out, the work stays. */
+  reassign_to: z.uuid().nullable().optional(),
 });
 
 type Db = ReturnType<typeof getDb>;
@@ -296,26 +298,46 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
     (await requireProofToGiveRole(c, body.role, target.role as MemberRole));
   if (refused) return refused;
 
+  const stopsAnswering = roleHasCapability(target.role as MemberRole, "conversations.send") &&
+    !roleHasCapability(body.role, "conversations.send");
+  const justChanged = () => errorResponse(
+    c,
+    "conflict",
+    "This person's role just changed. Refresh and try again.",
+    { key: "apiRefusals.teamRoleJustChanged" },
+  );
+  interface Moved { conversations: number; tasks: number; bookings: number }
+  let moved: Moved | null = null;
+  if (stopsAnswering && body.reassign_to !== undefined) {
+    const { data, error } = await db.rpc("change_role_and_hand_over", {
+      p_company_id: companyId,
+      p_member_id: id,
+      p_was: target.role,
+      p_role: body.role,
+      p_reassign_to: body.reassign_to,
+    });
+    if (error) throw new Error(`change_role_and_hand_over failed: ${error.message}`);
+    const { outcome, ...work } = data as { outcome: "done" | "changed" | "bad_destination" } & Moved;
+    if (outcome === "changed") return justChanged();
+    if (outcome === "bad_destination") return badDestination(c);
+    moved = work;
+  }
+
   const updated = unwrap<Record<string, unknown>[]>(
-    await db
-      .from("company_members")
-      .update({ role: body.role })
-      .eq("company_id", companyId)
-      .eq("id", id)
-      // Still the role read above: a handover finishing in between makes this
-      // member the owner, and the owner's role is not changed here.
-      .eq("role", target.role)
-      .select(MEMBER_COLUMNS),
+    moved
+      ? await db.from("company_members").select(MEMBER_COLUMNS)
+          .eq("company_id", companyId)
+          .eq("id", id)
+      : await db.from("company_members").update({ role: body.role })
+          .eq("company_id", companyId)
+          .eq("id", id)
+          // Still the role read above: a handover finishing in between makes this
+          // member the owner, and the owner's role is not changed here.
+          .eq("role", target.role)
+          .select(MEMBER_COLUMNS),
     "member role update",
   );
-  if (updated.length === 0) {
-    return errorResponse(
-      c,
-      "conflict",
-      "This person's role just changed. Refresh and try again.",
-      { key: "apiRefusals.teamRoleJustChanged" },
-    );
-  }
+  if (updated.length === 0) return justChanged();
   /**
    * #581 — a role change that takes away the phone has to take the phone away.
    *
@@ -335,10 +357,7 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
    * filters on the same capability, so even an orphaned credential stops being
    * offered a call.
    */
-  if (
-    roleHasCapability(target.role as MemberRole, "conversations.send") &&
-    !roleHasCapability(body.role, "conversations.send")
-  ) {
+  if (stopsAnswering) {
     await revokeMemberTelephonyCredential(
       getEnv(c.env),
       companyId,
@@ -359,8 +378,19 @@ teamRoutes.patch("/members/:id", requireCapability("team.manage"), async (c) => 
     targetType: "member",
     targetId: id,
     before: { role: target.role },
-    after: { role: body.role },
+    after: {
+      role: body.role,
+      ...(moved && {
+        reassigned_to: body.reassign_to,
+        conversations_moved: moved.conversations,
+        tasks_moved: moved.tasks,
+        bookings_moved: moved.bookings,
+      }),
+    },
   });
+  if (moved && body.reassign_to) {
+    await sayWhoTakesOver(c, { companyId, assigneeUserId: body.reassign_to, leaverUserId: target.user_id, ...moved });
+  }
   return c.json(updated[0]);
 });
 
@@ -614,12 +644,7 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
     return errorResponse(c, "conflict", "The owner can't be removed.", { key: "apiRefusals.teamOwnerCannotDeactivate" });
   }
   if (result.outcome === "bad_destination") {
-    return errorResponse(
-      c,
-      "validation_failed",
-      "Hand the work to someone who is still on the team, or leave it unassigned.",
-      { key: "apiRefusals.teamHandoffRequiresActiveMember" },
-    );
+    return badDestination(c);
   }
 
   const userId = result.user_id!;
@@ -665,12 +690,7 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
   });
 
   if (query.reassign_to) {
-    const tell = tellWhoTakesOver(env, db, {
-      companyId, actorUserId: c.get("userId"), assigneeUserId: query.reassign_to, leaverUserId: userId, ...moved,
-    });
-    const ctx = executionCtxOf(c);
-    if (ctx) ctx.waitUntil(tell);
-    else await tell;
+    await sayWhoTakesOver(c, { companyId, assigneeUserId: query.reassign_to, leaverUserId: userId, ...moved });
   }
 
   return c.json({
@@ -681,18 +701,30 @@ teamRoutes.delete("/members/:id", requireCapability("team.manage"), async (c) =>
   });
 });
 
+function badDestination(c: Context<AppEnv>) {
+  return errorResponse(
+    c,
+    "validation_failed",
+    "Hand the work to someone who is still on the team, or leave it unassigned.",
+    { key: "apiRefusals.teamHandoffRequiresActiveMember" },
+  );
+}
+
+type TakenOver = { companyId: string; assigneeUserId: string; leaverUserId: string; conversations: number; tasks: number };
+
+async function sayWhoTakesOver(c: Context<AppEnv>, work: TakenOver): Promise<void> {
+  const env = getEnv(c.env);
+  const tell = tellWhoTakesOver(env, getDb(env), { actorUserId: c.get("userId"), ...work });
+  const ctx = executionCtxOf(c);
+  if (ctx) ctx.waitUntil(tell);
+  else await tell;
+}
+
 /** One alert for everything somebody was handed. Best-effort: the work has already moved. */
 async function tellWhoTakesOver(
   env: Env,
   db: Db,
-  { leaverUserId, ...handed }: {
-    companyId: string;
-    actorUserId: string;
-    assigneeUserId: string;
-    leaverUserId: string;
-    conversations: number;
-    tasks: number;
-  },
+  { leaverUserId, ...handed }: TakenOver & { actorUserId: string },
 ): Promise<void> {
   try {
     const { data } = await db.from("profiles").select("display_name").eq("user_id", leaverUserId).maybeSingle();

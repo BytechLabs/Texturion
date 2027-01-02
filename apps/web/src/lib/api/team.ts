@@ -1,6 +1,7 @@
-import { SELF_DOWNGRADE_ACK } from "@loonext/shared";
+import { roleHasCapability, SELF_DOWNGRADE_ACK } from "@loonext/shared";
 import type { AssignableRole } from "@loonext/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { useCompanyId } from "@/lib/company/provider";
@@ -29,16 +30,30 @@ export function useMembers() {
   });
 }
 
-/** Everyone who can be given work. */
+/** Everyone on the team today, whether or not they answer customers. */
 export function useActiveMembers(): Member[] {
   const { data } = useMembers();
   return useMemo(() => (data?.data ?? []).filter((member) => member.deactivated_at === null), [data]);
+}
+
+/** Everyone who can be given work: a viewer and a bookkeeper can't do any. Somebody who has it already stays, to be taken off. */
+export function useWorkers(onIt: readonly (string | null)[] = []): Member[] {
+  const members = useActiveMembers();
+  const works = (member: Member) => roleHasCapability(member.role, "conversations.note");
+  const workers = useMemo(() => members.filter(works), [members]);
+  return onIt.length === 0 ? workers : members.filter((member) => works(member) || onIt.includes(member.user_id));
 }
 
 /** Whether to show who has what. Assumed until it's known, so a crew's screen doesn't move when the names arrive. */
 export function useHasTeammates(): boolean {
   const known = useMembers().data !== undefined;
   return useActiveMembers().length > 1 || !known;
+}
+
+/** The work moved, so every list that shows an assignee is now stale. */
+function refreshWork(queryClient: QueryClient, companyId: string) {
+  void queryClient.invalidateQueries({ queryKey: [companyId, "conversations"] });
+  void queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] });
 }
 
 /** PATCH /v1/members/:id — change an assignable role. */
@@ -56,6 +71,8 @@ export function useUpdateMemberRole() {
        * flag to set by default.
        */
       [SELF_DOWNGRADE_ACK]?: true;
+      /** Who takes over their open work, for a role that can't answer customers. Null is nobody. */
+      reassignTo?: string | null;
     }) =>
       apiFetch<Omit<Member, "display_name">>(`/v1/members/${input.memberId}`, {
         method: "PATCH",
@@ -65,9 +82,10 @@ export function useUpdateMemberRole() {
           ...(input[SELF_DOWNGRADE_ACK]
             ? { [SELF_DOWNGRADE_ACK]: true }
             : {}),
+          ...(input.reassignTo !== undefined && { reassign_to: input.reassignTo }),
         },
       }),
-    onSuccess: (updated) => {
+    onSuccess: (updated, { reassignTo }) => {
       queryClient.setQueryData<Page<Member>>(keys.members(companyId), (page) =>
         page
           ? {
@@ -78,6 +96,7 @@ export function useUpdateMemberRole() {
             }
           : page,
       );
+      if (reassignTo !== undefined) refreshWork(queryClient, companyId);
     },
   });
 }
@@ -132,9 +151,7 @@ export function useDeactivateMember() {
             }
           : page,
       );
-      // The work moved, so every list that shows an assignee is now stale.
-      void queryClient.invalidateQueries({ queryKey: [companyId, "conversations"] });
-      void queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] });
+      refreshWork(queryClient, companyId);
     },
   });
 }

@@ -16,6 +16,15 @@ extension Array where Element == Member {
     var hasTeammates: Bool {
         isEmpty || filter { $0.deactivated_at == nil }.count > 1
     }
+
+    /// Who can be given work: a viewer and a bookkeeper can't do any. Somebody who has it already
+    /// stays, to be taken off.
+    func workers(onIt: [String] = []) -> [Member] {
+        filter {
+            $0.deactivated_at == nil
+                && (MemberRole.has($0.role, Capability.conversationsNote) || onIt.contains($0.user_id))
+        }
+    }
 }
 
 /// The open work somebody holds: what needs a new person when they leave.
