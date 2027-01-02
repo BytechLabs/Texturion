@@ -117,7 +117,7 @@ export function videoInPieces(): { bytes: Uint8Array; picture: number; pictureBy
     box("traf", box("tfhd", u32(0x2_00_00), u32(2)), box("trun", u32(0x2_01), u32(1), u32(from + 8), u32(place.length))),
     box("meta", place),
   );
-  const length = piece(0).length;
+  const { length } = piece(0);
   const bytes = new Uint8Array([...start, ...piece(length + 8), ...box("mdat", pictureBytes, place)]);
   return { bytes, picture: start.length + length + 8, pictureBytes };
 }

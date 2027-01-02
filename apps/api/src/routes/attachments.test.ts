@@ -1794,7 +1794,7 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     stubFetch(jwksRoute(auth), capture, sb.route);
     // With the still that stands in for it (D343).
     const form = uploadForm("note", NOTE_ID, { name: "pump.mp4", type: "video/mp4", bytes });
-    form.append("preview", new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16])], "preview.jpg", { type: "image/jpeg" }));
+    form.append("preview", new File([new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 16])], "preview.jpg", { type: "image/jpeg" }));
     const res = await apiRequest(app, env, await auth.token(), "/v1/attachments", {
       method: "POST",
       companyId: COMPANY_ID,
