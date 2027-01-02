@@ -55,8 +55,10 @@ object PaymentsStrings : AppStrings.Section {
         "payments.stripeNeeds" to "Stripe still needs:",
         "payments.stripeNeedsBy" to "Stripe needs this by {date}:",
         "payments.refundedPart" to "{refunded} of {amount} refunded",
-        "payments.disputedNote" to
-            "Their bank has pulled this back. Stripe has emailed you what it needs.",
+        "payments.disputeAnswerBy" to "Answer in Stripe by {date}",
+        "payments.disputeDeciding" to "Waiting for their bank to decide",
+        "payments.disputeWon" to "You won the dispute",
+        "payments.disputeLost" to "You lost the dispute",
 
         /*
          * ── When the amount is refused ────────────────────────────────────────
@@ -179,8 +181,10 @@ object PaymentsStrings : AppStrings.Section {
         "payments.stripeNeeds" to "Stripe a encore besoin de :",
         "payments.stripeNeedsBy" to "Stripe en a besoin d'ici le {date} :",
         "payments.refundedPart" to "{refunded} sur {amount} remboursés",
-        "payments.disputedNote" to
-            "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
+        "payments.disputeAnswerBy" to "Répondez dans Stripe d'ici le {date}",
+        "payments.disputeDeciding" to "Sa banque doit encore décider",
+        "payments.disputeWon" to "Vous avez gagné la contestation",
+        "payments.disputeLost" to "Vous avez perdu la contestation",
 
         // ── When the amount is refused ────────────────────────────────────────
         "payments.amountTooSmall" to

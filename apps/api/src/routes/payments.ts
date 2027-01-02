@@ -102,7 +102,8 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 /** The row shape every response is built from. */
 export const REQUEST_COLUMNS =
   "id,conversation_id,contact_id,message_id,amount_cents,currency,description," +
-  "status,paid_at,paid_by,refunded_at,amount_refunded_cents,disputed_at,cancelled_at,cancelled_by," +
+  "status,paid_at,paid_by,refunded_at,amount_refunded_cents,disputed_at," +
+  "dispute_answer_by,dispute_outcome,dispute_closed_at,cancelled_at,cancelled_by," +
   `reminded_at,expires_at,created_at,created_by,${CARRIED_BY_EMBED}`;
 
 export interface PaymentRequestRow extends CarriedRow {
@@ -118,6 +119,9 @@ export interface PaymentRequestRow extends CarriedRow {
   refunded_at: string | null;
   amount_refunded_cents: number | null;
   disputed_at: string | null;
+  dispute_answer_by: string | null;
+  dispute_outcome: "won" | "lost" | null;
+  dispute_closed_at: string | null;
   cancelled_at: string | null;
   /** Who said it is no longer owed. Null when its text never went out. */
   cancelled_by: string | null;
@@ -136,20 +140,38 @@ export interface PaymentRequestRow extends CarriedRow {
  * still gets the right word. Both call the same function.
  */
 export function requestJson(
-  { message, reminder_message_id, reminder, ...row }: PaymentRequestRow,
+  {
+    message, reminder_message_id, reminder,
+    dispute_answer_by: answerBy, dispute_outcome: outcome, dispute_closed_at: closedAt, ...row
+  }: PaymentRequestRow,
   role: MemberRole,
 ): Record<string, unknown> {
-  const state = paymentRequestState(row);
+  const state = paymentRequestState({ ...row, dispute_outcome: outcome });
+  const isToAnswer = answerBy !== null && Date.parse(answerBy) > Date.now();
   const carried = { message_id: row.message_id, message, reminder_message_id, reminder };
   return {
     ...row,
     state,
+    // An app from before D365 takes any date here for a dispute that is still open or was lost.
+    disputed_at: outcome === "won" ? null : row.disputed_at,
+    dispute: row.disputed_at
+      ? { answer_by: isToAnswer ? answerBy : null, outcome, closed_at: closedAt }
+      : null,
     failed_text: state === "requested" || (state === "expired" && reminder) ? lastTextFailed(carried) : null,
     // #722: what this member may do to it now, from the shared machine.
     allowed_actions: stateMachines
       .allowedActions(stateMachines.paymentRequestMachine, row.status, role)
-      .filter((action) => canStill(action, row)),
+      .filter((action) => canStill(action, row))
+      .concat(isToAnswer ? disputeActions(role) : []),
   };
+}
+
+/** A dispute is answered in Stripe, and what was said and sent is what a bank wants to see (D365). */
+function disputeActions(role: MemberRole): string[] {
+  const actions = [];
+  if (roleHasCapability(role, "billing.manage")) actions.push("answer_dispute");
+  if (roleHasCapability(role, "contacts.bulk")) actions.push("export_history");
+  return actions;
 }
 
 /** The words for a customer who asks for a receipt, in their language. Null until it is paid. */
@@ -168,7 +190,10 @@ function receiptText(row: PaymentRequestRow, view: PaymentSendView): string | nu
 }
 
 /** What the state alone doesn't say: a card payment stays paid, and a customer isn't texted twice in a day. */
-function canStill(action: string, row: PaymentRequestRow): boolean {
+function canStill(
+  action: string,
+  row: Omit<PaymentRequestRow, "dispute_answer_by" | "dispute_outcome" | "dispute_closed_at">,
+): boolean {
   if (action === "mark_unpaid") {
     if (row.status === "cancelled") return Boolean(row.cancelled_by);
     return row.paid_by !== null && row.paid_by !== "card";

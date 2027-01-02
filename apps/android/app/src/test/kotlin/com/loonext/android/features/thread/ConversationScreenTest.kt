@@ -608,6 +608,48 @@ class ConversationScreenTest {
         assertTrue(askedFor().endsWith("""{"amount_cents":18000,"description":"Deposit for the furnace"}"""))
     }
 
+    private fun disputed(stands: String, actions: String = "", state: String = "disputed") = owed("p9")
+        .replaceFirst("{", """{"dispute":{$stands},"state":"$state","paid_at":"${at(60, "09:00")}",${if (state == "disputed") """"disputed_at":"${at(1, "09:00")}",""" else ""}""")
+        .replace("\"requested\"", "\"paid\"").replace("""["mark_paid","remind","cancel"]""", "[$actions]")
+
+    @Test fun `a dispute says until when to answer, and has what a bank wants to see`() {
+        server.answer("GET /v1/payments/account/dashboard", """{"url":"https://stripe.example/login"}""")
+        show(Given(firstTexts, happened, payments = listOf(disputed(""""answer_by":"2031-06-12T20:00:00Z"""", """"answer_dispute","export_history""""))))
+        waitFor("Disputed $450")
+        waitFor("Answer in Stripe by Jun\u00A012,\u00A02031")
+        shoot("thread-disputed")
+        press("Open Stripe")
+        waitUntil { "GET /v1/payments/account/dashboard" in server.asked }
+        pressName()
+        waitFor("What happened")
+        shoot("thread-disputed-work")
+        compose.onAllNodes(hasText("Disputed $450") and hasClickAction()).onLast().performClick()
+        press("Export texts and calls")
+        waitFor("All of them")
+    }
+
+    @Test fun `a dispute with nothing left to do is only in the list`() {
+        val closed = """"closed_at":"${at(1, "10:00")}""""
+        show(
+            Given(
+                firstTexts, happened,
+                payments = listOf(
+                    disputed(""),
+                    disputed(""""outcome":"lost",$closed""").replace("p9", "p8"),
+                    disputed(""""outcome":"won",$closed""", state = "paid").replace("p9", "p7"),
+                ),
+            ),
+        )
+        waitFor("Sounds good")
+        pressName()
+        waitFor("Waiting for their bank to decide")
+        waitFor("You lost the dispute")
+        waitFor("You won the dispute")
+        assertFalse(shows("Open Stripe"))
+        assertFalse("nothing leads with it", shows("Answer in Stripe"))
+        shoot("thread-disputes-decided")
+    }
+
     private val heaters = listOf("Repair the one you have" to 48_000, "New 50 gallon tank" to 185_000, "Tankless heater" to 395_000)
 
     private fun severalPrices(status: String = "viewed", task: String = "null", cents: Int = 48_000, chosen: Int? = null) =

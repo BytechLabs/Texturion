@@ -1041,6 +1041,42 @@ describe("what customers owe (D259)", () => {
     expect(data).toHaveLength(2);
   });
 
+  it("says until when a dispute is to be answered, to whoever can do something about it, and how it ended (D365)", async () => {
+    const soon = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const taken = {
+      status: "paid", paid_at: "2026-07-02T00:00:00Z", disputed_at: "2026-08-01T00:00:00Z",
+      dispute_answer_by: null, dispute_outcome: null, dispute_closed_at: null,
+    };
+    const read = async (fields: Record<string, unknown>, role: "owner" | "member" = "owner") => {
+      const harness = buildHarness({ requests: [owed({ ...taken, ...fields })], role });
+      harness.rest.rpc("member_number_levels", () => []);
+      const listed = await harness.request(`/v1/conversations/${CONVERSATION_ID}/payment-requests`);
+      return (await listed.json<{ payment_requests: Record<string, unknown>[] }>()).payment_requests[0];
+    };
+    expect(await read({ dispute_answer_by: soon })).toMatchObject({
+      state: "disputed",
+      disputed_at: taken.disputed_at,
+      dispute: { answer_by: soon, outcome: null, closed_at: null },
+      allowed_actions: ["answer_dispute", "export_history"],
+    });
+    expect(await read({ dispute_answer_by: soon }, "member")).toMatchObject({ state: "disputed", allowed_actions: [] });
+    expect(await read({ dispute_answer_by: "2026-08-10T00:00:00Z" })).toMatchObject({
+      dispute: { answer_by: null, outcome: null },
+      allowed_actions: [],
+    });
+    const closed = { dispute_closed_at: "2026-09-01T00:00:00Z" };
+    expect(await read({ ...closed, dispute_outcome: "won" })).toMatchObject({
+      state: "paid",
+      disputed_at: null,
+      dispute: { answer_by: null, outcome: "won", closed_at: closed.dispute_closed_at },
+    });
+    expect(await read({ ...closed, dispute_outcome: "lost" })).toMatchObject({
+      state: "disputed",
+      disputed_at: taken.disputed_at,
+      dispute: { outcome: "lost" },
+    });
+  });
+
   it("marks one paid by hand, stops the link and says how in the thread", async () => {
     const harness = buildHarness({ requests: [owed()], role: "member" });
     harness.rest.rpc("member_number_levels", () => []);

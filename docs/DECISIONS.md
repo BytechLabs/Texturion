@@ -12962,3 +12962,14 @@ visits and keep the third. So far that meant moving the day and then putting vis
   somewhere else says its day, so the exception is what stands out.
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
+
+## D365 - a disputed payment says until when to answer, and how it ended (extends D133, D259)
+
+A customer can tell their bank that they don't know a card payment. The bank takes the money back at once, and Stripe gives the business a week or two to answer. Nobody answers in time if nobody says so, and then the money is gone. We said "Disputed" and left it there, also after the business had won.
+
+- **The payment says until when to answer, and leads the conversation until then.** "Open Stripe" stands beside it for whoever looks after billing, because the answer is given there. We still don't answer for anybody (D133).
+- **"Export texts and calls" is in its menu.** What was agreed and sent is what a bank wants to see, and it is already here.
+- **Once it is answered, it says that the bank decides.** There is nothing to press then, so it no longer leads.
+- **Won, it is a paid payment again**, with "You won the dispute" under it. Lost, it stays disputed. Both are a line in the conversation and tell whoever hears about payments.
+- **A dispute is always shown**, however long ago the payment was. Most start weeks later, when a payment that was settled had already left the list.
+- **An app from before this reads the same row rightly.** The day of the dispute is left out of the answer once it is won, so an old app says "paid" and not "disputed".

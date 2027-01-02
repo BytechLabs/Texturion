@@ -8,16 +8,20 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
 import com.loonext.android.features.payments.PaymentChanger
+import com.loonext.android.features.payments.PaymentDispute
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.Payments
 import com.loonext.android.features.payments.paidByKey
 import com.loonext.android.features.payments.paidWays
 import com.loonext.android.features.settings.formatMoney
+import com.loonext.android.features.settings.openExternal
 import com.loonext.android.ui.common.LineAction
 import java.time.Duration
 import java.time.Instant
@@ -34,7 +38,25 @@ fun paymentRowsToShow(
     now: Long = System.currentTimeMillis(),
 ): List<PaymentRequest> = rows.filter {
     // Money still owed stays, however long ago its link ran out.
-    it.can("mark_paid") || Payments.isWorthShowing(it.state, it.created_at, it.paid_at, now)
+    it.can("mark_paid") || isUndecided(it) || Payments.isWorthShowing(it.state, it.created_at, lastChange(it), now)
+}
+
+/** Most disputes start weeks after the payment, so this one stays until their bank has decided (D365). */
+private fun isUndecided(row: PaymentRequest) = row.state == PaymentState.DISPUTED && row.dispute?.outcome == null
+
+private fun lastChange(row: PaymentRequest): String? =
+    listOf(row.paid_at, row.refunded_at, row.dispute?.closed_at).mapNotNull(::parseServerTime).maxOrNull()?.toString()
+
+/** An answered dispute leaves nothing to do, so the conversation doesn't lead with it. */
+internal fun leadState(row: PaymentRequest): String =
+    if (row.dispute != null && row.dispute.answer_by == null && row.state == PaymentState.DISPUTED) "answered" else row.state.wire
+
+/** Until when to answer, or how it ended. */
+@Composable
+internal fun disputeNote(dispute: PaymentDispute): String = when {
+    dispute.outcome != null -> t(if (dispute.outcome == "won") "payments.disputeWon" else "payments.disputeLost")
+    dispute.answer_by == null -> t("payments.disputeDeciding")
+    else -> t("payments.disputeAnswerBy", "date" to TimestampFormat.calendarDate(dispute.answer_by, LocalAppLocale.current).replace(' ', '\u00A0'))
 }
 
 fun toneFor(state: PaymentState): LineTone = when (state) {
@@ -73,9 +95,12 @@ internal fun paymentLine(
     changer: PaymentChanger?,
     /** Puts words in the message box, for them to read before they go. Null where the customer can't be texted. */
     onWrite: ((String) -> Unit)? = null,
+    /** Saves their texts and calls, which is what a bank wants to see. */
+    onExport: (() -> Unit)? = null,
 ): MoneyLine {
     val state = row.state
     val locale = LocalAppLocale.current
+    val context = LocalContext.current
     // In the money of the business's own account, which its plan may not be billed in.
     val amount = formatMoney(row.amount_cents, row.money, locale = locale)
     val owed = row.can("mark_paid")
@@ -90,6 +115,7 @@ internal fun paymentLine(
         if (row.can("remind") && failed == null) more += LineAction(t("quotes.remind")) { changer.remind(row) }
         val receipt = row.receipt_text
         if (receipt != null && onWrite != null) more += LineAction(t("payments.textReceipt")) { onWrite(receipt) }
+        if (row.can("export_history") && onExport != null) more += LineAction(t("recordMenu.exportHistory"), onSelect = onExport)
         if (row.can("mark_unpaid")) {
             more += LineAction(t(if (state == PaymentState.CANCELLED) "payments.owedAgain" else "payments.notPaid")) { changer.markUnpaid(row.id) }
         }
@@ -98,8 +124,11 @@ internal fun paymentLine(
         }
         val busy = changer.busyId == row.id
         val sendAgain = t("thread.sendAgain")
+        val openStripe = t("payments.payoutActionOpenStripe")
         main = when {
             sendsAgain -> NextStep(sendAgain, listOf(LineAction(sendAgain) { changer.sendAgain(row) }), busy)
+            row.can("answer_dispute") ->
+                NextStep(openStripe, listOf(LineAction(openStripe) { changer.openStripe(row) { openExternal(context, it) } }), busy)
             owed -> NextStep(t("payments.markPaid"), ways, busy)
             else -> null
         }
@@ -108,15 +137,15 @@ internal fun paymentLine(
     // What the title leaves out: how it was paid, that they were reminded.
     val reminded = owed && failed == null && row.reminded_at != null && !row.can("remind")
     val note = when {
+        row.dispute != null -> disputeNote(row.dispute)
         state == PaymentState.PAID -> paidByKey(row.paid_by)?.let { t(it) }
-        state == PaymentState.DISPUTED -> t("payments.disputedNote")
         reminded -> t("quotes.reminded")
         else -> null
     }
     return MoneyLine(
         id = row.id,
         rank = when {
-            state == PaymentState.DISPUTED || failed != null -> 0
+            isUndecided(row) || failed != null -> 0
             owed || state == PaymentState.REQUESTED -> 3
             else -> 7
         },

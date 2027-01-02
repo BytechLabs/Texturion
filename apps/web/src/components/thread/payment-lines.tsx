@@ -21,6 +21,7 @@ import { usePaymentRequests } from "@/lib/api/payments";
 import type { PaymentRequest } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
 import { failedTitle } from "@/lib/failed-text";
+import { formatCalendarDate } from "@/lib/format/time";
 import { useNow } from "@/lib/use-now";
 
 const DAY_MS = 86_400_000;
@@ -37,15 +38,17 @@ export function paidWays(t: Translate, onPick: (way: PaidByHand) => void): LineA
 
 /**
  * Live, or settled within the last week: after that somebody has stopped
- * talking about it. What is still owed stays, however old it is (D259).
+ * talking about it. What is still owed stays, however old it is (D259), and so
+ * does a dispute their bank hasn't decided: most start weeks after the payment (D365).
  */
 export function isWorthShowing(
-  row: Pick<PaymentRequest, "state" | "created_at" | "paid_at" | "allowed_actions">,
+  row: Pick<PaymentRequest, "state" | "created_at" | "paid_at" | "refunded_at" | "dispute" | "allowed_actions">,
   now: number = Date.now(),
 ): boolean {
   if (row.state === "requested" || row.allowed_actions?.includes("mark_paid")) return true;
-  const age = now - new Date(row.paid_at ?? row.created_at).getTime();
-  return age < 7 * DAY_MS;
+  if (row.state === "disputed" && !row.dispute?.outcome) return true;
+  const last = Math.max(...[row.created_at, row.paid_at, row.refunded_at, row.dispute?.closed_at].map((at) => (at ? Date.parse(at) : 0)));
+  return now - last < 7 * DAY_MS;
 }
 
 const ICONS: Record<PaymentRequestState, LucideIcon> = {
@@ -81,6 +84,8 @@ export function owedTitle(row: PaymentRequest, now: number, t: Translate): strin
 export function usePaymentLine(
   /** Puts words in the message box, for them to read before they go. */
   onWrite?: (text: string) => void,
+  /** Saves their texts and calls, which is what a bank wants to see. */
+  onExport?: () => void,
 ): (row: PaymentRequest) => MoneyLine {
   const t = useT();
   const { role } = useActiveCompany();
@@ -105,19 +110,26 @@ export function usePaymentLine(
     if (receipt && canAct && onWrite) {
       more.push({ id: "receipt", label: t("payments.textReceipt"), afterClose: true, onSelect: () => onWrite(receipt) });
     }
+    if (can("export_history") && onExport) {
+      more.push({ id: "export", label: t("contacts.exportHistoryAction"), afterClose: true, onSelect: onExport });
+    }
     if (can("mark_unpaid")) more.push({ id: "unpaid", label: t(row.state === "cancelled" ? "payments.owedAgain" : "payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
     if (row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) {
       more.push({ id: "cancel", label: t("payments.cancelRequest"), onSelect: () => actions.cancel(row) });
     }
     function nextStep() {
       if (again.length > 0) return { label: retry.isPending ? t("quotes.sending") : again[0].label, busy: retry.isPending, actions: again };
+      if (can("answer_dispute")) {
+        const label = t("payments.payoutActionOpenStripe");
+        return { label, busy: actions.openingStripe, actions: [{ id: "stripe", label, onSelect: actions.openStripe }] };
+      }
       return owed ? { label: t("payments.markPaid"), busy: actions.busyId === row.id, actions: ways } : undefined;
     }
     return {
       id: row.id,
-      rank: failed ? 0 : rankOf(row.state, owed),
+      rank: failed ? 0 : rankOf(row, owed),
       icon: failed ? CircleAlert : (wasReminded(row, can("remind")) ? Send : ICONS[row.state]),
-      tone: failed ? "failed" : (isLate(row, now) ? "late" : toneOf(row.state)),
+      tone: failed ? "failed" : (isLate(row, now) ? "late" : toneOf(row)),
       title: titleOf(row, owed, now, t),
       state: stateNote(row, can("remind"), t),
       detail: row.description,
@@ -128,9 +140,13 @@ export function usePaymentLine(
 }
 
 /** What this customer owes, and what they have just paid. */
-export function usePaymentLines(conversationId: string, onWrite?: (text: string) => void): MoneyLine[] {
+export function usePaymentLines(
+  conversationId: string,
+  onWrite?: (text: string) => void,
+  onExport?: () => void,
+): MoneyLine[] {
   const requests = usePaymentRequests(conversationId);
-  const lineOf = usePaymentLine(onWrite);
+  const lineOf = usePaymentLine(onWrite, onExport);
   return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row) => lineOf(row));
 }
 
@@ -139,12 +155,12 @@ function wasReminded(row: PaymentRequest, canRemind: boolean): boolean {
   return Boolean(row.reminded_at) && !canRemind && row.allowed_actions?.includes("mark_paid") === true;
 }
 
-function rankOf(state: PaymentRequestState, owed: boolean): number {
-  if (state === "disputed") return 0;
+function rankOf({ state, dispute }: PaymentRequest, owed: boolean): number {
+  if (state === "disputed" && !dispute?.outcome) return 0;
   return owed || state === "requested" ? 2 : 6;
 }
 
-function toneOf(state: PaymentRequestState): MoneyLine["tone"] {
+function toneOf({ state }: PaymentRequest): MoneyLine["tone"] {
   if (state === "disputed" || state === "refunded") return "alert";
   return state === "paid" ? "good" : undefined;
 }
@@ -165,10 +181,22 @@ function titleOf(row: PaymentRequest, owed: boolean, now: number, t: Translate):
     : t("payments.lineIs", { state: t(paymentRequestLabel(row.state)), amount });
 }
 
+/** An answered dispute leaves nothing to do, so the conversation doesn't lead with it. */
+export function leadState({ state, dispute }: PaymentRequest): string {
+  return state === "disputed" && dispute && !dispute.answer_by ? "answered" : state;
+}
+
+/** Until when to answer, or how it ended (D365). */
+export function disputeNote(dispute: NonNullable<PaymentRequest["dispute"]>, t: Translate): string {
+  if (dispute.outcome) return t(dispute.outcome === "won" ? "payments.disputeWon" : "payments.disputeLost");
+  if (!dispute.answer_by) return t("payments.disputeDeciding");
+  return t("payments.disputeAnswerBy", { date: formatCalendarDate(dispute.answer_by, t.locale).replaceAll(" ", "\u00A0") });
+}
+
 /** What the title leaves out: how it was paid, that they were reminded. */
 function stateNote(row: PaymentRequest, canRemind: boolean, t: Translate): string {
+  if (row.dispute) return disputeNote(row.dispute, t);
   if (row.state === "paid" && row.paid_by) return t(PAID_BY_KEYS[row.paid_by]);
-  if (row.state === "disputed") return t("payments.disputedNote");
   if (!row.failed_text && wasReminded(row, canRemind)) return t("quotes.reminded");
   return "";
 }

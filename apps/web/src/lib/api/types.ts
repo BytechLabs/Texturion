@@ -184,15 +184,17 @@ export type ConversationEventType =
   //   payment_cancelled  payload: { payment_request_id, amount_cents, currency }
   //   payment_refunded   payload: { payment_request_id, amount_cents,
   //                                 amount_refunded_cents, currency, description }
-  //   payment_disputed   payload: as refunded (actor NULL)
+  //   payment_disputed   payload: as refunded (actor NULL), and so are payment_dispute_won and _lost (D365)
   //
-  // All five are broadcast (`PAYMENT_EVENT_TYPES` in lib/realtime/events.ts,
+  // All of them are broadcast (`PAYMENT_EVENT_TYPES` in lib/realtime/events.ts,
   // pinned to the migration's trigger `WHEN`) and narrated.
   | "payment_requested"
   | "payment_paid"
   | "payment_cancelled"
   | "payment_refunded"
   | "payment_disputed"
+  | "payment_dispute_won"
+  | "payment_dispute_lost"
   | "quote_sent"
   | "quote_accepted"
   | "quote_declined"

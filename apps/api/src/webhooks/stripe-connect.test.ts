@@ -98,14 +98,9 @@ function buildHarness(rows: Record<string, unknown>[] = []) {
           candidate.stripe_account_id === args.p_account,
       );
     if (!row) return { outcome: "unknown" };
-    if (args.p_kind === "refunded") {
-      if (row.refunded_at) return { outcome: "noop" };
-      row.refunded_at = new Date().toISOString();
-      row.amount_refunded_cents = args.p_amount;
-    } else {
-      if (row.disputed_at) return { outcome: "noop" };
-      row.disputed_at = new Date().toISOString();
-    }
+    if (row.refunded_at) return { outcome: "noop" };
+    row.refunded_at = new Date().toISOString();
+    row.amount_refunded_cents = args.p_amount;
     return {
       outcome: args.p_kind,
       payment_request_id: row.id,
@@ -113,6 +108,26 @@ function buildHarness(rows: Record<string, unknown>[] = []) {
       conversation_id: row.conversation_id,
       amount_cents: row.amount_cents,
       amount_refunded_cents: row.amount_refunded_cents ?? null,
+      currency: row.currency,
+      description: row.description,
+    };
+  });
+
+  // The order of events and repeats are the database's (PR-19 in payment_requests.test.sql).
+  rest.rpc("api_mark_payment_request_disputed", (args) => {
+    const row = rest.rows("payment_requests").find(
+      (candidate) => candidate.stripe_charge_id === args.p_charge && candidate.stripe_account_id === args.p_account,
+    );
+    if (!row) return { outcome: "unknown" };
+    const starts = !row.disputed_at;
+    row.disputed_at ??= new Date().toISOString();
+    Object.assign(row, { stripe_dispute_id: args.p_dispute, dispute_answer_by: args.p_answer_by, dispute_outcome: args.p_outcome });
+    return {
+      outcome: args.p_outcome ?? (starts ? "disputed" : "noop"),
+      payment_request_id: row.id,
+      company_id: row.company_id,
+      conversation_id: row.conversation_id,
+      amount_cents: row.amount_cents,
       currency: row.currency,
       description: row.description,
     };
@@ -287,14 +302,17 @@ describe("#224 what happens after the money moved", () => {
     } as unknown as Stripe.Event;
   }
 
-  function disputeEvent(account: string): Stripe.Event {
+  const ANSWER_BY = 1_755_000_000;
+
+  function disputeEvent(account: string, step = "created", status = "needs_response"): Stripe.Event {
     return {
-      id: "evt_dispute",
+      id: `evt_dispute_${step}`,
       object: "event",
       account,
-      type: "charge.dispute.created",
+      type: `charge.dispute.${step}`,
       created: 1_754_000_200,
-      data: { object: { id: "dp_0001", object: "dispute", charge: "ch_0001" } },
+      // Stripe keeps the date on a dispute that was answered or has ended.
+      data: { object: { id: "dp_0001", object: "dispute", charge: "ch_0001", status, evidence_details: { due_by: ANSWER_BY } } },
     } as unknown as Stripe.Event;
   }
 
@@ -331,6 +349,28 @@ describe("#224 what happens after the money moved", () => {
 
     expect(Boolean(harness.rest.rows("payment_requests")[0].disputed_at)).toBe(true);
     expect(harness.rest.rows("conversation_events")[0].type).toBe("payment_disputed");
+  });
+
+  it.each([
+    { status: "won", type: "payment_dispute_won", outcome: "dispute_won" },
+    { status: "warning_closed", type: "payment_dispute_won", outcome: "dispute_won" },
+    { status: "lost", type: "payment_dispute_lost", outcome: "dispute_lost" },
+  ])("says until when to answer, and tells the crew how it ended: $status", async ({ status, type, outcome }) => {
+    const harness = buildHarness([
+      openRequest({ status: "paid", paid_at: "2026-08-01T00:00:00Z", stripe_charge_id: "ch_0001" }),
+    ]);
+    const request = () => harness.rest.rows("payment_requests")[0];
+    await processStripeEvent(harness.env, disputeEvent(ACCOUNT_ID));
+    expect(request().dispute_answer_by).toBe(new Date(ANSWER_BY * 1000).toISOString());
+
+    // Answered: nothing is left to do, and nobody is told that.
+    await processStripeEvent(harness.env, disputeEvent(ACCOUNT_ID, "updated", "under_review"));
+    expect(request().dispute_answer_by).toBeNull();
+    expect(alerted).toHaveBeenCalledOnce();
+
+    await processStripeEvent(harness.env, disputeEvent(ACCOUNT_ID, "closed", status));
+    expect(harness.rest.rows("conversation_events").map((event) => event.type)).toEqual(["payment_disputed", type]);
+    expect(alerted.mock.calls.at(-1)?.[1]).toMatchObject({ outcome, amountCents: 25_000 });
   });
 
   it("ignores a refund from an account that does not own the charge", async () => {
