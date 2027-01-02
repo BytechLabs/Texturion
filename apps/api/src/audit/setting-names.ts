@@ -235,7 +235,7 @@ export const SETTING_NAMES: Record<string, SettingName> = {
     en: "Lou's due-date pre-fill",
     "fr-CA": "le préremplissage d'échéance de Lou",
   },
-  suggest_replies: { en: "Lou's reply drafts", "fr-CA": "les propositions de réponse de Lou" },
+  suggest_replies: { en: "Lou's reply drafts", "fr-CA": "les brouillons de réponse de Lou" },
   transcribe_voicemail: {
     en: "voicemail transcripts",
     "fr-CA": "la transcription des messages vocaux",

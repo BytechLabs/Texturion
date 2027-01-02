@@ -780,12 +780,12 @@ enum DomainStrings {
                 "La rédaction de ce mois-ci est épuisée. Elle reprend le mois "
                 + "prochain.",
             "domain.draftsRateLimited":
-                "Cela fait beaucoup de propositions d'un coup. Réessayez dans un "
+                "Cela fait beaucoup de brouillons d'un coup. Réessayez dans un "
                 + "moment.",
             "domain.draftsUnusable":
                 "Rien de valable à envoyer n'est revenu. Réessayez, ou ajoutez "
                 + "d'abord quelques mots.",
-            "domain.draftsNone": "Aucune proposition cette fois-ci. Réessayez.",
+            "domain.draftsNone": "Aucun brouillon cette fois-ci. Réessayez.",
             "domain.louUnreachable": "Impossible de joindre Lou pour l'instant. Réessayez.",
             "domain.louPausedForBilling":
                 "Lou est en pause le temps de régler l'abonnement. Un propriétaire "
