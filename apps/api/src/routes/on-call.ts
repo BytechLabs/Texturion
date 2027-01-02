@@ -54,21 +54,14 @@ export const shiftSchema = z
 /**
  * GET /v1/on-call — the rota the whole crew can see.
  *
- * Live and upcoming only. A finished shift is history, and a list that grows
- * forever answers "who is on call" less clearly every week.
+ * Live and upcoming only, and each shift from the moment its person is rung: the
+ * database picks one person at a time, so a list that named two would be wrong about
+ * one of them (D368). Ids are the shifts' own, so a listed one can be ended.
  */
 onCallRoutes.get("/on-call", requireCapability("conversations.read"), async (c) => {
   const db = getDb(getEnv(c.env));
-  const companyId = c.get("companyId");
-
   const shifts = unwrap<Record<string, unknown>[]>(
-    await db
-      .from("on_call_shifts")
-      .select("id,user_id,phone_number_id,starts_at,ends_at,created_by")
-      .eq("company_id", companyId)
-      .gt("ends_at", new Date().toISOString())
-      .order("starts_at", { ascending: true })
-      .limit(100),
+    await db.rpc("api_on_call_rota", { p_company_id: c.get("companyId") }),
     "on-call shifts",
   );
 

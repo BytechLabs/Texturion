@@ -12985,3 +12985,20 @@ visits and keep the third. So far that meant moving the day and then putting vis
   somewhere else says its day, so the exception is what stands out.
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
+
+## D368 - one person at a time is on call, and the list says who is rung
+
+An owner pressed "Tonight" for two people in the same afternoon. The list said that both were on call, one phone rang, and
+nothing decided whose. The call and the alert after it could each pick another one.
+
+- **The shift written down last wins** where two start together. Otherwise it stays as it was: tonight covers the week it
+  lies in, and a shift for one number covers one for every number. Call and alert ask the same function.
+- **The list names the person who is rung, and nobody else.** Somebody covered for one evening stands under "Coming up",
+  from when they are rung again. A shift that is covered to its end isn't listed.
+  Somebody who has left the team covers nobody.
+- **Somebody who will be covered later keeps their own end.** "Sam is on call until Thursday" with "Mia, Tue 6 PM to Wed
+  8 AM" under "Coming up" reads as it is. Ended at Tuesday, Sam's row would say that nobody has Wednesday.
+- **Nothing is deleted.** End the newer shift and the older one is back, so a change of mind costs one press.
+- **Two people are not rung at once.** Two who each think the other has it is what being on call is there to end. If the
+  one on call doesn't answer, everybody hears about it, as before.
+- The server works this out, so the apps people already have on their phones show it too.
