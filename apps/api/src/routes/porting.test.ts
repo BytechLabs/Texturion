@@ -350,6 +350,20 @@ describe("POST /v1/port-requests", () => {
     expect(port.ssn_sin_last4 ?? null).toBeNull();
   });
 
+  it("takes a Canadian mobile number without a PIN", async () => {
+    const harness = buildHarness();
+    harness.rest.rows("companies")[0].country = "CA";
+    harness.state.portability = { phone_number: "+14165550123", portable: true, phone_number_type: "mobile" };
+    harness.telnyx.on("POST", /^\/v2\/porting_orders$/, () => ({ data: [{ id: "po-c", status: { value: "draft" } }] }));
+    harness.telnyx.on("PATCH", /^\/v2\/porting_orders\/po-c$/, () => ({ data: { id: "po-c" } }));
+    const res = await harness.request(
+      "/v1/port-requests",
+      jsonInit("POST", { ...CREATE_BODY, phone_e164: "+14165550123", pin_passcode: undefined }, KEY),
+    );
+    expect(res.status).toBe(201);
+    await expect(res.json()).resolves.toMatchObject({ country: "CA", is_wireless: true, has_pin: false });
+  });
+
   it.each([CREATE_BODY, { ...CREATE_BODY, ssn_sin_last4: "6789" }])(
     "requires a PIN for wireless ports and discards any legacy identifier",
     async (intake) => {

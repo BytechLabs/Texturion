@@ -110,8 +110,8 @@ internal data class PortForm(
         street.isNotBlank() && locality.isNotBlank() && adminArea.isNotBlank() && postalCode.isNotBlank()
 
     /** [onFile] is what we already have and never show back, so it may stay blank. */
-    fun isComplete(asksForPin: Boolean, onFile: Set<String> = emptySet()): Boolean =
-        hasAccount(onFile) && hasAddress() && (!asksForPin || hasPin(onFile))
+    fun isComplete(needsPin: Boolean, onFile: Set<String> = emptySet()): Boolean =
+        hasAccount(onFile) && hasAddress() && (!needsPin || hasPin(onFile))
 
     /** The shared fields of POST and PUT /v1/port-requests bodies. One left out stays as it is. */
     fun fieldsJson(asksForPin: Boolean): JsonObject = buildJsonObject {
@@ -157,7 +157,7 @@ internal fun whatToFix(port: PortRequest): Set<String>? {
         addAll(refused)
         if ("service_street" in refused) addAll(ADDRESS_REST)
         if (!port.has_account_number) add("account_number")
-        if (port.is_wireless && !port.has_pin) add("pin_passcode")
+        if (needsTransferPin(port.country, port.is_wireless) && !port.has_pin) add("pin_passcode")
         if (!port.has_loa) add("loa")
         if (!port.has_invoice) add("invoice")
     }
@@ -240,9 +240,9 @@ internal fun PortFormFields(
     if (asksForPin) {
         field(
             form.pinPasscode,
-            t("settingsMore.transferPin"),
+            t(if (country == "US" || "pin_passcode" in fixes) "settingsMore.transferPin" else "settingsMore.transferPinIfAny"),
             key = "pin_passcode",
-            help = if (fixes.isEmpty()) t("settingsMore.portWirelessNote") else null,
+            help = if (fixes.isEmpty() && country == "US") t("settingsMore.portWirelessNote") else null,
         ) { onForm(form.copy(pinPasscode = it)) }
     }
     field(form.street, t("settingsMore.streetAddress"), key = "service_street") {
@@ -681,7 +681,7 @@ internal fun StartPortDialog(
                         label = t(
                             "settingsMore.canBeTransferred",
                             "number" to formatPhone(checkedE164),
-                        ) + (if (wireless) t("settingsMore.wirelessRequires") else ""),
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     if (!verdict.messaging_capable) {
@@ -773,7 +773,7 @@ internal fun StartPortDialog(
                             }
                         }
                     },
-                    enabled = !pending && form.isComplete(wireless),
+                    enabled = !pending && form.isComplete(needsTransferPin(verdict.country ?: company.country, wireless)),
                 ) {
                     Text(
                         if (pending) {
@@ -828,6 +828,7 @@ private fun FixPortSheet(
     val hasDocuments = port.has_loa && port.has_invoice
     val hasNewDocuments = DOCUMENT_KINDS.all { it !in fixes || it in sent }
     val asksForPin = port.is_wireless || "pin_passcode" in fixes
+    val needsPin = needsTransferPin(port.country, port.is_wireless) || "pin_passcode" in fixes
     // One the carrier turned down has to be typed again, or the same wrong one goes out.
     val onFile = setOfNotNull(
         "account_number".takeIf { port.has_account_number },
@@ -912,7 +913,7 @@ private fun FixPortSheet(
                     }
                 },
                 enabled = !pending && !uploading && hasDocuments && hasNewDocuments &&
-                    form.isComplete(asksForPin, onFile),
+                    form.isComplete(needsPin, onFile),
             ) { Text(t(if (pending) "settingsMore.resubmitting" else "settingsMore.resubmit")) }
         }
     }

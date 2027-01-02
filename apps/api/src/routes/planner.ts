@@ -18,7 +18,7 @@ import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } fr
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { visitTexts } from "../tasks/visit-texts";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
-import type { StoredPlan } from "../tasks/dispatch";
+import type { OpenOffer, StoredPlan } from "../tasks/dispatch";
 import { textOffers } from "../messaging/offers";
 import type { StoredOffer } from "../messaging/offers";
 import { date, localTime, PUBLISH_ISSUES, range, readPlan, refusal } from "./dispatch";
@@ -137,6 +137,14 @@ const shiftDay = (day: string, by: number) => new Date(Date.parse(day) + by * 86
 
 const asPlanned = (row: SavedBlock): StoredPlan["blocks"][number] => ({ ...row, visit: false, address_confirmed: false });
 
+/** The plan with what customers were offered, for everything that shows a week or fills one. */
+async function readWeek(c: Context<AppEnv>, args: z.output<typeof range>): Promise<StoredPlan> {
+  const [plan, offers] = await Promise.all([readPlan(c, args), getDb(getEnv(c.env)).rpc("api_visit_offers", {
+    p_company_id: c.get("companyId"), p_task_id: null, p_conversation_id: null,
+  })]);
+  return { ...plan, offers: unwrap<OpenOffer[]>(offers, "offered times") };
+}
+
 /** Bookings a request names outside the days it asks for, so moving one keeps what it holds and Undo can put it back. */
 async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string, blocks: StoredPlan["blocks"], ids: string[]): Promise<StoredPlan["blocks"]> {
   const here = new Set(blocks.map((block) => block.id));
@@ -188,7 +196,7 @@ async function tellLater(c: Context<AppEnv>, name: string, tell: () => Promise<v
 export const plannerRoutes = new Hono<AppEnv>();
 
 plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c) => {
-  const plan = await readPlan(c, parseWith(range, c.req.query()));
+  const plan = await readWeek(c, parseWith(range, c.req.query()));
   return c.json(plannerWeek(plan, Date.now()));
 });
 
@@ -198,7 +206,7 @@ plannerRoutes.get("/planner/move", requireCapability("conversations.note"), asyn
   const now = Date.now();
   // The two weeks on screen, to say which of their days are full, and two weeks from the first day to try.
   const monday = shiftDay(from, -((new Date(from).getUTCDay() + 6) % 7));
-  const [shown, following] = await Promise.all([readPlan(c, { day: monday, days: 14 }), readPlan(c, { day: to ?? from, days: 14 })]);
+  const [shown, following] = await Promise.all([readWeek(c, { day: monday, days: 14 }), readPlan(c, { day: to ?? from, days: 14 })]);
   const { today } = plannerWeek(shown, now);
   if (from < today || (to && to < today)) throw refusal("hours");
   if ([person, giveTo].some((asked) => asked && !shown.members.some((member) => member.id === asked))) throw refusal("not_found");
@@ -211,7 +219,7 @@ plannerRoutes.get("/planner/late", requireCapability("conversations.note"), asyn
   const { person, by } = parseWith(lateRequest, c.req.query());
   const now = Date.now();
   // Today is yesterday or tomorrow in some places, compared with the server.
-  const plan = await readPlan(c, { day: shiftDay(new Date(now).toISOString().slice(0, 10), -1), days: 4 });
+  const plan = await readWeek(c, { day: shiftDay(new Date(now).toISOString().slice(0, 10), -1), days: 4 });
   if (!plan.members.some((member) => member.id === person)) throw refusal("not_found");
   const late = { date: plannerWeek(plan, now).today, person };
   const db = getDb(getEnv(c.env));
@@ -228,7 +236,7 @@ plannerRoutes.get("/planner/fill", requireCapability("conversations.note"), asyn
   const { from, people, carry } = parseWith(fillRequest, c.req.query());
   const now = Date.now();
   const [before, plan] = await Promise.all([
-    readPlan(c, { day: shiftDay(from, -14), days: 14 }), readPlan(c, { day: from, days: 14 }),
+    readPlan(c, { day: shiftDay(from, -14), days: 14 }), readWeek(c, { day: from, days: 14 }),
   ]);
   if (from < plannerWeek(plan, now).today) throw refusal("hours");
   if (people?.some((asked) => !plan.members.some((member) => member.id === asked))) throw refusal("not_found");
@@ -307,7 +315,7 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const shown = new Set(plan.days.map((day) => day.date));
   const [farDay] = body.save.map((entry) => entry.date).filter((day) => !shown.has(day)).toSorted();
   const [week, laterWeek] = await Promise.all([body, farDay && { ...body, day: farDay }]
-    .map(async (days) => days ? [plannerWeek(await readPlan(c, days), Date.now())] : []));
+    .map(async (days) => days ? [plannerWeek(await readWeek(c, days), Date.now())] : []));
   const saved = new Set(changes.map((change) => change.id));
   const texted = await textOffers(db, companyId, offers);
   return c.json({
@@ -350,7 +358,7 @@ plannerRoutes.put("/planner/hours", requireCapability("settings.manage"), async 
     p_shifts: body.hours ? ownShifts(body.hours, plan.business_hours ?? companySettingDefault("business_hours"), member.shifts ?? {}) : {},
   }), "save working hours");
   if (saved !== "ok") throw refusal("not_found");
-  return c.json(plannerWeek(await readPlan(c, body), Date.now()));
+  return c.json(plannerWeek(await readWeek(c, body), Date.now()));
 });
 
 /** Days somebody is away. Anybody says it for themselves, and an owner or an admin for everybody. */
@@ -368,7 +376,7 @@ plannerRoutes.post("/planner/time-off", requireCapability("conversations.read"),
   if (!body.undo) await tellLater(c, "time-off-alert", () => tellTimeOff(env, db, off, saved.visits));
   return c.json({
     id: saved.id, visits: saved.visits, first_visit: saved.first_visit,
-    week: plannerWeek(await readPlan(c, body), Date.now()),
+    week: plannerWeek(await readWeek(c, body), Date.now()),
   });
 });
 
@@ -383,5 +391,5 @@ plannerRoutes.delete("/planner/time-off/:id", requireCapability("conversations.r
   if (gone.outcome !== "ok") throw refusal("time_off");
   const off = { companyId, actorId, assigneeId: gone.assignee_id, from: gone.from, to: gone.to };
   if (query.undo === "false") await tellLater(c, "time-off-alert", () => tellTimeOff(env, db, off, null));
-  return c.json({ week: plannerWeek(await readPlan(c, query), Date.now()) });
+  return c.json({ week: plannerWeek(await readWeek(c, query), Date.now()) });
 });

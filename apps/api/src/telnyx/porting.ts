@@ -1,4 +1,8 @@
-import { registrationPhone, registrationPostalCode } from "@loonext/shared";
+import {
+  carrierAsksByText,
+  registrationPhone,
+  registrationPostalCode,
+} from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { TelnyxApiError, telnyxRequest, telnyxUpload } from "./client";
@@ -825,7 +829,7 @@ async function runPortConfirmSteps(
     env,
     db,
     submitted.company_id,
-    portSubmittedCopy(submitted.phone_e164, env),
+    portSubmittedCopy(submitted.phone_e164, env, carrierAsksByText(submitted)),
   );
   return submitted;
 }

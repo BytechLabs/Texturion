@@ -362,6 +362,7 @@ export const settingsMoreEn = {
   portRowDocuments: "Add your authorization and a recent bill",
   portRowProblems: "{count} things to fix",
   portRowDate: "{date}",
+  portRowAnswerText: "Reply Yes to your carrier's text",
   portRowWaiting: "Waiting for your current carrier",
   portRowTexting: "Turning on texting",
   portMoving: "Moving",
@@ -379,6 +380,8 @@ export const settingsMoreEn = {
   /* One banner per state the transfer can be in. */
   portStateSubmitted:
     "Transfer in progress. We've sent the request to your current carrier. They usually respond within a couple of business days. Your number still works on your old carrier for now.",
+  portStateSubmittedMobile:
+    "Your carrier will text {number}. Reply Yes within 90 minutes, or they cancel the transfer. Leave your current SIM in your phone until the number moves.",
   portStateFocConfirmed: "Your number moves to Loonext on {date}. We'll email you when it does.",
   portStateNumberSwitched:
     "Your number moved to Loonext. We're turning on texting now, usually about 10 minutes, occasionally a business day or two. We'll email you the moment it's ready.",
@@ -774,6 +777,7 @@ export const settingsMoreEn = {
   startPortCarrierAccount: "Your current carrier account",
   startPortAccountHolder: "Account holder",
   startPortTransferPin: "Transfer PIN",
+  transferPinIfAny: "Transfer PIN (if you have one)",
   startPortWirelessNote: "Get the transfer PIN from your current carrier.",
   startPortServiceAddress: "Service address on file",
   startPortAddressNote:
@@ -1354,6 +1358,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   portRowDocuments: "Ajoutez votre autorisation et une facture récente",
   portRowProblems: "{count} choses à corriger",
   portRowDate: "Le {date}",
+  portRowAnswerText: "Répondez Oui au texto de votre fournisseur",
   portRowWaiting: "Réponse attendue de votre fournisseur actuel",
   portRowTexting: "Activation des textos",
   portMoving: "En transfert",
@@ -1368,6 +1373,8 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
 
   portStateSubmitted:
     "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez votre ancien fournisseur pour l'instant.",
+  portStateSubmittedMobile:
+    "Votre fournisseur enverra un texto au {number}. Répondez Oui dans les 90 minutes, sinon il annule le transfert. Laissez votre carte SIM actuelle dans votre téléphone tant que le numéro n'est pas transféré.",
   portStateFocConfirmed: "Votre numéro passe à Loonext le {date}. Nous vous écrirons à ce moment-là.",
   portStateNumberSwitched:
     "Votre numéro est passé à Loonext. Nous activons les textos, généralement en une dizaine de minutes, parfois en un ou deux jours ouvrables. Nous vous écrirons dès que ce sera prêt.",
@@ -1781,6 +1788,7 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   startPortCarrierAccount: "Votre compte chez votre fournisseur actuel",
   startPortAccountHolder: "Titulaire du compte",
   startPortTransferPin: "NIP de transfert",
+  transferPinIfAny: "NIP de transfert (si vous en avez un)",
   startPortWirelessNote: "Demandez le NIP de transfert à votre fournisseur actuel.",
   startPortServiceAddress: "Adresse du service au dossier",
   startPortAddressNote:

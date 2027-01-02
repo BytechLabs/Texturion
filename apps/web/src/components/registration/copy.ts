@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE } from "@loonext/shared";
 
 import { makeTranslate } from '@/i18n/translate';
+import type { MessageKey } from '@/i18n/provider';
 import type { Translate } from '@/i18n/translate';
 
 /**
@@ -77,6 +78,8 @@ export function provisioningWaitCopy(
   createdAtIso: string | null | undefined,
   now: number,
   t: Translate = EN,
+  /** What to say at first, where a heading already names the number. */
+  first: MessageKey = "shell.regNumberProvisioning",
 ): string {
   const created = createdAtIso ? Date.parse(createdAtIso) : Number.NaN;
   const elapsed = Number.isFinite(created) ? now - created : 0;
@@ -86,5 +89,5 @@ export function provisioningWaitCopy(
   if (elapsed >= 90_000) {
     return t("shell.regWaitStill");
   }
-  return t("shell.regNumberProvisioning");
+  return t(first);
 }
