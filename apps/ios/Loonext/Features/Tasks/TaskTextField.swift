@@ -75,7 +75,7 @@ struct TaskTextField: View {
             .lineLimit(1 ... 12)
             .submitLabel(isMultiline ? .return : .done)
             .focused($focused)
-            .onAppear { if startsFocused { focused = true } }
+            .startsFocused($focused, if: startsFocused)
             .accessibilityLabel(text.isEmpty ? offer : name)
             .padding(.vertical, 12)
             .frame(minHeight: 44)

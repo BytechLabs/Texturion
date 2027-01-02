@@ -144,6 +144,15 @@ struct PayoutOnboarding: Codable, Sendable {
 
 // MARK: - One request
 
+/// Their bank took the money back, or has decided since (D365).
+struct PaymentDispute: Codable, Sendable {
+    /// Until when to answer in Stripe. Nil once that is done, or too late.
+    var answer_by: String?
+    /// "won" or "lost". Nil while the bank decides.
+    var outcome: String?
+    var closed_at: String?
+}
+
 /// A row of `payment_requests`, as GET/POST return it.
 struct PaymentRequest: Codable, Sendable, Identifiable {
     let id: String
@@ -170,12 +179,15 @@ struct PaymentRequest: Codable, Sendable, Identifiable {
     var failed_text: FailedText? = nil
     var refunded_at: String?
     var amount_refunded_cents: Int?
+    /// Nil for one that was won: the payment is what it was before.
     var disputed_at: String?
+    /// Their bank took the money back, or has decided since (D365).
+    var dispute: PaymentDispute? = nil
     var cancelled_at: String?
     @Default<DefaultEmptyString> var expires_at: String
     @Default<DefaultEmptyString> var created_at: String
     var created_by: String?
-    /// #722: What this member may do to the request now (mark_paid, remind, cancel, mark_unpaid). Nil from an older API, and nil keeps the screen's own check.
+    /// #722: What this member may do to the request now (mark_paid, remind, cancel, mark_unpaid, answer_dispute, export_history). Nil from an older API, and nil keeps the screen's own check.
     var allowed_actions: [String]? = nil
     /// Who owes it. Only on the workspace's own list, not on a thread's.
     var contact: PaymentContact? = nil

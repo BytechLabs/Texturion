@@ -333,6 +333,7 @@
     "DELETE /v1/members/:id": ["They lose access now. Their messages stay.", "Cette personne perd l'accès. Ses messages restent."],
     "POST /v1/planner/time-off": ["Visits already booked on those days stay booked.", "Les visites déjà prévues ces jours-là restent prévues."],
     "POST /v1/on-call": ["After hours, calls may ring only the person on call, depending on your settings.", "En dehors des heures, les appels peuvent faire sonner seulement le téléphone de la personne de garde, selon vos réglages."],
+    "DELETE /v1/on-call/:id": ["After hours, calls may ring everyone or go to voicemail, depending on your settings.", "En dehors des heures, les appels peuvent faire sonner tout le monde ou aller à la messagerie vocale, selon vos réglages."],
     "POST /v1/tasks/:id/checklist": ["On a task that repeats, the later ones get these items too.", "Pour une tâche qui se répète, les suivantes reçoivent aussi ces éléments."],
     "PATCH /v1/tasks/:id/checklist/:lineId text": ["On a task that repeats, the later ones get the new words too.", "Pour une tâche qui se répète, les suivantes reçoivent aussi le nouveau texte."],
     "DELETE /v1/tasks/:id/checklist/:lineId": ["On a task that repeats, the item comes off the later ones too.", "Pour une tâche qui se répète, l'élément est aussi retiré des suivantes."],

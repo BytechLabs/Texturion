@@ -121,6 +121,16 @@ fun moneyCurrency(account: PayoutAccount?, country: String?): BillingCurrency =
  * stale one from, because the timestamps survive a cache round-trip and a
  * derived string is only as fresh as the fetch that brought it.
  */
+/** Their bank took the money back, or has decided since (D365). */
+@Serializable
+data class PaymentDispute(
+    /** Until when to answer in Stripe. Null once that is done, or too late. */
+    val answer_by: String? = null,
+    /** "won" or "lost". Null while the bank decides. */
+    val outcome: String? = null,
+    val closed_at: String? = null,
+)
+
 @Serializable
 data class PaymentRequest(
     val id: String,
@@ -140,14 +150,16 @@ data class PaymentRequest(
     val refunded_at: String? = null,
     /** Null unless refunded; a PARTIAL refund is less than [amount_cents]. */
     val amount_refunded_cents: Int? = null,
+    /** Null for one that was won: the payment is what it was before. */
     val disputed_at: String? = null,
+    val dispute: PaymentDispute? = null,
     val cancelled_at: String? = null,
     val reminded_at: String? = null,
     val failed_text: FailedText? = null,
     val expires_at: String? = null,
     val created_at: String? = null,
     val created_by: String? = null,
-    /** #722: what this member may do to the request now (mark_paid, remind, cancel, mark_unpaid); null from an older API. */
+    /** #722: what this member may do to the request now (mark_paid, remind, cancel, mark_unpaid, answer_dispute, export_history); null from an older API. */
     val allowed_actions: List<String>? = null,
     /** Who owes it. Only on the workspace's own list, not on a thread's. */
     val contact: PaymentContact? = null,

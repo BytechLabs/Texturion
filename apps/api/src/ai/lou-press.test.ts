@@ -67,14 +67,20 @@ function world() {
   const reply = { name: "Thanks" };
   const avery = { name: "Avery Stone" };
   const asked: LouQuery[] = [];
+  /** What the rota answers about a shift: whether its person is on call over all of it already, and whether another reads the same. Null is an answer that is neither yes nor no. */
+  const rota: { held: boolean | null; twin: boolean | null } = { held: false, twin: false };
   const reader: LouReader = {
     read(query) {
       asked.push(query);
+      if (query.text.includes(" as lou_holds")) return Promise.resolve([{ lou_holds: rota.held }]);
+      if (query.text.includes(" as lou_twin from ")) return Promise.resolve([{ lou_twin: rota.twin }]);
       const table = /from "([a-z_]+)" as r/u.exec(query.text)?.[1] ?? "";
       const all = !query.text.includes(" as r where ");
       // Whose a row on the team is, is asked for one row by its id.
       const whose = query.text.includes(" as lou_whose,");
-      const wanted = whose ? [String(query.values[0])] : (query.values.find((value): value is string[] => Array.isArray(value)) ?? []);
+      // So is whether a record is there at all, before its state is judged.
+      const byId = whose || query.text.startsWith("select r.id::text as lou_id from ");
+      const wanted = byId ? [String(query.values[0])] : (query.values.find((value): value is string[] => Array.isArray(value)) ?? []);
       const held: Record<string, () => LouRow[]> = {
         company_members: () => [
           { lou_id: SAMS_ROW, lou_part: null, name: "Sam Sample", role: "member", gone: false, lou_from: [SAM], lou_whose: SAM, lou_left: false, lou_stays: "member" },
@@ -149,7 +155,7 @@ function world() {
     if (request.method === "PATCH" && request.path === `/v1/contacts/${AVERY}` && typeof body.name === "string") avery.name = body.name;
     return Promise.resolve(answer ?? { status: 200, code: null });
   };
-  return { tasks, people, avery, reader, asked, sent, send, answers };
+  return { tasks, people, avery, reader, asked, sent, send, answers, rota };
 }
 
 type Kept = Record<string, unknown> & { id: string; status: string };
@@ -1207,6 +1213,32 @@ describe("a press for who is on call", () => {
     const pressed = await louPressOne(kept(1), p.as);
     expect(pressed.outcome).not.toBe("done");
     expect(p.sent).toEqual([]);
+  });
+
+  it.each([
+    ["on call over all of that time by now", true],
+    ["somebody of whom that cannot be read", null],
+  ])("does not put somebody on call who is %s, though their card was true when it was made", async (_what, held) => {
+    const p = await pressing([put()], { role: "owner" });
+    // A colleague put them down in the app while the card waited, or the same was asked of Lou twice and the other card was pressed first.
+    p.rota.held = held;
+    const pressed = await louPressOne(kept(1), p.as);
+    expect(pressed.outcome).not.toBe("done");
+    expect(p.sent).toEqual([]);
+    // It asked with the request's own person and times, as the person pressing.
+    expect(p.asked.filter((query) => query.text.includes(" as lou_holds")).map((query) => query.values)).toEqual([[SAM, shift.starts_at, shift.ends_at]]);
+  });
+
+  it.each([
+    ["has one beside it that reads the same by now", true],
+    ["may have one beside it, for all the answer says", null],
+  ])("does not take a shift away that %s", async (_what, twin) => {
+    const p = await pressing([off()], { role: "owner" });
+    p.rota.twin = twin;
+    const pressed = await louPressOne(kept(1), p.as);
+    expect(pressed.outcome).not.toBe("done");
+    expect(p.sent).toEqual([]);
+    expect(p.asked.filter((query) => query.text.includes(" as lou_twin from ")).map((query) => query.values)).toEqual([[SAMS_SHIFT]]);
   });
 
   it("is an owner's or an admin's press, whoever the card was kept for", async () => {

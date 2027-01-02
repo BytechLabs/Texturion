@@ -9,10 +9,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.loonext.android.AppGraph
+import com.loonext.android.BuildConfig
 import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.features.contacts.ContactMutations
+import com.loonext.android.features.contacts.ExportHistoryDialog
 import com.loonext.android.features.payments.PaymentChanger
 import com.loonext.android.features.payments.PaymentRequest
 import com.loonext.android.features.payments.PaymentsRepository
@@ -71,6 +74,7 @@ fun threadPayments(
      * draws by rendering nothing but the banner for that role.
      */
     canAct: Boolean,
+    isOwner: Boolean,
     /** Snackbar. Carries the API's own words on a refusal, never a paraphrase. */
     onNotice: (String) -> Unit,
     /** A change that can be taken back: what happened, and the way back. */
@@ -180,10 +184,19 @@ fun threadPayments(
         onSent()
     }
     val open = formOpen && canAct && account != null
+    var exportingFor by remember(conversationId) { mutableStateOf<String?>(null) }
+    exportingFor?.let { contactId ->
+        ExportHistoryDialog(
+            remember(graph) { ContactMutations(graph.api, BuildConfig.API_URL) }, companyId, contactId, isOwner,
+            onDismiss = { exportingFor = null },
+        )
+    }
     var sending by remember(conversationId) { mutableStateOf(false) }
     return MoneyPart(
         rows = rows,
-        lines = paymentRowsToShow(rows).map { paymentLine(it, changer.takeIf { canAct }, onWrite) },
+        lines = paymentRowsToShow(rows).map { row ->
+            paymentLine(row, changer.takeIf { canAct }, onWrite, onExport = { exportingFor = row.contact_id })
+        },
         // Nobody can tell whether one that is on its way went out.
         onClose = if (open) ({ if (!sending) onCloseForm() }) else null,
         failed = requestsState is LoadState.Failed,

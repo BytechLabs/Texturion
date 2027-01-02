@@ -297,12 +297,10 @@ export function announceAppAccess(c: Context<AppEnv>, access: AppAccess): void {
 }
 
 /**
- * Where an email about a connected app leads. The page where a connection is
- * ended is not built yet, and an email links only to a page that exists, so
- * until then this is Settings, where that page will be listed. No app goes on
- * our list before this is the page itself: account-notices.test.ts holds that.
+ * Where an email about a connected app leads: the page where a connection is
+ * paused and ended. Whoever an app works for reaches it, a crew member too.
  */
-export const APP_CONNECTIONS_PATH = "/settings";
+export const APP_CONNECTIONS_PATH = "/settings/webhooks";
 
 /** Who an email about a connected app is written to. */
 type AppConnectedTold =

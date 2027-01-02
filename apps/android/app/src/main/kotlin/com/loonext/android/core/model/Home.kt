@@ -323,6 +323,14 @@ data class ForYouTotals(
     val follow_ups: Int = 0,
 )
 
+/** A card payment their bank took back, and until when Stripe takes an answer (D365). */
+@Serializable
+data class ForYouDispute(
+    val conversation_id: String,
+    val answer_by: String,
+    val contact: ContactSummary,
+)
+
 @Serializable
 data class ForYouTextAlert(
     val conversation_id: String,
@@ -339,6 +347,8 @@ data class ForYou(
      */
     val follow_ups: List<ForYouFollowUp> = emptyList(),
     val text_alerts: List<ForYouTextAlert> = emptyList(),
+    /** Only for somebody who can answer them, soonest first. */
+    val disputes: List<ForYouDispute> = emptyList(),
     /** Unsent texts for customers who still believe what they were told before. */
     val not_told: List<TextOffer> = emptyList(),
     val waiting_on_you: List<ForYouWaiting> = emptyList(),

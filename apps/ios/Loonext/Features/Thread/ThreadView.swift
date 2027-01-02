@@ -712,6 +712,9 @@ private struct ThreadBody: View {
             .modifier(
                 ThreadPaymentsHost(
                     api: graph.api,
+                    contacts: ContactMutations(
+                        api: graph.api, multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
+                    ),
                     companyId: detail.company_id,
                     conversationId: detail.id,
                     role: viewerRole(detail),

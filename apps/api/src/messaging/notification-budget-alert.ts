@@ -45,6 +45,9 @@
  * email arriving mid-emergency.
  */
 
+import { letter } from "../email/readers";
+import type { EmailWords, WriteEmail } from "../email/readers";
+
 /** One 80%/100% crossing the threading RPC reported, for one channel. */
 export interface BudgetCrossing {
   channel: "email" | "push";
@@ -103,82 +106,122 @@ export interface BudgetCopyArgs {
 }
 
 /**
- * What the owner and admins are told.
+ * What the owner and admins are told: which alerts, what still works, and where to look.
  *
- * The limit is quoted because a number is checkable and "your limit" is not,
- * and because it is the thing to argue with when they reply asking for more.
- * "Midnight" is theirs: #343 made the day boundary the company's own timezone,
- * so this is accurate wherever they are rather than at 5pm in Vancouver.
+ * The limit is quoted, because it is the thing to argue with when they reply asking for more.
+ * "Midnight" is theirs: the day ends where the business is (#343).
  */
-export function budgetAlertCopy(args: BudgetCopyArgs): {
-  subject: string;
-  text: string;
-} {
-  const { companyName, channel, threshold, limit, inboxUrl } = args;
-  const busy =
-    `${companyName} is having an unusually busy day for new text ` +
-    `conversations.`;
-  // Said at every threshold on both channels, because it is the one fact that
-  // makes the rest survivable and the one an alarmed reader will forget.
+export const budgetAlertCopy = (args: BudgetCopyArgs): WriteEmail => (locale) =>
+  locale === "fr-CA" ? french(args) : english(args);
+
+function english({ companyName, channel, threshold, limit, inboxUrl }: BudgetCopyArgs): EmailWords {
+  const busy = `${companyName} is having an unusually busy day for new texts.`;
+  const inboxHolds = "Every text still lands in your Loonext inbox. Only the alerts have a limit.";
+  const spam = "If you didn't expect this many texts, look for spam in the inbox.";
+  const raiseIt = "If days like this are normal for you, reply to this email and we will raise your limit.";
+  const inbox = `Open your inbox: ${inboxUrl}`;
+
+  if (channel === "email") {
+    return threshold === 80
+      ? {
+          subject: `${companyName} is nearing today's email alert limit`,
+          text: letter(
+            `${busy} You have used about 80% of today's ${limit} email alerts.`,
+            "If it keeps up, email alerts pause until midnight. Your team's phones keep buzzing, " +
+              "because those alerts have a much higher limit of their own.",
+            inboxHolds,
+            `${spam} ${raiseIt}`,
+            inbox,
+          ),
+        }
+      : {
+          subject: `${companyName} has reached today's email alert limit`,
+          text: letter(
+            `${busy} You have used all ${limit} of today's email alerts, so email alerts are paused until midnight.`,
+            "Your team's phones are still buzzing for new texts. Those alerts have a much higher limit of their own.",
+            inboxHolds,
+            inbox,
+          ),
+        };
+  }
+  return threshold === 80
+    ? {
+        subject: `${companyName} is nearing today's push alert limit`,
+        text: letter(
+          `${busy} You have used about 80% of today's ${limit} push alerts.`,
+          "If it keeps up, your team's phones stop buzzing for new texts until midnight. If they " +
+            "do go quiet, work from the inbox for the rest of the day.",
+          inboxHolds,
+          `${spam} ${raiseIt}`,
+          inbox,
+        ),
+      }
+    : {
+        subject: `${companyName}'s phones have stopped buzzing for new texts today`,
+        text: letter(
+          `${busy} You have used all ${limit} of today's push alerts, so push alerts for new texts are paused until midnight.`,
+          "Every text still lands in your Loonext inbox, so work from there for the rest of today.",
+          `${spam} ${raiseIt}`,
+          inbox,
+        ),
+      };
+}
+
+function french({ companyName, channel, threshold, limit, inboxUrl }: BudgetCopyArgs): EmailWords {
+  const busy = `${companyName} reçoit beaucoup plus de nouveaux textos que d’habitude aujourd’hui.`;
   const inboxHolds =
-    `Every text still lands in your Loonext inbox exactly as normal. ` +
-    `Nothing is dropped, delayed or lost. This limit is only on the alerts.`;
+    "Tous les textos arrivent toujours dans votre boîte de réception Loonext. Seules les alertes ont une limite.";
+  const spam = "Si vous n’attendiez pas autant de textos, vérifiez s’il y a des textos indésirables dans la boîte de réception.";
   const raiseIt =
-    `If days like this are becoming normal for you, reply to this email and ` +
-    `we will raise your limit.`;
+    "Si de telles journées sont normales pour vous, répondez à ce courriel et nous augmenterons votre limite.";
+  const inbox = `Ouvrir la boîte de réception : ${inboxUrl}`;
 
-  if (channel === "email" && threshold === 80) {
-    return {
-      subject: `${companyName} is nearing today's email alert limit`,
-      text:
-        `Hi,\n\n${busy} You have used about 80% of today's ${limit} email ` +
-        `alerts.\n\nIf it keeps up, EMAIL alerts pause until midnight. Your ` +
-        `crew's phones keep buzzing either way. Push notifications run on a ` +
-        `separate, much higher limit and are not affected.\n\n${inboxHolds}` +
-        `\n\nThere is nothing you need to fix. If you are not expecting this ` +
-        `much volume, open the inbox and check for spam conversations. ${raiseIt}` +
-        `\n\nOpen your inbox: ${inboxUrl}\n\nLoonext`,
-    };
+  if (channel === "email") {
+    return threshold === 80
+      ? {
+          subject: `${companyName} approche de la limite d’alertes par courriel d’aujourd’hui`,
+          text: letter(
+            `${busy} Vous avez utilisé environ 80 % des ${limit} alertes par courriel permises aujourd’hui.`,
+            "Si cela continue, les alertes par courriel s’arrêteront jusqu’à minuit. Les téléphones de " +
+              "votre équipe continueront de vibrer, car leurs alertes ont leur propre limite, bien plus haute.",
+            inboxHolds,
+            `${spam} ${raiseIt}`,
+            inbox,
+          ),
+        }
+      : {
+          subject: `${companyName} a atteint la limite d’alertes par courriel d’aujourd’hui`,
+          text: letter(
+            `${busy} Vous avez utilisé les ${limit} alertes par courriel permises aujourd’hui. Elles sont ` +
+              "donc arrêtées jusqu’à minuit.",
+            "Les téléphones de votre équipe vibrent toujours pour les nouveaux textos. Leurs alertes " +
+              "ont leur propre limite, bien plus haute.",
+            inboxHolds,
+            inbox,
+          ),
+        };
   }
-
-  if (channel === "email" && threshold === 100) {
-    return {
-      subject: `${companyName} has reached today's email alert limit`,
-      text:
-        `Hi,\n\n${busy} You have used all ${limit} of today's email alerts, ` +
-        `so email alerts are paused until midnight.\n\nYour crew's phones are ` +
-        `still buzzing. Push notifications run on a separate, much higher ` +
-        `limit and are unaffected by this, so the team is still being told ` +
-        `about new texts.\n\n${inboxHolds}\n\nOpen your inbox: ${inboxUrl}` +
-        `\n\nLoonext`,
-    };
-  }
-
-  if (channel === "push" && threshold === 80) {
-    return {
-      subject: `${companyName} is nearing today's push alert limit`,
-      text:
-        `Hi,\n\n${busy} You have used about 80% of today's ${limit} push ` +
-        `notifications, which is a very high number and not a level a normal ` +
-        `day reaches.\n\nIf it keeps up, your crew's phones will stop buzzing ` +
-        `for new texts until midnight. That is the alert that matters, so it ` +
-        `is worth knowing before it happens.\n\n${inboxHolds} If the phones ` +
-        `do go quiet, work from the inbox directly for the rest of the day.` +
-        `\n\n${raiseIt}\n\nOpen your inbox: ${inboxUrl}\n\nLoonext`,
-    };
-  }
-
-  // push / 100 — the one that actually costs them something.
-  return {
-    subject: `${companyName}'s phones have stopped buzzing for new texts today`,
-    text:
-      `Hi,\n\n${busy} You have used all ${limit} of today's push ` +
-      `notifications, so push alerts for new texts are paused until ` +
-      `midnight. Your crew's phones will not buzz for a new text until ` +
-      `then.\n\n${inboxHolds} Open it directly and work from there for the ` +
-      `rest of today. That is the reliable place to see everything, and it ` +
-      `is complete.\n\nA day this busy is unusual. If it is not a surprise, ` +
-      `reply to this email and we will raise your limit; if it is, check the ` +
-      `inbox for spam conversations.\n\nOpen your inbox: ${inboxUrl}\n\nLoonext`,
-  };
+  return threshold === 80
+    ? {
+        subject: `${companyName} approche de la limite d’alertes d’aujourd’hui sur les téléphones`,
+        text: letter(
+          `${busy} Vous avez utilisé environ 80 % des ${limit} alertes permises aujourd’hui sur les téléphones.`,
+          "Si cela continue, les téléphones de votre équipe ne vibreront plus pour les nouveaux textos " +
+            "jusqu’à minuit. Si cela arrive, travaillez dans la boîte de réception le reste de la journée.",
+          inboxHolds,
+          `${spam} ${raiseIt}`,
+          inbox,
+        ),
+      }
+    : {
+        subject: `Les téléphones de ${companyName} ne vibrent plus pour les nouveaux textos aujourd’hui`,
+        text: letter(
+          `${busy} Vous avez utilisé les ${limit} alertes permises aujourd’hui sur les téléphones. Elles ` +
+            "sont donc arrêtées jusqu’à minuit.",
+          "Tous les textos arrivent toujours dans votre boîte de réception Loonext. Travaillez-y le " +
+            "reste de la journée.",
+          `${spam} ${raiseIt}`,
+          inbox,
+        ),
+      };
 }

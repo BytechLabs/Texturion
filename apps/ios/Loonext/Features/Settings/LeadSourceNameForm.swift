@@ -53,7 +53,7 @@ struct LeadSourceNameForm: View {
             .frame(minHeight: 44)
             InlineError(problem)
         }
-        .onAppear { isFocused = true }
+        .startsFocused($isFocused)
     }
 
     private func save() {

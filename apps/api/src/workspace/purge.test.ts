@@ -352,10 +352,10 @@ describe(purgeClosedWorkspaces, () => {
 
       expect(emails).toHaveLength(1);
       expect(emails[0].text).toContain(
-        "could not confirm removal of 2 linked calendar copies",
+        "could not confirm that 2 events we copied to your calendar are gone",
       );
       expect(emails[0].text).toContain(
-        "This receipt confirms erasure from Loonext only",
+        "This email confirms only what was erased at Loonext.",
       );
     });
 
@@ -384,7 +384,7 @@ describe(purgeClosedWorkspaces, () => {
 
       expect(emails).toHaveLength(1);
       expect(emails[0].text).toContain(
-        "could not confirm removal of 3 linked calendar copies",
+        "could not confirm that 3 events we copied to your calendar are gone",
       );
     });
 

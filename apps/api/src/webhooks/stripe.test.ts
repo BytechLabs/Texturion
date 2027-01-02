@@ -597,12 +597,12 @@ describe("§9 event → state table", () => {
     expect(email.subject).toBe("One of your numbers is on hold");
     // It names the number, says the plan's figure, and never says "released" —
     // because nothing was.
-    expect(email.text).toContain("+14155550102");
+    expect(email.text).toContain("(415) 555-0102");
     expect(email.text).toContain("Your plan covers 1 number");
     expect(email.text).not.toMatch(/released|given up to|gone/i);
     // And it names both ways back on Starter.
-    expect(email.text).toContain("Move to Pro");
-    expect(email.text).toContain("paid extra number");
+    expect(email.text).toContain("move to Pro");
+    expect(email.text).toContain("pay for an extra number");
   });
 
   it("retries a failed held-number email after checkout provisions the number", async () => {
@@ -1506,7 +1506,7 @@ describe("§9 event → state table", () => {
         to: ["admin@example.com"],
         subject: expect.stringContaining("Votre paiement Loonext a échoué"),
         html: expect.stringContaining('<html lang="fr-CA">'),
-        text: expect.stringContaining("Mettez à jour votre mode de paiement"),
+        text: expect.stringContaining("Mettre à jour le mode de paiement"),
       }),
     ]));
   });

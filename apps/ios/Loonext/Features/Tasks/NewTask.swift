@@ -103,7 +103,7 @@ struct NewTaskSheet: View {
             createsWhenFound = false
             create()
         }
-        .onAppear { titleFocused = true }
+        .startsFocused($titleFocused)
         .task { await loadChoices() }
         .task { await readSource() }
         .task(id: draft.customer?.contactId) { await findConversation() }
