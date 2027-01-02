@@ -445,6 +445,7 @@ describe(snippetFromMessage, () => {
       id: "m1",
       direction: "note",
       automated: false,
+      sent_by_user_id: "user-1",
       body: "check the valves",
       created_at: T1,
       has_attachments: false,

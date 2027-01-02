@@ -85,7 +85,7 @@ export function FilterBar({
   return (
     <div className="space-y-2 border-b border-app-line px-3.5 py-2.5">
       <PageHeader
-        className="flex-nowrap"
+        className="flex-nowrap max-[339px]:gap-x-0.5"
         title={searching ? t("inbox.searchTitle") : t("inbox.title")}
         picking={picking}
         shown={

@@ -631,7 +631,7 @@ private struct CallerIdCard: View {
             Text(t(draftInvalid ? "settings.callerIdInvalid" : "settings.callerIdNewNameHelp"))
                 .font(.golos(12))
                 .foregroundStyle(draftInvalid ? AnyShapeStyle(BrandColor.destructive) : AnyShapeStyle(.secondary))
-            HStack(spacing: 8) {
+            WrappingRows(spacing: 8) {
                 Button(saving ? t("common.saving") : t("common.save"), action: saveName)
                     .buttonStyle(.filled)
                     .disabled(saving || draftInvalid)

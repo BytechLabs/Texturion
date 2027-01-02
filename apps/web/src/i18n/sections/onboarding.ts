@@ -63,8 +63,8 @@ export const onboardingEn = {
     "Carriers ask for this before you can text US numbers. Customers never see it.",
   hasEinLabel: "Do you have an {idName}?",
   einNameUs: "EIN",
-  einNameCa: "Business Number",
-  einQuestionCa: "EIN / Business Number",
+  einNameCa: "CRA business number",
+  einQuestionCa: "EIN or CRA business number",
   yes: "Yes",
   no: "No",
   einHintUs: "An EIN is the 9-digit tax ID the IRS gave your business.",
@@ -140,7 +140,6 @@ export const onboardingEn = {
     "US or Canadian local numbers only. Toll-free numbers can't be transferred here.",
   portGetNewInstead: "Get a new number instead",
   portChecking: "Checking your number…",
-  portEnterNumberError: "Enter your 10-digit US or Canadian number.",
   portCheckFailed:
     "We couldn't check this number just now. Try again in a moment.",
 
@@ -154,8 +153,9 @@ export const onboardingEn = {
   ifDifferent: "(if different)",
   portWirelessNote: "Get the transfer PIN for this mobile number from your current carrier.",
   portPinLabel: "Transfer PIN",
-  portCarrierMissing:
-    "Fill in the account holder, authorized person, and account number.",
+  portEntityNameRequired: "Enter the account holder.",
+  portAuthPersonRequired: "Enter the authorized person.",
+  portAccountNumberRequired: "Enter the account number.",
   portPinError: "Enter the transfer PIN from your current carrier.",
 
   // ── Port sub-wizard: the service address ──────────────────────────────────
@@ -163,7 +163,8 @@ export const onboardingEn = {
   portAddressSubtitle:
     "The address your carrier has for this number. Copy it from your latest bill.",
   suiteLabel: "Suite / unit",
-  portAddressMissing: "Fill in the street, city, {region}, and {postal}.",
+  portStateRequired: "Enter your state.",
+  portProvinceRequired: "Enter your province.",
 
   // ── Port sub-wizard: timing ───────────────────────────────────────────────
   portTimingTitle: "When should the switch happen?",
@@ -245,6 +246,7 @@ export const onboardingEn = {
    * translator can see them, and the day a locale can be resolved on the server
    * this becomes a change of argument rather than a re-extraction.
    */
+  tabSignIn: "Sign in",
   tabSignUp: "Create your account",
   tabResetPassword: "Reset your password",
   tabSetNewPassword: "Choose a new password",
@@ -306,16 +308,12 @@ export const onboardingEn = {
   bizStateRequiredCa: "Pick your province.",
   bizPostalRequiredUs: "Enter your ZIP code.",
   bizPostalRequiredCa: "Enter your postal code.",
-  bizPostalTooLong: "Keep it under 10 characters.",
   bizWebsiteTooLong: "Keep it under 255 characters.",
   bizEmailInvalid: "Enter a real email address.",
-  bizPhoneInvalid: "Enter a phone number carriers can reach you at.",
   bizLegalNameRequired: "Enter your legal business name.",
   /** `id` is EIN or Business Number — a registry's name, never translated. */
-  bizTaxIdRequired: "Enter your {id} (numbers and dashes are fine).",
   bizFirstNameRequired: "Enter your legal first name.",
   bizLastNameRequired: "Enter your legal last name.",
-  bizMobileInvalid: "Enter a US or Canadian mobile number.",
   bizWebsiteInvalid: "That doesn't look like a web address.",
 
   // The business-name step (§4.1).
@@ -526,13 +524,15 @@ export const onboardingEn = {
  * restriction in `packages/shared/src/locale.ts` governs SMS bodies, and
  * nothing on a web page is billed by the segment).
  *
- * Vocabulary held steady across this whole surface: **opérateur** for a
+ * Vocabulary held steady across this whole surface: **fournisseur** for a
  * telecom carrier, **texto** for a text message, **espace de travail** for the
- * workspace, **forfait** for a plan, **paramètres** for settings.
+ * workspace, **forfait** for a plan, **paramètres** for settings. The number
+ * customers text is **numéro d'affaires**: **numéro d'entreprise** is the tax
+ * number the CRA gives a business.
  */
 export const onboardingFr: Translated<typeof onboardingEn> = {
   signupSourceAnotherBusiness: "Une autre entreprise m'en a parlé",
-  signupSourceSearch: "Google ou un autre moteur de recherche",
+  signupSourceSearch: "Google ou un autre moteur",
   signupSourceSocial: "Les réseaux sociaux",
   signupSourceOther: "Ailleurs",
   signupSourcePrompt: "Comment avez-vous entendu parler de nous ?",
@@ -566,11 +566,11 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   businessAddressTitle: "L'adresse de votre entreprise",
   businessContactTitle: "Vos coordonnées",
   businessSubtitle:
-    "Les opérateurs l'exigent avant que vous puissiez texter des numéros américains. Vos clients ne le voient jamais.",
+    "Les fournisseurs l'exigent avant que vous puissiez texter des numéros américains. Vos clients ne le voient jamais.",
   hasEinLabel: "Avez-vous un {idName} ?",
   einNameUs: "EIN",
-  einNameCa: "numéro d'entreprise",
-  einQuestionCa: "EIN / numéro d'entreprise",
+  einNameCa: "Numéro d'entreprise de l'ARC",
+  einQuestionCa: "EIN ou un numéro d'entreprise de l'ARC",
   yes: "Oui",
   no: "Non",
   einHintUs:
@@ -582,7 +582,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   legalLastName: "Nom légal",
   mobileLabel: "Votre numéro de cellulaire",
   mobileHint: "Nous envoyons un code à 6 chiffres à ce numéro par texto.",
-  legalBusinessName: "Nom légal de l'entreprise",
+  legalBusinessName: "Dénomination sociale",
   streetLabel: "Adresse municipale",
   cityLabel: "Ville",
   stateLabel: "État",
@@ -597,7 +597,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   // ── Step: how customers hear from you ─────────────────────────────────────
   textingTitle: "Comment vos clients reçoivent de vos nouvelles",
   textingSubtitle:
-    "Les opérateurs lisent ces textes avant de vous approuver. Changez ce qui ne convient pas.",
+    "Les fournisseurs lisent ces textes avant de vous approuver. Changez ce qui ne convient pas.",
   messageFlowLabel: "Comment vos clients acceptent-ils de recevoir des textos ?",
   sample1Label: "Un texto que vous enverriez vraiment",
   sample2Label: "Un autre exemple",
@@ -617,13 +617,13 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   perMonth: "/mois",
   checkoutCanceled: "Le paiement a été annulé. Rien ne vous a été facturé.",
   soleProp1Number:
-    "Les opérateurs limitent les inscriptions de travailleurs autonomes à 1 " +
+    "Les fournisseurs limitent les inscriptions de travailleurs autonomes à 1 " +
     "numéro. Pro ajoute quand même des coéquipiers et des textos.",
   registrationFee: "Inscription aux États-Unis, une seule fois",
   numberInAreaCode: "Un numéro en ({code})",
   dueToday: "À payer aujourd'hui, avant taxes",
   usTextingStarts:
-    "Les textos vers les numéros américains commencent dès que les opérateurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
+    "Les textos vers les numéros américains commencent dès que les fournisseurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
   startsWhenMoved:
     "Votre numéro continue de fonctionner chez votre fournisseur actuel jusqu'au transfert, généralement de quelques jours ouvrables à environ deux semaines.",
   addOnsTitle: "Modules complémentaires",
@@ -651,36 +651,35 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
     "Numéros locaux américains ou canadiens seulement. Les numéros sans frais ne peuvent pas être transférés ici.",
   portGetNewInstead: "Obtenir un nouveau numéro à la place",
   portChecking: "Vérification de votre numéro…",
-  portEnterNumberError:
-    "Entrez votre numéro américain ou canadien à 10 chiffres.",
   portCheckFailed:
     "Impossible de vérifier ce numéro pour l'instant. Réessayez dans un moment.",
 
   // ── Port sub-wizard: the losing carrier's account ─────────────────────────
-  portCarrierTitle: "Votre compte chez l'opérateur actuel",
+  portCarrierTitle: "Votre compte chez le fournisseur actuel",
   portCarrierSubtitle: "Copiez ces renseignements de votre dernière facture.",
   portEntityNameLabel: "Titulaire du compte",
   portAuthPersonLabel: "Personne autorisée",
   portAccountNumberLabel: "Numéro de compte",
-  portBillingPhoneLabel: "Numéro de téléphone de facturation",
+  portBillingPhoneLabel: "Téléphone de facturation",
   ifDifferent: "(s'il est différent)",
   portWirelessNote: "Demandez à votre fournisseur actuel le NIP de transfert de ce numéro de cellulaire.",
   portPinLabel: "NIP de transfert",
-  portCarrierMissing:
-    "Remplissez le titulaire du compte, la personne autorisée et le numéro de compte.",
-  portPinError: "Entrez le NIP de transfert fourni par votre opérateur actuel.",
+  portEntityNameRequired: "Entrez le titulaire du compte.",
+  portAuthPersonRequired: "Entrez la personne autorisée.",
+  portAccountNumberRequired: "Entrez le numéro de compte.",
+  portPinError: "Entrez le NIP de transfert fourni par votre fournisseur actuel.",
 
   // ── Port sub-wizard: the service address ──────────────────────────────────
   portAddressTitle: "Adresse de service au dossier",
   portAddressSubtitle:
-    "L'adresse que votre opérateur a pour ce numéro. Copiez-la de votre dernière facture.",
+    "L'adresse que votre fournisseur a pour ce numéro. Copiez-la de votre dernière facture.",
   suiteLabel: "Bureau / unité",
-  portAddressMissing:
-    "Remplissez ces champs : rue, ville, {region} et {postal}.",
+  portStateRequired: "Entrez votre État.",
+  portProvinceRequired: "Entrez votre province.",
 
   // ── Port sub-wizard: timing ───────────────────────────────────────────────
   portTimingTitle: "Quand le transfert doit-il avoir lieu ?",
-  portTimingSubtitle: "Sans date, le transfert se fait dès que votre opérateur confirme.",
+  portTimingSubtitle: "Sans date, le transfert se fait dès que votre fournisseur confirme.",
   portFocDateLabel: "Date de transfert souhaitée",
   portDocumentsNote:
     "Après le paiement, nous vous demanderons un formulaire signé et une facture récente.",
@@ -700,7 +699,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   rowNeedsAttention: ", nécessite votre attention",
   rowInProgress: ", en cours",
   rowCreatingNumber: "Création de votre numéro",
-  rowRegistering: "Inscription de votre entreprise auprès des opérateurs",
+  rowRegistering: "Inscription de votre entreprise auprès des fournisseurs",
   confirmingPayment: "Confirmation de votre paiement. Quelques secondes.",
   chooseYourNumber: "Choisir votre numéro",
   fixAndResubmit: "Corriger et renvoyer",
@@ -748,6 +747,7 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   nameRequired: "Entrez votre nom.",
   passwordTooShort: "Utilisez au moins 8 caractères.",
 
+  tabSignIn: "Connexion",
   tabSignUp: "Créez votre compte",
   tabResetPassword: "Réinitialisez votre mot de passe",
   tabSetNewPassword: "Choisissez un nouveau mot de passe",
@@ -790,16 +790,11 @@ export const onboardingFr: Translated<typeof onboardingEn> = {
   bizStateRequiredCa: "Choisissez votre province.",
   bizPostalRequiredUs: "Entrez votre code ZIP.",
   bizPostalRequiredCa: "Entrez votre code postal.",
-  bizPostalTooLong: "Gardez cela sous 10 caractères.",
   bizWebsiteTooLong: "Gardez cela sous 255 caractères.",
   bizEmailInvalid: "Entrez une véritable adresse courriel.",
-  bizPhoneInvalid:
-    "Entrez un numéro de téléphone où les fournisseurs peuvent vous joindre.",
-  bizLegalNameRequired: "Entrez la dénomination légale de votre entreprise.",
-  bizTaxIdRequired: "Entrez votre {id} (les chiffres et les tirets conviennent).",
+  bizLegalNameRequired: "Entrez la dénomination sociale de votre entreprise.",
   bizFirstNameRequired: "Entrez votre prénom légal.",
   bizLastNameRequired: "Entrez votre nom de famille légal.",
-  bizMobileInvalid: "Entrez un numéro mobile américain ou canadien.",
   bizWebsiteInvalid: "Cela ne ressemble pas à une adresse web.",
 
   companyNameRequired: "Entrez le nom de votre entreprise.",

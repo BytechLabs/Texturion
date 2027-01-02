@@ -81,7 +81,7 @@ export default function PortNumberPage() {
     setError(null);
     setRefusal(null);
     if (!e164) {
-      setError(t("onboarding.portEnterNumberError"));
+      setError(t("apiRefusals.registrationPhone"));
       return;
     }
     const areaCode = areaCodeOf(e164);
@@ -159,7 +159,14 @@ export default function PortNumberPage() {
       title={t("onboarding.portNumberTitle")}
       subtitle={refusal ? undefined : t("onboarding.portNumberSubtitle")}
     >
-      <div className="space-y-6">
+      <form
+        className="space-y-6"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && !refusal) void checkAndContinue();
+        }}
+      >
         <div className="space-y-2">
           <Label htmlFor="port-number">
             {t("onboarding.portCurrentNumberLabel")}
@@ -176,7 +183,14 @@ export default function PortNumberPage() {
             inputMode="tel"
             autoComplete="tel"
             className="h-12 text-base tabular-nums"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "port-number-error" : undefined}
           />
+          {error ? (
+            <p id="port-number-error" role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
         </div>
 
         {refusal ? (
@@ -185,27 +199,16 @@ export default function PortNumberPage() {
           </p>
         ) : null}
 
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-
         {refusal ? (
           <Button asChild size="lg" className="w-full">
             <Link href="/onboarding/number">{t("onboarding.portGetNewInstead")}</Link>
           </Button>
         ) : (
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={() => void checkAndContinue()}
-            disabled={busy}
-          >
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
             {busy ? t("onboarding.portChecking") : t("onboarding.continue")}
           </Button>
         )}
-      </div>
+      </form>
     </StepShell>
   );
 }

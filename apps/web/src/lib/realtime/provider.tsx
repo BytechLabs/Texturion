@@ -432,6 +432,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       const { conversation_id, message_id, direction } = event;
       refreshSoon(scheduledKeys.thread(companyId, conversation_id));
       refreshSoon(scheduledKeys.lists(companyId));
+      // A task on screen says who is driving there and when they arrive, read from our texts (D296).
+      if (direction === "outbound") refreshSoon(keys.tasks.details(companyId));
 
       const cachedRow = findListRow(queryClient, companyId, conversation_id);
       const thread = queryClient.getQueryData<ThreadData>(
@@ -658,6 +660,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       // patch, no fetch (§8; done toggles broadcast this same event).
       const patch = messageStatusPatch(event);
       const detailsRoot = [companyId, "conversations", "detail"] as const;
+      // What a task says the customer was told never reached them.
+      if (event.status === "failed") refreshSoon(keys.tasks.details(companyId));
 
       // Which conversations hold the message, and whether it was done there.
       const owners = new Set<string>();

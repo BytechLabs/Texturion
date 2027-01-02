@@ -24,3 +24,9 @@ it("says what was refunded", () => {
   expect(screen.getByRole("heading").textContent).toBe("Part of this was refunded");
   expect(screen.getByText(/sent \$100 of your \$250 back/)).toBeDefined();
 });
+
+it("names who asks in the heading, and sets a long amount smaller", () => {
+  render(<PaymentPage {...paid} amount="US$12,345.67" state="requested" payUrl="https://pay.example.test" />);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Harbour Plumbing asks for");
+  expect(screen.getByText("US$12,345.67").className).toContain("text-4xl");
+});

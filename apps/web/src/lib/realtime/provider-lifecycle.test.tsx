@@ -1641,6 +1641,20 @@ describe("a colleague's change on what is open", () => {
     await vi.waitFor(() => expect(list.fetcher).toHaveBeenCalledOnce());
   });
 
+  it("reads the task on screen again once somebody texts a customer, since that text may say who is on the way", async () => {
+    const { show, tell } = await open();
+    const task = await show(keys.tasks.detail(COMPANY, "t1"), { id: "t1", message_id: null, on_my_way: null });
+    tell("message.created", { conversation_id: CONVERSATION, message_id: MESSAGE_ID, direction: "outbound" });
+    await vi.waitFor(() => expect(task.fetcher).toHaveBeenCalledOnce());
+  });
+
+  it("reads it again when that text never arrives", async () => {
+    const { show, tell } = await open();
+    const task = await show(keys.tasks.detail(COMPANY, "t1"), { id: "t1", message_id: null, on_my_way: null });
+    tell("message.status", { message_id: MESSAGE_ID, status: "failed" });
+    await vi.waitFor(() => expect(task.fetcher).toHaveBeenCalledOnce());
+  });
+
   it("reads a task again once its text is done, not on every delivery report", async () => {
     const { show, tell } = await open();
     const task = await show(keys.tasks.detail(COMPANY, "t1"), { id: "t1", message_id: MESSAGE_ID, done_at: null });

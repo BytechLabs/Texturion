@@ -12,7 +12,7 @@ final class MainScreenPicturesTests: XCTestCase {
     }
 
     private func conversation(
-        _ id: String, _ name: String?, _ words: String, hours: Double, isUnread: Bool = false, extra: String = ""
+        _ id: String, _ name: String?, _ words: String, hours: Double, isUnread: Bool = false, by sender: String? = nil, extra: String = ""
     ) -> String {
         let named = name.map { "\"\($0)\"" } ?? "null"
         return """
@@ -20,8 +20,8 @@ final class MainScreenPicturesTests: XCTestCase {
          "is_spam":false,"last_message_at":"\(ago(hours))","created_at":"\(ago(500))","updated_at":"\(ago(hours))",
          "contact":{"id":"k-\(id)","name":\(named),"phone_e164":"+14165550\(id)"},
          "tags":[],"unread":\(isUnread),
-         "last_message":{"id":"m-\(id)","direction":"inbound","body":"\(words)","created_at":"\(ago(hours))",
-          "has_attachments":false}\(extra)}
+         "last_message":{"id":"m-\(id)","direction":"\(sender == nil ? "inbound" : "outbound")","body":"\(words)",
+          "created_at":"\(ago(hours))","sent_by_name":"\(sender ?? "")","has_attachments":false}\(extra)}
         """
     }
 
@@ -36,7 +36,7 @@ final class MainScreenPicturesTests: XCTestCase {
             "GET /v1/conversations": page([
                 conversation("134", "Dana Whitcomb", "Can you come by Tuesday to look at the fence?", hours: 0.2, isUnread: true),
                 conversation("177", nil, "Hi, do you fix gutters?", hours: 1.5, isUnread: true),
-                conversation("120", "Rob Tanner", "Thanks, see you Thursday.", hours: 5, extra: #","assigned_user_id":"u2""#),
+                conversation("120", "Rob Tanner", "Parts are in, see you at 2.", hours: 5, by: "Sam Okafor", extra: #","assigned_user_id":"u2""#),
                 conversation(
                     "143", "Bartholomew Featherstonehaugh", "The gate sticks again.", hours: 30,
                     extra: #","muted":true"#

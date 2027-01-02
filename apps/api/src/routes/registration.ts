@@ -24,6 +24,7 @@ import {
   brandDraftSchema,
   campaignDraftSchema,
   isSoleProprietorDraft,
+  refuseWrongBrandDetails,
 } from "../telnyx/wizard";
 import { captureException, reportHandledFailure } from "../observability/capture";
 
@@ -204,6 +205,7 @@ registrationRoutes.put("/", requireCapability("numbers.manage"), async (c) => {
   const db = getDb(env);
   const companyId = c.get("companyId");
   const body = await parseJsonBody(c, wizardBodySchema);
+  if (body.brand) refuseWrongBrandDetails(body.brand);
 
   const beforeSave = await fetchCompanyRow(db, companyId);
   if (beforeSave.subscription_status === "incomplete" || beforeSave.subscription_status === "incomplete_expired") {

@@ -22,7 +22,7 @@ export function AuthHelp({ newTab = false }: { newTab?: boolean }) {
   // a marketing page; a link there would navigate the sheet away from the app.
   if (pathname?.startsWith("/native-captcha")) return null;
   return (
-    <p className="mt-6 text-center text-sm">
+    <footer className="mt-6 text-center text-sm">
       <Link
         href={siteFromApp("/contact", t.locale)}
         target={newTab ? "_blank" : undefined}
@@ -30,6 +30,6 @@ export function AuthHelp({ newTab = false }: { newTab?: boolean }) {
       >
         {t("onboarding.authHelpLink")}
       </Link>
-    </p>
+    </footer>
   );
 }

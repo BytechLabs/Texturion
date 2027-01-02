@@ -464,7 +464,7 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     },
     fr: ({ who, name, after }) => {
       if (after.source === "stop_keyword") return `${name} a envoyé STOP`;
-      if (after.source === "carrier") return `L'opérateur ${de(name)} a signalé un désabonnement`;
+      if (after.source === "carrier") return `Le fournisseur ${de(name)} a signalé un désabonnement`;
       return `${who} a marqué ${name} comme désabonné`;
     },
   },
@@ -666,7 +666,7 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
         suspended: ({ name }) => `${name} a été suspendu`,
         released: ({ name }) => `${name} a été libéré`,
         provision_failed: ({ name }) => `${name} n'a pas pu être configuré`,
-        ported_out: ({ name }) => `${name} est passé chez un autre opérateur`,
+        ported_out: ({ name }) => `${name} est passé chez un autre fournisseur`,
       },
       ({ name }) => `${name} a changé`,
     ),
@@ -697,32 +697,32 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
   "number.port_out.pending": {
     kind: "numbers",
     en: ({ name }) => `another carrier asked to take ${name}`,
-    fr: ({ name }) => `un autre opérateur a demandé à reprendre ${name}`,
+    fr: ({ name }) => `un autre fournisseur a demandé à reprendre ${name}`,
   },
   "number.port_out.authorized": {
     kind: "numbers",
     en: ({ name }) => `the move of ${name} to another carrier was approved`,
-    fr: ({ name }) => `le départ ${de(name)} vers un autre opérateur a été approuvé`,
+    fr: ({ name }) => `le départ ${de(name)} vers un autre fournisseur a été approuvé`,
   },
   "number.port_out.ported": {
     kind: "numbers",
     en: ({ name }) => `${name} moved to another carrier`,
-    fr: ({ name }) => `${name} est passé chez un autre opérateur`,
+    fr: ({ name }) => `${name} est passé chez un autre fournisseur`,
   },
   "number.port_out.rejected": {
     kind: "numbers",
     en: ({ name }) => `the move of ${name} to another carrier was refused`,
-    fr: ({ name }) => `le départ ${de(name)} vers un autre opérateur a été refusé`,
+    fr: ({ name }) => `le départ ${de(name)} vers un autre fournisseur a été refusé`,
   },
   "number.port_out.rejected-pending": {
     kind: "numbers",
     en: ({ name }) => `the move of ${name} to another carrier is being refused`,
-    fr: ({ name }) => `le départ ${de(name)} vers un autre opérateur est en voie d'être refusé`,
+    fr: ({ name }) => `le départ ${de(name)} vers un autre fournisseur est en voie d'être refusé`,
   },
   "number.port_out.canceled": {
     kind: "numbers",
     en: ({ name }) => `the move of ${name} to another carrier was cancelled`,
-    fr: ({ name }) => `le départ ${de(name)} vers un autre opérateur a été annulé`,
+    fr: ({ name }) => `le départ ${de(name)} vers un autre fournisseur a été annulé`,
   },
   "registration.status_changed": {
     kind: "numbers",
@@ -914,6 +914,16 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     kind: "settings",
     en: ({ who }) => `${who} disconnected an app`,
     fr: ({ who }) => `${who} a déconnecté une application`,
+  },
+  "app_connection.paused": {
+    kind: "settings",
+    en: ({ who }) => `${who} paused a connected app`,
+    fr: ({ who }) => `${who} a mis en pause une application connectée`,
+  },
+  "app_connection.turned_on": {
+    kind: "settings",
+    en: ({ who }) => `${who} turned a paused app back on`,
+    fr: ({ who }) => `${who} a réactivé une application en pause`,
   },
   "app_connection.refresh_sent_twice": {
     kind: "settings",

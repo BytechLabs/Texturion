@@ -246,7 +246,7 @@ private struct TaskListRow: View {
             WrappingRows(spacing: 10, lineSpacing: 0) {
                 Group {
                     if let when {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 6) {
                             if row.when?.booked == true, !task.done { VisitSign(row: row) }
                             Text(when)
                                 .foregroundStyle(row.isLate ? BrandColor.overdueAmber : BrandColor.muted600)

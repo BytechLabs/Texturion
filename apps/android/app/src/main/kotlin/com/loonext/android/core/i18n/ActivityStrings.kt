@@ -227,7 +227,7 @@ object ActivityStrings : AppStrings.Section {
         "activity.referenced" to "Mention",
         "activity.optedOutStop" to "Désabonnement par texto avec STOP",
         "activity.optedOutManual" to "Désabonnement par un collègue",
-        "activity.optedOutCarrier" to "Désabonnement par l’opérateur",
+        "activity.optedOutCarrier" to "Désabonnement par le fournisseur",
         "activity.optedOutImport" to "Désabonnement par une liste importée",
         "activity.optedOut" to "Désabonnement",
         "activity.optedIn" to "Réabonnement",

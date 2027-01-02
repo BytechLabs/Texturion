@@ -340,14 +340,14 @@ describe("the list of what needs this member", () => {
     state.forYou = queue({
       waiting_on_you: [
         { ...waitingItem, last_message: said() },
-        { ...waitingItem, conversation_id: "conv-2", last_message: said({ direction: "outbound", body: "On my way" }) },
+        { ...waitingItem, conversation_id: "conv-2", last_message: said({ direction: "outbound", body: "On my way", sent_by_name: "Sam Rivera" }) },
         { ...waitingItem, conversation_id: "conv-3", last_message: said({ body: "", has_attachments: true, attachment_count: 1, attachment_kind: "audio" }) },
         { ...waitingItem, conversation_id: "conv-4" },
       ],
     });
     const page = text(show());
     expect(page).toContain("Water is coming through the ceiling");
-    expect(page).toContain("You: On my way");
+    expect(page).toContain("Sam: On my way");
     expect(page).toContain("Audio message");
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(4);
   });
@@ -704,7 +704,7 @@ describe("a page the member arranged (#736)", () => {
     expect(text(show())).toContain("Wendy Lead");
   });
 
-  const howItShows = (panel: string) => screen.getByRole("button", { name: `How ${panel} shows` });
+  const howItShows = (panel: string) => screen.getByRole("button", { name: new RegExp(`^How ${panel} shows, `) });
   const choose = (panel: string, item: string) => {
     fireEvent.keyDown(howItShows(panel), { key: "Enter" });
     fireEvent.click(screen.getByText(item, { selector: "[role^=menuitem]" }));
@@ -715,7 +715,7 @@ describe("a page the member arranged (#736)", () => {
     seeded();
     show();
     fireEvent.click(line(/^Arrange this page$/));
-    expect(screen.getAllByRole("button", { name: /^How .* shows$/ })).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
+    expect(screen.getAllByRole("button", { name: /^How .* shows, / })).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
     choose("Recent calls", "Open");
     expect(lastSaved().find(({ id }) => id === "recent_calls")?.size).toBe("third");
     choose("My other tasks", "Hidden");
@@ -751,7 +751,7 @@ describe("a page the member arranged (#736)", () => {
     try {
       show();
       fireEvent.click(line(/^Arrange this page$/));
-      expect(screen.queryByRole("button", { name: "How Unassigned tasks shows" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^How Unassigned tasks shows/ })).toBeNull();
       expect(howItShows("My other tasks")).toBeInstanceOf(Element);
     } finally {
       world.hasTeammates = true;

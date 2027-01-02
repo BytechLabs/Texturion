@@ -639,7 +639,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   helpReplyPromise: "Nous répondons par courriel. Pour envoyer une photo, répondez à ce courriel.",
   helpAttached: "La version de votre application et les erreurs récentes sont envoyées avec votre message.",
   helpFaqUsSendQ: "Pourquoi mon texto vers les États-Unis ne part-il pas ?",
-  helpFaqUsSendA: "Les fournisseurs américains approuvent chaque numéro d'entreprise avant qu'il puisse texter aux États-Unis. Cela prend habituellement de 3 à 7 jours ouvrables, et vous n'avez rien à faire. Les appels aux États-Unis et les textos au Canada fonctionnent entre-temps.",
+  helpFaqUsSendA: "Les fournisseurs américains approuvent chaque numéro d'affaires avant qu'il puisse texter aux États-Unis. Cela prend habituellement de 3 à 7 jours ouvrables, et vous n'avez rien à faire. Les appels aux États-Unis et les textos au Canada fonctionnent entre-temps.",
   helpFaqPendingQ: "Que veut dire « inscription en attente » ?",
   helpFaqPendingA: "Les fournisseurs ont les renseignements de votre entreprise et n'ont pas encore répondu. Vous recevrez un courriel dès qu'ils le feront.",
   helpFaqStoppedQ: "Pourquoi mon numéro n'envoie-t-il plus de textos ?",

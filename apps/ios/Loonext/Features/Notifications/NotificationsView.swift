@@ -101,12 +101,14 @@ struct NotificationsView: View {
 
     private var feed: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
+            BesideOrUnder(lineSpacing: 10) {
                 Text(AppStrings.translate(appLocale, "inbox.notificationsHeading"))
                     .font(.display(24))
                     .kerning(-0.2)
                     .foregroundStyle(BrandColor.ink)
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button(AppStrings.translate(appLocale, "inbox.notifReadAll")) { model.markAllRead() }
                     .buttonStyle(.secondary)
                     .controlSize(.small)
@@ -204,6 +206,7 @@ private struct NotificationRow: View {
     let onTap: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var item: NotificationItem { group.newest }
     private var isUnread: Bool { !group.unread.isEmpty }
@@ -218,20 +221,22 @@ private struct NotificationRow: View {
                     .font(.scaled(IconSize.standard))
                     .foregroundStyle(BrandColor.muted600)
                     .frame(minWidth: 24)
-                Text(what)
-                    .font(.golos(13.5, weight: isUnread ? .semibold : .regular))
-                    .foregroundStyle(isUnread ? BrandColor.ink : BrandColor.muted600)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .phoneNumberCopyOnHold((item.contact?.phone_e164).flatMap { phone in
-                        what.contains(formatPhone(phone)) ? phone : nil
-                    })
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(relativeTime(item.created_at))
-                    .exactTime(item.created_at)
-                    .font(.golos(11))
-                    .foregroundStyle(BrandColor.muted500)
-                    .fixedSize()
+                BesideOrUnder(spacing: 10) {
+                    Text(what)
+                        .font(.golos(13.5, weight: isUnread ? .semibold : .regular))
+                        .foregroundStyle(isUnread ? BrandColor.ink : BrandColor.muted600)
+                        .lineLimit(textSize.isAccessibilitySize ? nil : 2)
+                        .multilineTextAlignment(.leading)
+                        .phoneNumberCopyOnHold((item.contact?.phone_e164).flatMap { phone in
+                            what.contains(formatPhone(phone)) ? phone : nil
+                        })
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(relativeTime(item.created_at))
+                        .exactTime(item.created_at)
+                        .font(.golos(11))
+                        .foregroundStyle(BrandColor.muted500)
+                        .fixedSize()
+                }
             }
             .padding(.leading, 10)
             .padding(.trailing, 15)

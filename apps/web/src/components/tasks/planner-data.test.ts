@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 
+import nextFree from "../../../../../packages/shared/vectors/planner-free.json";
 import cases from "../../../../../packages/shared/vectors/planner-rows.json";
-import { addMinutes, bookedMessage, changeFor, clashOf, hasWork, minutesBetween, nextWorkingDay, rowsOf, usualTimes, visitOf, visitsLeft, withDaysOf } from "./planner-data";
+import { addMinutes, bookedMessage, changeFor, clashOf, hasWork, minutesBetween, nextWorkingDay, rowsOf, timesInPlan, usualTimes, visitOf, visitsLeft, withDaysOf, withVisits } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -75,6 +76,17 @@ describe("who shares a row", () => {
     const booked = visits.map(({ who, task: task_id, warning, ...at }: { who: string; task: string; warning?: { reason: string }; date: string; start: string; end: string }, index) =>
       booking(`b${index}`, { assignee_id: who, task_id, ...at, warning: warning ? { reason: "hours" } : null }));
     expect(rowsOf({ ...week(booked, crew), days: dates }, dates).map((row) => row.map(({ id }) => id))).toEqual(rows);
+  });
+});
+
+describe("the next free time beside visits that are only planned", () => {
+  it.each(nextFree)("$name", ({ free: from, booked, planned, next }) => {
+    const sam = person("sam", { "2026-12-22": { off: false, start: "08:00", end: "17:00", free: from } });
+    const stored = booked.map(([start, end], index) => booking(`b${index}`, { start, end }));
+    const crew = withVisits(week(stored, [sam, person("mia")]), planned.map(([start, end]) =>
+      ({ task_id: "quote", title: "Quote", date: "2026-12-22", start, end, assignee_ids: ["sam"] })));
+    expect(crew.people.map(({ days }) => days["2026-12-22"].free)).toStrictEqual([next, "08:00"]);
+    expect(crew.bookings).toHaveLength(booked.length + planned.length);
   });
 });
 
@@ -210,6 +222,25 @@ describe("what a save sends", () => {
     expect(all.days).toEqual([...DAYS, "2027-01-04"]);
     expect(usualTimes(all, undefined, "sam", ["2027-01-04"]).start).toBe("10:00");
     expect(changeFor(all, { taskId: "paint", assigneeIds: ["sam"], dates: ["2027-01-04"], ...times }).save).toMatchObject([{ id: "b9" }]);
+  });
+
+  it("keeps the time that was worked out when somebody goes along, and looks for another for somebody else", () => {
+    const free = (from: string) => ({ off: false, start: "08:00", end: "17:00", free: from });
+    const crew = week([], [person("sam", { "2026-12-22": free("08:00") }), person("mia", { "2026-12-22": free("11:00") })]);
+    const planned = { dates: ["2026-12-22"], start: "13:00", end: "14:00", assigneeIds: ["sam"] };
+    const when = (...people: string[]) => timesInPlan(crew, planned, people, planned.dates);
+    expect([when("sam"), when("sam", "mia"), when()]).toEqual(Array.from({ length: 3 }, () => ({ start: "13:00", end: "14:00" })));
+    expect(when("mia")).toEqual({ start: "11:00", end: "12:00" });
+    expect(timesInPlan(crew, { ...planned, dates: ["2026-12-23"] }, ["sam"], planned.dates)).toEqual({ start: "08:00", end: "09:00" });
+    // One that is booked keeps the time it has, unless somebody is busy then and another time is free.
+    const moves = { ...planned, booking: booking("b1", { task_id: "quote", date: "2026-12-21", start: "10:00", end: "11:30" }) };
+    expect(timesInPlan(crew, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
+    const busy = { ...crew, bookings: [booking("b2", { assignee_id: "mia", start: "11:00", end: "12:00" })] };
+    expect(timesInPlan(busy, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
+    const later = { ...busy, people: [person("mia", { "2026-12-22": free("12:00") })] };
+    expect(timesInPlan(later, moves, ["mia"], planned.dates)).toEqual({ start: "12:00", end: "13:00" });
+    const full = { ...crew, people: [person("mia")], bookings: [booking("b2", { assignee_id: "mia", start: "08:00", end: "16:00" })] };
+    expect(timesInPlan(full, moves, ["mia"], planned.dates)).toEqual({ start: "10:00", end: "11:30" });
   });
 
   it("has work on a day when one of those asked about is booked, or anybody when nobody is named", () => {

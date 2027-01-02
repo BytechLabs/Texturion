@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.PaperCard
@@ -131,14 +132,12 @@ internal fun PanelSection(
         return
     }
     Column(modifier) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 7.dp).semantics { heading() },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        BesideOrUnderIfNeeded(
+            trail = { if (action != null) action() else if (figure != null) SectionLabel(figure) },
+            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 7.dp).semantics { heading() },
+        ) { place ->
             // A long name wraps before it squeezes what stands at the end.
-            Box(Modifier.weight(1f)) { SectionLabel(label) }
-            if (action != null) action() else if (figure != null) SectionLabel(figure)
+            Box(place) { SectionLabel(label) }
         }
         PaperCard(Modifier.fillMaxWidth(), content = content)
     }

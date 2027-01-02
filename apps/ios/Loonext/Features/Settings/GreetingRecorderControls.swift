@@ -161,7 +161,7 @@ struct GreetingRecorderControls: View {
             .textFieldStyle(.roundedBorder)
             .disabled(pending)
         }
-        HStack(spacing: 8) {
+        WrappingRows(spacing: 8) {
             Button(t(pending ? "common.saving" : "settingsMore.saveGreeting")) { save(current) }
                 .buttonStyle(.filled)
                 .disabled(pending || name.trimmingCharacters(in: .whitespaces).isEmpty)

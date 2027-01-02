@@ -234,7 +234,7 @@ final class ConversationPicturesTests: XCTestCase {
             file("f3", "application/pdf", "heater-spec.pdf"),
         ]
         let sent = said(
-            "m9", at(0, 9, 10), "inbound", "Here is the leak.", #","attachments":[\#(files.joined(separator: ","))]"#
+            "m10", at(0, 9, 10), "inbound", "Here is the leak.", #","attachments":[\#(files.joined(separator: ","))]"#
         )
         try await keepConversation("conversation files on hold", customer(texts: [sent] + texts, owesMoney: false))
     }
@@ -267,6 +267,127 @@ final class ConversationPicturesTests: XCTestCase {
             "t1", "Swap the water heater",
             #","scheduled_at":"\#(ISO8601DateFormatter().string(from: soon))""#, who: "u1"
         )
+    }
+
+    /// Somebody is driving there, or was and the visit got a later time. What the server knows about it is in `said`.
+    private func onTheRoad(_ said: String, text: String? = nil) -> [String: String] {
+        let coming = text ?? ours("m10", from(hours: 0), "On my way - about 30 minutes.")
+        var answers = customer(texts: [coming] + texts, tasks: [visitToday()], owesMoney: false)
+        answers["GET /v1/tasks/t1"] = """
+        {"id":"t1","number":1,"company_id":"co1","conversation_id":"c1","title":"Swap the water heater","created_by_user_id":"u1",
+         "done":false,"status":"open","created_at":"\(at(4, 9, 0))","updated_at":"\(at(4, 9, 0))","on_my_way":{"conversation_id":"c1","failed":false,\(said)}}
+        """
+        return answers
+    }
+
+    private var drives: String { #""coming":{"by":"u1","there_at":"\#(from(hours: 0.5))"},"choices":[],"late":true"# }
+
+    /// The visit moved to just before midnight, and nobody told them. `more` is what can be done about it.
+    private func stillExpects(_ more: String = #""tell":true"#) -> String {
+        let promised = Calendar.current.date(bySettingHour: 23, minute: 30, second: 0, of: Date()) ?? Date()
+        return """
+        "expected":{"by":"u1","there_at":"\(ISO8601DateFormatter().string(from: promised))"},"late":true,\(more),
+        "choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]
+        """
+    }
+
+    private let newTime = TextOffer(
+        id: "s1", task_id: "t1", conversation_id: "c1",
+        body: "Lee Plumbing is running late, sorry. Your appointment is now at about 11:58 PM. Reply here if you need a different time.",
+        recipient: "Maria Alvarez", phone_e164: "+14165550142"
+    )
+
+    private func ask(about offers: [TextOffer]) {
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        AskToText.shared.changed(tasks: ["t1"], offers: offers, api: api, companyId: "co1")
+    }
+
+    func testSomebodyOnTheRoadAndACustomerWhoExpectsThemEarlier() async throws {
+        let waits = onTheRoad(stillExpects())
+        try await keepConversation("conversation on the road", onTheRoad(drives))
+        try await keepConversation("conversation still expects", waits)
+        try await keepConversation("conversation still expects in large text", waits, size: .accessibility3)
+        try await keepBehind("conversation still expects behind the line", waits) { open in self.behindTheLine(open) }
+        let told = onTheRoad(#""choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]"#, text: ours("m10", from(hours: 0), newTime.body))
+        try await keepConversation("conversation told the new time", told)
+        ask(about: [newTime])
+        defer { AskToText.shared.close() }
+        try await keepPictures("conversation asked about the new time", height: 844, answers: waits, until: "GET /v1/quotes") { server in
+            ThreadView(
+                graph: AppGraph(sessionStore: signedInStore(), transport: server),
+                companyId: "co1", me: me, conversationId: "c1", onBack: {}
+            )
+            .appNotices(bottom: 90)
+        }
+    }
+
+    /// The line under the name, read without drawing it.
+    private func lead(_ answers: [String: String]) async throws -> LeadLine {
+        let graph = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer(answers))
+        let controller = conversationController(graph)
+        controller.start()
+        for _ in 0..<100 {
+            if controller.conversationTasks != nil, controller.conversation != nil { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let state = ThreadWorkState()
+        func read() -> ThreadWork {
+            ThreadWork(
+                state, controller: controller, money: ThreadMoney(),
+                viewer: WorkViewer(userId: "u1", memberNames: ["u1": "Jordan Lee", "u2": "Sam Rivera"], canWrite: true, canText: true),
+                locale: "en", zone: .current, onBookTask: { _ in }, onLate: {}, onShowNote: { _ in }
+            )
+        }
+        await state.readTrip(TripToRead(read(), controller), companyId: "co1", api: graph.api)
+        return try XCTUnwrap(read().lead)
+    }
+
+    func testTheLineOffersRunningLate() async throws {
+        let before = try await lead(onTheRoad(
+            #""coming":null,"late":true,"choices":[{"minutes":20,"text":"On my way - about 20 minutes."}]"#, text: texts[2]
+        ))
+        XCTAssertEqual(before.step?.label, "On my way")
+        XCTAssertEqual(before.step?.instead?.label, "Running late")
+        XCTAssertNil(before.told)
+
+        // Nobody is there yet, so there is nothing to mark done.
+        let driving = try await lead(onTheRoad(drives))
+        XCTAssertTrue(driving.title.hasPrefix("You arrive about"), driving.title)
+        XCTAssertEqual(driving.step?.actions.map(\.label), ["Running late"])
+
+        let moved = try await lead(onTheRoad(stillExpects()))
+        XCTAssertTrue(moved.title.hasPrefix("Still expects you about\u{00A0}11:30"), moved.title)
+        XCTAssertTrue(moved.detail.hasPrefix("Booked today 11:58"), moved.detail)
+        XCTAssertEqual(moved.tone, .late)
+        XCTAssertEqual(moved.step?.actions.map(\.label), ["Tell them"])
+        XCTAssertNil(moved.step?.instead)
+
+        // Somebody else drives, so there is nothing to press.
+        let watching = try await lead(onTheRoad(#""coming":{"by":"u2","there_at":"\#(from(hours: 0.5))"},"choices":[],"late":false"#))
+        XCTAssertNil(watching.step)
+    }
+
+    func testTheLineWaitsForTheAnswerAboutTheNewTime() async throws {
+        let waits = onTheRoad(stillExpects())
+        // Whoever can't text them that can still say that it gets later.
+        let untold = try await lead(onTheRoad(stillExpects(#""tell":false"#)))
+        XCTAssertEqual(untold.step?.label, "On my way")
+
+        // The question is the one place that asks.
+        ask(about: [newTime])
+        let asked = try await lead(waits)
+        XCTAssertTrue(asked.title.hasPrefix("Still expects you about"), asked.title)
+        XCTAssertNil(asked.step)
+
+        // Swiped away, nobody has told them.
+        AskToText.shared.close()
+        let again = try await lead(waits)
+        XCTAssertEqual(again.step?.label, "Tell them")
+
+        // Their answer goes within a minute, so they are as good as told.
+        let sending = try await lead(onTheRoad(stillExpects(#""sending":true"#)))
+        XCTAssertNil(sending.told)
+        XCTAssertEqual(sending.step?.label, "On my way")
     }
 
     func testAVisitTodayForSomebodyUrgent() async throws {
@@ -594,6 +715,18 @@ private struct OpenConversation {
     let names: [String: String]
 }
 
+@MainActor
+private func conversationController(_ graph: AppGraph) -> ThreadController {
+    ThreadController(
+        repo: MessagingRepository(api: graph.api),
+        meApi: graph.meApi,
+        contacts: ContactMutations(
+            api: graph.api, multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
+        ),
+        companyId: "co1", conversationId: "c1", meUserId: "u1", tickTask: { _, _, _ in }
+    )
+}
+
 /// Reads a conversation the way its screen does, and draws one part of it.
 private struct BehindTheConversation<Shown: View>: View {
     let graph: AppGraph
@@ -609,7 +742,9 @@ private struct BehindTheConversation<Shown: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             if let controller, let detail = controller.conversation {
-                shown(read(controller, detail))
+                let open = read(controller, detail)
+                let trip = TripToRead(open.work, controller)
+                shown(open).task(id: trip) { await work.readTrip(trip, companyId: "co1", api: graph.api) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -633,14 +768,7 @@ private struct BehindTheConversation<Shown: View>: View {
                 money.form.prices = writing
                 money.form.isNew = true
             }
-            let opened = ThreadController(
-                repo: MessagingRepository(api: graph.api),
-                meApi: graph.meApi,
-                contacts: ContactMutations(
-                    api: graph.api, multipart: MultipartClient(api: graph.api, sessionStore: graph.sessionStore)
-                ),
-                companyId: "co1", conversationId: "c1", meUserId: "u1", tickTask: { _, _, _ in }
-            )
+            let opened = conversationController(graph)
             opened.start()
             controller = opened
         }

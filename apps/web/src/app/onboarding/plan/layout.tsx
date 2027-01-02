@@ -1,16 +1,6 @@
-import type { Metadata } from "next";
+import { tabTitle } from "@/i18n/tab-title";
 
-import { EN } from "@/i18n/catalog";
-
-/**
- * Per-route tab title for the onboarding "plan" step. The step page is a client
- * component, so its title lives in this metadata-only segment layout. `robots:
- * noindex` is inherited from the onboarding group layout; the "%s · Loonext"
- * template comes from the root.
- */
-export const metadata: Metadata = {
-  title: EN.onboarding.tabChoosePlan,
-};
+export const generateMetadata = () => tabTitle("tabChoosePlan");
 
 export default function PlanStepTitleLayout({
   children,

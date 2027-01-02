@@ -49,10 +49,10 @@ extension TaskFieldValues {
         let isOverdue = !task.done && due?.isPast(clock) == true
         let visits = task.visitsAhead(clock, nameOf: nameOf)
         // What was read on another day says nothing about this one.
-        let today = visits.contains { $0.when.day == clock.today } ? task.on_my_way : nil
+        let today = visits.contains { $0.when.day == clock.today } ? task.on_my_way?.whileAsking(AskToText.shared.isAbout(task.id)) : nil
         let told = today.flatMap { ToldCustomer($0, clock: clock, locale: locale, meUserId: meUserId, nameOf: nameOf) }
         // They have just heard that somebody is coming.
-        let hasNews = told?.hasFailed == false
+        let hasNews = told.map { $0.state != .failed } == true
         self.init(
             booked: booked,
             visits: visits,
@@ -64,6 +64,8 @@ extension TaskFieldValues {
             people: task.assigneeFaces(roster: nameOf),
             customer: taskCustomer(task, locale: locale),
             onMyWay: today?.choices ?? [],
+            canRunLate: today?.late == true,
+            canTell: today?.tell == true,
             told: told,
             reminder: due == nil || isOverdue || hasNews ? nil : taskReminder(task, locale: locale),
             address: addressLine(task.addressFields),

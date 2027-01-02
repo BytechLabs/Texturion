@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Moves everything on one day, or gives one person's day to somebody else.
-/// Shows where each visit lands before anything is saved.
+/// Moves everything on one day, or gives one person's day to somebody else. Shows where each visit
+/// lands before anything is saved. Any of them can stay, or go somewhere else than the rest.
 struct MoveDaySheet: View {
     let opened: PlannerWeek
     let date: String
@@ -10,7 +10,8 @@ struct MoveDaySheet: View {
     /// Also gets what to say once it is saved.
     let onMove: @MainActor (BookingChange, String) -> Void
 
-    private let bookings: [PlannerBooking]
+    /// Everybody on a visit together, in the order of the day. It stays the same whatever is pressed.
+    private let crews: [[PlannerBooking]]
     /// The people with a visit that day.
     private let onIt: [PlannerPerson]
     private let isOnePerson: Bool
@@ -22,6 +23,11 @@ struct MoveDaySheet: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var more: [PlannerWeek] = []
+    /// What somebody chose instead for a visit, by its first booking.
+    @State var chosen: [String: ChosenVisit] = [:]
+    @State private var changing: BookingStart?
+    /// The visit that was changed last.
+    @State private var changed: String?
 
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dismiss) private var dismiss
@@ -30,6 +36,8 @@ struct MoveDaySheet: View {
         week: PlannerWeek,
         date: String,
         people: [String] = [],
+        keep: [String] = [],
+        chosen: [String: ChosenVisit] = [:],
         loadWeek: @escaping @MainActor (String) async throws -> PlannerWeek,
         loadMove: @escaping @MainActor (DayMoveAsk) async throws -> DayMove,
         onMove: @escaping @MainActor (BookingChange, String) -> Void
@@ -43,37 +51,46 @@ struct MoveDaySheet: View {
         let asked = people.isEmpty ? week.people : week.people.filter { people.contains($0.id) }
         let onIt = asked.filter { person in bookings.contains { $0.assignee_id == person.id } }
         let isOnePerson = onIt.count == 1 && (!people.isEmpty || bookings.allSatisfy { $0.assignee_id != nil })
-        self.bookings = bookings
+        crews = bookings.map(week.visit).reduce(into: []) { crews, crew in
+            if !crews.contains(where: { $0[0].id == crew[0].id }) { crews.append(crew) }
+        }.sorted { $0[0].start < $1[0].start }
         self.onIt = onIt
         self.isOnePerson = isOnePerson
         self.people = people
-        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : nil))
+        _ask = State(initialValue: DayMoveAsk(from: date, person: isOnePerson ? onIt[0].id : nil, keep: keep))
+        _chosen = State(initialValue: chosen)
     }
 
     private var going: String? { ask.giveTo ?? ask.person }
     private var ready: Bool {
         guard let move, failure == nil, answered == ask else { return false }
-        return !move.save.isEmpty || !move.remove.isEmpty
+        let change = day.change(move)
+        return !change.save.isEmpty || !change.remove.isEmpty
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if !people.isEmpty { whoseAndWhen }
-                    whoSection
-                    BookingDays(
-                        opened: opened,
-                        more: $more,
-                        loadWeek: loadWeek,
-                        people: going.map { [$0] } ?? onIt.map(\.id),
-                        dates: (ask.to ?? move?.to).map { [$0] } ?? [],
-                        isOpen: canGoOn
-                    ) { ask.to = $0 }
-                    visits
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        if !people.isEmpty { whoseAndWhen }
+                        whoSection
+                        BookingDays(
+                            opened: opened,
+                            more: $more,
+                            loadWeek: loadWeek,
+                            people: going.map { [$0] } ?? onIt.map(\.id),
+                            dates: (ask.to ?? move?.to).map { [$0] } ?? [],
+                            isOpen: canGoOn
+                        ) { ask.to = $0 }
+                        visits
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
+                .onChange(of: changed) { _, visit in
+                    if let visit { withAnimation { proxy.scrollTo(visit, anchor: .center) } }
+                }
             }
             .background(BrandColor.canvas.ignoresSafeArea())
             .tint(BrandColor.olive)
@@ -88,6 +105,7 @@ struct MoveDaySheet: View {
                 }
             }
         }
+        .sheet(item: $changing) { start in form(start) }
         .task(id: MoveAttempt(ask: ask, number: attempt)) { await load() }
         .presentationDetents([.large])
     }
@@ -111,7 +129,13 @@ struct MoveDaySheet: View {
     }
 
     private var saveTitle: String {
-        ask.giveTo.map { text("contactsTasks.planGiveTo", ["name": name($0)]) } ?? text("contactsTasks.planMove")
+        guard let giveTo = ask.giveTo else { return text("contactsTasks.planMove") }
+        return givesAll(to: giveTo) ? text("contactsTasks.planGiveTo", ["name": name(giveTo)]) : text("common.save")
+    }
+
+    /// Nobody gave one of them to somebody else again.
+    private func givesAll(to person: String) -> Bool {
+        day.moving.allSatisfy { chosen[$0.crew[0].id] == nil || $0.visit.assignee_ids.contains(person) }
     }
 
     private var title: String {
@@ -168,6 +192,9 @@ struct MoveDaySheet: View {
     private func choose(_ person: String?) {
         ask.person = person
         ask.giveTo = nil
+        // Nothing chosen so far is about somebody else's visits.
+        ask.keep = []
+        chosen = [:]
     }
 
     private func whoGoesField(_ person: String) -> some View {
@@ -178,7 +205,10 @@ struct MoveDaySheet: View {
                 selected: going ?? person,
                 label: text("contactsTasks.planWhoGoes"),
                 fillsWidth: true
-            ) { id in ask.giveTo = id == person ? nil : id }
+            ) { id in
+                ask.giveTo = id == person ? nil : id
+                chosen = [:]
+            }
         }
     }
 
@@ -188,56 +218,128 @@ struct MoveDaySheet: View {
     private var visits: some View {
         if let failure {
             LoadError(message: failure, variant: .inline) { attempt += 1 }
-        } else if let move {
-            if move.visits.isEmpty {
+        } else if move != nil {
+            let rows = self.rows
+            if rows.isEmpty {
                 Text(text("contactsTasks.planMoveNone"))
                     .font(.golos(14))
                     .foregroundStyle(BrandColor.muted600)
             } else {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(days(of: move), id: \.self) { day in dayVisits(day, in: move) }
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(rows, id: \.[0].id) { crew in row(crew, isAlone: rows.count == 1) }
                 }
             }
         } else {
-            ListSkeleton(rows: bookings.count, inset: 0)
+            ListSkeleton(rows: crews.count, inset: 0)
         }
     }
 
-    private func days(of move: DayMove) -> [String] { Set(move.visits.map(\.date)).sorted() }
+    /// The visits of whoever was chosen.
+    private var theirs: [[PlannerBooking]] {
+        let whose = ask.person.map { [$0] } ?? people
+        if whose.isEmpty { return crews }
+        return crews.filter { crew in crew.contains { whose.contains($0.assignee_id ?? "") } }
+    }
 
-    private func dayVisits(_ day: String, in move: DayMove) -> some View {
-        let visits = lookFirst(move.visits.filter { $0.date == day }.map { visit in
-            var visit = visit
-            visit.warning = visit.warning ?? opened.pastDue(visit.task_id, on: day)
-            return visit
-        })
-        return VStack(alignment: .leading, spacing: 8) {
-            // The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
-            if days(of: move) != [move.to] || !opened.days.contains(day) {
-                PlannerSheetHeading(title: shortDay(day).capitalizedFirst)
+    /// Its visits with what was pressed so far.
+    private var day: DayBeingMoved {
+        DayBeingMoved(week: opened, crews: theirs, keep: ask.keep, chosen: chosen, move: move)
+    }
+
+    /// What is still being worked out keeps its place, and a visit that is over by now has none.
+    private var rows: [[PlannerBooking]] {
+        let day = self.day
+        return theirs.filter { day.place($0) != nil || day.isKept($0) || answered != ask }
+    }
+
+    /// The day marked above isn't said again. A visit it has no room for goes to another, maybe past the days shown.
+    private func isElsewhere(_ visit: MovedVisit) -> Bool {
+        visit.date != (ask.to ?? move?.to) || !opened.days.contains(visit.date)
+    }
+
+    private func row(_ crew: [PlannerBooking], isAlone: Bool) -> some View {
+        let day = self.day
+        let visit = day.place(crew)
+        let title = visit?.title ?? opened.task(crew[0].task_id)?.title ?? ""
+        let stays = day.isKept(crew)
+        var onToggle: (@MainActor () -> Void)?
+        if !isAlone { onToggle = { toggle(crew[0].id) } }
+        return VisitRow(title: title, isOn: !stays, onToggle: onToggle, onOpen: { change(crew) }) {
+            if let visit, !stays {
+                WhereItLands(
+                    visit: day.warned(visit, crew), names: names(on: visit.assignee_ids),
+                    repeats: opened.task(visit.task_id)?.repeats == true, day: isElsewhere(visit) ? shortDay(visit.date) : nil
+                )
+            } else {
+                Text(title)
+                    .font(.golos(15, weight: .medium))
+                Text(stays ? staying(crew) : time(crew[0]))
+                    .font(.golos(13))
+                    .monospacedDigit()
             }
-            ForEach(Array(visits.enumerated()), id: \.offset) { _, visit in card(visit) }
+        }
+        .id(crew[0].id)
+    }
+
+    private func time(_ booking: PlannerBooking) -> String {
+        TimestampFormat.clockRange(
+            wallClockDate(booking.start), wallClockDate(booking.end), locale: appLocale, timeZone: .gmt
+        )
+    }
+
+    /// "Stays 10 AM – 12 PM, Sam".
+    private func staying(_ crew: [PlannerBooking]) -> String {
+        let stays = text("contactsTasks.planStays", ["when": time(crew[0])])
+        return ([stays] + names(on: crew.compactMap(\.assignee_id))).joined(separator: ", ")
+    }
+
+    /// Nobody is named on a visit when only those chosen above go to it. A line ends between two
+    /// names and not inside one.
+    private func names(on ids: [String]) -> [String] {
+        let known = going.map { [$0] } ?? people
+        if opened.people.count == 1 || ids.allSatisfy(known.contains) { return [] }
+        return ids.map { name($0).replacingOccurrences(of: " ", with: "\u{00A0}") }
+    }
+
+    private func toggle(_ id: String) {
+        if let index = ask.keep.firstIndex(of: id) { ask.keep.remove(at: index) } else { ask.keep.append(id) }
+    }
+
+    // MARK: - Another place for one visit
+
+    private func change(_ crew: [PlannerBooking]) {
+        let booking = crew[0]
+        let visit = day.isKept(crew) ? nil : day.place(crew)
+        let times = BookingTimes(start: visit?.start ?? booking.start, end: visit?.end ?? booking.end)
+        changed = nil
+        changing = BookingStart(
+            taskId: booking.task_id, assigneeIds: visit?.assignee_ids ?? crew.compactMap(\.assignee_id), booking: booking,
+            planned: PlannedTime(dates: [visit?.date ?? booking.date], times: times, warning: visit?.warning)
+        )
+    }
+
+    @ViewBuilder
+    private func form(_ start: BookingStart) -> some View {
+        if let booking = start.booking {
+            let crew = opened.visit(of: booking)
+            BookingSheet(
+                week: day.without(crew, in: opened), start: start, loadWeek: loadWeek,
+                onBook: { choice, looked in choose(choice, looked, for: crew) },
+                onRemove: { _, _ in nil }, onOpenTask: nil, offers: nil, besides: day.besides(crew)
+            )
         }
     }
 
-    /// The ones to look at come first: another time, then something wrong or nobody going.
-    private func lookFirst(_ visits: [MovedVisit]) -> [MovedVisit] {
-        let changed = visits.filter { $0.was != nil }
-        let others = visits.filter { $0.was == nil }
-        return changed + others.filter(needsLook) + others.filter { !needsLook($0) }
-    }
-
-    private func needsLook(_ visit: MovedVisit) -> Bool { visit.warning != nil || visit.assignee_ids.isEmpty }
-
-    private func card(_ visit: MovedVisit) -> some View {
-        // Nobody is named on a visit when only those chosen above go to it.
-        let chosen = going.map { [$0] } ?? people
-        let isPlain = opened.people.count == 1 || visit.assignee_ids.allSatisfy(chosen.contains)
-        return MovedVisitCard(
-            visit: visit,
-            names: isPlain ? [] : visit.assignee_ids.map(name),
-            repeats: opened.task(visit.task_id)?.repeats == true
-        )
+    private func choose(_ choice: BookingChoice, _ looked: PlannerWeek, for crew: [PlannerBooking]) -> String? {
+        let booking = crew[0]
+        // Put back where it is, it stays.
+        let isThere = choice.dates == [date] && choice.times == BookingTimes(start: booking.start, end: booking.end)
+            && Set(choice.assigneeIds) == Set(crew.compactMap(\.assignee_id))
+        if !isThere { chosen[booking.id] = ChosenVisit(choice: choice, looked: looked) }
+        if isThere != day.isKept(crew) { toggle(booking.id) }
+        changed = booking.id
+        changing = nil
+        return nil
     }
 
     // MARK: - Loading and saving
@@ -261,13 +363,16 @@ struct MoveDaySheet: View {
 
     private func save() {
         guard let move, ready else { return }
-        onMove(move.change, message(move))
+        onMove(day.change(move), message(move))
     }
 
     private func message(_ move: DayMove) -> String {
-        if let giveTo = ask.giveTo { return text("contactsTasks.planGiven", ["name": name(giveTo)]) }
-        let first = move.visits.first?.date ?? move.to
-        let last = move.visits.last?.date ?? move.to
+        if let giveTo = ask.giveTo {
+            return givesAll(to: giveTo) ? text("contactsTasks.planGiven", ["name": name(giveTo)]) : text("common.saved")
+        }
+        let days = day.moving.map(\.visit.date)
+        let first = days.min() ?? move.to
+        let last = days.max() ?? move.to
         let when = first == last ? shortDay(first) : TimestampFormat.dayRange(
             PlannerClock.day(first), PlannerClock.day(last), locale: appLocale, timeZone: .gmt
         )
@@ -280,11 +385,29 @@ private struct MoveAttempt: Equatable {
     let number: Int
 }
 
-/// Where one visit lands, before it is saved: the new time, and the one it had when that has to change.
+/// One visit of a list that can only be read.
 struct MovedVisitCard: View {
     let visit: MovedVisit
     let names: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) { WhereItLands(visit: visit, names: names) }
+            .foregroundStyle(BrandColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where one visit lands, before it is saved: the new time, and the one it had when that has to change.
+struct WhereItLands: View {
+    let visit: MovedVisit
+    let names: [String]
     var repeats = false
+    /// Said where the day isn't plain.
+    var day: String? = nil
 
     @Environment(\.appLocale) private var appLocale
 
@@ -296,43 +419,37 @@ struct MovedVisitCard: View {
         TimestampFormat.clockRange(wallClockDate(start), wallClockDate(end), locale: appLocale, timeZone: .gmt)
     }
 
+    @ViewBuilder
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(visit.title)
-                .font(.golos(15, weight: .medium))
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { times }
-                VStack(alignment: .leading, spacing: 2) { times }
-            }
-            if visit.was != nil, !names.isEmpty {
-                Text(names.joined(separator: ", "))
+        Text(visit.title)
+            .font(.golos(15, weight: .medium))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { times }
+            VStack(alignment: .leading, spacing: 2) { times }
+        }
+        if visit.was != nil, !names.isEmpty {
+            Text(names.joined(separator: ", "))
+                .font(.golos(13))
+        }
+        if visit.assignee_ids.isEmpty { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
+        if let warning = visit.warning?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
+        if visit.untold == true {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
+                    .font(.scaled(IconSize.small))
+                    .accessibilityHidden(true)
+                Text(text("contactsTasks.planLateUntold", ["name": visit.customer ?? text("contactsTasks.planTheCustomer")]))
                     .font(.golos(13))
             }
-            if visit.assignee_ids.isEmpty { PlannerWarningRow(text: text("contactsTasks.planNobody")) }
-            if let warning = visit.warning?.text(locale: appLocale) { PlannerWarningRow(text: warning) }
-            if visit.untold == true {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
-                        .font(.scaled(IconSize.small))
-                        .accessibilityHidden(true)
-                    Text(text("contactsTasks.planLateUntold", ["name": visit.customer ?? text("contactsTasks.planTheCustomer")]))
-                        .font(.golos(13))
-                }
-            }
         }
-        .foregroundStyle(BrandColor.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
     private var times: some View {
         let who = visit.was == nil ? names.map { ", " + $0 }.joined() : ""
+        let when = [day?.capitalizedFirst, range(visit.start, visit.end)].compactMap { $0 }.joined(separator: ", ")
         HStack(spacing: 5) {
-            (Text(range(visit.start, visit.end)).font(.golos(13, weight: .semibold)) + Text(who).font(.golos(13)))
+            (Text(when).font(.golos(13, weight: .semibold)) + Text(who).font(.golos(13)))
                 .monospacedDigit()
             if repeats {
                 Image(systemName: "repeat")

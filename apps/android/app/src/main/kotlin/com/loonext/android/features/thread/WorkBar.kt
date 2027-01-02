@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.tasks.WarningLine
@@ -89,9 +91,11 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val isOutdated = line.told == Told.OUTDATED
             // Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read.
             if (line.visit) {
-                Icon(Icons.Outlined.Event, contentDescription = null, tint = colors.ink, modifier = Modifier.size(IconSize.Default))
+                val sign = if (isOutdated) Icons.Outlined.WarningAmber else Icons.Outlined.Event
+                Icon(sign, contentDescription = null, tint = colors.ink, modifier = Modifier.size(IconSize.Default))
             }
             // With large text the button goes under the words rather than squeezing them.
             FlowRow(
@@ -100,17 +104,19 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).widthIn(min = WORDS_MIN).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Column(Modifier.weight(1f).widthIn(min = wordsMin()).semantics { liveRegion = LiveRegionMode.Polite }) {
                     TitleWithArrow(
                         line.title,
                         Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                         colors.ink,
                         fontWeight = if (line.quiet) FontWeight.Normal else FontWeight.SemiBold,
+                        // A time somebody was told is never cut off.
+                        maxLines = if (line.told == null) 2 else Int.MAX_VALUE,
                     )
                     if (line.warns) {
                         WarningLine(line.detail, ink = colors.ink)
                     } else if (line.detail.isNotEmpty()) {
-                        LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA))
+                        LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA), maxLines = if (isOutdated) Int.MAX_VALUE else 1)
                     }
                 }
                 line.step?.let { NextStepButton(it, line.tone) }
@@ -164,8 +170,9 @@ private const val NO_BREAK_SPACE = "\u00A0"
 
 private const val SLIDE_MS = 180
 
-/** Narrower than this and the words are hard to read, so a button beside them goes under them. */
-internal val WORDS_MIN = 150.dp
+/** Narrower than this and the words are hard to read, so a button beside them goes under them. It grows with the text. */
+@Composable
+internal fun wordsMin(): Dp = 150.dp * LocalDensity.current.fontScale
 
 /** Quieter than the words over it, and still easy to read on a colour. */
 internal const val UNDER_ALPHA = 0.85f

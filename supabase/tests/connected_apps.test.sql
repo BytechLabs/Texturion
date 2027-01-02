@@ -223,8 +223,12 @@ begin
        values (%L, 'sample_connector', %L, array['contacts:read'], now() - interval '1 day')$q$, v_c1, v_owner));
 
   -- A workspace's own app has one connection.
-  insert into public.app_connections (company_id, company_app_id, connected_by, scopes)
-  values (v_c1::uuid, v_app, v_owner::uuid, array['contacts:read', 'messages:send']);
+  insert into public.app_connections (company_id, company_app_id, connected_by, scopes, turned_on_at, turned_on_by)
+  values (v_c1::uuid, v_app, v_owner::uuid, array['contacts:read', 'messages:send'], now(), v_owner::uuid);
+  if exists (select 1 from public.app_connections
+              where company_app_id = v_app and (turned_on_at is not null or turned_on_by is not null)) then
+    raise exception 'CA-2 FAILED: a connection was made as one that had been turned back on';
+  end if;
   perform pg_temp.must_refuse('CA-2 a second connection for a workspace''s own app', format(
     $q$insert into public.app_connections (company_id, company_app_id, connected_by, scopes)
        values (%L, %L, %L, array['contacts:read'])$q$, v_c1, v_app, v_owner));
@@ -256,6 +260,7 @@ declare
   v_person uuid;
   v_bot uuid;
   v_row public.app_connections;
+  v_before timestamptz;
 begin
   select id into v_person from public.app_connections where registered_app = 'sample_assistant';
   select id into v_bot from public.app_connections where company_app_id is not null;
@@ -331,10 +336,57 @@ begin
   end if;
   update public.app_connections set paused_at = now() - interval '1 hour', paused_by = v_owner::uuid
    where id = v_bot returning * into v_row;
-  if v_row.paused_at is distinct from now() then
+  if v_row.paused_at is null or v_row.paused_at < now() then
     raise exception 'CA-3 FAILED: the time of the pause was the caller''s';
   end if;
-  update public.app_connections set paused_at = null, paused_by = null where id = v_bot;
+  -- A pause that changes hands starts again, and one that stays is left alone.
+  v_before := v_row.paused_at;
+  update public.app_connections set last_used_at = now() where id = v_bot returning * into v_row;
+  if v_row.paused_at is distinct from v_before then
+    raise exception 'CA-3 FAILED: a pause that nobody touched moved';
+  end if;
+  update public.app_connections set paused_by = null where id = v_bot returning * into v_row;
+  if v_row.paused_at <= v_before then
+    raise exception 'CA-3 FAILED: a pause that changed hands kept its time';
+  end if;
+  v_before := v_row.paused_at;
+  update public.app_connections set paused_at = now() - interval '1 hour' where id = v_bot returning * into v_row;
+  if v_row.paused_at <= v_before then
+    raise exception 'CA-3 FAILED: the time of a pause was moved back';
+  end if;
+
+  -- When an app was turned back on is written as its pause is lifted, and only then.
+  perform pg_temp.must_refuse('CA-3 a time of turning back on, with no pause lifted', format(
+    $q$update public.app_connections set turned_on_at = now() where id = %L$q$, v_bot));
+  perform pg_temp.must_refuse('CA-3 a person who turned it back on, with no pause lifted', format(
+    $q$update public.app_connections set turned_on_at = now(), turned_on_by = %L where id = %L$q$, v_owner, v_bot));
+  -- A pause of ours is lifted by nobody here, whoever is named.
+  update public.app_connections set paused_at = null, turned_on_by = v_owner::uuid, turned_on_at = now() - interval '1 hour'
+   where id = v_bot returning * into v_row;
+  if v_row.turned_on_by is not null or v_row.turned_on_at is null or v_row.turned_on_at < now() then
+    raise exception 'CA-3 FAILED: a pause of ours lifted named somebody, or kept the caller''s time';
+  end if;
+  -- Somebody's pause is lifted by somebody at work here.
+  update public.app_connections set paused_at = now(), paused_by = v_owner::uuid where id = v_bot;
+  perform pg_temp.must_refuse('CA-3 a pause lifted by nobody', format(
+    $q$update public.app_connections set paused_at = null, paused_by = null where id = %L$q$, v_bot));
+  perform pg_temp.must_refuse('CA-3 a pause lifted by somebody who left', format(
+    $q$update public.app_connections set paused_at = null, paused_by = null,
+              turned_on_by = 'c0aa0000-0000-4000-8000-000000000003' where id = %L$q$, v_bot));
+  perform pg_temp.must_refuse('CA-3 a pause lifted by somebody from another workspace', format(
+    $q$update public.app_connections set paused_at = null, paused_by = null,
+              turned_on_by = 'c0aa0000-0000-4000-8000-000000000004' where id = %L$q$, v_bot));
+  v_before := v_row.turned_on_at;
+  update public.app_connections set paused_at = null, paused_by = null, turned_on_by = v_crew::uuid,
+         turned_on_at = now() - interval '1 hour'
+   where id = v_bot returning * into v_row;
+  if v_row.turned_on_by is distinct from v_crew::uuid or v_row.turned_on_at <= v_before then
+    raise exception 'CA-3 FAILED: a pause lifted did not say who and when';
+  end if;
+  perform pg_temp.must_refuse('CA-3 who turned it back on, changed afterwards', format(
+    $q$update public.app_connections set turned_on_by = %L where id = %L$q$, v_owner, v_bot));
+  perform pg_temp.must_refuse('CA-3 when it was turned back on, taken away afterwards', format(
+    $q$update public.app_connections set turned_on_at = null, turned_on_by = null where id = %L$q$, v_bot));
   raise notice 'CA-3 PASSED: more comes only with a press on Allow by the right person, less at any time';
 end $$;
 

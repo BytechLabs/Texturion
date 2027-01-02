@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ChevronDown, ChevronRight, CirclePause, Pin, Plus, X } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, CirclePause, Pin, Plus, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -112,6 +112,7 @@ export function WorkPanel({
               task={task}
               offer={work.offers.get(task.id)}
               tone={lead?.id === task.id ? lead.tone : undefined}
+              said={lead?.id === task.id && lead.told ? { words: lead.title, isOutdated: lead.told === "outdated" } : undefined}
               // Ticking it is already here, so only a different step is worth a button.
               step={lead?.id === task.id && lead.action?.actions[0]?.id !== "done" ? lead.action : undefined}
               onDone={(next) => work.setDone(task, next)}
@@ -253,12 +254,15 @@ function TaskRow({
   task,
   offer,
   tone: leadTone,
+  said,
   step,
   onDone,
 }: {
   task: ChecklistTask;
   offer?: VisitOffer;
   tone?: LeadTone;
+  /** What the customer was told about today, as the line under their name says it. */
+  said?: { words: string; isOutdated: boolean };
   step?: NextAction;
   onDone: (done: boolean) => void;
 }) {
@@ -269,7 +273,7 @@ function TaskRow({
   const when = taskWhen(task, clock);
   const { userId } = useActiveCompany();
   const tone = leadTone ?? (!task.done && taskGroup(task, when, clock) === "overdue" ? "late" : undefined);
-  const line = offer ? offerLine(offer, clock, t) : taskLine(task, crewLine(task, names, userId, t), clock, t);
+  const line = offer ? offerLine(offer, clock, t) : taskLine(task, said?.isOutdated ? "" : crewLine(task, names, userId, t), clock, t);
   // It can't start yet, however urgent it is.
   const blocker = task.done ? null : task.blocked_by;
   return (
@@ -304,10 +308,16 @@ function TaskRow({
           </span>
         )}
         {(!task.done || line) && (
-          <span className={cn("block text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
-            {!task.done && !blocker && <PriorityMark priority={task.priority} className={cn("mr-1.5 align-[-1px] text-[13px]", tone && "text-current")} />}
-            {!task.done && when?.booked && <CalendarClock className="mr-1 inline size-3.5 align-[-2px]" strokeWidth={2} aria-hidden />}
-            {line}
+          <span className={cn("flex gap-1 text-[13px]", tone ? "opacity-80" : "text-app-muted")}>
+            {!task.done && !blocker && <PriorityMark priority={task.priority} className={cn("mr-0.5 shrink-0 self-start text-[13px]", tone && "text-current")} />}
+            {!task.done && when?.booked && <CalendarClock className="mt-[3px] size-3.5 shrink-0" strokeWidth={2} aria-hidden />}
+            <span className="min-w-0 break-words">{said && !said.isOutdated ? said.words : line}</span>
+          </span>
+        )}
+        {said?.isOutdated && (
+          <span className="flex gap-1 text-[13px] font-medium">
+            <TriangleAlert className="mt-[3px] size-3.5 shrink-0" strokeWidth={2} aria-hidden />
+            <span className="min-w-0">{said.words}</span>
           </span>
         )}
         {offer?.clash && <NotFree />}

@@ -19,6 +19,9 @@ import { cn } from "@/lib/utils";
 export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () => void }) {
   const t = useT();
   if (!lead) return null;
+  // The customer was told another time than the one it has, which is then never cut off.
+  const isOutdated = lead.told === "outdated";
+  const Sign = isOutdated ? TriangleAlert : CalendarClock;
   return (
     <div
       className={cn(
@@ -35,16 +38,16 @@ export function WorkBar({ lead, onOpen }: { lead: LeadLine | null; onOpen: () =>
         className="absolute inset-0 transition-colors hover:bg-app-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       />
       {/* Somebody is going there: "Today 9 AM" and "Due today 9 AM" are told apart before they are read. */}
-      {lead.visit && <CalendarClock className="pointer-events-none relative size-5 shrink-0" strokeWidth={2} aria-hidden />}
+      {lead.visit && <Sign className="pointer-events-none relative size-5 shrink-0" strokeWidth={2} aria-hidden />}
       <span key={lead.id} className="app-motion-message-in pointer-events-none min-w-0 flex-1 basis-52" role="status">
-        <span className={cn("line-clamp-2 break-words pr-4.5 tabular-nums leading-snug", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
+        <span className={cn("break-words pr-4.5 tabular-nums leading-snug", lead.told ? "block" : "line-clamp-2", lead.quiet ? "text-[14px]" : "text-[15px] font-semibold")}>
           {lead.title}
           {/* Beside the words, as it is beside the name, so it isn't taken for more of the button.
               It takes no room of its own, so it never drops to a line by itself. */}
           <ChevronRight className="-mr-4.5 ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />
         </span>
         {lead.detail && (
-          <span className={cn("block truncate text-[13px]", !lead.warns && "opacity-80")}>
+          <span className={cn("text-[13px]", !lead.warns && "opacity-80", isOutdated ? "block" : "block truncate")}>
             {lead.warns && <TriangleAlert className="mr-1 inline size-3.5 align-[-2px] text-warning" strokeWidth={2} aria-hidden />}
             {lead.detail}
           </span>

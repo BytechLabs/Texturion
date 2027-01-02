@@ -12,18 +12,18 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { avatarInitials, isFlaggedUrgent, mmsMediaKind, URGENT_BADGE_LABEL } from '@loonext/shared';
-import { attachmentLabel, sharedMediaKind } from "@/lib/attachments/media-label";
+import { avatarInitials, isFlaggedUrgent, URGENT_BADGE_LABEL } from '@loonext/shared';
+import { attachmentLabel } from "@/lib/attachments/media-label";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
-import { rowText } from "@/lib/api/cache";
+import { rowText, snippetFromMessage } from "@/lib/api/cache";
 import type { ThreadData } from "@/lib/api/cache";
 import { keys } from "@/lib/api/keys";
 import { useHasTeammates } from "@/lib/api/team";
 import type {
   ConversationDetail,
   ConversationListItem,
-  ConversationSnippet,
+  Me,
   Tag,
 } from "@/lib/api/types";
 import { useSendingKeys } from "@/lib/api/messages";
@@ -61,35 +61,24 @@ import { MemberAvatar, useMemberNames } from "./member-avatar";
  * it whenever they hold something newer (a just-sent message lands in the
  * thread cache before any list refetch).
  */
-function useSnippet(conversation: ConversationListItem): MessagePreview | null {
+function useSnippet(conversation: ConversationListItem, memberNames: Map<string, string>): MessagePreview | null {
   const companyId = useCompanyId();
+  const me = useCachedQuery<Me>(keys.me)?.user_id;
   const thread = useCachedQuery<ThreadData>(keys.thread(companyId, conversation.id));
   const detail = useCachedQuery<ConversationDetail>(keys.conversations.detail(companyId, conversation.id));
   const cached =
     rowText(thread?.pages[0]?.data ?? []) ?? rowText(detail?.messages.data ?? []) ?? null;
-  const row: ConversationSnippet | null = conversation.last_message;
+  const row = conversation.last_message;
 
   // Caches win ties (they carry live delivery state); the row wins when the
   // list refetched ahead of a never-opened thread.
-  if (
-    cached &&
-    (!row || Date.parse(cached.created_at) >= Date.parse(row.created_at))
-  ) {
-    // The cached message carries the attachments themselves, so the kind is
-    // derived the same way the server derives it for the snippet.
-    const kinds = (cached.attachments ?? []).map((a) =>
-      mmsMediaKind(a.content_type),
-    );
-    return {
-      direction: cached.direction,
-      automated: cached.automated === true,
-      body: cached.body,
-      hasAttachments: kinds.length > 0,
-      attachmentKind: kinds.length > 0 ? (sharedMediaKind(kinds) ?? "file") : null,
-      attachmentCount: kinds.length,
-    };
-  }
-  return row ? previewFromSnippet(row) : null;
+  const isCachedNewer = cached && (!row || Date.parse(cached.created_at) >= Date.parse(row.created_at));
+  const shown = isCachedNewer ? snippetFromMessage(cached) : row;
+  if (!shown) return null;
+  // The server names the colleague. A row made here only knows their id.
+  const by = shown.sent_by_user_id;
+  if (!by) return previewFromSnippet(shown);
+  return previewFromSnippet(shown, me === undefined || by === me ? null : (memberNames.get(by) ?? ""));
 }
 
 /** "Scheduled: tomorrow 8 AM" on a conversation whose first text is still waiting. */
@@ -148,7 +137,7 @@ function ConversationRowView({
     link.current.focus({ preventScroll: true });
   }, [active, conversation.id, focus]);
   const memberNames = useMemberNames();
-  const snippet = useSnippet(conversation);
+  const snippet = useSnippet(conversation, memberNames);
   const href = inboxHref({ conversationId: conversation.id, listQuery });
   // #712: the conversation's one action list, shared with the thread header's ⋯.
   const { actions, dialogs } = useConversationActions({

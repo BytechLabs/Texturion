@@ -97,7 +97,7 @@ export function ReferencePicker({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {children ? <PopoverAnchor asChild>{children}</PopoverAnchor> : null}
-      <PopoverContent align="start" side="top" className="w-80 p-0">
+      <PopoverContent aria-label={t(tasksOnly ? "tasks.refSearchTasks" : "tasks.refSearch")} align="start" side="top" className="w-80 p-0">
         {open && list(true)}
       </PopoverContent>
     </Popover>

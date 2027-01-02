@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Column
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.SecondaryButton
@@ -747,11 +748,10 @@ private fun CallerIdCard(
                     )
                 },
             )
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            ButtonRow(Modifier.padding(top = 4.dp)) {
                 Button(onClick = ::saveName, enabled = !saving && !draftInvalid) {
                     Text(if (saving) t("common.saving") else t("common.save"))
                 }
-                Spacer(Modifier.width(8.dp))
                 SecondaryButton(
                     onClick = { editing = false },
                     enabled = !saving,

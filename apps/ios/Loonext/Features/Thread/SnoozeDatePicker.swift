@@ -89,5 +89,6 @@ struct SnoozeDatePicker: View {
             }
         }
         .presentationDetents([.large])
+        .interactiveDismissDisabled(!note.isBlank)
     }
 }

@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /** How strongly a button is filled with its label's own colour. */
@@ -51,6 +54,8 @@ fun SecondaryButton(
         ),
         elevation = null,
         contentPadding = contentPadding,
-        content = content,
-    )
+    ) {
+        // A label that needs two lines stays in the middle.
+        ProvideTextStyle(TextStyle(textAlign = TextAlign.Center)) { content() }
+    }
 }

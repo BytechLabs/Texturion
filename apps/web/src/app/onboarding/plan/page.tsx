@@ -349,12 +349,12 @@ function PlanStep() {
             {owesFee ? (
               <div className="flex justify-between gap-3">
                 <dt>{t("onboarding.registrationFee")}</dt>
-                <dd className="tabular-nums">{money(feeCents)}</dd>
+                <dd className="whitespace-nowrap tabular-nums">{money(feeCents)}</dd>
               </div>
             ) : null}
             <div className="flex justify-between gap-3 font-medium">
               <dt>{t("onboarding.dueToday")}</dt>
-              <dd className="tabular-nums">
+              <dd className="whitespace-nowrap tabular-nums">
                 {money(PLAN_PRICE_CENTS[currency][selectedPlan] + (owesFee ? feeCents : 0))}
               </dd>
             </div>

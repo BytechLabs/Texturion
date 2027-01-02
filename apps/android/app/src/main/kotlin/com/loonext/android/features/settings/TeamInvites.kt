@@ -230,8 +230,9 @@ internal fun InviteTeammate(scope: SettingsScope, companyName: String, onChanged
     LaunchedEffect(Unit) { newcomer = scope.newcomerNumbers(MemberRole.MEMBER) ?: newcomer }
     Button(onClick = { isOpen = true }) { Text(t("settingsMore.inviteTeammate")) }
     if (isOpen) {
-        SettingSheet(title = t("settingsMore.inviteTeammate"), onDismiss = { isOpen = false }) {
-            InviteForm(scope, companyName, newcomer, onDone = {
+        var isTyped by remember { mutableStateOf(false) }
+        SettingSheet(title = t("settingsMore.inviteTeammate"), onDismiss = { isOpen = false }, closesOnTouch = !isTyped) {
+            InviteForm(scope, companyName, newcomer, onTyped = { isTyped = it }, onDone = {
                 isOpen = false
                 onChanged()
             })
@@ -249,6 +250,7 @@ internal fun InviteForm(
     companyName: String,
     /** The numbers and what a new member can do on them, as far as they are known when the form opens. */
     newcomerNumbers: List<NumberAccessExplanation>,
+    onTyped: (Boolean) -> Unit = {},
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -272,6 +274,7 @@ internal fun InviteForm(
     // One number is nothing to choose from. It can still be changed on the invite.
     val hasNumbersToChoose = numberAccessIsChosen(role) && newcomer.size > 1
 
+    LaunchedEffect(name, email, note) { onTyped(listOf(name, email, note).any { it.isNotBlank() }) }
     LaunchedEffect(role) {
         if (numberAccessIsChosen(role)) newcomer = scope.newcomerNumbers(role) ?: newcomer
     }

@@ -66,7 +66,7 @@ import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-sec
 import { TaskLog } from "./task-log";
 import { AskForWork, TaskMoney } from "./task-money";
 import { TaskNotes } from "./task-notes";
-import { OnMyWayButton, OnMyWayLine, whoIsComing } from "./task-on-my-way";
+import { OnMyWayButton, OnMyWayLine, saysSo, useTold, whoIsComing } from "./task-on-my-way";
 import { againRequest, draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
@@ -283,6 +283,7 @@ function TaskDetailLoaded({
 
   const taskFileIds = useMemo(() => task.attachments.map((file) => file.id), [task.attachments]);
   const clock = useTaskClock();
+  const told = useTold(task.id, task.on_my_way);
   const due = taskDue(task, clock);
   const booked = task.scheduled_at ? taskWhen({ ...task, due_at: null, due_on: null }, clock) : null;
   const next = task.done && task.next_task ? taskWhen(task.next_task, clock) : null;
@@ -299,7 +300,7 @@ function TaskDetailLoaded({
       <TaskConfirmation task={task} />
     </span>
   );
-  const canConfirm = canChange && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));
+  const canConfirm = canChange && (task.confirmed_at !== null || (Boolean(task.contact) && !task.done && (due !== null || booked !== null)));
 
   const actions = buildTaskActions({
     t,
@@ -431,11 +432,11 @@ function TaskDetailLoaded({
             onAssignees={(ids) => save({ assignee_ids: ids }, "tasks.reassignFailed")}
             customer={taskCustomer(task, t)}
             onCustomer={!canChange || fromSource || task.contact ? undefined : (contact) => { if (contact) void saveCustomer(contact); }}
-            onMyWay={canChange && task.on_my_way && <OnMyWayButton taskId={task.id} offer={task.on_my_way} />}
-            told={task.on_my_way && <OnMyWayLine said={task.on_my_way} clock={clock} />}
+            onMyWay={canChange && told && <OnMyWayButton taskId={task.id} offer={told} />}
+            told={told && saysSo(told, clock) && <OnMyWayLine said={told} clock={clock} />}
             threadLink={theirTexts && !noAccess ? threadHref(theirTexts, { taskId: task.id }) : undefined}
             // They have just heard that somebody is coming.
-            reminder={canWrite && !whoIsComing(task.on_my_way, clock) && <CustomerReminder task={task} conversationId={conversationId} />}
+            reminder={canWrite && !(whoIsComing(told, clock) ?? told?.expected) && <CustomerReminder task={task} conversationId={conversationId} />}
             address={taskAddressLine(task)}
             onAddress={(line) => {
               const address = readAddress(line);

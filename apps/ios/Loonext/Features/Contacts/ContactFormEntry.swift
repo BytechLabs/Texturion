@@ -78,7 +78,7 @@ struct ContactFormAdding: View {
     @Environment(\.appLocale) private var appLocale
 
     var body: some View {
-        HStack(spacing: 8) {
+        WrappingRows(spacing: 8) {
             Button(AppStrings.translate(appLocale, "contactsTasks.add"), action: onAdd)
                 .disabled(!isReady)
             Button(AppStrings.translate(appLocale, "common.cancel"), action: onCancel)

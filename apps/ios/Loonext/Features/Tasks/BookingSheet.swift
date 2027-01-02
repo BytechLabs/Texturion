@@ -12,9 +12,14 @@ struct BookingSheet: View {
     let onRemove: @MainActor ([PlannerBooking], Bool) async -> String?
     /// Nil on the task's own page, which is right behind this.
     let onOpenTask: (@MainActor (String) -> Void)?
-    let offers: VisitOffersApi
+    /// Nil where nothing is saved yet, so nobody is asked.
+    private let offers: VisitOffersApi?
     /// The customer was asked to pick a time instead. Gets what to say about it.
     let onOffered: @MainActor (String) -> Void
+    /// The visits that are about to be saved with this one. Only the list they are in saves them.
+    private let besides: [FilledVisit]?
+    /// Pressing another day takes one more, and doesn't move the visit.
+    private let addsDays: Bool?
 
     /// A task's id, or the title typed for a new one.
     @State private var taskId: String?
@@ -48,8 +53,9 @@ struct BookingSheet: View {
         onBook: @escaping @MainActor (BookingChoice, PlannerWeek) async -> String?,
         onRemove: @escaping @MainActor ([PlannerBooking], Bool) async -> String?,
         onOpenTask: (@MainActor (String) -> Void)?,
-        offers: VisitOffersApi,
-        onOffered: @escaping @MainActor (String) -> Void
+        offers: VisitOffersApi?,
+        onOffered: @escaping @MainActor (String) -> Void = { _ in },
+        besides: [FilledVisit]? = nil
     ) {
         opened = week
         self.start = start
@@ -59,6 +65,11 @@ struct BookingSheet: View {
         self.onOpenTask = onOpenTask
         self.offers = offers
         self.onOffered = onOffered
+        self.besides = besides
+        let planned = start.planned
+        // One that is only planned moves to another day too, unless the job has several.
+        let isLong = (planned?.dates.count ?? 0) > 1
+        addsDays = besides == nil ? nil : isLong
         let likely = week.likelyPeople(start)
         let date = start.booking?.date ?? start.date
             ?? start.after.map { week.workingDay(likely.first, after: $0.date) }
@@ -66,11 +77,13 @@ struct BookingSheet: View {
         _taskId = State(initialValue: start.booking?.task_id ?? start.taskId)
         _people = State(initialValue: likely)
         hadCrew = start.booking.map { week.visit(of: $0).count > 1 } ?? false
-        _adding = State(initialValue: start.booking == nil)
-        _dates = State(initialValue: [date])
-        let typed = (start.booking ?? start.after).map { BookingTimes(start: $0.start, end: $0.end) }
+        _adding = State(initialValue: start.booking == nil || besides != nil)
+        let dates = planned?.dates ?? [date]
+        _dates = State(initialValue: dates)
+        let booked = besides == nil ? start.booking ?? start.after : nil
+        let typed = booked.map { BookingTimes(start: $0.start, end: $0.end) } ?? (isLong ? planned?.times : nil)
         _typedTimes = State(initialValue: typed)
-        _opensWith = State(initialValue: FilledIn(people: likely, dates: [date], times: typed))
+        _opensWith = State(initialValue: FilledIn(people: likely, dates: dates, times: typed))
     }
 
     private struct FilledIn: Equatable {
@@ -88,12 +101,16 @@ struct BookingSheet: View {
     }
 
     /// Every day loaded so far.
-    private var week: PlannerWeek { opened.withDays(of: more) }
+    private var looked: PlannerWeek { opened.withDays(of: more) }
+    private var week: PlannerWeek { besides.map(looked.with) ?? looked }
     private var visit: [PlannerBooking] { start.booking.map(week.visit) ?? [] }
     private var choosesTask: Bool { start.taskId == nil && start.booking == nil }
     private var task: PlannerTask? { taskId.flatMap { week.task($0) } }
     private var times: BookingTimes {
-        typedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
+        typedTimes ?? plannedTimes ?? week.usualTimes(task: task, assigneeId: people.first, dates: dates)
+    }
+    private var plannedTimes: BookingTimes? {
+        start.planned.map { week.timesInPlan($0, who: start.assigneeIds, people: people, dates: dates, booking: start.booking) }
     }
     private var alreadyRepeats: Bool { task?.repeats == true }
     private var opensTask: Bool { onOpenTask != nil }
@@ -114,7 +131,7 @@ struct BookingSheet: View {
                         if choosesRepeat, !alreadyRepeats { repeatSection }
                         if alreadyRepeats, opensTask, let task { repeatLink(task) }
                         if offersRepeat || canOffer { otherWays }
-                        if start.booking != nil, alreadyRepeats { laterToggle }
+                        if start.booking != nil, besides == nil, alreadyRepeats { laterToggle }
                         InlineError(failure)
                     }
                 }
@@ -148,6 +165,7 @@ struct BookingSheet: View {
     }
 
     private var saveKey: String {
+        if besides != nil { return "contactsTasks.planUseTime" }
         if saving { return "common.saving" }
         return start.booking == nil ? "contactsTasks.planBook" : "common.save"
     }
@@ -170,7 +188,7 @@ struct BookingSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             if let task { titleButton(task) }
             Spacer(minLength: 0)
-            if let booking = start.booking, let task { visitMenu(booking, task) }
+            if let booking = start.booking, besides == nil, let task { visitMenu(booking, task) }
         }
     }
 
@@ -360,14 +378,14 @@ struct BookingSheet: View {
 
     private var daysSection: some View {
         BookingDays(
-            opened: opened,
+            opened: besides.map(opened.with) ?? opened,
             more: $more,
             loadWeek: loadWeek,
             people: people,
             dates: dates,
             taskId: taskId,
             isOpen: { $0 >= week.today || dates.contains($0) || $0 == start.date }
-        ) { date in dates = adding ? toggled(dates, date) : [date] }
+        ) { date in dates = addsDays ?? adding ? toggled(dates, date) : [date] }
     }
 
     // MARK: - Times
@@ -394,6 +412,9 @@ struct BookingSheet: View {
     }
 
     private var clash: PlannerWarning? {
+        // The drive there is only known to the server, so what it said counts until something changes.
+        if let planned = start.planned, let warning = planned.warning,
+           planned.dates == dates, planned.times == times, people == start.assigneeIds { return warning }
         let choice = BookingChoice(taskId: taskId ?? "", assigneeIds: people, dates: dates, times: times)
         return week.clash(of: choice, editing: visit)
     }
@@ -406,11 +427,11 @@ struct BookingSheet: View {
 
     // MARK: - Letting the customer pick
 
-    private var canOffer: Bool { task?.canBeOffered(editing: start.booking, repeats: repeats) == true }
+    private var canOffer: Bool { offers != nil && task?.canBeOffered(editing: start.booking, repeats: repeats) == true }
 
     /// The task's own page has the repeat of one that is booked already.
     private var offersRepeat: Bool {
-        !alreadyRepeats && !choosesRepeat && start.after == nil && (start.booking == nil || opensTask)
+        besides == nil && !alreadyRepeats && !choosesRepeat && start.after == nil && (start.booking == nil || opensTask)
     }
 
     /// Besides booking it here for one visit.
@@ -432,7 +453,7 @@ struct BookingSheet: View {
     }
 
     private func letThemPick() {
-        guard let task else { return }
+        guard let task, let offers else { return }
         offer = OfferTimesModel(week: week, task: task, people: people, dates: dates, times: times, api: offers)
         isOffering = true
     }
@@ -484,7 +505,7 @@ struct BookingSheet: View {
         )
         saving = true
         Task {
-            failure = await onBook(choice, week)
+            failure = await onBook(choice, looked)
             saving = false
         }
     }

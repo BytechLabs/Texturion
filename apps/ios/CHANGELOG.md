@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.41.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.40.0...ios-v0.41.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a short video in a note ([#1696](https://github.com/BytechLabs/Texturion/issues/1696)) ([8d6d489](https://github.com/BytechLabs/Texturion/commit/8d6d489b30f34b34a3f5dabbdea4d5f0921b941d))
+* **clients:** ask for payment from any finished task ([40f4630](https://github.com/BytechLabs/Texturion/commit/40f4630aa48011e05088417066d641675f7df9ac))
+* **clients:** change a visit before everything is booked ([#1703](https://github.com/BytechLabs/Texturion/issues/1703)) ([3920b38](https://github.com/BytechLabs/Texturion/commit/3920b38bede3ccd05bfa21f9132bf57bf68a5881))
+* **clients:** finished work that was quoted asks for its money ([476d635](https://github.com/BytechLabs/Texturion/commit/476d6351cdcd0490352efa52ab551922a7a7c1d0))
+* **clients:** your day opens on the phone with no signal ([#1693](https://github.com/BytechLabs/Texturion/issues/1693)) ([fa36013](https://github.com/BytechLabs/Texturion/commit/fa36013c7f21b374a82c76cd52e78c0c857008fb))
+
+
+### Bug Fixes
+
+* **clients:** a new quote or payment opens with the cursor in it ([8eecaef](https://github.com/BytechLabs/Texturion/commit/8eecaeffa8b1148725490fc587bddff239133248))
+* **clients:** connections sits with your business in settings ([#1700](https://github.com/BytechLabs/Texturion/issues/1700)) ([ceb7229](https://github.com/BytechLabs/Texturion/commit/ceb7229f75cc2902abebdb3b8308abc42fcb1b49))
+* **clients:** money that is no longer owed can come back ([5b004a6](https://github.com/BytechLabs/Texturion/commit/5b004a6a4a99a3a044b9b36769a18f02dfa8ca48))
+* **clients:** names and typed words stay whole ([#1710](https://github.com/BytechLabs/Texturion/issues/1710)) ([3bef3ba](https://github.com/BytechLabs/Texturion/commit/3bef3ba0f3da8c7259785aa8b2d009f1b120b10d))
+* **clients:** refusals say what to do in French too ([#1712](https://github.com/BytechLabs/Texturion/issues/1712)) ([39a1411](https://github.com/BytechLabs/Texturion/commit/39a14110aa342e91418dfccd7a695d36fda20622))
+* **clients:** running late is in the conversation too ([ffac907](https://github.com/BytechLabs/Texturion/commit/ffac9077d631f253bc3cb20eb012235f2625d269))
+* **clients:** running late works while you are on the road ([9dcaf52](https://github.com/BytechLabs/Texturion/commit/9dcaf5244c4f1abe78c3ba09fc2a29dc02eb965f))
+* **clients:** tell a customer who still expects the old time ([7c53056](https://github.com/BytechLabs/Texturion/commit/7c53056c74d6b50fcc0b35b3196d4edf53188b1a))
+* **ios:** every action in a menu has a sign of its own ([b6039bf](https://github.com/BytechLabs/Texturion/commit/b6039bfee37b7f4d4969bd6ab8377079d3bfe8ea))
+
 ## [0.40.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.39.0...ios-v0.40.0) (2027-01-02)
 
 

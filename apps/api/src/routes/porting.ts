@@ -398,7 +398,7 @@ const createBodySchema = z.strictObject({
     .optional()
     .transform((v) => (v && v.length > 0 ? v : undefined)),
   service_locality: z.string().trim().min(1).max(100),
-  service_admin_area: z.string().trim().min(1).max(20),
+  service_admin_area: z.string().trim().min(1).max(40),
   service_postal_code: z.string().trim().min(1).max(12),
   foc_datetime_requested: z.iso.datetime({ offset: true }).optional(),
   wants_bridge_number: z.boolean().default(false),

@@ -140,9 +140,12 @@ export type AuditAction =
   | "app_connection.ended"
   | "app_connection.refresh_sent_twice"
   /**
-   * D275: a connected app disconnected by somebody in the workspace. The
-   * database writes it itself, in the same step (`app_connection_end`).
+   * D275: a connected app paused, turned back on and disconnected by somebody
+   * in the workspace. The database writes each itself, in the same step
+   * (`app_connection_pause`, `app_connection_turn_on`, `app_connection_end`).
    */
+  | "app_connection.paused"
+  | "app_connection.turned_on"
   | "app_connection.disconnected"
   /**
    * D275: a workspace's own app made, given other permissions, numbers or

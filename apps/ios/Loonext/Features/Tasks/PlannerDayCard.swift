@@ -386,6 +386,7 @@ struct ToBookLine: View {
 
     @State private var isOpen = false
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let waiting = week.toBook
@@ -430,7 +431,7 @@ struct ToBookLine: View {
     }
 
     private func line(_ waiting: [PlannerTask]) -> some View {
-        HStack(spacing: 8) {
+        BesideOrUnder(lineSpacing: 0) {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: 12) {
                     sign(isLate: waiting.contains { $0.isOverdue(on: week.today) })
@@ -452,6 +453,7 @@ struct ToBookLine: View {
             }
             .buttonStyle(.plain)
             bookButton(waiting)
+                .padding(.bottom, textSize.isAccessibilitySize ? 10 : 0)
         }
         .padding(.leading, 15)
         .padding(.trailing, 10)

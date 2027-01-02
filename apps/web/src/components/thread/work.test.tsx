@@ -73,6 +73,7 @@ function Screen({ onToggle, wide, askFor: link = null, askForTask = null }: { on
   return (
     <>
       <div data-testid="bar"><WorkBar lead={work.lead} onOpen={onToggle} /></div>
+      {work.handleCloseLate && <p data-testid="late" />}
       <div data-testid="panel">
         <WorkPanel
           who={["(415) 556-0111", "1214 Cypress Ave"]} tags={[]} memo="Two labs in the yard" conversationId="c1" work={work} money={money} canAddTasks hasFiles
@@ -262,6 +263,20 @@ it("D345: a new payment starts with the work finished last", async () => {
   await waitFor(() => expect(panel.getByLabelText("What for")).toHaveProperty("value", "Swap the water heater"));
 });
 
+it("offers a new payment only once it knows what was finished last", async () => {
+  const answer = apiFetch.getMockImplementation() as (path: string, options?: object) => Promise<unknown>;
+  const known = Promise.withResolvers<null>();
+  apiFetch.mockImplementation((path: string, options?: object) =>
+    path.endsWith("/payment-requests") ? known.promise.then(() => answer(path, options)) : answer(path, options));
+  const { panel } = await show({ done: [{ task_id: "t1", title: "Swap the water heater" }] });
+  const both = { name: "Send a quote or ask for a payment" };
+  expect(panel.queryByRole("button", both)).toBeNull();
+  known.resolve(null);
+  fireEvent.keyDown(await panel.findByRole("button", both), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "New payment" }));
+  await waitFor(() => expect(panel.getByLabelText("What for")).toHaveProperty("value", "Swap the water heater"));
+});
+
 it("offers On my way on the day of a visit, and says what the press will send", async () => {
   const { bar } = await show({ tasks: [task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" })] });
   await expect(bar.findByText(/^Today 1/)).resolves.toBeInstanceOf(Element);
@@ -297,12 +312,51 @@ it("shows the crew who is on the way, and doesn't offer to say it again", async 
   const said20 = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
   const visit = task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" });
   const { bar } = await show({ tasks: [visit], messages: [said20] });
-  await expect(bar.findByText(/^Sam arrives about /)).resolves.toBeInstanceOf(Element);
+  await expect(bar.findByText(/^Sam arrives about\s/)).resolves.toBeInstanceOf(Element);
+  // Nobody is there yet, so there is nothing to mark done either.
   expect(bar.queryByRole("button", { name: "On my way" })).toBeNull();
-  expect(bar.getByRole("button", { name: "Mark done" })).toBeInstanceOf(Element);
+  expect(bar.queryByRole("button", { name: "Mark done" })).toBeNull();
+  // The list says the same, for who has no line: on a computer it stands beside the conversation.
+  expect(screen.getByTestId("panel").textContent).toMatch(/Sam arrives about\s/);
   cleanup();
   const own = await show({ tasks: [visit], messages: [{ ...said20, sent_by_user_id: "me" }] });
-  await expect(own.bar.findByText(/^You arrive about /)).resolves.toBeInstanceOf(Element);
+  await expect(own.bar.findByText(/^You arrive about\s/)).resolves.toBeInstanceOf(Element);
+});
+
+const today = (trip: Record<string, unknown>) =>
+  ({ id: "t1", on_my_way: { coming: null, expected: null, failed: false, choices: [], late: true, conversation_id: "c1", ...trip } });
+
+it("offers to run late beside On my way, and alone once they drive", async () => {
+  const visit = task({ scheduled_at: from(1), assignee_ids: ["me"], assigned_user_id: "me" });
+  const { bar } = await show({ tasks: [visit], task: [today({})] });
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain("/v1/tasks/t1"));
+  fireEvent.keyDown(bar.getByRole("button", { name: "On my way" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Running late" }));
+  await expect(screen.findByTestId("late")).resolves.toBeInstanceOf(Element);
+  cleanup();
+  const drives = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "me" });
+  const road = await show({ tasks: [visit], messages: [drives], task: [today({ coming: { by: "me", there_at: from(1 / 3) } })] });
+  fireEvent.click(await road.bar.findByRole("button", { name: "Running late" }));
+  await expect(screen.findByTestId("late")).resolves.toBeInstanceOf(Element);
+});
+
+it("says that they still expect the time somebody told them, and the one it has now", async () => {
+  const drives = said("m1", 0, { direction: "outbound", body: "On my way - about 20 minutes.", status: "delivered", sent_by_user_id: "sam" });
+  const visit = task({ scheduled_at: from(1), assignee_ids: ["sam"], assigned_user_id: "sam" });
+  const { bar, panel } = await show({ tasks: [visit], messages: [drives], task: [today({ late: false, expected: { by: "sam", there_at: from(1 / 3) } })] });
+  await expect(bar.findByText(/^Still expects Sam about\s12:20/)).resolves.toBeInstanceOf(Element);
+  // Who goes there is said once.
+  expect(bar.getByText(/^Booked today 1/).textContent).not.toContain("Sam");
+  // Only whoever drives there can say how much later it gets.
+  expect(screen.queryByRole("button", { name: "Running late" })).toBeNull();
+  expect(panel.getByText(/^Booked today 1/)).toBeInstanceOf(Element);
+  expect(panel.getByText(/Still expects Sam about\s12:20/)).toBeInstanceOf(Element);
+  cleanup();
+  // The office can tell them as well, in the same two places.
+  const tell = await show({ tasks: [visit], messages: [drives], task: [today({ late: false, tell: true, expected: { by: "sam", there_at: from(1 / 3) } })] });
+  await expect(tell.panel.findByRole("button", { name: "Tell them" })).resolves.toBeInstanceOf(Element);
+  fireEvent.click(tell.bar.getByRole("button", { name: "Tell them" }));
+  await waitFor(() => expect(apiFetch.mock.calls.map(([path]) => path)).toContain("/v1/tasks/t1/late-text"));
 });
 
 it("asks whether it is done once the visit is under way, and not before", async () => {

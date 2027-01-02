@@ -6,7 +6,7 @@
  * different things: the ways an app proves itself are the ones the token route
  * takes, and the permissions are the list in packages/shared.
  */
-import { APP_SCOPES, appMayHold, appScopeKind, PUBLIC_API_BASE } from "@loonext/shared";
+import { APP_SCOPES, appScopeKind, PUBLIC_API_BASE } from "@loonext/shared";
 
 import type { Env } from "../env";
 import type { AppAudience } from "./door";
@@ -72,37 +72,42 @@ export function appAuthorizationServerMetadata(env: Origins): Readonly<Record<st
 }
 
 /**
- * What an app is asked to ask for at `/mcp`: every permission an app for one
- * person may hold that only reads, by the one rule for who may hold what.
- * Writing a draft is asked for once there is something here that writes one.
+ * The document at `MCP_RESOURCE_METADATA_PATH`: this place, the one server
+ * whose tokens work at it, and the permissions the tools here need.
  */
-export function mcpScopes(): readonly string[] {
-  const aPerson = { kind: "person", subscribesWebhooks: false } as const;
-  return Object.freeze(
-    [...new Set(APP_SCOPES.map((row) => (row as { scope?: unknown } | null)?.scope))].filter(
-      (scope): scope is string =>
-        typeof scope === "string" && appScopeKind(scope) === "read" && appMayHold(aPerson, scope),
-    ),
-  );
-}
-
-/** The document at `MCP_RESOURCE_METADATA_PATH`: this place, and the one server whose tokens work at it. */
-export function mcpResourceMetadata(env: Origins): Readonly<Record<string, unknown>> {
+export function mcpResourceMetadata(env: Origins, scopes: readonly string[]): Readonly<Record<string, unknown>> {
   return Object.freeze({
     resource: appResource(env, "mcp"),
     authorization_servers: [appIssuer(env)],
-    scopes_supported: [...mcpScopes()],
+    scopes_supported: scopes.filter((scope) => appScopeKind(scope) !== null),
     // A token comes in the Authorization header and nowhere else.
     bearer_methods_supported: ["header"],
     resource_name: "Loonext",
   });
 }
 
+const whereTheDocumentIs = (env: Origins) => `resource_metadata="${env.API_ORIGIN}${MCP_RESOURCE_METADATA_PATH}"`;
+/** Permissions as a header names them. Only our own names, so nothing in it can carry a quote. */
+const named = (scopes: readonly string[]) => scopes.filter((scope) => appScopeKind(scope) !== null).join(" ");
+
 /**
  * What `/mcp` answers somebody it does not know (RFC 6750, RFC 9728): where
- * the document above is, and what to ask for. Both are our own words, so
- * neither can carry a quote.
+ * the document above is, and what to ask for, which is what the tools need.
+ * With no tool there is nothing to ask for, and the header says only where
+ * the document is.
  */
-export function mcpChallenge(env: Origins): string {
-  return `Bearer resource_metadata="${env.API_ORIGIN}${MCP_RESOURCE_METADATA_PATH}", scope="${mcpScopes().join(" ")}"`;
+export function mcpChallenge(env: Origins, scopes: readonly string[]): string {
+  const asked = named(scopes);
+  return asked === "" ? `Bearer ${whereTheDocumentIs(env)}` : `Bearer ${whereTheDocumentIs(env)}, scope="${asked}"`;
+}
+
+/**
+ * What `/mcp` answers a connection that lacks the permission a tool needs
+ * (RFC 6750): what to ask for, which is that permission and the ones it
+ * holds already.
+ */
+export function mcpScopeChallenge(env: Origins, scopes: readonly string[]): string {
+  const asked = named(scopes);
+  if (asked === "" || asked.split(" ").length !== scopes.length) throw new Error("not a permission");
+  return `Bearer error="insufficient_scope", scope="${asked}", ${whereTheDocumentIs(env)}`;
 }

@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 
-import { chosenQuoteWork, DEFAULT_LOCALE, isLocale } from "@loonext/shared";
-import type { Locale, QuoteOption } from "@loonext/shared";
+import { chosenQuoteWork, DEFAULT_LOCALE, formatMoney, isLocale } from "@loonext/shared";
+import type { BillingCurrency, Locale, QuoteOption } from "@loonext/shared";
 
 import { DocumentLanguage } from "@/components/marketing/document-language";
+import { PublicAmount } from "@/components/public/public-amount";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { publicEnv } from "@/env";
 import { makeTranslate } from "@/i18n/provider";
@@ -52,12 +53,13 @@ interface QuoteView {
   locale?: string;
   business_name: string;
   amount_cents: number;
-  currency: string;
+  currency: BillingCurrency;
   description: string;
   /** The prices they can pick from. Null for one price. */
   options?: QuoteOption[] | null;
   status: string;
-  expires_at: string;
+  /** "August 23": the last day, in the business's time zone. */
+  expires_on: string;
   can_accept: boolean;
   accept_token: string | null;
   decline_token?: string | null;
@@ -71,46 +73,45 @@ interface WithdrawnQuote {
   replaced?: boolean;
 }
 
-/** "$450.00" — the amount as a person reads it, in the quote's own currency. */
-function formatAmount(cents: number, currency: string, locale: Locale): string {
-  return new Intl.NumberFormat(locale === "en" ? "en-CA" : locale, {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(cents / 100);
-}
+/** Longer than this and the work is a description, not a title. */
+const TITLE_LENGTH = 80;
 
-/** "23 August" — a date, not a duration. See the note on pressure above. */
-function formatExpiry(iso: string, locale: Locale): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return "";
-  return new Intl.DateTimeFormat(locale === "en" ? "en-CA" : locale, {
-    day: "numeric",
-    month: "long",
-  }).format(at);
-}
-
-// #581: no `token` prop any more. It existed only to build the accept URL from
-// the address bar, and that is precisely the credential this page must not use.
+// #581: `token` only says that the quote was opened. Accepting must never use
+// the credential in the address bar.
 export function QuotePage({
   quote,
+  token,
+  locale: readerLocale = DEFAULT_LOCALE,
   notAvailable = false,
 }: {
   quote?: QuoteView | WithdrawnQuote;
+  token?: string;
+  /** For a link with no quote to say whose language it is. */
+  locale?: Locale;
   notAvailable?: boolean;
 }) {
   const [state, setState] = useState<
-    "idle" | "sending" | "declining" | "accepted" | "declined" | "withdrawn" | "invalidName" | "failed" | "declineFailed"
+    "idle" | "sending" | "declining" | "accepted" | "declined" | "withdrawn" | "noPrice" | "invalidName" | "failed" | "declineFailed"
   >(
     "idle",
   );
-  const locale = isLocale(quote?.locale) ? quote.locale : DEFAULT_LOCALE;
+  const locale = isLocale(quote?.locale) ? quote.locale : readerLocale;
   const t = makeTranslate(locale);
   const decisionHeading = useRef<HTMLHeadingElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [option, setOption] = useState<number | null>(null);
   useEffect(() => {
     if (state === "accepted" || state === "declined") decisionHeading.current?.focus();
   }, [state]);
+
+  const firstLook = quote?.status === "sent";
+  useEffect(() => {
+    if (!token || !firstLook) return;
+    // The crew's "Opened" (D358). Nothing here depends on it, so a failure stays quiet.
+    const base = publicEnv.NEXT_PUBLIC_API_URL.replace(/\/$/, "");
+    fetch(`${base}/q/${encodeURIComponent(token)}/viewed`, { method: "POST", keepalive: true }).catch(() => {});
+  }, [token, firstLook]);
 
   if (notAvailable || !quote || "withdrawn" in quote || state === "withdrawn") {
     const withdrawn = state === "withdrawn" || (quote && "withdrawn" in quote);
@@ -131,6 +132,8 @@ export function QuotePage({
   }
 
   const options = quote.options ?? null;
+  // The way the text with the link wrote it. To whoever pays in it, no currency is foreign.
+  const amountOf = (cents: number) => formatMoney(cents, quote.currency, quote.currency, locale);
   const picked = options && option !== null ? options[option] : undefined;
   const accepted = state === "accepted" || quote.status === "accepted";
 
@@ -148,7 +151,7 @@ export function QuotePage({
         */}
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
           {t("quotes.acceptedDetail", {
-            amount: formatAmount(picked?.amount_cents ?? quote.amount_cents, quote.currency, locale),
+            amount: amountOf(picked?.amount_cents ?? quote.amount_cents),
             description: picked ? chosenQuoteWork(quote.description, picked) : quote.description,
           })}
         </p>
@@ -175,7 +178,17 @@ export function QuotePage({
   async function accept(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const credential = quote && "accept_token" in quote ? quote.accept_token : null;
-    if (!credential || name.trim().length === 0 || busy || (options && !picked)) return;
+    if (!credential || busy) return;
+    if (options && !picked) {
+      setState("noPrice");
+      event.currentTarget.querySelector<HTMLElement>("[role=radio]")?.focus();
+      return;
+    }
+    if (name.trim().length === 0) {
+      setState("invalidName");
+      nameField.current?.focus();
+      return;
+    }
     setState("sending");
     const base = publicEnv.NEXT_PUBLIC_API_URL.replace(/\/$/, "");
     try {
@@ -219,7 +232,7 @@ export function QuotePage({
 
   let acceptLabel = t("quotes.acceptAction");
   if (state === "sending") acceptLabel = t("quotes.accepting");
-  else if (picked) acceptLabel = t("quotes.acceptPrice", { amount: formatAmount(picked.amount_cents, quote.currency, locale) });
+  else if (picked) acceptLabel = t("quotes.acceptPrice", { amount: amountOf(picked.amount_cents) });
 
   return (
     <main lang={locale} className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6 py-12">
@@ -228,7 +241,13 @@ export function QuotePage({
       <h1 className="text-[15px] text-muted-foreground">{quote.business_name}</h1>
 
       {options ? (
-        <p className="mt-1 text-2xl leading-snug font-semibold tracking-tight">{quote.description}</p>
+        <p
+          className={quote.description.length > TITLE_LENGTH
+            ? "mt-2 text-[15px] leading-relaxed whitespace-pre-line"
+            : "mt-1 text-2xl leading-snug font-semibold tracking-tight"}
+        >
+          {quote.description}
+        </p>
       ) : (
         <>
           {/*
@@ -236,11 +255,9 @@ export function QuotePage({
             one decision, and the figure is what the decision is about. Tabular
             numerals so it reads as money rather than as text.
           */}
-          <p className="mt-1 text-5xl font-semibold tracking-tight tabular-nums">
-            {formatAmount(quote.amount_cents, quote.currency, locale)}
-          </p>
+          <PublicAmount amount={amountOf(quote.amount_cents)} />
 
-          <p className="mt-3 text-[15px] leading-relaxed text-foreground">
+          <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line text-foreground">
             {quote.description}
           </p>
         </>
@@ -248,7 +265,7 @@ export function QuotePage({
 
       {quote.can_accept ? (
         <>
-          <form className="mt-8 flex flex-col gap-3" onSubmit={(event) => { void accept(event); }}>
+          <form noValidate className="mt-8 flex flex-col gap-3" onSubmit={(event) => { void accept(event); }}>
             {/* Side by side, none picked for them: which one is the decision (D282). */}
             {options && (
               <ChoiceCards
@@ -256,24 +273,33 @@ export function QuotePage({
                 className="mt-0 mb-3 divide-y divide-border border-y border-border"
                 ariaLabel={t("quotes.choosePrice")}
                 value={option === null ? null : String(option)}
-                onChange={(next) => setOption(Number(next))}
+                onChange={(next) => {
+                  setOption(Number(next));
+                  if (state === "noPrice") setState("idle");
+                }}
                 disabled={busy}
                 options={options.map((choice, index) => ({
                   value: String(index),
                   label: choice.name,
-                  aside: formatAmount(choice.amount_cents, quote.currency, locale),
+                  aside: amountOf(choice.amount_cents),
                 }))}
               />
+            )}
+            {state === "noPrice" && (
+              <p role="alert" className="-mt-3 mb-3 text-[15px] text-destructive">
+                {t("quotes.choosePrice")}
+              </p>
             )}
             <label className="flex flex-col gap-1.5 text-[15px] font-medium">
               {t("quotes.acceptNameLabel")}
               <input
+                ref={nameField}
                 aria-invalid={state === "invalidName" || undefined}
                 autoComplete="name"
                 className="min-h-11 rounded-app-ctrl border border-input bg-background px-3 text-[16px]"
                 maxLength={120}
                 readOnly={busy}
-                required
+                aria-required
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
@@ -288,7 +314,7 @@ export function QuotePage({
             )}
             <button
               type="submit"
-              disabled={busy || name.trim().length === 0 || (options !== null && !picked)}
+              disabled={busy}
               className="inline-flex min-h-[52px] items-center justify-center gap-1 rounded-app-ctrl bg-primary px-6 text-[16px] font-medium text-primary-foreground transition-colors duration-150 ease-out hover:opacity-90 disabled:opacity-60"
             >
               {acceptLabel}
@@ -308,7 +334,7 @@ export function QuotePage({
 
           {/* A fact, once, quietly. Not a countdown — see the header. */}
           <p className="mt-4 text-[13px] text-muted-foreground">
-            {t(options ? "quotes.pricesHold" : "quotes.priceHolds", { date: formatExpiry(quote.expires_at, locale) })}
+            {t(options ? "quotes.pricesHold" : "quotes.priceHolds", { date: quote.expires_on })}
           </p>
 
           {state === "failed" && (

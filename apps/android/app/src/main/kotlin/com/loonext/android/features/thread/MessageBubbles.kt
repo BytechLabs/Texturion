@@ -3,6 +3,7 @@ package com.loonext.android.features.thread
 import androidx.compose.foundation.layout.heightIn
 import com.loonext.android.core.net.ApiException
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -591,7 +592,7 @@ fun PendingBubble(
             modifier = Modifier.padding(top = 3.dp),
         )
         if (pending.queued || pending.blockedReason != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow(horizontal = Alignment.End) {
                 // "Send now" leads because it is what the person wants in every
                 // case that put a control here: the bars came back, the cap
                 // reset, the old message still matters.

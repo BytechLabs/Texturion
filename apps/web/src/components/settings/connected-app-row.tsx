@@ -13,8 +13,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
-import { connectionRefusalOf, useDisconnectApp } from "@/lib/api/app-connections";
+import { connectionRefusalOf, useDisconnectApp, usePauseApp, useTurnOnApp } from "@/lib/api/app-connections";
 import type { AppConnection } from "@/lib/api/app-connections";
+import { ApiError } from "@/lib/api/error";
 import { useNumbers } from "@/lib/api/numbers";
 import { scopeLines } from "@/lib/connect/scope-lines";
 import { formatPhone } from "@/lib/format/phone";
@@ -41,13 +42,27 @@ function StateSign({ state }: { state: AppConnection["state"] }) {
   );
 }
 
-/** What a state means, where the sign alone does not say it. */
-function stateLine({ state, app }: AppConnection, t: Translate): string | null {
+/**
+ * What a state means, where the sign alone does not say it. A pause that is
+ * somebody else's to lift says whose, since nothing here turns it back on.
+ */
+function stateLine(connection: AppConnection, t: Translate): string | null {
+  const { state, app, whose, person } = connection;
   if (state === "paused_by_us") return t("connect.appStoppedBody");
+  if (state === "paused") {
+    if (connection.can_turn_on) return null;
+    if (whose === "crew" && connection.paused_by === "person") {
+      return t("connect.appPausedByPerson", { person: person?.name ?? t("connect.appTeammate") });
+    }
+    return whose === "yours" && connection.paused_by === "admin" ? t("connect.appPausedByAdmin") : null;
+  }
   if (state !== "ran_out") return null;
   const again = app.name === null ? "" : ` ${t("connect.appConnectAgain", { app: app.name })}`;
   return `${t("connect.appExpiredBody")}${again}`;
 }
+
+/** The start of the next hour, by which a workspace's changes are counted. */
+const nextHour = () => new Date(Math.ceil((Date.now() + 1) / 3_600_000) * 3_600_000).toISOString();
 
 /** The numbers a bot is held to. They are read only once somebody opens a bot that is held to some. */
 function PickedNumbers({ ids }: { ids: readonly string[] }) {
@@ -63,12 +78,17 @@ function PickedNumbers({ ids }: { ids: readonly string[] }) {
 type Panel = "details" | "disconnect";
 
 /**
- * One connected app. Pressing it opens what it can do and Disconnect, which
- * asks first: a disconnect is not taken back, the app is connected again from
- * the app itself.
+ * One connected app. Pressing it opens what it can do, and what can be done
+ * with it, in the places an address on this page has them: Pause in the plain
+ * rows, "Turn back on" under the sign of one that is paused, and Disconnect,
+ * which asks first. A disconnect is not taken back: the app is connected again
+ * from the app itself.
  */
 export function ConnectedAppRow({ connection }: { connection: AppConnection }) {
   const t = useT();
+  // Here and not in the dialog, or closing it would lose the answer.
+  const pause = usePauseApp();
+  const turnOn = useTurnOnApp();
   const disconnect = useDisconnectApp();
   const [panel, setPanel] = useState<Panel | null>(null);
 
@@ -80,7 +100,29 @@ export function ConnectedAppRow({ connection }: { connection: AppConnection }) {
   // A crew member's app is read by whoever runs the workspace, so "you" would be the wrong person.
   const lines = scopeLines(connection.scopes, t, whose === "crew" ? (person?.name ?? t("connect.appTeammateIn")) : undefined);
   const line = stateLine(connection, t);
+  // The line about their own pause names them already.
+  const namedAbove = worksFor !== null && !(connection.paused_by === "person" && line !== null) ? worksFor : null;
   const isForCompany = app.kind !== "person";
+  // One that ran out is put right from the app itself, paused or not.
+  const canPause = connection.state === "on" && connection.can_pause;
+  const canTurnOn = connection.state === "paused" && connection.can_turn_on;
+  const isChanging = pause.isPending || turnOn.isPending;
+
+  /** Why a pause or turning back on did not happen, in one sentence. */
+  const sentenceFor = (error: unknown): string => {
+    const refusal = connectionRefusalOf(error);
+    if (refusal === "gone") return t("connect.appGone");
+    if (refusal === "too_many_changes") {
+      return t("connect.appTooManyChanges", { time: timeInWords(nextHour(), t, "timeOnly") });
+    }
+    // The server's own sentence: changes are stopped, or the proof was not given.
+    return refusal === null && error instanceof ApiError ? error.message : t("connect.failed");
+  };
+  const onError = (error: unknown) => {
+    // Somebody else took it off first: the list is read again, and there is nothing left to press.
+    if (connectionRefusalOf(error) === "gone") setPanel(null);
+    toast.error(sentenceFor(error));
+  };
 
   // One dialog at a time: opening the next one closes this one.
   const dialog = (which: Panel) => ({
@@ -97,17 +139,27 @@ export function ConnectedAppRow({ connection }: { connection: AppConnection }) {
         onOpen={() => setPanel("details")}
       />
       <Dialog {...dialog("details")}>
-        <DialogContent className="sm:max-w-sm" {...(worksFor === null && { "aria-describedby": undefined })}>
+        <DialogContent className="sm:max-w-sm" {...(namedAbove === null && { "aria-describedby": undefined })}>
           <DialogHeader>
             <DialogTitle className="px-4 leading-tight break-words sm:pr-6 sm:pl-0">{title}</DialogTitle>
-            {worksFor !== null && (
-              <DialogDescription>{t("connect.appWorksFor", { person: worksFor })}</DialogDescription>
+            {namedAbove !== null && (
+              <DialogDescription>{t("connect.appWorksFor", { person: namedAbove })}</DialogDescription>
             )}
           </DialogHeader>
           <div className="space-y-2 text-sm empty:hidden">
             <StateSign state={connection.state} />
             {line && <p>{line}</p>}
           </div>
+          {canTurnOn && (
+            <Button
+              type="button"
+              className="justify-self-start"
+              disabled={isChanging}
+              onClick={() => turnOn.mutate(connection.id, { onError })}
+            >
+              {t("webhooks.resumeAction")}
+            </Button>
+          )}
           {lines === null && <p className="text-sm">{t("connect.appCanUnknown")}</p>}
           <ul className="space-y-2 text-sm empty:hidden">
             {lines?.map(({ id, sign, text }) => {
@@ -127,10 +179,19 @@ export function ConnectedAppRow({ connection }: { connection: AppConnection }) {
               </li>
             )}
           </ul>
-          {connection.can_disconnect && (
-            <Button type="button" variant="outline" onClick={() => setPanel("disconnect")}>
-              {t("connect.appDisconnectAction")}
-            </Button>
+          {(canPause || connection.can_disconnect) && (
+            <div className="divide-y divide-border-subtle border-t border-border-subtle">
+              {canPause && (
+                <ItemRow
+                  title={t("webhooks.pauseAction")}
+                  disabled={isChanging}
+                  onOpen={() => pause.mutate(connection.id, { onError })}
+                />
+              )}
+              {connection.can_disconnect && (
+                <ItemRow title={t("connect.appDisconnectAction")} onOpen={() => setPanel("disconnect")} />
+              )}
+            </div>
           )}
         </DialogContent>
       </Dialog>

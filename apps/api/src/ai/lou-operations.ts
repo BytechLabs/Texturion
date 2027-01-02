@@ -617,6 +617,7 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
   theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
   // No app has a list of connected apps yet, so Lou names no place. Anybody may disconnect an app that works for them.
   theirs("keys_and_apps", "Disconnecting a connected app", null, ["POST /v1/app-connections/:id/disconnect"]),
+  theirs("keys_and_apps", "Pausing a connected app, or turning it back on", null, ["POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on"]),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
@@ -781,7 +782,7 @@ export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
   "Getting a new number": ["Getting a new number", "Obtenir un nouveau numéro"],
   "Giving a number up": ["Giving a number up", "Abandonner un numéro"],
   "Choosing another number for one that could not be set up": ["Choosing another number for one that could not be set up", "Choisir un autre numéro à la place d'un numéro qui n'a pas pu être configuré"],
-  "Bringing a number over from another phone company": ["Bringing a number over from another phone company", "Transférer un numéro depuis un autre opérateur"],
+  "Bringing a number over from another phone company": ["Bringing a number over from another phone company", "Transférer un numéro depuis un autre fournisseur"],
   "Calling off bringing a number over": ["Calling off bringing a number over", "Annuler le transfert d'un numéro"],
   "Registering to text in the United States": ["Registering to text in the United States", "S'enregistrer pour envoyer des textos aux États-Unis"],
   "Turning texting to the United States on": ["Turning texting to the United States on", "Activer les textos vers les États-Unis"],
@@ -791,6 +792,7 @@ export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
   "API keys": ["API keys", "Les clés API"],
   "Letting another app connect": ["Letting another app connect", "Autoriser une autre application à se connecter"],
   "Disconnecting a connected app": ["Disconnecting a connected app", "Déconnecter une application connectée"],
+  "Pausing a connected app, or turning it back on": ["Pausing a connected app, or turning it back on", "Mettre en pause une application connectée, ou la réactiver"],
   "Connecting a calendar, or taking one off": ["Connecting a calendar, or taking one off", "Connecter un calendrier, ou en retirer un"],
   "The link that shows their visits in a calendar app": ["The link that shows your visits in a calendar app", "Le lien qui affiche vos visites dans une application de calendrier"],
   "The key of the website's Text us button": ["The key of the website's Text us button", "La clé du bouton de textos de votre site web"],
@@ -862,6 +864,7 @@ export const LOU_NO_ACTION: readonly string[] = [
   "DELETE /v1/push-subscriptions/:id",
   "POST /v1/ring-beacons",
   "POST /v1/tasks/enrich",
+  "POST /v1/tasks/:id/late-text",
   "POST /v1/visit-offers/preview",
 ];
 

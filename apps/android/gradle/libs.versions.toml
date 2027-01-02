@@ -1,10 +1,9 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
-composeBom = "2026.09.00"
-# 1.5.0 alphas: MaterialExpressiveTheme/MotionScheme are public (experimental);
-# in 1.4.0 stable they are internal.
-material3 = "1.5.0-alpha24"
+composeBom = "2026.12.00"
+# Stable since 1.5.0. Dependabot offers alphas again the moment an alpha stands here.
+material3 = "1.5.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.0"
 workManager = "2.12.0"
@@ -12,9 +11,10 @@ navigationCompose = "2.10.2"
 datastore = "1.3.0"
 coreKtx = "1.20.0"
 coreSplashscreen = "1.2.0"
-# #330 app lock. 1.1.0 is the latest STABLE; 1.2.0 is alpha-only, and the same
-# rule as coreTelecom applies — never ship an alpha on a path whose failure
-# means either a customer's inbox is exposed or the owner cannot get into it.
+# #330 app lock. Stable versions only, as for coreTelecom: never ship an alpha on
+# a path whose failure means either a customer's inbox is exposed or the owner
+# cannot get into it. 1.4.0 rewrote how the prompt is raised and put away, so it
+# goes in by itself, after somebody has locked and unlocked a real phone with it.
 biometric = "1.1.0"
 # #473 passkeys. Credential Manager runs the platform's own passkey sheet, so
 # the fingerprint/face prompt is the OS's rather than ours. 1.6.0 is the latest
@@ -28,13 +28,13 @@ coreTelecom = "1.1.0"
 okhttp = "5.5.1"
 kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
-coil = "3.6.3"
+coil = "3.7.0"
 # D343: makes a video small enough for a note, on the phone.
 media3 = "1.11.2"
 firebaseMessaging = "26.0.3"
 playAppUpdate = "2.1.0"
 # D146: error tracking. Uncaught JVM exceptions through the SDK's own handler.
-posthog = "4.4.0"
+posthog = "4.7.0"
 telnyx = "3.5.0"
 # #524: the Android framework on the JVM, so a Compose test can PRESS a control
 # and assert what happened. Every guard on the cancel button before this read the

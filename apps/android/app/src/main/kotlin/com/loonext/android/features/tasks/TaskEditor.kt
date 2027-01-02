@@ -91,6 +91,12 @@ internal class TaskEditor(
         reads++
     }
 
+    /** Somebody was asked about a text. One that goes now is as good as told, before the task is read again. */
+    fun textAnswered(isSent: Boolean) {
+        if (isSent) task.value = task.value?.let { it.copy(on_my_way = it.on_my_way?.copy(sending = true)) }
+        refresh()
+    }
+
     fun close() {
         open = false
         scopeAsk?.complete(TaskScope.This)

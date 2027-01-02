@@ -5,6 +5,8 @@ import com.loonext.android.core.model.RestoredRecord
 import com.loonext.android.features.tasks.BulkLabelSheet
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.BesideOrUnder
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.BlockedBadge
 import com.loonext.android.ui.common.OptedOutBadge
 import com.loonext.android.ui.common.ConfirmDialog
@@ -12,6 +14,7 @@ import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.InitialsAvatar
 import androidx.compose.material.icons.outlined.SearchOff
@@ -1930,40 +1933,40 @@ private fun InboxHeaderRow(
     onFilter: () -> Unit,
     onDisplayChange: (Boolean) -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.weight(1f)) {
+    BesideOrUnderIfNeeded(
+        trail = {
+            Row(
+                Modifier.stepsAside(isPicking),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PaperIconButton(Icons.Outlined.Search, t("inbox.searchAria"), onClick = onSearch)
+                ListFilterButton(count = filterCount, onClick = onFilter)
+                SelectField(
+                    options = listOf(
+                        SelectOption(false, t("inbox.displayPreview")),
+                        SelectOption(true, t("inbox.displayCompact")),
+                    ),
+                    selected = compact,
+                    onSelect = onDisplayChange,
+                    label = t("inbox.displayOptions"),
+                    triggerIcon = Icons.Outlined.MoreVert,
+                    action = onlyLine?.number_e164?.let {
+                        val label = t("shell.copyNumber")
+                        SelectAction(label, description = phoneLineName(onlyLine), onSelect = phoneNumberCopyAction(it, label))
+                    },
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { place ->
+        Box(place) {
             ListPicker(
                 title = t("inbox.title"),
                 queues = InboxStatusTab.entries.map { SelectOption(it, t(it.labelKey)) },
                 selected = selected,
                 onSelect = onSelect,
                 views = views,
-            )
-        }
-        Row(
-            Modifier.stepsAside(isPicking),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PaperIconButton(Icons.Outlined.Search, t("inbox.searchAria"), onClick = onSearch)
-            ListFilterButton(count = filterCount, onClick = onFilter)
-            SelectField(
-                options = listOf(
-                    SelectOption(false, t("inbox.displayPreview")),
-                    SelectOption(true, t("inbox.displayCompact")),
-                ),
-                selected = compact,
-                onSelect = onDisplayChange,
-                label = t("inbox.displayOptions"),
-                triggerIcon = Icons.Outlined.MoreVert,
-                action = onlyLine?.number_e164?.let {
-                    val label = t("shell.copyNumber")
-                    SelectAction(label, description = phoneLineName(onlyLine), onSelect = phoneNumberCopyAction(it, label))
-                },
             )
         }
     }
@@ -2415,11 +2418,13 @@ private fun ConversationRow(
                 // existing word for "handled", so nothing here invents a
                 // second notion of resolved or lets a timer quietly decide an
                 // emergency stopped mattering.
-                if (isConversationFlaggedUrgent(row.emergency_at, row.closed_at)) {
-                    Spacer(Modifier.width(6.dp))
+                val isUrgent = isConversationFlaggedUrgent(row.emergency_at, row.closed_at)
+                if (isUrgent) {
+                    if (!largeText) Spacer(Modifier.width(6.dp))
                     UrgentBadge()
                 }
-                Spacer(Modifier.width(8.dp))
+                // On a line of its own the first of them starts where the name does.
+                if (isUrgent || !largeText) Spacer(Modifier.width(8.dp))
                 Timestamp(
                     row.last_message_at,
                     textStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
@@ -3264,32 +3269,15 @@ internal fun SearchConversationRow(hit: SearchConversationHit, blocked: Boolean)
         SearchAvatar(name, size = 40.dp)
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+            BesideOrUnder(
+                trail = {
+                    Timestamp(
+                        hit.matched_at,
+                        textStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
-                    if (blocked) BlockedBadge()
-                    if (hit.opted_out) OptedOutBadge()
-                }
-                Spacer(Modifier.width(8.dp))
-                Timestamp(
-                    hit.matched_at,
-                    textStyle = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                        .copy(alpha = 0.7f),
-                )
-            }
+                },
+            ) { place -> NameAndSigns(name, blocked, hit.opted_out, place) }
             val snippet = highlightSnippet(hit.snippet)
             val notePrefix = t("inbox.searchNotePrefix")
             Text(
@@ -3307,6 +3295,23 @@ internal fun SearchConversationRow(hit: SearchConversationHit, blocked: Boolean)
     }
 }
 
+/** A name, and the signs that go to the next line before the name is cut for them. */
+@Composable
+private fun NameAndSigns(name: String, blocked: Boolean, optedOut: Boolean, modifier: Modifier = Modifier) = FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    Text(
+        name,
+        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
+        maxLines = if (isLargeText()) 2 else 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (blocked) BlockedBadge()
+    if (optedOut) OptedOutBadge()
+}
+
 @Composable
 internal fun SearchContactRow(
     contact: SearchContactHit,
@@ -3321,17 +3326,7 @@ internal fun SearchContactRow(
         SearchAvatar(name, size = 40.dp)
         Spacer(Modifier.width(11.dp))
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (blocked) BlockedBadge()
-                if (contact.opted_out) OptedOutBadge()
-            }
+            NameAndSigns(name, blocked, contact.opted_out)
             Text(
                 contact.matched_line ?: formatPhone(contact.phone_e164),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),

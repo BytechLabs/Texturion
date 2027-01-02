@@ -41,5 +41,5 @@ it("renders the French business step", () => {
     </LocaleProvider>,
   );
   expect(html).toContain("Parlez-nous de votre entreprise");
-  expect(html).toContain("Nom légal de l&#x27;entreprise");
+  expect(html).toContain("Dénomination sociale");
 });

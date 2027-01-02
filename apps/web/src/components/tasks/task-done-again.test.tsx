@@ -69,6 +69,20 @@ afterEach(async () => {
   cleanup();
 });
 
+describe("an open task with a day", () => {
+  const offers = async (task: object) => {
+    open({ ...finished, done: false, done_at: null, status: "open", due_on: "2030-01-10", ...task });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Task actions" }), { key: "Enter" });
+    return [...document.querySelectorAll("[role^=menuitem]")].map((item) => item.textContent);
+  };
+
+  it("can be confirmed by its customer, when it has one", async () => {
+    await expect(offers({ contact: { id: "p-1", name: "Maria Alvarez" } })).resolves.toContain("Customer confirmed");
+    cleanup();
+    await expect(offers({})).resolves.not.toContain("Customer confirmed");
+  });
+});
+
 describe("a finished task", () => {
   it("says when it was done and by whom, in place of when it was due", async () => {
     open({ ...finished, due_on: "2020-01-10", scheduled_at: "2020-01-14T18:10:00.000Z" });

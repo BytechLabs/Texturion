@@ -174,7 +174,7 @@ export function InboxPane({
           </Button>
         }
         menu={
-          <HeaderMoreMenu name={t("inbox.title")} onCloseAutoFocus={focusSelectionBar}>
+          <HeaderMoreMenu name={t("inbox.title")} className="max-[339px]:mx-0" onCloseAutoFocus={focusSelectionBar}>
             {canWrite && (
               <>
                 <DropdownMenuItem

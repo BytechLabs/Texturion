@@ -85,6 +85,7 @@ import com.loonext.android.ui.common.InitialsAvatar
 import com.loonext.android.ui.common.LoadState
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.userMessage
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
@@ -916,16 +917,16 @@ private fun ContactMatchRow(
         InitialsAvatar(contact.name ?: formatPhone(contact.phone_e164), size = 32.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The signs go to the next line before the name is cut for them.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(
                     contact.name ?: formatPhone(contact.phone_e164),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    maxLines = 1,
+                    maxLines = if (isLargeText()) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (blocked) BlockedBadge()
                 if (contact.opted_out) OptedOutBadge()

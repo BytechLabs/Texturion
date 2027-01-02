@@ -2,6 +2,10 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  partOfADayTitle: "Move only part of a day",
+  partOfADayBody: "In Move day, take the tick off a visit that can stay. Press one to give it a day, time or person of its own. You see it all before anything is saved, and one Undo takes it back.",
+  changeBeforeBookingTitle: "Plan the week your way",
+  changeBeforeBookingBody: "Press a visit in Book all to give it another day, time or person before anything is booked. The new time fits beside the others.",
   dayWithNoSignalTitle: "Your day opens with no signal",
   dayWithNoSignalBody: "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
   workToBillTitle: "Finished work asks for its money",
@@ -22,13 +26,13 @@ export const whatsNewEn = {
   worksAloneBody: "If you are the only one in your workspace, every task is yours, a note is a note to yourself, and nothing asks you to assign or share. It all comes back when you add somebody to your team.",
   shortTaskNamesTitle: "Tasks made from a text get a short name",
   shortTaskNamesBody: "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
-  dueBeforeVisitTitle: "See when a visit comes too late",
-  dueBeforeVisitBody: "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
-  changesShowRightAwayTitle: "See a colleague’s changes right away",
-  changesShowRightAwayBody: "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  partOfADayTitle: "Déplacez une partie de la journée",
+  partOfADayBody: "Dans Déplacer la journée, décochez une visite qui peut rester. Touchez-en une pour lui donner un autre jour, une autre heure ou une autre personne. Vous voyez tout avant d’enregistrer.",
+  changeBeforeBookingTitle: "Planifiez la semaine à votre façon",
+  changeBeforeBookingBody: "Touchez une visite dans Tout planifier pour changer le jour, l’heure ou la personne avant de planifier. La nouvelle heure tient compte des autres visites.",
   dayWithNoSignalTitle: "Votre journée, même sans réseau",
   dayWithNoSignalBody: "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
   workToBillTitle: "Le travail terminé réclame son paiement",
@@ -49,8 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   worksAloneBody: "S’il n’y a que vous dans l’espace, chaque tâche est à vous, une note est pour vous, et rien ne vous demande d’assigner ou de partager. Tout revient dès que vous ajoutez quelqu’un à l’équipe.",
   shortTaskNamesTitle: "Un nom court pour une tâche tirée d’un texto",
   shortTaskNamesBody: "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
-  dueBeforeVisitTitle: "Voyez quand une visite arrive trop tard",
-  dueBeforeVisitBody: "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
-  changesShowRightAwayTitle: "Voyez tout de suite les changements d’un collègue",
-  changesShowRightAwayBody: "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
 };

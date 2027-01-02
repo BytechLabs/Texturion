@@ -184,6 +184,8 @@ const SELF_SCOPED_WRITES = new Set([
 const UNGATED_WRITES: Record<string, string> = {
   // PUBLIC — unauthenticated marketing surfaces.
   "POST /contact": "public — the marketing contact form, no session",
+  "POST /q/:token/viewed":
+    "Public: the customer's own view link, and all it can do is say that the quote was opened (D358).",
   "POST /q/:token/accept":
     "Public quote acceptance requires a single-use quote_accept credential from the customer page.",
   "POST /q/:token/decline":
@@ -259,6 +261,13 @@ const UNGATED_WRITES: Record<string, string> = {
   "POST /app-connections/:id/disconnect":
     "your own connected app, which crew may end too. Anybody else's ends only for somebody " +
     "who runs the workspace, and the database decides that in the step that ends it",
+  "POST /app-connections/:id/pause":
+    "your own connected app, which crew may pause too. Anybody else's is paused only by " +
+    "somebody who runs the workspace, and the database decides that in the step that pauses it",
+  "POST /app-connections/:id/turn-on":
+    "your own connected app, when the pause is your own. Any other pause is lifted only by " +
+    "somebody who runs the workspace, and the database decides that in the step that lifts " +
+    "it, which also asks for proof",
   "POST /on-call/alerts/:id/acknowledge":
     "#244: acknowledging the page YOU were sent — the RPC is scoped to " +
     "`p_user_id: c.get(\"userId\")`, so one member cannot silence another's",

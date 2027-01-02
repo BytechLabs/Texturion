@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -116,12 +117,15 @@ fun BoxScope.SelectionBar(
             IconButton(onClick = onLeave, enabled = !isBusy) {
                 Icon(Icons.Outlined.Close, contentDescription = t("inbox.bulkClearSelectionAria"))
             }
+            val picked = if (count == null) t("common.bulkSelectedAllMatching") else t("common.bulkSelectedCount", "count" to "$count")
+            // Past large text the button leaves room for the number alone.
+            val short = count?.takeIf { main != null && isLargeText() }?.toString()
             Text(
-                if (count == null) t("common.bulkSelectedAllMatching") else t("common.bulkSelectedCount", "count" to "$count"),
+                short ?: picked,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).announcesChanges(),
+                modifier = Modifier.weight(1f).announcesChanges().semantics { if (short != null) contentDescription = picked },
             )
             if (main != null) {
                 Button(

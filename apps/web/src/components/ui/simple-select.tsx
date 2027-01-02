@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from "react";
 import { CopyablePhoneNumber, useCopyPhoneNumber } from "@/components/ui/copyable-phone-number";
 import {
   Select,
@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 export type SimpleSelectOption = {
   value: string;
@@ -22,7 +23,8 @@ export type SimpleSelectOption = {
 };
 
 function optionLabel(option: SimpleSelectOption | undefined) {
-  if (!option?.leading && !option?.trailing) return option?.label;
+  if (!option) return undefined;
+  if (!option.leading && !option.trailing) return <span className="truncate">{option.label}</span>;
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       {option.leading}
@@ -47,6 +49,7 @@ function optionLabel(option: SimpleSelectOption | undefined) {
  * consequences each use `ChoiceCards`.
  */
 export function SimpleSelect({
+  ref,
   value,
   onValueChange,
   options,
@@ -59,8 +62,10 @@ export function SimpleSelect({
   size,
   className,
   contentClassName,
+  wraps = false,
   copyButton = true,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   value: string;
   onValueChange: (value: string) => void;
   options: readonly SimpleSelectOption[];
@@ -73,6 +78,8 @@ export function SimpleSelect({
   size?: "sm" | "default";
   className?: string;
   contentClassName?: string;
+  /** The chosen words may take a second line, where their end says what matters. */
+  wraps?: boolean;
   /** False where a copy sign beside the field would crowd it. A right click or a hold still copies. */
   copyButton?: boolean;
 }) {
@@ -97,17 +104,18 @@ export function SimpleSelect({
       disabled={disabled}
     >
       <SelectTrigger
+        ref={ref}
         id={id}
         size={size}
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
         aria-invalid={ariaInvalid}
         data-value={value}
-        className={className ?? "w-full"}
+        className={cn(className ?? "w-full", wraps && "h-auto! min-h-9 text-left whitespace-normal")}
         onContextMenu={(event) => copyOption(event, chosen?.copyValue)}
         onKeyDown={(event) => copyShortcut(event, chosen?.copyValue)}
       >
-        <SelectValue placeholder={placeholder}>{optionLabel(chosen)}</SelectValue>
+        <SelectValue placeholder={placeholder}>{wraps ? chosen?.label : optionLabel(chosen)}</SelectValue>
       </SelectTrigger>
       <SelectContent
         className={contentClassName ?? "max-w-[min(22rem,calc(100vw-2rem))]"}

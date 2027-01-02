@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -326,6 +327,9 @@ class ForYouPageTest {
         open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), dark = true, locale = "fr-CA")
         assertShown("Alexandre est en congé")
         shoot("for-you-off-today-long")
+        val name = compose.onNodeWithText("Marie-Christine Thibodeau-Lafleur", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val off = compose.onNodeWithText("Alexandre est en congé", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("who is off goes under the name instead of cutting it", off.top >= name.bottom)
     }
 
     @Test
@@ -333,6 +337,21 @@ class ForYouPageTest {
         open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), locale = "fr-CA", fontScale = 1.6f)
         scrollTo("Marie-Christine Thibodeau-Lafleur")
         shoot("for-you-off-today-large")
+    }
+
+    @Test
+    fun `a row names the colleague who sent the last text, and says You only to the reader`() {
+        val day = fullDay()
+        val row = day.forYou.waiting_on_you.first()
+        fun sent(id: String, body: String, by: String?) = row.copy(
+            conversation_id = id, last_message = row.last_message!!.copy(direction = "outbound", body = body, sent_by_name = by),
+        )
+        open(day.copy(forYou = day.forYou.copy(text_alerts = emptyList(), waiting_on_you = listOf(
+            sent("s1", "On my way", "Sam Rivera"), sent("s2", "Parts are here", ""), sent("s3", "See you then", null),
+        ))))
+        assertShown("Sam: On my way")
+        assertShown("Teammate: Parts are here")
+        assertShown("You: See you then")
     }
 
     @Test

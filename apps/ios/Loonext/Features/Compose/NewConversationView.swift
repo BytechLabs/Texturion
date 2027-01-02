@@ -146,6 +146,7 @@ private struct NewConversationLoaded: View {
     @State private var noticeDismissTask: Task<Void, Never>?
     @FocusState private var toFocused: Bool
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// #228 — this screen's words, in the reader's language.
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
@@ -546,11 +547,12 @@ private struct NewConversationLoaded: View {
                                 size: 32
                             )
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
+                                // The signs go to the next line before the name is cut for them.
+                                WrappingRows(spacing: 6, lineSpacing: 3) {
                                     Text(contact.name ?? formatPhone(contact.phone_e164))
                                         .font(.golos(13.5, weight: .semibold))
                                         .foregroundStyle(BrandColor.ink)
-                                        .lineLimit(1)
+                                        .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                                     if blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
                                     if contact.opted_out { OptedOutBadge() }
                                 }

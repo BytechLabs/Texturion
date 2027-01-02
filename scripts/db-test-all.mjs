@@ -308,6 +308,7 @@ const SUITES = [
   "visit_offers",
   "front_desk",
   "finished_work_asks_for_its_money",
+  "conversation_previews",
 ];
 
 const args = process.argv.slice(2);

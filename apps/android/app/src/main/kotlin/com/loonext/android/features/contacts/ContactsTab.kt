@@ -1,7 +1,11 @@
 package com.loonext.android.features.contacts
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.BesideOrUnder
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SelectOption
@@ -122,6 +126,7 @@ import com.loonext.android.core.data.RecordDeletionRepository
 import com.loonext.android.features.shell.LocalShellPageActive
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.CopyablePhoneNumber
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.rememberSaves
 import com.loonext.android.ui.common.selectableRow
 import com.loonext.android.ui.common.BlockedBadge
@@ -140,7 +145,6 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.loonext.android.core.contacts.ImportNames
 import com.loonext.android.features.settings.PillTone
 import com.loonext.android.features.settings.StatusPill
@@ -1357,6 +1361,9 @@ private fun DeviceContactRowItem(
 }
 
 
+/** The width a row with a number and its date needs, at the usual text size. */
+private const val NUMBER_AND_DATE = 235f
+
 @Composable
 internal fun ContactRow(
     contact: Contact,
@@ -1395,6 +1402,7 @@ internal fun ContactRow(
         }
         val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp)
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        val largeText = isLargeText()
 
         @Composable
         fun LastActive() = contact.last_activity_at?.let {
@@ -1415,7 +1423,7 @@ internal fun ContactRow(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
-                        maxLines = 1,
+                        maxLines = if (largeText) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (blocked) BlockedBadge()
@@ -1443,19 +1451,21 @@ internal fun ContactRow(
                         }
                     }
                 }
-                if (name == phone) LastActive()
+                if (name == phone && !largeText) LastActive()
             }
+            if (name == phone && largeText) LastActive()
             // Without a name, the number is the title already.
             if (name != phone) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A number and the longest date fit side by side in text that is only a little larger.
+                val isNarrow = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < NUMBER_AND_DATE
+                BesideOrUnder(::LastActive, isUnder = largeText && isNarrow) { place ->
                     Text(
                         phone,
                         style = small,
                         color = quiet,
                         maxLines = 1,
-                        modifier = Modifier.weight(1f).copyPhoneNumberOnHold(contact.phone_e164, onClick),
+                        modifier = place.copyPhoneNumberOnHold(contact.phone_e164, onClick),
                     )
-                    LastActive()
                 }
             }
         }
@@ -1501,8 +1511,7 @@ internal fun CreateContactSheet(
 
     AppSheet(
         onDismissRequest = onDismiss,
-        // Half open, the buttons would be under the edge of the screen.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        closesOnTouch = phone == prefillPhone && name == prefillName && address.isEmpty() && notes.isEmpty(),
     ) {
         // Keyboard: AppSheet's pinned contentWindowInsets already ime-pad the
         // sheet (#199) - a local imePadding here would be a consumed no-op
@@ -1649,11 +1658,7 @@ private fun ImportSheet(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    AppSheet(
-        onDismissRequest = onDismiss,
-        // Half open, the footer would be under the edge of the screen.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = footer != null),
-    ) {
+    AppSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -1696,10 +1701,7 @@ private fun ImportRefusedSheet(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        ) {
+        ButtonRow(Modifier.fillMaxWidth().padding(top = 16.dp), horizontal = Alignment.End) {
             SecondaryButton(onClick = onDismiss) { Text(t(ContactImport.Refusal.CLOSE)) }
             onEditColumns?.let { edit ->
                 Button(onClick = edit) { Text(t(ContactImport.Refusal.EDIT_COLUMNS)) }

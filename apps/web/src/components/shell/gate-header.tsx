@@ -27,7 +27,7 @@ export { GateEscape, GateSignOut, switchWorkspaceFromGate } from "./gate-escape"
 export function GateHeader() {
   return (
     <header className="flex h-14 w-full shrink-0 items-center justify-between gap-3 border-b border-border px-4 sm:px-6">
-      <Wordmark href="/" />
+      <Wordmark href="/" className="shrink-0" />
       <GateEscape />
     </header>
   );

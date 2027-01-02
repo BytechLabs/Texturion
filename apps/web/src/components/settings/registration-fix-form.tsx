@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { formatPhone, registrationPhone, registrationPostalCode, registrationTaxId } from "@loonext/shared";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -133,7 +134,6 @@ function isValidOptionalWebsite(value: string): boolean {
   return trimmed === "" || z.url().safeParse(normalizeWebsite(trimmed)).success;
 }
 
-const CONTACT_PHONE_RE = /^\+?[0-9()\-. ]{10,20}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface FixFormProps {
@@ -217,29 +217,36 @@ export function RegistrationFixForm({
             message: t("settingsMore.regEmailInvalid"),
           });
         }
-        if (!CONTACT_PHONE_RE.test(v.phone.trim())) {
+        if (registrationPhone(v.phone) === null) {
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
-            message: t("settingsMore.regPhoneInvalid"),
+            message: t("apiRefusals.registrationPhone"),
           });
         }
         need("street", 255, "settingsMore.regFieldStreet");
         need("city", 100, "settingsMore.regFieldCity");
         need(
           "state",
-          20,
+          40,
           country === "US"
             ? "settingsMore.regFieldState"
             : "settingsMore.regFieldProvince",
         );
         need(
           "postalCode",
-          10,
+          Number.POSITIVE_INFINITY,
           country === "US"
             ? "settingsMore.regFieldZip"
             : "settingsMore.regFieldPostal",
         );
+        if (v.postalCode.trim() !== "" && registrationPostalCode(country, v.postalCode) === null) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["postalCode"],
+            message: t(country === "US" ? "apiRefusals.registrationZip" : "apiRefusals.registrationPostalCode"),
+          });
+        }
 
         if (soleProp) {
           need("firstName", 100, "settingsMore.regFieldFirstName");
@@ -248,19 +255,19 @@ export function RegistrationFixForm({
             ctx.addIssue({
               code: "custom",
               path: ["mobilePhone"],
-              message: t("settingsMore.regMobileInvalid"),
+              message: t("apiRefusals.registrationPhone"),
             });
           }
         } else {
           need("companyName", 255, "settingsMore.regFieldCompanyName");
-          if (!/^[0-9A-Za-z][0-9A-Za-z-]{7,14}$/.test(v.ein.trim())) {
+          if (registrationTaxId(country, v.ein) === null) {
             ctx.addIssue({
               code: "custom",
               path: ["ein"],
               message:
                 country === "US"
-                  ? t("settingsMore.regEinInvalid")
-                  : t("settingsMore.regCraInvalid"),
+                  ? t("apiRefusals.registrationEin")
+                  : t("apiRefusals.registrationBusinessNumber"),
             });
           }
         }
@@ -313,7 +320,7 @@ export function RegistrationFixForm({
     defaultValues: {
       displayName: str(brand?.data, "displayName"),
       email: str(brand?.data, "email"),
-      phone: str(brand?.data, "phone"),
+      phone: formatPhone(str(brand?.data, "phone")),
       vertical: str(brand?.data, "vertical") || "PROFESSIONAL",
       street: str(brand?.data, "street"),
       city: str(brand?.data, "city"),
@@ -324,7 +331,7 @@ export function RegistrationFixForm({
       website: str(brand?.data, "website"),
       firstName: str(brand?.data, "firstName"),
       lastName: str(brand?.data, "lastName"),
-      mobilePhone: str(brand?.data, "mobilePhone"),
+      mobilePhone: formatPhone(str(brand?.data, "mobilePhone")),
       messageFlow: str(campaign?.data, "messageFlow"),
       sample1: str(campaign?.data, "sample1"),
       sample2: str(campaign?.data, "sample2"),
@@ -409,7 +416,7 @@ export function RegistrationFixForm({
           <div className="space-y-4">
             {soleProp ? (
               <>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="firstName"
@@ -441,7 +448,7 @@ export function RegistrationFixForm({
                     )}
                   />
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="mobilePhone"
@@ -518,7 +525,7 @@ export function RegistrationFixForm({
                 </FormItem>
               )}
             />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="email"
@@ -564,7 +571,7 @@ export function RegistrationFixForm({
                 </FormItem>
               )}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid items-start gap-4 sm:grid-cols-3">
               <FormField
                 control={form.control}
                 name="city"
@@ -613,7 +620,7 @@ export function RegistrationFixForm({
                 )}
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="website"

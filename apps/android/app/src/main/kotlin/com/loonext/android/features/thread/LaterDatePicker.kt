@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.snooze.SnoozeTiming
 import com.loonext.android.core.snooze.laterPresets
@@ -46,6 +47,7 @@ internal fun LaterDatePicker(
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = note.isBlank()),
         confirmButton = {
             Button(onClick = {
                 val back = state.selectedDateMillis?.let { millis ->

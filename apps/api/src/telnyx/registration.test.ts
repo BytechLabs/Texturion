@@ -517,7 +517,7 @@ describe("handle10dlcEvent — §4.4 webhook mapping", () => {
       optoutKeywords: "STOP",
       helpKeywords: "HELP",
       helpMessage:
-        "Acme Plumbing: reply STOP to opt out. Contact us at +12125550100.",
+        "Acme Plumbing: reply STOP to opt out. Contact us at (212) 555-0100.",
       embeddedLink: true,
       numberPool: false,
       ageGated: false,

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.ui.common.ActionMenu
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.SecondaryButton
@@ -138,7 +139,7 @@ internal fun FormAddButton(text: String, onClick: () -> Unit) {
 /** Under the fields of a number or an address that is being added. */
 @Composable
 internal fun FormAdding(isReady: Boolean, onAdd: () -> Unit, onCancel: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ButtonRow {
         SecondaryButton(onAdd, enabled = isReady, compact = true) { Text(t("contactsTasks.add")) }
         SecondaryButton(onCancel, compact = true) { Text(t("common.cancel")) }
     }

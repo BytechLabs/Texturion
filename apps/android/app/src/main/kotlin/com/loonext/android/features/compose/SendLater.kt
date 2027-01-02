@@ -16,8 +16,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +33,7 @@ import com.loonext.android.core.model.DestinationClock
 import com.loonext.android.core.scheduled.ScheduledSend
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.TwoClocks
+import com.loonext.android.ui.common.rememberClockState
 import com.loonext.android.ui.common.AppSheet
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.SecondaryButton
@@ -120,10 +119,7 @@ fun SendLaterSheet(
     // #199 host type 3: AppSheet, never a raw ModalBottomSheet. The sheet opens
     // over a composer whose keyboard is up, so pinned inset handling is not a
     // detail here — it is whether these rows are reachable at all.
-    AppSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    AppSheet(onDismissRequest = onDismiss) {
         Column {
             SendLaterNote(
                 if (clock != null) {
@@ -224,10 +220,7 @@ fun SendLaterPicker(
         }
 
         PickerStage.Time -> {
-            val timeState = rememberTimePickerState(
-                initialHour = seedLocal.hour,
-                initialMinute = 0,
-            )
+            val timeState = rememberClockState(LocalTime.of(seedLocal.hour, 0))
             AlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text(t("thread.sendAt")) },

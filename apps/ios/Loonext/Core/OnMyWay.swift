@@ -71,17 +71,19 @@ enum OnMyWay {
     static func presetLabel(_ minutes: Int) -> String { "\(minutes) min" }
 
     /// The last "On my way" from the crew, read from the texts, which are its only
-    /// record (D245). Nil when nobody sent one, or that visit is long over. A port of
-    /// `packages/shared/src/on-the-way.ts`, answering the same cases.
+    /// record (D245). Nil when nobody sent one, when that visit is long over, or once the
+    /// customer was told that it gets later. A port of `packages/shared/src/on-the-way.ts`,
+    /// answering the same cases.
     static func onTheWay(_ texts: [Message], now: Date) -> OnTheWay? {
-        var last: (by: String, at: Date, minutes: Int)?
+        var last: (by: String, at: Date, minutes: Int?)?
         for text in texts where text.direction == MessageDirection.outbound && text.status != MessageStatus.failed {
             guard let by = text.sent_by_user_id, let at = parseWireTimestamp(text.created_at) else { continue }
             if let last, at <= last.at { continue }
-            if let minutes = minutesSaid(in: text.body) { last = (by, at, minutes) }
+            let minutes = minutesSaid(in: text.body)
+            if minutes != nil || runsLate.contains(where: text.body.contains) { last = (by, at, minutes) }
         }
-        guard let last else { return nil }
-        let there = last.at.addingTimeInterval(Double(last.minutes) * 60)
+        guard let last, let minutes = last.minutes else { return nil }
+        let there = last.at.addingTimeInterval(Double(minutes) * 60)
         let past = now.timeIntervalSince(there)
         guard past <= saidFor else { return nil }
         let step = 5.0 * 60
@@ -97,6 +99,9 @@ enum OnMyWay {
             bodies.values.contains { body.contains(text(minutes, template: $0)) }
         }
     }
+
+    /// What the text about a visit that runs late always says (D313).
+    private static let runsLate = ["is running late, sorry.", "a du retard, toutes nos excuses."]
 
     /// They said "about", so nobody is late yet, and the visit is still ahead.
     private static let lateArrival: TimeInterval = 15 * 60

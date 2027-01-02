@@ -62,11 +62,34 @@ class PlannerDataTest {
         )
     }
 
+    private fun vectors(name: String): String = generateSequence(File("").absoluteFile) { it.parentFile }
+        .map { File(it, "packages/shared/vectors/$name.json") }.first { it.exists() }.readText()
+
+    @Serializable
+    private data class FreeCase(val name: String, val free: String, val booked: List<List<String>>, val planned: List<List<String>>, val next: String)
+
+    @Test
+    fun `the next free time passes visits that are only planned, on every client`() {
+        val cases = Json.decodeFromString<List<FreeCase>>(vectors("planner-free"))
+        assertEquals(7, cases.size)
+        val day = "2026-12-22"
+        for (case in cases) {
+            val week = PlannerWeek(
+                today = day,
+                days = listOf(day),
+                people = listOf(PlannerPerson("sam", "Sam", days = mapOf(day to PlannerDay(off = false, start = "08:00", end = "17:00", free = case.free)))),
+                tasks = emptyList(),
+                bookings = case.booked.mapIndexed { index, (start, end) -> PlannerBooking("b$index", "paint", "sam", day, start, end) },
+            )
+            val crew = week.withVisits(case.planned.map { (start, end) -> FilledVisit("quote", "Quote", day, start, end, listOf("sam")) })
+            assertEquals(case.name, case.next, crew.people.single().days.getValue(day).free)
+            assertEquals(case.name, case.booked.size + case.planned.size, crew.bookings.size)
+        }
+    }
+
     @Test
     fun `people whose days are the same share a row, on every client`() {
-        val file = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "packages/shared/vectors/planner-rows.json") }.first { it.exists() }
-        val cases = Json.decodeFromString<List<RowCase>>(file.readText())
+        val cases = Json.decodeFromString<List<RowCase>>(vectors("planner-rows"))
         assertEquals(8, cases.size)
         for (case in cases) {
             val week = PlannerWeek(
@@ -120,6 +143,23 @@ class PlannerDataTest {
         val alone = PlannerPerson("ana", "Ana", days = mapOf(THU to off))
         assertEquals("08:00" to "10:00", week.usualTimes(paint, null, listOf(THU)))
         assertEquals("10:30" to "12:30", week.copy(people = listOf(alone, sam)).usualTimes(paint, null, listOf(THU)))
+    }
+
+    @Test
+    fun `a planned time stays when somebody goes along, and changes with the day or for somebody else`() {
+        val planned = PlannedTime(listOf(THU), "15:00", "16:00")
+        for (people in listOf(listOf("dana"), listOf("dana", "sam"), emptyList())) {
+            assertEquals("15:00" to "16:00", week.timesInPlan(planned, listOf("dana"), people, listOf(THU)))
+        }
+        assertEquals("10:30" to "11:30", week.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU)))
+        assertEquals("08:00" to "09:00", week.timesInPlan(planned, listOf("sam"), listOf("sam"), listOf(FRI)))
+        // One that is booked keeps the time it has, unless somebody is busy then and another time is free.
+        val moves = PlannerBooking("m1", "faucet", "dana", WED, "14:00", "15:30")
+        assertEquals("14:00" to "15:30", week.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
+        val busy = week.copy(bookings = listOf(PlannerBooking("m2", "paint", "sam", THU, "15:00", "16:00")))
+        assertEquals("10:30" to "11:30", busy.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
+        val full = busy.copy(bookings = listOf(PlannerBooking("m2", "paint", "sam", THU, "08:00", "16:00")))
+        assertEquals("14:00" to "15:30", full.timesInPlan(planned, listOf("dana"), listOf("sam"), listOf(THU), moves))
     }
 
     @Test

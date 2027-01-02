@@ -93,7 +93,7 @@ function setup(portOverrides: Record<string, unknown> = {}) {
     account_number: "ACC-12345",
     service_street: "1 Main St",
     service_locality: "Denver",
-    service_admin_area: "CO",
+    service_admin_area: "Colorado",
     service_postal_code: "80202",
     ...portOverrides,
   });
@@ -220,6 +220,7 @@ describe("startPortSaga — §4 P1–P4 (create draft, do NOT confirm)", () => {
           auth_person_name: "Pat Owner",
           account_number: "ACC-12345",
         },
+        // Typed as "Colorado". Phone companies match the two letters.
         location: { administrative_area: "CO", country_code: "US" },
       },
       // The EXACT field name: messaging_profile_id, not message_profile_id.
