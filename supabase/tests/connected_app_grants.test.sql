@@ -315,9 +315,13 @@ begin
     has_column_privilege('service_role', 'public.app_connections', 'scopes', 'update')
     and has_column_privilege('service_role', 'public.app_connections', 'expires_at', 'update')
     and has_column_privilege('service_role', 'public.app_connections', 'all_numbers', 'update')
-    and has_column_privilege('service_role', 'public.app_connections', 'paused_at', 'update')
     and has_column_privilege('service_role', 'public.app_connections', 'disconnected_at', 'update')
     and has_table_privilege('service_role', 'public.app_connections', 'select'));
+  perform pg_temp.must('CG-1 a pause, and when it was lifted, are a step''s to write',
+    not has_column_privilege('service_role', 'public.app_connections', 'paused_at', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'paused_by', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'turned_on_at', 'update')
+    and not has_column_privilege('service_role', 'public.app_connections', 'turned_on_by', 'update'));
   raise notice 'CG-1 PASSED: the tables are reached through the functions only';
 end $$;
 
@@ -1074,12 +1078,15 @@ begin
     and not exists (select 1 from public.app_token_holder(pg_temp.hash_of('six-bot access'), null)));
 
   -- Paused: the token still answers, with nothing it may do.
-  update public.app_connections set paused_at = now(), paused_by = v_owner where id = v_bot;
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set paused_at = now(), paused_by = %L where id = %L$q$, v_owner, v_bot));
   select * into v_holder from public.app_token_holder(pg_temp.hash_of('six-bot access'), 'public_api');
   perform pg_temp.must('CG-6 a paused connection may do nothing',
     v_holder.paused and v_holder.scopes = '{}'::text[] and not v_holder.all_numbers
     and v_holder.number_ids = '{}'::uuid[]);
-  update public.app_connections set paused_at = null, paused_by = null where id = v_bot;
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set paused_at = null, paused_by = null, turned_on_by = %L where id = %L$q$,
+    v_owner, v_bot));
 
   -- Disconnected: off at the press, back on when the press is taken back.
   update public.app_connections set disconnected_at = now(), disconnected_by = v_owner where id = v_bot;

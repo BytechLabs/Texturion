@@ -362,7 +362,7 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     }
     // Only the page where the whole page is the setting, and no place at all only where no app has one.
     expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting?.endsWith(":*")).map((thing) => thing.setting)).toEqual(["ai:*"]);
-    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/attachments/:id/release"]);
+    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on", "POST /v1/attachments/:id/release"]);
     // The places the security review named, each on its own page.
     const at = (op: string): string | null => {
       const thing = louKeptOut(op);
