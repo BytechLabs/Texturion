@@ -152,7 +152,7 @@ struct TaskQueueRow<Row: QueuedTask>: View {
     @Environment(\.workspaceZone) private var workspaceZone
 
     var body: some View {
-        TickRow(title: task.title, tick: tick, onOpen: onOpen) { details }
+        TickRow(title: task.title, tick: tick, isQuiet: task.teammate_visit != nil, onOpen: onOpen) { details }
     }
 
     private var tick: RowTick? {
@@ -191,6 +191,8 @@ struct RowTick {
 struct TickRow<Details: View>: View {
     let title: String
     let tick: RowTick?
+    /// Somebody else goes that day, so it steps back behind the reader's own visits.
+    var isQuiet = false
     let onOpen: @MainActor () -> Void
     @ViewBuilder let details: Details
 
@@ -216,7 +218,7 @@ struct TickRow<Details: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.golos(13.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
+                .foregroundStyle(isQuiet ? BrandColor.muted600 : BrandColor.ink)
                 .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 .multilineTextAlignment(.leading)
             WrappingRows(spacing: 10, lineSpacing: 0) { details }

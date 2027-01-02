@@ -13071,3 +13071,12 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+## D372 - a person's task list goes by their own visits, and "Just me" stays (amends D181)
+
+Sam opened "Just me" and read "New shower valve, Today 8 AM". Dana goes today, Sam goes tomorrow. The list took the work's next visit, whoever goes, and "Directions" took its address into Sam's day too. And each morning the page began on everybody's tasks again.
+
+- **One person's list says when that person goes.** The server puts their own next visit where the work's next one stood, so the row, its heading, the order and "Directions" agree. It is the same for "Just me" and for a look at one colleague.
+- **When only somebody else goes, the row says who:** "Dana is booked 8 AM", the words For you already has. Both use the first name, as the inbox does (D359), so the customer keeps the room. Such a row is grey as a whole. In black it looked like one of the reader's own, and somebody in a hurry counts the rows under "Today". For you does the same. The work stays in the list, because it is still theirs to finish, and "Directions" leaves that door out.
+- **"Just me" stays chosen** on that phone or computer, for that person in that business, until they choose "Everyone" or press "Show all tasks". A look at a colleague, at "Unassigned" or through a link is only a look and changes nothing.
+- **It starts on "Everyone".** We don't know who leads a crew and who only does their own work, and a list that hides tasks by itself is worse than one press too many. Somebody who works alone never has the choice, so nothing is ever hidden from them.
+- **An empty "Just me" says "No open tasks."** "No tasks match." is for a search that found nothing.

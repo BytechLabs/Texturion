@@ -131,6 +131,18 @@ describe("the groups", () => {
   });
 });
 
+describe("nothing to list", () => {
+  it("says somebody's own work is done, and not that a search found nothing", async () => {
+    const onChange = renderList({ state: { assignee: "me" } });
+    await screen.findByText("No open tasks.");
+    fireEvent.click(screen.getByRole("button", { name: "Show all tasks" }));
+    expect(onChange).toHaveBeenCalledOnce();
+    cleanup();
+    renderList({ state: { assignee: "me", q: "sink" } });
+    await expect(screen.findByText("No tasks match.")).resolves.toBeInstanceOf(Element);
+  });
+});
+
 describe("a row", () => {
   it("opens from its title and ticks off from its circle", async () => {
     server.open = [task("a")];

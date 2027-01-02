@@ -95,7 +95,10 @@ export function TaskList({
         <TaskBulkBar tasks={tasks} selection={selection} onSelectionChange={onSelectionChange} />
       )}
       {tasks.length === 0 && (
-        <EmptyTasks onShowAll={isNarrowed(state) ? () => onChange({ done: state.done }) : undefined} />
+        <EmptyTasks
+          onShowAll={isNarrowed(state) ? () => onChange({ done: state.done }) : undefined}
+          isOnlyWhose={!isNarrowed({ ...state, assignee: undefined, unassigned: undefined })}
+        />
       )}
       {groupTasks(tasks, clock).map((group) => (
         <TaskSection
@@ -231,6 +234,9 @@ function DoneTasks({
 
 const TaskRow = memo(TaskRowView);
 
+/** Somebody else goes that day, so the row steps back behind the reader's own visits. Grey is too near to white in the dark. */
+const TEAMMATES_ROW_CLASS = "dark:[--app-muted:var(--app-muted-2)]";
+
 function TaskRowView({
   task,
   clock,
@@ -256,6 +262,7 @@ function TaskRowView({
   const customer = taskCustomerName(task, t);
   const place = [customer, task.addr_street].filter(Boolean).join(", ");
   const finished = doneWhen(task, clock);
+  const teammates = Boolean(task.teammate_visit);
 
   return (
     <RecordContextMenu actions={actions}>
@@ -263,6 +270,7 @@ function TaskRowView({
         className={cn(
           "group/task relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-app-ctrl px-2 py-2 transition-colors duration-150 ease-out hover:bg-app-hover data-[state=open]:bg-app-hover md:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
           selected && PICKED_ROW_CLASS,
+          teammates && TEAMMATES_ROW_CLASS,
           // No circle to start with, so the title stands under its heading.
           !canWrite && !task.done && "-ml-1 pl-0",
         )}
@@ -289,7 +297,8 @@ function TaskRowView({
           onPointerLeave={() => clearTimeout(hoverTimer.current)}
           className={cn(
             "-my-0.5 line-clamp-2 break-words py-0.5 text-left text-sm font-medium text-app-ink outline-none after:absolute after:inset-0 after:rounded-app-ctrl focus-visible:after:ring-2 focus-visible:after:ring-ring",
-            task.done && "text-app-muted line-through",
+            (task.done || teammates) && "text-app-muted",
+            task.done && "line-through",
           )}
         >
           {task.title}

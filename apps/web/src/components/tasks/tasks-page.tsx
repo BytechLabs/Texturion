@@ -12,6 +12,10 @@ import { PageFrame } from "@/components/ui/page-frame";
 import { PageHeader } from "@/components/ui/page-header";
 import { focusSelectionBar } from "@/components/ui/selection-bar";
 import { useT } from "@/i18n/provider";
+import { useMe } from "@/lib/api/me";
+import { useHasTeammates } from "@/lib/api/team";
+import { useCompanyId } from "@/lib/company/provider";
+import { useLocalStorageFlag } from "@/lib/hooks/use-local-storage-flag";
 import { useCanWrite } from "@/lib/hooks/use-may";
 import { replaceSearch } from "@/lib/url/search-state";
 
@@ -22,19 +26,34 @@ import { TaskList } from "./task-list";
 import { parseTaskSearchParams, serializeTaskState, toTaskFilters } from "./task-view-url";
 import type { TaskPageState } from "./task-view-url";
 
+const whoseList = ({ unassigned, assignee }: TaskPageState) => (unassigned ? "nobody" : (assignee ?? "everyone"));
+
+/** Whether this person's list stays on their own work, until they ask for everybody's. */
+function useJustMe(): [boolean, (value: boolean) => void] {
+  const [kept, keep] = useLocalStorageFlag(`loonext:tasks-just-me:${useCompanyId()}:${useMe().data?.user_id}`, false);
+  // Somebody working alone has no choice of people, so nothing may stay hidden behind it.
+  return [useHasTeammates() && kept, keep];
+}
+
 export function TasksPage() {
   const t = useT();
   const searchParams = useSearchParams();
-  const state = useMemo(
-    () => parseTaskSearchParams(new URLSearchParams(searchParams.toString())),
-    [searchParams],
-  );
+  const [justMe, setJustMe] = useJustMe();
+  const state = useMemo(() => {
+    const asked = parseTaskSearchParams(new URLSearchParams(searchParams.toString()));
+    return justMe && !asked.assignee && !asked.unassigned ? { ...asked, assignee: "me" } : asked;
+  }, [searchParams, justMe]);
   /** Null until "Select tasks" is chosen. */
   const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
   const [picking, setPicking] = useState(false);
   const canWrite = useCanWrite();
   const canExport = useCanExportTasks();
-  const changeState = (next: TaskPageState) => replaceSearch(serializeTaskState(next));
+  const changeState = (next: TaskPageState) => {
+    // A look at a colleague's work, or at what nobody has, doesn't change whose list this is.
+    const whose = whoseList(next);
+    if (whose !== whoseList(state) && (whose === "me" || whose === "everyone")) setJustMe(whose === "me");
+    replaceSearch(serializeTaskState(next));
+  };
 
   return (
     <PageFrame className="space-y-5">

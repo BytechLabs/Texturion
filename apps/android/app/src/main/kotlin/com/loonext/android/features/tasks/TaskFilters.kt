@@ -1,5 +1,6 @@
 package com.loonext.android.features.tasks
 
+import android.content.Context
 import androidx.compose.runtime.saveable.listSaver
 import com.loonext.android.core.data.CacheKeys
 
@@ -25,6 +26,9 @@ data class TaskListFilters(
     val contactId: String? = null,
 ) {
     val isNarrowed: Boolean get() = this != TaskListFilters()
+
+    /** Whether nothing but whose tasks they are makes the list shorter. */
+    val isOnlyWhose: Boolean get() = isNarrowed && copy(assignee = ASSIGNEE_ALL) == TaskListFilters()
 
     /** How many choices are on in the Filter menu. */
     val menuCount: Int get() = priorities.size + if (tagId == null) 0 else 1
@@ -57,6 +61,23 @@ fun taskQueryParams(filters: TaskListFilters, status: String?, cursor: String? =
         "cursor" to cursor,
         "limit" to TASK_PAGE_SIZE.toString(),
     ) + listOfNotNull(filters.contactId?.let { "contact_id" to it })
+}
+
+private const val JUST_ME = "loonext.tasks-just-me"
+
+private fun justMeKey(companyId: String, userId: String) = "$companyId:$userId"
+
+/** What somebody's list opens with: everyone's tasks, or only their own once they chose that here. */
+internal fun startingFilters(context: Context, companyId: String, userId: String): TaskListFilters {
+    val isJustMe = context.getSharedPreferences(JUST_ME, Context.MODE_PRIVATE).getBoolean(justMeKey(companyId, userId), false)
+    return TaskListFilters(assignee = if (isJustMe) ASSIGNEE_ME else ASSIGNEE_ALL)
+}
+
+/** Keeps whose list this is. A look at a colleague's work, or at what nobody has, doesn't change it. */
+internal fun keepJustMe(context: Context, companyId: String, userId: String, assignee: String) {
+    if (assignee != ASSIGNEE_ME && assignee != ASSIGNEE_ALL) return
+    context.getSharedPreferences(JUST_ME, Context.MODE_PRIVATE).edit()
+        .putBoolean(justMeKey(companyId, userId), assignee == ASSIGNEE_ME).apply()
 }
 
 /** The plain open list keeps the key the shell warms before the tab is opened. */

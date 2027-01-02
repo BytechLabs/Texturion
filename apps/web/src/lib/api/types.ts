@@ -1298,7 +1298,10 @@ export interface Task {
   due_at: string | null;
   due_on?: string | null;
   due_time_set?: boolean;
+  /** The next visit. On one person's list it is their own, when they go to one. */
   scheduled_at?: string | null;
+  /** On one person's list: who goes at `scheduled_at` instead of them. */
+  teammate_visit?: TeammateVisit | null;
   published_work?: PublishedWork[];
   /** Only in the answer to a change: the texts it would send. */
   offers?: TextOffer[];
@@ -2879,6 +2882,12 @@ export interface ForYouFollowUp {
   last_message?: ConversationSnippet | null;
 }
 
+/** A visit to somebody's work that a colleague goes to. */
+export interface TeammateVisit {
+  name: string | null;
+  starts_at: string;
+}
+
 /** One task card in the /for-you "Your tasks" section. */
 export interface ForYouTask {
   task_id: string;
@@ -2894,7 +2903,7 @@ export interface ForYouTask {
   /** When this member is next booked on it in Planner. */
   scheduled_at?: string | null;
   /** The next visit somebody else is going to, when this member has none. */
-  teammate_visit?: { name: string | null; starts_at: string } | null;
+  teammate_visit?: TeammateVisit | null;
   overdue: boolean;
   calendar_hold?: boolean;
   customer?: string | null;

@@ -31,6 +31,7 @@ export function Row({
   badge,
   detail,
   tone,
+  quiet = false,
   figure,
   className,
   ...opens
@@ -44,6 +45,8 @@ export function Row({
   detail?: React.ReactNode;
   /** The detail is something wrong, or new. */
   tone?: Tone;
+  /** Somebody else sees to it, so it steps back behind the reader's own. */
+  quiet?: boolean;
   figure?: React.ReactNode;
   className?: string;
 } & ({ href: string } | { onOpen: () => void })) {
@@ -54,7 +57,7 @@ export function Row({
         <span className="flex items-baseline gap-2">
           {/* A chip that doesn't fit beside the name goes under it, and the name stays whole. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="max-w-full truncate text-[13.5px] font-semibold text-app-ink">{title}</span>
+            <span className={cn("max-w-full truncate text-[13.5px] font-semibold", quiet ? "text-app-muted" : "text-app-ink")}>{title}</span>
             {chip && (
               <span
                 className={cn(
@@ -77,8 +80,9 @@ export function Row({
       </span>
     </>
   );
-  if ("href" in opens) return <Link href={opens.href} className={cn(ROW, className)}>{content}</Link>;
-  return <button type="button" onClick={() => opens.onOpen()} className={cn(ROW, className)}>{content}</button>;
+  const row = cn(ROW, quiet && "dark:[--app-muted:var(--app-muted-2)]", className);
+  if ("href" in opens) return <Link href={opens.href} className={row}>{content}</Link>;
+  return <button type="button" onClick={() => opens.onOpen()} className={row}>{content}</button>;
 }
 
 /** A row ticked off where it stands. The box is its own button, beside the one that opens the thing. */

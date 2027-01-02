@@ -7,7 +7,10 @@ import com.loonext.android.features.calls.fetchCallsLog
 import com.loonext.android.features.contacts.ContactsSnapshot
 import com.loonext.android.features.inbox.fetchInboxDefault
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.tasks.TaskListFilters
 import com.loonext.android.features.tasks.TaskMutations
+import com.loonext.android.features.tasks.TaskStatus
+import com.loonext.android.features.tasks.taskListKey
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -19,7 +22,7 @@ import kotlinx.coroutines.launch
  * Cold-cache only, every miss is silent, and the screen's own revalidation
  * still runs on first compose, so a warmer bug can at worst waste a request.
  */
-suspend fun warmStoreCache(graph: AppGraph, companyId: String) = coroutineScope {
+suspend fun warmStoreCache(graph: AppGraph, companyId: String, tasks: TaskListFilters) = coroutineScope {
     val cache = graph.storeCache
     fun warm(key: String, fetch: suspend () -> Any) {
         if (cache.flowOf<Any>(key).value != null) return
@@ -39,8 +42,8 @@ suspend fun warmStoreCache(graph: AppGraph, companyId: String) = coroutineScope 
         graph.contactsRepo.contacts(companyId, limit = 50, sort = "name")
             .let { ContactsSnapshot(it.data, it.next_cursor) }
     }
-    warm(CacheKeys.tasks(companyId)) {
-        TaskMutations(graph.api).openTasks(companyId)
+    warm(taskListKey(companyId, tasks, TaskStatus.OPEN)) {
+        TaskMutations(graph.api).openTasks(companyId, tasks)
     }
     warm(CacheKeys.inboxMembers(companyId)) { TaskMutations(graph.api).members(companyId).data }
     warm(CacheKeys.notifications(companyId)) { graph.notificationsRepo.feed(companyId) }

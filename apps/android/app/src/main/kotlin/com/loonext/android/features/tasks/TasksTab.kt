@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -99,12 +100,15 @@ fun TasksTab(
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val locale = LocalAppLocale.current
+    val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val role = me.memberships.firstOrNull { it.company_id == companyId }?.role
     val canDelete = canDeleteRecords(role)
     val canWrite = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
 
-    var filters by rememberSaveable(companyId, stateSaver = TaskListFiltersSaver) { mutableStateOf(TaskListFilters()) }
+    var filters by rememberSaveable(companyId, stateSaver = TaskListFiltersSaver) {
+        mutableStateOf(startingFilters(context, companyId, me.user_id))
+    }
     var search by rememberSaveable(companyId) { mutableStateOf("") }
     var searching by rememberSaveable(companyId) { mutableStateOf(false) }
     var showDone by rememberSaveable(companyId) { mutableStateOf(false) }
@@ -127,6 +131,12 @@ fun TasksTab(
     val people = members.orEmpty().filter { it.deactivated_at == null }
     // Unknown counts as a crew, so a crew's list does not move once the names arrive.
     val showPeople = members == null || people.size > 1
+    fun narrow(next: TaskListFilters) {
+        if (next.assignee != filters.assignee) keepJustMe(context, companyId, me.user_id, next.assignee)
+        filters = next
+    }
+    // Nobody can pick whose tasks when working alone, so nothing may stay hidden behind it.
+    LaunchedEffect(showPeople) { if (!showPeople) filters = filters.copy(assignee = ASSIGNEE_ALL) }
 
     val open = rememberCacheFirst(cache, taskListKey(companyId, filters, TaskStatus.OPEN), refreshKey) {
         mutations.openTasks(companyId, filters)
@@ -317,7 +327,7 @@ fun TasksTab(
                     if (!searching && search.isEmpty()) {
                         PaperIconButton(Icons.Outlined.Search, t("contactsTasks.searchTasks"), onClick = { searching = true })
                     }
-                    TaskFilterMenu(filters, onChange = { filters = it }, tags)
+                    TaskFilterMenu(filters, onChange = ::narrow, tags)
                 }
                 TasksHeader(
                     isPicking = selection != null,
@@ -332,7 +342,7 @@ fun TasksTab(
                 if (showPeople) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f)) {
-                            TaskOwnerPicker(filters, onChange = { filters = it }, teammates = people.filter { it.user_id != me.user_id })
+                            TaskOwnerPicker(filters, onChange = ::narrow, teammates = people.filter { it.user_id != me.user_id })
                         }
                         narrowing()
                     }
@@ -365,8 +375,9 @@ fun TasksTab(
                         directions = !showPeople || filters.isOnePerson,
                         onShowAll = {
                             search = ""
-                            filters = TaskListFilters()
+                            narrow(TaskListFilters())
                         }.takeIf { filters.isNarrowed },
+                        isOnlyWhose = filters.isOnlyWhose,
                         showDone = showDone,
                         onShowDone = { showDone = it },
                         done = done,

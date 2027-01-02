@@ -72,6 +72,18 @@ it("opens the visit a task is booked for, to change it where it is", () => {
   expect(bookTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", visit: { date: "2099-11-27", time: "13:00" } }));
 });
 
+it("says who goes when it isn't the person whose list this is", () => {
+  const now = new Date("2026-12-28T12:00:00Z");
+  const starts_at = "2026-12-28T13:00:00Z";
+  const visit = { ...task, scheduled_at: starts_at, teammate_visit: { name: "Dana Brightside", starts_at } };
+  render(<InlineWhen underHeading clock={{ now, timeZone: "America/Toronto" }} task={visit} />);
+  const when = screen.getByRole("button", { name: /^Dana is booked 8 AM.*, today$/ });
+  expect(when.getAttribute("aria-label")).toContain(when.textContent);
+  cleanup();
+  render(<InlineWhen clock={{ now, timeZone: "America/Toronto" }} task={{ ...visit, teammate_visit: { name: null, starts_at } }} />);
+  expect(screen.getByRole("button", { name: /^Teammate is booked today 8 AM/ })).toBeInstanceOf(Element);
+});
+
 it("only says when the visit is to somebody who can only read", () => {
   member.role = "read_only";
   render(<InlineWhen clock={{ ...clock, timeZone: "America/Toronto" }} task={{ ...task, scheduled_at: "2099-11-27T18:00:00Z" }} />);

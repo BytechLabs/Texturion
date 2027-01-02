@@ -33,7 +33,10 @@ data class Task(
     val due_at: String? = null,
     val due_on: String? = null,
     val due_time_set: Boolean? = null,
+    /** The next visit. On one person's list it is their own, when they go to one. */
     val scheduled_at: String? = null,
+    /** On one person's list: who goes at [scheduled_at] instead of them. */
+    val teammate_visit: TeammateVisit? = null,
     val published_work: List<PublishedWork> = emptyList(),
     /** Only in the answer to a change: the texts it would send. */
     val offers: List<TextOffer> = emptyList(),

@@ -13,8 +13,9 @@ private fun taskAddress(task: Task): String? {
         .joinToString(", ")
 }
 
-/** Every different address, in the order the tasks are listed. */
-internal fun routeStops(tasks: List<Task>): List<String> = tasks.mapNotNull(::taskAddress).distinct()
+/** Every different address they go to themselves, in the order the tasks are listed. */
+internal fun routeStops(tasks: List<Task>): List<String> =
+    tasks.filter { it.teammate_visit == null }.mapNotNull(::taskAddress).distinct()
 
 internal fun routeHref(stops: List<String>): String {
     val route = stops.take(MAX_ROUTE_STOPS)

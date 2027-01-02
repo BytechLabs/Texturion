@@ -117,4 +117,27 @@ final class TaskFiltersTests: XCTestCase {
         XCTAssertFalse(TaskNarrowing().isOnePerson)
         XCTAssertFalse(TaskNarrowing(who: .unassigned).isOnePerson)
     }
+
+    // MARK: Whose list it is
+
+    func testJustMeStaysChosenUntilSomebodyWantsEverybodys() {
+        let kept = KeptTaskWho(companyId: "c-kept", userId: "u1")
+        defer { kept.keep(.everyone) }
+        XCTAssertEqual(kept.who, .everyone)
+        kept.keep(.me)
+        XCTAssertEqual(KeptTaskWho(companyId: "c-kept", userId: "u1").who, .me)
+        // A look at a colleague's work, or at what nobody has, doesn't change it.
+        kept.keep(.person("u2"))
+        kept.keep(.unassigned)
+        XCTAssertEqual(kept.who, .me)
+        XCTAssertEqual(KeptTaskWho(companyId: "c-kept", userId: "u2").who, .everyone)
+        kept.keep(.everyone)
+        XCTAssertEqual(kept.who, .everyone)
+    }
+
+    func testOnlyWhoseTasksTheyAreIsToldApartFromASearch() {
+        XCTAssertFalse(TaskNarrowing().isOnlyWhose)
+        XCTAssertTrue(TaskNarrowing(who: .me).isOnlyWhose)
+        XCTAssertFalse(TaskNarrowing(who: .me, q: "sink").isOnlyWhose)
+    }
 }

@@ -47,6 +47,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Page
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TeammateVisit
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.ui.common.EmptyState
 import com.loonext.android.ui.common.IconSize
@@ -95,6 +96,8 @@ internal fun TaskList(
     directions: Boolean,
     /** Given when a search or filter is what left the list empty. */
     onShowAll: (() -> Unit)?,
+    /** Whether it is only somebody's own work that is done, and nothing was searched for. */
+    isOnlyWhose: Boolean = false,
     showDone: Boolean,
     onShowDone: (Boolean) -> Unit,
     done: LoadState<Page<Task>>,
@@ -117,7 +120,7 @@ internal fun TaskList(
         contentPadding = PaddingValues(bottom = maxOf(96.dp, barHeight)),
     ) {
         if (waiting != null) item(key = "waiting") { waiting() }
-        else if (tasks.isEmpty()) item(key = "empty") { EmptyTasks(onShowAll) }
+        else if (tasks.isEmpty()) item(key = "empty") { EmptyTasks(onShowAll, isOnlyWhose) }
         for ((group, rows) in groups) {
             val shown = if (group in opened) rows else rows.take(GROUP_PREVIEW)
             val namedDay = group == TaskGroup.Today || group == TaskGroup.Tomorrow
@@ -291,7 +294,8 @@ internal fun TaskListRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textDecoration = TextDecoration.LineThrough.takeIf { task.done },
-                    color = if (task.done) {
+                    // Somebody else goes that day, so it steps back behind the reader's own visits.
+                    color = if (task.done || task.teammate_visit != null) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.onBackground
@@ -336,7 +340,7 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
     val timing = if (task.done) {
         doneTiming(task.done_at, now, locale, underHeading = true)
     } else {
-        time?.let { taskTiming(it, now, locale, isLate, underHeading) }
+        time?.let { taskTiming(it, now, locale, isLate, underHeading, teammate = task.teammate_visit) }
     }
     val customer = taskCustomerName(task.contact, task.call, locale)
     val place = listOfNotNull(customer, task.addr_street?.ifBlank { null }).joinToString(", ")
@@ -381,9 +385,15 @@ internal fun taskTiming(
     isLate: Boolean,
     underHeading: Boolean = false,
     phone: ZoneId = ZoneId.systemDefault(),
+    /** Whose visit it is, when it isn't the one of the person whose list this is. */
+    teammate: TeammateVisit? = null,
 ): TimedText {
     val key = if (isLate) "thread.leadWasDue" else "contactsTasks.dueWhen"
-    fun due(text: String) = if (time.booked) text else AppStrings.translate(locale, key, mapOf("when" to text))
+    fun due(text: String) = when {
+        !time.booked -> AppStrings.translate(locale, key, mapOf("when" to text))
+        teammate != null -> teammateTiming(teammate, text, locale)
+        else -> text
+    }
 
     val shown = formatWhen(time, now, locale, underHeading && !isLate, phone)
     val visible = when {
@@ -412,12 +422,12 @@ internal fun doneTiming(doneAt: String?, now: ZonedDateTime, locale: String, und
 }
 
 @Composable
-private fun EmptyTasks(onShowAll: (() -> Unit)?) {
+private fun EmptyTasks(onShowAll: (() -> Unit)?, isOnlyWhose: Boolean) {
     if (onShowAll == null) {
         EmptyState(title = t("contactsTasks.emptyTitle"), description = t("contactsTasks.emptyBody"))
     } else {
         EmptyState(
-            title = t("contactsTasks.emptyFiltered"),
+            title = t(if (isOnlyWhose) "contactsTasks.emptyTitle" else "contactsTasks.emptyFiltered"),
             action = { SecondaryButton(onClick = onShowAll) { Text(t("contactsTasks.showAllTasks")) } },
         )
     }
