@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.coverADayOffTitle": "Somebody can’t come in? Share their day",
+            "whatsNew.coverADayOffBody": "Save their day off, then press Move visits beside it in the Planner. Each visit goes to whoever is free at the same time. Change any of them before you save.",
             "whatsNew.textCodeTitle": "A QR code to text you",
             "whatsNew.textCodeBody": "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens.",
             "whatsNew.passkeysTitle": "Confirm it’s you with a touch",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.videoInNotesBody": "Show the crew a leak, or let them hear the pump. Record about a minute from the paperclip of a note, or pick a video you have. Only your crew sees it.",
             "whatsNew.textsToSeveralTitle": "See who else got a text",
             "whatsNew.textsToSeveralBody": "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
-            "whatsNew.runningLateTitle": "Running late? Move the rest of your day",
-            "whatsNew.runningLateBody": "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
         ],
         frCA: [
+            "whatsNew.coverADayOffTitle": "Quelqu’un est absent? Répartissez ses visites",
+            "whatsNew.coverADayOffBody": "Enregistrez son jour de congé, puis touchez Déplacer les visites dans le Planificateur. Chaque visite va à une personne libre à la même heure. Vous pouvez tout changer avant d’enregistrer.",
             "whatsNew.textCodeTitle": "Un code QR pour vous texter",
             "whatsNew.textCodeBody": "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre.",
             "whatsNew.passkeysTitle": "Confirmez votre identité d’un geste",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.videoInNotesBody": "Montrez une fuite à l’équipe, ou faites-lui entendre la pompe. Filmez environ une minute avec le trombone d’une note, ou choisissez une vidéo que vous avez. Seule votre équipe la voit.",
             "whatsNew.textsToSeveralTitle": "Voyez qui d’autre a reçu un texto",
             "whatsNew.textsToSeveralBody": "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
-            "whatsNew.runningLateTitle": "En retard ? Repoussez le reste de la journée",
-            "whatsNew.runningLateBody": "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
         ]
     )
 }

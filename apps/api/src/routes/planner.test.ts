@@ -237,6 +237,12 @@ describe("booking a visit", () => {
       apiRequest(app, env, token, `/v1/planner/move?from=2027-01-07&keep=${TASK_ID},${kept}`, { companyId: COMPANY_ID })));
     await expect(stays[0].json()).resolves.toMatchObject({ visits: [], save: [], texts: [] });
     expect(stays[1].status).toBe(422);
+    // With nobody else to go, somebody who can't come does it on their next day. Who usually goes is read from two weeks before.
+    const shared = await apiRequest(app, env, token, `/v1/planner/move?from=2027-01-07&person=${MEMBER_ID}&share=true`, { companyId: COMPANY_ID });
+    await expect(shared.json()).resolves.toMatchObject({ to: "2027-01-08", visits: [{ assignee_ids: [MEMBER_ID] }], remove: [] });
+    expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read").at(-1)?.body).toMatchObject({ p_day: "2026-12-21", p_days: 14 });
+    const whose = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-07&share=true", { companyId: COMPANY_ID });
+    expect(whose.status).toBe(422);
     const past = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-04", { companyId: COMPANY_ID });
     expect(past.status).toBe(422);
   });

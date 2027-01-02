@@ -22,8 +22,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -1617,7 +1619,10 @@ class IssueEvidenceScreenshotTest {
     }
     @Test fun `planner move visits light`() = planner("planner-move-visits", dark = false) {
         compose.onNode(hasText("Dana Brightside") and hasClickAction()).performScrollTo().performClick()
-        compose.onNodeWithText("Move visits").performClick()
+        // A day off with visits has a button that says the same.
+        val inMenu = hasText("Move visits") and hasAnyAncestor(isPopup())
+        compose.waitUntil(10_000) { compose.onAllNodes(inMenu).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(inMenu).performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Was ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
     @Test fun `planner new booking light`() = planner("planner-new-booking", dark = false) { openNewBooking() }

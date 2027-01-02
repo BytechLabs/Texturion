@@ -1,7 +1,7 @@
 "use client";
 
-import { CalendarOff, ChevronRight, MoreHorizontal, Repeat } from "lucide-react";
-import { useReducer, useState } from "react";
+import { CalendarOff, ChevronRight, MoreHorizontal, Repeat, TriangleAlert } from "lucide-react";
+import { useReducer, useRef, useState } from "react";
 
 import { FEWEST_OFFERED_TIMES, MOST_OFFERED_TIMES } from "@loonext/shared";
 
@@ -22,8 +22,8 @@ import { cn } from "@/lib/utils";
 import { BookingDaysGrid } from "./booking-days-grid";
 import { AddButton } from "./field-row";
 import { OfferTimes } from "./offer-times";
-import { addMinutes, areAllOff, clashOf, hasWork, minutesBetween, nextWorkingDay, tasksOffered, tasksToBook, timesInPlan, useBookingDays, usualTimes, visitOf, visitsLeft, withVisits, workingDayAfter } from "./planner-data";
-import type { BookingChoice, FilledVisit, PlannerBooking, PlannerWarning, PlannerWeek } from "./planner-data";
+import { addMinutes, areAllOff, clashOf, hasWork, isKept, minutesBetween, nextWorkingDay, standIn, tasksOffered, tasksToBook, timesInPlan, useBookingDays, usualTimes, visitOf, visitsLeft, withVisits, workingDayAfter } from "./planner-data";
+import type { BookingChoice, FilledVisit, PlannerBooking, PlannerPerson, PlannerWarning, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
 import { useZoneElsewhere } from "./task-clock";
 import { repeatSummary, USUAL_REPEATS } from "./task-planning";
@@ -77,6 +77,8 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
 }) {
   const t = useT();
   const zone = useZoneElsewhere();
+  const whoRef = useRef<HTMLFieldSetElement>(null);
+  const nameOf = (person: PlannerPerson) => person.name ?? t("tasks.teammate");
   const editing = start.booking;
   const { planned } = start;
   const shown = useBookingDays(opened);
@@ -129,7 +131,9 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
   /** The drive there is only known to the server, so what it said counts until something changes. */
   const isAsPlanned = JSON.stringify([people, dates, times.start, times.end]) ===
     JSON.stringify([start.assigneeIds, planned?.dates, planned?.start, planned?.end]);
-  const clash = isAsPlanned && planned?.warning ? planned.warning : clashOf(week, { taskId, assigneeIds: people, dates, ...times }, visit);
+  const choice = { taskId, assigneeIds: people, dates, ...times };
+  const clash = isAsPlanned && planned?.warning ? planned.warning : clashOf(week, choice, visit);
+  const swap = clash && standIn(week, choice);
   /** What the form was opened for. Its name leads to its own page. */
   const named = start.taskId || editing ? task : undefined;
   const saveLabel = editing ? "common.save" : "tasks.planBook";
@@ -176,15 +180,18 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
           </div>
         )}
         {week.people.length > 1 && (
-          <fieldset className="min-w-0 space-y-1.5">
+          <fieldset ref={whoRef} className="min-w-0 space-y-1.5">
             <legend className="text-sm font-medium">{t("tasks.planWho")}</legend>
             <div className="flex flex-wrap gap-1.5">
               {week.people.map((person) => (
-                <ChoiceChip key={person.id} chosen={people.includes(person.id)} aria-pressed={people.includes(person.id)}
+                <ChoiceChip key={person.id} data-person={person.id} chosen={people.includes(person.id)} aria-pressed={people.includes(person.id)}
                   className="min-h-9 px-3 text-[13px]" onClick={() => setPeople(several ? toggled(people, person.id) : [person.id])}>
-                  {person.name ?? t("tasks.teammate")}
-                  {dates.length > 0 && dates.every((date) => person.days[date]?.off) &&
-                    <CalendarOff className="size-3.5" strokeWidth={1.75} role="img" aria-label={t("tasks.planOff")} />}
+                  {nameOf(person)}
+                  {dates.length > 0 && dates.every((date) => person.days[date]?.off)
+                    ? <CalendarOff className="size-3.5" strokeWidth={1.75} role="img" aria-label={t("tasks.planOff")} />
+                    // The warning says what is wrong, and with several going this says for whom.
+                    : people.length > 1 && people.includes(person.id) && isKept(week, choice, person.id) &&
+                      <TriangleAlert className="size-3.5" strokeWidth={1.75} role="img" aria-label={t("tasks.planNeedsLook")} />}
                 </ChoiceChip>
               ))}
               <ChoiceChip chosen={people.length === 0} aria-pressed={people.length === 0}
@@ -221,7 +228,21 @@ export function BookingForm({ week: opened, start, besides, saving = false, onBo
               onChange={(event) => setTypedTimes({ start: times.start, end: event.target.value })} />
           </div>
           {zone && <p className="-mt-1 text-sm text-app-muted min-[360px]:col-span-2">{zone}</p>}
-          <div role="status" className="empty:hidden min-[360px]:col-span-2">{clash && <div ref={show}><WarningLine warning={clash} className="mt-0" /></div>}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden min-[360px]:col-span-2">
+            <div role="status" className="empty:hidden">{clash && <div ref={show}><WarningLine warning={clash} className="mt-0" /></div>}</div>
+            {swap && (
+              <Button ref={show} type="button" variant="outline" size="sm" className="h-auto min-h-8 max-w-full py-1 whitespace-normal" onClick={() => {
+                // They go at the same time, and the next one can be pressed right away.
+                setTypedTimes(times);
+                setPeople(people.map((id) => id === swap.instead.id ? swap.goes.id : id));
+                whoRef.current?.querySelector<HTMLElement>(`[data-person="${swap.goes.id}"]`)?.focus();
+              }}>
+                {people.length > 1
+                  ? t("tasks.planReplaceOneWith", { who: nameOf(swap.instead), name: nameOf(swap.goes) })
+                  : t("tasks.planReplaceWith", { name: nameOf(swap.goes) })}
+              </Button>
+            )}
+          </div>
         </div>
         {task?.repeats
           ? onOpenTask && <button type="button" disabled={changed} onClick={() => onOpenTask(task.id)}

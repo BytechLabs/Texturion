@@ -68,6 +68,7 @@ export const tasksEn = {
   planWhose: "Whose visits",
   planEverybody: "Everybody",
   planWhoGoes: "Who goes",
+  planWhoeverIsFree: "Whoever is free",
   planGiveTo: "Give to {name}",
   planNewTimes: "New times",
   planWas: "Was {time}",
@@ -166,6 +167,8 @@ export const tasksEn = {
   planWarnTravel: "Needs {minutes} more min to drive there",
   planWarnWindow: "Outside the customer's hours",
   planWarnDue: "After its due date, {day}",
+  planReplaceWith: "Replace with {name}",
+  planReplaceOneWith: "Replace {who} with {name}",
   // -------------------------------------------------------------------------
   // Shared task vocabulary.
   // -------------------------------------------------------------------------
@@ -629,6 +632,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planWhose: "Visites de qui",
   planEverybody: "Tout le monde",
   planWhoGoes: "Qui y va",
+  planWhoeverIsFree: "Selon les disponibilités",
   planGiveTo: "Donner à {name}",
   planNewTimes: "Nouveaux horaires",
   planWas: "Avant : {time}",
@@ -727,6 +731,8 @@ export const tasksFr: Translated<typeof tasksEn> = {
   planWarnTravel: "Il manque {minutes} min pour s'y rendre",
   planWarnWindow: "Hors des disponibilités du client",
   planWarnDue: "Après l'échéance du {day}",
+  planReplaceWith: "Remplacer par {name}",
+  planReplaceOneWith: "Remplacer {who} par {name}",
   // -------------------------------------------------------------------------
   // Shared task vocabulary.
   // -------------------------------------------------------------------------

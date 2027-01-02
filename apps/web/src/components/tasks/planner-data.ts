@@ -306,6 +306,8 @@ export function pastDue(week: PlannerWeek, { task_id, date }: Pick<PlannerBookin
   return { reason: "due", due: task.due };
 }
 
+type VisitChoice = Pick<BookingChoice, "taskId" | "assigneeIds" | "dates" | "start" | "end">;
+
 /**
  * What is wrong with a booking while it is being made. The drive there and the
  * customer's own hours are only known to the server, so for a visit nobody has
@@ -313,7 +315,7 @@ export function pastDue(week: PlannerWeek, { task_id, date }: Pick<PlannerBookin
  */
 export function clashOf(
   week: PlannerWeek,
-  choice: Pick<BookingChoice, "taskId" | "assigneeIds" | "dates" | "start" | "end">,
+  choice: VisitChoice,
   editing: PlannerBooking[] = [],
 ): PlannerWarning | null {
   const { taskId, assigneeIds, dates, start, end } = choice;
@@ -352,6 +354,36 @@ export function clashOf(
     return { reason: "picked", picked: { at: offer.picked_at, name: customer?.customer } };
   }
   return late;
+}
+
+/** What keeps somebody from going, and nobody else. */
+const THEIR_OWN = new Set<string | undefined>(["overlap", "off", "hours", "offered"] satisfies PlannerWarning["reason"][]);
+
+/** Whether something keeps this person from going then. */
+export const isKept = (week: PlannerWeek, choice: VisitChoice, id: string) =>
+  THEIR_OWN.has(clashOf(week, { ...choice, assigneeIds: [id] })?.reason);
+
+/**
+ * Who can go at the same time in place of the one the warning is about: somebody on the task, else whoever goes on
+ * visits, with the least to do on those days.
+ */
+export function standIn(week: PlannerWeek, choice: VisitChoice): { goes: PlannerPerson; instead: PlannerPerson } | null {
+  const clash = clashOf(week, choice);
+  const instead = THEIR_OWN.has(clash?.reason) ? week.people.find(({ id }) => {
+    const own = choice.assigneeIds.includes(id) ? clashOf(week, { ...choice, assigneeIds: [id] }) : null;
+    return own?.reason === clash?.reason && own?.title === clash?.title && own?.customer === clash?.customer;
+  }) : undefined;
+  if (!instead) return null;
+  const onTask = week.tasks.find(({ id }) => id === choice.taskId)?.assignee_ids ?? [];
+  const visitsOf = ({ id }: PlannerPerson) => week.bookings.filter(({ assignee_id }) => assignee_id === id);
+  const first = (is: (person: PlannerPerson) => boolean) => (a: PlannerPerson, b: PlannerPerson) => Number(is(b)) - Number(is(a));
+  const isOnTask = first(({ id }) => onTask.includes(id));
+  const goesOnVisits = first((person) => visitsOf(person).length > 0);
+  const minutesOn = (person: PlannerPerson) => visitsOf(person).filter(({ date }) => choice.dates.includes(date))
+    .reduce((sum, { start, end }) => sum + minutesBetween(start, end), 0);
+  const [goes] = week.people.filter(({ id }) => !choice.assigneeIds.includes(id) && !isKept(week, choice, id))
+    .toSorted((a, b) => isOnTask(a, b) || goesOnVisits(a, b) || minutesOn(a) - minutesOn(b));
+  return goes ? { goes, instead } : null;
 }
 
 /** One booking per person per day. A booking already there is changed rather than doubled, and one with nobody on it is filled first. */
@@ -611,7 +643,7 @@ export function bookedOn(week: PlannerWeek, date: string): PlannerBooking[] {
   return week.bookings.filter((booking) => booking.date === date && !done.has(booking.task_id));
 }
 
-export function useDayMove(ask: { from: string; to?: string; person?: string; give_to?: string; keep?: string }) {
+export function useDayMove(ask: { from: string; to?: string; person?: string; give_to?: string; share?: true; keep?: string }) {
   const { companyId } = useActiveCompany();
   return useQuery({
     queryKey: [...keys.tasks.plannerWeeks(companyId), "move", ask],

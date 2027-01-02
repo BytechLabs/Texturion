@@ -354,11 +354,12 @@ struct BookingSheet: View {
         section("contactsTasks.planWho") {
             WrappingRows(spacing: 8) {
                 ForEach(week.people) { person in
+                    let isStuck = isStuck(person)
                     TaskChoiceChip(
                         title: person.shownName(locale: appLocale),
                         selected: people.contains(person.id),
-                        note: isOff(person) ? text("contactsTasks.planOff") : nil,
-                        noteSymbol: "calendar.badge.minus"
+                        note: isStuck ? text("contactsTasks.planNeedsLook") : isOff(person) ? text("contactsTasks.planOff") : nil,
+                        noteSymbol: isStuck ? "exclamationmark.triangle" : "calendar.badge.minus"
                     ) { people = adding || hadCrew ? toggled(people, person.id) : [person.id] }
                 }
                 TaskChoiceChip(title: text("contactsTasks.planNobody"), selected: people.isEmpty) { people = [] }
@@ -369,6 +370,11 @@ struct BookingSheet: View {
     /// On every day chosen.
     private func isOff(_ person: PlannerPerson) -> Bool {
         !dates.isEmpty && dates.allSatisfy { person.days[$0]?.off == true }
+    }
+
+    /// The warning says what is wrong, and with several going this says for whom.
+    private func isStuck(_ person: PlannerPerson) -> Bool {
+        people.count > 1 && people.contains(person.id) && !isOff(person) && week.ownClash(of: choice, person) != nil
     }
 
     private func toggled(_ list: [String], _ value: String) -> [String] {
@@ -406,17 +412,51 @@ struct BookingSheet: View {
             }
             ZoneLine(zone: workspaceZone)
             if let clash = clash?.text(locale: appLocale, clock: TaskClock(in: workspaceZone)) {
-                PlannerWarningRow(text: clash)
+                let warning = PlannerWarningRow(text: clash)
                     .foregroundStyle(BrandColor.ink)
+                if let swap = week.standIn(for: choice) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            warning
+                            Spacer(minLength: 0)
+                            swapButton(swap).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            warning
+                            swapButton(swap)
+                        }
+                    }
+                } else {
+                    warning
+                }
             }
         }
+    }
+
+    private func swapButton(_ swap: StandIn) -> some View {
+        let name = swap.goes.shownName(locale: appLocale)
+        // With several going, it says who stays home.
+        let title = people.count > 1
+            ? text("contactsTasks.planReplaceOneWith", ["who": swap.instead.shownName(locale: appLocale), "name": name])
+            : text("contactsTasks.planReplaceWith", ["name": name])
+        return Button(title) {
+            // They go at the same time.
+            typedTimes = times
+            people = people.map { $0 == swap.instead.id ? swap.goes.id : $0 }
+        }
+        .buttonStyle(.secondary)
+        .controlSize(.small)
+        .frame(minHeight: 44)
+    }
+
+    private var choice: BookingChoice {
+        BookingChoice(taskId: taskId ?? "", assigneeIds: people, dates: dates, times: times)
     }
 
     private var clash: PlannerWarning? {
         // The drive there is only known to the server, so what it said counts until something changes.
         if let planned = start.planned, let warning = planned.warning,
            planned.dates == dates, planned.times == times, people == start.assigneeIds { return warning }
-        let choice = BookingChoice(taskId: taskId ?? "", assigneeIds: people, dates: dates, times: times)
         return week.clash(of: choice, editing: visit)
     }
 

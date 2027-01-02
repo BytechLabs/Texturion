@@ -4,7 +4,8 @@ import { makeTranslate } from "@/i18n/translate";
 
 import nextFree from "../../../../../packages/shared/vectors/planner-free.json";
 import cases from "../../../../../packages/shared/vectors/planner-rows.json";
-import { addMinutes, bookedMessage, changeFor, clashOf, hasWork, minutesBetween, nextWorkingDay, rowsOf, timesInPlan, usualTimes, visitOf, visitsLeft, withDaysOf, withVisits } from "./planner-data";
+import standIns from "../../../../../packages/shared/vectors/planner-stand-in.json";
+import { addMinutes, bookedMessage, changeFor, clashOf, hasWork, minutesBetween, nextWorkingDay, rowsOf, standIn, timesInPlan, usualTimes, visitOf, visitsLeft, withDaysOf, withVisits } from "./planner-data";
 import type { PlannerBooking, PlannerPerson, PlannerTask, PlannerWeek } from "./planner-data";
 
 const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23"];
@@ -32,6 +33,22 @@ describe("planner times", () => {
   it("keeps the length of an overnight booking", () => {
     expect(minutesBetween("22:00", "02:00")).toBe(240);
     expect(addMinutes("23:00", 240)).toBe("03:00");
+  });
+});
+
+describe("who can go instead", () => {
+  it.each(standIns)("$name", ({ people, visits, onTask, held, going, can, ...when }) => {
+    const all = ["2026-12-28", "2026-12-29", "2026-12-30"];
+    const open = { start: "08:00", end: "17:00", free: "08:00" };
+    const named = (visit: { who: string; task: string; date: string; start: string; end: string }, index: number) =>
+      booking(`b${index}`, { ...visit, task_id: visit.task, assignee_id: visit.who });
+    const crew: PlannerWeek = {
+      ...week(visits.map(named), people.map(({ id, off }: { id: string; off?: string[] }) => person(id, Object.fromEntries(all.map((date) => [date, { ...open, off: off?.includes(date) ?? false }]))))),
+      today: all[0], days: all, tasks: [{ ...task("paint"), assignee_ids: onTask ?? [] }, task("fence")],
+      held: held?.map((time) => ({ ...time, task_id: time.task, assignee_id: time.who, customer: null })),
+    };
+    const found = standIn(crew, { taskId: "paint", assigneeIds: going, ...when });
+    expect(found && { id: found.goes.id, instead: found.instead.id }).toEqual(can);
   });
 });
 

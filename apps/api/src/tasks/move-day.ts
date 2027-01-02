@@ -1,5 +1,7 @@
 import type { StoredPlan } from "./dispatch";
-import { canBeLateFor, hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime } from "./planner";
+import {
+  canBeLateFor, hearsAbout, hoursOn, instantAt, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime, withOfferedTimes,
+} from "./planner";
 import type { BookingToSave, PlannerWarning } from "./planner";
 
 type Block = StoredPlan["blocks"][number];
@@ -77,6 +79,7 @@ function visitsOn(plan: StoredPlan, date: string, person: string | undefined, ca
 /**
  * Where a day's visits land when the day is moved, or one person's day is given to somebody else.
  * A visit keeps its time and its crew. When that time is taken it goes in the next gap, on the next day if it has to.
+ * With `share`, each visit goes to whoever is free at its time. Only on a later day can it be the person themselves.
  */
 export function dayMove(plan: StoredPlan, ask: {
   from: string;
@@ -85,24 +88,30 @@ export function dayMove(plan: StoredPlan, ask: {
   person?: string;
   /** Who goes in their place. */
   giveTo?: string;
+  /** Everybody who could, so that each visit gets whoever is free. */
+  share?: readonly string[];
   /** Bookings whose visits stay where they are. */
   keep?: string[];
 }, now: number): DayMove {
-  const { from, person, giveTo, keep = [] } = ask;
+  const { from, person, giveTo, share, keep = [] } = ask;
   const dateOf = (block: Block) => wallClock(ms(block.starts_at), plan.timezone).date;
   const moving = visitsOn(plan, from, person, (block) => ms(block.ends_at) > now)
     .filter((crew) => !crew.some(({ id }) => keep.includes(id)));
-  const busy = plan.blocks.filter((block) => block.assignee_id !== null && !moving.flat().includes(block))
+  // Somebody whose time is out with a customer isn't free then.
+  const busy = (share ? withOfferedTimes(plan) : plan).blocks
+    .filter((block) => block.assignee_id !== null && !moving.flat().some(({ id }) => id === block.id))
     .map((block) => ({ ...block, date: dateOf(block) }));
 
   const isOff = (day: StoredPlan["days"][number], people: string[]) =>
     people.length === 0 ? day.closed : people.some((id) => hoursOn(plan, day, id).off);
-  const going = (crew: Block[]) => [...new Set(crew.flatMap(({ assignee_id }) =>
-    giveTo && assignee_id === person ? [giveTo] : assignee_id ?? []))];
+  /** Who goes in their place, for each visit that has its place. */
+  const covered = new Map<Block[], string | undefined>();
+  const going = (crew: Block[], instead = covered.has(crew) ? covered.get(crew) : giveTo) => [...new Set(crew.flatMap(({ assignee_id }) =>
+    instead && assignee_id === person ? [instead] : assignee_id ?? []))];
   const today = wallClock(now, plan.timezone).date;
-  const everybody = [...new Set(moving.flatMap(going))];
+  const everybody = [...new Set(moving.flatMap((crew) => going(crew)))];
   const later = plan.days.filter((day) => day.date > from && day.date >= today);
-  const to = ask.to ?? (giveTo ? from : (later.find((day) => everybody.length === 0
+  const to = ask.to ?? (giveTo || share ? from : (later.find((day) => everybody.length === 0
     ? !day.closed : everybody.some((id) => !hoursOn(plan, day, id).off)) ?? later[0])?.date ?? from);
 
   const isTaken = (people: string[], start: number, end: number) => busy.some((block) =>
@@ -117,22 +126,20 @@ export function dayMove(plan: StoredPlan, ask: {
     };
   };
   const staying = [...busy];
-  const isAsked = (day: StoredPlan["days"][number]) => day.date === (ask.to ?? (giveTo && from));
+  const isAsked = (day: StoredPlan["days"][number]) => !share && day.date === (ask.to ?? (giveTo && from));
   /** Not on a day off, unless that day was asked for, and not twice on the same task in one day. */
-  const canGo = (day: StoredPlan["days"][number], crew: Block[], asked: boolean) => {
-    const people = going(crew);
-    return (asked || !isOff(day, people)) && (day.date === from || !staying.some((block) =>
+  const canGo = (day: StoredPlan["days"][number], crew: Block[], people: string[], asked: boolean) =>
+    (asked || !isOff(day, people)) && (day.date === from || !staying.some((block) =>
       block.task_id === crew[0].task_id && block.date === day.date && people.includes(block.assignee_id ?? "")));
-  };
   const sameTime = (date: string, [{ starts_at }]: Block[]) => date === from
     ? ms(starts_at)
     : instantAt(date, wallClock(ms(starts_at), plan.timezone).time, plan.timezone) ?? ms(starts_at);
 
-  const atSameTime = (day: StoredPlan["days"][number], crew: Block[], asked = isAsked(day)): number | null => {
-    const people = going(crew);
+  const atSameTime = (day: StoredPlan["days"][number], crew: Block[], instead = giveTo, asked = isAsked(day)): number | null => {
+    const people = going(crew, instead);
     const start = sameTime(day.date, crew);
     const end = start + lengthOf(crew);
-    if (!canGo(day, crew, asked) || (day.date !== from && start < now) || isTaken(people, start, end)) return null;
+    if (!canGo(day, crew, people, asked) || (day.date !== from && start < now) || isTaken(people, start, end)) return null;
     const { opens, closes } = workday(day, people);
     const source = plan.days.find(({ date }) => date === from);
     const before = source && workday(source, crew.flatMap(({ assignee_id }) => assignee_id ?? []));
@@ -140,9 +147,9 @@ export function dayMove(plan: StoredPlan, ask: {
     const wasOutside = !before || before.opens > ms(crew[0].starts_at) || before.closes < ms(crew[0].ends_at);
     return people.length === 0 || wasOutside || (start >= opens && end <= closes) ? start : null;
   };
-  const inNextGap = (day: StoredPlan["days"][number], crew: Block[], asked = isAsked(day)): number | null => {
-    if (!canGo(day, crew, asked)) return null;
-    const people = going(crew);
+  const inNextGap = (day: StoredPlan["days"][number], crew: Block[], instead = giveTo, asked = isAsked(day)): number | null => {
+    const people = going(crew, instead);
+    if (!canGo(day, crew, people, asked)) return null;
     const { opens, closes } = workday(day, people);
     const first = Math.max(opens, Math.ceil(now / QUARTER_HOUR) * QUARTER_HOUR);
     const ends = busy.flatMap((block) => people.includes(block.assignee_id ?? "") && ms(block.ends_at) > first ? [ms(block.ends_at)] : []);
@@ -150,33 +157,59 @@ export function dayMove(plan: StoredPlan, ask: {
       start + lengthOf(crew) <= closes && !isTaken(people, start, start + lengthOf(crew))) ?? null;
   };
 
-  // Before anything is placed, and as if each day was asked for.
-  const full = plan.days.filter((day) => day.date >= today && moving.length > 0
-    && moving.every((crew) => (atSameTime(day, crew, true) ?? inNextGap(day, crew, true)) === null)).map(({ date }) => date);
-
+  /** How much somebody has that day, with what they were given just now. */
+  const workOn = (date: string, id: string) => busy.filter((block) => block.assignee_id === id && block.date === date)
+    .reduce((sum, block) => sum + ms(block.ends_at) - ms(block.starts_at), 0);
+  /**
+   * Who can go instead, the best first: whoever got another visit of this task, or is on it, then whoever has the least
+   * that day. On the day they can't come, the person themselves isn't one of them.
+   */
+  const standIns = (date: string, crew: Block[]): (string | undefined)[] => {
+    if (!share) return [giveTo];
+    const [{ task_id }] = crew;
+    const onIt = plan.tasks.find((task) => task.id === task_id)?.assignee_ids ?? [];
+    const rank = (id: string) => [
+      [...covered].some(([other, instead]) => instead === id && other[0].task_id === task_id), onIt.includes(id),
+    ].filter(Boolean).length;
+    return [...(date === from ? [] : [person]), ...share.filter((id) => id !== person && !crew.some(({ assignee_id }) => assignee_id === id))
+      .toSorted((a, b) => rank(b) - rank(a) || workOn(date, a) - workOn(date, b))];
+  };
   const placed = new Map<Block[], Times>();
-  const place = (crew: Block[], start: number) => {
+  const place = (crew: Block[], start: number, instead: string | undefined) => {
     const times = timesFrom(start, crew);
     placed.set(crew, times);
+    covered.set(crew, instead === person ? undefined : instead);
     for (const id of going(crew)) {
       busy.push({ ...crew[0], ...times, assignee_id: id, date: wallClock(start, plan.timezone).date });
     }
   };
+  type Placing = (day: StoredPlan["days"][number], crew: Block[], instead: string | undefined, asked?: boolean) => number | null;
+  /** The best of those who can, or whoever can soonest. */
+  const find = (day: StoredPlan["days"][number], crew: Block[], how: Placing, asked?: boolean) => standIns(day.date, crew)
+    .flatMap((instead) => {
+      const start = how(day, crew, instead, asked);
+      return start === null ? [] : [{ start, instead }];
+    }).toSorted((a, b) => a.start - b.start).at(0);
+
+  // Before anything is placed, and as if each day was asked for. Nobody is given a visit on their own day off.
+  const full = plan.days.filter((day) => day.date >= today && moving.length > 0
+    && moving.every((crew) => !(find(day, crew, atSameTime, !share) ?? find(day, crew, inNextGap, !share)))).map(({ date }) => date);
+
   const [asked, ...following] = plan.days.filter((day) => day.date >= to);
   // Visits that can keep their time go first, so nothing else takes it.
   for (const crew of moving) {
-    const start = asked && atSameTime(asked, crew);
-    if (typeof start === "number") place(crew, start);
+    const same = asked && find(asked, crew, atSameTime);
+    if (same) place(crew, same.start, same.instead);
   }
   for (const crew of moving) {
     if (placed.has(crew)) continue;
-    let start = asked ? inNextGap(asked, crew) : null;
-    for (const day of following) start ??= atSameTime(day, crew) ?? inNextGap(day, crew);
+    let found = asked && find(asked, crew, inNextGap);
+    for (const day of following) found ??= find(day, crew, atSameTime) ?? find(day, crew, inNextGap);
     // With no room anywhere it still goes where it was asked to, and the warning says what is wrong.
-    place(crew, start ?? sameTime(to, crew));
+    place(crew, found?.start ?? sameTime(to, crew), found ? found.instead : giveTo);
   }
 
-  const landed = landing(plan, placed, now, { given: giveTo ? { from: person, to: giveTo } : undefined });
+  const landed = landing(plan, placed, now, { given: person && (giveTo || share) ? { from: person, to: covered } : undefined });
   // With no day asked for, it is the one most of them go to, and the first of those.
   const landedOn = (date: string) => landed.visits.filter((visit) => visit.date === date).length;
   const [most] = landed.visits.map(({ date }) => date).toSorted((a, b) => landedOn(b) - landedOn(a) || a.localeCompare(b));
@@ -261,7 +294,8 @@ export function mayExpectThem(plan: StoredPlan, ask: Late, now: number): string[
 function landing(
   plan: StoredPlan, placed: ReadonlyMap<Block[], Times>, now: number,
   { given, known }: {
-    given?: { from?: string; to: string };
+    /** Who goes instead of this person, for each visit that goes to somebody else. */
+    given?: { from: string; to: ReadonlyMap<Block[], string | undefined> };
     /** The time a customer knows, where that isn't the one in the calendar. */
     known?: ReadonlyMap<Block[], Times>;
   },
@@ -269,11 +303,12 @@ function landing(
   const remove: string[] = [];
   const moved = new Map<string, Block>();
   for (const [crew, times] of placed) {
-    const isThere = crew.some(({ assignee_id }) => assignee_id === given?.to);
+    const instead = given?.to.get(crew);
+    const isThere = crew.some(({ assignee_id }) => assignee_id === instead);
     for (const block of crew) {
-      const isGiven = given !== undefined && block.assignee_id === given.from;
+      const isGiven = instead !== undefined && block.assignee_id === given?.from;
       if (isGiven && isThere) remove.push(block.id);
-      else moved.set(block.id, { ...block, ...times, assignee_id: isGiven ? given.to : block.assignee_id });
+      else moved.set(block.id, { ...block, ...times, assignee_id: isGiven ? instead : block.assignee_id });
     }
   }
   const week = plannerWeek({

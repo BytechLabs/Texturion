@@ -215,6 +215,30 @@ describe("moving a day", () => {
     expect(onMove).toHaveBeenCalledWith({ save, remove: [], texts: ["paint"] }, expect.any(String));
   });
 
+  it("shares the visits of somebody who is off between whoever is free, unless somebody else is chosen", async () => {
+    const away = { ...week, people: week.people.map((one) => (one.id === "sam" ? { ...one, time_off: [{ id: "o1", from: "2026-12-08", to: "2026-12-08" }] } : one)) };
+    const given = [{ ...save[0], assignee_id: "mia", date: "2026-12-08" }];
+    apiFetch.mockResolvedValue({ to: "2026-12-08", visits: [{ ...visit, date: "2026-12-08", assignee_ids: ["mia"] }], save: given, remove: [], texts: [] });
+    const onMove = open(away, ["sam"]);
+    await waitFor(() => expect(asked()).toMatchObject({ person: "sam", share: true, give_to: undefined }));
+    expect(screen.getByLabelText("Who goes").textContent).toBe("Whoever is free");
+    await screen.findByText("Paint the hall");
+    expect(rows()).toEqual(["Paint the hall 9 – 11 AM, Mia"]);
+    fireEvent.click(button("Move"));
+    expect(onMove).toHaveBeenCalledWith({ save: given, remove: [], texts: [] }, "Saved");
+    chooseOption(screen.getByLabelText("Who goes"), "sam");
+    await waitFor(() => expect(asked()).not.toHaveProperty("share"));
+  });
+
+  it("starts with the day they are off, and with them when nobody else works then", async () => {
+    const off = [{ id: "o1", from: "2026-12-10", to: "2026-12-10" }];
+    const people = week.people.map((one) => (one.id === "sam"
+      ? { ...one, time_off: off } : { ...one, days: { ...usual, "2026-12-10": { ...usual["2026-12-10"], off: true } } }));
+    open({ ...week, people, bookings: [booked("b1", "paint", "sam"), { ...booked("b2", "sink", "sam"), date: "2026-12-10" }] }, ["sam"], ["2026-12-08", "2026-12-10"]);
+    await waitFor(() => expect(asked()).toEqual({ from: "2026-12-10", to: undefined, person: "sam", give_to: undefined }));
+    expect(screen.getByLabelText("Who goes").textContent).toBe("Sam");
+  });
+
   it("gives one person's day to somebody else", async () => {
     const onMove = open();
     await screen.findByText("Paint the hall");

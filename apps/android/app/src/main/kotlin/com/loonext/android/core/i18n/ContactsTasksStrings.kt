@@ -62,6 +62,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planWhose" to "Whose visits",
         "contactsTasks.planEverybody" to "Everybody",
         "contactsTasks.planWhoGoes" to "Who goes",
+        "contactsTasks.planWhoeverIsFree" to "Whoever is free",
         "contactsTasks.planGiveTo" to "Give to {name}",
         "contactsTasks.planWas" to "Was {time}",
         "contactsTasks.planStays" to "Stays {when}",
@@ -155,6 +156,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planWarnTravel" to "Needs {minutes} more min to drive there",
         "contactsTasks.planWarnWindow" to "Outside the customer's hours",
         "contactsTasks.planWarnDue" to "After its due date, {day}",
+        "contactsTasks.planReplaceWith" to "Replace with {name}",
+        "contactsTasks.planReplaceOneWith" to "Replace {who} with {name}",
         // #228/#291 — the phone list. Named the same as iOS so the two
         // phones spell one thing once; pinned across all three clients by
         // phone-parity.test.ts.
@@ -946,6 +949,7 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planWhose" to "Visites de qui",
         "contactsTasks.planEverybody" to "Tout le monde",
         "contactsTasks.planWhoGoes" to "Qui y va",
+        "contactsTasks.planWhoeverIsFree" to "Selon les disponibilités",
         "contactsTasks.planGiveTo" to "Donner à {name}",
         "contactsTasks.planWas" to "Avant : {time}",
         "contactsTasks.planStays" to "Inchangée : {when}",
@@ -1039,6 +1043,8 @@ object ContactsTasksStrings : AppStrings.Section {
         "contactsTasks.planWarnTravel" to "Il manque {minutes} min pour s'y rendre",
         "contactsTasks.planWarnWindow" to "Hors des disponibilités du client",
         "contactsTasks.planWarnDue" to "Après l'échéance du {day}",
+        "contactsTasks.planReplaceWith" to "Remplacer par {name}",
+        "contactsTasks.planReplaceOneWith" to "Remplacer {who} par {name}",
         // #228/#291 — the phone list. Named the same as iOS so the two
         // phones spell one thing once; pinned across all three clients by
         // phone-parity.test.ts.

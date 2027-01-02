@@ -149,11 +149,13 @@ function NobodyYet({ className }: { className?: string }) {
 }
 
 /** Somebody's day off. Striped, so nobody takes it for a day with nothing booked. Pressing it changes it. */
-function AwayBand({ person, off, shownUntil, onTimeOff, className }: {
+function AwayBand({ person, off, shownUntil, isBooked, onTimeOff, className }: {
   person: PlannerPerson;
   off: TimeOff;
   /** The last day on screen. The band says which days only if some of them come later. */
   shownUntil: string;
+  /** Visits are still theirs that day, so somebody has to look at it. */
+  isBooked: boolean;
   /** Absent for somebody who can't change it. */
   onTimeOff?: (person: PlannerPerson) => void;
   className?: string;
@@ -163,21 +165,22 @@ function AwayBand({ person, off, shownUntil, onTimeOff, className }: {
   const shape = cn("flex w-full text-left text-app-ink", className);
   const content = (
     // The words sit on a plain patch, so the stripes never run through them.
-    <span className="flex min-w-0 items-center gap-1.5 rounded-md bg-app-inset px-1.5 py-1">
-      <CalendarOff className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-      <span className="min-w-0 break-words">{label}</span>
+    <span className="min-w-0 rounded-md bg-app-inset px-1.5 py-1 break-words">
+      {isBooked
+        ? <TriangleAlert className="mr-1.5 inline size-4 align-[-3px] text-warning" strokeWidth={2} role="img" aria-label={t("tasks.planNeedsLook")} />
+        : <CalendarOff className="mr-1.5 inline size-4 align-[-3px]" strokeWidth={1.75} aria-hidden />}
+      {label}
     </span>
   );
   if (!onTimeOff) return <p className={shape}>{content}</p>;
   return (
     <button type="button" onClick={() => onTimeOff(person)} className={cn(shape, "transition-opacity hover:opacity-80", RING)}
-      aria-label={[t("tasks.planTimeOffTitle", { name: person.name ?? t("tasks.teammate") }), label].join(", ")}>
+      aria-label={[label, t("tasks.planTimeOffTitle", { name: person.name ?? t("tasks.teammate") }), isBooked && t("tasks.planNeedsLook")].filter(Boolean).join(", ")}>
       {content}
     </button>
   );
 }
 
-/** What is wrong with a visit, wherever one is shown. */
 /** What is wrong with a visit. Without a `warning`, that nobody goes yet. */
 export function WarningLine({ warning, className }: { warning?: PlannerWarning; className?: string }) {
   const t = useT();
@@ -197,7 +200,7 @@ function BookingCard({ booking, late, moves, task, isUnderOff, draggable, roomy,
   /** Who else in the row has the same visit. Dragging it takes them all along. */
   moves?: PlannerBooking[];
   task: PlannerTask;
-  /** Their day off is said right above, so the card has only the sign. */
+  /** Their day off is said right above, for all of them. */
   isUnderOff: boolean;
   draggable: boolean;
   roomy?: boolean;
@@ -206,7 +209,7 @@ function BookingCard({ booking, late, moves, task, isUnderOff, draggable, roomy,
   const t = useT();
   const clock = useTaskClock();
   const warning = booking.warning ?? late;
-  const isSaidAbove = isUnderOff && warning?.reason === "off";
+  const shown = isUnderOff && warning?.reason === "off" ? null : warning;
   const time = formatWallTimes(booking.start, booking.end, t.locale);
   const place = task.place?.join(", ");
   return (
@@ -223,12 +226,11 @@ function BookingCard({ booking, late, moves, task, isUnderOff, draggable, roomy,
       <span className={cn("block text-app-muted tabular-nums", roomy ? "text-[13px]" : "text-[11px] leading-4 text-balance")}>
         {time}
         {task.repeats && <Repeat className="ml-1 inline size-3 align-[-1px]" strokeWidth={2} role="img" aria-label={t("tasks.repeats")} />}
-        {isSaidAbove && <TriangleAlert className="ml-1 inline size-3 align-[-1px] text-warning" strokeWidth={2} role="img" aria-label={t("tasks.planNeedsLook")} />}
       </span>
       <span className={cn("block break-words font-medium", roomy ? "text-sm" : "line-clamp-3 text-xs", task.done && "line-through")}>{task.title}</span>
       {/* A day of the week on a computer has room for one of the two. */}
       {place && <span className={cn("block text-app-muted", roomy ? "mt-0.5 text-[13px] break-words" : "truncate text-[11px] leading-4")}>{roomy ? place : task.place?.[0]}</span>}
-      {warning && !isSaidAbove && <WarningLine warning={warning} className={roomy ? undefined : "text-[11px] leading-4"} />}
+      {shown && <WarningLine warning={shown} className={roomy ? undefined : "text-[11px] leading-4"} />}
     </button>
   );
 }
@@ -308,7 +310,11 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
               </th>
               {days.map((date, index) => {
                 const off = person && awayOn(person, date);
-                const isOffStart = off && (index === 0 || off.from === date);
+                /** The days off in a row on which visits are still theirs. */
+                const left = off ? booked.filter((day) => off.from <= day && day <= off.to) : [];
+                const isBooked = left.includes(date);
+                // Said once for all of them, and again over the visits that are still theirs. The first of those has the button.
+                const showsOff = off && (index === 0 || off.from === date || isBooked);
                 const cell = `${personId}:${date}`;
                 const day = formatWallDay(date, t.locale);
                 const label = person
@@ -338,11 +344,17 @@ export function WeekGrid({ week, onDropTask, onMove, ...actions }: PlannerAction
                       <Plus className="size-4 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" strokeWidth={1.75} aria-hidden />
                     </button>}
                     <div className="pointer-events-none relative space-y-1 pb-5 *:pointer-events-auto">
-                      {isOffStart && <AwayBand person={person} off={off} shownUntil={days.at(-1) ?? date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
+                      {showsOff && <AwayBand person={person} off={off} shownUntil={days.at(-1) ?? date} isBooked={isBooked} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
                         className="text-xs" />}
+                      {showsOff && canBook && left.at(0) === date && (
+                        // Filled in the dark too, or the stripes would run through its words.
+                        <Button variant="outline" size="sm" className="h-auto min-h-7 w-full dark:border-accent dark:bg-app-paper px-1.5 py-1 text-xs whitespace-normal" onClick={() => onMoveDay(left, ids)}>
+                          {t("tasks.planMoveVisits")}
+                        </Button>
+                      )}
                       {bookingsOn(week, personId, date).map((booking) => {
                         const task = tasks.get(booking.task_id);
-                        return task && <BookingCard key={booking.id} booking={booking} late={pastDue(week, booking)} task={task} isUnderOff={isOffStart ?? false} draggable={canBook} onOpen={onOpen}
+                        return task && <BookingCard key={booking.id} booking={booking} late={pastDue(week, booking)} task={task} isUnderOff={showsOff ?? false} draggable={canBook} onOpen={onOpen}
                           moves={visitOf(week, booking).filter(({ assignee_id }) => assignee_id === personId || ids.includes(assignee_id ?? ""))} />;
                       })}
                     </div>
@@ -423,15 +435,23 @@ export function DayList({ week, date, onDate, ...actions }: PlannerActions & {
           const [person] = people;
           const bookings = bookingsOn(week, person.id, date);
           const off = awayOn(person, date);
+          const isBooked = canMove(week, person.id, date);
           return (
             <li key={person.id}>
               <RowNames people={people} className="min-h-12 gap-3 px-4 py-2"
                 note={bookings.length === 0 && !off ? t("tasks.planNothing") : undefined}
-                actions={actionsFor(people, canMove(week, person.id, date) ? [date] : [], date)} />
+                actions={actionsFor(people, isBooked ? [date] : [], date)} />
               {(off !== undefined || bookings.length > 0) && (
                 <div className="space-y-2 px-4 pb-4">
-                  {off && <AwayBand person={person} off={off} shownUntil={date} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
-                    className="app-hatch min-h-11 items-center rounded-md px-1.5 text-sm" />}
+                  {off && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <AwayBand person={person} off={off} shownUntil={date} isBooked={isBooked} onTimeOff={canSetOff(person) ? onTimeOff : undefined}
+                        className="app-hatch min-h-11 w-auto min-w-36 flex-1 items-center rounded-md px-1.5 text-sm" />
+                      {canBook && isBooked && (
+                        <Button variant="outline" size="sm" onClick={() => onMoveDay([date], people.map(({ id }) => id))}>{t("tasks.planMoveVisits")}</Button>
+                      )}
+                    </div>
+                  )}
                   {cards(bookings, off !== undefined)}
                 </div>
               )}

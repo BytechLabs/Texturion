@@ -185,6 +185,15 @@ describe(Office, () => {
     expect(save).toHaveLength(1);
   });
 
+  it("gives each visit of somebody who can't come to whoever is free then", () => {
+    const ask = visit();
+    const { visits } = (ask("GET /v1/planner/move?from=2027-01-06") as DayMove);
+    const [{ assignee_ids: [person], start }] = visits;
+    const shared = (ask(`GET /v1/planner/move?from=2027-01-06&person=${person}&share=true`) as DayMove);
+    expect(shared).toMatchObject({ to: "2027-01-06", visits: [{ start, was: null }] });
+    expect(shared.save.map(({ assignee_id }) => assignee_id)).not.toContain(person);
+  });
+
   it("names a visit's old time only when it has to change", () => {
     const ask = visit();
     const move = () => (ask("GET /v1/planner/move?from=2027-01-06&to=2027-01-07") as DayMove);

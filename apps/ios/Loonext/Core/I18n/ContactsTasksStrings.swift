@@ -80,6 +80,7 @@ enum ContactsTasksStrings {
             "contactsTasks.planWhose": "Whose visits",
             "contactsTasks.planEverybody": "Everybody",
             "contactsTasks.planWhoGoes": "Who goes",
+            "contactsTasks.planWhoeverIsFree": "Whoever is free",
             "contactsTasks.planGiveTo": "Give to {name}",
             "contactsTasks.planWas": "Was {time}",
             "contactsTasks.planMoveNone": "Nothing left to move on this day.",
@@ -173,6 +174,8 @@ enum ContactsTasksStrings {
             "contactsTasks.planWarnTravel": "Needs {minutes} more min to drive there",
             "contactsTasks.planWarnWindow": "Outside the customer's hours",
             "contactsTasks.planWarnDue": "After its due date, {day}",
+            "contactsTasks.planReplaceWith": "Replace with {name}",
+            "contactsTasks.planReplaceOneWith": "Replace {who} with {name}",
             // ── Tasks ────────────────────────────────────────────────────────
             "contactsTasks.tasksTitle": "Tasks",
             "contactsTasks.searchTasks": "Search tasks",
@@ -940,6 +943,7 @@ enum ContactsTasksStrings {
             "contactsTasks.planWhose": "Visites de qui",
             "contactsTasks.planEverybody": "Tout le monde",
             "contactsTasks.planWhoGoes": "Qui y va",
+            "contactsTasks.planWhoeverIsFree": "Selon les disponibilités",
             "contactsTasks.planGiveTo": "Donner à {name}",
             "contactsTasks.planWas": "Avant : {time}",
             "contactsTasks.planMoveNone": "Il ne reste rien à déplacer ce jour-là.",
@@ -1033,6 +1037,8 @@ enum ContactsTasksStrings {
             "contactsTasks.planWarnTravel": "Il manque {minutes} min pour s'y rendre",
             "contactsTasks.planWarnWindow": "Hors des disponibilités du client",
             "contactsTasks.planWarnDue": "Après l'échéance du {day}",
+            "contactsTasks.planReplaceWith": "Remplacer par {name}",
+            "contactsTasks.planReplaceOneWith": "Remplacer {who} par {name}",
             // ── Tâches ───────────────────────────────────────────────────────
             "contactsTasks.tasksTitle": "Tâches",
             "contactsTasks.searchTasks": "Rechercher des tâches",

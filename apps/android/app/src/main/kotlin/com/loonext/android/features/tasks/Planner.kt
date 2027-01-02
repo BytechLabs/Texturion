@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -773,7 +774,14 @@ private fun RowDay(
     }
     if (!isFree) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (off != null) AwayBand(person, off, date, onTimeOff.takeIf { canSetOff(person) })
+            if (off != null) {
+                BesideOrUnderIfNeeded(
+                    trail = {
+                        if (canMove) SecondaryButton(onClick = { onMove?.invoke(people) }, compact = true) { Text(t("contactsTasks.planMoveVisits")) }
+                    },
+                    isMeasured = true,
+                ) { place -> AwayBand(person, off, date, isBooked = canMove, onTimeOff.takeIf { canSetOff(person) }, place) }
+            }
             BookingCards(week, bookings, isUnderOff = off != null, canOpen, onOpen)
         }
     }
@@ -831,29 +839,42 @@ private fun CrewSign() {
 
 /** Somebody's day off. Striped, so nobody takes it for a day with nothing booked. Pressing it changes it. */
 @Composable
-private fun AwayBand(person: PlannerPerson, off: TimeOff, date: LocalDate, onTimeOff: ((PlannerPerson) -> Unit)?) {
+private fun AwayBand(
+    person: PlannerPerson,
+    off: TimeOff,
+    date: LocalDate,
+    /** Visits are still theirs that day, so somebody has to look at it. */
+    isBooked: Boolean,
+    onTimeOff: ((PlannerPerson) -> Unit)?,
+    modifier: Modifier,
+) {
     val last = LocalDate.parse(off.to)
     val label = if (last <= date) t("contactsTasks.planOff")
     else t("contactsTasks.planOffDays", "days" to TimestampFormat.dayRange(LocalDate.parse(off.from), last, LocalAppLocale.current))
     val change = t("contactsTasks.planTimeOffTitle", "name" to (person.name ?: t("contactsTasks.teammate")))
+    val needsLook = t("contactsTasks.planNeedsLook")
     val pressable = if (onTimeOff == null) Modifier else {
-        Modifier.clickable(role = Role.Button) { onTimeOff(person) }.semantics { contentDescription = "$change, $label" }
+        Modifier.clickable(role = Role.Button) { onTimeOff(person) }
+            .semantics { contentDescription = listOfNotNull(change, label, needsLook.takeIf { isBooked }).joinToString(", ") }
     }
     Box(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).awayStripes().then(pressable).heightIn(min = 48.dp).padding(6.dp),
+        modifier.clip(MaterialTheme.shapes.medium).awayStripes().then(pressable).heightIn(min = 48.dp).padding(6.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { AwayWords(label, Icons.Outlined.EventBusy) }
+    ) {
+        if (isBooked) AwayWords(label, Icons.Outlined.WarningAmber, tint = warningInk(), says = needsLook.takeIf { onTimeOff == null })
+        else AwayWords(label, Icons.Outlined.EventBusy)
+    }
 }
 
 /** The words on a striped band. They sit on a plain patch, so the stripes never run through them. */
 @Composable
-internal fun AwayWords(label: String, icon: ImageVector? = null) {
+internal fun AwayWords(label: String, icon: ImageVector? = null, tint: Color = LocalContentColor.current, says: String? = null) {
     Row(
         Modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(IconSize.Small))
+        if (icon != null) Icon(icon, contentDescription = says, tint = tint, modifier = Modifier.size(IconSize.Small))
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -969,12 +990,11 @@ private fun BookingCard(
     booking: PlannerBooking,
     task: PlannerTask,
     warning: PlannerWarning?,
-    /** Their day off is said right above, so the card has only the sign. */
+    /** Their day off is said right above, for all of them. */
     isUnderOff: Boolean,
     onOpen: (() -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
-    val isSaidAbove = isUnderOff && warning?.reason == "off"
     PlannerCard(onOpen, tint = if (onOpen == null) Color.Transparent else MaterialTheme.colorScheme.primaryContainer) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
@@ -984,14 +1004,6 @@ private fun BookingCard(
             if (task.repeats) {
                 Icon(Icons.Outlined.Repeat, contentDescription = t("contactsTasks.repeats"), modifier = Modifier.size(IconSize.Small))
             }
-            if (isSaidAbove) {
-                Icon(
-                    Icons.Outlined.WarningAmber,
-                    contentDescription = t("contactsTasks.planNeedsLook"),
-                    tint = warningInk(),
-                    modifier = Modifier.size(IconSize.Small),
-                )
-            }
         }
         Text(
             task.title,
@@ -1000,7 +1012,7 @@ private fun BookingCard(
             textDecoration = TextDecoration.LineThrough.takeIf { task.done },
         )
         task.placeLine?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        if (!isSaidAbove) warning?.let { WarningRow(it) }
+        warning?.takeUnless { isUnderOff && it.reason == "off" }?.let { WarningRow(it) }
     }
 }
 

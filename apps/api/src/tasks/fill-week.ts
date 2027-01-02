@@ -1,6 +1,6 @@
 import { assignedPlan, crewTime } from "./dispatch";
 import type { DispatchDay, DispatchPlan, DispatchTask, OpenOffer, StoredPlan } from "./dispatch";
-import { goesOn, hearsAbout, hoursOn, instantAt, isWeekend, loosePlan, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime, withOfferedTimes } from "./planner";
+import { goesOn, hearsAbout, hoursOn, instantAt, isWeekend, loosePlan, plannerWeek, USUAL_END, USUAL_START, wallClock, wallTime, whoGoesOut, withOfferedTimes } from "./planner";
 import type { BookingToSave } from "./planner";
 
 /** How long a visit is when nobody has said. */
@@ -116,11 +116,9 @@ export function fillWeek(
   const stored = withOfferedTimes({ ...asRead, offers: offers.filter((offer) => offer.picked === null) });
   const shown = new Map(listed.map((task) => [task.id, task]));
   const plan = withUsualHours(loosePlan(assignedPlan(stored)));
-  const everybody = plan.members.map((member) => member.id);
-  const onIt = (task: DispatchTask) => (task.assignee_ids ?? []).filter((id) => everybody.includes(id));
-  const busy = new Set([...asRead.blocks, ...recent].map((block) => block.assignee_id));
-  const usual = everybody.filter((id) => busy.has(id));
-  const crewPool = people ?? (usual.length > 0 ? usual : everybody);
+  const everybody = new Set(plan.members.map((member) => member.id));
+  const onIt = (task: DispatchTask) => (task.assignee_ids ?? []).filter((id) => everybody.has(id));
+  const crewPool = people ?? whoGoesOut(asRead, recent);
 
   const dueOf = (task: DispatchTask) => shown.get(task.id)?.due ?? null;
   const waiting = plan.tasks

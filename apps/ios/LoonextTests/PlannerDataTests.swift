@@ -92,6 +92,52 @@ final class PlannerDataTests: XCTestCase {
         }
     }
 
+    private struct StandInCase: Decodable {
+        struct Who: Decodable {
+            let id: String
+            let off: [String]?
+        }
+
+        struct Can: Decodable, Equatable {
+            let id: String
+            let instead: String
+        }
+
+        let name: String
+        let people: [Who]
+        let visits: [RowCase.Visit]
+        let onTask: [String]?
+        let held: [RowCase.Visit]?
+        let going: [String]
+        let dates: [String]
+        let start: String
+        let end: String
+        let can: Can?
+
+        var week: PlannerWeek {
+            let all = ["2026-12-28", "2026-12-29", "2026-12-30"]
+            let crew = people.map { who -> PlannerPerson in
+                let days = Dictionary(uniqueKeysWithValues: all.map { date in
+                    (date, PlannerDay(off: who.off?.contains(date) ?? false, start: "08:00", end: "17:00", free: "08:00"))
+                })
+                return PlannerPerson(id: who.id, name: who.id, hours: [:], own_hours: false, days: days)
+            }
+            let booked = visits.enumerated().map { index, visit in
+                PlannerBooking(
+                    id: "b\(index)", task_id: visit.task, assignee_id: visit.who, date: visit.date, start: visit.start, end: visit.end
+                )
+            }
+            let tasks = [("paint", onTask ?? []), ("fence", [])].map { id, whose in
+                PlannerTask(id: id, title: id, due: nil, done: false, booked: false, minutes: nil, assignee_ids: whose)
+            }
+            var week = PlannerWeek(today: all[0], days: all, people: crew, tasks: tasks, bookings: booked, more_tasks: false)
+            week.held = held?.map {
+                HeldTime(task_id: $0.task, assignee_id: $0.who, date: $0.date, start: $0.start, end: $0.end)
+            }
+            return week
+        }
+    }
+
     /// The website's and Android's own cases.
     private func vectors<Case: Decodable>(_ name: String) throws -> [Case] {
         var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -165,6 +211,16 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(cases.count, 8)
         for one in cases {
             XCTAssertEqual(one.week.rows(on: one.dates).map { $0.people.map(\.id) }, one.rows, one.name)
+        }
+    }
+
+    func testSomebodyWhoCanGoTakesThePlaceOfOneWhoCantOnEveryClient() throws {
+        let cases: [StandInCase] = try vectors("planner-stand-in")
+        XCTAssertEqual(cases.count, 9)
+        for one in cases {
+            let times = BookingTimes(start: one.start, end: one.end)
+            let found = one.week.standIn(for: BookingChoice(taskId: "paint", assigneeIds: one.going, dates: one.dates, times: times))
+            XCTAssertEqual(found.map { StandInCase.Can(id: $0.goes.id, instead: $0.instead.id) }, one.can, one.name)
         }
     }
 
@@ -717,6 +773,29 @@ final class PlannerDataTests: XCTestCase {
             ["from": "2026-12-28", "person": "sam", "give_to": "mia"]
         )
         XCTAssertEqual(DayMoveAsk(from: "2026-12-28", keep: ["b1", "b2"]).query["keep"], "b1,b2")
+        XCTAssertEqual(DayMoveAsk(from: "2026-12-28", person: "sam", isShared: true).query["share"], "true")
+    }
+
+    func testSomebodyWhoIsOffNeedsCoverOnlyWhileOthersWork() {
+        func day(off: Bool) -> PlannerDay { PlannerDay(off: off, start: "08:00", end: "17:00", free: "08:00") }
+        func week(benIsOff: Bool) -> PlannerWeek {
+            PlannerWeek(
+                today: "2026-12-28", days: ["2026-12-28", "2026-12-29"],
+                people: [
+                    PlannerPerson(
+                        id: "ana", name: "Ana", hours: [:], own_hours: false, days: ["2026-12-28": day(off: true)],
+                        time_off: [TimeOff(id: "o1", from: "2026-12-28", to: "2026-12-28")]
+                    ),
+                    PlannerPerson(id: "ben", name: "Ben", hours: [:], own_hours: false, days: ["2026-12-28": day(off: benIsOff)]),
+                ],
+                tasks: [], bookings: [], more_tasks: false
+            )
+        }
+        XCTAssertTrue(week(benIsOff: false).needsCover("ana", on: "2026-12-28"))
+        XCTAssertFalse(week(benIsOff: true).needsCover("ana", on: "2026-12-28"))
+        XCTAssertFalse(week(benIsOff: false).needsCover("ana", on: "2026-12-29"))
+        XCTAssertFalse(week(benIsOff: false).needsCover("ben", on: "2026-12-28"))
+        XCTAssertFalse(week(benIsOff: false).needsCover(nil, on: "2026-12-28"))
     }
 
     func testADayHasWorkWhenOneOfThoseAskedAboutIsBookedOrAnybodyWhenNobodyIsNamed() {

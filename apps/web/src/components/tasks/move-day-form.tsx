@@ -15,12 +15,13 @@ import { ignoreSecondClick } from "@/lib/second-click";
 import { BookingDaysGrid } from "./booking-days-grid";
 import { BookingForm } from "./booking-form";
 import { WhereItLands } from "./moved-visit";
-import { areAllOff, bookedOn, changeFor, clashOf, hasWork, pastDue, useBookingDays, useDayMove, visitOf, withVisits } from "./planner-data";
+import { areAllOff, awayOn, bookedOn, changeFor, clashOf, hasWork, pastDue, useBookingDays, useDayMove, visitOf, withVisits } from "./planner-data";
 import type { BookingChange, BookingChoice, DayMove, PlannerBooking, PlannerWarning, PlannerWeek } from "./planner-data";
 import { EachName } from "./planner-views";
 import { showVisit, VisitRow } from "./visit-row";
 
 const EVERYBODY = "everybody";
+const WHOEVER_IS_FREE = "free";
 
 /** One visit of the day, with everybody who goes to it. */
 type Crew = [first: PlannerBooking, ...rest: PlannerBooking[]];
@@ -30,7 +31,7 @@ const idsOf = (crews: Crew[]) => crews.flatMap((crew) => crew.map(({ id }) => id
 
 /**
  * Moves everything on one day, or gives one person's day to somebody else, showing where each visit lands first.
- * Any of them can stay, or go somewhere else.
+ * Any of them can stay, or go somewhere else. Somebody who is off that day has theirs go to whoever is free.
  */
 export function MoveDayForm({ week: opened, dates, people, saving, onMove, onClose }: {
   week: PlannerWeek;
@@ -45,12 +46,14 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove, onClo
   const t = useT();
   const shown = useBookingDays(opened);
   const week = shown.all;
-  const [date, setDate] = useState(dates[0]);
+  /** With several days, the one they are off comes first. */
+  const [date, setDate] = useState(dates.find((day) => opened.people.some((one) => people?.includes(one.id) && awayOn(one, day))) ?? dates[0]);
   const bookings = bookedOn(opened, date);
   const busy = opened.people.filter(({ id }) => (people?.includes(id) ?? true) && bookings.some((booking) => booking.assignee_id === id));
   const isOnePerson = busy.length === 1 && (people !== undefined || bookings.every((booking) => booking.assignee_id !== null));
   const [person, setPerson] = useState(isOnePerson ? busy[0].id : undefined);
-  const [giveTo, setGiveTo] = useState<string>();
+  /** Who goes, when somebody chose. */
+  const [who, setWho] = useState<string>();
   const [to, setTo] = useState<string>();
   /** The visits that stay, each by its first booking. */
   const [kept, setKept] = useState<string[]>([]);
@@ -59,16 +62,20 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove, onClo
   const [changing, setChanging] = useState<Crew | null>(null);
   /** The one that was changed last, so the list comes back where it was left. */
   const [returnTo, setReturnTo] = useState<string>();
+  const isAway = opened.people.some((one) => one.id === person && awayOn(one, date)) &&
+    opened.people.some((other) => other.id !== person && !other.days[date]?.off);
+  const isShared = person !== undefined && (who === WHOEVER_IS_FREE || (who === undefined && isAway));
+  const giveTo = isShared || who === person ? undefined : who;
   const { data: move, isError, isPlaceholderData, refetch } = useDayMove({
-    from: date, to, person: person ?? people?.[0], give_to: giveTo, ...(kept.length > 0 && { keep: kept.join(",") }),
+    from: date, to, person: person ?? people?.[0], give_to: giveTo, ...(isShared && { share: true as const }), ...(kept.length > 0 && { keep: kept.join(",") }),
   });
 
   const nameOf = (id: string | undefined) => week.people.find((candidate) => candidate.id === id)?.name ?? t("tasks.teammate");
-  const going = giveTo ?? person;
+  const going = isShared ? undefined : giveTo ?? person;
   /** Nobody is named on a visit when only those chosen above go to it. A line ends between two names and not inside one. */
   const namesOn = (ids: string[]) =>
-    (week.people.length === 1 || ids.every((id) => (going ? id === going : people?.includes(id))) ? [] : ids.map((id) => nameOf(id).replaceAll(" ", "\u00A0")));
-  const working = week.people.filter(({ id }) => (going ? id === going : busy.some((candidate) => candidate.id === id)));
+    (week.people.length === 1 || (!isShared && ids.every((id) => (going ? id === going : people?.includes(id)))) ? [] : ids.map((id) => nameOf(id).replaceAll(" ", "\u00A0")));
+  const working = week.people.filter(({ id }) => isShared || (going ? id === going : busy.some((candidate) => candidate.id === id)));
 
   /** In the order of the day, which stays the same whatever is pressed. */
   const crews = bookings.filter((booking) => visitOf(opened, booking)[0].id === booking.id)
@@ -143,11 +150,12 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove, onClo
     const [first, last] = [days[0], days.at(-1) ?? days[0]];
     const moved = t("tasks.planMoved", { when: first === last ? formatScheduleDay(first, t.locale) : formatWallDays(first, last, t.locale) });
     const given = givesAll ? t("tasks.planGiven", { name: nameOf(giveTo) }) : t("common.saved");
-    onMove({ save, remove, texts }, giveTo ? given : moved);
+    onMove({ save, remove, texts }, giveTo || isShared ? given : moved);
   }
 
   /** Another day to move, or somebody else's visits: nothing chosen so far is about those. */
   function startOver() {
+    setWho(undefined);
     setChosen({});
     setKept([]);
   }
@@ -212,14 +220,16 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove, onClo
                   <Label htmlFor="move-whose">{t("tasks.planWhose")}</Label>
                   <SimpleSelect id="move-whose" value={person ?? EVERYBODY} options={[
                     { value: EVERYBODY, label: t("tasks.planEverybody") }, ...busy.map(({ id }) => ({ value: id, label: nameOf(id) })),
-                  ]} onValueChange={(id) => { setPerson(id === EVERYBODY ? undefined : id); setGiveTo(undefined); startOver(); }} />
+                  ]} onValueChange={(id) => { setPerson(id === EVERYBODY ? undefined : id); startOver(); }} />
                 </div>
               )}
-              {person !== undefined && going !== undefined && week.people.length > 1 && (
+              {person !== undefined && week.people.length > 1 && (
                 <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="move-who-goes">{t("tasks.planWhoGoes")}</Label>
-                  <SimpleSelect id="move-who-goes" value={going} onValueChange={(id) => { setGiveTo(id === person ? undefined : id); setChosen({}); }}
-                    options={[person, ...week.people.flatMap(({ id }) => (id === person ? [] : [id]))].map((id) => ({ value: id, label: nameOf(id) }))} />
+                  <SimpleSelect id="move-who-goes" value={going ?? WHOEVER_IS_FREE} onValueChange={(id) => { setWho(id); setChosen({}); }} options={[
+                    { value: person, label: nameOf(person) }, { value: WHOEVER_IS_FREE, label: t("tasks.planWhoeverIsFree") },
+                    ...week.people.filter(({ id }) => id !== person).map(({ id }) => ({ value: id, label: nameOf(id) })),
+                  ]} />
                 </div>
               )}
             </div>
@@ -228,7 +238,7 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove, onClo
               <BookingDaysGrid shown={shown} chosen={move ? [to ?? move.to] : []} today={week.today} onPick={setTo}
                 isOff={(day) => areAllOff(working, day)}
                 isBooked={(day) => hasWork(week, working.map(({ id }) => id), day)}
-                isDisabled={(day) => day < week.today || (day === date && !giveTo) || (move?.full?.includes(day) ?? false)} />
+                isDisabled={(day) => day < week.today || (day === date && !giveTo && !isShared) || (move?.full?.includes(day) ?? false)} />
             </fieldset>
             {isError && <LoadError variant="inline" onRetry={() => void refetch()} />}
             {!move && !isError && <ListSkeleton rows={bookings.length} />}
@@ -243,7 +253,7 @@ export function MoveDayForm({ week: opened, dates, people, saving, onMove, onClo
                       onToggle={rows.length > 1 ? (isOn) => setKept(isOn ? kept.filter((other) => other !== id) : [...kept, id]) : undefined}>
                       {visit && !stays ? (
                         <WhereItLands visit={{ ...visit, warning: warningOf(crew, visit) }} names={namesOn(visit.assignee_ids)}
-                          repeats={taskOf(crew)?.repeats} day={isElsewhere(visit) ? formatScheduleDay(visit.date, t.locale) : undefined} />
+                          repeats={taskOf(crew)?.repeats} isShared={isShared} day={isElsewhere(visit) ? formatScheduleDay(visit.date, t.locale) : undefined} />
                       ) : (
                         <>
                           <span className="block break-words text-sm font-medium">{title}</span>

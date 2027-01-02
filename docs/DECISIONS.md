@@ -13111,3 +13111,27 @@ Somebody who uses Loonext in French still got about forty of our emails in Engli
 - **One button, which says what it does.** A paragraph that is only "Open your inbox: https://…" becomes that button by itself. Where the answer is to write back, there is no button, because it would lead away from it. Our name stands above and below every email, so there is no "Hi" and no signature.
 - **Why a carrier turned something down is said in the words the app uses**, with how to mend it. Words of theirs that we don't know stay as they wrote them, and the French email says that they are in English. A code alone is left out.
 - **The carriers' daily limit counts from midnight to midnight Pacific time**, so that is the day our warning counts.
+## D361 - whoever is free takes the visits somebody can't make (extends D355, amends D246)
+
+Sam calls in sick at half past six with three visits that day. Saving the day off said "3 visits are still booked", and
+there it stopped. Each visit had its own small triangle, and the boss had to find out alone who could take which.
+
+- **The day off is where it is solved.** While visits are still theirs, the day off has the amber sign, and beside it stands
+  "Move visits". The signs on the visits below it are gone: one problem has one sign, and it stands next to its button.
+  In the computer's week every day off with a visit has the sign, and the first of them the button.
+- **"Who goes" has a new answer: "Whoever is free".** It is chosen from the start for somebody who is off that day, when
+  anybody else works then. For everybody else it is a choice in the list, and the first answer stays themselves.
+- **A visit keeps its time, and somebody else goes.** The customer expects somebody at ten, and hardly ever a certain
+  person. When nobody is free at ten it takes the soonest gap that day, and only then another day, where the one who
+  was sick is asked first.
+- **Who is free:** people who have been going on visits lately, who work then, aren't booked, and aren't promised to a
+  customer who is picking that time. Whoever already goes to that task comes first, then whoever has the least that day.
+  Somebody in the office who never goes on visits isn't sent.
+- **Every row says who goes, and what is new is strong**: the person alone where the time stays, the time or the day too
+  where it changes. So a visit nobody is free for stands out. Without its tick it stays, and pressing it changes it (D355).
+- **One visit is solved in its own form.** When the person chosen can't go then, because they are booked, off, outside
+  their hours or promised to a customer who is picking, "Replace with Ana" stands beside the warning. One press puts
+  Ana on the visit at the same time, and the time never moves. Who is offered follows the same order as above. Where
+  nobody has a visit in these weeks, anybody who is free is offered, because a person decides here. Where several go,
+  the one who can't has a sign on their name, and the button names both: "Replace Sam with Ana".
+- Nobody hears from us by themselves. Customers are only asked about when a time changed, and somebody presses Send (D317).

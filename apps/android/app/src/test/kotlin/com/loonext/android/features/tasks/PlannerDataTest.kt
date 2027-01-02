@@ -110,6 +110,38 @@ class PlannerDataTest {
         }
     }
 
+    @Serializable
+    private data class StandInCase(
+        val name: String, val people: List<Who>, val visits: List<RowCase.Visit>, val onTask: List<String> = emptyList(),
+        val held: List<RowCase.Visit> = emptyList(), val going: List<String>, val dates: List<String>, val start: String, val end: String,
+        val can: Can?,
+    ) {
+        @Serializable
+        data class Who(val id: String, val off: List<String> = emptyList())
+
+        @Serializable
+        data class Can(val id: String, val instead: String)
+    }
+
+    @Test
+    fun `somebody who can go takes the place of one who can't, on every client`() {
+        val cases = Json.decodeFromString<List<StandInCase>>(vectors("planner-stand-in"))
+        assertEquals(9, cases.size)
+        val days = listOf("2026-12-28", "2026-12-29", "2026-12-30")
+        for (case in cases) {
+            val week = PlannerWeek(
+                today = days[0],
+                days = days,
+                people = case.people.map { (id, away) -> PlannerPerson(id, id, days = days.associateWith { free.copy(off = it in away) }) },
+                tasks = listOf(PlannerTask("paint", "Paint", assignee_ids = case.onTask), PlannerTask("fence", "Fence")),
+                bookings = case.visits.mapIndexed { index, it -> PlannerBooking("b$index", it.task, it.who, it.date, it.start, it.end) },
+                held = case.held.map { HeldTime(it.task, it.who, it.date, it.start, it.end) },
+            )
+            val found = week.standIn(BookingChoice("paint", case.going, case.dates, case.start, case.end))
+            assertEquals(case.name, case.can, found?.let { StandInCase.Can(it.goes.id, it.instead.id) })
+        }
+    }
+
     @Test
     fun `a crew's visit is taken off as one, and what is over stays`() {
         val over = booked.copy(id = "b0", date = "2026-01-05")
