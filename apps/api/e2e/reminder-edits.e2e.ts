@@ -190,8 +190,8 @@ describe("a reminder somebody changed", () => {
   it("is not planned a second time for a visit it already went out for", async () => {
     await plan(TIMED);
     const [dayBefore] = reminders(TIMED);
-    // Sent three days early with Send now, then gone with the next run.
-    const now = await change(dayBefore?.id ?? "", { send_now: true });
+    // Sent three days early with Send now, then gone with the next run. At night the app asks first, whenever this runs.
+    const now = await change(dayBefore?.id ?? "", { send_now: true, quiet_hours_confirmed: true });
     expect(now.status).toBe(200);
     h.sql(`update public.scheduled_messages set status = 'sent', updated_at = now() where id = '${dayBefore?.id}';`);
 
