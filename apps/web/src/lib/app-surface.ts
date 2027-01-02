@@ -44,6 +44,12 @@ const EXTRA_APP_PREFIXES = [
   // frame its pages, so Settings showed "loonext.com refused to connect".
   "/widget-preview",
   "/widget-challenge",
+  // Where an app sends somebody to be let in (D275). Not in PROTECTED_PREFIXES:
+  // the request rides after the `#`, which a browser carries along to wherever
+  // a redirect sends it, and nothing on /login would take it out of the
+  // address. So this path never answers with a redirect, and the page itself
+  // sends a visitor without a session to sign in.
+  "/connect",
 ] as const;
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

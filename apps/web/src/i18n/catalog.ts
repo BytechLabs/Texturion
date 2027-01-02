@@ -67,6 +67,7 @@ import { calendarFeedEn, calendarFeedFr } from "./sections/calendarFeed";
 import { domainEn, domainFr } from "./sections/domain";
 import { trashEn, trashFr } from "./sections/trash";
 import { tryEn, tryFr } from "./sections/try";
+import { connectEn, connectFr } from "./sections/connect";
 import { notMeEn, notMeFr } from "./sections/notMe";
 import { recoveryEn, recoveryFr } from "./sections/recovery";
 import { quotesEn, quotesFr } from "./sections/quotes";
@@ -429,6 +430,7 @@ export const EN = {
   whatsNew: whatsNewEn,
   domain: domainEn,
   trash: trashEn,
+  connect: connectEn,
   notMe: notMeEn,
   recovery: recoveryEn,
   quotes: quotesEn,
@@ -466,6 +468,7 @@ export const FR_CA: Catalog = {
   whatsNew: whatsNewFr,
   domain: domainFr,
   trash: trashFr,
+  connect: connectFr,
   notMe: notMeFr,
   recovery: recoveryFr,
   quotes: quotesFr,
