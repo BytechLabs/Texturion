@@ -707,6 +707,8 @@ data class CompanyView(
      *  cannot categorise a thread leaves it uncategorised rather than filing it
      *  somewhere else. Defaults FALSE: most shops want no taxonomy at all. */
     val tags_locked: Boolean = false,
+    /** D377: whether For you names each person's reply time and rating. */
+    val response_stats_per_member: Boolean = false,
     val voicemail_greeting: String? = null,
     /** #309: the workspace's default RECORDING; null = the written words. */
     val voicemail_greeting_id: String? = null,

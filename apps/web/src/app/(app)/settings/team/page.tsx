@@ -8,6 +8,7 @@ import { useState } from "react";
 import { InviteRow } from "@/components/settings/invite-row";
 import { InviteTeammate } from "@/components/settings/invite-teammate";
 import { MemberRow, RemovedMemberRow } from "@/components/settings/member-row";
+import { CompanySwitchCard } from "@/components/settings/company-switch-row";
 import { OwnershipCard } from "@/components/settings/ownership-card";
 import { RequireTwoFactorCard } from "@/components/settings/require-two-factor-card";
 import { SettingsCard, SettingsPage } from "@/components/settings/section";
@@ -159,6 +160,18 @@ export default function TeamSettingsPage() {
           {removed.length > 0 && <RemovedMembers members={removed} />}
         </SettingsCard>
         {!isChangingHands && ownership}
+        {/* D377: a crew of one has nobody to compare. */}
+        {role === "owner" && company.data && (active.length > 1 || company.data.response_stats_per_member) && (
+          <CompanySwitchCard
+            id="team-results"
+            settingKey="response_stats_per_member"
+            saved={company.data.response_stats_per_member}
+            onByDefault={false}
+            canEdit
+            label={t("settingsMore.teamResultsTitle")}
+            hint={t("settingsMore.teamResultsBody")}
+          />
+        )}
         {/* #314: a rule for the whole crew sits with the crew, and only the owner can set one. */}
         {role === "owner" && (
           <RequireTwoFactorCard

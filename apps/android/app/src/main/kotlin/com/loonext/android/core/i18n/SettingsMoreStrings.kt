@@ -840,6 +840,11 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.turnItOff" to "Turn it off",
         "settingsMore.twoFactorOff" to "Two-factor authentication is off.",
 
+        "settingsMore.teamResultsTitle" to "Show results for each person",
+        "settingsMore.teamResultsBody" to
+            "In For you, everyone on the team sees how fast each person answers new customers, " +
+            "and how customers rate them.",
+
         // -- Two-factor for the whole team -------------------------------------
         "settingsMore.requireTwoFactor" to "Require two-factor for everyone",
         "settingsMore.requireTwoFactorOff" to
@@ -1954,6 +1959,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.twoFactorOff" to "La double authentification est désactivée.",
 
         // -- La double authentification pour toute l'équipe --------------------
+        "settingsMore.teamResultsTitle" to "Afficher les résultats de chaque personne",
+        "settingsMore.teamResultsBody" to
+            "Dans Pour vous, toute l'équipe voit en combien de temps chaque personne répond " +
+            "aux nouveaux clients, et les notes qu'elle reçoit.",
         "settingsMore.requireTwoFactor" to "Exiger la double authentification pour tout le monde",
         "settingsMore.requireTwoFactorOff" to
             "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",

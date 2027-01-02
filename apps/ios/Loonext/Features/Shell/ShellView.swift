@@ -132,6 +132,7 @@ struct ShellView: View {
     private let linePreferenceKey: String
     @State private var path: [ShellRoute] = []
     @State private var activeSheet: ShellSheet?
+    @State private var settingsClosed = 0
     @State private var shareForThread: (conversationID: String, attachments: SharedAttachments)?
     /// The section the settings sheet opens at, set by a router command.
     @State private var pendingSettingsSection: SettingsSection?
@@ -657,7 +658,8 @@ struct ShellView: View {
                 me: hydratedMe,
                 readState: notifReadState,
                 onOpenNotifications: { activeSheet = .notifications },
-                onSwitchWorkspace: { root.switchWorkspace($0) }
+                onSwitchWorkspace: { root.switchWorkspace($0) },
+                settingsClosed: settingsClosed
             )
             .safeAreaInset(edge: .bottom, spacing: 0) { navClearance }
             .toolbar(.hidden, for: .tabBar)
@@ -1049,7 +1051,10 @@ struct ShellView: View {
                 reloadMe: { await reloadMe() }
             )
             // What was changed there shows on the screens under it.
-            .onDisappear { Task { await reloadMe() } }
+            .onDisappear {
+                settingsClosed += 1
+                Task { await reloadMe() }
+            }
         case .trash:
             TrashView(
                 graph: graph,

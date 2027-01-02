@@ -20,7 +20,8 @@ type SwitchKey =
   | "first_message_identification"
   | "front_desk_enabled"
   | "mctb_enabled"
-  | "quiet_hours_confirm_enabled";
+  | "quiet_hours_confirm_enabled"
+  | "response_stats_per_member";
 
 interface CompanySwitchProps {
   settingKey: SwitchKey;
@@ -30,7 +31,7 @@ interface CompanySwitchProps {
   label: string;
   hint?: string;
   /** What the switch opens, given where it stands now. */
-  children: (on: boolean) => ReactNode;
+  children?: (on: boolean) => ReactNode;
 }
 
 /** Saves the moment it is switched, and goes back when the server refuses. */
@@ -71,7 +72,7 @@ export function CompanySwitchCard({
   /** What needs somebody, given where the switch stands now. */
   renderNotice?: (on: boolean) => ReactNode;
   /** What goes out while it is on, on the card's one line until it is opened. */
-  summary: string;
+  summary?: string;
 }) {
   const toggle = useCompanySwitch(props);
   return (
@@ -84,7 +85,7 @@ export function CompanySwitchCard({
       notice={renderNotice?.(toggle.checked)}
       summary={toggle.checked ? summary : undefined}
     >
-      {props.children(toggle.checked)}
+      {props.children?.(toggle.checked)}
     </SettingsCard>
   );
 }
@@ -107,7 +108,7 @@ export function CompanySwitchRow(props: CompanySwitchProps) {
         </div>
         <ChosenBy {...props} />
       </div>
-      {children(toggle.checked)}
+      {children?.(toggle.checked)}
     </div>
   );
 }

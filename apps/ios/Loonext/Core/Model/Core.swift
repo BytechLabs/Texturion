@@ -664,6 +664,8 @@ struct CompanyView: Codable, Sendable {
     /// cannot categorise a thread leaves it uncategorised rather than filing it
     /// somewhere else. Defaults FALSE: most shops want no taxonomy at all.
     @Default<DefaultFalse> var tags_locked: Bool
+    /// D377: whether For you names each person's reply time and rating.
+    @Default<DefaultFalse> var response_stats_per_member: Bool
     let voicemail_greeting: String?
     /// #309: the workspace's default RECORDING; nil = the written words.
     let voicemail_greeting_id: String?

@@ -725,9 +725,11 @@ private fun ReadyShell(
     }
     var counts by remember(companyId) { mutableStateOf(ShellCounts()) }
     var countsKey by remember(companyId) { mutableIntStateOf(0) }
+    var settingsClosed by remember(companyId) { mutableIntStateOf(0) }
     fun pop() {
         val closed = routeStack.removeLastOrNull()
         if (closed is Overlay.Settings || closed is Overlay.Registration) countsKey++
+        if (closed is Overlay.Settings) settingsClosed++
     }
     // #508: the filter another surface has asked the inbox to land on, held
     // HERE rather than inside the inbox because the request outlives the tab
@@ -1073,6 +1075,7 @@ private fun ReadyShell(
                     // #503: the waiting-room card's setup buttons. Pushed as an
                     // overlay, like every other settings entry.
                     onOpenSettings = { push(Overlay.Settings(it)) },
+                    settingsClosed = settingsClosed,
                     onOpenLeadSources = {
                         push(Overlay.Settings(SettingsSection.Numbers, LEAD_SOURCES_ANCHOR))
                     },

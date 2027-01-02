@@ -160,6 +160,20 @@ fun TeamSection(
             if (isChangingHands) ownership()
             PeopleCard(scope, company, data.members, data.invites, onChanged = { refreshKey++ }, onOpenPlans)
             if (!isChangingHands) ownership()
+            // D377: a crew of one has nobody to compare.
+            val isOnOwn = data.members.count { it.deactivated_at == null } < 2
+            if (scope.role == MemberRole.OWNER && (!isOnOwn || company.response_stats_per_member)) {
+                CompanySwitchCard(
+                    anchor = "team-results",
+                    scope = scope,
+                    settingKey = "response_stats_per_member",
+                    saved = company.response_stats_per_member,
+                    onByDefault = false,
+                    label = t("settingsMore.teamResultsTitle"),
+                    supporting = t("settingsMore.teamResultsBody"),
+                    onCompanyUpdated = { onRefreshCompany() },
+                )
+            }
             if (scope.role == MemberRole.OWNER) {
                 RequireTwoFactorCard(scope, company, onChanged = onRefreshCompany)
             }

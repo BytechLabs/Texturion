@@ -225,6 +225,7 @@ struct SatisfactionCard: View {
                         "\(report.distribution[String(score)] ?? 0)"
                     )
                 }
+                if !stars.isEmpty, !members.isEmpty { Spacer().frame(height: 8) }
                 ForEach(members) { member in
                     satisfactionDetailRow(
                         member.name ?? AppStrings.translate(appLocale, "inbox.satisfactionMemberFallback"),

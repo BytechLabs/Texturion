@@ -228,11 +228,13 @@ export const keys = {
   /** #354: the pipeline report, keyed like its neighbour. */
   pipeline: (companyId: string, days: number) =>
     [companyId, "reports", "pipeline", days] as const,
+  responseTimes: (companyId: string) => [companyId, "response-time"] as const,
   responseTime: (companyId: string, days: number) =>
     [companyId, "response-time", days] as const,
   /** #244: the on-call rota — one list per workspace, no window. */
   onCall: (companyId: string) => [companyId, "on-call"] as const,
   /** #313: satisfaction, keyed like its two neighbours on the same surface. */
+  satisfactions: (companyId: string) => [companyId, "reports", "satisfaction"] as const,
   satisfaction: (companyId: string, days: number) =>
     [companyId, "reports", "satisfaction", days] as const,
 

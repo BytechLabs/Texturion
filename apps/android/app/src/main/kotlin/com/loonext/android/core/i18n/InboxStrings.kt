@@ -381,7 +381,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionPoorOne" to "1 task needed a call back",
         "inbox.satisfactionPoorMany" to "{count} tasks needed a call back",
         "inbox.satisfactionOpenJob" to "Open task",
-        "inbox.satisfactionMemberTooFew" to "Too few answers to average yet",
+        "inbox.satisfactionMemberTooFew" to "Too few answers",
         "inbox.satisfactionTruncated" to "Showing the most recent {count} ratings.",
 
         // --- The waiting room (#310) ---------------------------------------------------------------
@@ -737,7 +737,7 @@ object InboxStrings : AppStrings.Section {
         "inbox.satisfactionPoorOne" to "1 tâche a nécessité un rappel",
         "inbox.satisfactionPoorMany" to "{count} tâches ont nécessité un rappel",
         "inbox.satisfactionOpenJob" to "Ouvrir la tâche",
-        "inbox.satisfactionMemberTooFew" to "Trop peu de réponses pour faire une moyenne",
+        "inbox.satisfactionMemberTooFew" to "Trop peu de réponses",
         "inbox.satisfactionTruncated" to
             "Affichage des {count} évaluations les plus récentes.",
 

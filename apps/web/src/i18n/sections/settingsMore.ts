@@ -496,6 +496,11 @@ export const settingsMoreEn = {
   remindersUpdatingOne: "Saved. Reminders for one booked task are being updated.",
   remindersUpdatingMany: "Saved. Reminders for {count} booked tasks are being updated.",
 
+  /* D377: reply times and ratings by person */
+  teamResultsTitle: "Show results for each person",
+  teamResultsBody:
+    "In For you, everyone on the team sees how fast each person answers new customers, and how customers rate them.",
+
   /* Require two-factor for everyone (#314) */
   mfaTitle: "Require two-factor for everyone",
   mfaOffBody: "Without it, a stolen password is enough to text your customers as you.",
@@ -1492,6 +1497,9 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
   remindersUpdatingOne: "Enregistré. Les rappels d'une tâche planifiée sont en cours de mise à jour.",
   remindersUpdatingMany: "Enregistré. Les rappels de {count} tâches planifiées sont en cours de mise à jour.",
 
+  teamResultsTitle: "Afficher les résultats de chaque personne",
+  teamResultsBody:
+    "Dans Pour vous, toute l'équipe voit en combien de temps chaque personne répond aux nouveaux clients, et les notes qu'elle reçoit.",
   mfaTitle: "Exiger la double authentification pour tout le monde",
   mfaOffBody:
     "Sans elle, un mot de passe volé suffit pour texter vos clients en votre nom.",
