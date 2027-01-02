@@ -2586,7 +2586,7 @@ describe("a search that had nothing to look through", () => {
   const HEARD = { person: ["Has anybody complained about a leak? If yes, give the valve task to me."], names: [] };
   const searched = (): LouLedger => {
     const ledger = withTasks();
-    for (const at of TASK_ROWS.keys()) ledger.step("L1", at);
+    ledger.onCards(TASK_ROWS.map((_, at) => `L1.${at + 1}`));
     ledger.proposed = "Here is what I would change.";
     ledger.theirs.set(9, 'Changing the plan: Settings, Billing, "Plan".');
     const handed = ledger.record("search", { about: "a leak" }, { found: [] });
@@ -2621,12 +2621,12 @@ describe("a search that had nothing to look through", () => {
     expect(louFound(ledger, [], (lookup) => !louIsStep(ledger, lookup))).toEqual({ text: SAID, parts: [{ kind: "server", text: SAID }] });
     // The same for a read that broke.
     const broke = withTasks();
-    for (const at of TASK_ROWS.keys()) broke.step("L1", at);
+    broke.onCards(TASK_ROWS.map((_, at) => `L1.${at + 1}`));
     broke.failed = 1;
     expect(louFound(broke, [], (lookup) => !louIsStep(broke, lookup))?.text).toBe("One lookup did not work, so something may be missing here.");
     // With nothing wrong there is nothing to say, and with no choice of lookups the list is as it was.
     const fine = withTasks();
-    for (const at of TASK_ROWS.keys()) fine.step("L1", at);
+    fine.onCards(TASK_ROWS.map((_, at) => `L1.${at + 1}`));
     expect(louFound(fine, [], (lookup) => !louIsStep(fine, lookup))).toBeNull();
     const nothing = new LouLedger(TORONTO);
     nothing.failed = 1;
@@ -2681,7 +2681,7 @@ describe("what stands over a change Lou proposed", () => {
   const kept = (over: string | null = OVER, step = true): LouLedger => {
     const ledger = withTasks();
     ledger.proposed = over;
-    if (step) for (const at of TASK_ROWS.keys()) ledger.step("L1", at);
+    if (step) ledger.onCards(TASK_ROWS.map((_, at) => `L1.${at + 1}`));
     return ledger;
   };
 
@@ -2718,13 +2718,13 @@ describe("what stands over a change Lou proposed", () => {
     const cut = new LouLedger(TORONTO);
     cut.record("query", TASKS, { rows: TASK_ROWS, more: true });
     cut.proposed = OVER;
-    for (const at of TASK_ROWS.keys()) cut.step("L1", at);
+    cut.onCards(TASK_ROWS.map((_, at) => `L1.${at + 1}`));
     expect(louIsStep(cut, cut.lookups[0] as never)).toBe(false);
     const most = louCheckAnswer("[[proposed]]", cut, HEARD);
     expect(most.ok ? most.text : "").toMatch(new RegExp(`^${OVER}\n\nNot shown: more than ${TASK_ROWS.length} found`, "u"));
     // Nor is one that found more than the change names: two tasks matched, the card names one, and the person is told.
     const some = kept(OVER, false);
-    some.step("L1", 0);
+    some.onCards(["L1.1"]);
     expect(louIsStep(some, some.lookups[0] as never)).toBe(false);
     const part = louCheckAnswer("[[proposed]]", some, HEARD);
     expect(part.ok ? part.text : "").toMatch(new RegExp(`^${OVER}\n\nNot shown: ${TASK_ROWS.length} found`, "u"));
@@ -2812,7 +2812,49 @@ describe("what was found, with no words of the model's", () => {
     expect(text).toContain("Tâche 2-0");
     expect(text).toContain("- et 2 de plus");
     expect(text.startsWith("Je n'ai pas pu formuler cela de façon sûre")).toBe(true);
-    expect(text.endsWith("Une recherche n'a pas fonctionné : il peut manquer quelque chose ici.")).toBe(true);
+    // The two before those are not listed, and the list says that there were two.
+    expect(text.endsWith("\n\n2 recherches antérieures ont aussi trouvé quelque chose et ne sont pas listées ici.\n\nUne recherche n'a pas fonctionné : il peut manquer quelque chose ici.")).toBe(true);
+  });
+
+  it("never drops a lookup that found nothing, however many came after it", () => {
+    const NONE = "Nothing found for calls where outcome is “voicemail”. There are 2 in all without that condition.";
+    const after = (lookups: number, showing: LouShowing = TORONTO): LouLedger => {
+      const ledger = new LouLedger(showing);
+      ledger.record("query", VOICEMAILS, { rows: [], more: false }, 2);
+      for (let made = 0; made < lookups; made += 1) ledger.record("query", TASKS, { rows: [{ title: `Task ${made}` }] });
+      return ledger;
+    };
+    // Among the last three it is listed as it always was, and nothing is said of earlier ones.
+    const near = louFoundText(after(2)) ?? "";
+    expect(near.split("\n\n")[1]).toBe(NONE);
+    expect(near).not.toContain("earlier");
+    // Fourth from the end, and sixth: it still says so, first, in its one sentence. The lookups between that found
+    // something are counted, not listed.
+    const fourth = (louFoundText(after(3)) ?? "").split("\n\n");
+    expect(fourth[1]).toBe(NONE);
+    expect(fourth.join("\n\n")).toContain("Task 0");
+    expect(fourth.join("\n\n")).not.toContain("earlier");
+    const sixth = (louFoundText(after(5)) ?? "").split("\n\n");
+    expect(sixth[1]).toBe(NONE);
+    expect(sixth.join("\n\n")).not.toContain("Task 1");
+    expect(sixth.join("\n\n")).toContain("Task 2");
+    expect(sixth.at(-1)).toBe("2 earlier lookups found something too and are not listed here.");
+    expect((louFoundText(after(4)) ?? "").split("\n\n").at(-1)).toBe("One earlier lookup found something too and is not listed here.");
+    expect((louFoundText(after(4, MONTREAL)) ?? "").split("\n\n").at(-1)).toBe("Une recherche antérieure a aussi trouvé quelque chose et n'est pas listée ici.");
+    // Two empty ones before the last three are both said, in the order they were asked.
+    const two = after(0);
+    two.record("query", { table: "contacts", columns: ["name"], where: [{ column: "name", op: "=", value: "Sample Customer One" }] }, { rows: [], more: false }, 3);
+    for (let made = 0; made < 3; made += 1) two.record("query", TASKS, { rows: [{ title: `Task ${made}` }] });
+    const both = (louFoundText(two) ?? "").split("\n\n");
+    expect(both[1]).toBe(NONE);
+    expect(both[2]).toMatch(/^Nothing found for customers where name is “Sample Customer One”/u);
+    // And where only some lookups are asked for, the same holds among those.
+    const only = after(5);
+    expect((louFound(only, [], (lookup) => lookup.ref !== "L6")?.text ?? "").split("\n\n").slice(1, 2)).toEqual([NONE]);
+    expect(louFound(only, [], (lookup) => lookup.ref !== "L6")?.text).toContain("One earlier lookup found something too");
+    expect(louFound(only, [], (lookup) => lookup.ref !== "L1")?.text).not.toContain(NONE);
+    // Every piece is still the server's own or a record's.
+    expect(new Set(louFound(after(5))?.parts.map((part) => part.kind))).toEqual(new Set(["server", "record"]));
   });
 });
 

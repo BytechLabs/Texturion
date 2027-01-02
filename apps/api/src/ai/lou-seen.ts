@@ -316,6 +316,73 @@ const HELD_BESIDE: Readonly<Record<string, Readonly<Record<string, LouQuery>>>> 
   },
 };
 
+/** A time with every digit the database holds. Two texts in one second are two times. */
+const exact = (column: LouQuery): LouQuery => louSql`coalesce(to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '-')`;
+
+/** On the conversation `r`: the newest call, how many calls hold a voicemail, and when a text of the crew's last failed. */
+const BESIDE_TEXTS: LouQuery = louSql`(${exact(louSql`(select max(k.created_at) from calls as k where k.conversation_id = r.id)`)} || ' ' || (select count(*) from calls as k where k.conversation_id = r.id and k.voicemail_seconds is not null)::text || ' ' || ${exact(louSql`r.last_outbound_failed_at`)})`;
+
+/**
+ * What has come in on the conversation `r`: its newest text or note, whoever wrote it,
+ * and the calls, voicemails and failed texts. Read as the person, so what they may not
+ * open is not counted.
+ */
+const CAME_IN: LouQuery = louSql`(${exact(louSql`(select max(m.created_at) from messages as m where m.conversation_id = r.id)`)} || ' ' || ${BESIDE_TEXTS})`;
+
+/**
+ * The same with only the texts and notes that the person pressing did not write: a
+ * customer's, a colleague's, and what went out by itself. What a set of theirs wrote is
+ * left out. With nobody named, everything counts.
+ */
+const fromOthers = (by: string | null): LouQuery =>
+  by === null
+    ? CAME_IN
+    : louSql`(${exact(louSql`(select max(m.created_at) from messages as m where m.conversation_id = r.id and m.sent_by_user_id is distinct from ${by}::uuid)`)} || ' ' || ${BESIDE_TEXTS})`;
+
+/** A press that takes in more than the card showed: which records, and what is read of each. */
+export interface LouTakesIn {
+  readonly table: string;
+  /** Where the request names the records: one in its path, or a list in its body. */
+  readonly param?: string;
+  readonly list?: string;
+  /** Only where the request sets this field of its body to this value. */
+  readonly only?: { readonly field: string; readonly is: unknown };
+  readonly read: LouQuery;
+  /**
+   * The part of it that no change the person's own press makes can move: what a customer,
+   * a colleague, a caller or the carrier did. A set that wrote a note in the conversation
+   * itself moves `read`, and is still stopped by this. Given who is pressing.
+   */
+  readonly outside: (by: string | null) => LouQuery;
+}
+
+/**
+ * What a press takes in beyond the record it names, read into the card's mark and shown
+ * nowhere. Marking a conversation as read covers every text in it at the moment of the
+ * press, and says that a text which failed was seen. Moving it to the Trash or to spam
+ * takes along whatever is in it by then. So what had come in when the card was made is
+ * part of what the person was shown: a text, a call or a failure after the card moves the
+ * mark, and the press finds the card changed and does nothing.
+ */
+export const LOU_TAKES_IN: Readonly<Record<string, LouTakesIn>> = {
+  "POST /v1/conversations/:id/read": { table: "conversations", param: "id", read: CAME_IN, outside: fromOthers },
+  "DELETE /v1/conversations/:id": { table: "conversations", param: "id", read: CAME_IN, outside: fromOthers },
+  "POST /v1/conversations/delete": { table: "conversations", list: "ids", read: CAME_IN, outside: fromOthers },
+  "PATCH /v1/conversations/:id": { table: "conversations", param: "id", only: { field: "is_spam", is: true }, read: CAME_IN, outside: fromOthers },
+};
+
+/** The records of which a proposal's press takes in more than its card showed, and how they are read. None for most. */
+function takenIn(proposal: LouProposal): { readonly takes: LouTakesIn; readonly ids: readonly string[] } | null {
+  const takes = own(LOU_TAKES_IN, proposal.op);
+  if (takes === undefined) return null;
+  const body: Record<string, unknown> = typeof proposal.body === "object" && proposal.body !== null ? (proposal.body as Record<string, unknown>) : {};
+  if (takes.only !== undefined && body[takes.only.field] !== takes.only.is) return null;
+  const inBody = takes.list === undefined ? [] : body[takes.list];
+  const one = takes.param === undefined ? undefined : proposal.ids[takes.param];
+  const ids = [...(one === undefined ? [] : [one]), ...(Array.isArray(inBody) ? inBody.filter((id): id is string => typeof id === "string") : [])];
+  return { takes, ids };
+}
+
 /** One field of the record `r`, as the request would write it, or null where the reader holds no such thing. */
 function heldAs(table: string, field: string): LouQuery | null {
   const beside = own(own(HELD_BESIDE, table) ?? {}, field);
@@ -410,6 +477,13 @@ export interface LouSaw extends LouSeen {
    * tell whether a change it made itself is what moved the mark.
    */
   readonly from: ReadonlySet<string>;
+  /**
+   * For a press that takes in more than its card showed: what had come in from anybody but
+   * the person pressing on each record it takes in, null for one that could not be read.
+   * Null for every other press. For the server alone, to tell a set's own note from what
+   * a customer or a colleague wrote.
+   */
+  readonly outside: readonly (string | null)[] | null;
 }
 
 /**
@@ -439,6 +513,8 @@ export interface LouSeeing {
   readonly showing: LouShowing;
   /** The workspace's currency, for an amount whose record names none. */
   readonly currency: string | null;
+  /** Who is pressing, where somebody is. What they wrote themselves is not something that came in from others. */
+  readonly by?: string;
 }
 
 /**
@@ -477,6 +553,28 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     for (const field of change.fields) if (Object.hasOwn(row, `was_${field}`)) before[field] = row[`was_${field}`];
     return before;
   });
+
+  // What a press would take in beyond its record, one read a table. Nothing read, for a record that is gone or
+  // closed to this person, is not the same as a record with nothing in it.
+  const taking = new Map<string, { ids: Set<string>; read: LouQuery; outside: LouQuery }>();
+  for (const proposal of proposals) {
+    const takes = takenIn(proposal);
+    if (takes === null) continue;
+    const of = taking.get(takes.takes.table) ?? { ids: new Set<string>(), read: takes.takes.read, outside: takes.takes.outside(seeing.by ?? null) };
+    for (const id of takes.ids) of.ids.add(id);
+    taking.set(takes.takes.table, of);
+  }
+  const taken = new Map<string, unknown>();
+  const outside = new Map<string, string>();
+  for (const [table, { ids, read: what, outside: theirs }] of taking) {
+    if (ids.size === 0) continue;
+    const rows = await reader.read(louSql`select r.id::text as lou_id, ${what} as lou_takes, ${theirs} as lou_outside from ${louName(table)} as r where r.id = any(${[...ids]}::uuid[])`);
+    for (const row of rows) {
+      if (typeof row.lou_id !== "string") continue;
+      taken.set(`${table} ${row.lou_id}`, { at: row.lou_takes ?? null });
+      if (typeof row.lou_outside === "string") outside.set(`${table} ${row.lou_id}`, row.lou_outside);
+    }
+  }
 
   // What every record named is called, one read a table.
   const named = proposals.map((proposal, index) => (LOU_CARD_NOT_YET.includes(proposal.op) ? new Map<string, Set<string>>() : namedBy(proposal, befores[index] ?? null)));
@@ -530,7 +628,11 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     const lookup: LouNames = { get: (id) => names.get(id) };
     const before = befores[index] ?? null;
     rows.sort(([one], [other]) => (one < other ? -1 : 1));
-    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency }), from };
+    // Only a press that takes something in has it in its mark: every other mark is made of what it was made of before.
+    const takes = takenIn(proposal);
+    const took = takes === null ? {} : { takes: takes.ids.map((id) => taken.get(`${takes.takes.table} ${id}`) ?? null) };
+    const cameIn = takes === null ? null : takes.ids.map((id) => outside.get(`${takes.takes.table} ${id}`) ?? null);
+    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency, ...took }), from, outside: cameIn };
   });
   return Promise.all(seen);
 }

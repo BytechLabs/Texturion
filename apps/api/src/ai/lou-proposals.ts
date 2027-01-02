@@ -209,6 +209,22 @@ export type LouFollow = (table: string, id: string, column: string) => Promise<s
 /** As many links as one answer reads to find the records its rows point at. */
 export const LOU_FOLLOWS_AN_ANSWER = 100;
 
+/**
+ * Changes that cover everything up to now, and the request each is kept as: one that says
+ * up to when, with the time the server read when the change was proposed. Pressed later, it
+ * covers what was there when the person was shown the card and nothing that came after.
+ * The time is never Lou's: whatever it wrote there is not read.
+ */
+export const LOU_UP_TO_THE_PROPOSAL: Readonly<Record<string, { readonly op: string; readonly field: string }>> = {
+  "POST /v1/notifications/mark-all-read": { op: "POST /v1/notifications/mark-read", field: "before" },
+  "POST /v1/notifications/mark-read": { op: "POST /v1/notifications/mark-read", field: "before" },
+};
+
+/** The operation a proposed one is kept as: itself, but for one that is kept with the server's time. */
+export function louKeptAs(op: string): string {
+  return Object.hasOwn(LOU_UP_TO_THE_PROPOSAL, op) ? (LOU_UP_TO_THE_PROPOSAL[op]?.op ?? op) : op;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -498,8 +514,14 @@ export async function louResolveChange(
       const wroteBody = change.body === undefined || change.body === null ? null : await filled(change.body, null, row, null, left);
       const wroteQuery = change.query === undefined || change.query === null ? null : await filled(change.query, null, row, null, left);
       // "true" and "5" in quotes are read as the route's schema says, before anything is told from the request.
-      const { body, query } = louTyped(operation, wroteBody, wroteQuery);
-      const checked = louCheckRequest(operation, body, query);
+      const typed = louTyped(operation, wroteBody, wroteQuery);
+      const { query } = typed;
+      // A change that covers everything up to now is kept as one that says up to when, and the server says when.
+      const upTo = Object.hasOwn(LOU_UP_TO_THE_PROPOSAL, operation.op) ? LOU_UP_TO_THE_PROPOSAL[operation.op] : undefined;
+      const kept = upTo === undefined ? operation : louOperationsFor(who.role).find((one) => one.op === upTo.op);
+      if (kept === undefined) return { ok: false, why: "no_such_operation" };
+      const body = upTo === undefined ? typed.body : { [upTo.field]: (ledger.showing.now ?? new Date()).toISOString() };
+      const checked = louCheckRequest(kept, body, query);
       if (!checked.ok) {
         return checked.why === "not_valid" ? { ok: false, why: "not_valid", problems: checked.problems } : { ok: false, why: "not_lous" };
       }
@@ -507,10 +529,10 @@ export async function louResolveChange(
       // would not keep is never left out in silence: the request is refused, and Lou writes it as the route takes it.
       const dropped = [...louDropped(body, checked.body, "body"), ...louDropped(query, checked.query, "query")];
       if (dropped.length > 0) return { ok: false, why: "not_valid", problems: dropped.slice(0, 5).map((field) => `${field}: this operation does not take it as written here`) };
-      const twice = louNamedTwice(operation.op, checked.body);
+      const twice = louNamedTwice(kept.op, checked.body);
       if (twice !== null) return { ok: false, why: "not_valid", problems: [`${twice.join(" and ")} are two names for one thing. Give one of them`] };
       proposals.push({
-        op: operation.op,
+        op: kept.op,
         ids,
         body: checked.body,
         query: checked.query,

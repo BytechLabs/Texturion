@@ -227,6 +227,8 @@ interface Words {
   readonly found: string;
   readonly failed: string;
   readonly unsearched: string;
+  /** Under the plain list, where it lists only the newest lookups: how many earlier ones found something and are not listed. */
+  readonly earlier: (lookups: number) => string;
   readonly own: string;
   readonly draft: string;
   readonly unlooked: string;
@@ -312,6 +314,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     found: "I could not word this in a way I can stand behind, so here is exactly what I found.",
     failed: "One lookup did not work, so something may be missing here.",
     unsearched: "One search had nothing to look through, so it says nothing about what your records hold.",
+    earlier: (lookups) => (lookups === 1 ? "One earlier lookup found something too and is not listed here." : `${lookups} earlier lookups found something too and are not listed here.`),
     own: "(my own working, not read from your records)",
     draft: "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:",
     unlooked: "(I did not look at your records for this.)",
@@ -386,6 +389,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     found: "Je n'ai pas pu formuler cela de façon sûre, alors voici exactement ce que j'ai trouvé.",
     failed: "Une recherche n'a pas fonctionné : il peut manquer quelque chose ici.",
     unsearched: "Une recherche n'avait rien à parcourir : elle ne dit rien de ce que contiennent vos dossiers.",
+    earlier: (lookups) => (lookups === 1 ? "Une recherche antérieure a aussi trouvé quelque chose et n'est pas listée ici." : `${lookups} recherches antérieures ont aussi trouvé quelque chose et ne sont pas listées ici.`),
     own: "(mon propre raisonnement, pas lu dans vos données)",
     draft: "Brouillon, rédigé par Lou. Les mots de Lou n'y viennent pas de vos dossiers. Vérifiez-le avant de l'envoyer :",
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
@@ -709,11 +713,20 @@ export class LouLedger {
    */
   unsearched = 0;
 
-  /** Keep that a kept change names one row of a lookup, counted from nought. */
-  step(ref: string, at: number): void {
-    const rows = this.steps.get(ref) ?? new Set<number>();
-    rows.add(at);
-    this.steps.set(ref, rows);
+  /**
+   * The rows that the changes still kept name, such as `L1.2`, and no others: what was on
+   * the card of a change that was taken back is not on a card any more.
+   */
+  onCards(rows: Iterable<string>): void {
+    this.steps.clear();
+    for (const row of rows) {
+      const [ref = "", number = ""] = row.split(".");
+      const at = Number(number) - 1;
+      if (ref === "" || !Number.isInteger(at) || at < 0) continue;
+      const onCard = this.steps.get(ref) ?? new Set<number>();
+      onCard.add(at);
+      this.steps.set(ref, onCard);
+    }
   }
 
   constructor(showing: LouShowing) {
@@ -2919,6 +2932,11 @@ export function louNotesKept(template: string, ledger: LouLedger, heard: LouHear
   return checked.ok ? { text: checked.text, parts: checked.parts } : null;
 }
 
+/** Whether a lookup found nothing at all: no row, and none counted. */
+function foundNothing(lookup: LouLookup): boolean {
+  return foundBy(lookup) === 0 && lookup.rows.length === 0;
+}
+
 /**
  * What was found, as it is, with no words of the model's: for when its answer could not
  * be shown. Null when nothing was looked up. A draft that {@link louDraftKept} let through
@@ -2927,7 +2945,12 @@ export function louNotesKept(template: string, ledger: LouLedger, heard: LouHear
 export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only?: (lookup: LouLookup) => boolean): LouFound | null {
   const { showing } = ledger;
   const words = WORDS[showing.locale];
-  const last = ledger.lookups.filter((lookup) => only === undefined || only(lookup)).slice(-LOU_FOUND_LOOKUPS);
+  const asked = ledger.lookups.filter((lookup) => only === undefined || only(lookup));
+  const last = asked.slice(-LOU_FOUND_LOOKUPS);
+  // The lookups before those are not listed. One that found nothing still says so, in its one sentence: it may be
+  // the very thing the person asked. How many of the others there were is said under the list.
+  const earlier = asked.slice(0, Math.max(0, asked.length - LOU_FOUND_LOOKUPS));
+  const unlisted = earlier.filter((lookup) => !foundNothing(lookup)).length;
   if (last.length === 0) {
     // Asked for some of the lookups, and none is among them: what left nothing to show is said all the same. A read
     // that broke or a search with nothing to search may have been the answer to what the person asked.
@@ -2937,9 +2960,9 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only
     return { text: louPartsText(parts, showing), parts };
   }
   const parts: LouPart[] = [server(words.found)];
-  for (const lookup of last) {
+  for (const lookup of [...earlier.filter((one) => foundNothing(one)), ...last]) {
     const looked = louLookupWords(lookup, showing);
-    if (foundBy(lookup) === 0 && lookup.rows.length === 0) {
+    if (foundNothing(lookup)) {
       parts.push(server(`\n\n${noneWords(lookup, showing)}`));
       continue;
     }
@@ -2965,6 +2988,7 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only
     const left = rest(lookup, shown.length, showing);
     if (left !== null) parts.push(server(`\n- ${left}`));
   }
+  if (unlisted > 0) parts.push(server(`\n\n${words.earlier(unlisted)}`));
   for (const line of wentWrong(ledger)) parts.push(server(`\n\n${line}`));
   if (draft.length > 0) parts.push(server("\n\n"), ...draft);
   return { text: louPartsText(parts, showing), parts };

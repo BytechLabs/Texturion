@@ -312,7 +312,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("PUT /v1/notification-prefs", "careful", "workspace.access", "Set how and when this person is notified.", notificationsPrefsSchema),
   row("POST /v1/notifications/mark-all-read", "careful", "workspace.access", "Mark every one of this person's notifications as read.", null),
   row("POST /v1/notifications/:id/read", "crew_change", "workspace.access", "Mark one of this person's notifications as read.", notificationsMarkOneReadSchema),
-  row("POST /v1/notifications/mark-read", "crew_change", "workspace.access", "Mark this person's notifications up to a time as read.", notificationsMarkReadSchema),
+  // What was read cannot be made unread again, so it is pressed by itself, like marking all of them.
+  row("POST /v1/notifications/mark-read", "careful", "workspace.access", "Mark this person's notifications up to now as read.", notificationsMarkReadSchema),
   row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
   row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),

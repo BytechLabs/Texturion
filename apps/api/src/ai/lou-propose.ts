@@ -120,9 +120,21 @@ export class LouProposing {
   private waiting: readonly Waiting[] = [];
   private written = 0;
   private follow: LouFollow | null = null;
+  /** The rows each change named when it was kept, by the change's name. */
+  private readonly named = new Map<string, readonly string[]>();
 
   get proposals(): readonly LouProposal[] {
     return this.waiting.map((one) => one.proposal);
+  }
+
+  /**
+   * The rows on the cards, such as `L1.2`: those named by a change that still has something
+   * waiting. A change that was taken back, or that a later one stands in for, names none,
+   * so what it looked up is no longer a step on the way to a card.
+   */
+  get rows(): readonly string[] {
+    const kept = new Set(this.waiting.flatMap((one) => one.parts.map((part) => part.change)));
+    return [...new Set([...this.named].flatMap(([change, rows]) => (kept.has(change) ? rows : [])))];
   }
 
   /**
@@ -130,10 +142,10 @@ export class LouProposing {
    * change does to a record that already has one waiting is `put`'s to say: the two are
    * one request, the later stands alone, or both wait. A request that is kept already
    * moves to the new name, so a model sent back to write its answer again proposes the
-   * same again and nothing doubles. Null, with nothing changed, when more would wait than
-   * one answer may hold.
+   * same again and nothing doubles. `used` holds, for each new change, the rows it names.
+   * Null, with nothing changed, when more would wait than one answer may hold.
    */
-  take(made: readonly (readonly LouProposal[])[], withdraw: readonly string[] = [], join: LouJoin = () => ({ how: "both" })): LouTaken | null {
+  take(made: readonly (readonly LouProposal[])[], withdraw: readonly string[] = [], join: LouJoin = () => ({ how: "both" }), used: readonly (readonly string[])[] = []): LouTaken | null {
     const gone = new Set(withdraw);
     let withdrawn = 0;
     let next: Waiting[] = [];
@@ -148,9 +160,11 @@ export class LouProposing {
     const replaced: number[] = [];
     const beside: number[] = [];
     let { written } = this;
-    for (const requests of made) {
+    const names: [string, readonly string[]][] = [];
+    for (const [at, requests] of made.entries()) {
       written += 1;
       const change = `C${written}`;
+      names.push([change, used[at] ?? []]);
       const did: Record<How, number> = { alone: 0, joined: 0, replaced: 0, beside: 0 };
       for (const proposal of requests) {
         const key = same(proposal);
@@ -175,6 +189,7 @@ export class LouProposing {
     if (next.length > LOU_PROPOSALS_AT_ONCE) return null;
     this.waiting = next;
     this.written = written;
+    for (const [change, rows] of names) this.named.set(change, rows);
     return { changes, joined, replaced, beside, withdrawn };
   }
 
@@ -313,7 +328,7 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
       if (stands > LOU_PROPOSALS_AT_ONCE) throw new LouToolRefusalError(`${LOU_PROPOSAL_REFUSALS.too_many} None of these changes was kept.`);
       const follow = proposing.following(reader);
       const made: LouProposal[][] = [];
-      const named = new Set<string>();
+      const used: string[][] = [];
       for (const [at, one] of written.entries()) {
         const resolved = await louResolveChange(one, ledger, { role, userId }, follow);
         if (!resolved.ok) {
@@ -337,15 +352,12 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
           if ([...people].some((id) => unclear.has(id))) throw new LouToolRefusalError(`Change ${at + 1}: ${UNCLEAR_CREW} None of these changes was kept.`);
         }
         made.push([...resolved.proposals]);
-        for (const ref of resolved.used) named.add(ref);
+        used.push([...resolved.used]);
       }
-      const taken = proposing.take(made, withdraw, (earlier, later) => louJoinProposals(earlier, later, role));
+      const taken = proposing.take(made, withdraw, (earlier, later) => louJoinProposals(earlier, later, role), used);
       if (taken === null) throw new LouToolRefusalError(`${LOU_PROPOSAL_REFUSALS.too_many} None of these changes was kept.`);
-      // The rows these changes name are on their cards, once the changes are kept.
-      for (const row of named) {
-        const [ref = "", number = ""] = row.split(".");
-        ledger.step(ref, Number(number) - 1);
-      }
+      // The rows on the cards are those of the changes still kept: one taken back here no longer names any.
+      ledger.onCards(proposing.rows);
       const proposed = made.map((_, at): Told => {
         const change = taken.changes[at] ?? "";
         // What is told is what waits: a request that holds an earlier change too has the press and the gaps of both.

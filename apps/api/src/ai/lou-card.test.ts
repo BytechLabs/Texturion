@@ -156,7 +156,6 @@ describe("what a card can show", () => {
       "DELETE /v1/invites/:id",
       "PUT /v1/notification-prefs",
       "POST /v1/notifications/:id/read",
-      "POST /v1/notifications/mark-read",
       "POST /v1/on-call",
       "DELETE /v1/on-call/:id",
       "POST /v1/saved-views",
@@ -182,10 +181,10 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 44);
-    expect(louProposable("owner")).toHaveLength(72);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 43);
+    expect(louProposable("owner")).toHaveLength(73);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
-    expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read"]);
+    expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
 
   it("offers a PUT only where nothing can be left out, since what a PUT leaves out is cleared", () => {
@@ -221,6 +220,10 @@ describe("what a card can show", () => {
     // A voicemail goes to the Trash with a press of its own, and it is only the recording: no customer hears of it.
     expect(louCheckRequest(operationOf("DELETE /v1/calls/:id/voicemail"), null)).toMatchObject({ ok: true, press: "careful", reaches: [] });
     expect(louCard(proposal("POST /v1/notifications/mark-all-read", {}, null, { press: "careful" }), SEEN, EN)).toMatchObject({ title: "Mark all your notifications as read", about: null, press: "careful" });
+    // Kept with the time it was proposed at, and the card says up to when, in the person's own time.
+    const upTo = (showing: typeof EN) => louCard(proposal("POST /v1/notifications/mark-read", {}, { before: "2026-03-10T15:00:00.000Z" }, { press: "careful" }), SEEN, showing);
+    expect(upTo(EN)).toMatchObject({ title: "Mark your notifications as read", about: null, press: "careful", lines: [{ label: "Up to", now: [t("Tuesday, March 10, 2026 at 11:00 a.m.")], was: null }] });
+    expect(upTo(FR)).toMatchObject({ title: "Marquer vos notifications comme lues", lines: [{ label: "Jusqu'au", now: [t("mardi 10 mars 2026 à 11 h 00")] }] });
   });
 
   it("leaves out the fields it cannot show, listed here too", () => {
