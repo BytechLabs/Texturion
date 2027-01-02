@@ -12818,6 +12818,64 @@ Lou's list worked the wrong way round. A new button was not Lou's until somebody
 - **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
 - **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.
 
+## D356 - A stray touch doesn't throw typed words away
+
+Somebody writes down a new customer or a new task, presses beside the form by accident, and everything is gone. On the website every form did that. On the phones some did and some didn't.
+
+- **Once something is typed in a form, a press beside it or a swipe leaves it open.** The cross, Cancel, Escape and the phone's Back close it, as they always did, because those are pressed on purpose.
+- **Nothing is asked.** A question whether to throw it away would stand in the way each time somebody really wants to leave.
+- **A form nobody typed in closes as before.** So does a search, and a phone sheet with one short name or a code in it, which is typed again in a moment.
+- What a page keeps by itself stays as it is: a text, a note, and the fields that save when they are left.
+
+## D353 - Connections sits with the business in Settings (amends D275)
+
+Connections was filed under Developers, beside API keys, because the only thing on it was an address that a developer sets up. It is where an owner looks for what is connected to the business, and with connected apps (D275) it holds the apps that were let into the workspace too. That is the business's, like Team, and nobody looks for it under a heading that says it is for somebody else.
+
+- **One page, not two.** Whatever is connected to the workspace is on Connections: the apps that were let in and the addresses it sends to. A second row in Settings would make people guess which one holds what they are looking for.
+- **It sits under "Your business", after Lou, on the website and both phones.** Developers keeps API keys.
+- **"Add a connection" stays the page's way to add anything.** As in the plan's drawings, it comes first and opens the list of what can be added, each saying how it is connected. Until there is more than an address to add, it opens the address form as before.
+- **Taking an app off asks first and is final.** It stops working right away, and it comes back only by letting it in again. There is no Undo, because a take-back would hand an app its access again without anybody pressing Allow.
+
+## D352 - your day opens on the phone with no signal (extends D226)
+
+A phone showed with no signal only what somebody had opened before. The visit at nine is usually opened for the first time in the customer's driveway or basement, and then the address, the gate code and the customer's number were not there.
+
+- **The phone apps keep somebody's own visits of today and tomorrow by themselves**, each with its task, its notes and its customer, and the Planner's week. Late in the week the next one comes along, for a Monday that starts with no signal.
+- **Only their own visits, and at most twelve.** Nothing is read that they could not open themselves, and the whole day is read at most every half hour while the app is in use, or again after two minutes when the server was in trouble. What changed in between is read sooner.
+- **The Planner says so at the top when it can't be read**, because a colleague may have changed the week since. Then it only shows: what would change it is gone. A visit whose task is on the phone opens it, and the others have no green and can't be pressed. A week the phone doesn't have says that, so it is never taken for a free one.
+- After somebody changes the Planner on this phone, its old weeks are gone at once. When the answer to that change got lost, the week stays and is read again as soon as it can be.
+- **What is kept is encrypted, and leaves the phone** when the session ends, and when a line or a role was taken away, as soon as the app is connected again. A deleted customer goes at once while the app is open, otherwise the next time the day is read. Tasks of earlier visits can still name them for up to two weeks. What nobody opened for two weeks goes the next time the app is used.
+- Booking or moving a visit still needs a signal (D351). The website is unchanged (D118).
+
+## D338 - finished work that was quoted asks for its money (amends D223, D243 and D259)
+
+A customer said yes to $450. The work was booked, done and ticked off, and then nothing said that nobody had asked for the $450. The green line went, and the quote left the conversation a week later. For a painter at six in the evening that is the easiest money to forget.
+
+- **Once the work is done, the conversation says "Done, $450 to bill"**, with one button that asks for it. It stands above money that is already owed, because this customer doesn't know yet.
+- **On For you it is in "Money you're owed"**, as "To bill", and counts in its total. A closed list says how many there are. Somebody can ask, write down that they paid, or say that nothing is left to bill, and the quote in the conversation offers the same three.
+- **The finished task says it too**, with the same three, for somebody who ticks it off there. It goes on saying where that money stands: owed, paid, no longer owed or nothing left to bill.
+- **What is asked for, or written down as paid, counts towards the quote it is for.** A deposit takes off its own amount, and the rest still asks. A payment after their yes that names no quote counts too, because asking a customer twice is worse than not reminding the crew. So does one that somebody called off: that was theirs to let go.
+- **"Nothing left to bill" ends it**, for work billed from another program or let go. Asking for its money after all counts more, whichever came last. It has an Undo, and the quote then says "$450, nothing left to bill", so a colleague knows why nobody is asking.
+- **Taking back a payment that was only written down puts the work back to bill.** Nobody was ever asked for it, so an open request would claim something that never happened.
+- **One job has one line, and it is the last thing that happened to it.** Once its money was asked for, the quote's line goes and the request stands for the work: what they owe, and then that they paid.
+- **A sign means one thing.** A banknote is work nobody has asked the money for, an hourglass is money the customer was asked for, and a circle with a line through it is work with nothing left to bill.
+- **Letting money go is never the last word.** "No longer owed" had no Undo, and no way back after it. It has both now, and so has "Nothing left to bill": "Still owed" and "Still to bill" stand on the line itself, and on settled work nothing stands beside it. It isn't red any more, because nothing is lost. The link a customer got works again too.
+- **Nothing is sent by itself.** The form opens filled in, and somebody presses Send (D317).
+- **Work done before this starts out settled**, so nobody opens the app to a list of old work.
+- It is no invoice, and no status of its own: it is read from the quote, its task and its payments.
+
+## D345 - any finished task can ask for its money, with or without a quote (amends D338)
+
+D338 reminds the crew of money for work that was quoted in Loonext. Most small jobs never are: the price is said at the door, or known once the work is done. Somebody who had just ticked such a task off had to open the customer, find the plus, choose a new payment and type what it was for.
+
+- **A finished task with a customer offers "Ask for payment"**, and "Do this again" waits behind "More" meanwhile. Where no cards are taken it says "New payment", as everywhere else. It opens the form with the task's name in it and the cursor on the amount, because that is the one thing only they know.
+- **Once its money was asked for, the task says where that stands**, in the line a quoted one has: owed, paid or no longer owed. The offer is gone then.
+- **A new payment in a conversation starts with the work finished last**, when that was in the last two weeks, nobody quoted it and nothing was asked for since. Until now it always said "Deposit". Other words than that make it a payment for something else, so the task still offers to ask.
+- **While a form for a payment or a quote is open, the other money steps aside.** A green "$450 to bill" for another job, right under the field for the amount, gets typed into it.
+- **It is an offer, not a reminder.** Nobody agreed a price here, so Loonext doesn't know that anything is owed. For you stays quiet about it, and no row says "to bill".
+- **Nothing is sent by itself.** Somebody presses Send (D317).
+- A task belongs to one customer, and a payment can only name a task of the customer it is for. Deleting the task leaves the payment.
+
 ## D301 - the front desk asks what the crew needs to know
 
 Somebody new texts at eight in the evening that their shower leaks. The away reply says when the crew is back, and in the morning somebody still has to ask where it is, what it looks like and who they are. The next business has often answered by then.

@@ -320,6 +320,7 @@ export const tasksEn = {
   sourcePhotoOnly: "A photo",
   /** #718: names where a task came from; shown only when there is a source. */
   linkFromText: "From a text from {name}",
+  linkFromOurText: "From your text to {name}",
   linkFromTextUnnamed: "From a text",
   linkFromCall: "From a call with {name}",
   linkNote: "Mentioned in a note",
@@ -866,6 +867,7 @@ export const tasksFr: Translated<typeof tasksEn> = {
   sourceMessageAria: "Message d'origine",
   sourcePhotoOnly: "Une photo",
   linkFromText: "À partir d'un texto de {name}",
+  linkFromOurText: "À partir de votre texto à {name}",
   linkFromTextUnnamed: "À partir d'un texto",
   linkFromCall: "À partir d'un appel avec {name}",
   linkNote: "Mentionnée dans une note",

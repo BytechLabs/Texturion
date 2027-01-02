@@ -85,7 +85,7 @@ final class ConnectionWatch {
     static let shared = ConnectionWatch()
 
     private(set) var connection: MeteredMedia.Connection = .unknown
-    private(set) var offline = false
+    var offline = false
 
     @ObservationIgnored private let monitor = NWPathMonitor()
     @ObservationIgnored private var started = false

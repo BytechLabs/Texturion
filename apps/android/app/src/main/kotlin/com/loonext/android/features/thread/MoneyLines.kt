@@ -80,10 +80,7 @@ class MoneyLine(
     val more: List<LineAction> = emptyList(),
     /** The task they said yes to, while nobody has booked it: green, with its button. */
     val toBook: String? = null,
-) {
-    /** While a form is open its button is the only one, and what the others did is in the menu of their line. */
-    fun withoutButton() = MoneyLine(id, rank, icon, tone, title, state, detail, prices, null, main?.actions.orEmpty() + more, toBook)
-}
+)
 
 /** The payments or the quotes of a conversation. */
 class MoneyPart<T>(

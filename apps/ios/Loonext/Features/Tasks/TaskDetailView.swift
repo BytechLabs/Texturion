@@ -68,6 +68,7 @@ struct TaskDetailView: View {
                 await offer
             }
             .task(id: model.refreshes) { await model.loadLinks() }
+            .task(id: model.task?.to_bill?.quote_id ?? model.task?.ask_in) { await model.loadPayoutAccount() }
             .task { await model.loadChoices() }
             .task { await model.followChanges() }
             .task {
@@ -345,6 +346,26 @@ struct TaskDetailView: View {
         if !hasChecklist(task) { actions.addChecklist = { startsChecklist = true } }
 
         if canWriteNotes { actions.again = { model.doAgain(months: $0) } }
+        let label = text(model.askKey)
+        if task.done, let conversationId = task.ask_in {
+            let ask = LineAction(id: "ask", label: label) {
+                let work = PaymentPrefill(taskId: task.id, description: task.title)
+                AppRouter.shared.askForPayment(conversationId: conversationId, for: work)
+            }
+            actions.askForWork = NextStep(label: label, actions: [ask], isBusy: model.canCharge == nil)
+        }
+        if let work = task.to_bill, model.canCharge != nil {
+            actions.bill = NextStep(label: label, actions: [LineAction(id: "bill", label: label) {
+                AppRouter.shared.askForPayment(conversationId: work.conversation_id, for: work.work.prefill)
+            }])
+            actions.money = model.moneyChanger.waysToBill(work.work, locale: appLocale)
+        } else if let payment = task.payment {
+            let line = paymentLine(payment, changer: model.moneyChanger, locale: appLocale)
+            actions.money = (line.main?.actions ?? []) + line.more
+        } else if let settled = task.settled {
+            let label = AppStrings.translate(appLocale, "quotes.unsettle")
+            actions.money = [LineAction(id: "unsettle", label: label) { model.moneyChanger.unsettle(settled.quote_id, locale: appLocale) }]
+        }
         if !task.done, canWriteNotes {
             actions.book = { visit in
                 let last = task.visitsAhead(clock, nameOf: { _ in nil }).last

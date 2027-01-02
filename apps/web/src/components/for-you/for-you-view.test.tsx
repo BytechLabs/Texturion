@@ -142,11 +142,14 @@ vi.mock("@/lib/api/conversations", () => ({
 vi.mock("@/lib/api/payments", () => ({
   useMoneyOwed: () => ({ data: { data: [], total: 0, totals: [] } }),
   useChangePayment: () => ({ mutate: vi.fn(), isPending: false }),
+  useRecordPayment: () => ({ mutate: vi.fn(), isPending: false }),
+  usePayoutAccount: () => ({ data: undefined }),
 }));
 vi.mock("@/lib/api/quotes", () => ({
   useOutstandingQuotes: () => ({ data: { data: [] } }),
   useRemindAboutQuote: () => ({ mutate: vi.fn(), isPending: false }),
   useQuoteDecision: () => ({ mutate: vi.fn(), isPending: false }),
+  useSettleQuote: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/lib/api/messages", () => ({ useRetryMessage: () => ({ mutate: vi.fn(), isPending: false }) }));
 
