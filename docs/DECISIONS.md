@@ -13141,7 +13141,8 @@ their own conversation.
 - **A row says who, how much, and why not.** The reason is in the customer's own words, so it may take three lines. A won one,
   or a lost one without a reason, says what the quote was for. One that was only marked has no price.
 - **The names come from the same rows as the counts**, so a phone number somebody may not see leaves both.
-- **Somebody who said no and has a newer quote is still deciding.** They counted as lost before, which made the share of
-  quotes won too low. They are in "Quotes to follow up" until they answer or the quote runs out.
+- **Somebody who said no to one quote while another waits is still deciding.** They counted as lost before, which made the
+  share of quotes won too low. They are in "Quotes to follow up" until they answer or the quote runs out. A "lost" tag the
+  crew put on holds until a quote is sent after it.
 - How many quotes wait for an answer stays in "Quotes to follow up" and isn't repeated here. The 30 days before have only
   their rate.

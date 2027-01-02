@@ -1,6 +1,7 @@
 -- The report says how many quotes were won, and nobody could see which. It names them now, and the lost ones with the
--- reason the customer gave, from the same rows as the counts. Somebody who said no and has a newer quote isn't lost:
--- they are still deciding. Changed in place, so the rest of it stays as it is today.
+-- reason the customer gave, from the same rows as the counts. Somebody who said no to one quote while another waits for
+-- an answer isn't lost, and a "lost" tag holds until a quote is sent after it. The ones somebody only marked as quoted
+-- come first in open_items, because no other list has them. Changed in place, so the rest stays as it is today.
 do $$
 declare
   f constant regprocedure := 'public.api_pipeline_report'::regproc::oid::regprocedure;
@@ -8,11 +9,16 @@ declare
   v_change text[];
 begin
   foreach v_change slice 1 in array array[
-    ['left join outcomes o on o.conversation_id = q.conversation_id', $add$
-       and (o.pipeline_stage = 'won' or not exists (
-         select 1 from public.quotes newer
-          where newer.company_id = p_company_id and newer.conversation_id = o.conversation_id
-            and newer.status in ('sent', 'viewed') and newer.sent_at > o.at and newer.expires_at > p_until))$add$],
+    ['and t.pipeline_stage in (''won'', ''lost'')', $add$
+       and (t.pipeline_stage = 'won' or not exists (
+         select 1 from public.quotes waiting
+          where waiting.company_id = p_company_id and waiting.conversation_id = ct.conversation_id
+            and waiting.status in ('sent', 'viewed') and waiting.expires_at > now() and waiting.sent_at > ct.created_at))$add$],
+    ['and q.decided_at is not null', $add$
+       and (q.status = 'accepted' or not exists (
+         select 1 from public.quotes waiting
+          where waiting.company_id = p_company_id and waiting.conversation_id = q.conversation_id
+            and waiting.status in ('sent', 'viewed') and waiting.expires_at > now()))$add$],
     ['''open_items_total'', (select count(*) from open_items),', $add$
     'decided', (select coalesce(jsonb_agg(to_jsonb(d) order by d.at desc, d.conversation_id), '[]'::jsonb)
       from (
@@ -42,5 +48,9 @@ begin
     end if;
     v_text := replace(v_text, v_change[1], v_change[1] || v_change[2]);
   end loop;
-  execute v_text;
+  v_change := array['order by opened_at, id limit 5', 'order by id = conversation_id desc, opened_at, id limit 50'];
+  if strpos(v_text, v_change[1]) = 0 then
+    raise exception '% does not hold "%"', f, v_change[1];
+  end if;
+  execute replace(v_text, v_change[1], v_change[2]);
 end $$;

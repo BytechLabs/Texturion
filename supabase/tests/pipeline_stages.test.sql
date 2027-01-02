@@ -482,6 +482,7 @@ declare
   v_conv    uuid;
   v_report  jsonb;
   v_lost    jsonb;
+  v_other   uuid;
 begin
   insert into public.contacts (company_id, phone_e164, name) values (v_company, '+14155550311', 'Hank Howell')
   returning id into v_contact;
@@ -514,12 +515,40 @@ begin
     raise exception 'PS-11: the one that was only marked as won is not named as such';
   end if;
 
-  -- A newer quote they haven't answered: still deciding, and neither counted nor named as lost.
+  -- Another quote waits, sent before they said no to this one: still deciding, and neither counted nor named as lost.
   insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, status, expires_at, sent_at)
-  values (v_company, v_conv, v_contact, 200000, 'usd', 'A smaller job', 'sent', now() + interval '7 days', now() - interval '10 minutes');
+  values (v_company, v_conv, v_contact, 200000, 'usd', 'A smaller job', 'sent', now() + interval '7 days', now() - interval '3 days')
+  returning id into v_other;
   if (public.api_pipeline_report(v_company, now() - interval '30 days', now())->>'lost')::int
     is distinct from (v_report->>'lost')::int - 1 then
-    raise exception 'PS-11: somebody with a newer quote still counts as lost';
+    raise exception 'PS-11: somebody with a quote that waits still counts as lost';
+  end if;
+
+  -- The crew marks them lost after that: lost, until a quote is sent later than the tag.
+  insert into public.conversation_tags (conversation_id, tag_id, created_at)
+  select v_conv, id, now() - interval '1 day' from public.tags where company_id = v_company and pipeline_stage = 'lost';
+  if (public.api_pipeline_report(v_company, now() - interval '30 days', now())->>'lost') is distinct from v_report->>'lost' then
+    raise exception 'PS-11: the crew marked them as lost, and they are not counted';
+  end if;
+  update public.quotes set sent_at = now() - interval '1 hour' where id = v_other;
+  if (public.api_pipeline_report(v_company, now() - interval '30 days', now())->>'lost')::int
+    is distinct from (v_report->>'lost')::int - 1 then
+    raise exception 'PS-11: a quote sent after the tag does not reopen them';
+  end if;
+
+  -- Run out without an answer: lost again, in an earlier month as well.
+  update public.quotes set expires_at = now() - interval '1 minute' where id = v_other;
+  if (public.api_pipeline_report(v_company, now() - interval '30 days', now() - interval '2 hours')->>'lost') is distinct from v_report->>'lost' then
+    raise exception 'PS-11: a quote that ran out keeps them from being lost';
+  end if;
+
+  -- Six older quotes that wait don't push out somebody who was only marked as quoted.
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, status, expires_at, sent_at)
+  select v_company, v_conv, v_contact, 100, 'usd', 'Quote ' || n, 'sent', now() + interval '7 days', now() - interval '29 days'
+    from generate_series(1, 6) n;
+  if not exists (select 1 from jsonb_array_elements(public.api_pipeline_report(v_company, now() - interval '30 days', now())->'open_items') o
+      where o->>'id' = o->>'conversation_id') then
+    raise exception 'PS-11: nobody who was only marked as quoted is named';
   end if;
 
   v_report := public.api_pipeline_report(v_company, now() - interval '30 days', now(),
