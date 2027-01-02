@@ -112,6 +112,10 @@ const DECLARED_TOP_LEVEL_ROUTES = [
   "q",
   // The page behind "This wasn't me" in an email (D331), for somebody who may be signed out.
   "not-me",
+  // The page where somebody lets an app in (D275). Outside the app's shell, since
+  // it is one question with nothing else to press. What it is asked rides after
+  // the # of its address, never in its path, so it needs no TOKEN_PATH_PREFIXES rule.
+  "connect",
   // Invite acceptance and onboarding: pre-workspace, so outside (app).
   "join",
   "onboarding",

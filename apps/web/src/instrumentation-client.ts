@@ -13,7 +13,11 @@
  * is best-effort and never rejects: page boot cannot fail on telemetry.
  */
 import { initPostHog } from "@/lib/analytics/posthog";
+import { takeArrivalOffTheAddress } from "@/lib/connect/arrival";
 import { holdEarlyErrors } from "@/lib/observability/errors";
 
+// First, before analytics and the router read the address they start on:
+// what the Allow page is handed leaves the address and is kept in memory.
+takeArrivalOffTheAddress();
 holdEarlyErrors();
 void initPostHog();

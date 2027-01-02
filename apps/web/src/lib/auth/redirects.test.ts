@@ -73,6 +73,14 @@ describe("middleware redirect logic (SPEC §10, G12)", () => {
     expect(decideAuthRedirect("/invite/abc", false)).toBeNull();
   });
 
+  it("leaves the page where an app is let in to send its own visitor to sign in", () => {
+    // What it is asked rides after the # of its address, and a redirect made here would drop that.
+    expect(isProtectedPath("/connect")).toBe(false);
+    expect(decideAuthRedirect("/connect", false)).toBeNull();
+    expect(decideAuthRedirect("/connect", true)).toBeNull();
+    expect(safeNextPath("/connect")).toBe("/connect");
+  });
+
   it("never bounces the recovery/invite pages for signed-in users either", () => {
     expect(decideAuthRedirect("/update-password", true)).toBeNull();
     expect(decideAuthRedirect("/invite/abc", true)).toBeNull();

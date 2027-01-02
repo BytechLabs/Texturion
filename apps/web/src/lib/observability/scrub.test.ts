@@ -185,6 +185,14 @@ describe("stripQueryAndHash (shared with lib/analytics/posthog.ts)", () => {
     expect(stripQueryAndHash("https://x.test/p#frag")).toBe("https://x.test/p");
     expect(stripQueryAndHash("/contacts")).toBe("/contacts");
   });
+
+  it("never lets what the Allow page is handed leave in an address", () => {
+    const handed = `1.${"a".repeat(40)}.${"b".repeat(43)}`;
+    expect(stripQueryAndHash(`/connect#ticket=${handed}`)).toBe("/connect");
+    expect(stripQueryAndHash(`https://app.loonext.test/connect#ticket=${handed}`)).toBe("https://app.loonext.test/connect");
+    expect(stripQueryAndHash("/connect?problem=wait")).toBe("/connect");
+    expect(scrubUrl(`https://app.loonext.test/connect?utm_source=google#ticket=${handed}`)).not.toContain(handed);
+  });
 });
 
 // ---------------------------------------------------------------------------

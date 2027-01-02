@@ -183,6 +183,20 @@ const SURFACES = [
       "the page is opened by the customer's customer in a browser from a texted link; a homeowner installs nothing",
   },
   {
+    key: "connect",
+    // D275: the page where somebody lets another app in. The other app sends
+    // the person's browser to this address, as every such flow does, so the
+    // page is the website's by nature. The phones take no part in the asking.
+    // What they owe is the list of connected apps, in Settings, when it exists.
+    web: "connect",
+    android: null,
+    androidReason:
+      "another app opens this address in the browser, where the person signs in and answers; the app is not asked",
+    ios: null,
+    iosReason:
+      "another app opens this address in the browser, where the person signs in and answers; the app is not asked",
+  },
+  {
     key: "security",
     // #330 — the app lock, and the asymmetry is the point rather than a gap.
     //

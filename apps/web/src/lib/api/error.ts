@@ -31,6 +31,9 @@ export class ApiError extends Error {
   /** What has to be proved before the server does this. See lib/api/proof.ts. */
   readonly prove?: string;
 
+  /** The one word a route answers its own page with, in place of a sentence. See lib/api/app-requests.ts. */
+  readonly refused?: string;
+
   constructor(
     code: ApiErrorCode,
     message: string,
@@ -39,6 +42,7 @@ export class ApiError extends Error {
     messageVars?: Readonly<Record<string, string>>,
     serverMessage?: string,
     prove?: string,
+    refused?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -48,6 +52,7 @@ export class ApiError extends Error {
     this.messageVars = messageVars;
     this.serverMessage = serverMessage;
     this.prove = prove;
+    this.refused = refused;
   }
 
   /**
@@ -186,5 +191,15 @@ export function parseErrorBody(
       );
     }
   }
-  return new ApiError(INTERNAL_ERROR_CODE, t("misc.apiServerError"), status);
+  const refused = typeof body === "object" && body !== null && "refused" in body ? body.refused : undefined;
+  return new ApiError(
+    INTERNAL_ERROR_CODE,
+    t("misc.apiServerError"),
+    status,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    typeof refused === "string" ? refused : undefined,
+  );
 }
