@@ -4088,6 +4088,10 @@ describe("what a card is told, on the real database", () => {
         expect(whole.answer).toMatch(/^“Second visit” is “paid”[^\n]*\.$/mu);
         expect(whole.answer).not.toMatch(/refunded|disputed/u);
         expect(whole.told).not.toMatch(/refunded|disputed/u);
+        const WHO = "It is from [[L1.1.contact_id.name]].";
+        const named = await shows("owner", WHO, ["contact_id.name"]);
+        expect(named.answer).toMatch(/^It is from “Sample Customer One”[^\n]*\.$/mu);
+        expect(`${named.answer}${named.told}`).not.toMatch(/refunded|disputed/u);
         // A part of it went back, written down by the app's own step for what Stripe reports.
         h.sql(`select public.api_mark_payment_request_settled('${CHARGE}', '${ACCOUNT}', 'refunded', 3000);`);
         for (const role of ["owner", "member"] as const) {
@@ -4099,14 +4103,46 @@ describe("what a card is told, on the real database", () => {
         const listed = await shows("owner", "[[rows L1: description, status]]\nTogether: [[sum L1: amount_received_cents]].", ["description", "status", "amount_received_cents"]);
         expect(listed.answer).toMatch(/- “Second visit”, status: “paid” \((?:[^\n]*, )?amount refunded: \$30\.00\)\n/u);
         expect(listed.answer).toMatch(/Together: \$80\.00 \(amount received, [^\n]*, status: “paid”, refunded: 1 of 1\)\./u);
-        // Then the customer's bank asks about it.
-        h.sql(`select public.api_mark_payment_request_settled('${CHARGE}', '${ACCOUNT}', 'disputed');`);
+        // Asked who has paid, Lou looks the payment up by its customer's name and nothing else. The name says so all the same.
+        for (const role of ["owner", "member"] as const) {
+          const who = await shows(role, WHO, ["contact_id.name"]);
+          expect(who.answer, role).toMatch(/^It is from “Sample Customer One” \((?:[^\n]*, )?amount refunded: \$30\.00\)\.$/mu);
+          expect(who.told, role).toContain('"amount_refunded_cents":3000');
+        }
+        // Then the customer's bank asks about it, written down by the app's own step for what Stripe reports of a dispute.
+        const bank = (dispute: string, opening: boolean, outcome: "won" | "lost" | null = null): string =>
+          h.sql(`select public.api_mark_payment_request_disputed('${CHARGE}', '${ACCOUNT}', '${dispute}', ${opening}, ${opening ? "now() + interval '9 days'" : "null"}, ${outcome === null ? "null" : `'${outcome}'`});`);
+        bank("dp_sample_asked", true);
         const disputed = await shows("owner", SHOWN);
         expect(disputed.answer).toMatch(/^“Second visit” is “paid” \((?:[^\n]*, )?amount refunded: \$30\.00, disputed: [^\n]+\)\.$/mu);
         // What Lou shows of it itself is not said a second time.
         const once = await shows("owner", "[[L1.1.description]] was refunded [[L1.1.amount_refunded_cents]].");
         expect(once.answer.match(/\$30\.00/gu)).toHaveLength(1);
         expect(once.answer).toContain("disputed: ");
+        expect((await shows("owner", WHO, ["contact_id.name"])).answer).toMatch(/^It is from “Sample Customer One” \((?:[^\n]*, )?amount refunded: \$30\.00, disputed: [^\n]+\)\.$/mu);
+        // Until when the bank takes an answer is Lou's to show when asked for.
+        expect((await shows("member", "[[L1.1.description]]: [[L1.1.dispute_answer_by]].", ["description", "dispute_answer_by"])).answer).toMatch(/^“Second visit”: [^\n]+ \(dispute answer due, [^\n]*disputed: [^\n]+\)\.$/mu);
+        // The bank decides for the customer. The money is gone: that is said, and the day it began to ask no longer.
+        bank("dp_sample_asked", false, "lost");
+        for (const role of ["owner", "member"] as const) {
+          const lost = await shows(role, SHOWN);
+          expect(lost.answer, role).toMatch(/^“Second visit” is “paid” \((?:[^\n]*, )?amount refunded: \$30\.00, dispute outcome: “lost”\)\.$/mu);
+          expect(lost.answer, role).not.toContain("disputed: ");
+        }
+        const gone = await shows("owner", "[[rows L1: description, status]]\nTogether: [[sum L1: amount_received_cents]].", ["description", "status", "amount_received_cents"]);
+        expect(gone.answer).toMatch(/Together: \$80\.00 \(amount received, [^\n]*, status: “paid”, refunded: 1 of 1, dispute outcome “lost”: 1 of 1\)\./u);
+        // The bank asks a second time, and this time the business keeps the money. The app shows no dispute any more, and Lou says none.
+        bank("dp_sample_again", true);
+        expect((await shows("owner", SHOWN)).answer).toMatch(/amount refunded: \$30\.00, disputed: [^\n]+\)\.$/mu);
+        bank("dp_sample_again", false, "won");
+        for (const role of ["owner", "member"] as const) {
+          const won = await shows(role, SHOWN);
+          expect(won.answer, role).toMatch(/^“Second visit” is “paid” \((?:[^\n]*, )?amount refunded: \$30\.00\)\.$/mu);
+          expect(won.answer, role).not.toMatch(/disput/u);
+        }
+        expect((await shows("owner", "[[rows L1: description, status]]\nTogether: [[sum L1: amount_received_cents]].", ["description", "status", "amount_received_cents"])).answer).not.toMatch(/disput/u);
+        // The day it began, shown by itself, would read as a dispute still open: how it ended stands beside it.
+        expect((await shows("owner", "[[L1.1.description]]: [[L1.1.disputed_at]].", ["description", "disputed_at"])).answer).toMatch(/^“Second visit”: [^\n]+ \(disputed, [^\n]*dispute outcome: “won”\)\.$/mu);
       } finally {
         h.sql(`
           delete from public.conversation_events where company_id = '${OURS}' and (payload ->> 'payment_request_id') = '${MONEY}';

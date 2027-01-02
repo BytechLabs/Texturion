@@ -4105,7 +4105,7 @@ describe("money that went back, and a payment that is disputed", () => {
     );
     // A payment nothing happened to reads as before.
     expect(shown("[[L1.3.description]] is [[L1.3.status]].", paid(), asked)).toBe("“New filter” is “paid” (customer: “Riley Marsh”).");
-    // Of a record the row leads to, what is said is that record's own and not the row's. (No link leads to a payment today: the rows here are made up.)
+    // Of a record the row leads to, what is said is that record's own. (No link leads to a payment today: the rows here are made up.)
     const led = new LouLedger(TORONTO);
     led.record(
       "query",
@@ -4118,6 +4118,51 @@ describe("money that went back, and a payment that is disputed", () => {
     // Nothing went back: $0.00 is what the record holds, and is said.
     const none = paid(TORONTO, [{ ...ROWS[0], amount_refunded_cents: 0 }]);
     expect(shown("[[L1.1.description]] is [[L1.1.status]].", none, asked)).toContain("amount refunded: $0.00)");
+  });
+
+  it("stands beside a payment that is shown only by who it is from, or by what it leads to", () => {
+    // "Who has paid?" is asked for as names. A name is the customer's and not the payment's, and alone it would read as money kept.
+    const who = new LouLedger(TORONTO);
+    who.record(
+      "query",
+      { table: "payment_requests", columns: ["contact_id.name"], where: [{ column: "status", op: "=", value: "paid" }] },
+      {
+        rows: [
+          { "contact_id.name": "Riley Marsh", "contact_id.phone_e164": "+14165550123", amount_refunded_cents: 18_000, currency: "cad", refunded_at: "2027-03-01T15:00:00.000Z", disputed_at: null },
+          { "contact_id.name": "Jo Lee", "contact_id.phone_e164": "+14165550124", amount_refunded_cents: null, currency: "cad", refunded_at: null, disputed_at: "2027-03-03T16:30:00.000Z" },
+          { "contact_id.name": "Max Roy", "contact_id.phone_e164": "+14165550125", amount_refunded_cents: null, currency: "cad", refunded_at: null, disputed_at: null },
+        ],
+        more: false,
+      },
+    );
+    const heard = ["Who has paid?"];
+    expect(shown("[[L1.1.contact_id.name]], [[L1.2.contact_id.name]] and [[L1.3.contact_id.name]] have paid.", who, heard)).toBe(
+      "“Riley Marsh” (amount refunded: $180.00), “Jo Lee” (disputed: Wednesday, March 3, 2027 at 11:30 a.m.) and “Max Roy” have paid.",
+    );
+    expect(shown("They paid:\n[[rows L1: contact_id.name]]", who, heard).split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- customer: “Riley Marsh” (amount refunded: $180.00)",
+      "- customer: “Jo Lee” (disputed: Wednesday, March 3, 2027 at 11:30 a.m.)",
+      "- customer: “Max Roy”",
+    ]);
+    // The same for every record on the way to what is shown: the row's own, and one in between. (Made up: no link leads to a payment today.)
+    const far = new LouLedger(TORONTO);
+    far.record(
+      "query",
+      { table: "payment_requests", columns: ["quote_id.contact_id.name"] },
+      { rows: [{ "quote_id.contact_id.name": "Riley Marsh", "quote_id.disputed_at": "2027-03-03T16:30:00.000Z", "quote_id.contact_id.disputed_at": "2027-03-04T16:30:00.000Z", refunded_at: "2027-03-02T15:00:00.000Z" }], more: false },
+    );
+    const told = shown("It is [[L1.1.quote_id.contact_id.name]]'s.", far, ["Whose is the furnace payment?"]);
+    expect(told).toContain("refunded: Tuesday, March 2, 2027 at 10:00 a.m.");
+    expect(told).toContain("disputed: Wednesday, March 3, 2027 at 11:30 a.m.");
+    expect(told).toContain("disputed: Thursday, March 4, 2027 at 11:30 a.m.");
+    // And not of a record beside the way.
+    const beside = new LouLedger(TORONTO);
+    beside.record(
+      "query",
+      { table: "payment_requests", columns: ["contact_id.name"] },
+      { rows: [{ "contact_id.name": "Riley Marsh", "quote_id.disputed_at": "2027-03-03T16:30:00.000Z", refunded_at: null }], more: false },
+    );
+    expect(shown("It is [[L1.1.contact_id.name]]'s.", beside, ["Whose is the furnace payment?"])).not.toContain("disputed");
   });
 
   it("stands on every line of a list, each line with its own", () => {
@@ -4152,6 +4197,52 @@ describe("money that went back, and a payment that is disputed", () => {
     // A sum of what went back is of nothing else, and still says what is disputed.
     const back = paid(TORONTO, [ROWS[0], { ...ROWS[1], amount_refunded_cents: 2000 }].map((row) => ({ ...row })));
     expect(shown("Together: [[sum L1: amount_refunded_cents]].", back, asked)).toBe("Together: $200.00 (amount refunded, payment requests where status is “paid”, status: “paid”, disputed: 1 of 2).");
+  });
+
+  it("says how a dispute ended, and nothing of one the business won", () => {
+    const DISPUTED = { ...ROWS[1], refunded_at: null };
+    const after = (outcome: string | null, showing: LouShowing = TORONTO): LouLedger => paid(showing, [{ ...DISPUTED, dispute_outcome: outcome }]);
+    const STANDS = "[[L1.1.description]] is [[L1.1.status]].";
+    // While the bank decides, the day it began to ask.
+    expect(shown(STANDS, after(null), asked)).toBe("“Duct cleaning” is “paid” (customer: “Riley Marsh”, disputed: Wednesday, March 3, 2027 at 11:30 a.m.).");
+    // Lost: the money is gone. That is said, and the day no longer.
+    expect(shown(STANDS, after("lost"), asked)).toBe("“Duct cleaning” is “paid” (customer: “Riley Marsh”, dispute outcome: “lost”).");
+    expect(shown("It is from [[L1.1.contact_id.name]].", after("lost"), asked)).toBe("It is from “Riley Marsh” (dispute outcome: “lost”).");
+    expect(shown(STANDS, after("lost", MONTREAL), ["Qu'est-ce que Riley a payé?"])).toBe("« Duct cleaning » is « paid » (client: « Riley Marsh », issue de la contestation: « lost »).");
+    // Won: the money is where it was, the app shows no dispute any more, and nothing is said.
+    expect(shown(STANDS, after("won"), asked)).toBe("“Duct cleaning” is “paid” (customer: “Riley Marsh”).");
+    // Unless the day is shown, which alone would read as a dispute still open. Then how it ended stands beside it, won or lost.
+    const DAY = "[[L1.1.description]]: [[L1.1.disputed_at]].";
+    expect(shown(DAY, after("won"), asked)).toBe("“Duct cleaning”: Wednesday, March 3, 2027 at 11:30 a.m. (disputed, customer: “Riley Marsh”, dispute outcome: “won”).");
+    expect(shown(DAY, after("lost"), asked)).toBe("“Duct cleaning”: Wednesday, March 3, 2027 at 11:30 a.m. (disputed, customer: “Riley Marsh”, dispute outcome: “lost”).");
+    expect(shown(DAY, after(null), asked)).toBe("“Duct cleaning”: Wednesday, March 3, 2027 at 11:30 a.m. (disputed, customer: “Riley Marsh”).");
+    // What Lou shows of it itself is said once.
+    expect(shown("[[L1.1.description]]: [[L1.1.dispute_outcome]].", after("lost"), asked)).toBe("“Duct cleaning”: “lost” (dispute outcome, customer: “Riley Marsh”).");
+    // An ending nobody wrote words for is not taken for money that stayed.
+    expect(shown(STANDS, after("withdrawn"), asked)).toContain("dispute outcome: “withdrawn”)");
+    // A list, each line with its own. A sum counts a dispute while the bank decides and one that was lost, each as what it is, and not one that was won.
+    const four = paid(TORONTO, [
+      { ...DISPUTED, description: "Lost one", dispute_outcome: "lost" },
+      { ...DISPUTED, description: "Won one", dispute_outcome: "won" },
+      { ...DISPUTED, description: "Open one", dispute_outcome: null },
+      { ...ROWS[2], dispute_outcome: null },
+    ]);
+    expect(shown("The requests:\n[[rows L1: description]]", four, asked).split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- “Lost one” (customer: “Riley Marsh”, dispute outcome: “lost”)",
+      "- “Won one” (customer: “Riley Marsh”)",
+      "- “Open one” (customer: “Riley Marsh”, disputed: Wednesday, March 3, 2027 at 11:30 a.m.)",
+      "- “New filter” (customer: “Riley Marsh”)",
+    ]);
+    expect(shown("Together: [[sum L1: amount_cents]].", four, asked)).toBe(
+      "Together: $310.00 (amount, payment requests where status is “paid”, status: “paid”, disputed: 1 of 4, dispute outcome “lost”: 1 of 4).",
+    );
+    // Only money is counted so: a sum of anything else says nothing of it. (Made up: no other table holds these columns.)
+    const scores = new LouLedger(TORONTO);
+    scores.record("query", { table: "job_ratings", columns: ["score"] }, { rows: [{ score: 4, disputed_at: "2027-03-03T16:30:00.000Z" }, { score: 5, disputed_at: null }], more: false });
+    expect(shown("Together: [[sum L1: score]].", scores, ["How did we score?"])).toBe("Together: 9 (rating, ratings, all of them).");
+    expect(shown("Ensemble : [[sum L1: amount_cents]].", paid(MONTREAL, [{ ...DISPUTED, dispute_outcome: "lost" }]), ["Qu'est-ce que Riley a payé?"]).replaceAll(/[\u00A0\u202F]/gu, " ")).toBe(
+      "Ensemble : 90,00 $ (montant, demandes de paiement où statut est « paid », statut: « paid », issue de la contestation « lost »: 1 sur 1).",
+    );
   });
 
   it("stands under a draft that is filled in from that payment, and beside the status the person's word is set against", () => {

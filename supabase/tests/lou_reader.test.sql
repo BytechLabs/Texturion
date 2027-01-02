@@ -389,7 +389,7 @@ begin
       ('company_members', 'company_id, created_at, deactivated_at, id, role, user_id'),
       ('job_ratings', 'answered_at, asked_at, company_id, contact_id, conversation_id, created_at, id, score, task_id'),
       ('on_call_shifts', 'company_id, ends_at, id, phone_number_id, starts_at, user_id'),
-      ('payment_requests', 'amount_cents, amount_received_cents, amount_refunded_cents, cancelled_at, cancelled_by, company_id, contact_id, conversation_id, created_at, created_by, currency, description, disputed_at, expires_at, id, message_id, paid_at, paid_by, quote_id, refunded_at, reminded_at, status, updated_at'),
+      ('payment_requests', 'amount_cents, amount_received_cents, amount_refunded_cents, cancelled_at, cancelled_by, company_id, contact_id, conversation_id, created_at, created_by, currency, description, dispute_answer_by, dispute_outcome, disputed_at, expires_at, id, message_id, paid_at, paid_by, quote_id, refunded_at, reminded_at, status, updated_at'),
       ('phone_numbers', 'company_id, country, created_at, id, label, number_e164, status, timezone')
     ) as l(relname, cols)
   loop

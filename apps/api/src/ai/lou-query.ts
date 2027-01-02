@@ -48,7 +48,10 @@ export const LOU_QUERY_ROWS = 50;
  * What can happen to money after it came in, by the columns that say so: it went back, some of
  * it or all, or the customer's bank is asking about it. Read beside anything of such a record.
  */
-export const LOU_SINCE_PAID: readonly string[] = ["amount_refunded_cents", "refunded_at", "disputed_at"];
+export const LOU_SINCE_PAID: readonly string[] = ["amount_refunded_cents", "refunded_at", "disputed_at", "dispute_outcome"];
+
+/** How a dispute ended where the business kept the money: the one ending that leaves nothing to say of the payment. */
+export const LOU_DISPUTE_WON = "won";
 /** Rows given when the model does not say how many. */
 export const LOU_QUERY_DEFAULT_ROWS = 20;
 /** The most columns and the most conditions in one query. */
@@ -77,19 +80,19 @@ export const LOU_TABLE_WORDS: Readonly<Record<string, string>> = {
   messages: "texts in and out, and the crew's notes in a conversation",
   on_call_shifts: "who is on call now or later; no phone number means every number",
   opt_outs: "numbers that asked for no texts",
-  payment_requests: "payment requests sent to customers, and whether they were paid",
+  payment_requests: "payment requests to customers",
   phone_numbers: "the business's phone numbers",
   profiles: "each crew member's name, by user id",
-  quotes: "quotes sent to customers, and whether they were accepted",
+  quotes: "prices offered to customers",
   scheduled_messages: "texts set to go out later",
   tags: "the business's tags",
   task_assignees: "who is assigned to which task",
   task_comments: "the crew's comments on a task",
-  task_events: "what changed on a task, and by whom",
-  task_schedule_blocks: "when a task is booked on the planner, and for whom",
+  task_events: "what changed on a task",
+  task_schedule_blocks: "when a task is booked, and for whom",
   task_series: "how a task repeats",
   task_tags: "tags on a task",
-  tasks: "work to do, with its due time, its address and whether it is done",
+  tasks: "work to do",
   templates: "texts the crew reuses",
 };
 
@@ -691,12 +694,18 @@ export function louQuerySql(given: Record<string, unknown>, zone = "UTC", kept =
       if (!wanted.has(keyOf(status))) wanted.set(keyOf(status), status);
     }
     // Nor anything of a record that money came in for without what happened to that money since: "paid" beside a
-    // payment that was refunded, or that the customer's bank is asking about, would read as money kept.
-    for (const what of LOU_SINCE_PAID) {
-      const kind = own(own(LOU_READABLE, read.table), what);
-      if (kind === undefined) continue;
-      const after = { ...read, column: what, kind };
-      sinceOf.set(keyOf(after), after);
+    // payment that was refunded, or that the customer's bank is asking about, would read as money kept. That goes
+    // for the record looked up and for each one on the way to the column, not only the one the column is in:
+    // "who has paid" is asked for as a customer's name, and a name is the customer's, not the payment's.
+    for (let upTo = 0; upTo <= read.links.length; upTo += 1) {
+      const links = read.links.slice(0, upTo);
+      const holder = links.at(-1)?.table ?? table;
+      for (const what of LOU_SINCE_PAID) {
+        const kind = own(own(LOU_READABLE, holder), what);
+        if (kind === undefined) continue;
+        const after = { links, table: holder, column: what, kind };
+        sinceOf.set(keyOf(after), after);
+      }
     }
     // Nor a customer's name without the link it was reached by, and the customer's number. An empty name alone
     // would not say which it is: no customer, a customer saved with no name, or one this person cannot read.

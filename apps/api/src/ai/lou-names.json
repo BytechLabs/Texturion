@@ -111,6 +111,8 @@
     "dispatch_estimate": ["estimate", "estimation"],
     "dispatch_windows": ["time windows", "plages horaires"],
     "display_name": ["name", "nom"],
+    "dispute_answer_by": ["dispute answer due", "réponse à la contestation due"],
+    "dispute_outcome": ["dispute outcome", "issue de la contestation"],
     "disputed_at": ["disputed", "contestation"],
     "done_at": ["finished", "achèvement"],
     "due_at": ["due", "échéance"],
