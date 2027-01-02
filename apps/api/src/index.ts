@@ -140,6 +140,7 @@ import { pruneAuditLog } from "./audit/retention";
 import { pruneNotMeLinks, sweepStoppedWorkspaces } from "./auth/not-me";
 import { doSupportWork } from "./auth/support-requests";
 import { pruneUserSessions } from "./auth/session-retention";
+import { mcpRoutes } from "./connected-apps/mcp";
 import { appAuthorizeRoutes } from "./connected-apps/oauth-authorize";
 import { appOAuthRoutes } from "./connected-apps/oauth-token";
 import { sweepAppCounts, sweepAppTokens } from "./connected-apps/sweeps";
@@ -433,6 +434,7 @@ app.route("/", publicApiRoutes);
 // our own sign-in's under /auth/v1, and not there until the token check has keys.
 app.route("/", appOAuthRoutes);
 app.route("/", appAuthorizeRoutes);
+app.route("/", mcpRoutes);
 app.route("/v1", scheduledMessageRoutes);
 app.route("/v1", appointmentReminderRoutes); // #237 reminder rules
 app.route("/v1", onCallRoutes); // #244 rota + acknowledge

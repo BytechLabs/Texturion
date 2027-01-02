@@ -201,6 +201,36 @@ describe("middleware order on /v1/* (CORS → JWT → company context)", () => {
   });
 });
 
+describe("the address an AI app talks to, on the whole server", () => {
+  // The real list holds no app that works there, so the real server has no such address, keys or no keys.
+  const spelled = btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, index) => (index * 7 + 31) % 256)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+  const withKeys = { ...env, APP_TOKEN_CHECK_KEYS: JSON.stringify({ "1": spelled }), APP_TOKEN_CHECK_ACTIVE_KEY: "1" };
+
+  it.each([
+    ["POST", "/mcp"],
+    ["GET", "/mcp"],
+    ["GET", "/.well-known/oauth-protected-resource/mcp"],
+  ])("is not there yet: %s %s is any other missing route, and asks nothing of anything", async (method, path) => {
+    const asked = vi.fn(async () => Response.json([]));
+    vi.stubGlobal("fetch", asked);
+    for (const settings of [env, withKeys]) {
+      const res = await app.request(
+        path,
+        { method, headers: { Authorization: `Bearer lnx_app_${"a".repeat(43)}` } },
+        settings,
+      );
+      expect(res.status).toBe(404);
+      await expect(res.json()).resolves.toEqual({ error: { code: "not_found", message: "No such route." } });
+      expect(res.headers.get("WWW-Authenticate")).toBeNull();
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    }
+    expect(asked).not.toHaveBeenCalled();
+  });
+});
+
 describe("CORS (SPEC §7: exact origin, enumerated methods/headers, none on /webhooks/*)", () => {
   it("answers a preflight for the exact APP_ORIGIN without requiring auth", async () => {
     stubFetch(); // preflight must not hit JWT/JWKS at all
@@ -448,6 +478,9 @@ describe("route inventory (SPEC §7: every built sub-app mounted under /v1)", ()
     ["GET", "/.well-known/oauth-authorization-server"],
     ["POST", "/oauth/token"],
     ["GET", "/oauth/authorize"],
+    // where an AI app talks to us, and the document that says who issues its tokens
+    ["GET", "/.well-known/oauth-protected-resource/mcp"],
+    ["ALL", "/mcp"],
     // webhooks (unversioned, outside the /v1 chain)
     ["POST", "/webhooks/telnyx"],
     ["POST", "/webhooks/stripe"],
