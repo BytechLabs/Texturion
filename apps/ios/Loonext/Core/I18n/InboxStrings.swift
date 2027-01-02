@@ -353,8 +353,6 @@ enum InboxStrings {
             "inbox.responseDuringHours": "While open",
             "inbox.responseAfterHours": "While closed",
             "inbox.responseMemberFallback": "Member",
-            "inbox.responseUnansweredHint":
-                "Opens the inbox filtered to conversations nobody has answered",
             "inbox.responseSplitTruncated": "Hours are from your latest {limit} new customers.",
 
             // --- Satisfaction (#313 SatisfactionCard.swift) ------------------------------------------
@@ -737,9 +735,6 @@ enum InboxStrings {
             "inbox.responseDuringHours": "Pendant l'ouverture",
             "inbox.responseAfterHours": "En dehors de l'ouverture",
             "inbox.responseMemberFallback": "Membre",
-            "inbox.responseUnansweredHint":
-                "Ouvre la boîte de réception filtrée sur les conversations sans "
-                + "réponse",
             "inbox.responseSplitTruncated": "Les heures portent sur vos {limit} derniers nouveaux clients.",
 
             // --- Satisfaction (#313 SatisfactionCard.swift) ------------------------------------------

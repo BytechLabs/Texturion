@@ -9,6 +9,24 @@ import { cn } from "@/lib/utils";
 
 const AsLine = createContext(false);
 
+/** How the panels stood when somebody left the page. A reload forgets. */
+const leftAs = new Map<string, unknown>();
+
+/** For a test, which starts the page again and again without a reload. */
+export const forgetPanels = () => leftAs.clear();
+
+/** State that Back finds as it was, so somebody can work down a list and not start over after each. */
+export function useLeftAs<T>(key: string, initial: T): [T, (next: T) => void] {
+  const [value, setValue] = useState<T>(() => (leftAs.has(key) ? (leftAs.get(key) as T) : initial));
+  return [
+    value,
+    (next) => {
+      leftAs.set(key, next);
+      setValue(next);
+    },
+  ];
+}
+
 /** D262: the panels nobody has opened for good, a line each in one card. */
 export function PanelLines({ children }: { children: React.ReactNode }) {
   return (
@@ -58,7 +76,9 @@ export function Section({
 }) {
   const asLine = use(AsLine);
   const bodyId = useId();
-  const [open, setOpen] = useState(startsOpen);
+  const [wasOpen, setOpen] = useLeftAs(`open ${label}`, false);
+  const [pressed, setPressed] = useState(false);
+  const open = wasOpen || (startsOpen && !pressed);
   const section = useRef<HTMLElement>(null);
   const wrong = failure ?? alert;
   const body = padded ? "p-4" : "divide-y divide-app-line";
@@ -66,12 +86,17 @@ export function Section({
   // Low on a phone the rows open behind the bar, and it looks as if nothing happened.
   // The page grows a moment after the panel does, and can't scroll past its old end until then.
   useEffect(() => {
-    if (!asLine || !open || startsOpen) return;
+    if (!asLine || !open || !pressed) return;
     const timer = window.setTimeout(() => {
       section.current?.scrollIntoView({ behavior: reducedMotionScrollBehavior(), block: "nearest" });
     }, 100);
     return () => window.clearTimeout(timer);
-  }, [asLine, open, startsOpen]);
+  }, [asLine, open, pressed]);
+
+  function toggle() {
+    setPressed(true);
+    setOpen(!open);
+  }
 
   if (!opens) {
     return (
@@ -94,7 +119,7 @@ export function Section({
             type="button"
             aria-expanded={open}
             aria-controls={bodyId}
-            onClick={() => setOpen((was) => !was)}
+            onClick={toggle}
             className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left transition-colors duration-150 ease-out hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <span className="min-w-0 flex-1">

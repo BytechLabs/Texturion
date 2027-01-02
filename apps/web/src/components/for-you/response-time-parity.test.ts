@@ -170,25 +170,25 @@ describe("#239 response-time copy is the same on every client", () => {
     }
   });
 
-  it("#508: the unanswered row goes somewhere on every platform", () => {
-    // The gap this closes: web linked the row and both phones rendered the same
-    // sentence inert, so the laptop offered a way to act on the leak and the
-    // phone in the van did not.
-    // It is among the details now (D262): the leads themselves head the page.
-    // The callback must be INVOKED as the row's action, not merely mentioned.
-    // A bare /onOpenUnanswered/ was the first version of this and it could not
-    // fail: the identifier also appears on the public parameter, on the forward
-    // into the private body, and on that body's own parameter. Deleting the tap
-    // handler — which is exactly the inert row #508 fixed — left three matches
-    // behind and the guard green.
+  it("#508/D380: names the unanswered ones on every platform, and says where the rest are", () => {
+    // The gap this closes: web linked the count and both phones rendered the same
+    // sentence inert. The link went to who waits now, which is another list than
+    // the one that was counted, so the people themselves stand there since D380.
+    // The callbacks must be INVOKED as a row's action, not merely mentioned.
     const DESTINATION: Record<string, RegExp> = {
-      web: /href="\/inbox\?awaiting=true"/,
-      android: /OpenRow\(buildUnansweredLine\([^)]+\), onOpen = onOpenUnanswered\)/,
-      ios: /Button\(action: onOpenUnanswered\)/,
+      web: /<SeeAll [^>]*href="\/inbox\?awaiting=true"/,
+      android: /SeeAllRow\([^\n]+, onOpenUnanswered\)/,
+      ios: /SeeAllRow\([^]{0,200}?onPress: onOpenUnanswered/,
+    };
+    const PERSON: Record<string, RegExp> = {
+      web: /href=\{`\/inbox\/\$\{row\.conversation_id\}`\}/,
+      android: /onOpen = \{ onOpenConversation\(row\.conversation_id\) \}/,
+      ios: /onOpen: \{ onOpenConversation\(row\.conversation_id\) \}/,
     };
     for (const [platform, path] of Object.entries(SOURCES)) {
       const text = readFileSync(path, "utf8");
       expect(text, platform).toMatch(DESTINATION[platform]);
+      expect(text, platform).toMatch(PERSON[platform]);
     }
   });
 
@@ -241,7 +241,7 @@ describe("#239 response-time copy is the same on every client", () => {
       structAt,
       iosSource.indexOf("var body", structAt),
     );
-    expect(iosProps).toMatch(/let onOpenUnanswered:\s*\(\)\s*->\s*Void/);
+    expect(iosProps).toMatch(/let onOpenUnanswered:\s*@MainActor \(\)\s*->\s*Void/);
     expect(
       iosProps,
       "onOpenUnanswered is defaulted or optional on ResponseTimeCard, which is " +

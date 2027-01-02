@@ -16,6 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +30,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ResponseTimeReport
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.Segment
 import com.loonext.android.ui.common.SegmentedControl
 import com.loonext.android.ui.common.SegmentedSize
@@ -87,15 +92,9 @@ fun ResponseTimeCard(
     report: ResponseTimeReport?,
     days: Int,
     onWindow: (Int) -> Unit,
-    /**
-     * #508: into the inbox, filtered to the leads this row is counting.
-     *
-     * REQUIRED. It was nullable-with-a-default and `ForYouTab` never passed it,
-     * so the row named the leak and offered no way to act on it while web
-     * linked the same sentence — the parity gap the issue is about. A default of
-     * null on a navigation callback turns "nobody wired this" into a silently
-     * inert row instead of a compile error (#503).
-     */
+    /** One of the people it names. */
+    onOpenConversation: (String) -> Unit,
+    /** #508: the inbox, for those past the hundred it names. No default: a way in nobody wired is a dead row. */
     onOpenUnanswered: () -> Unit,
 ) {
     val locale = LocalAppLocale.current
@@ -110,12 +109,15 @@ fun ResponseTimeCard(
                     t("inbox.responseLoading"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(16.dp),
                 )
 
             !report.hasLeads -> NoLeadHeadline(report)
 
-            else -> ResponseTimeBody(report, onOpenUnanswered)
+            else -> {
+                ResponseTimeBody(report)
+                UnansweredRows(report, onOpenConversation, onOpenUnanswered)
+            }
         }
     }
 }
@@ -143,17 +145,14 @@ private fun NoLeadHeadline(report: ResponseTimeReport) = Text(
     t("inbox.responseNoLeads", "days" to report.window.days.toString()),
     style = MaterialTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(14.dp),
+    modifier = Modifier.padding(16.dp),
 )
 
 @Composable
-private fun ResponseTimeBody(
-    report: ResponseTimeReport,
-    onOpenUnanswered: () -> Unit,
-) {
+private fun ResponseTimeBody(report: ResponseTimeReport) {
     val locale = LocalAppLocale.current
 
-    Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 10.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 ResponseTimeFormat.format(report.median_seconds, locale),
@@ -187,23 +186,20 @@ private fun ResponseTimeBody(
             )
         }
     }
-    ResponseTimeRows(report, onOpenUnanswered)
+    ResponseTimeRows(report)
 }
 
-/** What to do something about, then where the time goes. */
+/** Where the time goes. */
 @Composable
-private fun ResponseTimeRows(report: ResponseTimeReport, onOpenUnanswered: () -> Unit) {
+private fun ResponseTimeRows(report: ResponseTimeReport) {
     val locale = LocalAppLocale.current
     // Half of a split says what the figure above already does.
     val hasBothHalves = report.business_hours.leads > 0 && report.after_hours.leads > 0
     val members = report.by_member.orEmpty()
-    if (report.unanswered == 0 && !hasBothHalves && report.by_number.isEmpty() && members.isEmpty()) return
+    if (!hasBothHalves && report.by_number.isEmpty() && members.isEmpty()) return
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-        if (report.unanswered > 0) {
-            OpenRow(buildUnansweredLine(report.unanswered, locale), onOpen = onOpenUnanswered)
-        }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         if (hasBothHalves) {
             DetailRow(
                 t("inbox.responseDuringHours"),
@@ -235,6 +231,40 @@ private fun ResponseTimeRows(report: ResponseTimeReport, onOpenUnanswered: () ->
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
+    }
+}
+
+/** Who they are, so somebody can still write or call (D380). Answering one takes them off. */
+@Composable
+private fun UnansweredRows(report: ResponseTimeReport, onOpenConversation: (String) -> Unit, onOpenUnanswered: () -> Unit) {
+    if (report.unanswered == 0) return
+    var showsAll by rememberSaveable { mutableStateOf(false) }
+    val named = report.unanswered_customers
+    val rows = if (showsAll) named else named.firstMenuRows()
+    // The server names the newest hundred.
+    val rest = report.unanswered - named.size
+
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    Text(
+        buildUnansweredLine(report.unanswered, LocalAppLocale.current),
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+    )
+    rows.forEachIndexed { index, row ->
+        if (index > 0) RowDivider()
+        PersonRow(
+            name = row.contact.name,
+            phone = row.contact.phone_e164,
+            detail = null,
+            at = row.opened_at,
+            onOpen = { onOpenConversation(row.conversation_id) },
+        )
+    }
+    if (rows.size < named.size) {
+        ShowAllRow(named.size) { showsAll = true }
+    } else if (rest > 0) {
+        SeeAllRow(t("inbox.forYouMoreInInbox", "count" to rest.toString()), onOpenUnanswered)
     }
 }
 

@@ -2,10 +2,10 @@
 
 import { firstNeeds, NEEDS_SHOWN } from "@loonext/shared";
 import { BellRing, CalendarClock, Check, MessageCircleDashed, MessageCircleOff, MessageCircleWarning, PhoneMissed, TriangleAlert, Voicemail } from "lucide-react";
-import { useState } from "react";
 import { toast } from "sonner";
 
 import { Avatar, Row, SeeAll, ShowAll, Sign, TickRow } from "@/components/for-you/row";
+import { useLeftAs } from "@/components/for-you/section";
 import { MyTaskRow } from "@/components/for-you/task-rows";
 import { useTaskClock } from "@/components/tasks/task-clock";
 import { offerLine } from "@/components/thread/use-work";
@@ -184,7 +184,7 @@ export function NeedsYouList({
   emptyTitle: string;
 }) {
   const t = useT();
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useLeftAs("needs", false);
   const offers = new Map(useVisitOffers().flatMap((offer) => offer.picked === null ? [] : [[offer.conversation_id, offer]]));
   // Beside the lines on a computer there is room for more.
   const room = useIsXl() ? 2 * NEEDS_SHOWN : NEEDS_SHOWN;

@@ -16,27 +16,26 @@
  * nothing to compare to there is no arc, and no sentence about that either.
  *
  * *Applying: Loss Aversion — the unanswered count is framed as leads nobody
- * answered, not as a neutral "response rate", and it links into the inbox where
- * something can be done about it. A metric that only congratulates is a metric
+ * answered, not as a neutral "response rate", and it names them, so something
+ * can be done about it (D380). A metric that only congratulates is a metric
  * nobody acts on.*
  *
  * HONESTY IS A DESIGN CONSTRAINT HERE. A window with no answered lead shows an em
  * dash instead of "0 sec", and a workspace that got SLOWER is told so. A number
  * that only ever improves is the fastest way to end the metric's usefulness.
  */
-import { ArrowRight } from "lucide-react";
-import { formatPhone } from "@/lib/format/phone";
-import Link from "next/link";
-import { useState } from "react";
-
-import { Section } from "@/components/for-you/section";
+import { firstMenuRows } from "@/components/for-you/menu-row";
+import { Avatar, Row, SeeAll, ShowAll } from "@/components/for-you/row";
+import { Section, useLeftAs } from "@/components/for-you/section";
 import { LoadError } from "@/components/ui/load-error";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { useResponseTime } from '@/lib/api/reports';
 import type { ResponseTimeReport, ResponseTimeWindow } from '@/lib/api/reports';
+import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 import { formatResponseTime, responseArcDirection } from "@loonext/shared";
 import { cn } from "@/lib/utils";
 
@@ -100,7 +99,7 @@ export function comparison(report: ResponseTimeReport, t: Translate): string | n
   return arcSentence(report, t) ?? (compared ? t("inbox.responseNoArcSame") : null);
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <span className="text-[13px] text-app-muted-2">{label}</span>
@@ -109,13 +108,33 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** A figure somebody can act on. The leads themselves are in the list at the top of the page. */
-function InboxLink({ href, children }: { href: string; children: React.ReactNode }) {
+/** Who they are, so somebody can still write or call (D380). Answering one takes them off. */
+function Unanswered({ report, t }: { report: ResponseTimeReport; t: Translate }) {
+  const [showAll, setShowAll] = useLeftAs("unanswered", false);
+  const { unanswered, unanswered_customers: named = [] } = report;
+  if (unanswered === 0) return null;
+  const rows = showAll ? named : firstMenuRows(named);
+  // The server names the newest hundred.
+  const rest = unanswered - named.length;
   return (
-    <Link href={href} className="flex items-center gap-2 rounded-app-ctrl py-2 text-[13px] font-medium text-app-ink hover:underline">
-      <span className="flex-1">{children}</span>
-      <ArrowRight className="size-4 shrink-0 text-app-muted-2" strokeWidth={1.75} aria-hidden />
-    </Link>
+    <div>
+      <p className="px-4 pb-1 pt-3 text-[13px] font-medium text-app-ink">{unansweredLine(unanswered, t)}</p>
+      <div className="divide-y divide-app-line">
+        {rows.map((row) => (
+          <Row
+            key={row.conversation_id}
+            href={`/inbox/${row.conversation_id}`}
+            lead={<Avatar name={contactDisplayName(row.contact, t)} />}
+            title={contactDisplayName(row.contact, t)}
+            figure={<Timestamp at={row.opened_at} style="short" />}
+          />
+        ))}
+        {rows.length < named.length && <ShowAll count={named.length} onShow={() => setShowAll(true)} />}
+        {rows.length === named.length && rest > 0 && (
+          <SeeAll label={t("inbox.forYouMoreInInbox", { count: String(rest) })} href="/inbox?awaiting=true" />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -127,30 +146,29 @@ function NoLeadHeadline({ report, t }: { report: ResponseTimeReport; t: Translat
   );
 }
 
-/** What to do something about, then where the time goes. */
-function Rows({ report, t }: { report: ResponseTimeReport; t: Translate }) {
-  const { unanswered, business_hours: open, after_hours: closed, by_number: numbers, by_member: members } = report;
+/** Where the time goes. */
+function Figures({ report, t }: { report: ResponseTimeReport; t: Translate }) {
+  const { business_hours: open, after_hours: closed, by_number: numbers, by_member: members } = report;
   // Half of a split says what the figure above already does.
   const hasBothHalves = open.leads > 0 && closed.leads > 0;
-  if (!unanswered && !hasBothHalves && numbers.length === 0 && !members?.length) return null;
+  if (!hasBothHalves && numbers.length === 0 && !members?.length) return null;
   return (
-    <div className="border-t border-app-line-soft px-4 py-2">
-      {unanswered > 0 && <InboxLink href="/inbox?awaiting=true">{unansweredLine(unanswered, t)}</InboxLink>}
+    <div className="px-4 py-2">
       {hasBothHalves && (
         <>
-          <Row label={t("inbox.responseDuringHours")} value={inWords(t, open.median_seconds)} />
-          <Row label={t("inbox.responseAfterHours")} value={inWords(t, closed.median_seconds)} />
+          <Figure label={t("inbox.responseDuringHours")} value={inWords(t, open.median_seconds)} />
+          <Figure label={t("inbox.responseAfterHours")} value={inWords(t, closed.median_seconds)} />
         </>
       )}
       {/* #482: only when leads arrived on more than one number, slowest first. The server decides. */}
       <div className={cn(hasBothHalves && numbers.length > 0 && "pt-2")}>
         {numbers.map((number) => (
-          <Row key={number.phone_number_id} label={number.label ?? formatPhone(number.number_e164)} value={inWords(t, number.median_seconds)} />
+          <Figure key={number.phone_number_id} label={number.label ?? formatPhone(number.number_e164)} value={inWords(t, number.median_seconds)} />
         ))}
       </div>
       <div className={cn((hasBothHalves || numbers.length > 0) && members?.length && "pt-2")}>
         {members?.map((member) => (
-          <Row
+          <Figure
             key={member.user_id}
             label={member.name ?? t("inbox.responseMemberFallback")}
             value={inWords(t, member.median_seconds)}
@@ -168,7 +186,7 @@ function Rows({ report, t }: { report: ResponseTimeReport; t: Translate }) {
 
 export function ResponseTimeCard() {
   const t = useT();
-  const [chosenDays, setChosenDays] = useState<ResponseTimeWindow | null>(null);
+  const [chosenDays, setChosenDays] = useLeftAs<ResponseTimeWindow | null>("response days", null);
   const days = chosenDays ?? DEFAULT_WINDOW;
   const report = useResponseTime(days);
 
@@ -228,7 +246,8 @@ export function ResponseTimeCard() {
               );
             })()}
           </div>
-        <Rows report={report.data} t={t} />
+        <Figures report={report.data} t={t} />
+        <Unanswered report={report.data} t={t} />
       </>
     );
   }

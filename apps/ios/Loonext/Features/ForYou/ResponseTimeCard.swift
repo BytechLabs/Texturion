@@ -10,7 +10,7 @@ import SwiftUI
 ///
 /// Applying: Meaningful Highlights & Context — never just show the stat; package
 /// it into a highlight the owner feels. Loss Aversion — the unanswered leads are
-/// named as new customers nobody answered, because a metric that only congratulates is one
+/// named, one by one, because a metric that only congratulates is one
 /// nobody acts on.
 ///
 /// PARITY. Word-for-word identical copy to web's `response-time-card.tsx` and
@@ -86,12 +86,10 @@ struct ResponseTimeCard: View {
     let report: ResponseTimeReport?
     let days: Int
     let onWindow: (Int) -> Void
-    /// #508: into the inbox, filtered to the leads this card is counting.
-    ///
-    /// A `let` with no default, like every other navigation callback here: the
-    /// row named the leak and offered no way to act on it while web linked the
-    /// same sentence, and a default is what lets that ship (#503).
-    let onOpenUnanswered: () -> Void
+    /// One of the people it names.
+    let onOpenConversation: @MainActor (String) -> Void
+    /// #508: the inbox, for those past the hundred it names. No default: a way in nobody wired is a dead row.
+    let onOpenUnanswered: @MainActor () -> Void
 
     /// #228. Every sentence on this card now comes from the catalogue.
     /// `response-time-parity.test.ts` reads the Swift card AND
@@ -100,6 +98,7 @@ struct ResponseTimeCard: View {
     /// find it.
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
+    @State private var showsAll = false
 
     var body: some View {
         PanelSection(
@@ -117,7 +116,7 @@ struct ResponseTimeCard: View {
                 Text(AppStrings.translate(appLocale, "inbox.responseLoading"))
                     .font(.golos(13))
                     .foregroundStyle(BrandColor.muted600)
-                    .padding(14)
+                    .padding(16)
             }
         }
     }
@@ -126,7 +125,7 @@ struct ResponseTimeCard: View {
         Text(AppStrings.translate(appLocale, "inbox.responseNoLeads", ["days": String(report.window.days)]))
             .font(.golos(13))
             .foregroundStyle(BrandColor.muted600)
-            .padding(14)
+            .padding(16)
     }
 
     @ViewBuilder
@@ -156,25 +155,23 @@ struct ResponseTimeCard: View {
                     )
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.top, 13)
         .padding(.bottom, 10)
         rows(for: report)
+        if report.unanswered > 0 { unansweredRows(report) }
     }
 
-    /// What to do something about, then where the time goes.
+    /// Where the time goes.
     @ViewBuilder
     private func rows(for report: ResponseTimeReport) -> some View {
         // Half of a split says what the figure above already does.
         let hasBothHalves = report.business_hours.leads > 0 && report.after_hours.leads > 0
         let numbers = report.by_number ?? []
         let members = report.by_member ?? []
-        if report.unanswered > 0 || hasBothHalves || !numbers.isEmpty || !members.isEmpty {
+        if hasBothHalves || !numbers.isEmpty || !members.isEmpty {
             Divider().overlay(BrandColor.muted250)
             VStack(alignment: .leading, spacing: 0) {
-                if report.unanswered > 0 {
-                    inboxRow(responseUnansweredLine(report.unanswered, appLocale))
-                }
                 if hasBothHalves {
                     detailRow(
                         AppStrings.translate(appLocale, "inbox.responseDuringHours"),
@@ -207,25 +204,42 @@ struct ResponseTimeCard: View {
                     .padding(.top, 4)
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
             .padding(.vertical, 6)
         }
     }
 
-    /// A figure somebody can act on. The leads themselves are in the list at the top of the page.
-    private func inboxRow(_ said: String) -> some View {
-        Button(action: onOpenUnanswered) {
-            HStack(spacing: 8) {
-                Text(said)
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.right").accessibilityHidden(true)
-            }
+    /// Who they are, so somebody can still write or call (D380). Answering one takes them off.
+    @ViewBuilder
+    private func unansweredRows(_ report: ResponseTimeReport) -> some View {
+        let named = report.unanswered_customers ?? []
+        let rows = showsAll ? named : named.firstMenuRows
+        // The server names the newest hundred.
+        let rest = report.unanswered - named.count
+        Divider().overlay(BrandColor.muted250)
+        Text(responseUnansweredLine(report.unanswered, appLocale))
             .font(.golos(13, weight: .medium))
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+        ForEach(rows) { row in
+            if row.id != rows.first?.id { RowDivider() }
+            PersonRow(
+                name: row.contact.name,
+                phone: row.contact.phone_e164,
+                detail: nil,
+                at: row.opened_at,
+                onOpen: { onOpenConversation(row.conversation_id) }
+            )
         }
-        .buttonStyle(.plain)
-        .accessibilityHint(AppStrings.translate(appLocale, "inbox.responseUnansweredHint"))
+        if rows.count < named.count {
+            ShowAllRow(count: named.count) { showsAll = true }
+        } else if rest > 0 {
+            SeeAllRow(
+                label: AppStrings.translate(appLocale, "inbox.forYouMoreInInbox", ["count": String(rest)]),
+                onPress: onOpenUnanswered
+            )
+        }
     }
 
     private func detailRow(_ label: String, _ value: String) -> some View {

@@ -320,6 +320,7 @@ struct ForYouPage<Banner: View, Referral: View>: View {
                 report: content.responseTime,
                 days: content.reportDays,
                 onWindow: actions.pickReportDays,
+                onOpenConversation: actions.openConversation,
                 onOpenUnanswered: actions.openUnanswered
             )
         case "satisfaction":

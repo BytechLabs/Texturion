@@ -14,6 +14,7 @@ import { dayKey } from "@/components/tasks/day-keys";
 import type { CalendarAttentionItem } from "@/lib/api/calendar";
 import type { Call, ConversationSnippet, ForYou, ForYouTask, SpamReviewItem } from "@/lib/api/types";
 import { ForYouView } from "./for-you-view";
+import { forgetPanels } from "./section";
 
 // Hoisted mock state the hooks read; tests seed it before rendering.
 const state: {
@@ -276,7 +277,10 @@ beforeEach(() => {
   for (const list of [world.went, world.changed, world.saved, world.asked]) list.length = 0;
   window.location.hash = "";
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetPanels();
+});
 
 describe("the list of what needs this member", () => {
   it("says which time a customer picked in place of the number they texted", () => {
@@ -419,6 +423,7 @@ describe("the list of what needs this member", () => {
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(14);
     expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
     cleanup();
+    forgetPanels();
     state.computer = true;
     show();
     expect(screen.getAllByText("Wendy Lead")).toHaveLength(10);
@@ -740,6 +745,7 @@ describe("a page the member arranged (#736)", () => {
     fireEvent.click(line(/^Arrange this page$/));
     expect(howItShows("Recent calls").textContent).toBe("Open");
     cleanup();
+    forgetPanels();
     state.computer = true;
     show();
     fireEvent.click(line(/^Arrange this page$/));

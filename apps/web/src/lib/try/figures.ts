@@ -10,8 +10,10 @@ import { DAY } from "./company";
 const MONTH = 30 * DAY;
 const window = () => ({ days: 30, since: minutesAgo(MONTH), until: minutesAgo(0) });
 
-export const responseTime = (): ResponseTimeReport => ({
-  window: window(), leads: 21, answered: 20, unanswered: 1, median_seconds: 260, p90_seconds: 1500,
+type Unanswered = NonNullable<ResponseTimeReport["unanswered_customers"]>;
+
+export const responseTime = (unanswered: Unanswered): ResponseTimeReport => ({
+  window: window(), leads: 20 + unanswered.length, answered: 20, unanswered: unanswered.length, unanswered_customers: unanswered, median_seconds: 260, p90_seconds: 1500,
   business_hours: { leads: 17, answered: 17, median_seconds: 200 }, after_hours: { leads: 4, answered: 3, median_seconds: 1300 },
   by_number: [], by_member: null, per_member_enabled: false, baseline: null, baseline_unavailable: null, improved_by_seconds: null,
   split_truncated: false, split_row_limit: 5000,

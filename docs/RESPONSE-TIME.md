@@ -113,12 +113,15 @@ replies — only a human re-filing it, or an inbound flipping `waiting`→`open`
 so that filter meant "nobody tidied this up". A crew that answered every lead and
 never touched the status dropdown saw all of them under it; a tidy crew saw none.
 
-The destination is `?awaiting=only`, which filters on `awaiting_reply_since`: the
-#388 lead clock, set on the first inbound of a new or reopened thread and cleared
-by a human outbound. It is the LIVE twin of this count — the card reads leads
-with no response historically, the filter reads the ones still waiting now. All
-three clients send the same parameter and none defines a predicate of its own,
-which is what stops them disagreeing about a word the crew says out loud.
+The next destination was `?awaiting=only`, which filters on `awaiting_reply_since`:
+the #388 lead clock, set on the first inbound of a new or reopened thread and
+cleared by a human outbound. That was another list than the one that was counted.
+It holds everybody who waits now, old customers too, and not the new customers
+somebody closed without an answer.
+
+So the report names them itself (D380): `unanswered_customers`, newest first, from
+the same rows as the count, a hundred at most. Each name opens their conversation.
+Only when there are more than it names does the last row lead to `?awaiting=only`.
 
 ## Snoozing a thread does not change the number
 

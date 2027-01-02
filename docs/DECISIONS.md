@@ -13111,3 +13111,18 @@ Somebody who uses Loonext in French still got about forty of our emails in Engli
 - **One button, which says what it does.** A paragraph that is only "Open your inbox: https://…" becomes that button by itself. Where the answer is to write back, there is no button, because it would lead away from it. Our name stands above and below every email, so there is no "Hi" and no signature.
 - **Why a carrier turned something down is said in the words the app uses**, with how to mend it. Words of theirs that we don't know stay as they wrote them, and the French email says that they are in English. A code alone is left out.
 - **The carriers' daily limit counts from midnight to midnight Pacific time**, so that is the day our warning counts.
+
+## D380 - "4 new customers nobody answered" names the four (amends D284)
+
+For you counts the new customers who never got an answer. Pressing it opened the inbox with everybody who waits now: old
+customers too, and not the new ones somebody had closed. The names didn't match the number, and nobody could tell who the
+four were.
+
+- **They stand under the count, newest first**, with when they first wrote or called. Pressing one opens their
+  conversation. Once somebody has written, or reached them by phone, they are off it.
+- Five show until somebody asks for all. The server names a hundred; the last row says how many more there are and opens
+  the inbox.
+- **They come from the same rows as the count**, so a phone number somebody may not see leaves both.
+- They are the last thing in the panel, under how fast each phone number and each person is.
+- On the website a panel is as somebody left it when they come back from a conversation: open, with the same days and the
+  same rows. Nobody starts over after each customer. The phones did this already.
