@@ -372,7 +372,7 @@ const none = (outcome: LouAnswerOutcome): LouAnswer => ({
 });
 
 /** What Lou's tools are handed for one request. */
-type LouContext = LouSearchContext & LouQueryContext & LouProposeContext;
+type LouContext = LouSearchContext & LouQueryContext & LouProposeContext & { readonly locale: LouLocale };
 
 /** How many rows a table has for this person with no conditions, for saying "none of N". */
 async function louCountAll(input: Readonly<Record<string, unknown>>, context: LouContext): Promise<number | null> {
@@ -448,7 +448,7 @@ export async function louAnswer(
       // Cut off during a turn, it has cost at most this: the turns so far, the most this one could, and what a search may.
       ...(keeps ? { onHold: (cents: number) => keeps.holds(taken, cents + LOU_SEARCH_RESERVE_CENTS) } : {}),
       tools,
-      context: { reader, timezone, embed: (question) => embedder.embed(question), role: who.role, userId: who.userId },
+      context: { reader, timezone, embed: (question) => embedder.embed(question), role: who.role, userId: who.userId, locale: who.locale === "fr" ? "fr" : "en" },
       messages: [{ role: "system", content: louSystemPrompt(who, now, proposes) }, ...conversation],
       maxCostCents: taken.takenCents - LOU_SEARCH_RESERVE_CENTS,
       maxTokens: LOU_ANSWER_TOKENS,

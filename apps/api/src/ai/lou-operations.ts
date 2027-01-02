@@ -23,7 +23,7 @@
 import { z } from "zod";
 
 import type { Capability, MemberRole, SettingsSectionId } from "@loonext/shared";
-import { roleHasCapability } from "@loonext/shared";
+import { MEMBER_ROLES, roleHasCapability, SETTINGS_INDEX, settingsSectionCapability } from "@loonext/shared";
 
 import {
   putSchema as appointmentRemindersPutSchema,
@@ -404,11 +404,6 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
  * Why a route that changes something is not Lou's to propose (D324). The list is short on
  * purpose, and each reason is one a person would give: it is their own account, their
  * money, who they let in, a stop that keeps somebody safe, or something only they can say.
- *
- * `says` is for the model, so that Lou can tell the person what it is instead of only
- * saying no. `section` is the settings page where the person does it themselves, by the
- * id all three apps share, or null where it is done on the record itself. An app makes
- * its own link from the id: no address and no value of Lou's is ever part of it.
  */
 export type LouKeptOutWhy =
   | "own_account"
@@ -424,134 +419,229 @@ export type LouKeptOutWhy =
   | "own_word"
   | "calls";
 
-export const LOU_KEPT_OUT_WHY: Readonly<Record<LouKeptOutWhy, { readonly says: string; readonly section: SettingsSectionId | null; readonly where: string }>> = {
-  own_account: { says: "Their own account: name, language, how they sign in, two-step sign-in, signed-in devices, deleting the account.", section: "account", where: "Settings, Account" },
-  billing: { says: "The plan and what Loonext charges for it.", section: "billing", where: "Settings, Billing" },
-  workspace: { says: "Closing or leaving the workspace, handing it to somebody else, and its sign-in rules.", section: "workspace", where: "Settings, Workspace" },
-  who_gets_in: { says: "Who is let in and what they may do: invitations, roles, who may use which number.", section: "team", where: "Settings, Team" },
-  numbers: { says: "Getting, moving, registering or giving up a phone number.", section: "numbers", where: "Settings, Numbers" },
-  payout_account: { says: "The account that customers' payments are paid into.", section: "payments", where: "Settings, Getting paid" },
-  keys_and_apps: { says: "Keys, connections, connected apps and calendars.", section: "webhooks", where: "Settings, Connections" },
-  safety_stops: { says: "What keeps somebody safe: a customer's wish not to be texted, a file held as harmful, what AI may do.", section: null, where: "the customer's page, the file itself, or Settings, Lou" },
-  for_good: { says: "Deleting something for good.", section: null, where: "the Trash or the customer's page" },
-  whole_lists: { says: "Bringing in or taking out a whole list: imports, exports, a customer's whole history as a file.", section: null, where: "the Customers page" },
-  own_word: { says: "What only the person can promise or say in their own name: that they will call back, that a customer said yes, a message to Loonext's support.", section: null, where: "the record itself, or Settings, Help" },
-  calls: { says: "Calls and recordings: ringing somebody, a live call, a voicemail greeting.", section: null, where: "the app's phone" },
+export const LOU_KEPT_OUT_WHY: Readonly<Record<LouKeptOutWhy, string>> = {
+  own_account: "Their own account: name, language, how they sign in, two-step sign-in, signed-in devices, deleting the account.",
+  billing: "The plan and what Loonext charges for it.",
+  workspace: "Closing or leaving the workspace, handing it to somebody else, and its sign-in rules.",
+  who_gets_in: "Who is let in and what they may do: invitations, roles, who may use which number.",
+  numbers: "Getting, moving, registering or giving up a phone number.",
+  payout_account: "The account that customers' payments are paid into.",
+  keys_and_apps: "Keys, connections, connected apps and calendars.",
+  safety_stops: "What keeps somebody safe: a customer's wish not to be texted, a file held as harmful, what AI may do.",
+  for_good: "Deleting something for good.",
+  whole_lists: "Bringing in or taking out a whole list: imports, exports, a customer's whole history as a file.",
+  own_word: "What only the person can promise or say in their own name: that they will call back, that a customer said yes, a message to Loonext's support.",
+  calls: "Calls and recordings: ringing somebody, a live call, a voicemail greeting.",
 };
 
+/** A name in English and in French. */
+type Named = readonly [en: string, fr: string];
+
 /**
- * Routes that change something and that Lou never proposes, by the reason. A route
- * joins one of these only for its reason. Anything else a person can do gets a row
- * above.
+ * What the apps call their settings pages. Lou says a page by the name on the screen, so a
+ * test holds these to the website's own menu. "hours" is two pages, and a setting of the
+ * second one says so by its `page`.
  */
-export const LOU_KEPT_OUT: Readonly<Record<LouKeptOutWhy, readonly string[]>> = {
-  own_account: [
-    "DELETE /v1/account",
-    "PATCH /v1/me",
-    "POST /v1/mfa/proof",
-    "DELETE /v1/mfa",
-    "POST /v1/mfa/recovery-codes",
-    "POST /v1/mfa/recover",
-    "POST /v1/sessions/revoke",
-    "POST /v1/recovery/vouch",
-  ],
-  billing: [
-    "POST /v1/billing/checkout",
-    "POST /v1/billing/confirm-checkout",
-    "POST /v1/billing/cancellation-reason",
-    "POST /v1/billing/dismiss-winback",
-    "POST /v1/billing/portal",
-    "POST /v1/billing/change-plan",
-    "POST /v1/billing/cancel-plan-change",
-    "POST /v1/billing/prepay",
-    "POST /v1/billing/pause",
-    "POST /v1/billing/resume",
-    "POST /v1/billing/held-numbers/:id/reinstate",
-    "POST /v1/billing/modules",
-    "POST /v1/exports/usage",
-    "POST /v1/referrals/dismiss",
-  ],
-  workspace: [
-    "POST /v1/companies",
-    "DELETE /v1/company",
-    "POST /v1/company/reopen",
-    "PUT /v1/company/mfa",
-    "DELETE /v1/members/me",
-    "POST /v1/company/ownership/backup",
+export const LOU_SETTINGS_PAGES: Readonly<Record<SettingsSectionId, Named>> = {
+  workspace: ["Workspace", "Espace de travail"],
+  team: ["Team", "Équipe"],
+  numbers: ["Numbers", "Numéros"],
+  hours: ["Business hours", "Heures d'ouverture"],
+  calling: ["Calling", "Appels"],
+  templates: ["Saved replies and tags", "Réponses enregistrées et étiquettes"],
+  ai: ["Lou", "Lou"],
+  usage: ["Usage", "Utilisation"],
+  billing: ["Billing", "Facturation"],
+  payments: ["Getting paid", "Encaisser les paiements"],
+  history: ["Audit log", "Journal d'audit"],
+  notifications: ["Notifications", "Notifications"],
+  account: ["Account", "Compte"],
+  devices: ["Devices", "Appareils"],
+  help: ["Help", "Aide"],
+  whatsNew: ["What's new", "Nouveautés"],
+  webhooks: ["Connections", "Connexions"],
+  apiKeys: ["API keys", "Clés API"],
+  blockedNumbers: ["Blocked numbers", "Numéros bloqués"],
+};
+
+/** The second page of "hours", by the `page` its settings carry. */
+export const LOU_SETTINGS_AUTOMATIC_TEXTS: { readonly page: string; readonly name: Named } = {
+  page: "automatic-texts",
+  name: ["Automatic texts", "Textos automatiques"],
+};
+
+/** What the apps call the pages a place below names. Held to the website's menu by the same test. */
+export const LOU_APP_PAGES = {
+  settings: ["Settings", "Paramètres"],
+  contacts: ["Contacts", "Clients"],
+  for_you: ["For you", "Pour vous"],
+  trash: ["Trash", "Corbeille"],
+} as const satisfies Record<string, Named>;
+
+/** Where a person does something that is not in Settings, in words for the model. */
+export const LOU_PLACES = {
+  customer: ["that customer's page", "la page de ce client"],
+  customers: [`the ${LOU_APP_PAGES.contacts[0]} page`, `la page ${LOU_APP_PAGES.contacts[1]}`],
+  conversation: ["the conversation itself", "la conversation elle-même"],
+  quote: ["the quote itself, in its conversation", "la soumission elle-même, dans sa conversation"],
+  trash: [`the ${LOU_APP_PAGES.trash[0]}`, `la ${LOU_APP_PAGES.trash[1]}`],
+  for_you: [`the ${LOU_APP_PAGES.for_you[0]} page`, `la page ${LOU_APP_PAGES.for_you[1]}`],
+  call: ["the Call button, or the call itself while it is on", "le bouton Appeler, ou l'appel lui-même pendant qu'il est en cours"],
+  invitation: ["the link in their invitation", "le lien dans leur invitation"],
+  app_asking: ["the page that app opens when it asks to connect", "la page que cette application ouvre quand elle demande à se connecter"],
+  emailed_link: ["the link Loonext emailed them for it", "le lien que Loonext leur a envoyé par courriel"],
+  signing_in: ["the sign-in page", "la page de connexion"],
+  signing_up: ["signing up", "l'inscription"],
+  closed_workspace: ["the page a closed workspace opens with", "la page qui s'ouvre quand l'espace est fermé"],
+} as const satisfies Record<string, Named>;
+export type LouPlace = keyof typeof LOU_PLACES;
+
+/** A setting, by the id the three apps share: its page and its card, or `page:*` for the page as a whole. */
+type LouSetting = `${SettingsSectionId}:${string}`;
+
+const isSetting = (where: string): where is LouSetting => where.includes(":");
+const isPlace = (where: string): where is LouPlace => Object.hasOwn(LOU_PLACES, where);
+
+/**
+ * One thing a person does themselves: what it is, in words for the model, and where they
+ * do it. A place belongs to the thing and not to its reason, because two things kept out
+ * for one reason are often on two pages. `setting` is a card of a settings page, `place`
+ * is somewhere else in the app, and a thing with neither has no place in any app yet, so
+ * Lou names none. An app makes its own link from a setting's id: no address and no value
+ * of Lou's is ever part of it.
+ */
+export interface LouKeptOutThing {
+  readonly why: LouKeptOutWhy;
+  readonly says: string;
+  readonly setting: LouSetting | null;
+  readonly place: LouPlace | null;
+  /** What the person must be allowed, where seeing the page is not enough to do it. */
+  readonly needs: Capability | null;
+  readonly ops: readonly string[];
+}
+
+function theirs(why: LouKeptOutWhy, says: string, where: LouSetting | LouPlace | null, ops: readonly string[], needs: Capability | null = null): LouKeptOutThing {
+  return { why, says, setting: where !== null && isSetting(where) ? where : null, place: where !== null && isPlace(where) ? where : null, needs, ops };
+}
+
+/**
+ * Routes that change something and that Lou never proposes, as the things a person would
+ * name, each under its reason and with its place. A route joins one only for its reason.
+ * Anything else a person can do gets a row above.
+ */
+export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
+  theirs("own_account", "Their own name, language and theme", "account:display-name", ["PATCH /v1/me"]),
+  theirs("own_account", "Two-step sign-in on their own account", "account:two-factor", ["POST /v1/mfa/proof", "DELETE /v1/mfa", "POST /v1/mfa/recovery-codes"]),
+  theirs("own_account", "Signing in with a recovery code", "signing_in", ["POST /v1/mfa/recover"]),
+  theirs("own_account", "Signing one of their own devices out", "devices:my-devices", ["POST /v1/sessions/revoke"]),
+  theirs("own_account", "Deleting their account", "account:delete-account", ["DELETE /v1/account"]),
+  theirs("own_account", "Confirming a colleague who is getting their account back", "emailed_link", ["POST /v1/recovery/vouch"]),
+
+  theirs("billing", "Starting the subscription", "billing:subscription", ["POST /v1/billing/checkout", "POST /v1/billing/confirm-checkout"]),
+  theirs("billing", "The card on file and the invoices", "billing:payment-invoices", ["POST /v1/billing/portal"]),
+  theirs("billing", "Changing the plan", "billing:plan", ["POST /v1/billing/change-plan", "POST /v1/billing/cancel-plan-change"]),
+  theirs("billing", "Cancelling the subscription", "billing:cancel-subscription", ["POST /v1/billing/cancellation-reason", "POST /v1/billing/dismiss-winback"]),
+  theirs("billing", "Paying for a year at once", "billing:prepaid-year", ["POST /v1/billing/prepay"]),
+  theirs("billing", "Pausing the plan, or starting it again", "billing:pause-plan", ["POST /v1/billing/pause", "POST /v1/billing/resume"]),
+  theirs("billing", "Taking back a number that is held", "billing:held-numbers", ["POST /v1/billing/held-numbers/:id/reinstate"]),
+  theirs("billing", "Add-ons to the plan", "billing:add-ons", ["POST /v1/billing/modules"]),
+  theirs("billing", "Exporting the usage", "usage:usage-export", ["POST /v1/exports/usage"]),
+  theirs("billing", "Putting away the ask to recommend Loonext", "for_you", ["POST /v1/referrals/dismiss"], "billing.manage"),
+
+  theirs("workspace", "Starting a new workspace", "signing_up", ["POST /v1/companies"]),
+  theirs("workspace", "Closing the workspace", "workspace:close-workspace", ["DELETE /v1/company"], "workspace.own"),
+  theirs("workspace", "Opening a closed workspace again", "closed_workspace", ["POST /v1/company/reopen"]),
+  theirs("workspace", "Making everybody use two-step sign-in", "team:require-two-factor", ["PUT /v1/company/mfa"], "workspace.own"),
+  theirs("workspace", "Leaving the workspace", "account:leave-workspace", ["DELETE /v1/members/me"]),
+  theirs("workspace", "Handing the workspace to somebody else", "team:ownership", ["POST /v1/company/ownership/backup", "POST /v1/company/ownership/offer"], "workspace.own"),
+  theirs("workspace", "Taking over a workspace that is handed to them, or calling that off", "team:ownership", [
     "POST /v1/company/ownership/confirm-code",
     "POST /v1/company/ownership/confirm",
-    "POST /v1/company/ownership/offer",
     "POST /v1/company/ownership/claim",
     "POST /v1/company/ownership/accept",
     "POST /v1/company/ownership/cancel",
-  ],
-  who_gets_in: [
-    "POST /v1/invites",
-    "POST /v1/invites/:id/resend",
-    "PATCH /v1/invites/:id",
-    "POST /v1/invites/accept",
-    "PATCH /v1/members/:id",
-    "POST /v1/members/:id/sessions/revoke",
-    "PUT /v1/numbers/:id/access/people/:userId",
-    "PUT /v1/numbers/:id/access",
-  ],
-  numbers: [
-    "POST /v1/numbers/provision",
-    "DELETE /v1/numbers/:id",
-    "POST /v1/numbers/:id/remediate",
+  ]),
+
+  theirs("who_gets_in", "Inviting somebody, and changing or sending an invitation again", "team:team-invites", ["POST /v1/invites", "POST /v1/invites/:id/resend", "PATCH /v1/invites/:id"], "team.manage"),
+  theirs("who_gets_in", "Accepting an invitation", "invitation", ["POST /v1/invites/accept"]),
+  theirs("who_gets_in", "Changing somebody's role", "team:team-members", ["PATCH /v1/members/:id"], "team.manage"),
+  theirs("who_gets_in", "Signing a colleague's devices out", "devices:crew-devices", ["POST /v1/members/:id/sessions/revoke"], "team.manage"),
+  theirs("who_gets_in", "Who may use which number", "numbers:numbers-list", ["PUT /v1/numbers/:id/access/people/:userId", "PUT /v1/numbers/:id/access"]),
+
+  theirs("numbers", "Getting a new number", "numbers:add-number", ["POST /v1/numbers/provision"]),
+  theirs("numbers", "Giving a number up", "numbers:numbers-list", ["DELETE /v1/numbers/:id"], "workspace.own"),
+  theirs("numbers", "Choosing another number for one that could not be set up", "numbers:numbers-list", ["POST /v1/numbers/:id/remediate"]),
+  theirs("numbers", "Bringing a number over from another phone company", "numbers:port-number", [
     "POST /v1/port-requests/check",
     "POST /v1/port-requests",
     "PUT /v1/port-requests/:id",
     "PUT /v1/port-requests/:id/documents",
     "POST /v1/port-requests/:id/submit",
     "POST /v1/port-requests/:id/resubmit",
-    "POST /v1/port-requests/:id/cancel",
+  ]),
+  theirs("numbers", "Calling off bringing a number over", "numbers:port-number", ["POST /v1/port-requests/:id/cancel"], "workspace.own"),
+  theirs("numbers", "Registering to text in the United States", "numbers:us-registration", [
     "PUT /v1/registration",
     "POST /v1/registration/submit",
     "POST /v1/registration/otp",
     "POST /v1/registration/otp/resend",
-    "POST /v1/registration/enable-us",
+  ]),
+  theirs("numbers", "Turning texting to the United States on", "numbers:us-texting", ["POST /v1/registration/enable-us"], "workspace.own"),
+  theirs("numbers", "Adding texting to a landline", "numbers:text-enable", [
     "POST /v1/text-enablements",
     "PUT /v1/text-enablements/:id/documents",
     "POST /v1/text-enablements/:id/resubmit",
     "POST /v1/text-enablements/:id/verification-codes",
     "POST /v1/text-enablements/:id/verification-codes/verify",
-    "POST /v1/text-enablements/:id/cancel",
-  ],
-  payout_account: ["POST /v1/payments/account/onboarding"],
-  keys_and_apps: [
-    "POST /v1/api-keys",
-    "DELETE /v1/api-keys/:id",
-    "POST /v1/app-requests",
-    "POST /v1/app-requests/:id/allow",
-    "POST /v1/app-requests/look",
-    "POST /v1/app-requests/:id/refuse",
+  ]),
+  theirs("numbers", "Calling off adding texting to a landline", "numbers:text-enable", ["POST /v1/text-enablements/:id/cancel"], "workspace.own"),
+
+  theirs("payout_account", "The account that customers' payments are paid into", "payments:payments-setup", ["POST /v1/payments/account/onboarding"], "workspace.own"),
+
+  theirs("keys_and_apps", "API keys", "apiKeys:api-key-create", ["POST /v1/api-keys", "DELETE /v1/api-keys/:id"]),
+  theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"]),
+  theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
     "DELETE /v1/calendar/connections/:id",
-    "POST /v1/calendar/feed",
-    "DELETE /v1/calendar/feed",
-    "POST /v1/company/widget-key/rotate",
+  ], "conversations.note"),
+  theirs("keys_and_apps", "The link that shows their visits in a calendar app", "account:calendar", ["POST /v1/calendar/feed", "DELETE /v1/calendar/feed"], "conversations.read"),
+  theirs("keys_and_apps", "The key of the website's Text us button", "numbers:website-widget", ["POST /v1/company/widget-key/rotate"]),
+  theirs("keys_and_apps", "Webhooks", "webhooks:webhook-add", [
     "POST /v1/webhooks",
     "PATCH /v1/webhooks/:id",
     "DELETE /v1/webhooks/:id",
     "POST /v1/webhooks/:id/secret",
     "POST /v1/webhooks/:id/test",
-  ],
-  safety_stops: [
-    "POST /v1/attachments/:id/release",
-    "PATCH /v1/company/ai-settings",
+  ]),
+
+  // No app has a place for this one yet, so Lou names none.
+  theirs("safety_stops", "Letting a file through again that somebody reported as harmful", null, ["POST /v1/attachments/:id/release"], "settings.manage"),
+  theirs("safety_stops", "What AI may do in the workspace", "ai:*", ["PATCH /v1/company/ai-settings"]),
+  theirs("safety_stops", "A customer's wish not to be texted, on the customer", "customer", [
     "POST /v1/contacts/:id/opt-out",
     "POST /v1/contacts/:id/opt-out/revoke",
     "DELETE /v1/contacts/:id/opt-out",
+  ], "conversations.note"),
+  theirs("safety_stops", "A customer's wish not to be texted, in a conversation", "conversation", [
     "POST /v1/conversations/:id/opt-out",
     "DELETE /v1/conversations/:id/opt-out",
     "POST /v1/conversations/:id/opt-out-hint",
-  ],
-  for_good: ["POST /v1/contacts/:id/erase", "DELETE /v1/trash/:kind/:id", "DELETE /v1/voicemail-greetings/:id"],
-  whole_lists: ["POST /v1/contacts/import", "POST /v1/contacts/import-vcard", "POST /v1/contacts/:id/document", "POST /v1/exports"],
-  own_word: ["POST /v1/on-call/alerts/:id/acknowledge", "POST /v1/quotes/:id/accept", "POST /v1/support"],
-  calls: [
+  ], "conversations.note"),
+
+  theirs("for_good", "Erasing a customer for good", "customer", ["POST /v1/contacts/:id/erase"], "records.delete"),
+  theirs("for_good", "Deleting something in the Trash for good", "trash", ["DELETE /v1/trash/:kind/:id"], "records.delete"),
+  theirs("for_good", "Deleting a recorded voicemail greeting", "calling:voicemail", ["DELETE /v1/voicemail-greetings/:id"]),
+
+  theirs("whole_lists", "Importing customers from a file or an address book", "customers", ["POST /v1/contacts/import", "POST /v1/contacts/import-vcard"], "contacts.bulk"),
+  theirs("whole_lists", "One customer's whole history as a file", "customer", ["POST /v1/contacts/:id/document"], "contacts.bulk"),
+  theirs("whole_lists", "Exporting the workspace's data", "workspace:export-data", ["POST /v1/exports"]),
+
+  theirs("own_word", "Saying that they will call back about an emergency alert", "conversation", ["POST /v1/on-call/alerts/:id/acknowledge"], "conversations.send"),
+  theirs("own_word", "Recording that a customer said yes to a quote", "quote", ["POST /v1/quotes/:id/accept"], "conversations.send"),
+  theirs("own_word", "A message to Loonext's support", "help:help-message", ["POST /v1/support"]),
+
+  theirs("calls", "Calling somebody, and anything on a call that is on", "call", [
     "POST /v1/calls/browser",
     "POST /v1/calls/live/decline-mine",
     "POST /v1/calls/live/:sessionId/transfer",
@@ -561,11 +651,72 @@ export const LOU_KEPT_OUT: Readonly<Record<LouKeptOutWhy, readonly string[]>> = 
     "POST /v1/calls/live/:sessionId/consult/cancel",
     "POST /v1/calls/live/:sessionId/ring-me",
     "POST /v1/calls/live/:sessionId/decline",
-    "POST /v1/voicemail-greetings",
-    "POST /v1/voicemail-greetings/capture-call",
     "POST /v1/webrtc/token",
-  ],
+  ], "conversations.send"),
+  theirs("calls", "Recording a voicemail greeting", "calling:voicemail", ["POST /v1/voicemail-greetings", "POST /v1/voicemail-greetings/capture-call"]),
+];
+
+const keptFor = (why: LouKeptOutWhy): readonly string[] => LOU_KEPT_OUT_THINGS.filter((thing) => thing.why === why).flatMap((thing) => thing.ops);
+
+/** The routes kept out, by the reason. */
+export const LOU_KEPT_OUT: Readonly<Record<LouKeptOutWhy, readonly string[]>> = {
+  own_account: keptFor("own_account"),
+  billing: keptFor("billing"),
+  workspace: keptFor("workspace"),
+  who_gets_in: keptFor("who_gets_in"),
+  numbers: keptFor("numbers"),
+  payout_account: keptFor("payout_account"),
+  keys_and_apps: keptFor("keys_and_apps"),
+  safety_stops: keptFor("safety_stops"),
+  for_good: keptFor("for_good"),
+  whole_lists: keptFor("whole_lists"),
+  own_word: keptFor("own_word"),
+  calls: keptFor("calls"),
 };
+
+/** In a thing's `setting`, in the place of a card: the page as a whole. */
+const WHOLE_PAGE = "*";
+const isSection = (section: string): section is SettingsSectionId => Object.hasOwn(LOU_SETTINGS_PAGES, section);
+
+const ROLE_NAMES: Readonly<Record<MemberRole, Named>> = {
+  owner: ["the owner", "le propriétaire"],
+  admin: ["an admin", "un administrateur"],
+  member: ["a member", "un membre"],
+  read_only: ["somebody who can only view", "une personne en lecture seule"],
+  bookkeeper: ["a bookkeeper", "un comptable"],
+};
+
+/** Names in a row, as a sentence has them: "a, b or c". */
+function either(names: readonly string[], or: string): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${or} ${names.at(-1) ?? ""}`;
+}
+
+/**
+ * Where a person does a thing, and who can where this person cannot, in the person's
+ * language. `where` is null for a thing no app has a place for. `who` is null where this
+ * role can do it themselves: otherwise the roles that can, read from the same table the
+ * apps and the routes answer from, so Lou sends nobody to a page they are not shown.
+ */
+export function louWhere(thing: LouKeptOutThing, role: MemberRole, locale: "en" | "fr" = "en"): { readonly where: string | null; readonly who: string | null } {
+  const at = locale === "fr" ? 1 : 0;
+  const [section = "", card = ""] = (thing.setting ?? "").split(":");
+  const entry = SETTINGS_INDEX.find((one) => one.id === thing.setting);
+  let where: string | null = thing.place === null ? null : LOU_PLACES[thing.place][at];
+  let page: Capability | null = null;
+  if (entry !== undefined) {
+    const name = entry.page === LOU_SETTINGS_AUTOMATIC_TEXTS.page ? LOU_SETTINGS_AUTOMATIC_TEXTS.name : LOU_SETTINGS_PAGES[entry.section];
+    const label = (locale === "fr" ? entry.fr : entry.en)[0] ?? "";
+    where = `${LOU_APP_PAGES.settings[at]}, ${name[at]}, ${locale === "fr" ? `« ${label} »` : `"${label}"`}`;
+    page = settingsSectionCapability(entry.section);
+  } else if (card === WHOLE_PAGE && isSection(section)) {
+    where = `${LOU_APP_PAGES.settings[at]}, ${LOU_SETTINGS_PAGES[section][at]}`;
+    page = settingsSectionCapability(section);
+  }
+  const needs = thing.needs ?? (page === "workspace.access" ? null : page);
+  if (needs === null || roleHasCapability(role, needs)) return { where, who: null };
+  const can = MEMBER_ROLES.filter((each) => roleHasCapability(each, needs)).map((each) => ROLE_NAMES[each][at]);
+  return { where, who: either(can, locale === "fr" ? "ou" : "or") };
+}
 
 /**
  * Routes that use POST, PUT or DELETE and that nobody would ask Lou to do: a helper that
@@ -609,14 +760,25 @@ export const LOU_NOT_YET: Readonly<Record<string, string>> = {
 /** Every route that changes something and has no row: kept out for a reason, no action at all, or not yet. */
 export const LOU_NEVER: readonly string[] = [...Object.values(LOU_KEPT_OUT).flat(), ...LOU_NO_ACTION, ...Object.keys(LOU_NOT_YET)];
 
-const KEPT_OUT_BY_OP = new Map(
-  (Object.entries(LOU_KEPT_OUT) as [LouKeptOutWhy, readonly string[]][]).flatMap(([why, ops]) => ops.map((op) => [op, why] as const)),
-);
+const KEPT_OUT_BY_OP = new Map(LOU_KEPT_OUT_THINGS.flatMap((thing) => thing.ops.map((op) => [op, thing] as const)));
 
-/** Why a route is kept out, or undefined where it is not. */
-export function louKeptOut(op: string): LouKeptOutWhy | undefined {
+/** The thing a route is kept out as, or undefined where it is not. */
+export function louKeptOut(op: string): LouKeptOutThing | undefined {
   return KEPT_OUT_BY_OP.get(op);
 }
+
+/**
+ * Whether a change of this kind can have an Undo at all: only one that sets fields of a
+ * record and stays inside the crew, because its way back is the same fields set to what
+ * they held. Whether one change has it is decided at the press, from what was read then.
+ * Marking read, following, a note, a comment, a tag and a link have none.
+ */
+export function louMayBeSetBack(operation: Pick<LouOperation, "op" | "press">): boolean {
+  return operation.press === "crew_change" && operation.op.startsWith("PATCH ");
+}
+
+/** What Lou is told of such a change. It promises nothing: the Undo is there after the press or it is not. */
+export const LOU_UNDO_WORDS = "After the press there is an Undo where Loonext can set it back";
 
 const BY_OP = new Map(LOU_OPERATIONS.map((operation) => [operation.op, operation]));
 

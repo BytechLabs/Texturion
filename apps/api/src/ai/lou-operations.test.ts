@@ -18,26 +18,35 @@ import { describe, expect, it } from "vitest";
 
 import { z } from "zod";
 
-import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
+import type { Capability } from "@loonext/shared";
+import { canSeeSettingsSection, CAPABILITIES, MEMBER_ROLES, roleHasCapability, SETTINGS_INDEX } from "@loonext/shared";
 
 import { app } from "../index";
 import {
+  LOU_APP_PAGES,
   LOU_KEPT_OUT,
+  LOU_KEPT_OUT_THINGS,
   LOU_KEPT_OUT_WHY,
   LOU_NEVER,
   LOU_NO_ACTION,
   LOU_NOT_YET,
   LOU_OPERATIONS,
   LOU_PERSON_ONLY,
+  LOU_PLACES,
   LOU_REACHES,
+  LOU_SETTINGS_AUTOMATIC_TEXTS,
+  LOU_SETTINGS_PAGES,
+  LOU_UNDO_WORDS,
   louCheckRequest,
   louFieldsNotLous,
   louKeptOut,
+  louMayBeSetBack,
   louOperation,
   louOperationsFor,
   louPressFor,
   louReaches,
   louRequestShape,
+  louWhere,
 } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
 
@@ -235,6 +244,16 @@ describe("the list covers the server", () => {
   });
 });
 
+/** Route files mounted under a path of their own, with the capability a file asks of every route in it. */
+const MOUNTED: Readonly<Record<string, { readonly file: string; readonly all?: Capability }>> = {
+  "/v1/billing": { file: "billing.ts", all: "billing.manage" },
+  "/v1/referrals": { file: "referrals.ts", all: "billing.manage" },
+  "/v1/numbers": { file: "numbers.ts" },
+  "/v1/port-requests": { file: "porting.ts" },
+  "/v1/registration": { file: "registration.ts" },
+  "/v1/text-enablements": { file: "text-enablement.ts" },
+};
+
 /** Kept out although nothing about the route says so by itself, each for the reason it stands under. */
 const BY_DECISION: string[] = [
   // Handing the workspace over, at the steps that ask for no proof themselves.
@@ -295,42 +314,172 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     return [...found];
   };
 
-  it("gives every reason its words and at least one route, and every route one reason", () => {
+  it("gives every reason its words and at least one route, and every route one thing", () => {
     for (const [why, ops] of Object.entries(LOU_KEPT_OUT)) {
       expect(ops.length, why).toBeGreaterThan(0);
-      for (const op of ops) expect(louKeptOut(op), op).toBe(why);
+      for (const op of ops) expect(louKeptOut(op)?.why, op).toBe(why);
     }
     expect(Object.keys(LOU_KEPT_OUT_WHY).toSorted()).toEqual(Object.keys(LOU_KEPT_OUT).toSorted());
-    for (const [why, said] of Object.entries(LOU_KEPT_OUT_WHY)) {
-      expect(said.says, why).toMatch(/^[A-Z].{20,200}\.$/u);
-      expect(said.where.length, why).toBeGreaterThan(5);
-      // Words only: no address, and nothing a request could have put there.
-      expect(`${said.says} ${said.where}`, why).not.toMatch(/\/|https?:|[·—–]/u);
+    for (const [why, says] of Object.entries(LOU_KEPT_OUT_WHY)) expect(says, why).toMatch(/^[A-Z].{20,200}\.$/u);
+    const ops = LOU_KEPT_OUT_THINGS.flatMap((thing) => thing.ops);
+    expect(new Set(ops).size, "a route stands under two things").toBe(ops.length);
+    const said = LOU_KEPT_OUT_THINGS.map((thing) => thing.says);
+    expect(new Set(said).size, "two things are said the same way").toBe(said.length);
+    for (const thing of LOU_KEPT_OUT_THINGS) {
+      expect(thing.ops.length, thing.says).toBeGreaterThan(0);
+      expect(thing.says, thing.says).toMatch(/^[A-Z][^.:]{5,90}$/u);
+      // One place at most, and words only: no address, and nothing a request could have put there.
+      expect(thing.setting !== null && thing.place !== null, thing.says).toBe(false);
+      for (const locale of ["en", "fr"] as const) {
+        for (const role of MEMBER_ROLES) {
+          const { where, who } = louWhere(thing, role, locale);
+          expect(`${thing.says} ${where ?? ""} ${who ?? ""}`, thing.says).not.toMatch(/\/|https?:|[·—–]|undefined/u);
+        }
+      }
     }
     expect(louKeptOut("PATCH /v1/tasks/:id")).toBeUndefined();
     expect(louKeptOut("POST /v1/lou/answers")).toBeUndefined();
-    expect(LOU_NEVER).toHaveLength(Object.values(LOU_KEPT_OUT).flat().length + LOU_NO_ACTION.length + Object.keys(LOU_NOT_YET).length);
+    expect(LOU_NEVER).toHaveLength(ops.length + LOU_NO_ACTION.length + Object.keys(LOU_NOT_YET).length);
   });
 
-  it("sends the person to the settings page that holds it, by the name all three apps share, or to the record", () => {
-    expect(Object.fromEntries(Object.entries(LOU_KEPT_OUT_WHY).map(([why, said]) => [why, said.section]))).toEqual({
-      own_account: "account",
-      billing: "billing",
-      workspace: "workspace",
-      who_gets_in: "team",
-      numbers: "numbers",
-      payout_account: "payments",
-      keys_and_apps: "webhooks",
-      safety_stops: null,
-      for_good: null,
-      whole_lists: null,
-      own_word: null,
-      calls: null,
-    });
-    // The words name the page as the app does.
-    expect(LOU_KEPT_OUT_WHY.who_gets_in.where).toBe("Settings, Team");
-    expect(LOU_KEPT_OUT_WHY.payout_account.where).toBe("Settings, Getting paid");
-    expect(LOU_KEPT_OUT_WHY.keys_and_apps.where).toBe("Settings, Connections");
+  it("sends the person to the card of the settings page that holds it, by the id all three apps share", () => {
+    const cards = new Map(SETTINGS_INDEX.map((entry) => [entry.id, entry]));
+    for (const thing of LOU_KEPT_OUT_THINGS) {
+      if (thing.setting === null) continue;
+      const [section = "", card = ""] = thing.setting.split(":");
+      expect(Object.keys(LOU_SETTINGS_PAGES), thing.says).toContain(section);
+      if (card === "*") continue;
+      const entry = cards.get(thing.setting);
+      expect(entry, `${thing.says}: ${thing.setting} is no setting of the apps`).toBeDefined();
+      // A setting only the phones or only the website have would send somebody to a card that is not there.
+      expect(entry?.only, thing.says).toBeUndefined();
+      const { where } = louWhere(thing, "owner");
+      expect(where, thing.says).toBe(`Settings, ${LOU_SETTINGS_PAGES[entry?.section ?? "help"][0]}, "${entry?.en[0] ?? ""}"`);
+      expect(louWhere(thing, "owner", "fr").where, thing.says).toBe(`Paramètres, ${LOU_SETTINGS_PAGES[entry?.section ?? "help"][1]}, « ${entry?.fr[0] ?? ""} »`);
+    }
+    // Only the page where the whole page is the setting, and no place at all only where no app has one.
+    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting?.endsWith(":*")).map((thing) => thing.setting)).toEqual(["ai:*"]);
+    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/attachments/:id/release"]);
+    // The places the security review named, each on its own page.
+    const at = (op: string): string | null => {
+      const thing = louKeptOut(op);
+      return thing === undefined ? null : louWhere(thing, "owner").where;
+    };
+    expect(at("POST /v1/sessions/revoke")).toBe('Settings, Devices, "Your devices"');
+    expect(at("DELETE /v1/members/me")).toBe('Settings, Account, "Leave workspace"');
+    expect(at("POST /v1/company/ownership/offer")).toBe('Settings, Team, "Ownership"');
+    expect(at("PUT /v1/company/mfa")).toBe('Settings, Team, "Require two-factor for everyone"');
+    expect(at("DELETE /v1/company")).toBe('Settings, Workspace, "Close this workspace"');
+    expect(at("DELETE /v1/calendar/feed")).toBe('Settings, Account, "Calendar"');
+    expect(at("POST /v1/api-keys")).toBe('Settings, API keys, "API keys"');
+    expect(at("POST /v1/company/widget-key/rotate")).toBe('Settings, Numbers, "Text us button for your website"');
+    expect(at("POST /v1/exports")).toBe('Settings, Workspace, "Export your data"');
+    expect(at("POST /v1/exports/usage")).toBe('Settings, Usage, "Export usage"');
+    expect(at("POST /v1/contacts/:id/document")).toBe("that customer's page");
+    expect(at("POST /v1/voicemail-greetings")).toBe('Settings, Calling, "Voicemail"');
+    expect(at("POST /v1/webhooks")).toBe('Settings, Connections, "Webhooks"');
+    expect(at("POST /v1/attachments/:id/release")).toBeNull();
+  });
+
+  it("calls every page by the name the website's own menu gives it, in both languages", () => {
+    const web = join(import.meta.dirname, "..", "..", "..", "web", "src");
+    /** The English and the French of one message, read from the file that holds its section. */
+    const message = (key: string): string[] => {
+      const [file = "", name = ""] = key.split(".");
+      const text = readFileSync(join(web, "i18n", "sections", `${file}.ts`), "utf8");
+      return [...text.matchAll(new RegExp(String.raw`^  ${name}: "([^"]+)",$`, "gmu"))].map((found) => found[1] ?? "");
+    };
+    const nav = readFileSync(join(web, "components", "settings", "settings-nav.tsx"), "utf8");
+    const rows = [...nav.matchAll(/\bid: "(\w+)",[^}]*?\blabel: "([\w.]+)"/gsu)].map((found) => ({ id: found[1] ?? "", label: found[2] ?? "" }));
+    expect(rows.length).toBeGreaterThanOrEqual(Object.keys(LOU_SETTINGS_PAGES).length);
+    // "hours" is two pages: the first row is its own, the second is the automatic texts.
+    const [second] = rows.filter((row) => row.id === "hours").slice(1);
+    expect(message(second?.label ?? "")).toEqual([...LOU_SETTINGS_AUTOMATIC_TEXTS.name]);
+    expect(nav).toContain(`slug: "${LOU_SETTINGS_AUTOMATIC_TEXTS.page}",\n    label: "${second?.label ?? ""}"`);
+    for (const [section, name] of Object.entries(LOU_SETTINGS_PAGES)) {
+      const row = rows.find((one) => one.id === section);
+      expect(row, `${section} is not in the website's settings menu`).toBeDefined();
+      expect(message(row?.label ?? ""), section).toEqual([...name]);
+    }
+    expect(message("shell.navSettings")).toEqual([...LOU_APP_PAGES.settings]);
+    expect(message("shell.navContacts")).toEqual([...LOU_APP_PAGES.contacts]);
+    expect(message("shell.navForYou")).toEqual([...LOU_APP_PAGES.for_you]);
+    expect(message("shell.navTrash")).toEqual([...LOU_APP_PAGES.trash]);
+    for (const [place, [en, fr]] of Object.entries(LOU_PLACES)) {
+      expect(en.length, place).toBeGreaterThan(5);
+      expect(fr.length, place).toBeGreaterThan(5);
+    }
+  });
+
+  const unread: string[] = [];
+  /**
+   * The capabilities a route asks for: at the route, and with `use("*", ...)` for every
+   * route of its file. A file mounted under a path of its own declares its routes without
+   * that path, so those are found by the file.
+   */
+  const gatesOf = (op: string): Capability[] => {
+    const [method = "", path = ""] = op.split(" ");
+    const under = Object.entries(MOUNTED).find(([start]) => path === start || path.startsWith(`${start}/`));
+    const routes = under === undefined
+      ? (sources.get(`${method} ${path.slice("/v1".length)}`) ?? [])
+      : (sources.get(`${method} ${path.slice(under[0].length) || "/"}`) ?? []).filter((route) => route.file === under[1].file);
+    if (routes.length !== 1) unread.push(op);
+    return [...(routes[0]?.gates ?? []), ...(under?.[1].all === undefined ? [] : [`requireCapability("${under[1].all}")`])]
+      .map((gate) => /^requireCapability\("([a-z.]+)"\)$/u.exec(gate)?.[1])
+      .filter((gate): gate is Capability => (CAPABILITIES as readonly string[]).includes(gate ?? ""));
+  };
+
+  it("reads a route file that is mounted under a path of its own, and the gate it has for all its routes", () => {
+    const index = readFileSync(join(ROUTES_DIR, "..", "index.ts"), "utf8");
+    for (const [start, { file, all }] of Object.entries(MOUNTED)) {
+      const text = readFileSync(join(ROUTES_DIR, file), "utf8");
+      const name = /export const (\w+Routes) = /u.exec(text)?.[1] ?? "";
+      expect(index, start).toMatch(new RegExp(String.raw`\.route\("${start}", ${name}\)`, "u"));
+      const whole = /Routes\.use\("\*", requireCapability\("([a-z.]+)"\)\);/u.exec(text)?.[1];
+      expect(whole, start).toBe(all);
+    }
+  });
+
+  it("tells nobody that they can do what their role cannot, and says who can", () => {
+    const wrong: string[] = [];
+    for (const thing of LOU_KEPT_OUT_THINGS) {
+      const entry = SETTINGS_INDEX.find((one) => one.id === thing.setting);
+      for (const role of MEMBER_ROLES) {
+        const { who } = louWhere(thing, role);
+        const shown = entry === undefined || canSeeSettingsSection(entry.section, role);
+        // What each route itself asks of a role: at the route, or for its whole file.
+        const refused = thing.ops.map((op) => ({ op, gates: gatesOf(op).filter((gate) => !roleHasCapability(role, gate)) })).filter((one) => one.gates.length > 0);
+        if (who === null) {
+          for (const one of refused) wrong.push(`${one.op}: ${role} is sent to do what the route refuses (${one.gates.join(", ")})`);
+          // Nobody is sent to a settings page their role is not shown.
+          if (!shown) wrong.push(`${thing.says}: ${role} is sent to a page they are not shown`);
+        } else if (refused.length === 0 && shown) {
+          // And nobody is told that only somebody else can, where the routes would take it from them.
+          wrong.push(`${thing.says}: ${role} is told somebody else must, and no route refuses them`);
+        }
+      }
+    }
+    expect(unread).toEqual([]);
+    expect(wrong).toEqual([]);
+    const plan = louKeptOut("POST /v1/billing/change-plan");
+    expect(plan === undefined ? null : louWhere(plan, "member")).toEqual({ where: 'Settings, Billing, "Plan"', who: "the owner, an admin or a bookkeeper" });
+    expect(plan === undefined ? null : louWhere(plan, "member", "fr")).toEqual({ where: "Paramètres, Facturation, « Forfait »", who: "le propriétaire, un administrateur ou un comptable" });
+    expect(plan === undefined ? null : louWhere(plan, "bookkeeper").who).toBeNull();
+    const invite = louKeptOut("POST /v1/invites");
+    expect(invite === undefined ? null : louWhere(invite, "member").who).toBe("the owner or an admin");
+    expect(invite === undefined ? null : louWhere(invite, "admin").who).toBeNull();
+  });
+
+  it("knows an Undo only for a change that sets fields of a record and stays inside the crew", () => {
+    const may = LOU_OPERATIONS.filter((row) => louMayBeSetBack(row)).map((row) => row.op);
+    expect(may.length).toBeGreaterThan(3);
+    for (const row of LOU_OPERATIONS) expect(louMayBeSetBack(row), row.op).toBe(row.press === "crew_change" && row.op.startsWith("PATCH "));
+    // A setting is changed with a press of its own and has no Undo, and neither has what is added, marked or taken away.
+    expect(louMayBeSetBack({ op: "PATCH /v1/templates/:id", press: "careful" })).toBe(false);
+    expect(louMayBeSetBack({ op: "PATCH /v1/tasks/:id", press: "customer_or_money" })).toBe(false);
+    for (const op of ["POST /v1/conversations/:id/read", "PUT /v1/conversations/:id/follow", "POST /v1/conversations/:id/notes", "POST /v1/tasks/:id/tags"]) expect(may, op).not.toContain(op);
+    expect(may).toContain("PATCH /v1/tasks/:id");
+    expect(LOU_UNDO_WORDS).toMatch(/^After the press there is an Undo where /u);
   });
 
   it("asks for a press each time for what moved over and is more than a person's own mark", () => {
