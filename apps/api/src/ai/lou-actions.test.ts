@@ -125,13 +125,13 @@ describe("asking what an operation takes", () => {
   });
 
   it("tells of no field a card cannot show, and gives no shape for an operation it cannot show", async () => {
-    const { actions, refused } = await ask(["PATCH /v1/tasks/:id", "POST /v1/conversations", "DELETE /v1/on-call/:id"]);
+    const { actions, refused } = await ask(["PATCH /v1/tasks/:id", "POST /v1/conversations", "DELETE /v1/invites/:id"]);
     expect(actions.map((one) => one.name)).toEqual(["PATCH /v1/tasks/:id", "POST /v1/conversations"]);
     const told = JSON.stringify(actions);
     expect(told).toContain('"title"');
     expect(told).toContain('"scope"');
     expect(told).not.toMatch(/"address"|"repeat"|"media"|"template_edited"/u);
-    expect(refused).toEqual([{ name: "DELETE /v1/on-call/:id", why: "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app." }]);
+    expect(refused).toEqual([{ name: "DELETE /v1/invites/:id", why: "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app." }]);
   });
 
   it("says a text to a customer needs a press for each one", async () => {
@@ -174,7 +174,7 @@ describe("asking what an operation takes", () => {
   });
 
   it("says apart what nobody would propose, what is only owed and what a card cannot show yet", async () => {
-    const { actions, refused } = await ask(["POST /v1/tasks/enrich", "PATCH /v1/company", "DELETE /v1/on-call/:id"]);
+    const { actions, refused } = await ask(["POST /v1/tasks/enrich", "PATCH /v1/company", "DELETE /v1/invites/:id"]);
     expect(actions).toEqual([]);
     expect(refused.map((entry) => entry.why)).toEqual([
       "This is nothing to propose. Answer from what you looked up.",

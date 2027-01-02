@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { LouLedger } from "./lou-facts";
 import { LouToolRefusalError } from "./lou-loop";
 import { LOU_UNDO_WORDS } from "./lou-operations";
-import { LOU_PROPOSAL_REFUSALS, LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
+import { LOU_PROPOSAL_REFUSALS, LOU_PROPOSALS_AT_ONCE, LOU_STILL_ON_THE_TEAM, louJoinProposals } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import { LOU_CHANGES_AT_ONCE, LOU_NOT_TO_THEM, LOU_RULED_OUT, LOU_WHY_NOT, LOU_WHYS_MOST, louFollowWith, louProposeTool, LouProposing, louWhySentence } from "./lou-propose";
 import type { LouQuery, LouReader } from "./lou-reader";
@@ -961,12 +961,12 @@ describe("what is only ever done to somebody else, at the propose tool", () => {
       if (reason.about === "change") all.push({ about: reason.about, words: reason.words });
       else for (const words of Object.values<readonly [string, string]>(reason.of)) all.push({ about: reason.about, words });
     }
-    expect(all).toHaveLength(14);
+    expect(all).toHaveLength(15);
     // What is said of a record is worded for the change it stops too.
     expect(Object.keys(LOU_WHY_NOT.not_accepted.of)).toEqual(["POST /v1/quotes/:id/settled"]);
     for (const why of ["still_owed", "by_card", "called_off", "would_remove"] as const) expect(Object.keys(LOU_WHY_NOT[why].of), why).toEqual(["POST /v1/payment-requests/:id/unpaid"]);
     // What is said of a person is worded for each change it stops, and each of those has a card.
-    expect(Object.keys(LOU_WHY_NOT.already_left.of)).toEqual(["DELETE /v1/members/:id", "POST /v1/planner/time-off"]);
+    expect(Object.keys(LOU_WHY_NOT.already_left.of)).toEqual(["DELETE /v1/members/:id", "POST /v1/planner/time-off", "POST /v1/on-call"]);
     expect(Object.keys(LOU_WHY_NOT.stays.of)).toEqual(["DELETE /v1/members/:id"]);
     for (const { about, words } of all) {
       const [english, french] = words;
@@ -1067,6 +1067,53 @@ describe("time off at the propose tool", () => {
     await louProposeTool(ledger, proposing).run({ changes: [{ op: "POST /v1/planner/time-off", body: { assignee_id: "L1.1", from: "2026-03-12", to: "2026-03-14" } }] }, { role: "owner", userId: USER_ME, reader: reads });
     expect(proposing.proposals).toMatchObject([{ op: "POST /v1/planner/time-off", body: { assignee_id: USER_1, from: "2026-03-12", to: "2026-03-14", day: "2026-03-12", days: 7, undo: false }, press: "crew_change" }]);
     expect([...ledger.whys]).toEqual([]);
+  });
+
+  it.each([
+    ["somebody who is off the team", [{ lou_left: true }], "That person is already off the team, so there is nothing to do.", "Jo Sample (Member, no longer on the crew) is no longer on the team, so I can't put them on call."],
+    ["somebody who cannot be read", [], "Loonext could not read who that is, so this change is theirs to make in the app.", "Put somebody on call: I couldn't read who this is about, so this one is yours to do in the app."],
+  ])("keeps no shift for %s, and hands Lou the server's reason for the person", async (_who, rows, words, sentence) => {
+    const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
+    const selects: LouQuery[] = [];
+    const usual = reader(selects, [{ lou_id: USER_1, name: "Jo Sample", role: "member", gone: true }, CREW[1] ?? twin]);
+    const reads: LouReader = { read: (query) => (query.text.includes(" as lou_left from ") ? (selects.push(query), Promise.resolve(rows)) : usual.read(query)) };
+    const proposing = new LouProposing();
+    const shift = { op: "POST /v1/on-call", body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" } };
+    const told = louProposeTool(ledger, proposing).run({ changes: [shift] }, { role: "owner", userId: USER_ME, reader: reads });
+    await expect(told).rejects.toThrow(`Change 1: ${words} None of these changes was kept. To tell the person why, write [[why W1]] on a line of its own, and no sentence of your own about it.`);
+    expect(proposing.proposals).toEqual([]);
+    expect([...ledger.whys]).toEqual([[1, sentence]]);
+    expect(selects.filter((one) => one.text.includes(" as lou_left from ")).map((one) => one.values)).toEqual([[USER_1]]);
+  });
+
+  it("keeps a shift for somebody who is on the team, for an owner and never for a member", async () => {
+    const made = () => {
+      const ledger = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+      ledger.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Jo" }], more: false, ids: [USER_1] });
+      return ledger;
+    };
+    const usual = reader();
+    const reads: LouReader = { read: (query) => (query.text.includes(" as lou_left from ") ? Promise.resolve([{ lou_left: false }]) : usual.read(query)) };
+    const shift = { op: "POST /v1/on-call", body: { user_id: "L1.1", starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" } };
+    const proposing = new LouProposing();
+    const ledger = made();
+    await louProposeTool(ledger, proposing).run({ changes: [shift] }, { role: "owner", userId: USER_ME, reader: reads });
+    expect(proposing.proposals).toEqual([
+      { op: "POST /v1/on-call", ids: {}, body: { user_id: USER_1, starts_at: "2026-03-10T22:00:00Z", ends_at: "2026-03-11T12:00:00Z" }, query: null, press: "careful", reaches: [], leftOut: [], more: false },
+    ]);
+    expect([...ledger.whys]).toEqual([]);
+    // Who is on call is an owner's or an admin's to say, in the app and here.
+    const members = new LouProposing();
+    await expect(louProposeTool(made(), members).run({ changes: [shift] }, { role: "member", userId: USER_ME, reader: reads })).rejects.toThrow(
+      "Change 1: There is no such operation for this person. Use a name from your list exactly as written. None of these changes was kept.",
+    );
+    expect(members.proposals).toEqual([]);
+  });
+
+  it("has a sentence about the person for every change the app refuses once they have left", () => {
+    expect(Object.keys(LOU_STILL_ON_THE_TEAM).toSorted()).toEqual(["POST /v1/on-call", "POST /v1/planner/time-off"]);
+    for (const op of Object.keys(LOU_STILL_ON_THE_TEAM)) expect(Object.keys(LOU_WHY_NOT.already_left.of), op).toContain(op);
   });
 
   it("keeps nothing where whose days they are reads like another of the crew", async () => {
