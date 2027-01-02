@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LouLedger } from "./lou-facts";
 import { LouToolRefusalError } from "./lou-loop";
+import { LOU_UNDO_WORDS } from "./lou-operations";
 import { LOU_PROPOSALS_AT_ONCE, louJoinProposals } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import { LOU_CHANGES_AT_ONCE, louFollowWith, louProposeTool, LouProposing } from "./lou-propose";
@@ -65,13 +66,14 @@ function setUp(tasks = 2, selects: LouQuery[] = [], more = false, crew: readonly
   return { proposing, run: (input: Record<string, unknown>) => tool.run(input, context), tool };
 }
 
+const CREW_WITH_UNDO = `one press for all of these. ${LOU_UNDO_WORDS}`;
 const ASSIGN = { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "L2.1" } };
 
 describe("the propose tool", () => {
   it("keeps what Lou proposes and tells it that nothing has changed", async () => {
     const { proposing, run } = setUp();
     const told = (await run({ changes: [ASSIGN] })) as { proposed: unknown[]; waiting: number; note: string };
-    expect(told.proposed).toEqual([{ change: "C1", requests: 2, press: "one press for all of these, and it can be undone" }]);
+    expect(told.proposed).toEqual([{ change: "C1", requests: 2, press: CREW_WITH_UNDO }]);
     expect(told.waiting).toBe(2);
     expect(told.note).toContain("Nothing has changed");
     const kept = { op: "PATCH /v1/tasks/:id", body: { assigned_user_id: USER_1 }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false };
@@ -103,7 +105,7 @@ describe("the propose tool", () => {
       // A new time can end in a text to the customer.
       "the person presses for each one, with the exact words in view",
       "the person presses for each one",
-      "one press for all of these, and it can be undone",
+      CREW_WITH_UNDO,
     ]);
   });
 
@@ -297,7 +299,7 @@ describe("nothing waits that no card could be made of", () => {
 });
 
 describe("two changes to one record, and taking a change back", () => {
-  const ONE_PRESS = "one press for all of these, and it can be undone";
+  const ONE_PRESS = CREW_WITH_UNDO;
   const priority = (to: string, row = "L1.1") => ({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { priority: to } });
   const bodies = (proposing: LouProposing) => proposing.proposals.map((one: LouProposal) => one.body);
 
@@ -484,7 +486,8 @@ describe("two changes to one record, and taking a change back", () => {
     const { proposing, run } = setUp();
     await run({ changes: [{ op: "POST /v1/tasks/:id/tags", ids: { id: "L1.1" }, body: { tag_id: "L3.1" } }] });
     const told = (await run({ changes: [{ op: "POST /v1/tasks/:id/tags", ids: { id: "L1.1" }, body: { tag_id: "L3.2" } }] })) as { proposed: unknown[] };
-    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: ONE_PRESS }]);
+    // A tag is added, not set, so no Undo is said of it.
+    expect(told.proposed).toEqual([{ change: "C2", requests: 1, press: "one press for all of these" }]);
     expect(bodies(proposing)).toEqual([{ tag_id: TAG(1) }, { tag_id: TAG(2) }]);
     // Two new tasks with different words are two tasks, and the same one again is still one.
     await run({ changes: [{ op: "POST /v1/tasks", body: { title: "One" } }, { op: "POST /v1/tasks", body: { title: "Two" } }] });
@@ -545,7 +548,8 @@ describe("what a row does not hold", () => {
       proposed: unknown[];
       note: string;
     };
-    expect(told.proposed).toEqual([{ change: "C1", requests: 1, press: "one press for all of these, and it can be undone", left_out: ["contact_id"] }]);
+    // A new task is made, not set: nothing sets it back, so no Undo is said.
+    expect(told.proposed).toEqual([{ change: "C1", requests: 1, press: "one press for all of these", left_out: ["contact_id"] }]);
     expect(told.note).toContain("left_out names fields whose row held nothing");
     expect(proposing.proposals).toMatchObject([{ body: { title: "Task 1" }, leftOut: ["contact_id"] }]);
   });

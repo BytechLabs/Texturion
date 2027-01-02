@@ -2687,7 +2687,7 @@ const MUTE_DURATION_MS = {
 } as const;
 const MUTE_MAX_DAYS = 365;
 
-const muteSchema = z.union([
+export const muteSchema = z.union([
   z.object({ until: z.iso.datetime({ offset: true }).nullable() }),
   z.object({ duration: z.enum(["1h", "8h", "1w", "forever"]) }),
 ]);

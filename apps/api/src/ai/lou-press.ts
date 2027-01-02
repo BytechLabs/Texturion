@@ -30,7 +30,7 @@ import type { MemberRole } from "../context";
 import type { getDb } from "../db";
 import { louCard, louCardRefusal, louProposable } from "./lou-card";
 import type { LouShowing } from "./lou-facts";
-import { LOU_REACHES, louCheckRequest } from "./lou-operations";
+import { LOU_REACHES, louCheckRequest, louMayBeSetBack } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
 import { LOU_ONE_THING, LOU_REACH } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
@@ -343,7 +343,7 @@ export const LOU_BACK_UNDER: Readonly<Record<string, Readonly<Record<string, str
  */
 function backOf(one: Kept, role: MemberRole): LouProposal | null {
   const { proposal, before } = one;
-  if (!proposal.op.startsWith("PATCH ") || proposal.press !== "crew_change" || proposal.reaches.length > 0) return null;
+  if (!louMayBeSetBack(proposal) || proposal.reaches.length > 0) return null;
   if (before === null || !isRecord(proposal.body) || Object.keys(proposal.body).length === 0) return null;
   const reach = Object.hasOwn(LOU_REACH, proposal.op) ? (LOU_REACH[proposal.op] ?? {}) : {};
   const twice = new Set((Object.hasOwn(LOU_ONE_THING, proposal.op) ? (LOU_ONE_THING[proposal.op] ?? []) : []).flat());

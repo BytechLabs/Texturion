@@ -76,7 +76,7 @@ interface ViewRow {
 
 const surfaceSchema = z.enum(SAVED_VIEW_SURFACES);
 
-const createSchema = z.object({
+export const createSchema = z.object({
   surface: surfaceSchema,
   name: z.string().trim().min(1).max(SAVED_VIEW_NAME_MAX),
   // Unknown keys are DROPPED by sanitizeFilters rather than rejected here: a
@@ -86,7 +86,7 @@ const createSchema = z.object({
   shared: z.boolean().optional(),
 });
 
-const patchSchema = z
+export const patchSchema = z
   .object({
     name: z.string().trim().min(1).max(SAVED_VIEW_NAME_MAX).optional(),
     filters: z.record(z.string(), z.unknown()).optional(),
@@ -100,14 +100,14 @@ const patchSchema = z
     { error: "Provide at least one field to update." },
   );
 
-const reorderSchema = z.object({
+export const reorderSchema = z.object({
   surface: surfaceSchema,
   // Bounded at the per-surface cap: a reorder is a rewrite of one list, and an
   // unbounded id array is an unbounded UPDATE.
   ids: z.array(z.uuid()).min(1).max(80),
 });
 
-const defaultSchema = z.object({
+export const defaultSchema = z.object({
   surface: surfaceSchema,
   view_id: z.uuid().nullable(),
 });

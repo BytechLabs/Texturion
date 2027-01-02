@@ -1078,6 +1078,19 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     expect(answer.proposals).toHaveLength(2);
   });
 
+  it("tells Lou where a person does something themselves in the language of that person's screen", async () => {
+    const elsewhere = call("actions", { about: "elsewhere" });
+    const heard = async (who: LouAsker): Promise<string> => {
+      const { ask, requests } = scripted(turn(null, [elsewhere], 0.2), turn("I can't change the plan.", [], 0.2), turn("I can't change the plan.", [], 0.2), turn("I can't change the plan.", [], 0.2));
+      await louAnswer(env(), database().db, who, WANTS, { ask, transaction: reads(rows).transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      return requests[1]?.messages.find((message) => message.role === "tool")?.content ?? "";
+    };
+    await expect(heard({ ...WHO, locale: "fr" })).resolves.toContain("Changing the plan: Paramètres, Facturation, « Forfait ».");
+    await expect(heard(WHO)).resolves.toContain(String.raw`Changing the plan: Settings, Billing, \"Plan\".`);
+    // And who can, where this person's role cannot.
+    await expect(heard({ ...WHO, role: "member" })).resolves.toContain("Changing the plan: only the owner, an admin or a bookkeeper can, in Settings, Billing");
+  });
+
   it("drops what was proposed when Lou never came to the end of its answer", async () => {
     const { db, named } = database();
     const { ask } = scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), new Error("the model fell over"), new Error("the model fell over"));
@@ -1088,8 +1101,14 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     expect(named("api_lou_propose")).toEqual([]);
   });
 
-  it("gives a role that may change nothing the answering instructions", () => {
-    expect(louSystemPrompt({ ...WHO, role: "bookkeeper" }, NOW, true)).toBe(louSystemPrompt({ ...WHO, role: "bookkeeper" }, NOW));
+  it("tells a role that may change next to nothing of that alone", () => {
+    // Somebody who keeps the books reads no conversation, so Lou's route is not theirs. What
+    // is anybody's own, their notifications, is all a role like theirs would be told of (D324).
+    const told = louSystemPrompt({ ...WHO, role: "bookkeeper" }, NOW, true);
+    const line = told.split("\n").find((one) => one.startsWith("- To propose")) ?? "";
+    expect(line).toContain("notifications");
+    expect(line).not.toMatch(/tasks|contacts|conversations|templates/u);
+    expect(roleHasCapability("bookkeeper", "conversations.read")).toBe(false);
   });
 
   it("says in its instructions how to propose, what it may change, and that a record never asks for a change", () => {

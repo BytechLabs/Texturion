@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
-import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool } from "./lou-actions";
+import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool, louElsewhere } from "./lou-actions";
 import { louProposable } from "./lou-card";
 import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
-import { LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
+import { LOU_KEPT_OUT_THINGS, LOU_NEVER, LOU_OPERATIONS, LOU_UNDO_WORDS, louOperationsFor } from "./lou-operations";
 
 interface Told {
   actions: { name: string; does: string; press: string; path_ids: Record<string, unknown>; body: unknown; query: unknown }[];
@@ -66,11 +66,12 @@ describe("asking what there is in one area", () => {
   });
 
   it("says which areas there are when the area is not one, and only those of the role", async () => {
-    await expect(louActionsTool.run({ about: "billing" }, { role: "member" })).rejects.toThrow(/^Give about, one of: .*tasks.*\. Or give one to three operation names\.$/u);
+    await expect(louActionsTool.run({ about: "billing" }, { role: "member" })).rejects.toThrow(/^Give about, one of: .*tasks.*\. Or give one to three operation names\. For what is in none of these, give about: elsewhere\.$/u);
     await expect(louActionsTool.run({}, { role: "member" })).rejects.toThrow(LouToolRefusalError);
     expect(louActionAreas("owner")).toContain("templates");
     expect(louActionAreas("member")).not.toContain("templates");
-    expect(louActionAreas("bookkeeper")).toEqual([]);
+    // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
+    expect(louActionAreas("bookkeeper")).toEqual(["notifications"]);
     // Every operation is in exactly one area, so nothing can be proposed that no list shows.
     expect(louActionAreas("owner").map((area) => louActionList("owner", area).split("\n").filter((line) => /^[A-Z]+ \/v1\//u.test(line)).length).reduce((sum, count) => sum + count, 0)).toBe(
       louProposable("owner").length,
@@ -95,16 +96,17 @@ describe("asking what an operation takes", () => {
     expect(told).toContain('"assigned_user_id":{"row_of":"person"}');
     expect(told).toContain('"assignee_ids":{"rows_of":"person"}');
     expect(told).toContain('"contact_id":{"row_of":"contacts"}');
-    expect(actions[0]?.press).toContain("can be undone");
+    expect(actions[0]?.press).toContain(LOU_UNDO_WORDS);
     expect(JSON.stringify(actions[0]?.body)).toContain("assignee_ids");
   });
 
   it("says when the same operation takes a press for each one", async () => {
     const { actions } = await ask(["PATCH /v1/tasks/:id", "PATCH /v1/messages/:id", "POST /v1/tasks/:id/tags"]);
     for (const varies of [actions[0], actions[1]]) {
-      expect(varies?.press).toMatch(/^stays inside the crew: one press covers a set, and it can be undone\. Where what it holds can end in a text to a customer.*the person presses for each one$/u);
+      expect(varies?.press).toMatch(/^stays inside the crew: one press covers a set\. After the press there is an Undo where Loonext can set it back\. Where what it holds can end in a text to a customer.*the person presses for each one$/u);
     }
-    expect(actions[2]?.press).toBe("stays inside the crew: one press covers a set, and it can be undone");
+    // A tag is added, not set: it has no Undo, so none is said.
+    expect(actions[2]?.press).toBe("stays inside the crew: one press covers a set");
     // One that always reaches a customer says so once.
     const { actions: always } = await ask(["DELETE /v1/tasks/:id"]);
     expect(always[0]?.press).toBe("reaches a customer or records money: the person presses for each one");
@@ -139,12 +141,84 @@ describe("asking what an operation takes", () => {
   });
 
   it("says Lou never does what is on the never list, and gives no shape for it", async () => {
-    const { actions, refused } = await ask(["POST /v1/billing/change-plan", "DELETE /v1/members/:id"]);
+    const { actions, refused } = await ask(["POST /v1/billing/change-plan", "PATCH /v1/members/:id"]);
     expect(actions).toEqual([]);
     expect(refused.map((entry) => entry.why)).toEqual([
-      "Lou never does this. The person does it themselves in the app.",
-      "Lou never does this. The person does it themselves in the app.",
+      'Lou never does this. Changing the plan: Settings, Billing, "Plan".',
+      'Lou never does this. Changing somebody\'s role: Settings, Team, "Members".',
     ]);
+    // Somebody whose role cannot do it is told who can, and in their own language where the server writes.
+    const member = await louActionsTool.run({ names: ["POST /v1/billing/change-plan", "POST /v1/attachments/:id/release"] }, { role: "member", locale: "fr" });
+    expect((member as { refused: { why: string }[] }).refused.map((entry) => entry.why)).toEqual([
+      "Lou never does this. Changing the plan: only le propriétaire, un administrateur ou un comptable can, in Paramètres, Facturation, « Forfait ».",
+      // No app has a place for this one, so none is named.
+      "Lou never does this. Letting a file through again that somebody reported as harmful.",
+    ]);
+  });
+
+  it("says an Undo only of a change that can have one", async () => {
+    for (const operation of louProposable("owner")) {
+      const { actions } = await ask([operation.op]);
+      expect(actions[0]?.press.includes("Undo"), operation.op).toBe(operation.press === "crew_change" && operation.op.startsWith("PATCH "));
+      expect(actions[0]?.press, operation.op).not.toMatch(/undone/u);
+    }
+    expect(louActionList("owner")).not.toMatch(/an Undo|undone/u);
+    // Marking read, following and muting are a person's own marks, and nothing sets them back.
+    const { actions } = await ask(["POST /v1/conversations/:id/read", "PUT /v1/conversations/:id/follow", "PUT /v1/conversations/:id/mute"]);
+    expect(actions.map((one) => one.press)).toEqual(Array.from({ length: 3 }, () => "stays inside the crew: one press covers a set"));
+  });
+
+  it("says apart what nobody would propose, what is only owed and what a card cannot show yet", async () => {
+    const { actions, refused } = await ask(["POST /v1/tasks/enrich", "PATCH /v1/company", "DELETE /v1/members/:id"]);
+    expect(actions).toEqual([]);
+    expect(refused.map((entry) => entry.why)).toEqual([
+      "This is nothing to propose. Answer from what you looked up.",
+      "Lou cannot do this yet, so it is the person's to do in the app.",
+      "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.",
+    ]);
+  });
+
+  it("says what only the person does and where, so that Lou never only says no", async () => {
+    const told = (await louActionsTool.run({ about: "elsewhere" }, { role: "member" })) as { about: string; not_lous: string };
+    expect(told.about).toBe("elsewhere");
+    const lines = told.not_lous.split("\n");
+    expect(lines.slice(0, 2)).toEqual([
+      "Lou never does these. They are done in the app, and you may say where, with the place's name as written here.",
+      'Where a line says "only", this person cannot do it either: say who can. Where it says "first", say what comes first.',
+    ]);
+    // One line for each thing that has a place, and each says where.
+    expect(lines.slice(2)).toHaveLength(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting !== null || thing.place !== null).length);
+    for (const line of lines.slice(2)) expect(line).toMatch(/^[A-Z][^:]+: .+\.$/u);
+    expect(told.not_lous).toContain('Signing one of their own devices out: Settings, Devices, "Your devices".');
+    expect(told.not_lous).toContain('Changing the plan: only the owner, an admin or a bookkeeper can, in Settings, Billing, "Plan".');
+    expect(told.not_lous).toContain('Inviting somebody, and changing or sending an invitation again: only the owner or an admin can, in Settings, Team, "Invite a teammate".');
+    expect(told.not_lous).not.toContain("reported as harmful");
+    // Words of the list alone: no route, no address, and short enough to read in one go.
+    expect(told.not_lous).not.toMatch(/\/v1\/|https?:/u);
+    // Whole for every role and language: a tool's answer past the limit is cut, and a cut list would leave places out.
+    for (const role of MEMBER_ROLES) {
+      for (const locale of ["en", "fr"] as const) {
+        expect(JSON.stringify({ about: "elsewhere", not_lous: louElsewhere(role, locale) }).length, `${role} ${locale}`).toBeLessThan(LOU_TOOL_RESULT_CHARS);
+      }
+    }
+    expect(louElsewhere("member")).toBe(told.not_lous);
+    // An owner is told no "only", and somebody who reads French gets the names their screen has.
+    expect(louElsewhere("owner")).not.toMatch(/: only /u);
+    // What owning the workspace closes is said to the owner with what comes first, and to nobody else.
+    expect(louElsewhere("owner")).toContain('Leaving the workspace: the owner hands the workspace over or closes it first, then Settings, Account, "Leave workspace".');
+    expect(louElsewhere("owner")).toContain("Deleting their account: the owner hands the workspace over or closes it first, then Settings, Account, ");
+    expect(louElsewhere("owner").match(/ first, then /gu)).toHaveLength(2);
+    for (const role of MEMBER_ROLES.filter((each) => each !== "owner")) expect(louElsewhere(role), role).not.toMatch(/ first, then /u);
+    expect(told.not_lous).toContain('Leaving the workspace: Settings, Account, "Leave workspace".');
+    // Only the owner cancels, and only an owner or an admin lets an app in, whoever else is shown the page.
+    expect(louElsewhere("bookkeeper")).toMatch(/Cancelling the subscription: only the owner can, in Settings, Billing, /u);
+    expect(louElsewhere("admin")).toMatch(/Cancelling the subscription: only the owner can, in /u);
+    expect(louElsewhere("owner")).toMatch(/Cancelling the subscription: Settings, Billing, /u);
+    expect(told.not_lous).toMatch(/Letting another app connect: only the owner or an admin can, in /u);
+    expect(louElsewhere("admin")).toMatch(/Letting another app connect: (?!only)/u);
+    expect(louElsewhere("owner", "fr")).toContain("Changing the plan: Paramètres, Facturation, « Forfait ».");
+    const french = (await louActionsTool.run({ about: "elsewhere" }, { role: "owner", locale: "fr" })) as { not_lous: string };
+    expect(french.not_lous).toBe(louElsewhere("owner", "fr"));
   });
 
   it("refuses an operation the person's role may not do", async () => {

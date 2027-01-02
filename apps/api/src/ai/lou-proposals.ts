@@ -93,10 +93,10 @@ const SET_OF: Readonly<Record<string, string>> = {
 
 /**
  * Fields that take an id and that Lou cannot fill yet: a block on the planner, a checklist
- * line, what the Trash holds. A request that needs one is not proposed. The test beside
+ * line, what the Trash holds, who is on call, who gets a leaver's work, a saved view. A request that needs one is not proposed. The test beside
  * this file fails when a body gains an id field that is in neither list.
  */
-export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id"];
+export const LOU_FIELDS_NOT_YET: readonly string[] = ["id", "task", "remove", "texts", "created_by", "source_line_id", "user_id", "reassign_to", "view_id"];
 
 /** The table a body field's record is of, or undefined where the field takes no record. */
 function tableFor(field: string, first: string): string | undefined {
@@ -510,7 +510,8 @@ export function louRowsShape(shape: Record<string, unknown> | null, op: string):
         const table = tableFor(field, first);
         if (table !== undefined) {
           fields[field] = JSON.stringify(sub).includes('"type":"array"') ? { rows_of: rowOf(table) } : { row_of: rowOf(table) };
-        } else if (LOU_FIELDS_NOT_YET.includes(field) && takesId(sub)) {
+        } else if ((LOU_FIELDS_NOT_YET.includes(field) || field === "ids") && takesId(sub)) {
+          // `ids` of a route whose rows Lou cannot name is as unfillable as the fields on the list.
           fields[field] = { cannot_name_yet: true };
         } else {
           fields[field] = walk(sub);
