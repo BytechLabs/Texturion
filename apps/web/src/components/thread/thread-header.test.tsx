@@ -36,6 +36,7 @@ const roster = vi.hoisted(() => ({ hasTeammates: true }));
 vi.mock("@/lib/api/team", () => ({
   useHasTeammates: () => roster.hasTeammates,
   useMembers: () => ({ data: { data: [{ user_id: "u-2", display_name: "Sam Rivera", role: "member" }] } }),
+  useWorkers: () => [{ user_id: "u-2", display_name: "Sam Rivera", role: "member" }],
 }));
 vi.mock("@/lib/api/blocked-senders", () => ({
   useBlockedSenders: () => ({ data: { data: [] } }),

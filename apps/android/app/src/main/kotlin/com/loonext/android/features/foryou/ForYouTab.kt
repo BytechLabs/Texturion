@@ -3,6 +3,9 @@ package com.loonext.android.features.foryou
 import com.loonext.android.features.shell.phoneLineName
 import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.ASSIGNEE_NONE
+import com.loonext.android.features.tasks.rememberPayoutAccount
+import com.loonext.android.features.tasks.VisitOffersApi
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.core.dashboard.DashboardLayout
 import com.loonext.android.core.dashboard.DashboardLayouts
@@ -84,6 +87,8 @@ fun ForYouTab(
     modifier: Modifier = Modifier,
     onOpenCalls: (() -> Unit)? = null,
     onOpenThread: ((conversationId: String) -> Unit)? = null,
+    /** Opens the conversation with the form filled in for this work (D338). */
+    onAskForPayment: ((conversationId: String, about: PaymentPrefill) -> Unit)? = null,
     /** #689: opens a task that has no conversation to open instead. */
     onOpenTask: ((taskId: String) -> Unit)? = null,
     onOpenNotifications: (() -> Unit)? = null,
@@ -127,6 +132,12 @@ fun ForYouTab(
             graph.forYouRepo.forYou(companyId, selectedLine?.id)
         }
     }
+    // D277: whoever answered with a time says so in their row. Without these the rows are as they were.
+    val offers = rememberCacheFirst(
+        cache = graph.storeCache,
+        key = CacheKeys.everyVisitOffer(companyId),
+        refreshKey = refreshKey,
+    ) { VisitOffersApi(graph.api, companyId).all() }
     val scheduleDecisions = rememberCacheFirst(
         cache = graph.storeCache,
         key = CacheKeys.scheduleDecisions(companyId),
@@ -275,6 +286,8 @@ fun ForYouTab(
                 event.event.startsWith("conversation.") ||
                 event.event.startsWith("task.") ||
                 event.event == PAYMENT_UPDATED ||
+                event.event == "quote.updated" ||
+                event.event == "contact.changed" ||
                 event.event.startsWith("call.") || event.isReadBy(me.user_id)
             ) {
                 refreshKey++
@@ -401,7 +414,7 @@ fun ForYouTab(
         if (canText) ({ messageId -> MessagingRepository(graph.api).retry(companyId, messageId) }) else null
     val payments = remember(graph, companyId, locale, canText) {
         PaymentChanger(
-            PaymentsRepository(graph.api), companyId, saves, locale, notice, undoable,
+            PaymentsRepository(graph.api), QuotesRepository(graph.api), companyId, saves, locale, notice, undoable,
             onChanged = {
                 runCatching { PaymentsRepository(graph.api).owed(companyId) }
                     .onSuccess { graph.storeCache.put(CacheKeys.moneyOwed(companyId), it) }
@@ -510,8 +523,12 @@ fun ForYouTab(
         }
         return
     }
+    // Without card payments the customer can't be asked, and it only counts for finished work.
+    val canCharge = !moneyOwed.valueOrNull()?.to_bill.isNullOrEmpty() &&
+        rememberPayoutAccount(graph, companyId).valueOrNull()?.canCharge == true
     val actions = ForYouActions(
         openConversation = { onOpenThread?.invoke(it) },
+        askForPayment = if (canText && canCharge) onAskForPayment else null,
         openTask = { onOpenTask?.invoke(it) },
         openTasks = onOpenTasks,
         openCalls = onOpenCalls,
@@ -545,6 +562,7 @@ fun ForYouTab(
             ForYouPage(
                 content = ForYouContent(
                     forYou = loaded.value,
+                    offers = offers.valueOrNull().orEmpty(),
                     spamReview = spamReview.valueOrNull().orEmpty(),
                     moneyOwed = moneyOwed.valueOrNull(),
                     quotes = outstandingQuotes.valueOrNull()?.data.orEmpty(),

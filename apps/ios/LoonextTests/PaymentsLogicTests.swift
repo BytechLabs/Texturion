@@ -234,6 +234,19 @@ final class PaymentsLogicTests: XCTestCase {
         }
     }
 
+    /// What Stripe is missing has a date, and payments stop when it passes.
+    func testTheLineAboveMissingPapersSaysItsDateWhileItIsToCome() throws {
+        let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let now = try XCTUnwrap(parseWireTimestamp("2027-01-02T12:00:00Z"))
+        func line(_ deadline: String?, _ locale: String) -> String {
+            stripeNeedsLine(deadline, locale, now: now, timeZone: utc)
+        }
+        XCTAssertEqual(line("2027-01-14T18:00:00Z", "en"), "Stripe needs this by Jan 14, 2027:")
+        XCTAssertEqual(line("2027-01-14T18:00:00Z", "fr-CA"), "Stripe en a besoin d'ici le 14 janv. 2027 :")
+        XCTAssertEqual(line("2027-01-01T18:00:00Z", "en"), "Stripe still needs:")
+        XCTAssertEqual(line(nil, "en"), "Stripe still needs:")
+    }
+
     /// `charges_enabled` is the only field that decides whether a send may
     /// happen — it is what the server's own `assertCanCharge` keys on. A
     /// restricted account that Stripe is nonetheless still letting charge is

@@ -48,8 +48,9 @@ export function redactText(
   before: unknown,
   after: unknown,
 ): { before: string; after: string } {
-  const had = typeof before === "string" && before.trim() !== "";
-  const has = typeof after === "string" && after.trim() !== "";
+  const isWritten = (value: unknown) => (typeof value === "string" ? value.trim() !== "" : value != null);
+  const had = isWritten(before);
+  const has = isWritten(after);
   if (had && has) return { before: "edited", after: "edited" };
   return {
     before: had ? "set" : "cleared",

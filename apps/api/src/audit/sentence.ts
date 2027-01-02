@@ -910,6 +910,11 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
     en: ({ who }) => `${who} disconnected an app because a copy of its access was used`,
     fr: ({ who }) => `${who} a déconnecté une application, car une copie de son accès a été utilisée`,
   },
+  "app_connection.disconnected": {
+    kind: "settings",
+    en: ({ who }) => `${who} disconnected an app`,
+    fr: ({ who }) => `${who} a déconnecté une application`,
+  },
   "app_connection.refresh_sent_twice": {
     kind: "settings",
     en: ({ who }) => `${who} refused a request that a connected app sent twice`,
@@ -1064,8 +1069,8 @@ const AUDIT_LINES: Record<AuditAction, AuditLine> = {
   },
   "payments.marked_unpaid": {
     kind: "billing",
-    en: (subject) => `${subject.who} marked ${money(subject)} from ${subject.name} as not paid`,
-    fr: (subject) => `${subject.who} a indiqué que ${money(subject)} de ${subject.name} n'est pas payé`,
+    en: (subject) => `${subject.who} marked ${money(subject)} from ${subject.name} as still owed`,
+    fr: (subject) => `${subject.who} a indiqué que ${money(subject)} de ${subject.name} sont toujours dus`,
   },
   "payments.amount_owed": {
     kind: "billing",

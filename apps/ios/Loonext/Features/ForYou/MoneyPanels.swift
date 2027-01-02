@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Who still owes money, oldest first: they paid, or they need a reminder (D259).
+/// Who still owes money, oldest first: they paid, or they need a reminder (D259). Finished work
+/// nobody asked the money for stands above it, because the customer doesn't know yet (D338).
 struct MoneyOwedPanel: View {
     let owed: MoneyOwed
     let changer: PaymentChanger?
@@ -9,34 +10,93 @@ struct MoneyOwedPanel: View {
     @Environment(\.appLocale) private var appLocale
     @State private var showsAll = false
 
-    private var rows: [PaymentRequest] {
-        let all = undeliveredFirst(owed.data) { $0.failed_text != nil }
-        return showsAll ? all : all.firstMenuRows
-    }
+    private enum Row: Identifiable {
+        case asked(PaymentRequest)
+        case toBill(WorkToBill)
 
-    private var alert: String? {
-        let late = owed.data.filter { isLate($0) }.count
-        return late > 0 ? AppStrings.translate(appLocale, "inbox.forYouLate", ["count": String(late)]) : nil
-    }
-
-    var body: some View {
-        PanelSection(
-            AppStrings.translate(appLocale, "payments.owedTitle"),
-            figure: owed.totals.map { $0.label(locale: appLocale) }.joined(separator: " + "),
-            alert: alert,
-            failure: lostWords(owed.data.filter { $0.failed_text != nil }.count, appLocale)
-        ) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, request in
-                if index > 0 { RowDivider() }
-                row(request)
-            }
-            if owed.data.count > rows.count {
-                ShowAllRow(count: owed.data.count) { showsAll = true }
+        var id: String {
+            switch self {
+            case .asked(let request): return request.id
+            case .toBill(let work): return work.id
             }
         }
     }
 
-    private func row(_ request: PaymentRequest) -> some View {
+    private var all: [Row] {
+        let lost = owed.data.filter { $0.failed_text != nil }
+        let waiting = owed.data.filter { $0.failed_text == nil }
+        return lost.map(Row.asked) + owed.to_bill.map(Row.toBill) + waiting.map(Row.asked)
+    }
+
+    /// One for each currency.
+    private var sums: [MoneyTotal] {
+        owed.to_bill.reduce(into: owed.totals) { sums, work in
+            let at = sums.firstIndex { $0.currency == work.currency }
+            let sum = MoneyTotal(
+                currency: work.currency, amount_cents: work.amount_cents + (at.map { sums[$0].amount_cents } ?? 0)
+            )
+            if let at { sums[at] = sum } else { sums.append(sum) }
+        }
+    }
+
+    private var alert: String? {
+        let late = owed.data.filter { isLate($0) }.count
+        let said = [("inbox.forYouToBill", owed.to_bill.count), ("inbox.forYouLate", late)]
+            .filter { $0.1 > 0 }
+            .map { AppStrings.translate(appLocale, $0.0, ["count": String($0.1)]) }
+        return said.isEmpty ? nil : said.joined(separator: ", ")
+    }
+
+    var body: some View {
+        let all = all
+        let rows = showsAll ? all : all.firstMenuRows
+        return PanelSection(
+            AppStrings.translate(appLocale, "payments.owedTitle"),
+            figure: sums.map { $0.label(locale: appLocale) }.joined(separator: " + "),
+            alert: alert,
+            failure: lostWords(owed.data.filter { $0.failed_text != nil }.count, appLocale)
+        ) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                if index > 0 { RowDivider() }
+                switch row {
+                case .asked(let request): line(request)
+                case .toBill(let work): line(work)
+                }
+            }
+            if all.count > rows.count {
+                ShowAllRow(count: all.count) { showsAll = true }
+            }
+        }
+        .task(id: owed.to_bill.isEmpty) {
+            if !owed.to_bill.isEmpty { await changer?.loadAccount() }
+        }
+    }
+
+    private func line(_ work: WorkToBill) -> some View {
+        let who = menuRowName(work.contact?.name, work.contact?.phone_e164)
+        return MenuRow(
+            title: who ?? work.description,
+            detail: who == nil ? nil : work.description,
+            amount: work.amountLabel(locale: appLocale),
+            // The sign its line has in the conversation.
+            note: MenuRowNote(
+                text: AppStrings.translate(appLocale, "quotes.unbilled"), symbol: "banknote", color: BrandColor.ink
+            ),
+            isBusy: changer?.busyId == work.id,
+            actions: actions(work),
+            onOpen: { onOpenConversation(work.conversation_id) }
+        )
+    }
+
+    private func actions(_ work: WorkToBill) -> [LineAction] {
+        guard let changer, work.can_ask else { return [] }
+        let ask = LineAction(id: "ask", label: AppStrings.translate(appLocale, "quotes.askForPayment")) {
+            AppRouter.shared.askForPayment(conversationId: work.conversation_id, for: work.prefill)
+        }
+        return (changer.canText && changer.canCharge ? [ask] : []) + changer.waysToBill(work, locale: appLocale)
+    }
+
+    private func line(_ request: PaymentRequest) -> some View {
         let who = menuRowName(request.contact?.name, request.contact?.phone_e164)
         return MenuRow(
             title: who ?? request.description,
@@ -61,7 +121,9 @@ struct MoneyOwedPanel: View {
                 color: isRequestLate ? BrandColor.overdueAmber : BrandColor.muted600
             )
         }
-        guard isRequestLate else { return nil }
+        guard isRequestLate else {
+            return MenuRowNote(text: AppStrings.translate(appLocale, "quotes.waiting"), symbol: "hourglass")
+        }
         let days = daysOwed(request, now: Date())
         let said = days == 1
             ? AppStrings.translate(appLocale, "payments.forDay")

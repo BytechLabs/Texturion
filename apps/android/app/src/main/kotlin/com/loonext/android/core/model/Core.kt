@@ -425,6 +425,10 @@ data class HoursException(
     val note: String? = null,
 )
 
+/** One question for somebody new, in the words that go out. [kind] is address, photo, name or other. */
+@Serializable
+data class AskedQuestion(val kind: String, val text: String)
+
 /**
  * #228: which language an AUTOMATED text goes out in.
  *
@@ -679,6 +683,13 @@ data class CompanyView(
     /** Server-resolved template that will actually send (custom else default). */
     val mctb_effective_message: String? = null,
     val mctb_message_is_custom: Boolean = false,
+    /** D301: somebody new is asked these when nobody answers. */
+    val front_desk_enabled: Boolean = false,
+    val front_desk_effective_questions: List<AskedQuestion> = emptyList(),
+    /** What a question of each kind starts as. Empty for one only the owner can write. */
+    val front_desk_default_texts: Map<String, String> = emptyMap(),
+    /** What they get after their last answer. */
+    val front_desk_thanks: String? = null,
     /** #393: whether the first text to a customer is signed with the business
      *  name. Default false — D4's 2026-07 reversal stands until an owner opts in. */
     val first_message_identification: Boolean = false,

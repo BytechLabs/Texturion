@@ -38,6 +38,8 @@ object PaymentsStrings : AppStrings.Section {
         "payments.byOther" to "Another way",
         "payments.markedPaid" to "{amount} marked as paid.",
         "payments.notPaid" to "Mark not paid",
+        "payments.dropped" to "{amount} is no longer owed.",
+        "payments.owedAgain" to "Still owed",
         "payments.textReceipt" to "Text a receipt",
         "payments.recorded" to "{amount} recorded.",
         "payments.changeFailed" to "That didn't save. Try again.",
@@ -51,6 +53,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business}: {amount} for {description}.\nPay securely here:\n{url}",
         "payments.stripeNeeds" to "Stripe still needs:",
+        "payments.stripeNeedsBy" to "Stripe needs this by {date}:",
         "payments.refundedPart" to "{refunded} of {amount} refunded",
         "payments.disputedNote" to
             "Their bank has pulled this back. Stripe has emailed you what it needs.",
@@ -132,7 +135,7 @@ object PaymentsStrings : AppStrings.Section {
     )
 
     override val frCA = mapOf(
-        "payments.askAction" to "Demander un paiement",
+        "payments.askAction" to "Demander le paiement",
         "payments.recordAction" to "Nouveau paiement",
         "payments.workDone" to "Travaux effectués",
         "payments.alreadyPaid" to "Déjà payé",
@@ -146,7 +149,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.forDay" to "En retard, 1 jour",
         "payments.forDays" to "En retard, {days} jours",
         "payments.lateReminded" to "En retard, rappel envoyé",
-        "payments.owes" to "{amount} à payer",
+        "payments.owes" to "{amount} dus",
         "payments.lineIs" to "{state}, {amount}",
         "payments.cancelRequest" to "N'est plus dû",
         "payments.showMore" to "{count} de plus",
@@ -159,6 +162,8 @@ object PaymentsStrings : AppStrings.Section {
         "payments.byOther" to "Autre moyen",
         "payments.markedPaid" to "{amount}, c'est payé.",
         "payments.notPaid" to "Marquer non payé",
+        "payments.dropped" to "{amount} ne sont plus dus.",
+        "payments.owedAgain" to "Toujours dû",
         "payments.textReceipt" to "Envoyer un reçu",
         "payments.recorded" to "{amount} noté.",
         "payments.changeFailed" to "L'enregistrement a échoué. Réessayez.",
@@ -172,6 +177,7 @@ object PaymentsStrings : AppStrings.Section {
         "payments.requestSms" to
             "{business} : {amount} pour {description}.\nPayez en toute sécurité ici :\n{url}",
         "payments.stripeNeeds" to "Stripe a encore besoin de :",
+        "payments.stripeNeedsBy" to "Stripe en a besoin d'ici le {date} :",
         "payments.refundedPart" to "{refunded} sur {amount} remboursés",
         "payments.disputedNote" to
             "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",

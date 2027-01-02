@@ -166,7 +166,7 @@ const MESSAGE_COLUMNS =
   "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
   "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,created_at,edited_at," +
   "automated,automation,also_to," +
-  "message_attachments(id,content_type,size_bytes)";
+  "message_attachments(id,content_type,size_bytes,quarantined_at)";
 
 const listQuerySchema = z.object({
   status: z.enum(["new", "open", "waiting", "closed"]).optional(),

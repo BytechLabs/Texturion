@@ -35,6 +35,7 @@ import {
 import type { UpdateTaskInput } from "@/lib/api/tasks";
 import { useHasTeammates, useMembers } from "@/lib/api/team";
 import type { Contact, Task, TaskDetail, TaskRelation } from "@/lib/api/types";
+import { useVisitOffers } from "@/lib/api/visit-offers";
 import { useActiveCompany, useCompanyId } from "@/lib/company/provider";
 import { useDocumentTitle } from "@/lib/push/document-title";
 import { formatTimestamp } from "@/lib/format/time";
@@ -63,12 +64,14 @@ import { TaskFields } from "./task-fields";
 import { isOverdue, taskCustomerName, taskThreadId } from "./task-format";
 import { TaskBlockers, TaskLinkPicker, TaskLinksSection } from "./task-links-section";
 import { TaskLog } from "./task-log";
+import { AskForWork, TaskMoney } from "./task-money";
 import { TaskNotes } from "./task-notes";
 import { OnMyWayButton, OnMyWayLine, whoIsComing } from "./task-on-my-way";
 import { againRequest, draftFromRepeat, draftToRequest, needsScopeChoice } from "./task-planning";
 import type { TaskScope } from "./task-planning";
 import { ScopeDialog } from "./task-planning-ui";
 import { TaskSource } from "./task-source";
+import { TaskOffer } from "./task-offer";
 import { TaskVisits } from "./task-visits";
 import { doneWhen, dueBeforeVisit, formatWhen, taskGroup, taskWhen } from "./task-when";
 import { useRemoveTask } from "./use-remove-task";
@@ -287,6 +290,7 @@ function TaskDetailLoaded({
   const visits = visitsAhead(task, clock);
   const lastVisit = visits.at(-1);
   const crews = useVisitCrews(task, visits);
+  const [offer] = useVisitOffers({ taskId: task.id }, !noAccess && !task.done && visits.length === 0);
   /** Set while its visit is being booked, or changed. */
   const [booking, setBooking] = useState<{ visit?: VisitStart; after?: VisitStart } | null>(null);
   const marks = (
@@ -402,11 +406,19 @@ function TaskDetailLoaded({
           <TaskFields
             readOnly={!canWrite}
             key={undone}
-            finished={task.done && <DoneLine task={task} by={finisher} clock={clock} />}
+            finished={task.done && (
+              <>
+                <DoneLine task={task} by={finisher} clock={clock} />
+                <TaskMoney task={task} />
+              </>
+            )}
             blockers={!noAccess && <TaskBlockers taskId={task.id} />}
             onBook={canChange && !task.done && (!booked || lastVisit) ? () => setBooking({ after: lastVisit && visitStart(lastVisit, clock) }) : undefined}
-            booking={!noAccess && booked && (
-              <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canChange ? (visit) => setBooking({ visit }) : undefined} />
+            booking={!noAccess && (
+              <>
+                {booked && <TaskVisits task={task} visits={visits} crewText={crews.text} clock={clock} marks={marks} onBook={canChange ? (visit) => setBooking({ visit }) : undefined} />}
+                {offer && visits.length === 0 && <TaskOffer offer={offer} clock={clock} canBook={canChange} />}
+              </>
             )}
             bookedDay={booked?.day}
             dueMarks={!booked && marks}
@@ -455,6 +467,7 @@ function TaskDetailLoaded({
               );
             }}
             textingCustomer={task.conversation_id ? { name: task.contact?.name } : undefined}
+            billing={task.ask_in && <AskForWork taskId={task.id} conversationId={task.ask_in} />}
             onAgain={canChange ? doAgain : undefined}
             nextOne={next && <OtherOne icon={Repeat} task={task.next_task}>{t("tasks.nextOne", { when: formatWhen(next, clock, t) })}</OtherOne>}
             lastOne={last && <OtherOne icon={History} task={task.last_task}>{t("tasks.lastDone", { when: formatWhen(last, clock, t) })}</OtherOne>}

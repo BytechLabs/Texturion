@@ -52,7 +52,7 @@ import com.loonext.android.ui.theme.accentMark
 fun satisfactionArcSentence(report: SatisfactionReport, locale: String): String? {
     val direction = SatisfactionFormat.arcDirection(report.improved_by) ?: return null
     val baseline = report.baseline ?: return null
-    val then = SatisfactionFormat.format(baseline.average)
+    val then = SatisfactionFormat.format(baseline.average, locale)
     return AppStrings.translate(
         locale,
         if (direction == "better") "inbox.satisfactionArcUp" else "inbox.satisfactionArcDown",
@@ -88,9 +88,10 @@ fun SatisfactionCard(
     onWindow: (Int) -> Unit,
     onOpenTask: (String) -> Unit,
 ) {
+    val locale = LocalAppLocale.current
     PanelSection(
         t("inbox.satisfactionTitle"),
-        glance = report?.average?.let { plainText("${SatisfactionFormat.format(it)}/5") },
+        glance = report?.average?.let { plainText("${SatisfactionFormat.format(it, locale)}/5") },
         action = { ReportWindow(days, onWindow) },
     ) {
         when {
@@ -162,7 +163,7 @@ private fun SatisfactionBody(
                     total = 5f,
                     label = t(
                         "inbox.satisfactionRingAria",
-                        "score" to SatisfactionFormat.format(report.average),
+                        "score" to SatisfactionFormat.format(report.average, locale),
                         "count" to report.answered.toString(),
                     ),
                     color = accentMark(),
@@ -174,7 +175,7 @@ private fun SatisfactionBody(
                     size = 26.dp,
                 )
                 Text(
-                    SatisfactionFormat.format(report.average),
+                    SatisfactionFormat.format(report.average, locale),
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                     ),
@@ -230,6 +231,7 @@ private fun SatisfactionRows(report: SatisfactionReport) {
     // Null while scores per person are off.
     val members = report.by_member.orEmpty()
     if (stars.isEmpty() && members.isEmpty()) return
+    val locale = LocalAppLocale.current
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -242,7 +244,7 @@ private fun SatisfactionRows(report: SatisfactionReport) {
         members.forEach { member ->
             SatisfactionDetailRow(
                 member.name ?: t("inbox.satisfactionMemberFallback"),
-                if (member.average == null) t("inbox.satisfactionMemberTooFew") else SatisfactionFormat.format(member.average),
+                if (member.average == null) t("inbox.satisfactionMemberTooFew") else SatisfactionFormat.format(member.average, locale),
             )
         }
         if (report.truncated) {

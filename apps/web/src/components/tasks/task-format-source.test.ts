@@ -47,6 +47,18 @@ describe("#718 a source link names a source that exists, and only then", () => {
     });
   });
 
+  it("a text of ours went to the customer, it isn't from them", () => {
+    const task = {
+      id: "t1",
+      conversation_id: "c1",
+      message_id: "m1",
+      contact: { name: "Sam" },
+      source_message: { direction: "outbound" as const },
+    };
+    expect(taskSourceLink(task, t)?.label).toBe("From your text to Sam");
+    expect(taskSourceLink(task, tFr)?.label).toBe("À partir de votre texto à Sam");
+  });
+
   it("on a narrow screen opens the message without the task drawer covering it", () => {
     expect(
       taskSourceLink(

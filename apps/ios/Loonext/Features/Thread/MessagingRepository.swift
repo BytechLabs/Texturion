@@ -14,13 +14,13 @@ struct SendBody: Codable, Sendable {
 }
 
 /// POST /v1/conversations (outbound-first compose) request body.
-struct ComposeBody: Codable, Sendable {
+struct ComposeBody: Codable, Equatable, Sendable {
     let contact_id: String?
     let phone_e164: String?
     let phone_number_id: String
-    let body: String
-    let quiet_hours_confirmed: Bool?
-    let media: [OutboundMedia]?
+    var body: String
+    var quiet_hours_confirmed: Bool?
+    var media: [OutboundMedia]?
     /// #475: the saved reply this was built from, if any.
     var template_id: String?
     /// #274: whether the words changed after it was inserted.
@@ -32,21 +32,9 @@ struct ComposeBody: Codable, Sendable {
 
     /// The quiet-hours 409 resend: the SAME body with the confirmation set.
     func confirmed() -> ComposeBody {
-        ComposeBody(
-            contact_id: contact_id,
-            phone_e164: phone_e164,
-            phone_number_id: phone_number_id,
-            body: body,
-            quiet_hours_confirmed: true,
-            media: media,
-            // #475: the resend is the SAME message, so it came from the same
-            // saved reply. Dropping these would undercount every template a
-            // quiet-hours confirmation happened to touch.
-            template_id: template_id,
-            template_edited: template_edited,
-            contact_phone_e164: contact_phone_e164,
-            send_at: send_at
-        )
+        var next = self
+        next.quiet_hours_confirmed = true
+        return next
     }
 }
 
@@ -680,13 +668,15 @@ struct MessagingRepository: Sendable {
     func compose(
         companyId: String,
         body: ComposeBody,
-        idempotencyKey: String
+        idempotencyKey: String,
+        expectedUserId: String? = nil
     ) async throws -> ComposeResult {
         try await api.post(
             "/v1/conversations",
             body: body,
             companyId: companyId,
-            idempotencyKey: idempotencyKey
+            idempotencyKey: idempotencyKey,
+            expectedUserId: expectedUserId
         )
     }
 
@@ -1079,6 +1069,11 @@ struct MessagingRepository: Sendable {
         attachmentId: String
     ) async throws -> AttachmentReport {
         try await api.post("/v1/attachments/\(attachmentId)/report", companyId: companyId)
+    }
+
+    /// The other way: an owner or admin decides that a reported file was fine.
+    func releaseAttachment(companyId: String, attachmentId: String) async throws {
+        let _: AttachmentReport = try await api.post("/v1/attachments/\(attachmentId)/release", companyId: companyId)
     }
 
     func deleteAttachment(companyId: String, attachmentId: String) async throws {

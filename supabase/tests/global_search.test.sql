@@ -15,7 +15,7 @@
 begin;
 
 -- ===========================================================================
--- G1. Indexes: the five trigram GIN indexes exist; the tasks/attachments
+-- G1. Indexes: the four trigram GIN indexes exist; the tasks/attachments
 --     ones are partial on the live-row predicate (deleted_at IS NULL);
 --     templates has no soft-delete, so its indexes are full.
 -- ===========================================================================
@@ -27,7 +27,6 @@ begin
   for def in
     select x.tbl || '.' || x.name
     from (values ('tasks', 'tasks_title_trgm'),
-                 ('tasks', 'tasks_description_trgm'),
                  ('attachments', 'attachments_file_name_trgm'),
                  ('templates', 'templates_name_trgm'),
                  ('templates', 'templates_body_trgm')) as x(tbl, name)
@@ -39,7 +38,7 @@ begin
 
   for def in
     select x.name
-    from (values ('tasks_title_trgm'), ('tasks_description_trgm'),
+    from (values ('tasks_title_trgm'),
                  ('attachments_file_name_trgm')) as x(name)
     where not exists (select 1 from pg_indexes
       where schemaname = 'public' and indexname = x.name

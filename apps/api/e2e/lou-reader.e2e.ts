@@ -2890,6 +2890,65 @@ describe("what a card is told, on the real database", () => {
       expect(rows[0]?.saw).toBe((await see([proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { assigned_user_id: OWNER_ID })]))[0]?.mark);
       expect(h.sql(`copy (select assigned_user_id is null from public.tasks where id = '${VALVE_TOO}') to stdout;`).trim()).toBe("t");
     });
+
+    it("writes down a change to a task Lou found by searching, with the same card and the same mark as one it read by query", async () => {
+      clear();
+      h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+      h.sql(`select public.api_lou_search_start('${OURS}');`);
+      await louIndexOnce(env, getDb(env), {
+        embed: async (_env, texts) => ({ results: texts.map((words) => sampleNumbers(words)), tokens: 0, cents: 0, stopped: null }),
+      });
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      const model = LOU_DEFAULT_MODELS.first;
+      const told: string[] = [];
+      let turns = 0;
+      let refused = "";
+      /** The row of the newest tool answer that is this record, as the model would name it. */
+      const rowOf = (record: string): string => {
+        const heard = JSON.parse(told.at(-1) ?? "{}") as { rows?: { row: string; id?: string }[] };
+        return heard.rows?.find((each) => each.id === record)?.row ?? "no such row";
+      };
+      const ask = async (request: LouRequest): Promise<LouTurn> => {
+        turns += 1;
+        told.length = 0;
+        for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+        if (turns === 1) return { model, text: null, toolCalls: [{ id: "call_1", name: "search", input: { about: "Replace the valve", kinds: ["task"], limit: 20 } }], usage, costCents: 0.2 };
+        // First every found row at once, which is refused, then the one row.
+        if (turns === 2) return { model, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { assigned_user_id: "me" } }] } }], usage, costCents: 0.2 };
+        if (turns === 3) {
+          refused = told.at(-1) ?? "";
+          told.push(told.find((answered) => answered.includes(VALVE_TOO)) ?? "{}");
+          return { model, text: null, toolCalls: [{ id: "call_3", name: "propose", input: { changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: rowOf(VALVE_TOO) }, body: { assigned_user_id: "me" } }] } }], usage, costCents: 0.2 };
+        }
+        return { model, text: "Here it is.", toolCalls: [], usage, costCents: 0.2 };
+      };
+      const asker: LouAsker = { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" };
+      const problems: string[] = [];
+      const answer = await louAnswer(env, getDb(env), asker, [{ role: "user", content: "Give me the valve task." }], {
+        ask,
+        embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+        proposes: true,
+        currency: () => Promise.resolve("usd"),
+        onProblem: (where, kind) => problems.push(`${where} ${kind}`),
+      });
+      expect(problems).toEqual([]);
+      // What a search found is no list: the change over all of it was turned away, in words that say what to do.
+      expect(refused).toContain("A search hands back what is nearest");
+      expect(answer.waiting.lost).toBe(false);
+      expect(answer.waiting.cards).toHaveLength(1);
+      expect(answer.waiting.cards[0]?.card).toMatchObject({
+        title: "Change a task",
+        about: { text: "Replace the valve", which: `#${numbers[VALVE_TOO]}`, quoted: false },
+        lines: [{ label: "Assigned to", now: [{ text: "Sample Owner", which: "Owner", quoted: false }], was: [{ text: "Nobody", which: null, quoted: false }] }],
+        press: "crew_change",
+      });
+      const rows = kept();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ user: OWNER_ID, op: "PATCH /v1/tasks/:id", record: VALVE_TOO, status: "waiting" });
+      expect(JSON.parse(rows[0]?.body ?? "null")).toEqual({ assigned_user_id: OWNER_ID });
+      expect(rows[0]?.saw).toBe((await see([proposal("PATCH /v1/tasks/:id", { id: VALVE_TOO }, { assigned_user_id: OWNER_ID })]))[0]?.mark);
+      expect(h.sql(`copy (select assigned_user_id is null from public.tasks where id = '${VALVE_TOO}') to stdout;`).trim()).toBe("t");
+    });
   });
 
   describe("a press, through the app's own routes", () => {

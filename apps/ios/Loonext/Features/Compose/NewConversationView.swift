@@ -31,6 +31,7 @@ struct NewConversationView: View {
     @State private var companySignature: String?
     @State private var selectedContact: Contact?
     @State private var bootKey = 0
+    @Environment(\.appLocale) private var appLocale
 
     var body: some View {
         Group {
@@ -42,6 +43,7 @@ struct NewConversationView: View {
             case .ready(let numbers):
                 NewConversationLoaded(
                     repo: MessagingRepository(api: graph.api),
+                    outbox: graph.outbox,
                     companyId: companyId,
                     numbers: numbers,
                     businessName: businessName,
@@ -52,6 +54,7 @@ struct NewConversationView: View {
                     prefillContactNumber: prefillContactId != nil && selectedContact?.id == prefillContactId ? prefillPhone : nil,
                     onContactChange: { selectedContact = $0 },
                     onCreated: onCreated,
+                    onKept: kept,
                     onBack: onBack
                 )
             }
@@ -59,7 +62,7 @@ struct NewConversationView: View {
         .task(id: "\(companyId)|\(bootKey)") {
             bootstrap = .loading
             do {
-                let meView = try await graph.meApi.me(companyId: companyId)
+                let meView = try await readMe()
                 businessName = meView.company?.name
                 companySignature = meView.company?.first_message_identification_suffix
                 let numbers = (meView.company?.numbers ?? [])
@@ -75,11 +78,29 @@ struct NewConversationView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
     }
+
+    /// With no signal, what the app opened with is enough to write a text.
+    private func readMe() async throws -> Me {
+        do {
+            return try await graph.meApi.me(companyId: companyId)
+        } catch let error as ApiError where error.code == ApiErrorCode.network && me.company != nil {
+            return me
+        }
+    }
+
+    private func kept(isForLater: Bool) {
+        AppRouter.shared.notice = ThreadNotice(
+            id: AppRouter.newNoticeId(),
+            text: AppStrings.translate(appLocale, isForLater ? "thread.keptLaterText" : "thread.keptText")
+        )
+        onBack()
+    }
 }
 
 @MainActor
 private struct NewConversationLoaded: View {
     let repo: MessagingRepository
+    let outbox: OutboxCoordinator
     let companyId: String
     let numbers: [PhoneNumberSummary]
     let businessName: String?
@@ -95,6 +116,8 @@ private struct NewConversationLoaded: View {
     var prefillContactNumber: String?
     let onContactChange: @MainActor (Contact?) -> Void
     let onCreated: @MainActor (String) -> Void
+    /// No signal: the phone keeps it and sends it later.
+    let onKept: @MainActor (_ isForLater: Bool) -> Void
     let onBack: @MainActor () -> Void
 
     @State private var recipientInput = ""
@@ -695,13 +718,22 @@ private struct NewConversationLoaded: View {
 
     private func dispatch(_ body: ComposeBody, key: String) {
         sending = true
+        let name = selectedContact?.name.flatMap { $0.isBlank ? nil : $0 }
+        let to = name ?? recipientE164.map { formatPhone($0) } ?? ""
+        let photos = (composer?.photos ?? []).map { OutboxMediaBytes(contentType: $0.contentType, bytes: $0.bytes) }
         Task {
             do {
-                let result = try await repo.compose(companyId: companyId, body: body, idempotencyKey: key)
+                let result = try await outbox.sendFirstText(
+                    companyId: companyId, text: body, to: to, photos: photos, idempotencyKey: key
+                )
                 sending = false
                 lastIntent = nil
                 composer?.clearForSend()
-                onCreated(result.conversation.id)
+                if let result {
+                    onCreated(result.conversation.id)
+                } else {
+                    onKept(body.send_at != nil)
+                }
             } catch {
                 handleFailure(error, body: body)
             }
@@ -743,7 +775,7 @@ private struct NewConversationLoaded: View {
                 phone_number_id: fromNumberId,
                 body: bodyText,
                 quiet_hours_confirmed: confirmed ? true : nil,
-                media: photos.isEmpty ? nil : photos.map { $0.toOutboundMedia() },
+                media: nil,
                 template_id: used?.id,
                 template_edited: used.map {
                     $0.body.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -817,6 +849,7 @@ private struct NewConversationLoaded: View {
         repo: MessagingRepository(
             api: ApiClient(sessionStore: SessionStore(), auth: SupabaseAuth())
         ),
+        outbox: AppGraph().outbox,
         companyId: "co",
         numbers: [
             PhoneNumberSummary(
@@ -841,6 +874,7 @@ private struct NewConversationLoaded: View {
         selectedContact: nil,
         onContactChange: { _ in },
         onCreated: { _ in },
+        onKept: { _ in },
         onBack: {}
     )
 }

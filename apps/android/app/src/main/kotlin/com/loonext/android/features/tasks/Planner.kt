@@ -195,7 +195,7 @@ internal fun Planner(
     }
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
-            if (event.event == "task.changed" || event.event == "message.status") refresh++
+            if (event.event in TASK_LIST_EVENTS) refresh++
         }
     }
     LaunchedEffect(companyId) {
@@ -270,7 +270,7 @@ internal fun Planner(
                 busy = true
                 sheetError = null
                 try {
-                    taskId = newTask.create(companyId, title = taskId).id
+                    taskId = checkNotNull(newTask.create(companyId, title = taskId)).id
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {
@@ -465,6 +465,7 @@ internal fun Planner(
     if (start != null && week != null) {
         BookingSheet(
             opened = week,
+            offers = remember(companyId) { VisitOffersApi(graph.api, companyId) },
             start = start,
             from = maxOf(date.toString(), week.today),
             busy = busy,
@@ -473,6 +474,10 @@ internal fun Planner(
             onDismiss = { booking = null },
             onBook = { choice, days -> book(choice, days, start.booking) },
             onRemove = ::remove,
+            onOffered = { news ->
+                booking = null
+                scope.launch { snackbar.showSnackbar(news) }
+            },
             onOpenTask = {
                 booking = null
                 onOpenTask(it)
@@ -992,7 +997,7 @@ internal fun DueLine(task: PlannerTask, today: String) {
     val date = if (isLate) task.due else task.last_day ?: task.due
     val day = TimestampFormat.weekdayDate(LocalDate.parse(date ?: return), false, LocalAppLocale.current)
     if (isLate) {
-        WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), warningInk())
+        WarningLine(t("inbox.forYouWhyOverdueSince", "when" to day), ink = warningInk())
     } else {
         Text(
             t(
@@ -1042,8 +1047,8 @@ internal fun WarningRow(warning: PlannerWarning) {
 }
 
 @Composable
-internal fun WarningLine(text: String, ink: Color = Color.Unspecified) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+internal fun WarningLine(text: String, modifier: Modifier = Modifier, ink: Color = Color.Unspecified) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Small))
         Text(text, style = MaterialTheme.typography.bodySmall, color = ink)
     }

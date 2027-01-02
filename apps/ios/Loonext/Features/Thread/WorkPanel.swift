@@ -107,7 +107,8 @@ struct WorkPanel<MoneyForm: View>: View {
         ) {
             if money.failed { couldNotRead(onRetryMoney) }
             moneyForm
-            MoneyLines(lines: money.lines, lead: lead)
+            // Beside a form, the amount of another job gets typed into it.
+            if money.closeForm == nil { MoneyLines(lines: money.lines, lead: lead) }
         }
         .id(moneySectionId)
     }
@@ -280,6 +281,9 @@ private struct TaskLine: View {
                     }
                     if let blocker { blocked(blocker) }
                     if !done || !row.line.isEmpty { under }
+                    if !done, row.clash {
+                        PlannerWarningRow(text: t("contactsTasks.offerBusy")).foregroundStyle(ink)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if step == nil { arrow }

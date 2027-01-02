@@ -8,6 +8,7 @@ import type { LouQuery, LouReader, LouRow } from "./lou-reader";
 import {
   LOU_SEARCH_DEFAULT_HITS,
   LOU_SEARCH_HITS,
+  LOU_SEARCH_KIND_TABLES,
   LOU_SEARCH_KINDS,
   LOU_SEARCH_TABLES,
   LOU_SEARCH_WORDS_CHARS,
@@ -100,6 +101,19 @@ describe("the one select", () => {
     expect(read.toSorted()).toEqual(
       ["hits", "lou_search.entries", ...Object.values(LOU_SEARCH_TABLES)].toSorted(),
     );
+  });
+
+  it("hands back each found row as one record of the table its kind is read from", () => {
+    // A found row may name a record to change, so its kind must say its table and its id must be that record's own.
+    expect(Object.keys(LOU_SEARCH_KIND_TABLES).toSorted()).toEqual([...LOU_SEARCH_KINDS].toSorted());
+    expect(query.text).toContain("select h.kind, h.source_id as id,");
+    for (const [kind, table] of Object.entries(LOU_SEARCH_KIND_TABLES)) {
+      const joined = new RegExp(String.raw`left join ${table} (\w) on h\.kind = '${kind}' and \1\.id = h\.source_id`, "u").exec(query.text);
+      expect(joined, kind).not.toBeNull();
+      expect(LOU_SEARCH_TABLES[joined?.[1] ?? ""], kind).toBe(table);
+    }
+    // Nothing else is joined by a kind, so no kind is read from two tables.
+    expect([...query.text.matchAll(/on h\.kind = '/gu)]).toHaveLength(LOU_SEARCH_KINDS.length);
   });
 
   it("reads only columns that are on Lou's list", () => {

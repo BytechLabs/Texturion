@@ -718,7 +718,7 @@ export function MessageList({
                               item.direction === "inbound"
                                 ? null
                                 : (item.automated
-                                  ? sentAutomaticallyLabel(item.automation, t)
+                                  ? sentAutomaticallyLabel(item.named ? null : item.automation, t)
                                   : memberName(item.senderUserId))
                             }
                           />

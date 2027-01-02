@@ -105,7 +105,11 @@ const MIGRATIONS = join(REPO_ROOT, "supabase/migrations");
 /** The event name on the wire, as the trigger publishes it. */
 const PAYMENT_EVENT = "payment.updated";
 
-function triggerMigration(): { name: string; sql: string } {
+const TRIGGER = /create\s+(?:or\s+replace\s+)?trigger[^;]*?broadcast_payment_change\s*\(\s*\)/i;
+const FUNCTION = /create\s+(?:or\s+replace\s+)?function\s+public\.broadcast_payment_change/i;
+
+/** The newest migration that says this. */
+function newestMigration(defines: RegExp): { name: string; sql: string } {
   const files = readdirSync(MIGRATIONS)
     .filter((name) => name.endsWith(".sql"))
     .toSorted();
@@ -119,14 +123,13 @@ function triggerMigration(): { name: string; sql: string } {
       /--[^\n]*/g,
       "",
     );
-    if (/create\s+trigger[\s\S]*?broadcast_payment_change\s*\(\s*\)/i.test(sql)) {
+    if (defines.test(sql)) {
       found = { name, sql };
     }
   }
   if (!found) {
     throw new Error(
-      "No migration creates a trigger on broadcast_payment_change. This guard " +
-        "is reading nothing, which is worse than not running.",
+      `No migration matches ${defines}. This guard is reading nothing, which is worse than not running.`,
     );
   }
   return found;
@@ -136,17 +139,16 @@ describe("the payment broadcast vocabulary", () => {
   it("found the trigger, so a passing run means something", () => {
     // The failure mode of every filesystem-derived check: a path that silently
     // reads nothing makes each assertion below vacuously true.
-    const { sql } = triggerMigration();
-    expect(sql).toContain("conversation_events");
-    expect(sql).toContain(PAYMENT_EVENT);
+    expect(newestMigration(TRIGGER).sql).toContain("conversation_events");
+    expect(newestMigration(FUNCTION).sql).toContain(PAYMENT_EVENT);
   });
 
   it("is the exact set the trigger publishes, both directions", () => {
-    const { name, sql } = triggerMigration();
+    const { name, sql } = newestMigration(TRIGGER);
     // The `when (...)` clause of the create-trigger statement, and only that —
     // the function body above it names `conversation_event_type` values in its
     // own casts.
-    const when = /create\s+trigger(?:(?!create\s+trigger)[\s\S])*?\bwhen\s*\(((?:(?!create\s+trigger)[\s\S])*?)\)\s*execute\s+function\s+public\.broadcast_payment_change/i.exec(
+    const when = /create\s+(?:or\s+replace\s+)?trigger(?:(?!create\s+(?:or\s+replace\s+)?trigger)[\s\S])*?\bwhen\s*\(((?:(?!create\s+(?:or\s+replace\s+)?trigger)[\s\S])*?)\)\s*execute\s+function\s+public\.broadcast_payment_change/i.exec(
       sql,
     );
     expect(when, `no WHEN clause in ${name}`).not.toBeNull();
@@ -172,7 +174,7 @@ describe("the payment broadcast vocabulary", () => {
     // The other half of the contract, and one an earlier client got wrong in
     // exactly this shape: a listener for `task.updated`, which nothing
     // broadcasts, and rows that simply never refreshed.
-    const { sql } = triggerMigration();
+    const { sql } = newestMigration(FUNCTION);
     expect(REALTIME_EVENTS).toContain(PAYMENT_EVENT);
     expect(sql).toContain(`'${PAYMENT_EVENT}'`);
   });

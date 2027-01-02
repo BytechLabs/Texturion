@@ -8,7 +8,7 @@ import { payoutRequirementCopy, roleHasCapability } from "@loonext/shared";
 import { SettingsCard } from "@/components/settings/section";
 import { LoadError } from "@/components/ui/load-error";
 import { SECTION_LABEL_CLASS } from "@/components/ui/section-label";
-import { useT } from '@/i18n/provider';
+import { useLocale, useT } from '@/i18n/provider';
 import type { Translate } from '@/i18n/provider';
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,6 +19,7 @@ import {
   useStripeDashboardLink,
 } from "@/lib/api/payments";
 import { useActiveCompany } from "@/lib/company/provider";
+import { formatCalendarDate } from "@/lib/format/time";
 
 /**
  * #224 — "Getting paid", the owner's side of text-to-pay.
@@ -63,6 +64,7 @@ import { useActiveCompany } from "@/lib/company/provider";
  */
 export function PaymentsCard() {
   const t = useT();
+  const { locale } = useLocale();
   const account = usePayoutAccount(true, { refetchOnMount: "always" });
   const onboarding = useStartPayoutOnboarding();
   const dashboard = useStripeDashboardLink();
@@ -104,6 +106,9 @@ export function PaymentsCard() {
   }
 
   const busy = onboarding.isPending || dashboard.isPending;
+  const deadline = state.requirements_deadline;
+  // A date that has passed says nothing any more: what is listed is simply still missing.
+  const neededBy = deadline && new Date(deadline) > new Date() ? formatCalendarDate(deadline, locale) : null;
   const requirementLabels = [...new Set(
     state.requirements_due.map((requirement) => requirementWords(requirement, t)),
   )];
@@ -119,7 +124,7 @@ export function PaymentsCard() {
       {requirementLabels.length > 0 && (
         <div className="mt-4 rounded-app-ctrl border border-app-amber-line bg-app-amber-bg/60 px-3 py-2.5">
           <p className="text-[13px] font-medium text-app-amber-ink">
-            {t("payments.stripeNeeds")}
+            {neededBy ? t("payments.stripeNeedsBy", { date: neededBy }) : t("payments.stripeNeeds")}
           </p>
           <ul className="mt-1 space-y-0.5">
             {requirementLabels.map((label) => (

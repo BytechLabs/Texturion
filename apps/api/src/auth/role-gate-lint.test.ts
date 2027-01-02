@@ -256,6 +256,9 @@ const UNGATED_WRITES: Record<string, string> = {
     "your own answer to a request stored for you. Checked inside against " +
     "settings.manage, and for a bot again by the database",
   "POST /app-requests/:id/refuse": "your own answer to a request stored for you",
+  "POST /app-connections/:id/disconnect":
+    "your own connected app, which crew may end too. Anybody else's ends only for somebody " +
+    "who runs the workspace, and the database decides that in the step that ends it",
   "POST /on-call/alerts/:id/acknowledge":
     "#244: acknowledging the page YOU were sent — the RPC is scoped to " +
     "`p_user_id: c.get(\"userId\")`, so one member cannot silence another's",

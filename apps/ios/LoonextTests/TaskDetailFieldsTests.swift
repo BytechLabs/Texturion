@@ -2,6 +2,7 @@ import XCTest
 @testable import Loonext
 
 /// What an open task shows in its rows, and what stays when an edit comes back.
+@MainActor
 final class TaskDetailFieldsTests: XCTestCase {
     private func at(_ day: Int, _ hour: Int) -> Date {
         Calendar(identifier: .gregorian).date(
@@ -110,6 +111,26 @@ final class TaskDetailFieldsTests: XCTestCase {
         let open = rows(try task("\"due_on\":\"2026-12-30\""))
         XCTAssertNil(open.finished)
         XCTAssertEqual(open.due, TaskDue(day: "2026-12-30"))
+    }
+
+    func testAFinishedTaskSaysWhatNobodyAskedForYet() throws {
+        let work = #""to_bill":{"quote_id":"q1","conversation_id":"c1","amount_cents":45000,"currency":"usd","description":"Deck"}"#
+        XCTAssertEqual(rows(try task(work, done: true)).money?.title, "$450 to bill")
+        XCTAssertNil(rows(try task(work)).money)
+        XCTAssertNil(rows(try task(done: true)).money)
+    }
+
+    func testAFinishedTaskGoesOnSayingWhereItsMoneyStands() throws {
+        func payment(_ status: String) -> String {
+            #""payment":{"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","#
+                + #""description":"Deck","status":"\#(status)","created_at":"\#(encodeDueAt(Date()))"}"#
+        }
+        let owed = rows(try task(payment("requested"), done: true)).money
+        XCTAssertEqual(owed?.title, "$450 owed")
+        XCTAssertEqual(owed?.symbol, "hourglass")
+        XCTAssertEqual(rows(try task(payment("paid"), done: true)).money?.title, "$450 paid")
+        let settled = #""settled":{"quote_id":"q1","amount_cents":45000,"currency":"usd"}"#
+        XCTAssertEqual(rows(try task(settled, done: true)).money?.title, "$450, nothing left to bill")
     }
 
     func testAFinishedTaskSaysWhenTheNextOneIs() throws {

@@ -357,19 +357,21 @@ class AppGraph(
     private suspend fun outboxLocale(): String =
         UiLocale.resolve(prefs.uiLocale.first(), UiLocale.deviceTag(), prefs.workspaceLocale.first())
 
-    private fun noticeTag(row: QueuedSend): String = outboxNoticeTag(row.conversationId.ifEmpty { row.taskId.orEmpty() })
+    private fun noticeTag(row: QueuedSend): String = outboxNoticeTag(row.conversationId.ifEmpty { row.taskId ?: row.localId })
 
     private suspend fun showOutboxNotice(row: QueuedSend) {
         val inThread = row.conversationId.isNotEmpty() && row.taskId == null
         if (inThread && PushHooks.foregroundConversationId == row.conversationId) return
         val locale = outboxLocale()
         val link = Uri.parse(APP_ORIGIN).buildUpon()
-            .appendPath(if (inThread) "inbox" else "tasks")
+            .appendPath(if (inThread || row.kind == QueuedKind.FIRST_TEXT) "inbox" else "tasks")
             .apply { (if (inThread) row.conversationId else row.taskId)?.let(::appendPath) }
             .build()
         val (title, body) = when (row.kind) {
             QueuedKind.TEXT -> "thread.outboxNotSent" to "thread.outboxNoticeBody"
             QueuedKind.NOTE -> "thread.outboxNoteNotSaved" to "thread.outboxNoteNoticeBody"
+            QueuedKind.FIRST_TEXT -> "thread.outboxNotSent" to "thread.outboxFirstTextNoticeBody"
+            QueuedKind.TASK -> "thread.outboxTaskNotAdded" to "thread.outboxTaskNoticeBody"
             QueuedKind.DONE, QueuedKind.CHECKLIST -> "thread.outboxTickNotSaved" to "thread.outboxTickNoticeBody"
         }
         runCatching {

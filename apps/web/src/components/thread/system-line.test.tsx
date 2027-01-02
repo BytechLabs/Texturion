@@ -228,7 +228,7 @@ describe("eventSentence — #607 payment lines", () => {
     expect(said("payment_paid", { paid_by: "cash" })).toBe("Sam Ortiz recorded a $250 payment, cash");
     expect(said("payment_paid", { paid_by: "card" })).toBe("They paid $250");
     expect(said("payment_requested", { written_down: true })).toBe("Sam Ortiz noted that $250 is owed");
-    expect(said("payment_requested", { reopened: true })).toBe("Sam Ortiz marked $250 as not paid");
+    expect(said("payment_requested", { reopened: true })).toBe("Sam Ortiz marked $250 as still owed");
   });
 
   it("appends what the money was for, when the crew typed one", () => {

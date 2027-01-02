@@ -113,6 +113,24 @@ export const FEATURE_FLAGS = {
     owner: "founder",
     removeBy: "2030-01-01",
   },
+  "kill:front-desk": {
+    what:
+      "Stops the front desk from asking new customers its questions. Their " +
+      "texts still reach the crew, and the away reply goes out as before.",
+    default: true,
+    kind: "kill-switch",
+    owner: "founder",
+    removeBy: "2030-01-01",
+  },
+  "kill:visit-answers": {
+    what:
+      "Stops a customer's answer to offered times from booking a visit by " +
+      "itself. The answer still reaches the crew, who book it with one press.",
+    default: true,
+    kind: "kill-switch",
+    owner: "founder",
+    removeBy: "2030-01-01",
+  },
   // -------------------------------------------------------------------------
   // Rollouts. Default OFF, switched on for one workspace at a time.
   // -------------------------------------------------------------------------

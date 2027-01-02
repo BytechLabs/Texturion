@@ -330,6 +330,17 @@ func payoutReadiness(_ account: PayoutAccountFacts?) -> PayoutReadiness {
     return .pendingVerification
 }
 
+/// The line above what Stripe is missing, with its date while that is still to come.
+func stripeNeedsLine(
+    _ deadline: String?, _ locale: String?, now: Date = Date(), timeZone: TimeZone = .current
+) -> String {
+    guard let at = parseWireTimestamp(deadline), at > now else {
+        return AppStrings.translate(locale, "payments.stripeNeeds")
+    }
+    let date = TimestampFormat.shortDate(at, includeYear: true, locale: locale, timeZone: timeZone)
+    return AppStrings.translate(locale, "payments.stripeNeedsBy", ["date": date])
+}
+
 /// A Stripe requirement identifier, in plain words.
 ///
 /// Stripe returns things like `individual.verification.document` and

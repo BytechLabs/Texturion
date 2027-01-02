@@ -7,6 +7,26 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         body: "whatsNew.dayWithNoSignalBody"
     ),
     WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.workToBillTitle",
+        body: "whatsNew.workToBillBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.newCustomerQuestionsTitle",
+        body: "whatsNew.newCustomerQuestionsBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.customerPicksTitle",
+        body: "whatsNew.customerPicksBody"
+    ),
+    WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.startWithNoSignalTitle",
+        body: "whatsNew.startWithNoSignalBody"
+    ),
+    WhatsNewEntry(
         date: "2027-01-01",
         title: "whatsNew.textsToSeveralTitle",
         body: "whatsNew.textsToSeveralBody"
@@ -40,25 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2027-01-01",
         title: "whatsNew.bothKeepTheirWordsTitle",
         body: "whatsNew.bothKeepTheirWordsBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.numberAnswersAtAGlanceTitle",
-        body: "whatsNew.numberAnswersAtAGlanceBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.thisWasNotMeTitle",
-        body: "whatsNew.thisWasNotMeBody"
-    ),
-    WhatsNewEntry(
-        date: "2027-01-01",
-        title: "whatsNew.codeBeforePasswordTitle",
-        body: "whatsNew.codeBeforePasswordBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.askedBeforeTextingTitle",
-        body: "whatsNew.askedBeforeTextingBody"
     ),
 ]

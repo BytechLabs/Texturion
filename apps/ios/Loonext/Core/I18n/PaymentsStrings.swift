@@ -37,6 +37,8 @@ enum PaymentsStrings {
             "payments.byOther": "Another way",
             "payments.markedPaid": "{amount} marked as paid.",
             "payments.notPaid": "Mark not paid",
+            "payments.dropped": "{amount} is no longer owed.",
+            "payments.owedAgain": "Still owed",
             "payments.textReceipt": "Text a receipt",
             "payments.recorded": "{amount} recorded.",
             "payments.changeFailed": "That didn't save. Try again.",
@@ -51,6 +53,7 @@ enum PaymentsStrings {
                 "{business}: {amount} for {description}.\n"
                 + "Pay securely here:\n{url}",
             "payments.stripeNeeds": "Stripe still needs:",
+            "payments.stripeNeedsBy": "Stripe needs this by {date}:",
             "payments.refundedPart": "{refunded} of {amount} refunded",
             "payments.disputedNote":
                 "Their bank has pulled this back. Stripe has emailed you what it needs.",
@@ -144,7 +147,7 @@ enum PaymentsStrings {
              */
         ],
         frCA: [
-            "payments.askAction": "Demander un paiement",
+            "payments.askAction": "Demander le paiement",
             "payments.recordAction": "Nouveau paiement",
             "payments.workDone": "Travaux effectués",
             "payments.alreadyPaid": "Déjà payé",
@@ -158,7 +161,7 @@ enum PaymentsStrings {
             "payments.forDay": "En retard, 1 jour",
             "payments.forDays": "En retard, {days} jours",
             "payments.lateReminded": "En retard, rappel envoyé",
-            "payments.owes": "{amount} à payer",
+            "payments.owes": "{amount} dus",
             "payments.lineIs": "{state}, {amount}",
             "payments.cancelRequest": "N'est plus dû",
             "payments.showMore": "{count} de plus",
@@ -171,6 +174,8 @@ enum PaymentsStrings {
             "payments.byOther": "Autre moyen",
             "payments.markedPaid": "{amount}, c'est payé.",
             "payments.notPaid": "Marquer non payé",
+            "payments.dropped": "{amount} ne sont plus dus.",
+            "payments.owedAgain": "Toujours dû",
             "payments.textReceipt": "Envoyer un reçu",
             "payments.recorded": "{amount} noté.",
             "payments.changeFailed": "L'enregistrement a échoué. Réessayez.",
@@ -185,6 +190,7 @@ enum PaymentsStrings {
                 "{business} : {amount} pour {description}.\n"
                 + "Payez en toute sécurité ici :\n{url}",
             "payments.stripeNeeds": "Stripe a encore besoin de :",
+            "payments.stripeNeedsBy": "Stripe en a besoin d'ici le {date} :",
             "payments.refundedPart": "{refunded} sur {amount} remboursés",
             "payments.disputedNote":
                 "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",

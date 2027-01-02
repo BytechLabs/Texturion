@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.39.0](https://github.com/BytechLabs/Texturion/compare/android-v0.38.0...android-v0.39.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a customer picks the time by answering a text ([746569b](https://github.com/BytechLabs/Texturion/commit/746569b8eef4dd0f8363691ff9916c25647e0b32))
+* **clients:** a text that went to others too says so ([#1674](https://github.com/BytechLabs/Texturion/issues/1674)) ([ebf595d](https://github.com/BytechLabs/Texturion/commit/ebf595d935a7b9f2134d404644a45ad7279791bb))
+* **clients:** new customers are asked your questions by text ([35ab06d](https://github.com/BytechLabs/Texturion/commit/35ab06d1c9a18b211c012cdb8cdb5ddee4025527))
+* **clients:** new texts and tasks wait for a signal ([#1688](https://github.com/BytechLabs/Texturion/issues/1688)) ([30c4b61](https://github.com/BytechLabs/Texturion/commit/30c4b61e57e54234ec61bba76b0b46f6eeebf07a))
+
+
+### Bug Fixes
+
+* **clients:** a new role hands the open work on ([#1679](https://github.com/BytechLabs/Texturion/issues/1679)) ([fb3271d](https://github.com/BytechLabs/Texturion/commit/fb3271d64430ba0adc9730448a1da089c24fb89f))
+* **clients:** a reported file can be released ([#1686](https://github.com/BytechLabs/Texturion/issues/1686)) ([33fe509](https://github.com/BytechLabs/Texturion/commit/33fe50909aeb8b9d223fa04047552730c7c5cf47))
+* **clients:** a tag and an opt-out show at once for everybody ([#1692](https://github.com/BytechLabs/Texturion/issues/1692)) ([5bc701b](https://github.com/BytechLabs/Texturion/commit/5bc701ba9d37d25fb8ff46588d695f0f24060c4f))
+* **clients:** customers of somebody off today aren't missed ([#1687](https://github.com/BytechLabs/Texturion/issues/1687)) ([4ae01e2](https://github.com/BytechLabs/Texturion/commit/4ae01e2f9e417e1bcf4956d1d4785cc541e663d2))
+* **clients:** imports find the mobile, pasted numbers work ([#1676](https://github.com/BytechLabs/Texturion/issues/1676)) ([88b3731](https://github.com/BytechLabs/Texturion/commit/88b37313bc49003b84fa9b56b9aeb1d3b270f21a))
+* **clients:** numbers and Lou's drafts read right in French ([#1695](https://github.com/BytechLabs/Texturion/issues/1695)) ([d9272fc](https://github.com/BytechLabs/Texturion/commit/d9272fccf1d1e3c2e2921eee05a415ca9aa6febf))
+* **clients:** phones get Undo, and half-written notes stay ([#1680](https://github.com/BytechLabs/Texturion/issues/1680)) ([61f1a64](https://github.com/BytechLabs/Texturion/commit/61f1a64f9951c8ea4d9e6edab2beaf31aaed9ecc))
+
 ## [0.38.0](https://github.com/BytechLabs/Texturion/compare/android-v0.37.0...android-v0.38.0) (2027-01-01)
 
 
