@@ -41,7 +41,7 @@ struct LeadSourceNameForm: View {
                 .onChange(of: name) { _, next in
                     if next.count > nameMax { name = String(next.prefix(nameMax)) }
                 }
-            HStack(spacing: 8) {
+            WrappingRows(spacing: 8) {
                 Button(saveLabel, action: save)
                     .buttonStyle(.secondary)
                     .controlSize(.small)

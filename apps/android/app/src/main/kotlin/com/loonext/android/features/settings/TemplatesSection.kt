@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.ConfirmDialog
 import androidx.compose.foundation.layout.Column
@@ -256,8 +257,10 @@ private fun TemplateEditorDialog(
     // halves what fits in one part.
     val meter = segmentMeter(preview, locale = locale)
 
+    val isTyped = name != template?.name.orEmpty() || body != template?.body.orEmpty() || category != template?.category.orEmpty()
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
+        properties = DialogProperties(dismissOnClickOutside = !isTyped),
         title = {
             Text(t(if (template == null) "settingsMore.newTemplate" else "settingsMore.editTemplate"))
         },

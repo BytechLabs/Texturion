@@ -48,7 +48,8 @@ import { startQuotedWork } from "../tasks/quoted-work";
  * A `viewed` quote is the most useful row in the outstanding queue: the
  * customer opened it and still has not replied, which is the difference
  * between chasing and waiting. It is set once, on first view, and never
- * overwrites a decision.
+ * overwrites a decision. The open page says so itself (D358): a phone that
+ * fetches the link for a preview, or a scanner that checks it, isn't a person.
  */
 
 const PUBLIC_COLUMNS =
@@ -89,6 +90,7 @@ interface PublicQuoteRow extends QuoteState {
 
 export const publicQuoteRoutes = new Hono<AppEnv>();
 
+publicQuoteRoutes.use("/q/:token/viewed", decisionCors);
 publicQuoteRoutes.use("/q/:token/accept", decisionCors);
 publicQuoteRoutes.use("/q/:token/decline", decisionCors);
 
@@ -142,10 +144,10 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
   // that never existed. Saying otherwise confirms the id was once real.
   if (!row) return publicLinkNotAvailable(c);
 
-  const [company] = unwrap<{ name: string; locale: string | null }[]>(
+  const [company] = unwrap<{ name: string; locale: string | null; timezone: string }[]>(
     await db
       .from("companies")
-      .select("name,locale")
+      .select("name,locale,timezone")
       .eq("id", resolved.company_id)
       .is("deleted_at", null)
       .limit(1),
@@ -162,28 +164,9 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
     ])
     : [null, null];
 
-  /*
-   * First view is stamped, best-effort. Deliberately NOT awaited into the
-   * response's correctness: a customer looking at a quote must not see an
-   * error because a bookkeeping write failed, and the worst case of losing it
-   * is an owner who does not know the quote was opened.
-   *
-   * Only from `sent`, and only once. Re-stamping would lose the fact that
-   * matters — when they FIRST looked — and stamping a decided quote would
-   * walk backwards over an answer.
-   */
-  if (row.status === "sent" && row.viewed_at === null) {
-    const { error } = await db
-      .from("quotes")
-      .update({ viewed_at: now.toISOString(), status: "viewed" })
-      .eq("company_id", resolved.company_id)
-      .eq("id", row.id)
-      .eq("status", "sent");
-    if (error) console.error(`quote view stamp failed: ${error.message}`);
-  }
-
+  const locale = resolveLocale(row.contact?.locale, company.locale);
   return c.json({
-    locale: resolveLocale(row.contact?.locale, company.locale),
+    locale,
     business_name: company.name,
     amount_cents: row.amount_cents,
     currency: row.currency,
@@ -192,11 +175,53 @@ publicQuoteRoutes.get("/q/:token", publicLinkGuard(), async (c) => {
     options: status === "accepted" ? null : row.options?.map(({ name, amount_cents }) => ({ name, amount_cents })) ?? null,
     status,
     expires_at: row.expires_at,
+    /** The last day, as the business counts days. A clock elsewhere can be a day off. */
+    expires_on: new Date(row.expires_at).toLocaleDateString(locale === "en" ? "en-CA" : locale, {
+      day: "numeric",
+      month: "long",
+      timeZone: company.timezone,
+    }),
     /** Whether pressing accept would do anything, decided here not on a client. */
     can_accept: acceptToken !== null,
     accept_token: acceptToken,
     decline_token: declineToken,
   });
+});
+
+/**
+ * The page was opened by somebody, said by the page once it runs in their browser.
+ *
+ * Only from `sent`, and only once. Re-stamping would lose the fact that matters,
+ * when they FIRST looked, and stamping a decided quote would walk backwards
+ * over an answer. Asked with the view link, and it answers the same for every
+ * quote it finds.
+ */
+publicQuoteRoutes.post("/q/:token/viewed", publicLinkGuard(), async (c) => {
+  const db = getDb(getEnv(c.env));
+  const resolved = await resolvePublicLink(db, c.req.param("token"), "quote_view", callerCountry(c));
+  if (!resolved.ok || !resolved.subject_id || !resolved.company_id) return publicLinkNotAvailable(c);
+  const [row] = unwrap<{ id: string }[]>(
+    await db
+      .from("quotes")
+      .select("id,conversations!inner(),companies!inner()")
+      .eq("company_id", resolved.company_id)
+      .eq("id", resolved.subject_id)
+      .is("conversations.deleted_at", null)
+      .is("conversations.purged_at", null)
+      .is("companies.deleted_at", null)
+      .limit(1),
+    "public quote view lookup",
+  );
+  if (!row) return publicLinkNotAvailable(c);
+  const { error } = await db
+    .from("quotes")
+    .update({ viewed_at: new Date().toISOString(), status: "viewed" })
+    .eq("company_id", resolved.company_id)
+    .eq("id", row.id)
+    .eq("status", "sent")
+    .is("viewed_at", null);
+  if (error) throw new Error(`quote view stamp failed: ${error.message}`);
+  return c.body(null, 204);
 });
 
 /** Accept using a single-use credential issued by the public quote page. */

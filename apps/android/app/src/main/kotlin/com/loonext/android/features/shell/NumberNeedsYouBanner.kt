@@ -22,9 +22,11 @@ import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.model.NumberNeed
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.features.tasks.warningInk
+import com.loonext.android.ui.common.BesideOrUnderIfNeeded
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.formatPhone
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.theme.BrandColor
 import com.loonext.android.ui.theme.isDarkTheme
 
@@ -77,12 +79,16 @@ fun NumberNeedsYouBanner(need: NumberNeed?, onOpen: (NumberNeed) -> Unit) {
                 tint = warningInk(),
                 modifier = Modifier.size(IconSize.Default),
             )
-            Text(
-                t(message, "number" to need.number?.let(::formatPhone).orEmpty()),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            SecondaryButton(onClick = { onOpen(need) }, compact = true) { Text(t(action)) }
+            BesideOrUnderIfNeeded(
+                trail = { SecondaryButton(onClick = { onOpen(need) }, compact = true) { Text(t(action)) } },
+                modifier = Modifier.weight(1f).padding(vertical = if (isLargeText()) 8.dp else 0.dp),
+            ) { place ->
+                Text(
+                    t(message, "number" to need.number?.let(::formatPhone).orEmpty()),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = place,
+                )
+            }
         }
     }
 }

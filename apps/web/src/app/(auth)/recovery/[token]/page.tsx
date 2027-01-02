@@ -10,7 +10,7 @@ interface Props {
   params: Promise<{ token: string }>;
 }
 
-const readLink = publicPageLoader<RecoveryLink>("recovery", { throwsWhenDown: true });
+const readLink = publicPageLoader<RecoveryLink>("recovery");
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = (await headers()).get(AUTH_LOCALE_HEADER);
@@ -19,11 +19,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { token } = await params;
-  let link: RecoveryLink | null | "down";
-  try {
-    link = await readLink(token);
-  } catch {
-    link = "down";
-  }
-  return <RecoveryPage token={token} link={link} />;
+  return <RecoveryPage token={token} link={await readLink(token)} />;
 }

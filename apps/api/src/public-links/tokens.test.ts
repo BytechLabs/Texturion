@@ -61,6 +61,7 @@ it("keeps a roster of public link readers that need deleted-source tests", () =>
     "routes/quotes-public.ts:quote_accept",
     "routes/quotes-public.ts:quote_decline",
     "routes/quotes-public.ts:quote_view",
+    "routes/quotes-public.ts:quote_view",
   ]);
 });
 

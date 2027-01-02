@@ -1173,7 +1173,7 @@ class TaskDetailTest {
 
     @Test
     fun `following and confirming are in the menu, and the page says so`() {
-        show(""""due_on":"${LocalDate.now().plusDays(2)}"""")
+        show(""""due_on":"${LocalDate.now().plusDays(2)}","contact_id":"p1","contact":{"id":"p1","name":"Maria Alvarez"}""")
         assertTrue(!shows("Muted") && !shows("Confirmed"))
         menu("Notify me of changes")
         waitForSent()
@@ -1182,6 +1182,14 @@ class TaskDetailTest {
         waitForSent(2)
         waitForText("Confirmed")
         assertEquals(listOf("DELETE /v1/tasks/t1/subscription", "PUT /v1/tasks/t1/confirmation"), server.sent.map { it.substringBefore(" {") })
+    }
+
+    @Test
+    fun `without a customer nobody can confirm`() {
+        show(""""due_on":"${LocalDate.now().plusDays(2)}"""")
+        compose.onNodeWithContentDescription("Task actions").performClick()
+        waitForText("Delete task")
+        assertTrue(!shows("Customer confirmed"))
     }
 
     private fun showFiles(waitFor: String) = show(

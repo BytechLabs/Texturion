@@ -29,6 +29,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.Member
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.InlineError
@@ -399,7 +400,7 @@ private fun PendingHandoverNotice(
                 )
                 if (pending.mine && pending.ready || canCancel) {
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    ButtonRow {
                         if (pending.mine && pending.ready) {
                             Button(onClick = onAccept, enabled = !busy) {
                                 Text(
@@ -410,7 +411,6 @@ private fun PendingHandoverNotice(
                                     },
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
                         }
                         if (canCancel) {
                             SecondaryButton(onClick = onCancel, enabled = !busy) {

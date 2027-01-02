@@ -422,7 +422,7 @@ private struct DeclineQuoteSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(deciding)
+        .interactiveDismissDisabled(deciding || !typed.isBlank)
     }
 }
 

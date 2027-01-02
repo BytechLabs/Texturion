@@ -327,7 +327,7 @@ struct DialerSheet: View {
             // #459: the two ways out of the keypad. "Add contact" appears only
             // for a dialable number we do NOT have, because offering to save
             // somebody already on file is an offer that does nothing.
-            HStack {
+            ButtonsAtEnds {
                 if let onOpenContacts {
                     Button {
                         dismiss()
@@ -338,7 +338,7 @@ struct DialerSheet: View {
                     .buttonStyle(.secondary)
                     .controlSize(.small)
                 }
-                Spacer()
+            } main: {
                 if let contactId = target?.contactId, let onOpenContact {
                     Button {
                         dismiss()

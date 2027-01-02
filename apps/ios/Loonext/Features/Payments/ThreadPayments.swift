@@ -513,6 +513,15 @@ struct AskForPaymentSheet: View {
         return paymentAmountProblem(cents)
     }
 
+    /// What stands there from the start: what is owed, or the usual words.
+    private var offered: (amount: String, description: String) {
+        let words = agreed?.suggested ?? ""
+        let usual = AppStrings.translate(messageLocale, canCharge ? "payments.deposit" : "payments.workDone")
+        return (agreed?.amountCents.map(typedAmount) ?? "", words.isEmpty ? usual : words)
+    }
+
+    private var isTyped: Bool { amountText != offered.amount || description != offered.description }
+
     private var trimmedDescription: String {
         description.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -635,20 +644,12 @@ struct AskForPaymentSheet: View {
         .presentationDragIndicator(.visible)
         // A send in flight must not be swiped away: the request would still go,
         // and the crew would be left unsure whether it had.
-        .interactiveDismissDisabled(sending)
+        .interactiveDismissDisabled(sending || isTyped)
         // #228: the Smart Default, in the reader's language. Guarded on empty so
         // a re-appearance never overwrites what somebody has typed.
         .onAppear {
-            if let agreed, amountText.isEmpty {
-                amountText = agreed.amountCents.map(typedAmount) ?? ""
-                description = agreed.suggested
-            }
-            if description.isEmpty {
-                description = AppStrings.translate(
-                    messageLocale,
-                    canCharge ? "payments.deposit" : "payments.workDone"
-                )
-            }
+            if amountText.isEmpty { amountText = offered.amount }
+            if description.isEmpty { description = offered.description }
         }
         // A price they said yes to is filled in, and the keyboard would only cover what is left to press.
         .task { isOnAmount = agreed?.amountCents == nil }

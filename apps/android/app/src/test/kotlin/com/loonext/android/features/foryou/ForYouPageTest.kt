@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -326,6 +327,9 @@ class ForYouPageTest {
         open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), dark = true, locale = "fr-CA")
         assertShown("Alexandre est en congé")
         shoot("for-you-off-today-long")
+        val name = compose.onNodeWithText("Marie-Christine Thibodeau-Lafleur", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val off = compose.onNodeWithText("Alexandre est en congé", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("who is off goes under the name instead of cutting it", off.top >= name.bottom)
     }
 
     @Test

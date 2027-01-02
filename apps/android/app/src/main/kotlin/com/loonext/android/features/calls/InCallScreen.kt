@@ -1,5 +1,6 @@
 package com.loonext.android.features.calls
 
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
 import android.Manifest
@@ -577,7 +578,7 @@ private fun ConsultActions(consultation: Consultation, senderConnected: Boolean,
         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
             Text(t("contactsTasks.consultingWith", "who" to consultation.targetName))
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow {
                 SecondaryButton(onClick = { act { manager.cancelConsult() } }, enabled = !pending, compact = true) {
                     Text(t("contactsTasks.backToCaller"))
                 }

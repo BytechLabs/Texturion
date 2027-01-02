@@ -105,7 +105,7 @@ struct MemberOrientationSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
-            HStack {
+            ButtonsAtEnds {
                 if ask.askable {
                     Button(AppStrings.translate(appLocale, "shell.notificationsNotNow")) {
                         ask.decline()
@@ -113,7 +113,7 @@ struct MemberOrientationSheet: View {
                     }
                     .buttonStyle(.secondary)
                 }
-                Spacer()
+            } main: {
                 Button(
                     AppStrings.translate(
                         appLocale,

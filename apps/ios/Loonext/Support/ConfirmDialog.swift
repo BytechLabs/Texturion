@@ -105,13 +105,13 @@ struct ConfirmSheet<Extra: View>: View {
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            HStack {
+            ButtonsAtEnds {
                 if !dismissText.isEmpty {
                     Button(dismissText) { onDismiss() }
                         .buttonStyle(.secondary)
                         .disabled(pending)
                 }
-                Spacer()
+            } main: {
                 Button(pending ? AppStrings.translate(appLocale, "common.working") : confirmLabel) {
                     onConfirm()
                 }
@@ -126,8 +126,9 @@ struct ConfirmSheet<Extra: View>: View {
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         // A sheet with no dismiss button must not be swipeable away either, or
-        // the hidden button is decoration and the gesture is a silent trap.
-        .interactiveDismissDisabled(pending || dismissText.isEmpty)
+        // the hidden button is decoration and the gesture is a silent trap. With
+        // something to fill in, a swipe would lose it.
+        .interactiveDismissDisabled(pending || dismissText.isEmpty || Extra.self != EmptyView.self)
     }
 }
 

@@ -629,7 +629,7 @@ private fun TaskDetailMenu(
     var open by remember { mutableStateOf(false) }
     val hasDate = task.scheduled_at != null || task.due_at != null || task.due_on != null
     val canChange = !noAccess && canWrite
-    val canConfirm = canChange && (task.confirmed_at != null || (!task.done && hasDate))
+    val canConfirm = canChange && (task.confirmed_at != null || (task.contact != null && !task.done && hasDate))
     val actions = taskActions(
         TaskActionsInput(
             done = task.done,

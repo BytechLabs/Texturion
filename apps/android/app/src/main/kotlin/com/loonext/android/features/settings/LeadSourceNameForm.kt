@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.userMessage
@@ -82,7 +83,7 @@ fun LeadSourceNameForm(
             keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ButtonRow {
             SecondaryButton(onClick = ::submit, enabled = canSubmit, compact = true) { Text(submitLabel) }
             SecondaryButton(onClick = onClose, compact = true) { Text(t("common.cancel")) }
         }

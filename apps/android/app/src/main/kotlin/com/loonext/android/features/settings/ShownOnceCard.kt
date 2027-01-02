@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.SecondaryButton
 
 /**
@@ -51,7 +52,7 @@ internal fun ShownOnceCard(
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.padding(vertical = 12.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow {
             Button(onClick = {
                 clipboard.setText(AnnotatedString(secret))
                 isCopied = true

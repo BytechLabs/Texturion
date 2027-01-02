@@ -234,7 +234,7 @@ final class ConversationPicturesTests: XCTestCase {
             file("f3", "application/pdf", "heater-spec.pdf"),
         ]
         let sent = said(
-            "m9", at(0, 9, 10), "inbound", "Here is the leak.", #","attachments":[\#(files.joined(separator: ","))]"#
+            "m10", at(0, 9, 10), "inbound", "Here is the leak.", #","attachments":[\#(files.joined(separator: ","))]"#
         )
         try await keepConversation("conversation files on hold", customer(texts: [sent] + texts, owesMoney: false))
     }

@@ -430,7 +430,8 @@ private struct PanelAutosaveField: View {
                         ? AnyShapeStyle(BrandColor.destructive)
                         : AnyShapeStyle(Color.secondary)
                 )
-                .frame(height: 14)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 14)
         }
         .onChange(of: initial) { previous, latest in
             guard saveState == .idle, value == previous else { return }

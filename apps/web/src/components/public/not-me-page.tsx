@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { DEFAULT_LOCALE, isLocale, SUPPORT_EMAIL } from "@loonext/shared";
+import type { Locale } from "@loonext/shared";
 
 import { DocumentLanguage } from "@/components/marketing/document-language";
 import { publicEnv } from "@/env";
@@ -40,12 +41,21 @@ function WithSupportLink({ text }: { text: string }) {
  * The page behind "This wasn't me" (D331). Opening it changes nothing, because mail programs
  * open links by themselves. The press does.
  */
-export function NotMePage({ token, link }: { token: string; link: NotMeView | null | "down" }) {
+export function NotMePage({
+  token,
+  link,
+  readerLocale = DEFAULT_LOCALE,
+}: {
+  token: string;
+  link: NotMeView | null | "down";
+  /** For a page with no workspace to speak for. */
+  readerLocale?: Locale;
+}) {
   const [view, setView] = useState(link === "down" ? null : link);
   const [state, setState] = useState<"idle" | "sending" | "failed" | "old">("idle");
   const isDown = link === "down";
   const heading = useRef<HTMLHeadingElement>(null);
-  const locale = isLocale(view?.locale) ? view.locale : DEFAULT_LOCALE;
+  const locale = isLocale(view?.locale) ? view.locale : readerLocale;
   const t = makeTranslate(locale);
   const hasChanged = state === "old" || (!isDown && view !== link);
   useLayoutEffect(() => {

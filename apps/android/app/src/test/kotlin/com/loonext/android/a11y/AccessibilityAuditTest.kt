@@ -37,13 +37,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
+import com.loonext.android.core.model.Contact
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.ConversationListItem
 import com.loonext.android.core.model.ConversationSnippet
 import com.loonext.android.core.model.Message
 import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.MessageStatus
+import com.loonext.android.core.model.NotificationItem
+import com.loonext.android.core.model.NotificationType
 import com.loonext.android.core.model.Tag
 import com.loonext.android.core.model.Task
 import com.loonext.android.features.auth.AuthFrontDoorPreviewBody
@@ -55,8 +60,15 @@ import com.loonext.android.features.calls.RingActionCircle
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.compose.ComposerState
 import com.loonext.android.features.compose.ThreadComposer
+import com.loonext.android.features.contacts.ContactRow
 import com.loonext.android.features.inbox.InboxAuditBody
+import com.loonext.android.features.notifications.NotificationGroup
+import com.loonext.android.features.notifications.NotificationRow
+import com.loonext.android.features.settings.DayForm
 import com.loonext.android.features.settings.SettingsIndex
+import com.loonext.android.features.settings.WeekdayRow
+import com.loonext.android.features.shell.ConversationsHeader
+import com.loonext.android.features.shell.ShellTab
 import com.loonext.android.features.tasks.TaskListRow
 import com.loonext.android.features.tasks.noTaskRowActions
 import com.loonext.android.features.tasks.taskWhen
@@ -103,13 +115,17 @@ class AccessibilityAuditTest(private val fontScale: Float) {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun audit(surface: String, content: @Composable () -> Unit) {
+    /** One row by itself: what it says is whole and named. Its height is its list's business. */
+    private fun words(surface: String, content: @Composable () -> Unit) =
+        audit(surface, setOf("WordBroken", "TextClipped", "SpeakableTextPresent", "RoleMissing"), content)
+
+    private fun audit(surface: String, checks: Set<String>? = null, content: @Composable () -> Unit) {
         show {
             LoonextTheme {
                 Box(Modifier.width(360.dp).background(MaterialTheme.colorScheme.background)) { content() }
             }
         }
-        report(surface)
+        report(surface, checks)
     }
 
     /** Sets the content at this run's text size. */
@@ -120,14 +136,14 @@ class AccessibilityAuditTest(private val fontScale: Float) {
         }
     }
 
-    private fun report(name: String) {
+    private fun report(name: String, checks: Set<String>? = null) {
         compose.waitForIdle()
         val surface = if (fontScale == 1f) name else "$name-fontscale" + fontScale.toInt()
         if (fontScale != 1f) writePng(compose.onRoot().captureToImage().asAndroidBitmap(), "a11y-$surface")
-        val report = SemanticsAudit.audit(compose)
-        println("A11Y-AUDIT $surface: ${report.failures.size} failures")
-        report.failures.forEach { println("A11Y-AUDIT   FAIL $it") }
-        assertTrue("$surface:\n" + report.failures.joinToString("\n"), report.failures.isEmpty())
+        val failures = SemanticsAudit.audit(compose).failures.filter { checks == null || it.check in checks }
+        println("A11Y-AUDIT $surface: ${failures.size} failures")
+        failures.forEach { println("A11Y-AUDIT   FAIL $it") }
+        assertTrue("$surface:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
     // --- sign in -------------------------------------------------------------
@@ -169,6 +185,51 @@ class AccessibilityAuditTest(private val fontScale: Float) {
         val status = compose.onNode(hasContentDescription("Inbox: Open") and hasClickAction())
         status.performClick()
         compose.onNode(hasText("Closed") and hasClickAction()).assertExists()
+    }
+
+    @Test fun `the parts of the inbox`() = partsOfTheInbox("inbox-parts", MessageLocale.EN)
+
+    @Test fun `the parts of the inbox in French`() = partsOfTheInbox("inbox-parts-fr", MessageLocale.FR_CA)
+
+    private fun partsOfTheInbox(name: String, locale: String) = words(name) {
+        CompositionLocalProvider(LocalAppLocale provides locale) {
+            ConversationsHeader(emptyList(), null, {}, ShellTab.Inbox, {}, scheduledOpen = false, onOpenScheduled = {})
+        }
+    }
+
+    // --- rows with a name, a number and a time -----------------------------------
+
+    @Test fun `a contact's number and time`() = words("contact-row") {
+        ContactRow(
+            Contact(
+                id = "p1",
+                phone_e164 = "+14155550134",
+                name = "Dana Whitcomb",
+                last_activity_at = "2026-07-15T12:00:00Z",
+                created_at = "2026-07-14T12:00:00Z",
+                updated_at = "2026-07-15T12:00:00Z",
+            ),
+            onClick = {},
+            onHold = {},
+        )
+    }
+
+    @Test fun `a notification and its time`() = words("notification-row") {
+        NotificationRow(
+            NotificationGroup(
+                NotificationItem(
+                    id = "n1",
+                    type = NotificationType.MISSED_CALL,
+                    created_at = "2026-07-15T12:00:00Z",
+                    contact = ContactSummary(id = "p1", name = null, phone_e164 = "+14155550134"),
+                ),
+            ),
+            onTap = {},
+        )
+    }
+
+    @Test fun `a day's business hours`() = words("weekday-row") {
+        WeekdayRow(DayForm("wed", enabled = true, open = "08:00", close = "17:00"), enabled = true) {}
     }
 
     // --- thread and composer ---------------------------------------------------

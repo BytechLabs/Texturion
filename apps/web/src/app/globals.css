@@ -301,6 +301,8 @@
       "cv11" 1,
       "ss01" 1;
     line-height: 1.5; /* G2: 1.5 body */
+    /* A word longer than its line, such as an email address used as a name, goes on below. */
+    overflow-wrap: break-word;
   }
   h1,
   h2,

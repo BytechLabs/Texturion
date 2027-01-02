@@ -2,6 +2,7 @@
 
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -115,10 +116,9 @@ export function RequireTwoFactorCard({
         onConfirm={() => apply(true)}
       >
         <div className="space-y-1.5">
-          <span className="text-sm font-medium">
-            {t("settingsMore.mfaGraceLabel")}
-          </span>
+          <Label htmlFor="two-factor-grace">{t("settingsMore.mfaGraceLabel")}</Label>
           <SimpleSelect
+            id="two-factor-grace"
             className="w-full sm:w-56"
             value={graceDays}
             onValueChange={setGraceDays}

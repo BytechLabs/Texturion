@@ -28,6 +28,7 @@ import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.CompanyView
+import com.loonext.android.ui.common.BesideOrUnder
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberSaves
@@ -212,24 +213,24 @@ private fun EmergencyWords(
         }
     }
     if (canEdit) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        BesideOrUnder(
+            trail = {
+                SecondaryButton(
+                    enabled = !saving && draft.isNotBlank(),
+                    onClick = ::addWord,
+                ) { Text(t("settings.emergencyAddWordAction")) }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        ) { place ->
             OutlinedTextField(
                 value = draft,
                 onValueChange = { if (it.length <= WORD_MAX_LENGTH) draft = it },
-                modifier = Modifier.weight(1f),
+                modifier = place,
                 singleLine = true,
                 enabled = !saving,
                 label = { Text(t("settings.emergencyAddWordLabel")) },
                 placeholder = { Text(t("settings.emergencyAddWordPlaceholder")) },
             )
-            Spacer(Modifier.width(8.dp))
-            SecondaryButton(
-                enabled = !saving && draft.isNotBlank(),
-                onClick = ::addWord,
-            ) { Text(t("settings.emergencyAddWordAction")) }
         }
     }
     InlineError(error)

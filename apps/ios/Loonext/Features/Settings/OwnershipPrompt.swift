@@ -69,7 +69,7 @@ struct OwnershipPrompt: View {
                         locale: appLocale
                     )
                 )
-                HStack(spacing: 10) {
+                WrappingRows(spacing: 10) {
                     if kind == HandoverPrompt.acceptOffer
                         || kind == HandoverPrompt.completeClaim {
                         Button(

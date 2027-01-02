@@ -1830,6 +1830,7 @@ private struct ConversationListPane: View {
                     Section {
                         ForEach(controller.pinnedRows, id: \.id) { row in
                             rowCell(row, pinned: true)
+                                .lastRowLine(hidden: row.id == controller.pinnedRows.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2182,6 +2183,7 @@ private struct ConversationRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .rowLine(from: largeText ? 0 : (compact ? 32 : 40) + 12)
         // Announce read/unread to VoiceOver — the AttentionDot that conveys it
         // to sighted users isn't otherwise exposed, so read and unread
         // conversations sounded identical. Matches NotificationsView.
@@ -2438,6 +2440,7 @@ private struct SearchResultsPane: View {
     let onTextContact: @MainActor (String) -> Void
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// Dispatch a computed `SearchResultRoute` (the tested routing decision).
     private func dispatch(_ route: SearchResultRoute) {
@@ -2478,8 +2481,10 @@ private struct SearchResultsPane: View {
                     Section {
                         ForEach(result.conversations, id: \.matched_message_id) { hit in
                             conversationHit(hit)
+                                .rowLine(from: 49)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
+                                .lastRowLine(hidden: result.next_cursor == nil && hit.matched_message_id == result.conversations.last?.matched_message_id)
                         }
                         if result.next_cursor != nil {
                             Button(
@@ -2498,6 +2503,7 @@ private struct SearchResultsPane: View {
                             .disabled(controller.searchLoadingMore)
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: true)
                         }
                     } header: {
                         SectionHeader(
@@ -2511,8 +2517,10 @@ private struct SearchResultsPane: View {
                     Section {
                         ForEach(result.contacts, id: \.id) { contact in
                             contactHit(contact)
+                                .rowLine(from: 49)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
+                                .lastRowLine(hidden: contact.id == result.contacts.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2549,6 +2557,7 @@ private struct SearchResultsPane: View {
                             .buttonStyle(.plain)
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: task.id == result.tasks.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2564,6 +2573,7 @@ private struct SearchResultsPane: View {
                             attachmentHit(hit)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
+                                .lastRowLine(hidden: hit.id == result.attachments.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2604,6 +2614,7 @@ private struct SearchResultsPane: View {
                             }
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: hit.id == result.voicemails.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2627,6 +2638,7 @@ private struct SearchResultsPane: View {
                             }
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: hit.id == result.templates.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2643,6 +2655,15 @@ private struct SearchResultsPane: View {
         }
     }
 
+    private func foundTime(_ hit: SearchConversationHit) -> some View {
+        Text(relativeTime(hit.matched_at))
+            .exactTime(hit.matched_at)
+            .font(.golos(11))
+            .monospacedDigit()
+            .foregroundStyle(BrandColor.muted300)
+            .fixedSize()
+    }
+
     private func conversationHit(_ hit: SearchConversationHit) -> some View {
         let name = hit.contact.name ?? formatPhone(hit.contact.phone_e164)
         return Button {
@@ -2652,14 +2673,16 @@ private struct SearchResultsPane: View {
             HStack(spacing: 11) {
                 InitialsAvatar(name: name, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                    // The signs go to the next line before the name is cut for them.
+                    WrappingRows(spacing: 6, lineSpacing: 3) {
                         Text(name)
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)
-                            .lineLimit(1)
+                            .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                         if controller.blockedPhones.contains(hit.contact.phone_e164) { BlockedBadge() }
                         if hit.opted_out == true { OptedOutBadge() }
                     }
+                    if textSize.isAccessibilitySize { foundTime(hit) }
                     Text(
                         AttributedString(
                             hit.direction == "note"
@@ -2673,11 +2696,7 @@ private struct SearchResultsPane: View {
                     .lineLimit(2)
                 }
                 Spacer()
-                Text(relativeTime(hit.matched_at))
-                    .exactTime(hit.matched_at)
-                    .font(.golos(11))
-                    .monospacedDigit()
-                    .foregroundStyle(BrandColor.muted300)
+                if !textSize.isAccessibilitySize { foundTime(hit) }
             }
         }
         .buttonStyle(.plain)
@@ -2697,11 +2716,12 @@ private struct SearchResultsPane: View {
             HStack(spacing: 11) {
                 InitialsAvatar(name: name, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                    // The signs go to the next line before the name is cut for them.
+                    WrappingRows(spacing: 6, lineSpacing: 3) {
                         Text(name)
                             .font(.golos(13.5, weight: .semibold))
                             .foregroundStyle(BrandColor.ink)
-                            .lineLimit(1)
+                            .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                         if controller.blockedPhones.contains(contact.phone_e164) { BlockedBadge() }
                         if contact.opted_out == true { OptedOutBadge() }
                     }
