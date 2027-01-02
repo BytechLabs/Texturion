@@ -936,7 +936,7 @@ export const appShellFr: Translated<typeof appShellEn> = {
   workspaceIdentityDescription:
     "Ce que les fournisseurs de téléphonie ont au dossier pour votre " +
     "entreprise.",
-  workspaceLegalName: "Dénomination légale",
+  workspaceLegalName: "Dénomination sociale",
   workspaceIdEin: "EIN",
   workspaceIdBusinessNumber: "Numéro d'entreprise",
   workspaceAddress: "Adresse",

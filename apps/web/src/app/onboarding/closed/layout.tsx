@@ -1,10 +1,6 @@
-import type { Metadata } from "next";
+import { tabTitle } from "@/i18n/tab-title";
 
-import { EN } from "@/i18n/catalog";
-
-export const metadata: Metadata = {
-  title: EN.onboarding.tabClosed,
-};
+export const generateMetadata = () => tabTitle("tabClosed");
 
 export default function ClosedWorkspaceLayout({
   children,

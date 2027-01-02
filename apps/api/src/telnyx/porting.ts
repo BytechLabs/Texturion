@@ -1,3 +1,4 @@
+import { registrationPhone, registrationPostalCode } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { TelnyxApiError, telnyxRequest, telnyxUpload } from "./client";
@@ -14,6 +15,7 @@ import { openPortCredential, sealStoredPortCredentials } from "./port-credential
 import { ensureMessagingProfile, fetchProvisioningCompany, lookupOwnedNumber, releaseNumberRow } from './provisioning';
 import type { PhoneNumberRow } from './provisioning';
 import { assignNumbersToCampaign, fetchRegistrationRows } from "./registration";
+import { regionCode } from "./wizard";
 import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
 import { pushNumberNotice } from "../notifications/number-notice";
@@ -442,7 +444,9 @@ async function patchPortingOrder(
   const admin: Record<string, unknown> = {
     entity_name: row.entity_name,
     auth_person_name: row.auth_person_name,
-    billing_phone_number: row.billing_phone_number ?? row.phone_e164,
+    billing_phone_number: row.billing_phone_number
+      ? (registrationPhone(row.billing_phone_number) ?? row.billing_phone_number)
+      : row.phone_e164,
     account_number: await openPortCredential(
       env,
       "account_number",
@@ -473,8 +477,8 @@ async function patchPortingOrder(
         street_address: row.service_street,
         extended_address: row.service_extended ?? undefined,
         locality: row.service_locality,
-        administrative_area: row.service_admin_area,
-        postal_code: row.service_postal_code,
+        administrative_area: regionCode(row.country, row.service_admin_area) ?? row.service_admin_area,
+        postal_code: registrationPostalCode(row.country, row.service_postal_code) ?? row.service_postal_code,
         country_code: row.country,
       },
     },

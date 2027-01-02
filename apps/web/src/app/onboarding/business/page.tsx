@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { formatPhone, registrationPhone, registrationPostalCode, registrationTaxId } from "@loonext/shared";
 import { regionNames } from "@loonext/shared/area-codes";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -30,7 +31,7 @@ import { getSupabaseBrowser } from "@/lib/supabase/browser";
 
 import { normalizeNanpPhone, normalizeWebsite } from "../normalize";
 import { LaterLink, StepError, StepLoading, StepShell } from "../step-shell";
-import { BUSINESS_PARTS, stepProgress } from "../steps";
+import { BUSINESS_PARTS, businessPartHref, pathForLocation, stepProgress } from "../steps";
 import type { BusinessPart } from "../steps";
 import { useWizardStepGuard } from "../use-onboarding-state";
 import { TCR_VERTICALS, verticalOptions } from "../verticals";
@@ -41,11 +42,7 @@ import { TCR_VERTICALS, verticalOptions } from "../verticals";
  * the last screen saves it.
  */
 
-const EIN_RE = /^[0-9A-Za-z][0-9A-Za-z-]{7,14}$/;
-const CONTACT_PHONE_RE = /^\+?[0-9()\-. ]{10,20}$/;
-
 function buildSchema(country: "US" | "CA", t: Translate) {
-  const einName = country === "US" ? "EIN" : "Business Number";
   return z
     .object({
       hasEin: z.enum(["yes", "no"]),
@@ -77,7 +74,10 @@ function buildSchema(country: "US" | "CA", t: Translate) {
             ? t("onboarding.bizPostalRequiredUs")
             : t("onboarding.bizPostalRequiredCa"),
         )
-        .max(10, t("onboarding.bizPostalTooLong")),
+        .refine(
+          (typed) => typed === "" || registrationPostalCode(country, typed) !== null,
+          t(country === "US" ? "apiRefusals.registrationZip" : "apiRefusals.registrationPostalCode"),
+        ),
       website: z.string().trim().max(255, t("onboarding.bizWebsiteTooLong")),
       email: z.email(t("onboarding.bizEmailInvalid")).max(320),
       phone: z.string().trim(),
@@ -92,18 +92,18 @@ function buildSchema(country: "US" | "CA", t: Translate) {
             message: t("onboarding.bizLegalNameRequired"),
           });
         }
-        if (!EIN_RE.test(v.ein)) {
+        if (registrationTaxId(country, v.ein) === null) {
           ctx.addIssue({
             code: "custom",
             path: ["ein"],
-            message: t("onboarding.bizTaxIdRequired", { id: einName }),
+            message: t(country === "US" ? "apiRefusals.registrationEin" : "apiRefusals.registrationBusinessNumber"),
           });
         }
-        if (!CONTACT_PHONE_RE.test(v.phone)) {
+        if (registrationPhone(v.phone) === null) {
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
-            message: t("onboarding.bizPhoneInvalid"),
+            message: t("apiRefusals.registrationPhone"),
           });
         }
         // Website is optional on every path (G7). When present it must look
@@ -127,7 +127,7 @@ function buildSchema(country: "US" | "CA", t: Translate) {
           ctx.addIssue({
             code: "custom",
             path: ["phone"],
-            message: t("onboarding.bizMobileInvalid"),
+            message: t("apiRefusals.registrationPhone"),
           });
         }
       }
@@ -157,11 +157,6 @@ const PART_TITLES = {
   address: "onboarding.businessAddressTitle",
   contact: "onboarding.businessContactTitle",
 } as const;
-
-/** Each part has its own address, so the browser's back button works too. */
-function partHref(part: BusinessPart): string {
-  return part === "legal" ? "/onboarding/business" : `/onboarding/business?part=${part}`;
-}
 
 const EMPTY_VALUES: FormValues = {
   hasEin: "yes",
@@ -229,10 +224,6 @@ function BusinessIdentity() {
   const [formError, setFormError] = useState<string | null>(null);
   const [seeded, setSeeded] = useState(false);
 
-  useEffect(() => {
-    document.title = `${t("onboarding.tabBusinessDetails")} · Loonext`;
-  }, [t]);
-
   const country = state.company?.country ?? "US";
   const schema = useMemo(() => buildSchema(country, t), [country, t]);
 
@@ -264,7 +255,7 @@ function BusinessIdentity() {
       postalCode: asString(data.postalCode),
       website: asString(data.website),
       email,
-      phone: (sole && asString(data.mobilePhone)) || asString(data.phone),
+      phone: formatPhone((sole && asString(data.mobilePhone)) || asString(data.phone)),
       vertical: TCR_VERTICALS.includes(data.vertical as never)
         ? (data.vertical as FormValues["vertical"])
         : "PROFESSIONAL",
@@ -324,6 +315,7 @@ function BusinessIdentity() {
     try {
       await saveRegistration.mutateAsync({ companyId, brand });
       trackOnboardingStepCompleted("business");
+      router.push(pathForLocation({ kind: "step", step: "texting" }));
     } catch (error) {
       setFormError(
         error instanceof ApiError
@@ -337,13 +329,13 @@ function BusinessIdentity() {
     event.preventDefault();
     if (part !== "contact") {
       const isFilled = await form.trigger(PART_FIELDS[part], { shouldFocus: true });
-      if (isFilled) router.push(partHref(BUSINESS_PARTS[at + 1]));
+      if (isFilled) router.push(businessPartHref(BUSINESS_PARTS[at + 1]));
       return;
     }
     await form.handleSubmit(onSubmit, (errors) => {
       // Someone who reloaded on a later part has nothing in the earlier ones.
       const unfilled = BUSINESS_PARTS.find((p) => PART_FIELDS[p].some((name) => name in errors));
-      if (unfilled && unfilled !== part) router.push(partHref(unfilled));
+      if (unfilled && unfilled !== part) router.push(businessPartHref(unfilled));
     })();
   }
 
@@ -352,7 +344,7 @@ function BusinessIdentity() {
   return (
     <StepShell
       step="business"
-      backHref={at > 0 ? partHref(BUSINESS_PARTS[at - 1]) : undefined}
+      backHref={at > 0 ? businessPartHref(BUSINESS_PARTS[at - 1]) : undefined}
       index={progress.index}
       total={progress.total}
       title={t(PART_TITLES[part])}
@@ -392,7 +384,7 @@ function BusinessIdentity() {
                 )}
               />
               {soleProp ? (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 items-start gap-3">
                   <TextField name="firstName" label={t("onboarding.legalFirstName")} autoComplete="given-name" />
                   <TextField name="lastName" label={t("onboarding.legalLastName")} autoComplete="family-name" />
                 </div>
@@ -414,8 +406,13 @@ function BusinessIdentity() {
           {part === "address" ? (
             <>
               <TextField name="street" label={t("onboarding.streetLabel")} autoComplete="street-address" />
-              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3">
-                <TextField name="city" label={t("onboarding.cityLabel")} autoComplete="address-level2" />
+              <div className="grid grid-cols-2 items-start gap-x-3 gap-y-6 sm:grid-cols-3">
+                <TextField
+                  name="city"
+                  label={t("onboarding.cityLabel")}
+                  autoComplete="address-level2"
+                  className="col-span-2 sm:col-span-1"
+                />
                 <FormField
                   control={form.control}
                   name="state"
@@ -424,6 +421,7 @@ function BusinessIdentity() {
                       <FormLabel>{regionLabel}</FormLabel>
                       <FormControl>
                         <SimpleSelect
+                          ref={field.ref}
                           value={field.value}
                           onValueChange={(value) => field.onChange(value)}
                           placeholder={regionLabel}
@@ -441,7 +439,6 @@ function BusinessIdentity() {
                   name="postalCode"
                   label={t(inUs ? "onboarding.zipLabel" : "onboarding.postalLabel")}
                   autoComplete="postal-code"
-                  className="col-span-2 sm:col-span-1"
                 />
               </div>
               <TextField

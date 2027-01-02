@@ -1449,7 +1449,7 @@ private val SUPPORT_FR = mapOf(
 
     "settings.helpFaqUsSendQ" to "Pourquoi mon texto vers les États-Unis ne part-il pas ?",
     "settings.helpFaqUsSendA" to
-        "Les fournisseurs américains approuvent chaque numéro d'entreprise avant qu'il puisse " +
+        "Les fournisseurs américains approuvent chaque numéro d'affaires avant qu'il puisse " +
         "texter aux États-Unis. Cela prend habituellement de 3 à 7 jours ouvrables, et vous " +
         "n'avez rien à faire. Les appels aux États-Unis et les textos au Canada fonctionnent " +
         "entre-temps.",

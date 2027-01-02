@@ -70,7 +70,7 @@ Implemented as CSS variables in `globals.css` (shadcn/ui convention, light + dar
   **Accent — "petrol":** deep blue-green, `#0F766E` (teal-700) as primary, `teal-800` hover,
   `teal-50` tinted backgrounds. Trustworthy, calm, distinct from generic SaaS indigo.
   Semantic (muted, used sparingly): success `emerald-600`, warning `amber-600`, danger
-  `red-600`, info `sky-600`.
+  clay `#a95937`, info `sky-600`.
 - **Color (dark):** background `stone-950`, surfaces `stone-900`, borders `stone-800`,
   accent `teal-500` on dark. Dark mode ships in MVP: system-follow + manual toggle in
   settings (class strategy, `next-themes`).

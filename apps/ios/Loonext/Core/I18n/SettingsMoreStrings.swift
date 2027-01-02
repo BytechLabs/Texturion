@@ -561,7 +561,7 @@ private let settingsMorePickerFr: [String: String] = [
     "numberPicker.assigned": "Vous aurez un numéro en ({code})",
     "numberPicker.assignedNearby": "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
     "numberPicker.assignedNote":
-        "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. "
+        "Les fournisseurs canadiens montrent le numéro exact une fois qu'il est à vous. "
         + "S'il n'y en a plus en ({code}), vous en aurez un tout près.",
     "numberPicker.nearby": "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
     "numberPicker.none": "Aucun numéro ici en ce moment. Essayez une autre ville ou un autre indicatif régional.",
@@ -894,7 +894,7 @@ private let settingsMoreIosOnlyFr: [String: String] = [
     "settingsMore.usTextingDesc":
         "L'envoi de textos vers des numéros canadiens fonctionne déjà. Les "
         + "numéros américains exigent une inscription unique auprès des "
-        + "opérateurs.",
+        + "fournisseurs.",
 ]
 
 // ==========================================================================
@@ -1074,7 +1074,7 @@ private let settingsMoreIosHelpFr: [String: String] = [
         + "votre numéro. On nous en avise et nous nous en occupons.",
     "settings.helpFaqStoppedQ": "Pourquoi mon numéro n'envoie-t-il plus de textos ?",
     "settings.helpFaqUsSendA":
-        "Les fournisseurs américains approuvent chaque numéro d'entreprise avant qu'il puisse "
+        "Les fournisseurs américains approuvent chaque numéro d'affaires avant qu'il puisse "
         + "texter aux États-Unis. Cela prend habituellement de 3 à 7 jours ouvrables, et vous "
         + "n'avez rien à faire. Les appels aux États-Unis et les textos au Canada fonctionnent "
         + "entre-temps.",
@@ -1832,7 +1832,7 @@ private let settingsMoreIosTextEnableFr: [String: String] = [
 ]
 
 private let settingsMoreIosRegistrationEn: [String: String] = [
-    "settingsMore.businessNumberLabel": "Business number",
+    "settingsMore.businessNumberLabel": "CRA business number",
     "settingsMore.campaignIntro": "What carriers read about your texts",
     "settingsMore.contactEmail": "Contact email",
     "settingsMore.contactPhone": "Contact phone",
@@ -1840,19 +1840,13 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.enterDetails": "Enter your details",
     "settingsMore.editTexts": "Edit your texts",
     "settingsMore.hasEin": "Do you have an EIN?",
-    "settingsMore.hasBusinessNumber": "Do you have a business number?",
+    "settingsMore.hasBusinessNumber": "Do you have a CRA business number?",
     "settingsMore.hasIdYes": "Yes",
     "settingsMore.hasIdNo": "No",
     "settingsMore.oneNumberLimit": "Without one, carriers allow you a single phone number.",
     "settingsMore.einLabel": "EIN",
     "settingsMore.enterContactEmail": "Enter a contact email address.",
-    "settingsMore.enterContactPhone": "Enter a contact phone number.",
-    "settingsMore.enterCra": "Enter your CRA business number.",
-    "settingsMore.enterEin": "Enter your 9-digit EIN (numbers only, dashes ok).",
     "settingsMore.enterField": "Enter {field}.",
-    "settingsMore.enterMobileForCode":
-        "Enter a US or Canadian mobile number; it gets the verification "
-        + "text.",
     "settingsMore.enterWebsite":
         "Enter a web address (e.g. mikesplumbing.com) or leave it blank.",
     "settingsMore.fieldCity": "the city",
@@ -1860,12 +1854,10 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
     "settingsMore.fieldKnownName": "the business name customers know",
     "settingsMore.fieldLastName": "your last name",
     "settingsMore.fieldLegalName": "your legal business name",
-    "settingsMore.fieldPostal": "the postal code",
     "settingsMore.fieldProvince": "the province",
     "settingsMore.fieldState": "the state",
     "settingsMore.fieldStreet": "the street address",
     "settingsMore.fieldTooLong": "Keep {field} under {max} characters.",
-    "settingsMore.fieldZip": "the ZIP code",
     "settingsMore.firstName": "Legal first name",
     "settingsMore.howCustomersOptIn": "How customers agree to texts",
     "settingsMore.industry": "Kind of work",
@@ -1927,7 +1919,7 @@ private let settingsMoreIosRegistrationEn: [String: String] = [
 ]
 
 private let settingsMoreIosRegistrationFr: [String: String] = [
-    "settingsMore.businessNumberLabel": "Numéro d'entreprise",
+    "settingsMore.businessNumberLabel": "Numéro d'entreprise de l'ARC",
     "settingsMore.campaignIntro": "Ce que les fournisseurs lisent sur vos textos",
     "settingsMore.contactEmail": "Courriel de contact",
     "settingsMore.contactPhone": "Téléphone de contact",
@@ -1935,22 +1927,14 @@ private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.enterDetails": "Entrer vos renseignements",
     "settingsMore.editTexts": "Modifier vos textos",
     "settingsMore.hasEin": "Avez-vous un EIN ?",
-    "settingsMore.hasBusinessNumber": "Avez-vous un numéro d'entreprise ?",
+    "settingsMore.hasBusinessNumber": "Avez-vous un numéro d'entreprise de l'ARC ?",
     "settingsMore.hasIdYes": "Oui",
     "settingsMore.hasIdNo": "Non",
     "settingsMore.oneNumberLimit":
         "Sans cela, les fournisseurs vous permettent un seul numéro de téléphone.",
     "settingsMore.einLabel": "EIN",
     "settingsMore.enterContactEmail": "Entrez une adresse courriel de contact.",
-    "settingsMore.enterContactPhone": "Entrez un numéro de téléphone de contact.",
-    "settingsMore.enterCra": "Entrez votre numéro d'entreprise de l'ARC.",
-    "settingsMore.enterEin":
-        "Entrez votre EIN à 9 chiffres (chiffres seulement, tirets "
-        + "acceptés).",
     "settingsMore.enterField": "Entrez {field}.",
-    "settingsMore.enterMobileForCode":
-        "Entrez un numéro mobile américain ou canadien ; c'est lui qui "
-        + "recevra le texto de vérification.",
     "settingsMore.enterWebsite":
         "Entrez une adresse Web (p. ex. mikesplumbing.com) ou laissez le "
         + "champ vide.",
@@ -1959,12 +1943,10 @@ private let settingsMoreIosRegistrationFr: [String: String] = [
     "settingsMore.fieldKnownName": "le nom d'entreprise que les clients connaissent",
     "settingsMore.fieldLastName": "votre nom de famille",
     "settingsMore.fieldLegalName": "votre dénomination sociale",
-    "settingsMore.fieldPostal": "le code postal",
     "settingsMore.fieldProvince": "la province",
     "settingsMore.fieldState": "l'État",
     "settingsMore.fieldStreet": "l'adresse",
     "settingsMore.fieldTooLong": "Limitez {field} à {max} caractères.",
-    "settingsMore.fieldZip": "le code ZIP",
     "settingsMore.firstName": "Prénom légal",
     "settingsMore.howCustomersOptIn": "Comment vos clients acceptent les textos",
     "settingsMore.industry": "Type de travail",

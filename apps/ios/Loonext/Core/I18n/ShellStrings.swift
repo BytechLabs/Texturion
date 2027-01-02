@@ -933,7 +933,7 @@ enum ShellStrings {
             "shell.callEndedStuckCallCleanedUp": "L'appel ne répondait plus et a été terminé",
             "shell.callEndedIntentExpired": "Le transfert a pris trop de temps",
             "shell.callEndedVoicemailFailed": "Le message vocal n'a pas pu être enregistré",
-            "shell.callEndedCarrierRefused": "L'opérateur a refusé l'appel",
+            "shell.callEndedCarrierRefused": "Le fournisseur a refusé l'appel",
             "shell.callEndedPlacerHungUp": "Raccroché de notre côté",
             "shell.callEndedCustomerHungUp": "Le client a raccroché",
             "shell.withMember": "Avec {who}",

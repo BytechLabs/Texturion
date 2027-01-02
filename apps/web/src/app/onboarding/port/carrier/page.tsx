@@ -1,5 +1,6 @@
 "use client";
 
+import { registrationPhone } from "@loonext/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -11,6 +12,7 @@ import { trackOnboardingStepCompleted } from "@/lib/analytics/events";
 import { formatPhone } from "@/lib/format/phone";
 
 import { StepError, StepLoading, StepShell } from "../../step-shell";
+import { StepProblem, useStepProblems } from "../../step-problem";
 import { stepProgress } from "../../steps";
 import { usePortWizardGuard } from "../use-port-wizard";
 
@@ -29,7 +31,7 @@ export default function PortCarrierPage() {
   const [pinPasscode, setPinPasscode] = useState("");
   const [billingPhoneNumber, setBillingPhoneNumber] = useState("");
   const [seeded, setSeeded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { problems, wrong, findWrong } = useStepProblems();
 
   useEffect(() => {
     if (!ready || seeded) return;
@@ -38,7 +40,7 @@ export default function PortCarrierPage() {
     setAuthPersonName(port.authPersonName ?? "");
     setAccountNumber(port.accountNumber ?? "");
     setPinPasscode(port.pinPasscode ?? "");
-    setBillingPhoneNumber(port.billingPhoneNumber ?? "");
+    setBillingPhoneNumber(formatPhone(port.billingPhoneNumber ?? ""));
   }, [ready, seeded, port]);
 
   if (onboarding.status === "error") {
@@ -50,21 +52,24 @@ export default function PortCarrierPage() {
   const progress = stepProgress("number");
 
   function onContinue() {
-    setError(null);
-    if (!entityName.trim() || !authPersonName.trim() || !accountNumber.trim()) {
-      setError(t("onboarding.portCarrierMissing"));
-      return;
-    }
-    if (isWireless && !pinPasscode.trim()) {
-      setError(t("onboarding.portPinError"));
-      return;
-    }
+    const isWrong = findWrong([
+      ["entity-name", entityName.trim() !== "", t("onboarding.portEntityNameRequired")],
+      ["auth-person", authPersonName.trim() !== "", t("onboarding.portAuthPersonRequired")],
+      ["account-number", accountNumber.trim() !== "", t("onboarding.portAccountNumberRequired")],
+      [
+        "billing-phone",
+        billingPhoneNumber.trim() === "" || registrationPhone(billingPhoneNumber) !== null,
+        t("apiRefusals.registrationPhone"),
+      ],
+      ["pin", !isWireless || pinPasscode.trim() !== "", t("onboarding.portPinError")],
+    ]);
+    if (isWrong) return;
     onboarding.savePortDraft({
       entityName: entityName.trim(),
       authPersonName: authPersonName.trim(),
       accountNumber: accountNumber.trim(),
       pinPasscode: pinPasscode.trim() || undefined,
-      billingPhoneNumber: billingPhoneNumber.trim() || undefined,
+      billingPhoneNumber: registrationPhone(billingPhoneNumber) ?? undefined,
     });
     trackOnboardingStepCompleted("port_carrier");
     router.push("/onboarding/port/address");
@@ -79,17 +84,26 @@ export default function PortCarrierPage() {
       title={t("onboarding.portCarrierTitle")}
       subtitle={t("onboarding.portCarrierSubtitle")}
     >
-      <div className="space-y-5">
+      <form
+        className="space-y-5"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          onContinue();
+        }}
+      >
         <div className="space-y-2">
           <Label htmlFor="entity-name">
             {t("onboarding.portEntityNameLabel")}
           </Label>
           <Input
             id="entity-name"
+            {...wrong("entity-name")}
             value={entityName}
             onChange={(e) => setEntityName(e.target.value)}
             autoComplete="organization"
           />
+          <StepProblem of="entity-name" problems={problems} />
         </div>
 
         <div className="space-y-2">
@@ -98,10 +112,12 @@ export default function PortCarrierPage() {
           </Label>
           <Input
             id="auth-person"
+            {...wrong("auth-person")}
             value={authPersonName}
             onChange={(e) => setAuthPersonName(e.target.value)}
             autoComplete="name"
           />
+          <StepProblem of="auth-person" problems={problems} />
         </div>
 
         <div className="space-y-2">
@@ -110,15 +126,17 @@ export default function PortCarrierPage() {
           </Label>
           <Input
             id="account-number"
+            {...wrong("account-number")}
             value={accountNumber}
             onChange={(e) => setAccountNumber(e.target.value)}
             autoComplete="off"
             inputMode="numeric"
           />
+          <StepProblem of="account-number" problems={problems} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="billing-phone">
+          <Label htmlFor="billing-phone" className="block">
             {t("onboarding.portBillingPhoneLabel")}{" "}
             <span className="font-normal text-muted-foreground">
               {t("onboarding.ifDifferent")}
@@ -126,6 +144,7 @@ export default function PortCarrierPage() {
           </Label>
           <Input
             id="billing-phone"
+            {...wrong("billing-phone")}
             value={billingPhoneNumber}
             onChange={(e) => setBillingPhoneNumber(e.target.value)}
             placeholder={
@@ -135,6 +154,7 @@ export default function PortCarrierPage() {
             autoComplete="tel"
             className="tabular-nums"
           />
+          <StepProblem of="billing-phone" problems={problems} />
         </div>
 
         {isWireless ? (
@@ -147,23 +167,21 @@ export default function PortCarrierPage() {
               autoComplete="off"
               inputMode="numeric"
               aria-describedby="pin-note"
+              {...wrong("pin")}
             />
-            <p id="pin-note" className="text-[13px] text-muted-foreground">
-              {t("onboarding.portWirelessNote")}
-            </p>
+            {problems.pin ? null : (
+              <p id="pin-note" className="text-sm text-muted-foreground">
+                {t("onboarding.portWirelessNote")}
+              </p>
+            )}
+            <StepProblem of="pin" problems={problems} />
           </div>
         ) : null}
 
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-
-        <Button size="lg" className="w-full" onClick={onContinue}>
+        <Button type="submit" size="lg" className="w-full">
           {t("onboarding.continue")}
         </Button>
-      </div>
+      </form>
     </StepShell>
   );
 }
