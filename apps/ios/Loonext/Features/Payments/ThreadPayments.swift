@@ -367,7 +367,7 @@ func disputeNote(_ dispute: PaymentDispute, locale: String?) -> String {
     guard let by = parseWireTimestamp(dispute.answer_by) else {
         return AppStrings.translate(locale, "payments.disputeDeciding")
     }
-    let date = TimestampFormat.shortDate(by, includeYear: true, locale: locale, timeZone: .current)
+    let date = TimestampFormat.shortDate(by, locale: locale)
     return AppStrings.translate(
         locale, "payments.disputeAnswerBy", ["date": date.replacingOccurrences(of: " ", with: "\u{00A0}")]
     )

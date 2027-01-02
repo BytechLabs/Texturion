@@ -650,7 +650,7 @@ it("D365: says until when to answer a dispute, with the way to Stripe and what a
   const { bar, panel } = await show({ payments: [disputed({ answer_by: "2027-06-12T20:00:00Z" }, { allowed_actions: ["answer_dispute", "export_history"] })] });
   const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
   await expect(bar.findByText("Disputed $450")).resolves.toBeInstanceOf(Element);
-  expect(bar.getByText(/^Answer in Stripe by Jun\s12, 2027$/)).toBeInstanceOf(Element);
+  expect(bar.getByText(/^Answer in Stripe by Jun\s12$/)).toBeInstanceOf(Element);
 
   const line = apiFetch.getMockImplementation();
   apiFetch.mockImplementation((path: string, options) =>

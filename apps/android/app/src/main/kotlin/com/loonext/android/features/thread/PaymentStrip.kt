@@ -25,6 +25,7 @@ import com.loonext.android.features.settings.openExternal
 import com.loonext.android.ui.common.LineAction
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /**
  * The rows worth putting above a composer, newest first.
@@ -53,10 +54,13 @@ internal fun leadState(row: PaymentRequest): String =
 
 /** Until when to answer, or how it ended. */
 @Composable
-internal fun disputeNote(dispute: PaymentDispute): String = when {
-    dispute.outcome != null -> t(if (dispute.outcome == "won") "payments.disputeWon" else "payments.disputeLost")
-    dispute.answer_by == null -> t("payments.disputeDeciding")
-    else -> t("payments.disputeAnswerBy", "date" to TimestampFormat.calendarDate(dispute.answer_by, LocalAppLocale.current).replace(' ', '\u00A0'))
+internal fun disputeNote(dispute: PaymentDispute): String {
+    val by = parseServerTime(dispute.answer_by)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+    return when {
+        dispute.outcome != null -> t(if (dispute.outcome == "won") "payments.disputeWon" else "payments.disputeLost")
+        by == null -> t("payments.disputeDeciding")
+        else -> t("payments.disputeAnswerBy", "date" to TimestampFormat.shortDate(by, LocalAppLocale.current).replace(' ', '\u00A0'))
+    }
 }
 
 fun toneFor(state: PaymentState): LineTone = when (state) {

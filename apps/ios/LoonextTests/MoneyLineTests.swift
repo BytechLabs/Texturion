@@ -471,7 +471,7 @@ final class MoneyLineTests: XCTestCase {
         let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
         var isExporting = false
         let shown = paymentLine(row, changer: changer, locale: "en", onExport: { isExporting = true })
-        XCTAssertEqual(shown.state, "Answer in Stripe by Jun\u{00A0}12,\u{00A0}2031")
+        XCTAssertEqual(shown.state, "Answer in Stripe by Jun\u{00A0}12")
         XCTAssertEqual(shown.main?.label, "Open Stripe")
         XCTAssertEqual(shown.more.map(\.label), ["Export texts and calls"])
         shown.more.first?.onSelect()

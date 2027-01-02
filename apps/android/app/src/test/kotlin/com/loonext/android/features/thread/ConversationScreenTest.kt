@@ -616,7 +616,7 @@ class ConversationScreenTest {
         server.answer("GET /v1/payments/account/dashboard", """{"url":"https://stripe.example/login"}""")
         show(Given(firstTexts, happened, payments = listOf(disputed(""""answer_by":"2031-06-12T20:00:00Z"""", """"answer_dispute","export_history""""))))
         waitFor("Disputed $450")
-        waitFor("Answer in Stripe by Jun\u00A012,\u00A02031")
+        waitFor("Answer in Stripe by Jun\u00A012")
         shoot("thread-disputed")
         press("Open Stripe")
         waitUntil { "GET /v1/payments/account/dashboard" in server.asked }
