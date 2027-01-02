@@ -161,7 +161,7 @@ class PaymentTimelineTest {
         assertTrue(said("payment_paid", cash, locale = "fr-CA").endsWith("comptant"))
         assertEquals("They paid \$450", said("payment_paid", "paid_by" to JsonPrimitive("card")))
         assertEquals("Dana noted that \$450 is owed", said("payment_requested", "written_down" to JsonPrimitive(true)))
-        assertEquals("Dana marked \$450 as not paid", said("payment_requested", "reopened" to JsonPrimitive(true)))
+        assertEquals("Dana marked \$450 as still owed", said("payment_requested", "reopened" to JsonPrimitive(true)))
     }
 
     @Test

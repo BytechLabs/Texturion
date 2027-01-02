@@ -68,6 +68,7 @@ export const LOU_FIELD_TABLES: Readonly<Record<string, string>> = {
   into_contact_id: "contacts",
   conversation_id: "conversations",
   task_id: "tasks",
+  quote_id: "quotes",
   message_id: "messages",
   source_call_id: "calls",
   phone_number_id: "phone_numbers",

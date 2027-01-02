@@ -209,6 +209,9 @@ fun ThreadScreen(
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
+    /** The work whose money was asked for elsewhere: its form opens, once (D338, D345). */
+    askFor: PaymentPrefill? = null,
+    onAsked: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val openTrash = LocalOpenTrash.current
@@ -375,6 +378,8 @@ fun ThreadScreen(
                             findQuery = findQuery,
                             incomingShare = incomingShare,
                             onShareConsumed = onShareConsumed,
+                            askFor = askFor,
+                            onAsked = onAsked,
                             onOpenSettings = onOpenSettings,
                             onOpenContact = onOpenContact,
                             onDialPhone = onDialPhone,
@@ -473,6 +478,9 @@ private fun ThreadLoaded(
     findQuery: String? = null,
     incomingShare: IncomingShare? = null,
     onShareConsumed: () -> Unit = {},
+    /** The work whose money was asked for elsewhere: its form opens, once (D338, D345). */
+    askFor: PaymentPrefill? = null,
+    onAsked: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -800,7 +808,7 @@ private fun ThreadLoaded(
             timezone = controller.company?.timezone,
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
-            onChanged = controller::booked,
+            onChanged = controller::workChanged,
             onOffered = controller::offered,
         )
     }
@@ -864,6 +872,8 @@ private fun ThreadLoaded(
             onPanels(emptyList())
             writeToThem(it)
         }) else null,
+        askFor = askFor,
+        onAsked = onAsked,
     )
     val work = rememberThreadWork(
         controller = controller,

@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,12 +68,16 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.DayHours
 import com.loonext.android.core.model.MemberRole
 import com.loonext.android.core.net.ApiDecodeException
+import com.loonext.android.core.net.ApiErrorCode
+import com.loonext.android.core.net.ApiException
+import com.loonext.android.core.net.pathSegment
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceZone
 import com.loonext.android.features.thread.TitleWithArrow
 import com.loonext.android.ui.common.ActionGroup
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.BesideOrUnderIfNeeded
+import com.loonext.android.ui.common.ConnectionNotice
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.MainActionButton
@@ -86,7 +91,6 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.ScreenTitle
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SkeletonList
-import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.asHeading
 import com.loonext.android.ui.common.asToggleButton
 import com.loonext.android.ui.common.showUndo
@@ -95,6 +99,7 @@ import com.loonext.android.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -116,8 +121,6 @@ internal fun Planner(
     val locale = LocalAppLocale.current
     val planner = remember(companyId) { PlannerApi(graph.api, companyId) }
     val newTask = remember(companyId) { TaskMutations(graph.api) }
-    val canBook = MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
-    val canSetHours = MemberRole.has(role, Capability.SETTINGS_MANAGE)
     val zone = workspaceZone(timezone)
     val today = LocalDate.now(zone)
     /** Null until the first answer says which day to open on. */
@@ -141,21 +144,54 @@ internal fun Planner(
     var sheetError by remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val week = loaded?.takeIf { it.first == monday }?.second
+    val isOffline by graph.connectionWatch.offline.collectAsState()
+    /** It is the week the phone kept, or a newer one couldn't be read. */
+    var isOld by remember { mutableStateOf(false) }
+    // D352: nothing can be changed then. A visit opens its task, with the address and the notes.
+    val isLive = !isOffline && !isOld
+    val canBook = isLive && MemberRole.has(role, Capability.CONVERSATIONS_NOTE)
+    val canSetHours = isLive && MemberRole.has(role, Capability.SETTINGS_MANAGE)
 
     LaunchedEffect(monday, refresh) {
         loadError = null
         try {
             val fresh = planner.week(monday)
-            val first = picked ?: fresh.opens_on?.let(LocalDate::parse) ?: today
+            // Kept from an earlier day, it may say a day that went by.
+            val first = picked ?: fresh.opens_on?.let(LocalDate::parse)?.coerceAtLeast(today) ?: today
             picked = first
             // That week is read next, so this one never shows.
             if (mondayOf(first) != monday) return@LaunchedEffect
             // A save on its way shows its own answer, and this one may be older.
             if (!busy || loaded?.first != monday) loaded = monday to fresh
+            isOld = false
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
-            loadError = cause.userMessage(locale)
+            val old = loaded?.takeIf { it.first == monday }?.second
+                ?: planner.keptWeek(monday).takeIf { (cause as? ApiException)?.code == ApiErrorCode.NETWORK }
+            if (old == null) {
+                loadError = cause.userMessage(locale)
+            } else {
+                picked = date
+                loaded = monday to old
+                isOld = true
+            }
+        }
+    }
+    /** The tasks that open with no signal. */
+    var keptTasks by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(week, isLive) {
+        keptTasks = week?.bookings.orEmpty().map { it.task_id }.distinct()
+            .filter { graph.api.isKept("/v1/tasks/${pathSegment(it)}", companyId) }.toSet()
+    }
+    LaunchedEffect(isOffline) {
+        if (!isOffline && (loadError != null || isOld)) refresh++
+    }
+    // A phone with a network that leads nowhere isn't told when it does again.
+    LaunchedEffect(isOld, isOffline) {
+        while (isOld && !isOffline) {
+            delay(TRY_AGAIN_MS)
+            refresh++
         }
     }
     LaunchedEffect(companyId) {
@@ -324,7 +360,7 @@ internal fun Planner(
         }
     }
 
-    fun canSetOff(person: PlannerPerson) = canSetHours || person.id == meUserId
+    fun canSetOff(person: PlannerPerson) = isLive && (canSetHours || person.id == meUserId)
 
     fun openTimeOff(person: PlannerPerson) {
         sheetError = null
@@ -336,7 +372,9 @@ internal fun Planner(
         if (canBook) booking = start else start.taskId?.let(onOpenTask)
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // It covers the app, which says this otherwise.
+    val notice = if (isOffline) t("shell.offline") else t("shell.serverUnreachable").takeIf { isOld }
+    ConnectionNotice(notice, Modifier.background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("planner-days"),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 96.dp),
@@ -369,7 +407,16 @@ internal fun Planner(
             }
             if (week == null) {
                 item(key = "waiting") {
-                    if (loadError == null) SkeletonList(rows = 6) else LoadError(loadError, onRetry = { refresh++ })
+                    when {
+                        loadError == null -> SkeletonList(rows = 6)
+                        isOffline -> Text(
+                            t("contactsTasks.planNotKept"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 16.dp),
+                        )
+                        else -> LoadError(loadError, onRetry = { refresh++ })
+                    }
                 }
             } else {
                 item(key = "day") {
@@ -399,6 +446,7 @@ internal fun Planner(
                         onLate = { people: List<PlannerPerson> -> late = people.map { it.id } }.takeIf { canBook },
                         canSetOff = ::canSetOff,
                         onTimeOff = ::openTimeOff,
+                        canOpen = { isLive || it.task_id in keptTasks },
                         onOpen = { open(BookingStart(taskId = it.task_id, booking = it)) },
                     )
                 }
@@ -601,6 +649,7 @@ private fun DayCard(
     onLate: ((List<PlannerPerson>) -> Unit)?,
     canSetOff: (PlannerPerson) -> Boolean,
     onTimeOff: (PlannerPerson) -> Unit,
+    canOpen: (PlannerBooking) -> Boolean,
     onOpen: (PlannerBooking) -> Unit,
 ) {
     val day = date.toString()
@@ -610,7 +659,7 @@ private fun DayCard(
         !isAlone && person.days[day]?.off == true && person.awayOn(day) == null && week.bookingsOn(person.id, day).isEmpty()
     }
     val row = @Composable { people: List<PlannerPerson>, note: String? ->
-        RowDay(week, people, date, onBook, onMove, onLate, canSetOff, onTimeOff, onOpen, note)
+        RowDay(week, people, date, onBook, onMove, onLate, canSetOff, onTimeOff, canOpen, onOpen, note)
     }
     val nothing = t("contactsTasks.planNothing")
     PaperCard(Modifier.fillMaxWidth()) {
@@ -620,7 +669,7 @@ private fun DayCard(
                     Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = warningInk(), modifier = Modifier.size(IconSize.Default))
                     Text(t("contactsTasks.planNobody"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
                 }
-                BookingCards(week, nobodyYet, isUnderOff = false, onOpen)
+                BookingCards(week, nobodyYet, isUnderOff = false, canOpen, onOpen)
             }
             RowDivider()
         }
@@ -681,6 +730,7 @@ private fun RowDay(
     onLate: ((List<PlannerPerson>) -> Unit)?,
     canSetOff: (PlannerPerson) -> Boolean,
     onTimeOff: (PlannerPerson) -> Unit,
+    canOpen: (PlannerBooking) -> Boolean,
     onOpen: (PlannerBooking) -> Unit,
     /** Under the name of somebody with nothing booked. */
     note: String?,
@@ -718,11 +768,12 @@ private fun RowDay(
     if (!isFree) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (off != null) AwayBand(person, off, date, onTimeOff.takeIf { canSetOff(person) })
-            BookingCards(week, bookings, isUnderOff = off != null, onOpen)
+            BookingCards(week, bookings, isUnderOff = off != null, canOpen, onOpen)
         }
     }
 }
 
+private const val TRY_AGAIN_MS = 20_000L
 private const val ROW_BOOK = "plan-book"
 private const val ROW_LATE = "plan-late"
 private const val ROW_MOVE = "plan-move"
@@ -883,10 +934,11 @@ private fun ToBookLine(week: PlannerWeek, onBookAll: () -> Unit, onPick: (Planne
 }
 
 @Composable
-private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, isUnderOff: Boolean, onOpen: (PlannerBooking) -> Unit) {
+private fun BookingCards(week: PlannerWeek, bookings: List<PlannerBooking>, isUnderOff: Boolean, canOpen: (PlannerBooking) -> Boolean, onOpen: (PlannerBooking) -> Unit) {
     for (booking in bookings) {
         val task = week.task(booking.task_id) ?: continue
-        BookingCard(booking, task, booking.warning ?: week.pastDue(task.id, booking.date), isUnderOff) { onOpen(booking) }
+        val open = { onOpen(booking) }.takeIf { canOpen(booking) }
+        BookingCard(booking, task, booking.warning ?: week.pastDue(task.id, booking.date), isUnderOff, open)
     }
 }
 
@@ -897,11 +949,11 @@ private fun BookingCard(
     warning: PlannerWarning?,
     /** Their day off is said right above, so the card has only the sign. */
     isUnderOff: Boolean,
-    onOpen: () -> Unit,
+    onOpen: (() -> Unit)?,
 ) {
     val locale = LocalAppLocale.current
     val isSaidAbove = isUnderOff && warning?.reason == "off"
-    PlannerCard(onOpen, tint = MaterialTheme.colorScheme.primaryContainer) {
+    PlannerCard(onOpen, tint = if (onOpen == null) Color.Transparent else MaterialTheme.colorScheme.primaryContainer) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 TimestampFormat.timeRange(LocalTime.parse(booking.start), LocalTime.parse(booking.end), locale),
@@ -976,19 +1028,19 @@ internal fun DueLine(task: PlannerTask, today: String) {
 
 @Composable
 private fun PlannerCard(
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     tint: Color,
     content: @Composable () -> Unit,
 ) {
     Surface(
-        onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = tint,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth().asButton(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            (if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(role = Role.Button, onClick = onClick))
+                .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) { content() }
     }

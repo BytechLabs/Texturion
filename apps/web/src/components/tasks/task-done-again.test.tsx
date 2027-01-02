@@ -28,6 +28,13 @@ vi.mock("@/lib/api/team", () => ({
   useHasTeammates: () => team.size > 1,
 }));
 
+/** What a customer was asked for it. */
+const payment = {
+  id: "p1", conversation_id: "c1", contact_id: "k1", message_id: "m2", amount_cents: 45_000, currency: "cad", description: "Replace the sink",
+  status: "requested", state: "requested", allowed_actions: ["mark_paid"], paid_at: null, paid_by: null, refunded_at: null, amount_refunded_cents: null,
+  disputed_at: null, cancelled_at: null, expires_at: "2099-01-01T00:00:00Z", created_at: new Date().toISOString(), created_by: null,
+} as const;
+
 const finished = {
   id: "t1", company_id: "c-1", title: "Service the furnace", description: "", done: true, status: "done",
   done_at: "2020-01-15T18:10:00.000Z", done_by_user_id: "u-2",
@@ -37,8 +44,9 @@ const finished = {
   confirmed_at: null, created_at: "2026-12-01T12:00:00.000Z", updated_at: "2026-12-01T12:00:00.000Z",
 };
 
-function open(task: object) {
-  apiFetch.mockImplementation(async (path) => (path === "/v1/tasks/t1" ? task : { data: [], next_cursor: null }));
+function open(task: object, takesCards = true) {
+  const answers: Record<string, object> = { "/v1/tasks/t1": task, "/v1/payments/account": { charges_enabled: takesCards } };
+  apiFetch.mockImplementation(async (path) => answers[path] ?? { data: [], next_cursor: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -110,6 +118,80 @@ describe("a finished task", () => {
     }
     fireEvent.keyDown(again, { key: "Enter" });
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Every 3 months", "Every 6 months", "Every year"]);
+  });
+
+  it("D338: says what is left to bill, and takes you to the customer to ask for it", async () => {
+    const unpaid = { ...finished, to_bill: { quote_id: "q1", conversation_id: "c1", amount_cents: 45_000, currency: "cad", description: "Replace the sink" } };
+    open(unpaid);
+    await expect(screen.findByText("$450 to bill")).resolves.toBeDefined();
+    const ask = await screen.findByRole("link", { name: "Ask for payment" });
+    expect(ask.getAttribute("href")).toBe("/inbox/c1?ask=q1");
+    cleanup();
+    open(unpaid, false);
+    await expect(screen.findByRole("link", { name: "New payment" })).resolves.toBeDefined();
+  });
+
+  it("D345: work nobody quoted can be asked for too, where the customer can be", async () => {
+    open({ ...finished, ask_in: "c1" });
+    const ask = await screen.findByRole("link", { name: "Ask for payment" });
+    expect(ask.getAttribute("href")).toBe(`/inbox/c1?askTask=${finished.id}`);
+    cleanup();
+    open({ ...finished, ask_in: "c1" }, false);
+    await expect(screen.findByRole("link", { name: "New payment" })).resolves.toBeDefined();
+    cleanup();
+    open({ ...finished, ask_in: null });
+    await screen.findByRole("button", { name: "Do this again" });
+    expect(screen.queryByRole("link", { name: "Ask for payment" })).toBeNull();
+  });
+
+  it("D345: keeps doing it again behind More while there is money to ask for", async () => {
+    open({ ...finished, ask_in: "c1" });
+    await screen.findByRole("link", { name: "Ask for payment" });
+    expect(screen.queryByRole("button", { name: "Do this again" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Do this again" }));
+    await expect(screen.findByRole("menuitem", { name: "Every year" })).resolves.toBeDefined();
+  });
+
+  it("D338: writes down that they paid in cash without leaving the task", async () => {
+    const work = { quote_id: "q1", conversation_id: "c1", amount_cents: 45_000, currency: "cad", description: "Replace the sink" };
+    open({ ...finished, to_bill: work });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "$450 to bill" }), { key: "Enter" });
+    expect(screen.getAllByRole("menuitem").at(-1)?.textContent).toBe("Nothing left to bill");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Paid in cash" }));
+    await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/conversations/c1/payments")?.[1]?.body)
+      .toMatchObject({ amount_cents: 45_000, description: "Replace the sink", quote_id: "q1", paid_by: "cash" }));
+  });
+
+  it("takes back \"No longer owed\", at once and later", async () => {
+    const posted = () => apiFetch.mock.calls.filter(([, options]) => options?.method === "POST").map(([path]) => path);
+    open({ ...finished, payment: { ...payment, allowed_actions: ["mark_paid", "cancel"] } });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "$450 owed" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "No longer owed" }));
+    await expect(screen.findByText("$450 is no longer owed.")).resolves.toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(posted()).toEqual(["/v1/payment-requests/p1/cancel", "/v1/payment-requests/p1/unpaid"]));
+    cleanup();
+    open({ ...finished, payment: { ...payment, status: "cancelled", state: "cancelled", allowed_actions: ["mark_unpaid"] } });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "No longer owed, $450" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Still owed" }));
+    await waitFor(() => expect(posted()).toHaveLength(3));
+  });
+
+  it("D338: goes on saying where that money stands once it was asked for", async () => {
+    open({ ...finished, to_bill: null, payment });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "$450 owed" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Paid in cash" }));
+    await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/payment-requests/p1/paid")?.[1]?.body).toEqual({ paid_by: "cash" }));
+    cleanup();
+    open({ ...finished, payment: { ...payment, status: "paid", state: "paid", paid_by: "card", paid_at: payment.created_at, allowed_actions: [] } });
+    await expect(screen.findByText("$450 paid")).resolves.toBeDefined();
+    expect(screen.queryByRole("button", { name: "$450 paid" })).toBeNull();
+    cleanup();
+    open({ ...finished, settled: { quote_id: "q1", amount_cents: 45_000, currency: "cad" } });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "$450, nothing left to bill" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Still to bill" }));
+    await waitFor(() => expect(apiFetch.mock.calls.find(([path]) => path === "/v1/quotes/q1/settled")?.[1]?.body).toEqual({ settled: false }));
   });
 
   it("makes the next one without booking it, and Undo takes it back", async () => {

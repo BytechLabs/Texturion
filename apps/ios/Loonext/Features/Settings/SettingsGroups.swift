@@ -30,12 +30,12 @@ enum SettingsGroup: String, CaseIterable, Identifiable {
 
     var sharedIds: [String] {
         switch self {
-        case .workspace: ["workspace", "team", "ai"]
+        case .workspace: ["workspace", "team", "ai", "webhooks"]
         case .messages: ["hours", "templates"]
         case .phone: ["numbers", "calling", "blockedNumbers"]
         case .billing: ["usage", "billing", "payments"]
         case .you: ["notifications", "account", "devices"]
-        case .developers: ["webhooks", "apiKeys"]
+        case .developers: ["apiKeys"]
         case .support: ["history", "help", "whatsNew"]
         }
     }

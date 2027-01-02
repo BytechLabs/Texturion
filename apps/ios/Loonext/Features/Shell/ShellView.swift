@@ -53,8 +53,10 @@ struct ConversationsSections: View {
 /// the whole tab shell (pill included). The iOS twin of Android's `routeStack`.
 enum ShellRoute: Hashable {
     /// A thread; `highlightMessageId` is the search-result jump target (scroll
-    /// to + flash that message).
-    case thread(conversationId: String, highlightMessageId: String?, findQuery: String? = nil)
+    /// to + flash that message), and `askFor` the work whose money the payment form opens for.
+    case thread(
+        conversationId: String, highlightMessageId: String?, findQuery: String? = nil, askFor: PaymentPrefill? = nil
+    )
     case task(taskId: String)
     /// `place` is what on their page the link was about.
     case contact(contactId: String, place: ContactPlace? = nil)
@@ -217,13 +219,7 @@ struct ShellView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if ConnectionWatch.shared.offline || root.usingCachedWorkspace {
-                Text(AppStrings.translate(appLocale, connectionNotice))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(BrandColor.amberBg)
+                ConnectionNotice(message: AppStrings.translate(appLocale, connectionNotice))
             }
         }
         .tint(BrandColor.olive)
@@ -250,8 +246,12 @@ struct ShellView: View {
             let highlight = router.pendingHighlightMessageId
             let findQuery = router.pendingFindQuery
             router.pendingFindQuery = nil
+            let askFor = router.pendingAskFor
+            router.pendingAskFor = nil
             activeSheet = nil
-            path.append(.thread(conversationId: id, highlightMessageId: highlight, findQuery: findQuery))
+            path.append(.thread(
+                conversationId: id, highlightMessageId: highlight, findQuery: findQuery, askFor: askFor
+            ))
             Task { @MainActor in
                 router.openConversationId = nil
                 router.pendingHighlightMessageId = nil
@@ -349,7 +349,7 @@ struct ShellView: View {
         // the Android `routeStack.lastOrNull() as Thread` twin. Global surfaces
         // (inbound toast, foreground push banners) stay quiet for it.
         .onChange(of: path) { _, next in
-            if case .thread(let id, _, _)? = next.last {
+            if case .thread(let id, _, _, _)? = next.last {
                 router.viewedConversationId = id
                 PushCoordinator.clearConversationNotifications(id)
             } else {
@@ -374,6 +374,13 @@ struct ShellView: View {
                     event.event.hasPrefix($0)
                 }) {
                     countsKey &+= 1
+                }
+                // D352: a customer kept for no signal is read again, and goes when they were deleted.
+                if event.event == "contact.changed" {
+                    let id = event.payload["contact_id"]?.stringValue
+                    Task {
+                        if await graph.api.renewKeptContact(companyId: companyId, contactId: id) { await graph.myDay.keepAgain() }
+                    }
                 }
                 if myRead, event.event == "read.conversation",
                    event.payload["is_read"]?.boolValue == true,
@@ -725,7 +732,7 @@ struct ShellView: View {
     @ViewBuilder
     private func routeView(_ route: ShellRoute) -> some View {
         switch route {
-        case .thread(let conversationId, let highlightMessageId, let findQuery):
+        case .thread(let conversationId, let highlightMessageId, let findQuery, let askFor):
             ThreadView(
                 graph: graph,
                 companyId: companyId,
@@ -735,6 +742,7 @@ struct ShellView: View {
                 findQuery: findQuery,
                 incomingShare: shareForThread.flatMap { $0.conversationID == conversationId ? $0.attachments : nil },
                 onShareConsumed: { shareForThread = nil },
+                askFor: askFor,
                 onBack: { popRoute() }
             )
         case .task(let taskId):
@@ -1065,7 +1073,7 @@ struct ShellView: View {
                 onSelect: { id in
                     shareForThread = (id, attachments)
                     activeSheet = nil
-                    if case .thread(let current, _, _)? = path.last, current == id { return }
+                    if case .thread(let current, _, _, _)? = path.last, current == id { return }
                     path.append(.thread(conversationId: id, highlightMessageId: nil))
                 },
                 onCancel: {
@@ -1171,6 +1179,11 @@ struct ShellView: View {
             openTasks: openTasks
         )
         if let unread = badges?.unread_conversations { PushCoordinator.setAppBadge(unread) }
+        // D352: not part of this task, which starts again at every change.
+        if hasInbox {
+            let today = taskDateKey(Date(), calendar: workspaceCalendar(timeZoneId: hydratedMe.company?.timezone, base: Calendar(identifier: .gregorian)))
+            Task { await graph.myDay.keep(companyId: companyId, userId: hydratedMe.user_id, today: today) }
+        }
     }
 }
 
@@ -1203,5 +1216,20 @@ struct PhoneLineMenu: View {
                 label: AppStrings.translate(appLocale, "shell.phoneLine"), onSelect: onSelect
             )
         }
+    }
+}
+
+/// Says over a whole screen that there is no connection.
+struct ConnectionNotice: View {
+    let message: String
+
+    var body: some View {
+        Text(message)
+            .font(.golos(13))
+            .foregroundStyle(BrandColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(BrandColor.amberBg)
     }
 }

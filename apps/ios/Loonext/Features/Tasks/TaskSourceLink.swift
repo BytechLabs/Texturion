@@ -54,12 +54,13 @@ func taskSourceLink(
             callSessionId: nil
         )
     }
+    let isOurs = (sourceMessageDirection ?? source?.direction) == "outbound"
     let trimmed = contactName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return TaskSourceLink(
         kind: .text,
         label: trimmed.isEmpty
             ? say("contactsTasks.linkFromTextUnnamed")
-            : say("contactsTasks.linkFromText", ["name": trimmed]),
+            : say(isOurs ? "contactsTasks.linkFromOurText" : "contactsTasks.linkFromText", ["name": trimmed]),
         conversationId: conversationId,
         messageId: messageId,
         callSessionId: nil

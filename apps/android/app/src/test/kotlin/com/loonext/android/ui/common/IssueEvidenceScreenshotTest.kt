@@ -419,7 +419,7 @@ class IssueEvidenceScreenshotTest {
                     var tab by remember { mutableStateOf(ShellTab.Inbox) }
                     ShellContent(
                         tab, graph, previewMe().copy(company = previewCompany().copy(numbers = numbers)), "co_1", Modifier.fillMaxSize(),
-                        onOpenThread = { _, _, _ -> }, onOpenTask = {}, onOpenContact = {}, onOpenNotifications = {},
+                        onOpenThread = { _, _, _ -> }, onAskForPayment = { _, _ -> }, onOpenTask = {}, onOpenContact = {}, onOpenNotifications = {},
                         onComposeNew = {}, onComposeTo = {}, onOpenContacts = {}, onOpenSettings = {}, onOpenLeadSources = {},
                         onOpenCalls = {}, onOpenUnanswered = {}, inboxDestination = null, onInboxDestinationConsumed = {},
                         onViewedConversationChanged = {}, selectedLine = numbers.first(),

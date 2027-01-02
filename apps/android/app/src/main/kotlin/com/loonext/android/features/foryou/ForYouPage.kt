@@ -51,6 +51,7 @@ import com.loonext.android.features.quotes.QuoteChaser
 import com.loonext.android.features.tasks.ASSIGNEE_ME
 import com.loonext.android.features.tasks.ASSIGNEE_NONE
 import com.loonext.android.features.tasks.VisitOffer
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.ui.common.AttentionDot
 import com.loonext.android.ui.common.DropdownMenu
 import com.loonext.android.ui.common.IconSize
@@ -85,6 +86,8 @@ internal data class ForYouContent(
 /** Where its rows go and what they do. No defaults: a way in nobody wired is a dead tap (#503). */
 internal class ForYouActions(
     val openConversation: (String) -> Unit,
+    /** Asks for the money of finished work. Null for somebody who can't text. */
+    val askForPayment: ((conversationId: String, about: PaymentPrefill) -> Unit)?,
     val openTask: (String) -> Unit,
     /** The Tasks tab, showing one of [ASSIGNEE_ME] or [ASSIGNEE_NONE]. */
     val openTasks: (assignee: String) -> Unit,
@@ -291,8 +294,8 @@ private fun panel(
         }
 
         "money_owed" -> {
-            val owed = content.moneyOwed?.takeIf { it.data.isNotEmpty() } ?: return null
-            return { MoneyOwedPanel(owed, actions.payments, actions.openConversation) }
+            val owed = content.moneyOwed?.takeIf { it.data.isNotEmpty() || it.to_bill.isNotEmpty() } ?: return null
+            return { MoneyOwedPanel(owed, actions.payments, actions.openConversation, actions.askForPayment) }
         }
 
         "outstanding_quotes" -> {

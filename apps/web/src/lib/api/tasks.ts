@@ -12,7 +12,7 @@ import type { ThreadData } from './cache';
 import { ApiError } from "./error";
 import { idempotencyKeyFor } from "./idempotency";
 import type { FailedAttempt } from "./idempotency";
-import { keys, taskMetadataInvalidationKeys } from "./keys";
+import { keys, moneyLeftKeys, taskMetadataInvalidationKeys } from "./keys";
 import { nextCursorParam } from "./pagination";
 import type { TaskListFilters } from "./task-filters";
 import { taskListKeyFilters, taskSearchParams } from './task-params';
@@ -974,6 +974,8 @@ export function useToggleTaskDone(conversationId: string) {
       }
     },
     onSuccess: (result, input) => {
+      // Finished work asks for its money (D338).
+      for (const queryKey of moneyLeftKeys(companyId)) void queryClient.invalidateQueries({ queryKey });
       // A call task answered with the task row: the checklist was already
       // patched optimistically and there is no thread message to reconcile.
       if (input.messageId === null) return;

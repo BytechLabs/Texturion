@@ -12,12 +12,12 @@ internal enum class SettingsGroup(
     val titleKey: String,
     val sharedIds: List<String>,
 ) {
-    Workspace("workspace", "settingsMore.groupWorkspace", listOf("workspace", "team", "ai")),
+    Workspace("workspace", "settingsMore.groupWorkspace", listOf("workspace", "team", "ai", "webhooks")),
     Messages("messages", "settingsMore.groupMessages", listOf("hours", "templates")),
     Phone("phone", "settingsMore.groupPhone", listOf("numbers", "calling", "blockedNumbers")),
     Billing("billing", "settingsMore.groupBilling", listOf("usage", "billing", "payments")),
     You("you", "settingsMore.groupYou", listOf("notifications", "account", "devices")),
-    Developers("developers", "settingsMore.groupDevelopers", listOf("webhooks", "apiKeys")),
+    Developers("developers", "settingsMore.groupDevelopers", listOf("apiKeys")),
     Support("support", "settingsMore.groupSupport", listOf("history", "help", "whatsNew")),
 }
 

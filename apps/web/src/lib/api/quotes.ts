@@ -7,7 +7,7 @@ import { useCompanyId } from "@/lib/company/provider";
 import type { FailedText } from "@/lib/failed-text";
 
 import { apiFetch } from "./client";
-import { keys, taskMetadataInvalidationKeys } from "./keys";
+import { keys, moneyLeftKeys, taskMetadataInvalidationKeys } from "./keys";
 
 /**
  * #287 — quotes, from the crew's side.
@@ -53,7 +53,11 @@ export interface Quote {
   /** Who it is for. Only the list answers it. */
   contact?: { name: string | null; phone_e164: string } | null;
   /** The task an accepted quote became, and whether it has a day yet. */
-  task?: { id: string; booked: boolean } | null;
+  task?: { id: string; booked: boolean; done?: boolean } | null;
+  /** Its work is done, and nobody has asked for this much of its price (D338). */
+  to_bill_cents?: number | null;
+  /** Somebody said that nothing is left to bill. */
+  settled?: boolean;
 }
 
 export function useQuotes(conversationId: string, enabled = true) {
@@ -115,6 +119,18 @@ export function useQuoteReminders() {
     mutationFn: ({ id, on }: { id: string; on: boolean }) =>
       apiFetch<Quote>(`/v1/quotes/${id}/reminders`, { method: "POST", companyId, body: { on } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.quotes.all(companyId) }),
+  });
+}
+
+/** Says nothing more has to be asked for, or takes that back (D338). */
+export function useSettleQuote() {
+  const companyId = useCompanyId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, settled }: { id: string; settled: boolean }) =>
+      apiFetch<Quote>(`/v1/quotes/${id}/settled`, { method: "POST", companyId, body: { settled } }),
+    onSettled: () => Promise.all([...moneyLeftKeys(companyId), keys.tasks.details(companyId)]
+      .map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   });
 }
 
