@@ -105,8 +105,18 @@ export function louHeldEntries(held: unknown, part: LouHeldPart): readonly LouHe
   return entries;
 }
 
-/** Words as they are compared: one form of each letter, one space between two words. */
-const asWritten = (text: string): string => text.normalize("NFKC").replaceAll(/\s+/gu, " ").trim();
+/**
+ * Words as a person sees them, in the case they are in: one form of each letter, nothing that
+ * cannot be seen, one space between two words. Two that differ only in what nobody sees are
+ * the same words to whoever reads a card.
+ */
+export function louSeenAs(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replaceAll(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "")
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+}
 
 /** The table a body field's id is of, by the field's name, wherever in the body it stands. */
 export const LOU_FIELD_TABLES: Readonly<Record<string, string>> = {
@@ -687,17 +697,18 @@ export async function louResolveChange(
 
     /**
      * The entry of a list that a record holds, found by its words in the list as the person
-     * reads it now. The words as written first, then whatever case they are in. One entry, or
-     * none is named: two that read the same are not told apart by guessing.
+     * reads it now. The words as a person sees them first, then whatever case they are in. One
+     * entry, or none is named: two that read the same are not told apart by guessing, and two
+     * that differ only in what nobody can see read the same.
      */
     const entryOf = async (part: LouHeldPart, value: unknown, holder: string | undefined, at: string): Promise<LouHeldEntry> => {
-      if (typeof value !== "string" || asWritten(value) === "" || ROW.test(value) || VALUE.test(value)) throw new RefusedError("not_the_words", at);
+      if (typeof value !== "string" || louSeenAs(value) === "" || ROW.test(value) || VALUE.test(value)) throw new RefusedError("not_the_words", at);
       if (holds === undefined || holder === undefined) throw new RefusedError("cannot_name_that_yet");
       const entries = louHeldEntries(await holds({ table: part.table, param: part.under, column: part.column }, holder), part);
       // A list that could not be read, or holds what the app never writes, names nothing.
       if (entries === null) throw new RefusedError("cannot_name_that_yet");
-      const wanted = asWritten(value);
-      for (const reads of [(text: string): string => asWritten(text), (text: string): string => asWritten(text).toLowerCase()]) {
+      const wanted = louSeenAs(value);
+      for (const reads of [(text: string): string => louSeenAs(text), (text: string): string => louSeenAs(text).toLowerCase()]) {
         const found = entries.filter((entry) => reads(entry.words) === reads(wanted));
         if (found.length > 1) throw new RefusedError("parts_read_alike", at);
         const [one] = found;

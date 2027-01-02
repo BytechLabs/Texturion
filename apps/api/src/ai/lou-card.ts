@@ -27,7 +27,7 @@ import { louShown } from "./lou-facts";
 import type { LouShowing } from "./lou-facts";
 import { LOU_SERVER_SETS, louOperation, louOperationsFor, louRequestShape } from "./lou-operations";
 import type { LouOperation, LouPress, LouReach } from "./lou-operations";
-import { LOU_ONE_THING, louFieldTable, louIsCustomerOf, louPathTables } from "./lou-proposals";
+import { LOU_ONE_THING, louFieldTable, louIsCustomerOf, louPathTables, louSeenAs } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 
 type Pair = readonly [string, string];
@@ -439,7 +439,7 @@ export function louMarked(text: string): string {
  * alike are one name to a person, whatever the bytes say.
  */
 export function louReadsAs(name: string): string {
-  return name.normalize("NFKC").replaceAll(/[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, "").replaceAll(/\s+/gu, " ").trim().toLowerCase();
+  return louSeenAs(name).toLowerCase();
 }
 
 const isCurrency = (one: unknown): one is string => typeof one === "string" && /^[a-z]{3}$/iu.test(one);

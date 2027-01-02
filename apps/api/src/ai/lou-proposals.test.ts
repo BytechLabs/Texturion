@@ -1264,6 +1264,31 @@ describe("an item of a list is named by its words", () => {
     await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Check the pump" } }, twice)).resolves.toMatchObject({ ok: true });
   });
 
+  it("names none where two items differ only in what nobody can see", async () => {
+    const OTHER = "aaaaaaaa-1111-4111-8111-000000000003";
+    const alike = { ok: false, why: "parts_read_alike", at: "ids.lineId" };
+    // A character of no width, a soft hyphen, a mark that turns the line, a letter in its wide form: each reads as the same words on a card.
+    for (const unseen of ["Shut the valve\u200B", "Shut the val\u00ADve", "\u202EShut the valve", "\uFEFFShut the valve", "\uFF33hut the valve", "Shut\u2060 the valve\uFE0F"]) {
+      const both = [...list, { id: OTHER, text: unseen, done: true }];
+      for (const op of [TICK, OFF]) {
+        const body = op === TICK ? { done: true } : undefined;
+        for (const lineId of ["Shut the valve", unseen, "shut the valve"]) {
+          await expect(named({ op, ids: { id: "L1.1", lineId }, body }, both), `${JSON.stringify(unseen)} ${op} ${JSON.stringify(lineId)}`).resolves.toEqual(alike);
+        }
+      }
+      // The other item is still named, and so is that one where it stands alone: by the words a person sees.
+      await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Check the pump" } }, both)).resolves.toMatchObject({ ok: true });
+      const alone = [{ id: OTHER, text: unseen, done: true }, list[1]];
+      await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Shut the valve" } }, alone)).resolves.toMatchObject({ ok: true, proposals: [{ ids: { lineId: OTHER } }] });
+    }
+    // Case is seen, so the one written as it stands is still named beside one in capitals with such a character.
+    const cased = [...list, { id: OTHER, text: "SHUT THE VALVE\u200B", done: true }];
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "Shut the valve" } }, cased)).resolves.toMatchObject({ ok: true, proposals: [{ ids: { lineId: VALVE } }] });
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "shut the valve" } }, cased)).resolves.toEqual(alike);
+    // Words that are only what nobody can see are no words.
+    await expect(named({ op: OFF, ids: { id: "L1.1", lineId: "\u200B\u2060" } })).resolves.toMatchObject({ ok: false, why: "not_the_words" });
+  });
+
   it("takes words only: no row, no copied value, nothing at all", async () => {
     for (const lineId of ["L1.2", "L1.2.title", "L1.*", "", "   ", null, 5, ["Shut the valve"], undefined]) {
       const reads: string[] = [];

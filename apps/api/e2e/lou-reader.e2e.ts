@@ -3729,6 +3729,17 @@ describe("what a card is told, on the real database", () => {
       h.sql(`insert into public.tasks (id, company_id, title, created_by_user_id, checklist) values ('${LISTED}', '${OURS}', 'Service the boiler', '${OWNER_ID}', '${JSON.stringify(asMade())}'::jsonb);`);
       const before = tasksLeft();
       try {
+        // Two items that differ only in a character nobody can see are one name on a card: neither gets one.
+        const unseen = [...asMade(), { id: "d31c0a11-1111-4111-8111-000000000004", text: "Shut the valve\u200B", done: true }];
+        put(unseen);
+        for (const op of [OFF, CHANGE]) {
+          const alike = await asks([{ op, item: "Shut the valve", body: op === CHANGE ? { done: true } : undefined }]);
+          expect(alike.answer.waiting.cards, op).toEqual([]);
+          expect(alike.told, op).toContain("Two items of that list read the same");
+        }
+        expect(list()).toEqual(unseen);
+        put(asMade());
+
         // A tick. Lou reads the items' words, and the card names the item by the words the list holds. Nothing the
         // person is sent holds an id of an item, and an id Lou read in the list is not a way to name one.
         const ticked = await asks([{ op: CHANGE, item: "shut the VALVE", body: { done: true } }]);
