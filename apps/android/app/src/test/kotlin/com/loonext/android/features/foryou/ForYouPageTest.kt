@@ -303,10 +303,10 @@ class ForYouPageTest {
     fun `long names in French keep the customer's in sight`() {
         open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), dark = true, locale = "fr-CA")
         assertShown("Alexandre est en congé")
+        shoot("for-you-off-today-long")
         val name = compose.onNodeWithText("Marie-Christine Thibodeau-Lafleur", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val off = compose.onNodeWithText("Alexandre est en congé", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("who is off goes under the name instead of cutting it", off.top >= name.bottom)
-        shoot("for-you-off-today-long")
     }
 
     @Test
