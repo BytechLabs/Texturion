@@ -204,6 +204,7 @@ describe("booking a visit", () => {
   });
 
   it("shows where a day's visits would go, and refuses a day that has passed", async () => {
+    const visit = "5e000000-0000-4000-8000-000000000001";
     const sb = supabaseStub(env);
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => {
@@ -211,19 +212,23 @@ describe("booking a visit", () => {
       const next = { date: "2027-01-08", start: "2027-01-08T05:00:00Z", end: "2027-01-09T05:00:00Z", closed: false };
       return {
         ...plan, days: [...plan.days, next],
-        blocks: [{ id: "b1", task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00Z", ends_at: "2027-01-07T16:00:00Z", locked: false }],
+        blocks: [{ id: visit, task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-07T14:00:00Z", ends_at: "2027-01-07T16:00:00Z", locked: false }],
       };
     });
     stubFetch(jwksRoute(auth), sb.route);
     const token = await auth.token();
     const move = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-07", { companyId: COMPANY_ID });
     await expect(move.json()).resolves.toMatchObject({
-      to: "2027-01-08", remove: [], save: [{ id: "b1", assignee_id: MEMBER_ID, date: "2027-01-08", start: "09:00", end: "11:00" }],
+      to: "2027-01-08", remove: [], save: [{ id: visit, assignee_id: MEMBER_ID, date: "2027-01-08", start: "09:00", end: "11:00" }],
     });
     // The two weeks on screen are read from their Monday.
     expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read").map(({ body }) => body)).toMatchObject([
       { p_day: "2027-01-04", p_days: 14 }, { p_day: "2027-01-07", p_days: 14 },
     ]);
+    const stays = await Promise.all([visit, "nonsense"].map((kept) =>
+      apiRequest(app, env, token, `/v1/planner/move?from=2027-01-07&keep=${TASK_ID},${kept}`, { companyId: COMPANY_ID })));
+    await expect(stays[0].json()).resolves.toMatchObject({ visits: [], save: [], texts: [] });
+    expect(stays[1].status).toBe(422);
     const past = await apiRequest(app, env, token, "/v1/planner/move?from=2027-01-04", { companyId: COMPANY_ID });
     expect(past.status).toBe(422);
   });
@@ -236,6 +241,8 @@ describe("booking a visit", () => {
       ...planWith(null),
       blocks: [{ id: "b1", task_id: TASK_ID, assignee_id: MEMBER_ID, starts_at: "2027-01-08T02:30:00Z", ends_at: "2027-01-08T03:30:00Z" }],
     }));
+    let texts: unknown[] = [];
+    sb.on("GET", "/rest/v1/messages", () => texts);
     stubFetch(jwksRoute(auth), sb.route);
     const token = await auth.token();
     const ask = (query: string) => apiRequest(app, env, token, `/v1/planner/late?${query}`, { companyId: COMPANY_ID });
@@ -244,6 +251,9 @@ describe("booking a visit", () => {
       to: "2027-01-07", visits: [{ start: "22:30", was: { start: "21:30", end: "22:30" } }], save: [{ id: "b1", date: "2027-01-07", start: "22:30", end: "23:30" }],
     });
     expect(sb.find("POST", "/rest/v1/rpc/api_dispatch_read")[0].body).toMatchObject({ p_day: "2027-01-07", p_days: 4 });
+    // The customer was told 21:50, twenty minutes after the visit was to begin.
+    texts = [{ direction: "outbound", body: "On my way - about 45 minutes.", created_at: "2027-01-08T02:05:00Z", sent_by_user_id: MEMBER_ID, status: "delivered" }];
+    await expect((await ask(`person=${MEMBER_ID}&by=60`)).json()).resolves.toMatchObject({ visits: [{ start: "22:50", was: { start: "21:50" } }] });
     const refused = await Promise.all([ask(`person=${TASK_ID}&by=60`), ask(`person=${MEMBER_ID}&by=7`), ask("by=30")]);
     expect(refused.map(({ status }) => status)).toEqual([404, 422, 422]);
   });

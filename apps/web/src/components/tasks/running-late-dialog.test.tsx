@@ -42,7 +42,7 @@ function open(people = ["sam"]) {
   return onClose;
 }
 const saved = () => apiFetch.mock.calls.find(([path]) => path === "/v1/planner/bookings")?.[1]?.body;
-const rows = () => screen.getAllByRole("listitem").map((row) => [...row.querySelectorAll("p")].map((line) => line.textContent?.replaceAll(/\s/g, " ")).join("; "));
+const rows = () => screen.getAllByRole("listitem").map((row) => [...row.querySelectorAll(":scope > div > span")].map((line) => line.textContent?.replaceAll(/\s/g, " ")).join("; "));
 
 beforeEach(() => {
   askToText.mockReset();

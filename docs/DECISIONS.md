@@ -2083,8 +2083,8 @@ native parity — calls, texts, settings, teams, invites, tasks, notifications,
 auth, everything. Standing decisions:
 
 - **Stack.** Android: Kotlin + Jetpack Compose, `MaterialExpressiveTheme`
-  (material3 1.5.0-alpha24 — the Expressive APIs are internal in 1.4.0 stable),
-  AGP 9.3 / compileSdk 37 / minSdk 28, no DI framework (one hand-rolled
+  (material3 1.5.0 stable),
+  AGP 9.5 / compileSdk 37.2 / minSdk 28, no DI framework (one hand-rolled
   `AppGraph`). iOS: Swift 6 + SwiftUI, deployment target iOS 26 so Liquid
   Glass is native everywhere, XcodeGen (`project.yml`), SPM only. Both apps
   bundle Golos Text (OFL) and the calm-petrol G11 identity.
@@ -12674,10 +12674,18 @@ A job runs over at eleven. The painter then has four more visits, each booked by
 - **Two ways in, where somebody already is.** On the visit they are driving to it stands under "On my way". The office, or whoever has a phone in hand, finds it behind a name on today in the Planner. It is offered only while that person has a visit left that they can still be late for.
 - **One question: how much later.** 30 minutes, 1 hour or 2 hours. The new times show at once, with the old ones, before anything is saved. Only visits that move are listed.
 - **Free time takes up the delay.** The next visit moves by all of it. A later one moves only as far as it has to, with half an hour left for the road, so a gap at lunch saves the afternoon.
-- **Work that has been going on for half an hour stays where it is.** So does the visit's length. Everybody on a visit moves with it.
+- **Work that has been going on for half an hour stays where it is**, unless somebody has said that they are still driving there: then nothing has begun yet, whatever the calendar says. The visit's length stays too. Everybody on a visit moves with it.
 - **The customers are texted when somebody presses Send**, as after any other change. "Brightside Plumbing is running late, sorry. Your appointment is now at about 4:00 PM." Without Send nobody hears anything.
 - **A visit whose customer can't be texted says so**, so that somebody calls them. The question after it then doesn't name them again.
 - **Undo puts every visit back**, and a text nobody has sent yet goes with it.
+- **On the road it is the only thing left to say, in the same place.** "On my way" has gone out, and now there is traffic: the button beside the customer's name says "Running late" then. Once the visit has its new time, nobody "arrives about 1:00 PM" any more, and "On my way" is back for when they drive on. The conversation forgets it once the customer was told.
+- **The delay counts from what the customer was told.** Booked for 4:00, and "about 4:15" by text: with "30 min" the visit is at 4:45, not 4:30. The new times show the promised one as what it was, because that is the time in the customer's head.
+- **When nobody tells them, the task says that they still expect the old time.** "Still expects you about 4:20 PM" stands in amber under the customer's name, for the office as well, until a text of ours reaches them. It takes the place of the reminder: they need more than that now.
+- **The line that says so has the button that ends it.** "Tell them" brings back the text with the time the visit has now, and moves nothing. Whoever may text this customer has it, in the office too. "On my way" and "Running late" are back once they are told, or once the new time has passed as well. A call doesn't clear the line, because Loonext can't know what was said in it. Anything written to them by hand does.
+- **While somebody is being asked about that text, nothing else asks.** The line still says what the customer expects, because that is true until somebody presses Send, and its button waits. The text isn't shown a second time in the conversation. With Send the old time is forgotten at once, and not only when the text has gone.
+- **"About 6:10" still holds for 6:15.** The line turns amber only when the visit moved after the customer was told, and by more than ten minutes past that time.
+- **The conversation says the same as the task.** The line under the customer's name has "Running late" under "On my way", and alone while somebody drives. There is nothing to mark done before they can be there, so "Mark done" comes a quarter of an hour after the time they said. Where the customer still expects the old time, the line says so, with the time the visit has now under it and "Tell them" beside it. The list behind it says both, because on a computer that list is all there is.
+- **A task on screen follows the texts.** When somebody says that they are on the way, or late, every open page of that task shows it without being opened again.
 - It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.
 
 ## D339 - a text that went to several people says so (amends D245)
@@ -12913,3 +12921,65 @@ Somebody new texts at eight in the evening that their shower leaks. The away rep
 - **It is off until an owner turns it on.** A question can't have a link or a field in it, and has to fit in one text. The page says not to ask for card or ID numbers, because answers stay in the inbox.
 - A switch of ours, `kill:front-desk`, stops it everywhere.
 - By phone it would need a price and legal wording, so this is about texts only.
+
+## D358 - a customer's page carries the business's name, and "opened" means a person opened it
+
+A plumber texts a quote. Before the customer reads it, their phone may fetch the link and draw a preview under the text. That preview said "Quote · Loonext" and described a shared inbox for teams: a stranger's name on a request for money. The same fetch also told the plumber that the quote had been opened.
+
+- **The quote, payment and photo pages are titled with the business**: "Quote from Apex Plumbing". Our name, our description and our icon are left out of them, and so out of the preview. The price isn't in the title, because a preview shows on a locked phone.
+- **A quote counts as opened when its page runs in somebody's browser**, not when the link is fetched. The crew chases on that word, and it also hides that a text failed to arrive.
+- **The last day of a quote is the business's day.** It was counted in the reader's time zone, and for a moment in ours, so a price that held until the 23rd could say the 24th.
+- **When our server doesn't answer, the page says that it didn't load and offers to try again.** It used to say that the link was dead and to ask the business for a new one. A link that really doesn't work still gives one answer for every reason (D75).
+- **"Accept this quote" can always be pressed**, and says what is missing: the name, or which price. A grey button explains nothing to somebody who sees this page once.
+- **A page with no link behind it speaks the reader's language**, because there is no business to ask.
+
+## D354 - a visit can be changed in "Book all" before it is booked (amends D246, D294)
+
+"Book all" gives every waiting task a day, a time and somebody. Somebody who plans a week always knows better about one or two of them: this customer is only home on Thursday, that job is Mia's. Until now they could leave such a visit out and book it by hand, or book all of it and then move it. Then the customer's text named a day that was already wrong, or a second one had to follow.
+
+- **Pressing a visit opens the form it is booked with anywhere else**, on the day, the time and the people that were worked out. "Use this time" goes back to the list, where the visit stands on its new day. Nothing is booked before "Book all" is pressed, and closing the form changes nothing.
+- **Another day, or somebody else, brings its own time.** It is the first one that is free beside what is booked and beside everything else in the list, so nobody works that out, and the visit stays as long as it was. Somebody who goes along doesn't move it. A time somebody typed stays.
+- **Only that visit moves.** The others stay where they were read a moment ago. If the chosen time is in the way of one, the form says which, and so does the row.
+- **What had no room can be pressed too.** Somebody can work late on Friday, and only they know that.
+- **The box leaves a visit out, the row changes it.** A visit that was left out and is changed after all is booked again.
+- A job whose days differ in their hours or people is booked as it was or left out, because one form can't show it. It has no arrow.
+- The form doesn't ask about repeating here. That is a question for one task, and it is asked where a task is booked alone.
+
+## D360 - business details are checked before carriers see them
+
+A new business pays, and then gives the details US carriers register it under. We sent whatever was typed: a phone number with brackets, a ZIP code with four digits, a tax number with letters in the wrong place. The registry refused it where only our staff could see, and the owner waited for an approval that was never coming.
+
+- **How somebody writes it is our work, what is missing is theirs.** Spaces, brackets and dashes, "RT0001" behind a Canadian number and the last four digits of a ZIP code are tidied by the server and never mentioned. The same rules tidy what was saved before, and a number that moves to us from another carrier.
+- **What can't be right is refused at once, under its field, in the reader's language.** The website and both apps check with the same rules as the server (`packages/shared/src/registration-details.ts`).
+- **One press marks everything that is wrong**, with the cursor in the first field. Mending one field leaves the others marked. Nobody presses the same button three times to hear about three things.
+- **Nothing is sent until the last step is done, so until then somebody can go back.** The last step shows the business's name to carriers in full, and that is where a typing mistake is seen.
+- **One sentence for one fault.** A phone number that is too short says that it needs 10 digits, wherever it is typed.
+- In French a carrier is a "fournisseur", the number customers text is the "numéro d'affaires", and the tax number is the "numéro d'entreprise de l'ARC", because one word stood for two of them. A company's legal name is its "dénomination sociale", so that "nom légal" is only ever a person's.
+
+## D359 - a row names the colleague who texted last
+
+In a crew "You: On my way" stood in front of a text Sam had sent. Dana read that they had answered, or wondered when they did.
+
+- **"You" is the reader.** Another person's text has their first name, "Sam: On my way", in the inbox and on For you. The customer's own name keeps its room, so the last name stays out. A colleague without a name is "Teammate". The app's own texts keep "Automatic:".
+- **Notes stay as they are.** Their sign says that the crew wrote it, and a name beside it would be a second thing to read.
+- **Both lists read the line from one place**, `conversation_previews` in the database. For you had its own way: somebody who wrote after hours stood there as "You: Thanks, we are closed", as if the reader had answered. It shows what the customer wrote now, as the inbox does.
+
+## D355 - a visit can stay, or go somewhere else, when its day moves (amends D218, D246, D354)
+
+"Move day" took everything along. Rain stops the fence and not the kitchen, and somebody who is sick can hand over two
+visits and keep the third. So far that meant moving the day and then putting visits back one by one, or never using it.
+
+- **Each visit has a tick.** Without it the visit stays, in the same row, which turns grey and says so: "Stays
+  12:30 – 2 PM". The server works the day out again without it, so the others can use the room it leaves or keeps.
+- **Pressing a visit opens the form it is booked with**, as in "Book all" (D354). It takes another day, time or person for
+  that visit alone. Only the list saves it, together with everything else, so one Undo takes all of it back.
+- **On another day a booked visit keeps its own time**, unless somebody going is busy then and another time is free. The
+  customer said yes to ten o'clock, so a new time has to solve something. "Book all" has no such promise and takes the
+  first time that is free.
+- **Put back exactly where it was, it stays.** That is the same as taking the tick off, and nobody is asked about a text.
+- **The rows keep the order of the day.** D246 put the ones to look at first, under a heading for each day. Rows that can
+  be pressed must not jump away under a thumb, so a problem is said in its own row.
+- **The day that is marked is the one most visits go to**, and not the first one with room for any. Only a visit that goes
+  somewhere else says its day, so the exception is what stands out.
+- Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
+- One visit alone has no tick. Leaving it out would be the same as Cancel.

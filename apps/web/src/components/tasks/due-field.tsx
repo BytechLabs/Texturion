@@ -70,7 +70,7 @@ export function DueField({
     >
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent align="start" collisionPadding={8} className="max-h-(--radix-popover-content-available-height) w-80 space-y-2 overflow-y-auto p-3" onClick={(event) => event.stopPropagation()}>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="flex flex-wrap gap-1.5 [&>*]:grow">
           {quickDueDays(clock).map(({ label, day }) => (
             <Button key={label} type="button" variant="outline" size="sm" onClick={() => close(dueOnDay(day, draft?.time ?? null, clock))}>
               {t(label)}

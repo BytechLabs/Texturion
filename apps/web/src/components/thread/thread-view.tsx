@@ -57,6 +57,8 @@ import { useIsBelowMd } from "@/lib/use-is-below-md";
 import { useHasPanelBeside } from "@/lib/use-is-xl";
 import { cn } from "@/lib/utils";
 import { uuidOrNull } from "@/lib/uuid";
+import { useAskedNow } from "@/components/tasks/ask-to-text";
+import { RunningLateDialog } from "@/components/tasks/running-late-dialog";
 import { TaskDetailPanel } from "@/components/tasks/task-detail-panel";
 import { LoadError } from "@/components/ui/load-error";
 
@@ -448,7 +450,9 @@ function ThreadLoaded({
   };
   const work = useWork({ conversation, money, contactLocale, canText, wide, onShowNote: jumpTo });
   const files = useAttachmentGallery({ conversationId });
-  const waiting = useScheduledMessages(conversationId).data ?? [];
+  // One that is being asked about waits here once that is over.
+  const askedNow = useAskedNow();
+  const waiting = (useScheduledMessages(conversationId).data ?? []).filter(({ id }) => askedNow.every((offer) => offer.id !== id));
   const unsent = useUnsentTexts(conversationId, !windowHasNewer);
   // In a window from the middle of the history, what was just sent isn't on screen.
   const showWhatWasSent = () => {
@@ -508,6 +512,7 @@ function ThreadLoaded({
   return (
     <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden">
       {money.dialog}
+      {work.handleCloseLate && <RunningLateDialog people={[userId]} onClose={work.handleCloseLate} />}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-app-thread">
         <ThreadHeader
           conversation={conversation}

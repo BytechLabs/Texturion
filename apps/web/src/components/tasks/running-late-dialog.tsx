@@ -51,7 +51,7 @@ export function RunningLateDialog({ people, onClose }: {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
+        <DialogHeader isPinned>
           <DialogTitle>{t("tasks.planLate")}</DialogTitle>
           {people.some((id) => id !== userId) && <p className="text-sm text-app-muted">{people.map(nameOf).join(", ")}</p>}
           <DialogDescription className="sr-only">{t("tasks.planLateAria")}</DialogDescription>

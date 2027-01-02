@@ -89,8 +89,9 @@ object OnMyWay {
 
     /**
      * The last "On my way" from the crew, read from the texts, which are its only
-     * record (D245). Null when nobody sent one, or that visit is long over. A port
-     * of `packages/shared/src/on-the-way.ts`, answering the same cases.
+     * record (D245). Null when nobody sent one, when that visit is long over, or once
+     * the customer was told that it gets later. A port of
+     * `packages/shared/src/on-the-way.ts`, answering the same cases.
      */
     fun onTheWay(texts: List<Message>, now: Instant): OnTheWay? {
         val (text, at, minutes) = texts
@@ -98,9 +99,10 @@ object OnMyWay {
             .mapNotNull { text ->
                 val minutes = PRESETS.firstOrNull { said -> BODIES.values.any { text(said, it) in text.body } }
                 val at = parseServerTime(text.created_at)
-                if (minutes == null || at == null) null else Triple(text, at, minutes)
+                if (at == null || (minutes == null && RUNS_LATE.none { it in text.body })) null else Triple(text, at, minutes)
             }
             .maxByOrNull { it.second } ?: return null
+        if (minutes == null) return null
         val there = at.plus(Duration.ofMinutes(minutes.toLong()))
         val past = Duration.between(there, now)
         if (past > SAID_FOR) return null
@@ -114,6 +116,9 @@ object OnMyWay {
 
     /** Whether somebody who said they'd be there at [thereAt] is still on the road. */
     fun isDriving(thereAt: Instant, now: Instant): Boolean = Duration.between(thereAt, now) <= LATE_ARRIVAL
+
+    /** What the text about a visit that runs late always says (D313). */
+    private val RUNS_LATE = listOf("is running late, sorry.", "a du retard, toutes nos excuses.")
 
     /** They said "about", so nobody is late yet, and the visit is still ahead. */
     private val LATE_ARRIVAL = Duration.ofMinutes(15)

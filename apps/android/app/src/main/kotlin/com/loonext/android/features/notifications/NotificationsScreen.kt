@@ -1,6 +1,7 @@
 package com.loonext.android.features.notifications
 
 import com.loonext.android.ui.common.AppSnackbarHost
+import com.loonext.android.ui.common.BesideOrUnder
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.IconSize
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +77,7 @@ import com.loonext.android.ui.common.ResyncOnResume
 import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.formatPhone
 import com.loonext.android.ui.common.Timestamp
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.spokenAs
 import com.loonext.android.ui.common.stepsAside
 import com.loonext.android.ui.common.timedText
@@ -499,7 +502,7 @@ fun NotificationsScreen(
 
 /** A dot when it is new, what happened, and when. */
 @Composable
-private fun NotificationRow(group: NotificationGroup, onTap: () -> Unit) {
+internal fun NotificationRow(group: NotificationGroup, onTap: () -> Unit) {
     val item = group.newest
     val isUnread = group.unread.isNotEmpty()
     // Read outside the semantics lambda, which is not composition.
@@ -509,7 +512,7 @@ private fun NotificationRow(group: NotificationGroup, onTap: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = notificationTarget(item) != null, onClick = onTap)
+            .clickable(enabled = notificationTarget(item) != null, role = Role.Button, onClick = onTap)
             .semantics { stateDescription = readState }
             .heightIn(min = 56.dp)
             .padding(start = 10.dp, end = 15.dp, top = 4.dp, bottom = 4.dp),
@@ -523,23 +526,30 @@ private fun NotificationRow(group: NotificationGroup, onTap: () -> Unit) {
             tint = colors.onSurfaceVariant,
             modifier = Modifier.size(IconSize.Small),
         )
-        CopyablePhoneNumber(
-            item.contact?.phone_e164?.takeIf { summary.contains(formatPhone(it)) },
-            label = summary,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 13.5.sp,
-                fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-            color = if (isUnread) colors.onSurface else colors.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        BesideOrUnder(
+            trail = {
+                Timestamp(
+                    item.created_at,
+                    textStyle = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
+            },
             modifier = Modifier.weight(1f),
-        )
-        Timestamp(
-            item.created_at,
-            textStyle = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-        )
+            gap = 10.dp,
+        ) { place ->
+            CopyablePhoneNumber(
+                item.contact?.phone_e164?.takeIf { summary.contains(formatPhone(it)) },
+                label = summary,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                color = if (isUnread) colors.onSurface else colors.onSurfaceVariant,
+                maxLines = if (isLargeText()) 4 else 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = place,
+            )
+        }
     }
 }
 

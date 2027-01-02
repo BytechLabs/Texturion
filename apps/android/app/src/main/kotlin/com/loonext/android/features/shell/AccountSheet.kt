@@ -85,6 +85,7 @@ import com.loonext.android.ui.common.RowDivider
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.CopyablePhoneNumber
 import com.loonext.android.ui.common.isCompactHeight
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.loonextWordmark
 import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.common.rememberHaptics
@@ -213,7 +214,7 @@ internal fun AccountSheetContent(
                             Text(
                                 workspaceName ?: me.display_name.ifBlank { t("shell.you") },
                                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
-                                maxLines = 1,
+                                maxLines = if (isLargeText()) 2 else 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             membership?.let {
@@ -222,7 +223,7 @@ internal fun AccountSheetContent(
                                     "${me.display_name}, ${roleLabelIn(LocalAppLocale.current, it.role)}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.55f),
-                                    maxLines = 1,
+                                    maxLines = if (isLargeText()) 2 else 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = 1.dp),
                                 )

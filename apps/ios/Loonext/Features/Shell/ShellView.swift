@@ -34,7 +34,7 @@ struct ConversationsSections: View {
     private var row: some View {
         SegmentedControl(
             options: [
-                SegmentedOption(.messages, title: AppStrings.translate(appLocale, "shell.navInbox")),
+                SegmentedOption(.messages, title: AppStrings.translate(appLocale, "shell.navInboxTab")),
                 SegmentedOption(.calls, title: AppStrings.translate(appLocale, "shell.navCalls")),
                 SegmentedOption(.scheduled, title: AppStrings.translate(appLocale, "inbox.scheduledTitle")),
             ],

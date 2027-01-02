@@ -212,6 +212,7 @@ const paymentsEn = {
   // reader has a relationship with them and not with us.
   linkUnavailableTitle: "This link isn't available",
   customerPageTitle: "Pay",
+  paymentTo: "Payment to {business}",
   linkUnavailableDetail:
     "It may have expired, or already been paid. Ask the business for a new " +
     "one, and never send money to a link you were not expecting.",
@@ -360,6 +361,7 @@ const paymentsFr: Translated<typeof paymentsEn> = {
     "Leur banque a repris ce paiement. Stripe vous a écrit pour la suite.",
   linkUnavailableTitle: "Ce lien n'est pas disponible",
   customerPageTitle: "Payer",
+  paymentTo: "Paiement à {business}",
   linkUnavailableDetail:
     "Il a peut-être expiré, ou le paiement a déjà été fait. Demandez un " +
     "nouveau lien à l'entreprise, et n'envoyez jamais d'argent par un lien " +

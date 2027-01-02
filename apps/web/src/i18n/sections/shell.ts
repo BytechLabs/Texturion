@@ -516,7 +516,7 @@ export const shellFr: Translated<typeof shellEn> = {
   youAccount: "Vous, compte et paramètres",
   youAccountUnread: "Vous, compte et paramètres, {count} notifications non lues",
   accountSheetDescription:
-    "Espace de travail, numéros d'entreprise, notifications, thème et " +
+    "Espace de travail, numéros d'affaires, notifications, thème et " +
     "déconnexion.",
   businessNumbers: "Numéros d'entreprise",
   notifications: "Notifications",
@@ -634,7 +634,7 @@ export const shellFr: Translated<typeof shellEn> = {
   copyNumber: "Copier {number}",
   numberSetupFailed: "Configuration impossible. Choisissez un numéro",
   regNumberProvisioning:
-    "Configuration de votre numéro d'entreprise, généralement en moins d'une minute.",
+    "Configuration de votre numéro d'affaires, généralement en moins d'une minute.",
   regNumberDelayed:
     "Nous configurons encore votre numéro. Cela prend un peu plus de temps que d'habitude.",
   regNumberActionNeededAreaCode:
@@ -806,7 +806,7 @@ export const shellFr: Translated<typeof shellEn> = {
     "l'application.",
   callStartFailedRetry: "Impossible de lancer l'appel. Réessayez.",
   callStartFailed: "Impossible de lancer l'appel.",
-  callContact: "Appeler {name} depuis votre numéro d'entreprise",
+  callContact: "Appeler {name} depuis votre numéro d'affaires",
   dial: "Composer",
   emergencyCallsUnavailable: "Loonext ne peut pas passer d’appels d’urgence. Composez le {code} sur votre téléphone.",
   usePhoneForServiceCode: "Composez le {code} sur votre téléphone.",

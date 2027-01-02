@@ -87,7 +87,7 @@ function stubResolving(purpose: string, over: Record<string, unknown> = {}): Sup
       ...over,
     };
   });
-  sb.on("GET", "/rest/v1/companies", () => [{ name: "Apex Plumbing" }]);
+  sb.on("GET", "/rest/v1/companies", () => [{ name: "Apex Plumbing", timezone: "America/Vancouver" }]);
   sb.on("GET", "/rest/v1/conversations", () => []);
   sb.on("POST", "/rest/v1/rpc/api_issue_quote_decision_link", () => "ready");
   return sb;
@@ -116,6 +116,7 @@ it.each(["accept", "decline"])("allows the app origin's %s preflight", async (de
 
 it.each([
   { method: "GET", path: `/q/${TOKEN}`, purpose: "quote_view" },
+  { method: "POST", path: `/q/${TOKEN}/viewed`, purpose: "quote_view" },
   { method: "POST", path: `/q/${TOKEN}/accept`, purpose: "quote_accept" },
 ])("refuses to $purpose on a trashed conversation", async ({ method, path, purpose }) => {
   const sb = stubResolving(purpose);
@@ -198,31 +199,47 @@ describe("GET /q/:token", () => {
     expect(sb.find("POST", "/rest/v1/rpc/api_issue_quote_decision_link")).toHaveLength(0);
   });
 
-  it("stamps the first view once, and never over a decision", async () => {
+  it("D358: reading the quote marks nothing, because a link preview reads it too", async () => {
     const sb = stubResolving("quote_view");
     sb.on("GET", "/rest/v1/quotes", () => [quote()]);
-    sb.on("PATCH", "/rest/v1/quotes", () => []);
-    stubFetch(sb.route);
-
-    await call(`/q/${TOKEN}`);
-    const writes = sb.find("PATCH", "/rest/v1/quotes");
-    expect(writes).toHaveLength(1);
-    // Guarded on `status = sent` in the query, so a quote answered between the
-    // read and the write is not walked backwards over.
-    expect(writes[0].url.searchParams.get("status")).toBe("eq.sent");
-  });
-
-  it("does not restamp a quote already viewed", async () => {
-    // The useful fact is when they FIRST looked. Overwriting it loses the
-    // difference between chasing and waiting.
-    const sb = stubResolving("quote_view");
-    sb.on("GET", "/rest/v1/quotes", () => [
-      quote({ status: "viewed", viewed_at: inDays(-1) }),
-    ]);
     stubFetch(sb.route);
 
     await call(`/q/${TOKEN}`);
     expect(sb.find("PATCH", "/rest/v1/quotes")).toHaveLength(0);
+  });
+
+  it("the open page marks the first view, and never over a decision", async () => {
+    const sb = stubResolving("quote_view");
+    sb.on("GET", "/rest/v1/quotes", () => [{ id: QUOTE_ID }]);
+    sb.on("PATCH", "/rest/v1/quotes", () => []);
+    stubFetch(sb.route);
+
+    const res = await call(`/q/${TOKEN}/viewed`, { method: "POST" });
+    expect(res.status).toBe(204);
+    const writes = sb.find("PATCH", "/rest/v1/quotes");
+    expect(writes).toHaveLength(1);
+    // Guarded on `status = sent` in the query, so a second look, or a quote
+    // answered in between, is not walked backwards over.
+    expect(writes[0].url.searchParams.get("status")).toBe("eq.sent");
+    expect(writes[0].url.searchParams.get("company_id")).toBe(`eq.${COMPANY_ID}`);
+  });
+
+  it("marks nothing for a link that isn't the quote's own", async () => {
+    const sb = stubResolving("photo_set");
+    stubFetch(sb.route);
+
+    const res = await call(`/q/${TOKEN}/viewed`, { method: "POST" });
+    expect(res.status).toBe(404);
+    expect(sb.find("PATCH", "/rest/v1/quotes")).toHaveLength(0);
+  });
+
+  it("says the last day as the business counts days", async () => {
+    // Nine in the evening in Vancouver is the next day in UTC.
+    const sb = stubResolving("quote_view");
+    sb.on("GET", "/rest/v1/quotes", () => [quote({ status: "viewed", expires_at: "2099-08-24T04:00:00.000Z" })]);
+    stubFetch(sb.route);
+
+    await expect((await call(`/q/${TOKEN}`)).json()).resolves.toMatchObject({ expires_on: "August 23" });
   });
 
   it("answers a bad token the same way as a missing quote", async () => {

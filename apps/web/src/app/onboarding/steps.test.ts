@@ -446,6 +446,14 @@ describe(stepAllowed, () => {
     expect(stepAllowed("plan", paid)).toBe(false);
   });
 
+  it("lets an owner go back to the business details until they are sent", () => {
+    const paid = { status: "active" } as const;
+    const typed = { data: COMPLETE_BRAND_DATA };
+    expect(stepAllowed("business", snapshot({ company: paid, brand: typed }))).toBe(true);
+    expect(stepAllowed("texting", snapshot({ company: paid, brand: typed }))).toBe(true);
+    expect(stepAllowed("business", snapshot({ company: paid, brand: { ...typed, status: "submitted" } }))).toBe(false);
+  });
+
   it("allows checkout and keeps both registration steps locked before payment", () => {
     const unpaid = snapshot({ company: {} });
     expect(stepAllowed("plan", unpaid)).toBe(true);

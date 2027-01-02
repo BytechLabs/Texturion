@@ -221,11 +221,18 @@ final class TaskDetailModel {
                 let changed = event.payload["conversation_id"]?.stringValue
                 let mine = task?.conversation_id
                 if changed == nil || mine == nil || changed == mine { refresh() }
+            // Who is driving there, and when they arrive, is read from our texts (D296).
+            case "message.created":
+                let texted = event.payload["conversation_id"]?.stringValue
+                let isOurs = event.payload["direction"]?.stringValue == MessageDirection.outbound
+                if isOurs, texted == task?.conversation_id ?? task?.customer_conversation_id { refresh() }
             case "contact.changed":
                 if event.changesContact(task?.contact?.id) { refresh() }
             case "message.status":
                 let changed = event.payload["message_id"]?.stringValue
-                if task == nil || changed == task?.message_id { refresh() }
+                // One that failed may be what the customer was told about the visit.
+                let hasFailed = event.payload["status"]?.stringValue == MessageStatus.failed
+                if task == nil || changed == task?.message_id || hasFailed { refresh() }
             case "quote.updated", "payment.updated":
                 // What is left to ask for on finished work.
                 let changed = event.payload["conversation_id"]?.stringValue
@@ -495,20 +502,17 @@ final class TaskDetailModel {
         })
     }
 
-    /// Where today's visits of `person` land when they are that much later (D313).
-    func loadLate(_ person: String, _ minutes: Int) async throws -> DayMove {
-        try await graph.api.get(
-            "/v1/planner/late", query: RunningLateSheet.query(person: person, minutes: minutes), companyId: companyId,
-            useOfflineFallback: false
-        )
+    func tellThem() {
+        Task { await AskToText.shared.tellThem(taskId, api: graph.api, companyId: companyId) }
     }
 
-    func saveVisits(_ change: BookingChange, today: String) async throws -> SavedBookings {
-        try await graph.api.put(
-            "/v1/planner/bookings",
-            body: BookingsRequest(day: PlannerClock.monday(of: today), change: change),
-            companyId: companyId
-        )
+    /// Somebody was asked about a text. One that goes now is as good as told, before the task is read again.
+    func textAnswered() {
+        if AskToText.shared.told.contains(taskId), var task, task.on_my_way != nil {
+            task.on_my_way?.sending = true
+            phase = .ready(task)
+        }
+        refresh()
     }
 
     func toggleConfirmed() {

@@ -701,7 +701,7 @@ struct ThreadComposerView: View {
     }
 
     private func theirNight(_ line: String) -> some View {
-        HStack(spacing: 12) {
+        BesideOrUnder(spacing: 12, lineSpacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "moon")
                     .font(.scaled(IconSize.small))

@@ -10,11 +10,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.features.shell.MainShell
@@ -42,10 +45,11 @@ class UpdatePromptTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
     private val pressed = mutableListOf<String>()
 
-    private fun show(state: UpdateState = UpdateState(), play: PlayUpdateState = PlayUpdateState(), locale: String = "en", dark: Boolean = false, inShell: Boolean = false) {
+    private fun show(state: UpdateState = UpdateState(), play: PlayUpdateState = PlayUpdateState(), locale: String = "en", dark: Boolean = false, inShell: Boolean = false, text: Float = 1f) {
         compose.setContent {
-            CompositionLocalProvider(LocalAppLocale provides locale) {
+            CompositionLocalProvider(LocalAppLocale provides locale, LocalDensity provides Density(LocalDensity.current.density, text)) {
                 LoonextTheme(darkTheme = dark) {
+                    if (state.requirement == UpdateRequirement.BLOCK) return@LoonextTheme UpdateBlock(state) { pressed += "update" }
                     val line = @Composable { UpdateLine(state, play, { pressed += "update" }, { pressed += "not now" }) }
                     if (!inShell) return@LoonextTheme line()
                     MainShell(ShellCounts(forYou = 2), 0, ShellTab.Tasks, {}, {}, {}, topNotice = line) { _, modifier ->
@@ -127,5 +131,20 @@ class UpdatePromptTest {
     fun `picture above a tab in French, dark`() {
         show(play = PlayUpdateState(isAvailable = true, isOverlooked = true), locale = "fr-CA", dark = true, inShell = true)
         picture("update-line-fr-dark")
+    }
+
+    @Test
+    fun `picture in large text, French`() {
+        show(play = PlayUpdateState(isAvailable = true, isOverlooked = true), locale = "fr-CA", inShell = true, text = 2f)
+        picture("update-line-large-text")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h480dp-xxhdpi")
+    fun `a phone that must update can reach the button in large text`() {
+        show(UpdateState(UpdateRequirement.BLOCK), locale = "fr-CA", text = 2f)
+        picture("update-block-large-text")
+        compose.onNodeWithText("Mettre à jour Loonext").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf("update"), pressed)
     }
 }

@@ -1,6 +1,9 @@
 package com.loonext.android.features.tasks
 
+import android.os.SystemClock
+import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,13 +94,25 @@ import kotlinx.coroutines.CancellationException
 
 private fun List<String>.toggled(value: String): List<String> = if (value in this) this - value else this + value
 
+/** Of a double tap on a button that made room for another one in the same place. It isn't for the new one. */
+internal class SecondTap {
+    private var since: Long? = null
+
+    fun expect() {
+        since = SystemClock.uptimeMillis()
+    }
+
+    fun isIt(): Boolean = since?.let { SystemClock.uptimeMillis() - it < ViewConfiguration.getDoubleTapTimeout() } == true
+}
+
 /** Books a task, or changes a booking. [from] is the day in view, and the earliest one offered when none was pressed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BookingSheet(
     /** The two weeks it was opened from. */
     opened: PlannerWeek,
-    offers: VisitOffersApi,
+    /** Null where nothing is saved yet, so nobody is asked. */
+    offers: VisitOffersApi?,
     start: BookingStart,
     from: String?,
     busy: Boolean,
@@ -110,24 +125,32 @@ internal fun BookingSheet(
     onRemove: (List<PlannerBooking>, Boolean) -> Unit,
     /** The customer was asked to pick instead, so there is nothing to book yet. Gets the words that say so. */
     onOffered: (news: String) -> Unit,
-    /** Null on the task's own page, which is right behind this. */
+    /** Null on the task's own page, which is right behind this, and where something isn't saved yet. */
     onOpenTask: ((String) -> Unit)?,
+    /** The visits that are about to be booked with this one, which isn't booked itself. */
+    besides: List<FilledVisit>? = null,
 ) {
     val locale = LocalAppLocale.current
     val editing = start.booking
+    val planned = start.planned
     val more = remember { mutableStateMapOf<String, PlannerWeek>() }
-    val week = remember(opened, more.toMap()) { opened.withDaysOf(more.values) }
+    val looked = remember(opened, more.toMap()) { opened.withDaysOf(more.values) }
+    val week = remember(looked, besides) { if (besides == null) looked else looked.withVisits(besides) }
 
     // A visit already booked is moved: another day or person takes the place of the one chosen.
-    var adding by remember { mutableStateOf(editing == null) }
+    var adding by remember { mutableStateOf(editing == null || besides != null) }
+    // One that is only planned moves to another day too, unless the job has several.
+    val addsDays = adding && (besides == null || (planned?.dates?.size ?: 0) > 1)
     var taskId by remember { mutableStateOf(start.taskId.orEmpty()) }
     var people by remember { mutableStateOf(week.likelyPeople(start)) }
     var dates by remember {
         val likely = people.firstOrNull()
-        mutableStateOf(listOf(editing?.date ?: start.date ?: start.after?.let { week.workingDayAfter(likely, it.date) } ?: week.nextWorkingDay(likely, from)))
+        mutableStateOf(planned?.dates ?: listOf(editing?.date ?: start.date ?: start.after?.let { week.workingDayAfter(likely, it.date) } ?: week.nextWorkingDay(likely, from)))
     }
     val hadCrew = remember { people.size > 1 }
-    var typedTimes by remember { mutableStateOf((editing ?: start.after)?.let { it.start to it.end }) }
+    var typedTimes by remember {
+        mutableStateOf((editing ?: start.after)?.takeIf { besides == null }?.let { it.start to it.end } ?: planned?.takeIf { addsDays }?.let { it.start to it.end })
+    }
     var later by remember { mutableStateOf(false) }
     var repeat by remember { mutableStateOf<UsualRepeat?>(null) }
     var choosesRepeat by remember { mutableStateOf(false) }
@@ -135,7 +158,7 @@ internal fun BookingSheet(
     var offering by remember { mutableStateOf(false) }
     // The task's own page adds a day itself, and has the repeat of one that is booked already.
     val addsDay = onOpenTask != null
-    val asksRepeat = start.after == null && (editing == null || addsDay)
+    val asksRepeat = besides == null && start.after == null && (editing == null || addsDay)
     val moreKey = when {
         week.people.size > 1 -> if (addsDay) "contactsTasks.planAddDayOrPerson" else "contactsTasks.planAddPerson"
         else -> "contactsTasks.planAddDay".takeIf { addsDay }
@@ -149,10 +172,13 @@ internal fun BookingSheet(
     // What the sheet was opened for. Its name leads to its own page.
     val named = task.takeIf { start.taskId != null }
     val (begins, ends) = typedTimes
+        ?: planned?.let { week.timesInPlan(it, start.assigneeIds, people, dates, editing) }
         ?: week.usualTimes(task, people.firstOrNull(), dates)
     val visit = editing?.let(week::visitOf).orEmpty()
     val left = week.visitsLeft(visit)
-    val clash = week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
+    // The drive there is only known to the server, so what it said counts until something changes.
+    val isAsPlanned = planned?.copy(warning = null) == PlannedTime(dates, begins, ends) && people == start.assigneeIds
+    val clash = planned?.warning?.takeIf { isAsPlanned } ?: week.clashOf(BookingChoice(taskId, people, dates, begins, ends), visit)
     val ready = taskId.isNotEmpty() && dates.isNotEmpty() && dates.all { it in week.days } && begins != ends
 
     // The late ones come first. What has a day already comes up when it is searched for.
@@ -182,7 +208,7 @@ internal fun BookingSheet(
         )
         return
     }
-    if (offering && task != null) {
+    if (offering && task != null && offers != null) {
         OfferTimesSheet(
             offers, week, task, people,
             times = chosenTimes(dates, begins, ends),
@@ -200,7 +226,7 @@ internal fun BookingSheet(
         subtitle = named?.placeLine,
         onTitle = onOpenTask?.takeIf { named != null && !changed }?.let { open -> { open(taskId) } },
         menu = {
-            if (editing != null && task != null) {
+            if (editing != null && task != null && besides == null) {
                 VisitMenu(
                     listOfNotNull(
                         moreKey?.takeIf { !adding }?.let { LineAction(t(it)) { adding = true } },
@@ -214,24 +240,34 @@ internal fun BookingSheet(
             }
         },
         footer = {
-            if (editing != null && task?.repeats == true) {
+            if (editing != null && task?.repeats == true && besides == null) {
                 SwitchRow(t("contactsTasks.planLaterToo"), later) { later = it }
             }
             InlineError(error)
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val half = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
-                if (canOffer(task, editing, repeat)) {
+                if (offers != null && canOffer(task, editing, repeat)) {
                     SecondaryButton(onClick = { offering = true }, enabled = !busy, modifier = half) {
                         Text(t("contactsTasks.offerInstead"), textAlign = TextAlign.Center)
                     }
                 }
                 Button(
                     onClick = {
-                        onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, later, repeat.takeIf { task?.repeats != true }), week)
+                        onBook(BookingChoice(taskId, people, dates.sorted(), begins, ends, later, repeat.takeIf { task?.repeats != true }), looked)
                     },
                     enabled = ready && !busy,
                     modifier = half,
-                ) { Text(t(if (editing == null) "contactsTasks.planBook" else "common.save")) }
+                ) {
+                    Text(
+                        t(
+                            when {
+                                besides != null -> "contactsTasks.planUseTime"
+                                editing == null -> "contactsTasks.planBook"
+                                else -> "common.save"
+                            },
+                        ),
+                    )
+                }
             }
         },
     ) {
@@ -272,9 +308,10 @@ internal fun BookingSheet(
             }
         }
         BookingDays(
-            opened, more, loadWeek, people, dates, taskId = taskId,
+            remember(opened, besides) { if (besides == null) opened else opened.withVisits(besides) },
+            more, loadWeek, people, dates, taskId = taskId,
             isOpen = { it >= week.today || it in dates || it == start.date },
-        ) { dates = if (adding) dates.toggled(it) else listOf(it) }
+        ) { dates = if (addsDays) dates.toggled(it) else listOf(it) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BookingTime(t("contactsTasks.planFrom"), begins, Modifier.weight(1f)) {
@@ -485,6 +522,8 @@ internal fun PlannerSheet(
     /** The phone's own Back goes a step back instead of closing it. */
     onBack: (() -> Unit)? = null,
     closesOnTouch: Boolean = true,
+    /** Kept by whoever shows this again, where it was left. */
+    scroll: ScrollState = rememberScrollState(),
     /** What saves it. In view however long the rest is. */
     footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
@@ -497,7 +536,7 @@ internal fun PlannerSheet(
         BackHandler(enabled = onBack != null) { onBack?.invoke() }
         Column(Modifier.testTag("planner-sheet").fillMaxWidth()) {
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+                Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

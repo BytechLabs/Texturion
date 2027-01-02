@@ -298,7 +298,7 @@ export const pricingFr: Translated<typeof pricingEn> = {
     "Ajoutées au paiement là où elles s'appliquent. L’émetteur de votre carte peut convertir le montant en dollars canadiens.",
   ledgerWholeListTerm: "C'est toute la liste.",
   ledgerWholeListDetail:
-    "Aucuns frais d’installation, aucuns frais par personne, aucune ligne mensuelle de « conformité » ou d’« opérateur », aucuns frais d’annulation.",
+    "Aucuns frais d’installation, aucuns frais par personne, aucune ligne mensuelle de « conformité » ou de « fournisseur », aucuns frais d’annulation.",
 
   planStarterTagline: "Pour les équipes de une à trois personnes.",
   planProTagline:
@@ -322,12 +322,12 @@ export const pricingFr: Translated<typeof pricingEn> = {
   elsewhereWorkload: "500 textos par mois, la charge de travail",
   elsewhereIncluded: "Inclus",
   elsewhereQuoTexting: "Inclus, illimité sous utilisation équitable",
-  elsewhereCarrier: "Ligne mensuelle d'opérateur",
+  elsewhereCarrier: "Ligne mensuelle du fournisseur",
   elsewhereTotal: "Total mensuel",
   elsewhereFlat: "{starter} prix fixe",
   elsewhereQuoTotal: "~59 $ US",
   elsewhereFootnote:
-    "Prix des concurrents tirés de leurs pages publiques en novembre 2026. Chaque chiffre est sourcé sur la page de comparaison correspondante. Tous les montants du tableau sont en dollars américains. Loonext facture en dollars américains aux États-Unis et au Canada. Le total de textos de Heymarket suppose 500 textos d'un seul segment à leur tarif publié de 3 ¢ US/segment plus leurs frais d'opérateur de 10 $ US/mois par campagne. Le total de Quo est de 57 $ US en sièges plus leur entretien d'opérateur publié de 1,50 à 3 $ US par mois. Quo inclut les textos aux États-Unis et au Canada sous sa politique d'utilisation équitable et ne facture à l'unité que les textos automatisés (1 ¢ US/segment). Les totaux excluent les frais d'enregistrement uniques. Les nôtres sont de {fee}, Quo déclare 19,50 $ US et les autres ne précisent pas de montant. Si un chiffre change, dites-le-nous et on le corrigera.",
+    "Prix des concurrents tirés de leurs pages publiques en novembre 2026. Chaque chiffre est sourcé sur la page de comparaison correspondante. Tous les montants du tableau sont en dollars américains. Loonext facture en dollars américains aux États-Unis et au Canada. Le total de textos de Heymarket suppose 500 textos d'un seul segment à leur tarif publié de 3 ¢ US/segment plus leurs frais de fournisseur de 10 $ US/mois par campagne. Le total de Quo est de 57 $ US en sièges plus leur entretien de fournisseur publié de 1,50 à 3 $ US par mois. Quo inclut les textos aux États-Unis et au Canada sous sa politique d'utilisation équitable et ne facture à l'unité que les textos automatisés (1 ¢ US/segment). Les totaux excluent les frais d'enregistrement uniques. Les nôtres sont de {fee}, Quo déclare 19,50 $ US et les autres ne précisent pas de montant. Si un chiffre change, dites-le-nous et on le corrigera.",
 
   faqTrialQ: "Y a-t-il un essai gratuit ?",
   faqTrialA:

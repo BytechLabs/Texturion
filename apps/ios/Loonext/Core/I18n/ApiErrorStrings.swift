@@ -539,6 +539,18 @@ enum ApiErrorStrings {
             "apiRefusals.taskCreateKeyUsed": "Idempotency-Key was already used for a task.",
             "apiRefusals.registrationChanged":
                 "The registration changed. Refresh before editing it.",
+            "apiRefusals.registrationBusinessNumber":
+                "Enter the 9 digits of your CRA business number.",
+            "apiRefusals.registrationEin":
+                "Enter the 9 digits of your EIN.",
+            "apiRefusals.registrationPhone":
+                "Enter a 10-digit US or Canadian phone number.",
+            "apiRefusals.registrationPostalCode":
+                "Enter a postal code like A1A 1A1.",
+            "apiRefusals.registrationRegion":
+                "Enter the state or province by its name or its two letters.",
+            "apiRefusals.registrationZip":
+                "Enter a ZIP code with 5 digits.",
             "apiRefusals.registrationCheckoutRequired":
                 "Finish checkout before entering US texting registration details.",
             "apiRefusals.registrationSubmissionInProgress":
@@ -1126,6 +1138,18 @@ enum ApiErrorStrings {
             "apiRefusals.taskCreateKeyUsed": "Cet en-tête Idempotency-Key a déjà servi à créer une tâche.",
             "apiRefusals.registrationChanged":
                 "L’inscription a changé. Actualisez la page avant de la modifier.",
+            "apiRefusals.registrationBusinessNumber":
+                "Entrez les 9 chiffres de votre numéro d’entreprise de l’ARC.",
+            "apiRefusals.registrationEin":
+                "Entrez les 9 chiffres de votre EIN.",
+            "apiRefusals.registrationPhone":
+                "Entrez un numéro de téléphone américain ou canadien à 10 chiffres.",
+            "apiRefusals.registrationPostalCode":
+                "Entrez un code postal comme A1A 1A1.",
+            "apiRefusals.registrationRegion":
+                "Entrez l’État ou la province par son nom ou ses deux lettres.",
+            "apiRefusals.registrationZip":
+                "Entrez un code ZIP à 5 chiffres.",
             "apiRefusals.registrationCheckoutRequired":
                 "Terminez le paiement avant de fournir les renseignements pour l’inscription aux textos vers les États-Unis.",
             "apiRefusals.registrationSubmissionInProgress":

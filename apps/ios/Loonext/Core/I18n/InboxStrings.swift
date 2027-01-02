@@ -102,6 +102,7 @@ enum InboxStrings {
             "inbox.teammateFallback": "Teammate",
             "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "You: {body}",
+            "inbox.rowPreviewColleague": "{name}: {body}",
             "inbox.rowPreviewAutomatic": "Automatic: {body}",
             "inbox.rowScheduledFor": "Scheduled: {when}",
             "inbox.rowNotDelivered": "Not delivered",
@@ -504,6 +505,7 @@ enum InboxStrings {
             "inbox.teammateFallback": "Coéquipier",
             "inbox.rowPreviewNote": "Note, {body}",
             "inbox.rowPreviewYou": "Vous : {body}",
+            "inbox.rowPreviewColleague": "{name} : {body}",
             "inbox.rowPreviewAutomatic": "Automatique : {body}",
             "inbox.rowScheduledFor": "Programmé : {when}",
             "inbox.rowNotDelivered": "Non livré",
@@ -614,7 +616,7 @@ enum InboxStrings {
             // --- First-run guidance (#476 GettingStartedCard.swift) ----------------------
             "inbox.startedOwnerTitle": "Premiers pas",
             "inbox.startedOwnerSignupLabel": "Configurer votre espace de travail",
-            "inbox.startedOwnerNumberLabel": "Obtenir votre numéro d'entreprise",
+            "inbox.startedOwnerNumberLabel": "Obtenir votre numéro d'affaires",
             "inbox.startedOwnerNumberHint":
                 "Il arrive, habituellement en moins d'une minute.",
             "inbox.startedOwnerNumberStalledHint":
@@ -631,7 +633,7 @@ enum InboxStrings {
             "inbox.startedMemberReplyLabel": "Répondre à un client",
             "inbox.startedMemberReplyHint":
                 "Ouvrez une conversation et répondez. Le texto part du numéro "
-                + "d'entreprise, et toute l'équipe le voit.",
+                + "d'affaires, et toute l'équipe le voit.",
             "inbox.startedMemberNoteLabel": "Laisser une note à l'équipe",
             "inbox.startedMemberNoteHint":
                 "Basculez le champ de rédaction en mode Note. Les notes restent dans "
@@ -771,7 +773,7 @@ enum InboxStrings {
             "inbox.whileWaitCallsBody":
                 "Votre numéro sonne, prend les messages vocaux et renvoie un "
                 + "texto à toute personne que vous manquez. Rien de tout cela "
-                + "n'attend les opérateurs.",
+                + "n'attend les fournisseurs.",
             "inbox.whileWaitContacts": "Importer vos clients",
             "inbox.whileWaitInvite": "Inviter votre équipe",
             "inbox.whileWaitHours": "Définir vos heures d'ouverture",

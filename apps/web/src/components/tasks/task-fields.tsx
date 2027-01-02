@@ -212,13 +212,13 @@ export function TaskFields({
             : <AssigneeField ariaLabel={t("tasks.assignee")} value={assigneeIds} onCommit={onAssignees} />}
         </FieldRow>
       )}
-      {(customer ?? onCustomer) && isShown("customer", customer !== null) && (
+      {(customer ?? onCustomer) && isShown("customer", customer !== null) && <div>
         <FieldRow
           icon={User}
-          wraps={Boolean(onMyWay)}
+          wraps={Boolean(onMyWay) && !told}
           action={
             <>
-              {onMyWay}
+              {!told && onMyWay}
               {threadLink && (
                 <Button asChild variant="ghost" size="icon-sm" className="text-app-muted">
                   <Link href={threadLink} aria-label={t("tasks.linkedConversation")} title={t("tasks.linkedConversation")}>
@@ -236,8 +236,12 @@ export function TaskFields({
         >
           <CustomerName customer={customer} onCustomer={onCustomer} defaultOpen={adding === "customer"} />
         </FieldRow>
-      )}
-      {told}
+        {/* What they were told right under their name, with the button it needs. Too narrow for both, the button goes below. */}
+        {told && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2 pl-8">
+          <div className="min-w-0 flex-[1_1_9rem]">{told}</div>
+          {onMyWay && <div className="ml-auto shrink-0">{onMyWay}</div>}
+        </div>}
+      </div>}
       {reminder}
       {isShown("address", address !== "") && <FieldRow
         icon={MapPin}

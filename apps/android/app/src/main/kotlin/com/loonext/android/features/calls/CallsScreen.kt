@@ -1,11 +1,15 @@
 package com.loonext.android.features.calls
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.unit.em
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.ui.common.BesideOrUnder
 import com.loonext.android.ui.common.IconSize
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.copyPhoneNumberOnHold
+import com.loonext.android.ui.common.isLargeText
 import com.loonext.android.ui.common.showUndo
 import com.loonext.android.ui.common.RefreshBox
 import com.loonext.android.ui.common.EmptyState
@@ -1068,36 +1072,45 @@ internal fun CallRow(
                 Column(besideCallBack.weight(1f)) {
                     // Name left; the date and the menu trail on the same line, as on
                     // the web, so the outcome line below runs the full width.
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    val largeText = isLargeText()
+                    val tight = if (largeText) LocalTextStyle.current.copy(lineHeight = 1.3.em) else LocalTextStyle.current
+                    BesideOrUnder(
+                        trail = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Timestamp(
+                                    call.started_at,
+                                    textStyle = tight,
+                                    // The day is the heading above.
+                                    style = TimestampFormat.Style.TIME,
+                                    pressable = !hasMenu,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    // #566: one line, never wrapped. It sits on the name line,
+                                    // trailing, so the outcome line below keeps the full width.
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                // The inbox's dot for a text nobody has read. The words below say the same.
+                                if (fresh) AttentionDot(size = 8.dp)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { place ->
                         Text(
                             name,
+                            style = tight,
                             fontSize = 13.5.sp,
                             fontWeight = if (fresh) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
+                            maxLines = if (largeText) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).copyPhoneNumberOnHold(
+                            modifier = place.copyPhoneNumberOnHold(
                                 call.caller_e164.takeIf { call.contact_name.isNullOrBlank() && call.caller_name.isNullOrBlank() },
                                 onOpen,
                             ),
                         )
-                        Timestamp(
-                            call.started_at,
-                            // The day is the heading above.
-                            style = TimestampFormat.Style.TIME,
-                            pressable = !hasMenu,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            // #566: one line, never wrapped. It sits on the name line,
-                            // trailing, so the outcome line below keeps the full width.
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                        // The inbox's dot for a text nobody has read. The words below say the same.
-                        if (fresh) AttentionDot(size = 8.dp)
                     }
                     Row(
                         Modifier.padding(top = 2.dp),
@@ -1152,6 +1165,7 @@ internal fun CallRow(
                             } else {
                                 callOutcomeLabel(call, LocalAppLocale.current, withReason = !blocked, times = times)
                             },
+                            style = tight,
                             fontSize = 11.5.sp,
                             // Coral for the actionable inbound miss — the row's one
                             // tinted element. A new voicemail is in ink; everything else stays quiet.
@@ -1170,7 +1184,7 @@ internal fun CallRow(
                             // and a reason cut to "Nobody answe…" is no reason. The date
                             // moved up to the name line, so the line has the full width
                             // and two lines is rarely needed; the row stays compact.
-                            maxLines = 2,
+                            maxLines = if (largeText) 4 else 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
@@ -1356,7 +1370,7 @@ internal fun VoicemailFirstWords(call: Call, modifier: Modifier = Modifier) {
         words,
         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = if (isLargeText()) 2 else 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(top = 2.dp),
     )

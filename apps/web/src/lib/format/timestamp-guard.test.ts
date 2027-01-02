@@ -173,11 +173,6 @@ const ROSTER: readonly { file: string; call: string; reason: string }[] = [
     reason: "A release date on a marketing page: a date with no time of day, UTC, in the route's language.",
   },
   {
-    file: "components/public/quote-page.tsx",
-    call: "Intl.DateTimeFormat(",
-    reason: 'A stranger\'s quote page says "Valid until 23 August": a date, in Canadian English.',
-  },
-  {
     file: "components/settings/cancellation-answer.tsx",
     call: "toLocaleDateString(",
     reason: "The day a held number is released, in UTC because the release job runs on that clock.",

@@ -74,18 +74,18 @@ enum SetupStrings {
                 "Loonext ne peut pas passer d’appels d’urgence. Composez le 911 sur votre téléphone.",
             "setup.joiningTeam":
                 "Vous rejoignez une équipe ? Ouvrez le lien de votre invitation.",
-            "setup.moveCarrierTitle": "Votre compte chez l'opérateur actuel",
-            "setup.moveBillingPhone": "Numéro de téléphone de facturation (s'il est différent)",
+            "setup.moveCarrierTitle": "Votre compte chez le fournisseur actuel",
+            "setup.moveBillingPhone": "Téléphone de facturation (s'il est différent)",
             "setup.moveCarrierMissing":
                 "Remplissez le titulaire du compte, la personne autorisée et le numéro de compte.",
-            "setup.movePinMissing": "Entrez le NIP de transfert fourni par votre opérateur actuel.",
+            "setup.movePinMissing": "Entrez le NIP de transfert fourni par votre fournisseur actuel.",
             "setup.moveAddressTitle": "Adresse de service au dossier",
             "setup.moveAddressNote":
-                "L'adresse que votre opérateur a pour ce numéro. Copiez-la de votre dernière facture.",
+                "L'adresse que votre fournisseur a pour ce numéro. Copiez-la de votre dernière facture.",
             "setup.moveSuite": "Bureau / unité (facultatif)",
             "setup.moveAddressMissing": "Remplissez ces champs : rue, ville, {region} et {postal}.",
             "setup.moveTimingTitle": "Quand le transfert doit-il avoir lieu ?",
-            "setup.moveTimingNote": "Sans date, le transfert se fait dès que votre opérateur confirme.",
+            "setup.moveTimingNote": "Sans date, le transfert se fait dès que votre fournisseur confirme.",
             "setup.moveDate": "Date de transfert souhaitée (facultatif)",
             "setup.moveNote": "Après le paiement, nous vous demanderons un formulaire signé et une facture récente.",
             "setup.planTitle": "Choisissez votre forfait",
@@ -102,7 +102,7 @@ enum SetupStrings {
             "setup.registrationFee": "Inscription aux États-Unis, une seule fois",
             "setup.dueToday": "À payer aujourd'hui, avant taxes",
             "setup.usTextingStarts":
-                "Les textos vers les numéros américains commencent dès que les opérateurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
+                "Les textos vers les numéros américains commencent dès que les fournisseurs vous approuvent, généralement en 3 à 7 jours ouvrables.",
             "setup.startsWhenMoved":
                 "Votre numéro continue de fonctionner chez votre fournisseur actuel jusqu'au transfert, généralement de quelques jours ouvrables à environ deux semaines.",
             "setup.pay": "Continuer vers le paiement",

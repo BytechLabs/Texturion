@@ -269,7 +269,11 @@ export function stepAllowed(
   if (company === null) return false;
 
   if (hasPaid(company.subscription_status)) {
-    return snapshot.canManageRegistration && pendingRegistrationStep(snapshot) === step;
+    if (!snapshot.canManageRegistration) return false;
+    const pending = pendingRegistrationStep(snapshot);
+    // Until it is sent, somebody can go back from the last step and mend a detail.
+    const brand = snapshot.registration?.brand ?? company.registration.brand;
+    return pending === step || (step === "business" && pending === "texting" && brand?.status === "draft");
   }
 
   const rejectedStep = snapshot.canManageRegistration ? rejectedRegistrationStep(snapshot) : null;
@@ -279,6 +283,11 @@ export function stepAllowed(
 /** The business details are asked for on three short screens, one dot each. */
 export const BUSINESS_PARTS = ["legal", "address", "contact"] as const;
 export type BusinessPart = (typeof BUSINESS_PARTS)[number];
+
+/** Each part has its own address, so the browser's back button works too. */
+export function businessPartHref(part: BusinessPart): string {
+  return part === "legal" ? "/onboarding/business" : `/onboarding/business?part=${part}`;
+}
 
 /** Progress-dots position: 1-based, within the half this step belongs to. */
 export function stepProgress(

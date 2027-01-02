@@ -48,7 +48,7 @@ export function ProgressDots({
               ? "bg-primary"
               : (i + 1 < shownIndex
                 ? "bg-primary/40"
-                : "border border-border bg-transparent"),
+                : "border border-primary/40 bg-transparent"),
           )}
         />
       ))}

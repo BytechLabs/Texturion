@@ -1,3 +1,4 @@
+import { formatPhone } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { TelnyxApiError, telnyxRequest } from "./client";
@@ -926,6 +927,11 @@ function parseCampaignDraft(row: RegistrationRow): CampaignDraft | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** The registry may hand a tax number back without its dash. */
+function lettersAndDigits(taxId: string): string {
+  return taxId.replaceAll(/[^0-9A-Za-z]/g, "").toUpperCase();
+}
+
 /**
  * #51 crash-after-create recovery: when a previous brand-create attempt left
  * its write-ahead marker but no local `telnyx_id`, the brand may exist at TCR
@@ -967,7 +973,7 @@ async function adoptOrphanBrand(
         record.lastName !== draft.lastName ||
         record.mobilePhone !== draft.mobilePhone
       ) continue;
-    } else if (record.ein !== draft.ein) {
+    } else if (typeof record.ein !== "string" || lettersAndDigits(record.ein) !== lettersAndDigits(draft.ein)) {
       continue;
     }
     // Never steal a brand some other local row already tracks.
@@ -1129,9 +1135,10 @@ async function submitCampaign(
           (typeof brand.data.displayName === "string"
             ? brand.data.displayName
             : "Our business"),
-        brandContactPhone:
+        brandContactPhone: formatPhone(
           brandDraft?.phone ??
-          (typeof brand.data.phone === "string" ? brand.data.phone : ""),
+            (typeof brand.data.phone === "string" ? brand.data.phone : ""),
+        ),
       }),
     }),
   );

@@ -57,35 +57,72 @@ struct PersonRow: View {
         .phoneNumberCopyOnHold(knownName == nil ? phone : nil)
     }
 
+    private var hasSign: Bool { chip != nil || isBlocked || isOptedOut }
+
     /// Past large text the chip and the time drop under the name, so none is cut.
+    /// Before that, only a chip that doesn't fit beside the name does.
+    @ViewBuilder
     private var title: some View {
-        let isLarge = textSize.isAccessibilitySize
-        let layout = isLarge
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            Text(shownName)
-                .font(.golos(13.5, weight: .semibold))
-                .foregroundStyle(BrandColor.ink)
-                .lineLimit(isLarge ? 2 : 1)
-            if let chip { chip.layoutPriority(1) }
-            if isBlocked {
-                BlockedBadge()
-            } else if isOptedOut {
-                OptedOutBadge()
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                shownNameText.lineLimit(2)
+                signs
+                time
             }
-            if !isLarge { Spacer(minLength: 0) }
-            if let at {
-                HStack(spacing: 6) {
-                    if isNew { AttentionDot() }
-                    Text(relativeTime(at))
-                        .exactTime(at)
-                        .font(.golos(11))
-                        .monospacedDigit()
-                        .foregroundStyle(BrandColor.muted500)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
+        } else if hasSign {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    shownNameText.lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    signs
+                    Spacer(minLength: 0)
+                    time
                 }
+                VStack(alignment: .leading, spacing: 4) {
+                    nameAndTime
+                    signs
+                }
+            }
+        } else {
+            nameAndTime
+        }
+    }
+
+    private var nameAndTime: some View {
+        HStack(spacing: 8) {
+            shownNameText.lineLimit(1)
+            Spacer(minLength: 0)
+            time
+        }
+    }
+
+    private var shownNameText: some View {
+        Text(shownName)
+            .font(.golos(13.5, weight: .semibold))
+            .foregroundStyle(BrandColor.ink)
+    }
+
+    @ViewBuilder
+    private var signs: some View {
+        if let chip { chip }
+        if isBlocked {
+            BlockedBadge()
+        } else if isOptedOut {
+            OptedOutBadge()
+        }
+    }
+
+    @ViewBuilder
+    private var time: some View {
+        if let at {
+            HStack(spacing: 6) {
+                if isNew { AttentionDot() }
+                Text(relativeTime(at))
+                    .exactTime(at)
+                    .font(.golos(11))
+                    .monospacedDigit()
+                    .foregroundStyle(BrandColor.muted500)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
     }

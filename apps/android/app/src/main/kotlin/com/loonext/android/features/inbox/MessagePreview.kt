@@ -21,7 +21,15 @@ internal fun messagePreview(last: ConversationSnippet?): String {
         "note" -> t("inbox.rowPreviewNote", "body" to body)
         // Whose turn it is, at a glance: without this a row you already answered
         // looks exactly like one still waiting.
-        "outbound" -> t(if (last.automated) "inbox.rowPreviewAutomatic" else "inbox.rowPreviewYou", "body" to body)
+        "outbound" -> when {
+            last.automated -> t("inbox.rowPreviewAutomatic", "body" to body)
+            last.sent_by_name == null -> t("inbox.rowPreviewYou", "body" to body)
+            else -> {
+                // The first name alone, so what was said keeps its room.
+                val first = last.sent_by_name.trim().substringBefore(' ').ifEmpty { t("inbox.teammateFallback") }
+                t("inbox.rowPreviewColleague", "name" to first, "body" to body)
+            }
+        }
         else -> body
     }
 }

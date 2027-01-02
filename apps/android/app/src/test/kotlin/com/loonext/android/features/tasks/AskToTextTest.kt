@@ -53,6 +53,9 @@ import com.loonext.android.ui.common.previewMe
 import com.loonext.android.ui.theme.LoonextTheme
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -204,8 +207,13 @@ class AskToTextTest {
         waitFor("Text 3 customers about it?")
         compose.keepPicture("ask-to-text three")
         compose.onNode(hasText("(416) 555-0142") and isToggleable()).performScrollTo().performClick()
+        val told = mutableListOf<Set<String>>()
+        val listening = CoroutineScope(Dispatchers.Unconfined).launch { server.graph.textQuestion.answered.collect { told += it } }
         press("Send")
         waitFor("Sending to 2 customers.")
+        listening.cancel()
+        // The tasks say at once that their customers are being told.
+        assertEquals(listOf(setOf("task-a", "task-c")), told)
         assertEquals(listOf("""$SEND {"texts":[{"id":"a"},{"id":"c"}]}""", """$DROP {"ids":["b"]}"""), server.sent)
     }
 

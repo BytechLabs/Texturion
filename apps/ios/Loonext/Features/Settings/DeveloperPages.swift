@@ -37,7 +37,7 @@ struct ShownOnceCard: View {
                 Text(secret)
                     .font(.caption.monospaced())
                     .textSelection(.enabled)
-                HStack(spacing: 8) {
+                WrappingRows(spacing: 8) {
                     Button(isCopied ? copiedLabel : copyLabel) {
                         UIPasteboard.general.string = secret
                         isCopied = true

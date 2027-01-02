@@ -184,6 +184,8 @@ const SELF_SCOPED_WRITES = new Set([
 const UNGATED_WRITES: Record<string, string> = {
   // PUBLIC — unauthenticated marketing surfaces.
   "POST /contact": "public — the marketing contact form, no session",
+  "POST /q/:token/viewed":
+    "Public: the customer's own view link, and all it can do is say that the quote was opened (D358).",
   "POST /q/:token/accept":
     "Public quote acceptance requires a single-use quote_accept credential from the customer page.",
   "POST /q/:token/decline":

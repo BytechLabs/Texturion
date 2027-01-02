@@ -1,7 +1,5 @@
-import type { Metadata } from "next";
-
 import { GateEscape } from "@/components/shell/gate-header";
-import { EN } from "@/i18n/catalog";
+import { tabTitle } from "@/i18n/tab-title";
 
 /**
  * Per-route tab title for /invite/[token] (accepting a teammate invitation).
@@ -17,9 +15,7 @@ import { EN } from "@/i18n/catalog";
  * are untouched. Fixed to the top-right of the viewport because this segment
  * renders INSIDE the (auth) group's centered card.
  */
-export const metadata: Metadata = {
-  title: EN.onboarding.tabAcceptInvitation,
-};
+export const generateMetadata = () => tabTitle("tabAcceptInvitation");
 
 export default function InviteTitleLayout({
   children,

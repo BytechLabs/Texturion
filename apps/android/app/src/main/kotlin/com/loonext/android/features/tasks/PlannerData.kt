@@ -30,6 +30,10 @@ internal const val LOADED_DAYS = 14
 
 /** How long a task is booked for when nobody has said. */
 private const val USUAL_MINUTES = 120
+
+/** What the server leaves out when it looks for somebody's next free time. */
+private const val SHORTEST_GAP = 60L
+private const val MIDNIGHT = "00:00"
 private const val DAY_MINUTES = 24 * 60L
 
 @Serializable
@@ -226,6 +230,8 @@ internal data class MovedVisit(
     /** When somebody runs late: no text reaches this customer. */
     val untold: Boolean = false,
     val customer: String? = null,
+    /** The bookings it is made of, one for each person. */
+    val ids: List<String> = emptyList(),
 )
 
 /** One visit "Book all" proposes. */
@@ -262,8 +268,14 @@ internal data class DayMove(
     fun change() = BookingChange(save, remove, texts = texts)
 }
 
-/** What the sheet asks for. Without [to], the server picks the day. */
-internal data class DayMoveAsk(val from: String, val to: String? = null, val person: String? = null, val giveTo: String? = null)
+/** What the sheet asks for. Without [to], the server picks the day. The visits of the bookings in [keep] stay where they are. */
+internal data class DayMoveAsk(
+    val from: String,
+    val to: String? = null,
+    val person: String? = null,
+    val giveTo: String? = null,
+    val keep: List<String> = emptyList(),
+)
 
 /** A day, a time and somebody for every task still to book, worked out by the server. */
 @Serializable
@@ -278,7 +290,7 @@ internal data class FilledWeek(
     val left: Int = 0,
 ) {
     /** How many visits only fit in the week after the one on screen. */
-    fun later(week: PlannerWeek): Int = visits.count { it.date > week.lastDayShown }
+    fun later(week: PlannerWeek): Int = visits.count { week.isWeekAfter(it.date) }
 
     fun without(tasks: Set<String>) = copy(
         visits = visits.filter { it.task_id !in tasks },
@@ -299,7 +311,11 @@ internal data class BookingStart(
     val booking: PlannerBooking? = null,
     /** The visit another day comes after: the same people, for the same hours. */
     val after: PlannerBooking? = null,
+    /** When a list that isn't saved yet has it. With a [booking] it moves there. */
+    val planned: PlannedTime? = null,
 )
+
+internal data class PlannedTime(val dates: List<String>, val start: String, val end: String, val warning: PlannerWarning? = null)
 
 /** What the booking sheet holds when it is sent. [taskId] is what was typed when it's a new task. */
 internal data class BookingChoice(
@@ -341,7 +357,7 @@ internal class PlannerApi(
 
     suspend fun dayMove(ask: DayMoveAsk): DayMove = api.get(
         "/v1/planner/move",
-        mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo),
+        mapOf("from" to ask.from, "to" to ask.to, "person" to ask.person, "give_to" to ask.giveTo, "keep" to ask.keep.joinToString(",").ifEmpty { null }),
         companyId,
     )
 
@@ -433,6 +449,9 @@ internal fun List<PlannerPerson>.areAllOff(date: String): Boolean =
 /** The Sunday of the week on screen. The one after it is loaded too. */
 internal val PlannerWeek.lastDayShown: String get() = days.take(WEEK_DAYS).last()
 
+internal fun PlannerWeek.isWeekAfter(date: String): Boolean =
+    date > lastDayShown && date <= LocalDate.parse(lastDayShown).plusDays(WEEK_DAYS.toLong()).toString()
+
 /** Whether any of these people has something that day, or anybody when nobody is named. The task's own visits always count. */
 internal fun PlannerWeek.hasWork(people: Collection<String>, date: String, taskId: String? = null): Boolean =
     bookings.any { it.date == date && (people.isEmpty() || it.task_id == taskId || it.assignee_id in people) }
@@ -455,6 +474,7 @@ internal fun PlannerWeek.toBook(): List<PlannerTask> =
 /** Who a booking starts with: the only person there is, else whoever it was made for, else the people on the task. */
 internal fun PlannerWeek.likelyPeople(start: BookingStart): List<String> {
     people.singleOrNull()?.let { return listOf(it.id) }
+    if (start.planned != null) return start.assigneeIds
     (start.booking ?: start.after)?.let { like -> return visitOf(like).mapNotNull { it.assignee_id } }
     if (start.assigneeIds.isNotEmpty()) return start.assigneeIds
     val known = people.map { it.id }.toSet()
@@ -488,6 +508,24 @@ internal fun PlannerWeek.usualTimes(task: PlannerTask?, assigneeId: String?, dat
         ?: return "08:00" to "10:00"
     if (dates.size > 1) return day.start to day.end
     return day.free to addMinutes(day.free, (task?.minutes ?: USUAL_MINUTES).toLong())
+}
+
+/**
+ * The time that was worked out, also when somebody goes along. On another day, or with somebody else, a visit that moves
+ * keeps the time it has as a [booking], unless somebody is busy then and another time is free. Anything else gets the
+ * time that is free then.
+ */
+internal fun PlannerWeek.timesInPlan(
+    planned: PlannedTime, who: List<String>, people: List<String>, dates: List<String>, booking: PlannerBooking? = null,
+): Pair<String, String> {
+    if (dates == planned.dates && (people.isEmpty() || people.first() == who.firstOrNull())) return planned.start to planned.end
+    val (free, _) = usualTimes(null, people.firstOrNull(), dates)
+    val next = free to addMinutes(free, minutesBetween(planned.start, planned.end))
+    if (booking == null) return next
+    fun clashAt(start: String, end: String) = clashOf(BookingChoice(booking.task_id, people, dates, start, end))?.reason
+    // The customer said yes to this time, so another one has to solve something.
+    val solves = clashAt(booking.start, booking.end) == "overlap" && clashAt(next.first, next.second) !in listOf("overlap", "hours")
+    return if (solves) next else booking.start to booking.end
 }
 
 /** "Booked Sam for Thu Jan 2.", "Booked for Thu Jan 2." for somebody who works alone, or where the visit in [was] went: "Moved to Thu Jan 2, 9 – 11 AM." */
@@ -529,7 +567,7 @@ internal fun minutesBetween(start: String, end: String): Long =
 
 /** From midnight, and past it when the end is the next morning. */
 private fun spanOf(start: String, end: String): Pair<Long, Long> {
-    val from = minutesBetween("00:00", start)
+    val from = minutesBetween(MIDNIGHT, start)
     return from to from + minutesBetween(start, end)
 }
 
@@ -585,6 +623,37 @@ internal fun PlannerWeek.withDaysOf(more: Collection<PlannerWeek>): PlannerWeek 
         },
         bookings = all.bookings + next.bookings.filter { it.id !in known },
     )
+}
+
+/** This week as if [visits] were booked too, so that the next one finds its time beside them. */
+internal fun PlannerWeek.withVisits(visits: List<FilledVisit>): PlannerWeek {
+    val added = visits.flatMap { visit ->
+        visit.assignee_ids.map { PlannerBooking("${visit.task_id}/${visit.date}/${visit.start}/$it", visit.task_id, it, visit.date, visit.start, visit.end) }
+    }
+    val all = bookings + added
+    return copy(
+        bookings = all,
+        people = people.map { person ->
+            val filled = added.filter { it.assignee_id == person.id }.map { it.date }.toSet()
+            person.copy(
+                days = person.days.mapValues { (date, day) ->
+                    if (date !in filled) return@mapValues day
+                    day.copy(free = day.nextFree(all.filter { it.assignee_id == person.id && it.date == date }))
+                },
+            )
+        },
+    )
+}
+
+private fun PlannerDay.nextFree(booked: List<PlannerBooking>): String {
+    val (earliest, closes) = minutesBetween(MIDNIGHT, free) to minutesBetween(MIDNIGHT, end)
+    var next = earliest
+    for ((from, until) in booked.map { spanOf(it.start, it.end) }.sortedBy { it.first }) {
+        if (until <= next) continue
+        if (from - next >= SHORTEST_GAP) break
+        next = until
+    }
+    return if (next > closes - SHORTEST_GAP) free else addMinutes(MIDNIGHT, next)
 }
 
 /**

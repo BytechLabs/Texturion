@@ -191,7 +191,9 @@ struct Planner: View {
     @ViewBuilder
     private var fillWeekSheet: some View {
         if let week {
-            FillWeekSheet(week: week, from: max(monday, today), load: loadFilledWeek) { change, message in
+            FillWeekSheet(
+                week: week, from: max(monday, today), load: loadFilledWeek, loadWeek: loadWeek
+            ) { change, message in
                 filling = false
                 save(change, in: week.days[0], message: message)
             }
@@ -230,25 +232,26 @@ struct Planner: View {
     // MARK: - Week and day
 
     private var weekBar: some View {
-        HStack(spacing: 0) {
-            weekButton("chevron.left", "contactsTasks.planPrevWeek", days: -plannerWeekDays)
-            Text(TimestampFormat.dayRange(
-                PlannerClock.day(monday),
-                PlannerClock.day(PlannerClock.shift(monday, by: plannerWeekDays - 1)),
-                locale: appLocale,
-                timeZone: .gmt
-            ))
-            .font(.golos(15, weight: .semibold))
-            .foregroundStyle(BrandColor.ink)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            weekButton("chevron.right", "contactsTasks.planNextWeek", days: plannerWeekDays)
+        BesideOrUnder {
+            HStack(spacing: 0) {
+                weekButton("chevron.left", "contactsTasks.planPrevWeek", days: -plannerWeekDays)
+                Text(TimestampFormat.dayRange(
+                    PlannerClock.day(monday),
+                    PlannerClock.day(PlannerClock.shift(monday, by: plannerWeekDays - 1)),
+                    locale: appLocale,
+                    timeZone: .gmt
+                ))
+                .font(.golos(15, weight: .semibold))
+                .foregroundStyle(BrandColor.ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                weekButton("chevron.right", "contactsTasks.planNextWeek", days: plannerWeekDays)
+            }
             // Always there, so the arrow beside it never moves from under a thumb.
             Button(text("contactsTasks.today")) { date = today }
                 .buttonStyle(.secondary)
                 .controlSize(.small)
                 .frame(minHeight: 44)
-                .padding(.leading, 8)
                 .disabled(date == today)
         }
     }
@@ -323,12 +326,12 @@ struct Planner: View {
     }
 
     private func dayHeading(_ week: PlannerWeek) -> some View {
-        HStack {
+        BesideOrUnder {
             Text(dayName(date).capitalizedFirst)
                 .font(.golos(17, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if canBook, !week.movable(on: date).isEmpty {
                 Button(text("contactsTasks.planMoveDay")) { moving = MovingDay(id: date) }
                     .buttonStyle(.secondary)

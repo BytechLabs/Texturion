@@ -430,7 +430,7 @@ struct ToBookLine: View {
     }
 
     private func line(_ waiting: [PlannerTask]) -> some View {
-        HStack(spacing: 8) {
+        BesideOrUnder(lineSpacing: 0) {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: 12) {
                     sign(isLate: waiting.contains { $0.isOverdue(on: week.today) })

@@ -5,6 +5,8 @@ let plannerWeekDays = 7
 let loadedDays = 14
 /// How long a task is booked for when nobody has said.
 private let usualMinutes = 120
+/// What the server leaves out when it looks for somebody's next free time.
+private let shortestGap = 60
 private let dayMinutes = 24 * 60
 
 struct PlannerWarning: Decodable, Equatable, Sendable {
@@ -53,6 +55,20 @@ struct PlannerDay: Decodable, Sendable {
     let free: String
     /// A weekend nobody said they work.
     var rest: Bool? = nil
+
+    /// The day with the next free time moved past these visits.
+    func after(_ booked: [PlannerBooking]) -> PlannerDay {
+        var next = PlannerClock.minutes(from: "00:00", to: free)
+        for span in booked.map({ PlannerClock.span($0.start, $0.end) }).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if span.upperBound <= next { continue }
+            if span.lowerBound - next >= shortestGap { break }
+            next = span.upperBound
+        }
+        let isFull = next > PlannerClock.minutes(from: "00:00", to: end) - shortestGap
+        return PlannerDay(
+            off: off, start: start, end: end, free: isFull ? free : PlannerClock.time("00:00", plus: next), rest: rest
+        )
+    }
 }
 
 /// Whole days, both ends included.
@@ -325,6 +341,8 @@ struct VisitTimes: Decodable, Equatable, Sendable {
 
 /// One visit of a day being moved, where it lands.
 struct MovedVisit: Decodable, Equatable, Sendable {
+    /// The bookings it is made of, one for each person.
+    var ids: [String]? = nil
     let task_id: String
     let title: String
     let date: String
@@ -377,15 +395,17 @@ struct DayMove: Decodable, Equatable, Sendable {
     var change: BookingChange { BookingChange(save: save, remove: remove, texts: texts) }
 }
 
-/// What the sheet asks for. Without `to`, the server picks the day.
+/// What the sheet asks for. Without `to`, the server picks the day. The visits of the bookings in
+/// `keep` stay where they are.
 struct DayMoveAsk: Equatable, Sendable {
     let from: String
     var to: String? = nil
     var person: String? = nil
     var giveTo: String? = nil
+    var keep: [String] = []
 
     var query: [String: String?] {
-        ["from": from, "to": to, "person": person, "give_to": giveTo]
+        ["from": from, "to": to, "person": person, "give_to": giveTo, "keep": keep.isEmpty ? nil : keep.joined(separator: ",")]
     }
 }
 
@@ -401,7 +421,7 @@ struct FilledWeek: Decodable, Equatable, Sendable {
     let left: Int
 
     /// How many visits only fit in the week after the one on screen.
-    func later(than week: PlannerWeek) -> Int { visits.count { week.isAfterShown($0.date) } }
+    func later(than week: PlannerWeek) -> Int { visits.count { week.isWeekAfter($0.date) } }
 
     func without(_ tasks: Set<String>) -> FilledWeek {
         FilledWeek(
@@ -409,6 +429,19 @@ struct FilledWeek: Decodable, Equatable, Sendable {
             visits: visits.filter { !tasks.contains($0.task_id) },
             save: save.filter { !tasks.contains($0.task_id) },
             texts: texts.filter { !tasks.contains($0) },
+            left: left
+        )
+    }
+
+    /// What was worked out, with what somebody chose instead.
+    func with(_ chosen: [String: ChosenVisit]) -> FilledWeek {
+        let rest = without(Set(chosen.keys))
+        let own = chosen.sorted { $0.key < $1.key }.map(\.value)
+        return FilledWeek(
+            people: people,
+            visits: (rest.visits + own.flatMap(\.visits)).sorted { ($0.date, $0.start) < ($1.date, $1.start) },
+            save: rest.save + own.flatMap { $0.looked.change(for: $0.choice).save },
+            texts: rest.texts + own.map(\.choice.taskId),
             left: left
         )
     }
@@ -449,6 +482,112 @@ struct BookingStart: Identifiable, Sendable {
     var booking: PlannerBooking? = nil
     /// The visit another day comes after: the same people, for the same hours.
     var after: PlannerBooking? = nil
+    /// When a list that isn't saved yet has it. With a `booking` it moves there.
+    var planned: PlannedTime? = nil
+}
+
+struct PlannedTime: Equatable, Sendable {
+    let dates: [String]
+    let times: BookingTimes
+    var warning: PlannerWarning? = nil
+}
+
+/// What somebody chose instead for a task, with every day that was looked at for it.
+struct ChosenVisit: Sendable {
+    let choice: BookingChoice
+    let looked: PlannerWeek
+
+    var visits: [FilledVisit] {
+        choice.dates.map { date in
+            FilledVisit(
+                task_id: choice.taskId, title: looked.task(choice.taskId)?.title ?? "", date: date,
+                start: choice.times.start, end: choice.times.end, assignee_ids: choice.assigneeIds
+            )
+        }
+    }
+}
+
+/// A day that is about to be moved, with the visits that stay and the ones somebody gave another place.
+struct DayBeingMoved: Sendable {
+    let week: PlannerWeek
+    /// Everybody on a visit together.
+    let crews: [[PlannerBooking]]
+    /// The first booking of each visit that stays.
+    let keep: [String]
+    /// What somebody chose instead, by a visit's first booking.
+    let chosen: [String: ChosenVisit]
+    let move: DayMove?
+
+    func isKept(_ crew: [PlannerBooking]) -> Bool { keep.contains(crew[0].id) }
+
+    /// Where it goes: what somebody chose, or else what the server worked out.
+    func place(_ crew: [PlannerBooking]) -> MovedVisit? {
+        let booking = crew[0]
+        guard let own = chosen[booking.id]?.visits.first else {
+            return move?.visits.first { $0.ids?.contains(booking.id) == true }
+        }
+        let isSameTime = own.start == booking.start && own.end == booking.end
+        return MovedVisit(
+            ids: crew.map(\.id), task_id: own.task_id, title: own.title, date: own.date, start: own.start, end: own.end,
+            assignee_ids: own.assignee_ids, was: isSameTime ? nil : VisitTimes(start: booking.start, end: booking.end)
+        )
+    }
+
+    var moving: [(crew: [PlannerBooking], visit: MovedVisit)] {
+        crews.compactMap { crew in
+            guard !isKept(crew), let visit = place(crew) else { return nil }
+            return (crew, visit)
+        }
+    }
+
+    private func others(_ crew: [PlannerBooking]) -> [(crew: [PlannerBooking], visit: MovedVisit)] {
+        moving.filter { $0.crew[0].id != crew[0].id }
+    }
+
+    /// What moves beside this visit.
+    func besides(_ crew: [PlannerBooking]) -> [FilledVisit] {
+        others(crew).map { other in
+            let visit = other.visit
+            return FilledVisit(
+                task_id: visit.task_id, title: visit.title, date: visit.date, start: visit.start, end: visit.end,
+                assignee_ids: visit.assignee_ids
+            )
+        }
+    }
+
+    /// The days without the places the other visits leave.
+    func without(_ crew: [PlannerBooking], in week: PlannerWeek) -> PlannerWeek {
+        let gone = Set(others(crew).flatMap { $0.crew.map(\.id) })
+        var week = week
+        week.bookings.removeAll { gone.contains($0.id) }
+        return week
+    }
+
+    func warned(_ visit: MovedVisit, _ crew: [PlannerBooking]) -> MovedVisit {
+        var visit = visit
+        if let own = chosen[crew[0].id] {
+            visit.warning = without(crew, in: own.looked).with(besides(crew)).clash(of: own.choice, editing: crew)
+        } else {
+            visit.warning = visit.warning ?? week.pastDue(visit.task_id, on: visit.date)
+        }
+        return visit
+    }
+
+    /// What was worked out, with what somebody chose instead.
+    func change(_ move: DayMove) -> BookingChange {
+        let mine = moving.compactMap { visit in
+            chosen[visit.crew[0].id].map { own in
+                (crew: visit.crew, change: own.looked.change(for: own.choice, editing: visit.crew))
+            }
+        }
+        let replaced = Set(mine.flatMap { $0.crew.map(\.id) })
+        let tasks = mine.map { $0.crew[0].task_id }.filter { !move.texts.contains($0) }
+        return BookingChange(
+            save: move.save.filter { !replaced.contains($0.id) } + mine.flatMap(\.change.save),
+            remove: move.remove.filter { !replaced.contains($0) } + mine.flatMap(\.change.remove),
+            texts: move.texts + tasks
+        )
+    }
 }
 
 /// Days as "2026-12-24" and times as "13:00", with no time zone in them.
@@ -601,6 +740,34 @@ extension PlannerWeek {
         }
     }
 
+    /// The week as if these visits were booked too, so that the next one finds its time beside them.
+    func with(_ visits: [FilledVisit]) -> PlannerWeek {
+        let added = visits.flatMap { visit in
+            visit.assignee_ids.map { person in
+                PlannerBooking(
+                    id: "\(visit.task_id)/\(visit.date)/\(visit.start)/\(person)", task_id: visit.task_id, assignee_id: person,
+                    date: visit.date, start: visit.start, end: visit.end
+                )
+            }
+        }
+        let all = bookings + added
+        return PlannerWeek(
+            today: today, days: days,
+            people: people.map { person in
+                let theirs = all.filter { $0.assignee_id == person.id }
+                let filled = Set(added.filter { $0.assignee_id == person.id }.map(\.date))
+                let days = Dictionary(uniqueKeysWithValues: person.days.map { date, day in
+                    (date, filled.contains(date) ? day.after(theirs.filter { $0.date == date }) : day)
+                })
+                return PlannerPerson(
+                    id: person.id, name: person.name, hours: person.hours, own_hours: person.own_hours,
+                    days: days, time_off: person.time_off
+                )
+            },
+            tasks: tasks, bookings: all, more_tasks: more_tasks
+        )
+    }
+
     func bookings(for personId: String?, on date: String) -> [PlannerBooking] {
         bookings.filter { $0.assignee_id == personId && $0.date == date }
     }
@@ -651,7 +818,9 @@ extension PlannerWeek {
     }
 
     /// Past the Sunday of the week on screen. The one after it is loaded too.
-    func isAfterShown(_ date: String) -> Bool { days.count > 6 && date > days[6] }
+    func isWeekAfter(_ date: String) -> Bool {
+        days.count > 6 && date > days[6] && date <= PlannerClock.shift(days[6], by: plannerWeekDays)
+    }
 
     /// Open tasks waiting for a day, the soonest due first.
     var toBook: [PlannerTask] {
@@ -662,6 +831,7 @@ extension PlannerWeek {
     /// else the people on the task.
     func likelyPeople(_ start: BookingStart) -> [String] {
         if people.count == 1 { return [people[0].id] }
+        if start.planned != nil { return start.assigneeIds }
         if let like = start.booking ?? start.after { return visit(of: like).compactMap(\.assignee_id) }
         if !start.assigneeIds.isEmpty { return start.assigneeIds }
         return (start.taskId.flatMap(task)?.assignee_ids ?? []).filter { person($0) != nil }
@@ -702,6 +872,26 @@ extension PlannerWeek {
         }
         if dates.count > 1 { return BookingTimes(start: day.start, end: day.end) }
         return BookingTimes(start: day.free, end: PlannerClock.time(day.free, plus: task?.minutes ?? usualMinutes))
+    }
+
+    /// The time that was worked out, also when somebody goes along. On another day, or with somebody
+    /// else, a visit that moves keeps the time it has as a `booking`, unless somebody is busy then
+    /// and another time is free. Anything else gets the time that is free then.
+    func timesInPlan(
+        _ planned: PlannedTime, who: [String], people: [String], dates: [String], booking: PlannerBooking? = nil
+    ) -> BookingTimes {
+        if dates == planned.dates, people.isEmpty || people.first == who.first { return planned.times }
+        let free = usualTimes(task: nil, assigneeId: people.first, dates: dates).start
+        let length = PlannerClock.minutes(from: planned.times.start, to: planned.times.end)
+        let next = BookingTimes(start: free, end: PlannerClock.time(free, plus: length))
+        guard let booking else { return next }
+        func clash(at times: BookingTimes) -> String? {
+            self.clash(of: BookingChoice(taskId: booking.task_id, assigneeIds: people, dates: dates, times: times))?.reason
+        }
+        // The customer said yes to this time, so another one has to solve something.
+        let own = BookingTimes(start: booking.start, end: booking.end)
+        let solves = clash(at: own) == "overlap" && !["overlap", "hours"].contains(clash(at: next))
+        return solves ? next : own
     }
 
     /// A visit after the day its task is due, while that day can still be met. Moving one of a task

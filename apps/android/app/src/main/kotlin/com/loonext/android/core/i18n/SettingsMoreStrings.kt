@@ -448,7 +448,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.enterDetails" to "Enter your details",
         "settingsMore.editTexts" to "Edit your texts",
         "settingsMore.hasEin" to "Do you have an EIN?",
-        "settingsMore.hasBusinessNumber" to "Do you have a business number?",
+        "settingsMore.hasBusinessNumber" to "Do you have a CRA business number?",
         "settingsMore.hasIdYes" to "Yes",
         "settingsMore.hasIdNo" to "No",
         "settingsMore.oneNumberLimit" to "Without one, carriers allow you a single phone number.",
@@ -457,7 +457,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.legalBusinessName" to "Legal business name",
         "settingsMore.knownBusinessName" to "Business name customers know",
         "settingsMore.einLabel" to "EIN",
-        "settingsMore.businessNumberLabel" to "Business number",
+        "settingsMore.businessNumberLabel" to "CRA business number",
         "settingsMore.contactEmail" to "Contact email",
         "settingsMore.contactPhone" to "Contact phone",
         "settingsMore.mobileForCode" to "Mobile for the verification text",
@@ -503,8 +503,8 @@ object SettingsMoreStrings : AppStrings.Section {
             "any questions.",
         "settingsMore.registrationSubmitted" to
             "Submitted. We'll email you when carriers approve it.",
-        // One message at a time, and the field's name is substituted in — see
-        // the note in `firstProblem`.
+        // One message for a field, and the field's name is substituted in — see
+        // the note in `problemsIn`.
         "settingsMore.enterField" to "Enter {field}.",
         "settingsMore.fieldTooLong" to "Keep {field} under {max} characters.",
         "settingsMore.fieldKnownName" to "the business name customers know",
@@ -512,17 +512,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.fieldCity" to "the city",
         "settingsMore.fieldState" to "the state",
         "settingsMore.fieldProvince" to "the province",
-        "settingsMore.fieldZip" to "the ZIP code",
-        "settingsMore.fieldPostal" to "the postal code",
         "settingsMore.fieldFirstName" to "your first name",
         "settingsMore.fieldLastName" to "your last name",
         "settingsMore.fieldLegalName" to "your legal business name",
         "settingsMore.enterContactEmail" to "Enter a contact email address.",
-        "settingsMore.enterContactPhone" to "Enter a contact phone number.",
-        "settingsMore.enterMobileForCode" to
-            "Enter a US or Canadian mobile number; it gets the verification text.",
-        "settingsMore.enterEin" to "Enter your 9-digit EIN (numbers only, dashes ok).",
-        "settingsMore.enterCra" to "Enter your CRA business number.",
         "settingsMore.enterWebsite" to
             "Enter a web address (e.g. mikesplumbing.com) or leave it blank.",
         "settingsMore.optInTooShort" to
@@ -1199,7 +1192,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "numberPicker.assignedNearby" to
             "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
         "numberPicker.assignedNote" to
-            "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. " +
+            "Les fournisseurs canadiens montrent le numéro exact une fois qu'il est à vous. " +
             "S'il n'y en a plus en ({code}), vous en aurez un tout près.",
         "numberPicker.nearby" to "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
         "numberPicker.none" to
@@ -1552,7 +1545,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.enterDetails" to "Entrer vos renseignements",
         "settingsMore.editTexts" to "Modifier vos textos",
         "settingsMore.hasEin" to "Avez-vous un EIN ?",
-        "settingsMore.hasBusinessNumber" to "Avez-vous un numéro d'entreprise ?",
+        "settingsMore.hasBusinessNumber" to "Avez-vous un numéro d'entreprise de l'ARC ?",
         "settingsMore.hasIdYes" to "Oui",
         "settingsMore.hasIdNo" to "Non",
         "settingsMore.oneNumberLimit" to
@@ -1562,7 +1555,7 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.legalBusinessName" to "Dénomination sociale",
         "settingsMore.knownBusinessName" to "Nom d'entreprise que les clients connaissent",
         "settingsMore.einLabel" to "EIN",
-        "settingsMore.businessNumberLabel" to "Numéro d'entreprise",
+        "settingsMore.businessNumberLabel" to "Numéro d'entreprise de l'ARC",
         "settingsMore.contactEmail" to "Courriel de contact",
         "settingsMore.contactPhone" to "Téléphone de contact",
         "settingsMore.mobileForCode" to "Mobile pour le texto de vérification",
@@ -1615,19 +1608,10 @@ object SettingsMoreStrings : AppStrings.Section {
         "settingsMore.fieldCity" to "la ville",
         "settingsMore.fieldState" to "l'État",
         "settingsMore.fieldProvince" to "la province",
-        "settingsMore.fieldZip" to "le code ZIP",
-        "settingsMore.fieldPostal" to "le code postal",
         "settingsMore.fieldFirstName" to "votre prénom",
         "settingsMore.fieldLastName" to "votre nom de famille",
         "settingsMore.fieldLegalName" to "votre dénomination sociale",
         "settingsMore.enterContactEmail" to "Entrez une adresse courriel de contact.",
-        "settingsMore.enterContactPhone" to "Entrez un numéro de téléphone de contact.",
-        "settingsMore.enterMobileForCode" to
-            "Entrez un numéro mobile américain ou canadien ; c'est lui qui recevra " +
-            "le texto de vérification.",
-        "settingsMore.enterEin" to
-            "Entrez votre EIN à 9 chiffres (chiffres seulement, tirets acceptés).",
-        "settingsMore.enterCra" to "Entrez votre numéro d'entreprise de l'ARC.",
         "settingsMore.enterWebsite" to
             "Entrez une adresse Web (p. ex. mikesplumbing.com) ou laissez le champ vide.",
         "settingsMore.optInTooShort" to

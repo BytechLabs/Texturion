@@ -591,7 +591,7 @@ object ShellStrings : AppStrings.Section {
         "shell.callEndedStuckCallCleanedUp" to "L'appel ne répondait plus et a été terminé",
         "shell.callEndedIntentExpired" to "Le transfert a pris trop de temps",
         "shell.callEndedVoicemailFailed" to "Le message vocal n'a pas pu être enregistré",
-        "shell.callEndedCarrierRefused" to "L'opérateur a refusé l'appel",
+        "shell.callEndedCarrierRefused" to "Le fournisseur a refusé l'appel",
         "shell.callEndedPlacerHungUp" to "Raccroché de notre côté",
         "shell.callEndedCustomerHungUp" to "Le client a raccroché",
     )

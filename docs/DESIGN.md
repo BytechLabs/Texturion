@@ -70,7 +70,7 @@ Implemented as CSS variables in `globals.css` (shadcn/ui convention, light + dar
   **Accent — "petrol":** deep blue-green, `#0F766E` (teal-700) as primary, `teal-800` hover,
   `teal-50` tinted backgrounds. Trustworthy, calm, distinct from generic SaaS indigo.
   Semantic (muted, used sparingly): success `emerald-600`, warning `amber-600`, danger
-  `red-600`, info `sky-600`.
+  clay `#a95937`, info `sky-600`.
 - **Color (dark):** background `stone-950`, surfaces `stone-900`, borders `stone-800`,
   accent `teal-500` on dark. Dark mode ships in MVP: system-follow + manual toggle in
   settings (class strategy, `next-themes`).
@@ -167,7 +167,7 @@ ratios, which fail only when something is genuinely wrong.
 
 - Row anatomy (68px): unread dot (petrol, 8px) → contact name (or formatted number)
   600-weight when unread → last message snippet one line `stone-500` (prefix "You:" for
-  outbound, note icon for notes) → right column: relative time (`2m`, `1h`, `Tue`) +
+  what the reader texted, a colleague's first name for theirs (D359), note icon for notes) → right column: relative time (`2m`, `1h`, `Tue`) +
   assignee avatar (18px) + status pill.
 - **Status pills** (11px, uppercase-free, tinted bg + text): New = petrol tint, Open = sky
   tint, Waiting = amber tint, Closed = plain `stone-100`. Spam never shows in the default

@@ -781,7 +781,7 @@ export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
   "Getting a new number": ["Getting a new number", "Obtenir un nouveau numéro"],
   "Giving a number up": ["Giving a number up", "Abandonner un numéro"],
   "Choosing another number for one that could not be set up": ["Choosing another number for one that could not be set up", "Choisir un autre numéro à la place d'un numéro qui n'a pas pu être configuré"],
-  "Bringing a number over from another phone company": ["Bringing a number over from another phone company", "Transférer un numéro depuis un autre opérateur"],
+  "Bringing a number over from another phone company": ["Bringing a number over from another phone company", "Transférer un numéro depuis un autre fournisseur"],
   "Calling off bringing a number over": ["Calling off bringing a number over", "Annuler le transfert d'un numéro"],
   "Registering to text in the United States": ["Registering to text in the United States", "S'enregistrer pour envoyer des textos aux États-Unis"],
   "Turning texting to the United States on": ["Turning texting to the United States on", "Activer les textos vers les États-Unis"],
@@ -862,6 +862,7 @@ export const LOU_NO_ACTION: readonly string[] = [
   "DELETE /v1/push-subscriptions/:id",
   "POST /v1/ring-beacons",
   "POST /v1/tasks/enrich",
+  "POST /v1/tasks/:id/late-text",
   "POST /v1/visit-offers/preview",
 ];
 

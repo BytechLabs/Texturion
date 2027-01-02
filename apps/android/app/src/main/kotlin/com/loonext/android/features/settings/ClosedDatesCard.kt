@@ -24,6 +24,7 @@ import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.HoursException
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceZone
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.InlineError
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.rememberSaves
@@ -212,11 +213,7 @@ private fun ClosureForm(
         placeholder = { Text(t("settings.closedDatesNotePlaceholder")) },
         supportingText = { Text(t("settings.closedDatesNoteHint")) },
     )
-    Row(
-        Modifier.padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ButtonRow(Modifier.padding(top = 8.dp)) {
         Button(
             enabled = !saving,
             onClick = {

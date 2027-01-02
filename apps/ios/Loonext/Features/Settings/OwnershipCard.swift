@@ -488,7 +488,7 @@ private struct PendingHandoverNotice: View {
                 .font(.golos(12))
                 .foregroundStyle(BrandColor.muted600)
                 if (pending.isMine && pending.isReady) || canCancel {
-                    HStack(spacing: 10) {
+                    WrappingRows(spacing: 10) {
                         if pending.isMine, pending.isReady {
                             Button(
                                 AppStrings.translate(

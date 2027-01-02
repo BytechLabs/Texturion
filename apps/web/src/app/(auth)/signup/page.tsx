@@ -119,10 +119,6 @@ export default function SignupPage() {
     : "/onboarding";
   const landing = invitation ?? onboardingPath;
 
-  useEffect(() => {
-    document.title = `${t("onboarding.tabSignUp")} · Loonext`;
-  }, [t]);
-
   const schema = useMemo(() => makeSchema(t), [t]);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),

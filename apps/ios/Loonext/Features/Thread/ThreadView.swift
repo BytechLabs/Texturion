@@ -191,6 +191,7 @@ private struct ThreadBody: View {
     @State private var newTask: NewTaskContext?
     // D223: an accepted quote leads to its booking and to being paid.
     @State private var bookingTask: BookingTask?
+    @State private var isLate = false
 
     private struct BookingTask: Identifiable {
         let id: String
@@ -267,6 +268,7 @@ private struct ThreadBody: View {
             if !allowed { messagePhone = nil }
         }
         .onChange(of: AskToText.shared.answers) {
+            workState.textAnswered()
             Task { try? await controller.refreshScheduled() }
         }
         // #690: a note's `#T-142` draws as a chip, resolved once per workspace.
@@ -506,6 +508,14 @@ private struct ThreadBody: View {
         )
     }
 
+    private var lateSheet: some View {
+        RunLateSheet(
+            graph: graph, companyId: companyId, meUserId: me.user_id,
+            nameOf: { memberNames(controller.members, locale: appLocale)[$0] },
+            today: TaskClock(now: Date(), in: workspaceZone).today, onChanged: controller.workChanged
+        )
+    }
+
     private func bookSheet(_ taskId: String) -> some View {
         BookTaskSheet(
             graph: graph, companyId: companyId, me: me, taskId: taskId,
@@ -531,6 +541,7 @@ private struct ThreadBody: View {
             locale: appLocale,
             zone: workspaceZone,
             onBookTask: { bookingTask = BookingTask(id: $0) },
+            onLate: { isLate = true },
             onShowNote: { jump(to: $0) }
         )
     }
@@ -641,6 +652,9 @@ private struct ThreadBody: View {
                     if canAsk, let askFor { moneyState.askOnce(for: askFor) }
                 }
                 .task { await workState.keepTime() }
+                .task(id: TripToRead(work, controller)) {
+                    await workState.readTrip(TripToRead(work, controller), companyId: companyId, api: graph.api)
+                }
                 .task(id: controller.newestMessageId) {
                     guard !hasFiles else { return }
                     let page = try? await controller.repo.gallery(
@@ -931,6 +945,7 @@ private struct ThreadBody: View {
                 }
             }
             .sheet(item: $bookingTask) { bookSheet($0.id) }
+            .sheet(isPresented: $isLate) { lateSheet }
             .fullScreenCover(isPresented: $galleryOpen) {
                 AttachmentsGalleryView(
                     repo: controller.repo,
@@ -1074,8 +1089,10 @@ private struct ThreadBody: View {
             tasks: Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
             theirZone: theirZone(detail)
         )
-        // They come after the newest text, so a window that stops short of it has none.
-        let waiting = controller.awayFromNewest ? [] : controller.scheduled
+        // They come after the newest text, so a window that stops short of it has none. One that is
+        // being asked about waits here once that is over.
+        let asked = Set(AskToText.shared.question?.offers.map(\.id) ?? [])
+        let waiting = controller.awayFromNewest ? [] : controller.scheduled.filter { !asked.contains($0.id) }
         return ZStack(alignment: .bottom) {
             if timeline.isEmpty, waiting.isEmpty {
                 Text(AppStrings.translate(appLocale, "thread.noMessages"))
@@ -1751,9 +1768,8 @@ private struct ThreadBody: View {
         } else {
             onNewQuote = nil
         }
-        // The form draws once the workspace's own answer is in, so the menu waits for it too.
         let onAskForPayment: (@MainActor () -> Void)?
-        if detail.viewer_level == "text", !viewerReadOnly, moneyState.payments?.account != nil {
+        if detail.viewer_level == "text", !viewerReadOnly, moneyState.payments?.canStart == true {
             onAskForPayment = { @MainActor in moneyState.askForNewPayment() }
         } else {
             onAskForPayment = nil

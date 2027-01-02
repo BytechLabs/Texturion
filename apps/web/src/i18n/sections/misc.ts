@@ -439,7 +439,7 @@ export const miscFr: Translated<typeof miscEn> = {
   numbersFinding: "Recherche de numéros disponibles…",
   numbersGetInAreaCode: "Vous aurez un numéro en ({code})",
   numbersMaskedInAreaCode:
-    "Les opérateurs canadiens montrent le numéro exact une fois qu'il est à vous. S'il n'y en a plus en ({code}), vous en aurez un tout près.",
+    "Les fournisseurs canadiens montrent le numéro exact une fois qu'il est à vous. S'il n'y en a plus en ({code}), vous en aurez un tout près.",
   numbersGetNearAreaCode: "Aucun numéro en ({code}) en ce moment, vous en aurez donc un tout près",
   numbersNearby: "Aucun numéro en ({code}) en ce moment. En voici à proximité.",
   numbersNoneWithDigits: "Aucun numéro avec {digits} en ce moment. Essayez moins de chiffres.",
@@ -555,7 +555,7 @@ export const miscFr: Translated<typeof miscEn> = {
   callEndedStuckCallCleanedUp: "L'appel ne répondait plus et a été terminé",
   callEndedIntentExpired: "Le transfert a pris trop de temps",
   callEndedVoicemailFailed: "Le message vocal n'a pas pu être enregistré",
-  callEndedCarrierRefused: "L'opérateur a refusé l'appel",
+  callEndedCarrierRefused: "Le fournisseur a refusé l'appel",
   callEndedPlacerHungUp: "Raccroché de notre côté",
   callEndedCustomerHungUp: "Le client a raccroché",
 };

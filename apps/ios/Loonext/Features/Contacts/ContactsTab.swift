@@ -1068,6 +1068,7 @@ private struct ContactRow: View {
     private static let tagsShown = 2
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(alignment: .center, spacing: 11) {
@@ -1081,7 +1082,7 @@ private struct ContactRow: View {
                     Text(contact.displayName)
                         .font(.golos(13.5, weight: .semibold))
                         .foregroundStyle(BrandColor.ink)
-                        .lineLimit(1)
+                        .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                     signs
                 }
                 numberAndTime
@@ -1111,7 +1112,7 @@ private struct ContactRow: View {
     }
 
     private var numberAndTime: some View {
-        HStack(spacing: 8) {
+        BesideOrUnder {
             // Without a name, the number is the title already.
             if contact.name?.isBlank == false {
                 Text(formatPhone(contact.phone_e164))
@@ -1119,7 +1120,7 @@ private struct ContactRow: View {
                     .lineLimit(1)
                     .phoneNumberCopyOnHold(contact.phone_e164)
             }
-            Spacer(minLength: 0)
+            if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let at = contact.last_activity_at {
                 Text(relativeTime(at))
                     .exactTime(at)
@@ -1177,6 +1178,10 @@ struct CreateContactSheet: View {
     }
 
     private var normalized: String? { Nanp.normalize(phone) }
+
+    private var isTyped: Bool {
+        phone != Nanp.formatAsYouType(prefillPhone) || name != prefillName || !address.isEmpty || !notes.isEmpty
+    }
 
     var body: some View {
         NavigationStack {
@@ -1257,6 +1262,7 @@ struct CreateContactSheet: View {
         }
         .tint(BrandColor.olive)
         .presentationDetents([.large])
+        .interactiveDismissDisabled(saving || isTyped)
     }
 
     private func create() {

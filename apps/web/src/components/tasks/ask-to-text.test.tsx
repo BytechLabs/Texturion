@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { makeTranslate } from "@/i18n/translate";
 import { Toaster } from "@/components/ui/sonner";
+import { keys } from "@/lib/api/keys";
 import type { TextOffer } from "@/lib/api/types";
 
 import { askToText } from "./ask-to-text";
@@ -28,11 +29,14 @@ const ask = (question: Omit<Parameters<typeof askToText>[0], "t">) => act(async 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const asked = () => apiFetch.mock.calls.map(([path, { body }]) => [path, body]);
 
+let client: QueryClient;
+
 beforeEach(() => {
+  client = new QueryClient();
   onUndo.mockReset();
   apiFetch.mockReset().mockImplementation(async (path: string, { body }: { body: { texts?: { id: string }[] } }) =>
     (path.endsWith("/send") ? { sent: body.texts?.map(({ id }) => ({ id, sends_at: null })) } : undefined));
-  render(<QueryClientProvider client={new QueryClient()}><Toaster /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><Toaster /></QueryClientProvider>);
 });
 afterEach(async () => {
   await act(async () => { toast.dismiss(); });
@@ -50,6 +54,16 @@ it("shows the text and who gets it, and sends nothing until Send is pressed", as
   press("Send");
   await waitFor(() => expect(screen.queryByText("Sending to Maria Lopez.")).not.toBeNull());
   expect(asked()).toEqual([["/v1/scheduled-messages/send", { texts: [{ id: "a", body: undefined }] }]]);
+});
+
+it("lets a task say at once that its customer is being told", async () => {
+  const told = (id: string) => client.getQueryData<{ on_my_way: { sending?: boolean } }>(keys.tasks.detail("co-1", id))?.on_my_way.sending;
+  for (const id of ["task-a", "task-b"]) client.setQueryData(keys.tasks.detail("co-1", id), { id, on_my_way: {} });
+  await ask({ tasks: ["task-a", "task-b"], offers: [maria, offer("b", "Ana Whitfield")] });
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Ana Whitfield/ }));
+  press("Send");
+  await waitFor(() => expect(told("task-a")).toBe(true));
+  expect(told("task-b")).toBeUndefined();
 });
 
 it("sends it with the words somebody changed", async () => {

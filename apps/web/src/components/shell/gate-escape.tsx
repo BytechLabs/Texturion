@@ -121,12 +121,12 @@ export function GateEscape({ className }: { className?: string }) {
   const active = memberships.find((m) => m.company_id === activeId) ?? null;
 
   return (
-    <div className={cn("flex items-center gap-1", className)}>
+    <div className={cn("flex min-w-0 items-center gap-1", className)}>
       {active && memberships.length > 1 ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={t("shell.switchWorkspace")}
-            className="inline-flex h-8 max-w-[200px] items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:text-foreground"
+            className="inline-flex h-8 min-w-0 max-w-[200px] items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:text-foreground"
           >
             <span className="min-w-0 truncate">{active.name}</span>
             <ChevronsUpDown
@@ -155,7 +155,7 @@ export function GateEscape({ className }: { className?: string }) {
       ) : (active ? (
         // Single workspace: no menu to offer, but still SAY which workspace
         // this gate belongs to — the ambiguity is half of the trap.
-        <span className="max-w-[200px] truncate px-2 text-[13px] text-muted-foreground">
+        <span className="min-w-0 max-w-[200px] truncate px-2 text-[13px] text-muted-foreground">
           {active.name}
         </span>
       ) : null)}

@@ -1,7 +1,7 @@
 {
-  "apps/api": "0.42.0",
-  "apps/web": "0.45.0",
-  "packages/shared": "0.36.0",
-  "apps/android": "0.39.0",
-  "apps/ios": "0.40.0"
+  "apps/api": "0.43.0",
+  "apps/web": "0.46.0",
+  "packages/shared": "0.37.0",
+  "apps/android": "0.40.0",
+  "apps/ios": "0.41.0"
 }

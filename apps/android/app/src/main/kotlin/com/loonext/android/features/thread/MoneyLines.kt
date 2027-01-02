@@ -193,7 +193,7 @@ private fun Line(line: MoneyLine, lead: LeadLine?) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).widthIn(min = WORDS_MIN)) {
+            Column(Modifier.weight(1f).widthIn(min = wordsMin())) {
                 TitleWithArrow(
                     title,
                     Icons.Outlined.KeyboardArrowDown.takeIf { opens },

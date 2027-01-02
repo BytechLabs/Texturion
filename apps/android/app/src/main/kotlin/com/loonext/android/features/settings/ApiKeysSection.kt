@@ -29,6 +29,7 @@ import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ApiKey
 import com.loonext.android.core.model.ApiKeyList
 import com.loonext.android.core.model.CreateApiKeyBody
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.CheckRow
 import com.loonext.android.ui.common.ConfirmDialog
 import com.loonext.android.ui.common.IconSize
@@ -185,7 +186,7 @@ private fun CreateApiKeyCard(
             )
         }
 
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow(Modifier.padding(top = 12.dp)) {
             Button(
                 enabled = !isSaving && name.isNotBlank() && picked.isNotEmpty(),
                 onClick = {

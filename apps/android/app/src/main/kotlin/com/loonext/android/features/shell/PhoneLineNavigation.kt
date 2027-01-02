@@ -71,7 +71,7 @@ internal fun ConversationsHeader(
         if (onlyLine(numbers) == null) PhoneLineMenu(numbers, selected, onSelect = onSelectLine)
         SegmentedControl(
             segments = listOf(
-                Segment(ConversationsPart.Inbox, t("shell.navInbox")),
+                Segment(ConversationsPart.Inbox, t("shell.navInboxTab")),
                 Segment(ConversationsPart.Calls, t("shell.navCalls")),
                 Segment(ConversationsPart.Scheduled, t("inbox.scheduledTitle")),
             ),

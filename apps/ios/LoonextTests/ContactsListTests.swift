@@ -42,6 +42,9 @@ final class ContactsListTests: XCTestCase {
         try await keepPictures("contacts french", width: 360, height: 800, locale: MessageLocale.frCA) { _ in
             contactsListFixture()
         }
+        try await keepPictures("contacts in large text", height: 844) { _ in
+            contactsListFixture().environment(\.dynamicTypeSize, .accessibility2)
+        }
         try await keepPictures("contacts with a tag", height: 500) { _ in
             contactsListFixture(tag: "Repeat customer")
         }

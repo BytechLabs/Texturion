@@ -53,6 +53,7 @@ import com.loonext.android.features.thread.QueuedSend
 import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.thread.WaitingNoteText
 import com.loonext.android.ui.common.ActionGroup
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.RecordAction
@@ -362,7 +363,7 @@ internal fun TaskNote(
                     textStyle = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = fieldName },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ButtonRow {
                     SecondaryButton(
                         enabled = !saving && (editing.isNotBlank() || item.attachments.isNotEmpty()),
                         onClick = { change { mutations.changeWords(companyId, taskId, item, editing.trim()) } },
