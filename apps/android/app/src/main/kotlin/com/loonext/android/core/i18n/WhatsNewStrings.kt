@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.dayWithNoSignalTitle" to "Your day opens with no signal",
+        "whatsNew.dayWithNoSignalBody" to "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
         "whatsNew.textsToSeveralTitle" to "See who else got a text",
         "whatsNew.textsToSeveralBody" to "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
         "whatsNew.runningLateTitle" to "Running late? Move the rest of your day",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.codeBeforePasswordBody" to "Changing your password or email address now asks for a code from your email or authenticator app first, so nobody can do it on a phone or computer you left open.",
         "whatsNew.askedBeforeTextingTitle" to "You decide if a customer hears about it",
         "whatsNew.askedBeforeTextingBody" to "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
-        "whatsNew.doneSaysWhenTitle" to "See when work was finished",
-        "whatsNew.doneSaysWhenBody" to "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.dayWithNoSignalTitle" to "Votre journée, même sans réseau",
+        "whatsNew.dayWithNoSignalBody" to "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
         "whatsNew.textsToSeveralTitle" to "Voyez qui d’autre a reçu un texto",
         "whatsNew.textsToSeveralBody" to "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
         "whatsNew.runningLateTitle" to "En retard ? Repoussez le reste de la journée",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.codeBeforePasswordBody" to "Changer votre mot de passe ou votre adresse courriel demande maintenant un code reçu par courriel ou de votre application, pour que personne ne le fasse sur un appareil resté ouvert.",
         "whatsNew.askedBeforeTextingTitle" to "Vous décidez si le client est averti",
         "whatsNew.askedBeforeTextingBody" to "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
-        "whatsNew.doneSaysWhenTitle" to "Voyez quand le travail a été terminé",
-        "whatsNew.doneSaysWhenBody" to "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
     )
 }

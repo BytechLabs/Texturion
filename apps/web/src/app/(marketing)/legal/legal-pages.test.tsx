@@ -218,6 +218,7 @@ describe("#330 privacy — what stays on a phone the company does not own", () =
     // certain information locally" is not an answer to "what is on my phone".
     expect(html).toContain("Your sign-in");
     expect(html).toContain("Recent conversations, contacts and unread counts");
+    expect(html).toContain("Your own visits of today and tomorrow");
     expect(html).toContain("Messages you sent while offline");
   });
 

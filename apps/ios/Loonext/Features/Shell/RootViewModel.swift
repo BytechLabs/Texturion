@@ -175,6 +175,7 @@ final class RootViewModel {
             for await event in await realtime.events()
                 where event.event == "access.changed" {
                 guard let self else { return }
+                await self.graph.api.forgetKept()
                 await self.resubscribeNumbers()
             }
         }

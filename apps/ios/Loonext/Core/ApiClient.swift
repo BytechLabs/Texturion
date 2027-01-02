@@ -79,10 +79,11 @@ actor ApiClient {
             let data = try await raw("GET", path, query: query, companyId: companyId)
             return try Self.decode(path, await withSavedTicks(data, query))
         }
+        let asked = await offlineReads.forgotten
         do {
             let data = try await raw("GET", path, query: query, companyId: companyId, expectedUserId: scope.userId)
             let response: T = try Self.decode(path, await withSavedTicks(data, query))
-            await offlineReads.write(data, for: scope.key, onDisk: scope.onDisk) { [sessionStore, userId = scope.userId] in
+            await offlineReads.write(data, for: scope.key, onDisk: scope.onDisk, asked: asked) { [sessionStore, userId = scope.userId] in
                 sessionStore.current()?.userId == userId
             }
             guard sessionStore.current()?.userId == scope.userId else { throw CancellationError() }
@@ -110,6 +111,24 @@ actor ApiClient {
               let data = await offlineReads.read(scope.key, onDisk: scope.onDisk),
               sessionStore.current()?.userId == scope.userId else { return nil }
         return try? Self.decode(path, await withSavedTicks(data, query))
+    }
+
+    /// Changes when the phone forgot what it kept, and when somebody here changed the Planner.
+    func keptForgotten() async -> StoreCache.Forgotten { await offlineReads?.forgotten ?? .init() }
+
+    /// Somebody may see less than before, so nothing that was kept stays.
+    func forgetKept() async { await offlineReads?.clear() }
+
+    /// Reads a changed customer again where the phone keeps them, and drops them when they are gone. Nil is several at once.
+    func renewKeptContact(companyId: String, contactId: String?) async {
+        guard let contactId else {
+            await offlineReads?.forgetContacts()
+            return
+        }
+        let path: ApiPath = "/v1/contacts/\(contactId)"
+        guard let offlineReads, let scope = cacheScope(path, [:], companyId, allowMemory: false),
+              await offlineReads.has(scope.key) else { return }
+        let _: Contact? = try? await get(path, companyId: companyId, useOfflineFallback: false)
     }
 
     private func withSavedTicks(_ data: Data, _ query: [String: String?]) async -> Data {
@@ -204,10 +223,12 @@ actor ApiClient {
         var sender = expectedUserId
         while true {
             do {
-                return try await send(
+                let answer = try await send(
                     method, path, query: query, body: body, companyId: companyId,
                     idempotencyKey: idempotencyKey, expectedUserId: sender
                 )
+                if method != "GET", path.description.hasPrefix("/v1/planner") { await offlineReads?.forgetPlanner() }
+                return answer
             } catch let refusal as ApiError {
                 // An authenticator set up during this sign-in is followed by the emailed code.
                 // The same proof is never asked for twice.

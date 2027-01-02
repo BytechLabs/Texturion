@@ -316,10 +316,14 @@ internal class PlannerApi(
     /** This one is in every answer, booked or not. */
     private val task: String? = null,
 ) {
+    companion object {
+        fun query(monday: LocalDate, task: String? = null) =
+            mapOf("day" to monday.toString(), "days" to LOADED_DAYS.toString(), "task" to task)
+    }
 
     suspend fun week(monday: LocalDate): PlannerWeek = api.get(
         "/v1/planner",
-        mapOf("day" to monday.toString(), "days" to LOADED_DAYS.toString(), "task" to task),
+        query(monday, task),
         companyId,
     )
 

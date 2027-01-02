@@ -182,7 +182,10 @@ class RootViewModel(private val graph: AppGraph) : ViewModel() {
                 // thread, calls, tasks, notifications — of every frame while this
                 // one waited on /v1/me behind a captive portal.
                 if (event.event == "access.changed") {
-                    viewModelScope.launch { reconnectRealtime() }
+                    viewModelScope.launch {
+                        graph.api.forgetKept()
+                        reconnectRealtime()
+                    }
                 }
             }
         }

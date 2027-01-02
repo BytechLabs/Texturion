@@ -375,6 +375,11 @@ struct ShellView: View {
                 }) {
                     countsKey &+= 1
                 }
+                // D352: a customer kept for no signal is read again, and goes when they were deleted.
+                if event.event == "contact.changed" {
+                    let id = event.payload["contact_id"]?.stringValue
+                    Task { await graph.api.renewKeptContact(companyId: companyId, contactId: id) }
+                }
                 if myRead, event.event == "read.conversation",
                    event.payload["is_read"]?.boolValue == true,
                    let id = event.payload["conversation_id"]?.stringValue {
@@ -1171,6 +1176,11 @@ struct ShellView: View {
             openTasks: openTasks
         )
         if let unread = badges?.unread_conversations { PushCoordinator.setAppBadge(unread) }
+        // D352: not part of this task, which starts again at every change.
+        if hasInbox {
+            let today = taskDateKey(Date(), calendar: workspaceCalendar(timeZoneId: hydratedMe.company?.timezone, base: Calendar(identifier: .gregorian)))
+            Task { await graph.myDay.keep(companyId: companyId, userId: hydratedMe.user_id, today: today) }
+        }
     }
 }
 

@@ -3,11 +3,24 @@ import Foundation
 import Security
 
 private let readCacheCapacity = 5 * 1024 * 1024
+/// What nobody looked at for this long goes, also when a customer was deleted meanwhile.
+private let keptFor: TimeInterval = 14 * 24 * 60 * 60
+private let plannerFiles = "planner-"
+private let contactFiles = "contact-"
 private let keychainService = "com.loonext.ios.offline-reads"
 private let cachedRecordId = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
-private let detailRoutePattern = "^/v1/(conversations/\(cachedRecordId)(/messages|/events)?|tasks/\(cachedRecordId))$"
+private let detailRoutePattern = "^/v1/(conversations/\(cachedRecordId)(/messages|/events)?|tasks/\(cachedRecordId)(/activity)?|contacts/\(cachedRecordId))$"
 
 actor StoreCache {
+    /// How often everything was forgotten, and the Planner's weeks. An answer asked for before that isn't kept.
+    struct Forgotten: Equatable, Sendable {
+        var all = 0
+        var planner = 0
+    }
+
+    private(set) var forgotten = Forgotten()
+    /// `NSCache` can't be asked what it holds.
+    private var inMemory: [String: Set<String>] = [:]
     private let directory: URL
     private let diskKey: SymmetricKey?
     private let memory = NSCache<NSString, NSData>()
@@ -31,20 +44,23 @@ actor StoreCache {
         guard onDisk else { return nil }
         let url = fileURL(key)
         guard let encryptionKey = encryptionKey(create: false),
-              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-              (1...readCacheCapacity).contains(size),
+              let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
+              let size = values.fileSize, (1...readCacheCapacity).contains(size),
+              !Self.isOld(values.contentModificationDate ?? .distantPast),
               let bytes = try? Data(contentsOf: url),
               let sealed = try? AES.GCM.SealedBox(combined: bytes),
               let data = try? AES.GCM.open(sealed, using: encryptionKey, authenticating: Data(key.utf8))
         else { return nil }
-        memory.setObject(data as NSData, forKey: key as NSString, cost: data.count)
+        remember(data, for: key)
         try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
         return data
     }
 
-    func write(_ data: Data, for key: String, onDisk: Bool = true, whileSignedIn: @Sendable () -> Bool) {
-        guard data.count < readCacheCapacity, whileSignedIn() else { return }
-        memory.setObject(data as NSData, forKey: key as NSString, cost: data.count)
+    func write(
+        _ data: Data, for key: String, onDisk: Bool = true, asked: Forgotten? = nil, whileSignedIn: @Sendable () -> Bool
+    ) {
+        guard data.count < readCacheCapacity, whileSignedIn(), asked == nil || asked == forgotten else { return }
+        remember(data, for: key)
         guard onDisk, let encryptionKey = encryptionKey(create: true),
               let sealed = try? AES.GCM.seal(data, using: encryptionKey, authenticating: Data(key.utf8)),
               let bytes = sealed.combined, bytes.count <= readCacheCapacity else { return }
@@ -62,7 +78,32 @@ actor StoreCache {
         try? FileManager.default.removeItem(at: fileURL(key))
     }
 
+    func has(_ key: String) -> Bool { FileManager.default.fileExists(atPath: fileURL(key).path) }
+
+    /// After somebody changed the Planner: an old week would show a visit as never booked.
+    func forgetPlanner() {
+        forgotten.planner += 1
+        forget(plannerFiles)
+    }
+
+    /// After several customers changed or were deleted at once, without saying who.
+    func forgetContacts() { forget(contactFiles) }
+
+    private func forget(_ kind: String) {
+        for key in inMemory.removeValue(forKey: kind) ?? [] { memory.removeObject(forKey: key as NSString) }
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix(kind) { try? FileManager.default.removeItem(at: file) }
+    }
+
+    private func remember(_ data: Data, for key: String) {
+        memory.setObject(data as NSData, forKey: key as NSString, cost: data.count)
+        let kind = Self.kind(of: key)
+        if !kind.isEmpty { inMemory[kind, default: []].insert(key) }
+    }
+
     func clear() {
+        forgotten.all += 1
+        inMemory.removeAll()
         memory.removeAllObjects()
         try? FileManager.default.removeItem(at: directory)
     }
@@ -73,8 +114,17 @@ actor StoreCache {
 
     private func fileURL(_ key: String) -> URL {
         let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
-        return directory.appendingPathComponent(hash + ".read")
+        return directory.appendingPathComponent(Self.kind(of: key) + hash + ".read")
     }
+
+    /// The key is a JSON list, which may write a slash as `\/`.
+    private static func kind(of key: String) -> String {
+        let plain = key.replacingOccurrences(of: "\\/", with: "/")
+        if plain.contains("\"/v1/planner\"") { return plannerFiles }
+        return plain.contains("\"/v1/contacts/") ? contactFiles : ""
+    }
+
+    private static func isOld(_ used: Date) -> Bool { Date().timeIntervalSince(used) > keptFor }
 
     private func prune() {
         let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
@@ -85,6 +135,10 @@ actor StoreCache {
             guard file.pathExtension == "read",
                   let values = try? file.resourceValues(forKeys: keys),
                   let size = values.fileSize else { return nil }
+            if Self.isOld(values.contentModificationDate ?? .distantPast) {
+                try? FileManager.default.removeItem(at: file)
+                return nil
+            }
             return (file, size, values.contentModificationDate ?? .distantPast)
         }
         var total = entries.reduce(0) { $0 + $1.1 }
@@ -140,6 +194,10 @@ func isOfflineRead(path: String, query: [String: String?], userId: String) -> Bo
     case "/v1/tasks":
         return Set(supplied.keys).isSubset(of: ["limit", "status", "assigned_user_id"]) &&
             [nil, "all", "me", userId].contains(supplied["assigned_user_id"])
+    case "/v1/members":
+        return supplied.isEmpty
+    case "/v1/planner":
+        return Set(supplied.keys).isSubset(of: ["day", "days"])
     default:
         return supplied.keys.allSatisfy { $0 == "limit" } &&
             path.range(of: detailRoutePattern, options: [.regularExpression, .caseInsensitive]) != nil

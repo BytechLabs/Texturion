@@ -158,6 +158,7 @@ import com.loonext.android.ui.common.aboveNoticeFloor
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.currentCoroutineContext
@@ -922,6 +923,11 @@ private fun ReadyShell(
                 it.count,
             )
         }
+        // D352: not part of this effect, which starts again at every change.
+        if (MemberRole.canReadConversations(hydratedMe.memberships.firstOrNull { it.company_id == companyId }?.role)) {
+            val today = LocalDate.now(workspaceZone(hydratedMe.company?.timezone))
+            graph.appScope.launch { graph.myDay.keep(companyId, me.user_id, today) }
+        }
     }
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
@@ -930,6 +936,11 @@ private fun ReadyShell(
             when (event.event.substringBefore('.')) {
                 "message", "conversation", "task", "call", "registration", "port" -> countsKey++
                 "read" -> if (myRead) countsKey++
+                // D352: a customer kept for no signal is read again, and goes when they were deleted.
+                "contact" -> {
+                    val id = (event.payload["contact_id"] as? JsonPrimitive)?.contentOrNull
+                    graph.appScope.launch { graph.api.renewKeptContact(companyId, id) }
+                }
                 else -> Unit
             }
             if (myRead && event.event == "read.conversation" &&

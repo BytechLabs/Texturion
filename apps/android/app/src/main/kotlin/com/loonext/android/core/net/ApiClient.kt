@@ -117,13 +117,40 @@ class ApiClient(
         path: String,
         query: Map<String, String?> = emptyMap(),
         companyId: String? = null,
-    ): T = readGet(path, query, companyId) { value -> decodeBody(path, value) }
+        /** Fails with no signal, where others get what the phone kept. */
+        onlyFresh: Boolean = false,
+    ): T = readGet(path, query, companyId, onlyFresh) { value -> decodeBody(path, value) }
+
+    /** Changes when the phone forgot what it kept, and when somebody here changed the Planner. */
+    internal val keptClears get() = offlineReads?.clears ?: 0
+    internal val plannerChanges get() = offlineReads?.plannerChanges ?: 0
+
+    /** Somebody may see less than before, so nothing that was kept stays. */
+    suspend fun forgetKept() = offlineReads?.clear() ?: Unit
+
+    /** Reads a changed customer again where the phone keeps them, and drops them when they are gone. Null is several at once. */
+    suspend fun renewKeptContact(companyId: String, contactId: String?) {
+        if (contactId == null) return offlineReads?.forgetContacts() ?: Unit
+        val path = "/v1/contacts/${pathSegment(contactId)}"
+        val userId = sessionStore.current()?.userId ?: return
+        if (offlineReads?.has(keptKey(userId, companyId, path, emptyMap())) != true) return
+        try {
+            readGet(path, emptyMap(), companyId, onlyFresh = true) { }
+        } catch (_: ApiException) {
+            return
+        }
+    }
+
+    private fun keptKey(userId: String, companyId: String, path: String, query: Map<String, String?>): String = json.encodeToString(
+        listOf(userId, companyId, path) + query.toSortedMap().mapNotNull { (name, value) -> value?.let { listOf(name, it) } }.flatten(),
+    )
 
     @PublishedApi
     internal suspend fun <T> readGet(
         path: String,
         query: Map<String, String?>,
         companyId: String?,
+        onlyFresh: Boolean,
         decode: (String) -> T,
     ): T {
         val cache = offlineReads
@@ -131,10 +158,10 @@ class ApiClient(
         if (cache == null || companyId == null || userId == null || !isOfflineRead(path, query, userId)) {
             return decode(showSavedTicks(raw("GET", path, query = query, companyId = companyId), query, savedTicks()))
         }
-        val keyParts = listOf(userId, companyId, path) +
-            query.toSortedMap().mapNotNull { (name, value) -> value?.let { listOf(name, it) } }.flatten()
-        val key = json.encodeToString(keyParts)
+        val key = keptKey(userId, companyId, path, query)
+        val asked = cache.clears to cache.plannerChanges
         suspend fun fromCache(): T? {
+            if (onlyFresh) return null
             val saved = cache.read(key) ?: return null
             if (sessionStore.current()?.userId != userId) return null
             return runCatching { decode(showSavedTicks(saved, query, savedTicks())) }.getOrNull()
@@ -143,7 +170,7 @@ class ApiClient(
         return try {
             val body = raw("GET", path, query = query, companyId = companyId, expectedUserId = userId)
             val response = decode(showSavedTicks(body, query, savedTicks()))
-            cache.write(key, body) { sessionStore.current()?.userId == userId }
+            cache.write(key, body) { sessionStore.current()?.userId == userId && asked == cache.clears to cache.plannerChanges }
             response
         } catch (failure: ApiException) {
             if (failure.httpStatus in setOf(401, 403, 404, 410)) cache.remove(key)
@@ -255,22 +282,26 @@ class ApiClient(
         companyId: String? = null,
         idempotencyKey: String? = null,
         expectedUserId: String? = null,
-    ): String = try {
-        send(method, path, query, body, companyId, idempotencyKey, expectedUserId)
-    } catch (refusal: ApiException) {
-        val userId = sessionStore.current()?.userId
-        if (refusal.prove == null || companyId == null || userId == null) throw refusal
-        proofs.outlastingTheScreen {
-            prove(refusal, companyId, userId)
-            // An authenticator set up during this sign-in is followed by the emailed code.
-            try {
-                send(method, path, query, body, companyId, idempotencyKey, userId)
-            } catch (next: ApiException) {
-                if (next.prove == null || next.code == refusal.code) throw next
-                prove(next, companyId, userId)
-                send(method, path, query, body, companyId, idempotencyKey, userId)
+    ): String {
+        val answer = try {
+            send(method, path, query, body, companyId, idempotencyKey, expectedUserId)
+        } catch (refusal: ApiException) {
+            val userId = sessionStore.current()?.userId
+            if (refusal.prove == null || companyId == null || userId == null) throw refusal
+            proofs.outlastingTheScreen {
+                prove(refusal, companyId, userId)
+                // An authenticator set up during this sign-in is followed by the emailed code.
+                try {
+                    send(method, path, query, body, companyId, idempotencyKey, userId)
+                } catch (next: ApiException) {
+                    if (next.prove == null || next.code == refusal.code) throw next
+                    prove(next, companyId, userId)
+                    send(method, path, query, body, companyId, idempotencyKey, userId)
+                }
             }
         }
+        if (method != "GET" && path.startsWith("/v1/planner")) offlineReads?.forgetPlanner()
+        return answer
     }
 
     /** Returns once the person proved it. Throws [refusal] when nobody can be asked. */

@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -140,12 +141,14 @@ internal fun Planner(
     var sheetError by remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val week = loaded?.takeIf { it.first == monday }?.second
+    val isOffline by graph.connectionWatch.offline.collectAsState()
 
     LaunchedEffect(monday, refresh) {
         loadError = null
         try {
             val fresh = planner.week(monday)
-            val first = picked ?: fresh.opens_on?.let(LocalDate::parse) ?: today
+            // Kept from an earlier day, it may say a day that went by.
+            val first = picked ?: fresh.opens_on?.let(LocalDate::parse)?.coerceAtLeast(today) ?: today
             picked = first
             // That week is read next, so this one never shows.
             if (mondayOf(first) != monday) return@LaunchedEffect
@@ -352,6 +355,10 @@ internal fun Planner(
                             ScreenTitle(t("contactsTasks.planner"))
                             ZoneLine(zone = zone)
                         }
+                    }
+                    // It covers the app's own line, and this week may be the one from before.
+                    if (isOffline) {
+                        Text(t("shell.offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (week != null && canBook) {
                         ToBookLine(

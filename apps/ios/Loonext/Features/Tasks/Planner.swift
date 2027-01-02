@@ -41,7 +41,8 @@ struct Planner: View {
         return taskDateKey(Date(), calendar: calendar)
     }
 
-    private var today: String { week?.today ?? Self.today(me) }
+    /// A week kept from an earlier day still says that day was today.
+    private var today: String { max(week?.today ?? "", Self.today(me)) }
     private var monday: String { PlannerClock.monday(of: date) }
     /// Two weeks are loaded at a time, so the next one shows while it refreshes.
     private var shown: PlannerWeek? { week.flatMap { $0.days.contains(date) ? $0 : nil } }
@@ -75,6 +76,12 @@ struct Planner: View {
                             .frame(minHeight: 44)
                     }
                     ZoneLine(zone: workspaceCalendar(timeZoneId: me.company?.timezone).timeZone)
+                }
+                // It covers the app's own line, and this week may be the one from before.
+                if ConnectionWatch.shared.offline {
+                    Text(text("shell.offline"))
+                        .font(.golos(13))
+                        .foregroundStyle(BrandColor.muted700)
                 }
                 VStack(spacing: 8) {
                     if let shown, canBook {

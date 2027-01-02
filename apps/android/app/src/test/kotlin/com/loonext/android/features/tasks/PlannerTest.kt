@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,9 +85,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowNetwork
 
 private const val NEW_TASK =
     """{"id":"gutter","company_id":"co_1","title":"Fit gutter","created_by_user_id":"usr_1","created_at":"2026-12-01T08:00:00Z","updated_at":"2026-12-01T08:00:00Z"}"""
@@ -339,6 +342,20 @@ class PlannerTest {
         compose.onNodeWithText("Undo").performClick()
         waitForSent(2)
         assertEquals(undo, change(1))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with no signal it says so, since this week may be an older one`() {
+        show()
+        compose.onNodeWithText("You’re offline.").assertDoesNotExist()
+        shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(ConnectivityManager::class.java)).networkCallbacks.forEach {
+            val lost = ShadowNetwork.newInstance(7)
+            it.onAvailable(lost)
+            it.onLost(lost)
+        }
+        waitFor("You’re offline.")
+        compose.keepPicture("planner-offline")
     }
 
     @Test

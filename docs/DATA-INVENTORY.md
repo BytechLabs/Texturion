@@ -113,6 +113,7 @@ policy under **"What stays on your phone"** rather than only here.
 |---|---|---|
 | The Supabase session | iOS Keychain (this-device-only); Android app-private DataStore | Yes, by definition |
 | Render cache: recent conversations, contacts, list rows | Android `storeCache` (memory) | Yes |
+| What opens with no signal: lists and conversations somebody looked at, and their own visits of today and tomorrow with the task, its notes, the customer and the Planner's week (D352) | Encrypted files, 5 MB at most: Android `OfflineReadCache`, iOS `StoreCache`, with the key in the phone's key store | Yes. Also when somebody's access changes, when a customer is deleted while the app is open, and after two weeks unopened |
 | Per-workspace unread counts | Android `NotificationsReadState`; iOS `NotificationsReadState` | Yes |
 | Offline outbox: message text + attached photo bytes | Android DataStore + `filesDir/outbox-media`; iOS `Application Support/Outbox`, left out of device backups | Yes, rows and photo files |
 | Texts and notes typed but not sent (iPhone) | iOS `Application Support/ComposerDrafts`, left out of device backups | Yes |
