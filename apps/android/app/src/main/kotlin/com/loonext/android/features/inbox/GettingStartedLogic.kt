@@ -143,7 +143,7 @@ fun memberSteps(firsts: MemberFirsts, locale: String): List<StartedStep> {
 }
 
 /** A finished list has nothing left to say, so it stops saying it. */
-fun stepsComplete(steps: List<StartedStep>): Boolean = steps.all { it.done }
+fun stepsComplete(steps: List<StartedStep>): Boolean = steps.isNotEmpty() && steps.all { it.done }
 
 /** Which of the two cards this person should see, or neither. */
 enum class StartedAudience { SETUP, DOING_THE_JOB, NONE }
