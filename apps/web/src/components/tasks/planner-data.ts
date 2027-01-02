@@ -20,6 +20,8 @@ export const LOADED_DAYS = 14;
 /** How long a task is booked for when nobody has said. */
 const USUAL_MINUTES = 120;
 const DAY_MINUTES = 24 * 60;
+/** What the server leaves out when it looks for somebody's next free time. */
+const SHORTEST_GAP = 60;
 
 export interface PlannerWarning {
   /** `due` is said here, the others by the server. */
@@ -214,6 +216,22 @@ export function usualTimes(week: PlannerWeek, task: PlannerTask | undefined, ass
   if (!day) return { start: "08:00", end: "10:00" };
   if (dates.length > 1) return { start: day.start, end: day.end };
   return { start: day.free, end: addMinutes(day.free, task?.minutes ?? USUAL_MINUTES) };
+}
+
+/** When a visit was worked out for, and who goes. */
+export interface PlannedVisit {
+  dates: string[];
+  start: string;
+  end: string;
+  assigneeIds: string[];
+}
+
+/** The time that was worked out, also when somebody goes along. Another day, or somebody else, brings the time that is free then. */
+export function timesInPlan(week: PlannerWeek, planned: PlannedVisit, people: string[], dates: string[]) {
+  const { start, end } = planned;
+  if (dates[0] === planned.dates[0] && (people.length === 0 || people[0] === planned.assigneeIds[0])) return { start, end };
+  const { start: free } = usualTimes(week, undefined, people[0], dates);
+  return { start: free, end: addMinutes(free, minutesBetween(start, end)) };
 }
 
 /** The first day this person still has time in, from `from` or today on. A day of rest counts only when it is `from`. */
@@ -492,6 +510,31 @@ export function useBookingDays(week: PlannerWeek) {
     earlier: from > mondayOf(week.today) ? () => goTo(shiftDay(from, -LOADED_DAYS)) : undefined,
     later: () => goTo(shiftDay(from, LOADED_DAYS)),
     retry: failed.length > 0 ? () => { for (const query of failed) void query.refetch(); } : undefined,
+  };
+}
+
+/** `week` as if these visits were booked too, so that the next one finds its time beside them. */
+export function withVisits(week: PlannerWeek, visits: readonly FilledVisit[]): PlannerWeek {
+  const added = visits.flatMap(({ task_id, date, start, end, assignee_ids }) => assignee_ids.map((assignee_id): PlannerBooking =>
+    ({ id: `${task_id}/${date}/${start}/${assignee_id}`, task_id, assignee_id, date, start, end, warning: null })));
+  const bookings = [...week.bookings, ...added];
+  const nextFree = (id: string, date: string, { end, free: earliest }: PlannerPerson["days"][string]) => {
+    let free = minutesOf(earliest);
+    const theirs = bookings.filter((booking) => booking.assignee_id === id && booking.date === date).map(spanOf);
+    for (const { from, until } of theirs.toSorted((a, b) => a.from - b.from)) {
+      if (until <= free) continue;
+      if (from - free >= SHORTEST_GAP) break;
+      free = until;
+    }
+    return free > minutesOf(end) - SHORTEST_GAP ? earliest : addMinutes("00:00", free);
+  };
+  return {
+    ...week, bookings,
+    people: week.people.map((person) => ({
+      ...person,
+      days: Object.fromEntries(Object.entries(person.days).map(([date, day]) =>
+        [date, added.some((booking) => booking.assignee_id === person.id && booking.date === date) ? { ...day, free: nextFree(person.id, date, day) } : day])),
+    })),
   };
 }
 

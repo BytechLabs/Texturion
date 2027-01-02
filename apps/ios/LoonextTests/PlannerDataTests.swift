@@ -91,21 +91,75 @@ final class PlannerDataTests: XCTestCase {
     }
 
     /// The website's and Android's own cases.
-    private func rowCases() throws -> [RowCase] {
+    private func vectors<Case: Decodable>(_ name: String) throws -> [Case] {
         var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while dir.path != "/" {
-            let file = dir.appendingPathComponent("packages/shared/vectors/planner-rows.json")
+            let file = dir.appendingPathComponent("packages/shared/vectors/\(name).json")
             if FileManager.default.fileExists(atPath: file.path) {
-                return try JSONDecoder().decode([RowCase].self, from: Data(contentsOf: file))
+                return try JSONDecoder().decode([Case].self, from: Data(contentsOf: file))
             }
             dir = dir.deletingLastPathComponent()
         }
-        XCTFail("planner-rows vectors not found")
+        XCTFail("\(name) vectors not found")
         return []
     }
 
+    private struct FreeCase: Decodable {
+        let name: String
+        let free: String
+        let booked: [[String]]
+        let planned: [[String]]
+        let next: String
+    }
+
+    func testTheNextFreeTimePassesVisitsThatAreOnlyPlannedOnEveryClient() throws {
+        let cases: [FreeCase] = try vectors("planner-free")
+        XCTAssertEqual(cases.count, 7)
+        let day = "2026-12-22"
+        for one in cases {
+            let working = PlannerDay(off: false, start: "08:00", end: "17:00", free: one.free)
+            let week = PlannerWeek(
+                today: day, days: [day],
+                people: [PlannerPerson(id: "sam", name: "Sam", hours: [:], own_hours: false, days: [day: working])],
+                tasks: [],
+                bookings: one.booked.enumerated().map { index, visit in
+                    PlannerBooking(id: "b\(index)", task_id: "paint", assignee_id: "sam", date: day, start: visit[0], end: visit[1])
+                },
+                more_tasks: false
+            )
+            let crew = week.with(one.planned.map {
+                FilledVisit(task_id: "quote", title: "Quote", date: day, start: $0[0], end: $0[1], assignee_ids: ["sam"])
+            })
+            XCTAssertEqual(crew.people[0].days[day]?.free, one.next, one.name)
+            XCTAssertEqual(crew.bookings.count, one.booked.count + one.planned.count, one.name)
+        }
+    }
+
+    func testAVisitSomebodyChangedTakesThePlaceOfTheOneWorkedOut() throws {
+        let day = "2026-12-22"
+        func visit(_ task: String, _ start: String) -> FilledVisit {
+            FilledVisit(task_id: task, title: task, date: day, start: start, end: "12:00", assignee_ids: ["sam"])
+        }
+        func saved(_ task: String) -> SavedBooking {
+            SavedBooking(id: task, task_id: task, assignee_id: "sam", date: day, start: "08:00", end: "12:00")
+        }
+        let filled = FilledWeek(
+            people: nil, visits: [visit("paint", "08:00"), visit("fence", "10:00")], save: [saved("paint"), saved("fence")],
+            texts: [], left: 0
+        )
+        let choice = BookingChoice(
+            taskId: "paint", assigneeIds: ["mia"], dates: ["2026-12-23"], times: BookingTimes(start: "09:00", end: "11:00")
+        )
+        let looked = PlannerWeek(today: day, days: [day, "2026-12-23"], people: [], tasks: [], bookings: [], more_tasks: false)
+        let changed = filled.with(["paint": ChosenVisit(choice: choice, looked: looked)])
+        XCTAssertEqual(changed.visits.map(\.task_id), ["fence", "paint"])
+        XCTAssertEqual(changed.visits[1].date, "2026-12-23")
+        XCTAssertEqual(changed.save.map(\.assignee_id), ["sam", "mia"])
+        XCTAssertEqual(changed.texts, ["paint"])
+    }
+
     func testPeopleWhoseDaysAreTheSameShareARowOnEveryClient() throws {
-        let cases = try rowCases()
+        let cases: [RowCase] = try vectors("planner-rows")
         XCTAssertEqual(cases.count, 8)
         for one in cases {
             XCTAssertEqual(one.week.rows(on: one.dates).map { $0.people.map(\.id) }, one.rows, one.name)
@@ -366,6 +420,22 @@ final class PlannerDataTests: XCTestCase {
         XCTAssertEqual(all.usualTimes(task: nil, assigneeId: "ana", dates: ["2027-01-04"]).start, "10:00")
         XCTAssertEqual(all.usualTimes(task: nil, assigneeId: "ana", dates: ["2026-12-24"]).start, "13:00")
         XCTAssertEqual(all.change(for: choice("roof", ["ana"], ["2027-01-04"])).save.map(\.id), ["b9"])
+    }
+
+    func testAPlannedTimeStaysWhenSomebodyGoesAlong() {
+        let week = makeWeek()
+        let day = ["2026-12-24"]
+        let planned = PlannedTime(dates: day, times: BookingTimes(start: "15:00", end: "16:00"))
+        for people in [["ben"], ["ben", "ana"], []] {
+            XCTAssertEqual(week.timesInPlan(planned, who: ["ben"], people: people, dates: day), planned.times)
+        }
+        // Somebody else, and another day, are free at another time. It takes as long as before.
+        XCTAssertEqual(
+            week.timesInPlan(planned, who: ["ben"], people: ["ana"], dates: day), BookingTimes(start: "13:00", end: "14:00")
+        )
+        let friday = week.timesInPlan(planned, who: ["ben"], people: ["ben"], dates: ["2026-12-25"])
+        XCTAssertEqual(friday, BookingTimes(start: friday.start, end: PlannerClock.time(friday.start, plus: 60)))
+        XCTAssertNotEqual(friday, planned.times)
     }
 
     func testMovingOntoADayAlreadyBookedLeavesOneBooking() {

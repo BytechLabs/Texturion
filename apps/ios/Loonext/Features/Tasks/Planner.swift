@@ -191,7 +191,9 @@ struct Planner: View {
     @ViewBuilder
     private var fillWeekSheet: some View {
         if let week {
-            FillWeekSheet(week: week, from: max(monday, today), load: loadFilledWeek) { change, message in
+            FillWeekSheet(
+                week: week, from: max(monday, today), load: loadFilledWeek, loadWeek: loadWeek
+            ) { change, message in
                 filling = false
                 save(change, in: week.days[0], message: message)
             }
