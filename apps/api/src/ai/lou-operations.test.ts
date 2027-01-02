@@ -22,12 +22,17 @@ import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
 import { app } from "../index";
 import {
+  LOU_KEPT_OUT,
+  LOU_KEPT_OUT_WHY,
   LOU_NEVER,
+  LOU_NO_ACTION,
+  LOU_NOT_YET,
   LOU_OPERATIONS,
   LOU_PERSON_ONLY,
   LOU_REACHES,
   louCheckRequest,
   louFieldsNotLous,
+  louKeptOut,
   louOperation,
   louOperationsFor,
   louPressFor,
@@ -224,7 +229,180 @@ describe("the list covers the server", () => {
   it("finds an operation by its route and nothing by a route it may never touch", () => {
     expect(louOperation("PATCH /v1/tasks/:id")?.press).toBe("crew_change");
     expect(louOperation("POST /v1/billing/change-plan")).toBeUndefined();
-    expect(louOperation("DELETE /v1/members/:id")).toBeUndefined();
+    expect(louOperation("PATCH /v1/members/:id")).toBeUndefined();
+    // Taking somebody off the team only takes access away, so it is Lou's to propose (D324).
+    expect(louOperation("DELETE /v1/members/:id")?.press).toBe("careful");
+  });
+});
+
+/** Kept out although nothing about the route says so by itself, each for the reason it stands under. */
+const BY_DECISION: string[] = [
+  // Handing the workspace over, at the steps that ask for no proof themselves.
+  "POST /v1/company/ownership/confirm",
+  "POST /v1/company/ownership/cancel",
+  // Signing a colleague out everywhere.
+  "POST /v1/members/:id/sessions/revoke",
+  // Keys, connections and calendars, also where one is only taken away: what stops working is outside the app.
+  "DELETE /v1/api-keys/:id",
+  "DELETE /v1/calendar/connections/:id",
+  "DELETE /v1/calendar/feed",
+  "POST /v1/company/widget-key/rotate",
+  "DELETE /v1/webhooks/:id",
+  "POST /v1/webhooks/:id/test",
+  // A stop that keeps somebody safe. "It is safe, release it" is the first thing a planted text would say.
+  "POST /v1/attachments/:id/release",
+  "PATCH /v1/company/ai-settings",
+  "POST /v1/contacts/:id/opt-out",
+  "POST /v1/contacts/:id/opt-out/revoke",
+  "DELETE /v1/contacts/:id/opt-out",
+  "POST /v1/conversations/:id/opt-out",
+  "DELETE /v1/conversations/:id/opt-out",
+  "POST /v1/conversations/:id/opt-out-hint",
+  // "I will call this customer back", and nobody else is woken.
+  "POST /v1/on-call/alerts/:id/acknowledge",
+  // A call rings a phone now.
+  "POST /v1/calls/browser",
+  "POST /v1/calls/live/decline-mine",
+  "POST /v1/calls/live/:sessionId/transfer",
+  "POST /v1/calls/live/:sessionId/transfer/ring-me",
+  "POST /v1/calls/live/:sessionId/consult",
+  "POST /v1/calls/live/:sessionId/consult/complete",
+  "POST /v1/calls/live/:sessionId/consult/cancel",
+  "POST /v1/calls/live/:sessionId/ring-me",
+  "POST /v1/calls/live/:sessionId/decline",
+  "POST /v1/webrtc/token",
+];
+
+describe("what is kept out is kept out for a reason, and nothing else is (D324)", () => {
+  /** What a handler calls when the person has to prove who they are before it goes on. */
+  const PROOF = /^(?:requireActionConfirmation|requireStepUpForEnrolled|requireRecentProof|requireSignInProof|requireProofToErase|requireProofToGiveRole|isProofOwed|signInProofRefusal|sendProofCode)$/u;
+  /** What only an owner, whoever pays, or whoever runs the numbers may do. */
+  const NOT_LOUS = new Set(["workspace.own", "billing.manage", "numbers.manage", "contacts.bulk"]);
+  /** A field that carries a secret, whatever it is called beside that. */
+  const SECRET = /(?:^|_)(?:code|token|secret|password|otp|pin|key)(?:$|_)/iu;
+
+  const fieldsIn = (row: LouOperation): string[] => {
+    const found = new Set<string>();
+    const walk = (shape: unknown): void => {
+      if (Array.isArray(shape)) for (const inner of shape) walk(inner);
+      if (typeof shape !== "object" || shape === null || Array.isArray(shape)) return;
+      for (const [key, inner] of Object.entries(shape)) {
+        if (key === "properties" && typeof inner === "object" && inner !== null) for (const field of Object.keys(inner)) found.add(field);
+        walk(inner);
+      }
+    };
+    for (const schema of [row.body, row.query]) if (schema !== null) walk(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }));
+    return [...found];
+  };
+
+  it("gives every reason its words and at least one route, and every route one reason", () => {
+    for (const [why, ops] of Object.entries(LOU_KEPT_OUT)) {
+      expect(ops.length, why).toBeGreaterThan(0);
+      for (const op of ops) expect(louKeptOut(op), op).toBe(why);
+    }
+    expect(Object.keys(LOU_KEPT_OUT_WHY).toSorted()).toEqual(Object.keys(LOU_KEPT_OUT).toSorted());
+    for (const [why, said] of Object.entries(LOU_KEPT_OUT_WHY)) {
+      expect(said.says, why).toMatch(/^[A-Z].{20,200}\.$/u);
+      expect(said.where.length, why).toBeGreaterThan(5);
+      // Words only: no address, and nothing a request could have put there.
+      expect(`${said.says} ${said.where}`, why).not.toMatch(/\/|https?:|[·—–]/u);
+    }
+    expect(louKeptOut("PATCH /v1/tasks/:id")).toBeUndefined();
+    expect(louKeptOut("POST /v1/lou/answers")).toBeUndefined();
+    expect(LOU_NEVER).toHaveLength(Object.values(LOU_KEPT_OUT).flat().length + LOU_NO_ACTION.length + Object.keys(LOU_NOT_YET).length);
+  });
+
+  it("sends the person to the settings page that holds it, by the name all three apps share, or to the record", () => {
+    expect(Object.fromEntries(Object.entries(LOU_KEPT_OUT_WHY).map(([why, said]) => [why, said.section]))).toEqual({
+      own_account: "account",
+      billing: "billing",
+      workspace: "workspace",
+      who_gets_in: "team",
+      numbers: "numbers",
+      payout_account: "payments",
+      keys_and_apps: "webhooks",
+      safety_stops: null,
+      for_good: null,
+      whole_lists: null,
+      own_word: null,
+      calls: null,
+    });
+    // The words name the page as the app does.
+    expect(LOU_KEPT_OUT_WHY.who_gets_in.where).toBe("Settings, Team");
+    expect(LOU_KEPT_OUT_WHY.payout_account.where).toBe("Settings, Getting paid");
+    expect(LOU_KEPT_OUT_WHY.keys_and_apps.where).toBe("Settings, Connections");
+  });
+
+  it("asks for a press each time for what moved over and is more than a person's own mark", () => {
+    for (const op of ["POST /v1/notifications/mark-all-read", "PUT /v1/notification-prefs", "DELETE /v1/calls/:id/voicemail", "DELETE /v1/members/:id", "DELETE /v1/invites/:id", "POST /v1/on-call", "DELETE /v1/on-call/:id"]) {
+      expect(louOperation(op)?.press, op).toBe("careful");
+    }
+    // Settling a visit against a calendar moves or cancels it, so it is the customer's matter too.
+    const settle = louOperation("POST /v1/calendar/attention/:id/resolve");
+    expect(settle === undefined ? null : louCheckRequest(settle, { action: "cancelled" })).toMatchObject({ ok: true, press: "customer_or_money", reaches: ["visit_time"] });
+    // Only the recording goes, so nobody hears of a voicemail in the Trash.
+    const voicemail = louOperation("DELETE /v1/calls/:id/voicemail");
+    expect(voicemail === undefined ? null : louCheckRequest(voicemail, null)).toMatchObject({ ok: true, press: "careful", reaches: [] });
+  });
+
+  it("keeps the list of reasons short", () => {
+    expect(Object.keys(LOU_KEPT_OUT)).toEqual([
+      "own_account",
+      "billing",
+      "workspace",
+      "who_gets_in",
+      "numbers",
+      "payout_account",
+      "keys_and_apps",
+      "safety_stops",
+      "for_good",
+      "whole_lists",
+      "own_word",
+      "calls",
+    ]);
+  });
+
+  it("has no row for a route that asks the person to prove who they are", () => {
+    const asks = LOU_OPERATIONS.filter((row) => [...sourceOf(row.op).calls].some((name) => PROOF.test(name))).map((row) => row.op);
+    expect(asks).toEqual([]);
+    // The names are still the server's own, so a rename cannot empty this test.
+    const everywhere = new Set([...sources.values()].flatMap((routes) => routes.flatMap((route) => [...route.calls])));
+    for (const name of ["requireActionConfirmation", "requireStepUpForEnrolled", "requireRecentProof", "requireSignInProof", "requireProofToErase", "requireProofToGiveRole"]) {
+      expect(everywhere.has(name), name).toBe(true);
+    }
+  });
+
+  it("has no row for what only an owner, whoever pays or whoever runs the numbers may do", () => {
+    expect(LOU_OPERATIONS.filter((row) => NOT_LOUS.has(row.capability)).map((row) => row.op)).toEqual([]);
+  });
+
+  it("has no row whose request carries a code, a token or a secret", () => {
+    const carrying = LOU_OPERATIONS.flatMap((row) => fieldsIn(row).filter((field) => SECRET.test(field)).map((field) => `${row.op} ${field}`));
+    // Named like one and none: what a custom field is kept under, and part of an address.
+    expect(carrying).toEqual(["PUT /v1/contact-fields key", "POST /v1/tasks postal_code", "PATCH /v1/tasks/:id postal_code"]);
+  });
+
+  it("knows each route that is kept out by decision alone, so that the list only grows on purpose", () => {
+    // A route of an ordinary kind: one permission in front that is not an owner's, a body
+    // this file can follow, and no proof asked. Nothing about it says no by itself, so each
+    // one here was looked at and is kept out for the reason it stands under.
+    const ordinary = Object.values(LOU_KEPT_OUT)
+      .flat()
+      .filter((op) => {
+        const [method, path = ""] = op.split(" ");
+        const routes = sources.get(`${method} ${path.slice("/v1".length)}`) ?? [];
+        const [route] = routes;
+        if (route === undefined || routes.length !== 1) return false;
+        const gate = /^requireCapability\("([a-z.]+)"\)$/u.exec(route.gates[0] ?? "")?.[1];
+        return route.gates.length === 1 && gate !== undefined && !NOT_LOUS.has(gate) && !route.readsBodyOtherwise && ![...route.calls].some((name) => PROOF.test(name));
+      });
+    expect(ordinary).toEqual(BY_DECISION);
+  });
+
+  it("keeps apart what nobody would ask for and what is only owed", () => {
+    for (const op of LOU_NO_ACTION) expect(louKeptOut(op), op).toBeUndefined();
+    expect(Object.keys(LOU_NOT_YET)).toEqual(["PATCH /v1/company", "PATCH /v1/numbers/:id/identity", "POST /v1/attachments/:id/report"]);
+    for (const owed of Object.values(LOU_NOT_YET)) expect(owed.length).toBeGreaterThan(40);
   });
 });
 
@@ -295,28 +473,58 @@ describe("what a person must see first follows from what the route may do", () =
     for (const operation of numbers) expect(operation.press, operation.op).toBe("careful");
   });
 
-  it("offers nothing that takes the team, numbers, billing or ownership", () => {
+  it("offers nothing that takes numbers, billing or ownership, and of the team only what takes access away and who is on call", () => {
     const allowed = new Set([
       "conversations.note",
       "conversations.send",
       "conversations.read",
       "settings.manage",
       "records.delete",
+      "team.manage",
+      "workspace.access",
     ]);
     for (const operation of LOU_OPERATIONS) {
       expect(allowed.has(operation.capability), operation.op).toBe(true);
     }
+    const of = (capability: string) => LOU_OPERATIONS.filter((operation) => operation.capability === capability);
+    // Of the team: nobody is let in and no role is given. Each takes a press of its own.
+    expect(of("team.manage").map((operation) => operation.op)).toEqual([
+      "DELETE /v1/members/:id",
+      "DELETE /v1/invites/:id",
+      "POST /v1/on-call",
+      "DELETE /v1/on-call/:id",
+    ]);
+    for (const operation of of("team.manage")) expect(operation.press, operation.op).toBe("careful");
+    // What anybody in the workspace may do is only ever their own: their For you page and their notifications.
+    expect(of("workspace.access").map((operation) => operation.op)).toEqual([
+      "PUT /v1/me/dashboard",
+      "PUT /v1/me/dashboard-layout",
+      "PUT /v1/notification-prefs",
+      "POST /v1/notifications/mark-all-read",
+      "POST /v1/notifications/:id/read",
+      "POST /v1/notifications/mark-read",
+    ]);
     // Only what is a person's own is open to somebody who can read and nothing more:
-    // putting a conversation aside for themselves, and their time off (D335).
-    expect(
-      LOU_OPERATIONS.filter((operation) => operation.capability === "conversations.read").map(
-        (operation) => operation.op,
-      ),
-    ).toEqual([
+    // putting a conversation aside for themselves, what they have read, mute and follow,
+    // their saved views, and their time off (D335).
+    expect(of("conversations.read").map((operation) => operation.op)).toEqual([
       "POST /v1/conversations/:id/snooze",
       "DELETE /v1/conversations/:id/snooze",
+      "POST /v1/conversations/:id/read",
+      "DELETE /v1/conversations/:id/read",
+      "PUT /v1/conversations/:id/mute",
+      "DELETE /v1/conversations/:id/mute",
+      "PUT /v1/conversations/:id/follow",
+      "DELETE /v1/conversations/:id/follow",
       "POST /v1/planner/time-off",
       "DELETE /v1/planner/time-off/:id",
+      "POST /v1/saved-views",
+      "PATCH /v1/saved-views/:id",
+      "DELETE /v1/saved-views/:id",
+      "POST /v1/saved-views/reorder",
+      "PUT /v1/saved-views/default",
+      "POST /v1/tasks/:id/subscription",
+      "DELETE /v1/tasks/:id/subscription",
     ]);
   });
 
@@ -388,8 +596,9 @@ describe("the model can be told what each one takes", () => {
 /** The fields a body may carry at its top, as the route's own schema lists them. */
 function fieldsOf(row: LouOperation): string[] {
   if (row.body === null) return [];
-  const shape = z.toJSONSchema(row.body, { io: "input", unrepresentable: "any" });
-  return Object.keys(shape.properties ?? {}).toSorted();
+  const shape = z.toJSONSchema(row.body, { io: "input", unrepresentable: "any" }) as { properties?: object; anyOf?: { properties?: object }[] };
+  // A body that is one of several shapes takes the fields of each.
+  return [...new Set([shape, ...(shape.anyOf ?? [])].flatMap((way) => Object.keys(way.properties ?? {})))].toSorted();
 }
 
 /** What one field may be, when the schema lists its values. */
@@ -424,6 +633,13 @@ describe("a change that is no text can still reach a customer", () => {
     "rpc:api_dispatch_publish",
   ];
 
+  /**
+   * A route that calls one of those and still reaches nobody, with why. Only the recording
+   * goes: `api_trash_call` returns before it touches a task when it is asked for the
+   * voicemail alone, and the route asks for nothing else.
+   */
+  const NOT_HEARD = new Set(["DELETE /v1/calls/:id/voicemail"]);
+
   it("has a row say how, wherever the route's own code can end in one", () => {
     const silent: string[] = [];
     const seen = new Set<string>();
@@ -431,11 +647,12 @@ describe("a change that is no text can still reach a customer", () => {
       const { calls } = sourceOf(row.op);
       const heard = HEARD.filter((name) => calls.has(name));
       for (const name of heard) seen.add(name);
-      if (heard.length > 0 && row.reaches === null && row.press !== "customer_or_money") {
+      if (heard.length > 0 && row.reaches === null && row.press !== "customer_or_money" && !NOT_HEARD.has(row.op)) {
         silent.push(`${row.op} (${heard.join(", ")})`);
       }
     }
     expect(silent).toEqual([]);
+    for (const op of NOT_HEARD) expect(HEARD.filter((name) => sourceOf(op).calls.has(name)), op).toEqual(["rpc:api_trash_call"]);
     // Each name is still what the server calls, so a rename cannot empty this test.
     expect([...seen].toSorted()).toEqual(HEARD.toSorted());
   });

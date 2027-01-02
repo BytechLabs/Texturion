@@ -3135,6 +3135,85 @@ describe("what a card is told, on the real database", () => {
       await expect(through(`proposals/${card?.id}/undo`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "gone", code: null } });
     });
 
+    it("does what is only a person's own with one press for the set: read, followed, muted, a task followed, and for nobody else", async () => {
+      clear();
+      restore();
+      const mine = (who: string) => `conversation_id = '${OPEN_TALK}' and user_id = '${who}'`;
+      const prefs = (who: string) => h.sql(`copy (select muted, muted_until is not null, followed from public.conversation_member_prefs where ${mine(who)}) to stdout;`).trim();
+      const read = (who: string) => h.sql(`copy (select count(*) from public.conversation_reads where ${mine(who)}) to stdout;`).trim();
+      const follows = () => h.sql(`copy (select count(*) from public.task_subscribers where task_id = '${VALVE}' and user_id = '${MEMBER_ID}' and unsubscribed_at is null) to stdout;`).trim();
+      const wipe = () =>
+        h.sql(`
+          delete from public.conversation_member_prefs where conversation_id = '${OPEN_TALK}';
+          delete from public.conversation_reads where conversation_id = '${OPEN_TALK}';
+          delete from public.task_subscribers where task_id = '${VALVE}' and user_id = '${MEMBER_ID}';
+        `);
+      wipe();
+      try {
+        const cards = await waiting("member", [
+          proposal("POST /v1/conversations/:id/read", { id: OPEN_TALK }),
+          proposal("PUT /v1/conversations/:id/follow", { id: OPEN_TALK }),
+          proposal("PUT /v1/conversations/:id/mute", { id: OPEN_TALK }, { duration: "8h" }),
+          proposal("POST /v1/tasks/:id/subscription", { id: VALVE }),
+        ]);
+        expect(cards.map((shown) => shown.card.title)).toEqual(["Mark a conversation as read", "Follow a conversation", "Mute a conversation", "Follow a task"]);
+        expect(cards[2]?.card.lines).toEqual([{ label: "For", now: [{ text: "Eight hours", which: null, quoted: false }], was: null, words: false, kept: false }]);
+        const ids = cards.map((shown) => shown.id);
+        const pressed = await through(`sets/${cards[0]?.set}/press`, MEMBER_ID, { proposals: ids });
+        // None of them is a change to a record's own fields, so there is nothing for Undo to put back.
+        expect(pressed.json).toEqual({ outcome: "done", results: ids.map((own) => ({ id: own, outcome: "done", code: null, undo: false })), waiting: [] });
+        expect(prefs(MEMBER_ID)).toBe("t\tt\tt");
+        expect(read(MEMBER_ID)).toBe("1");
+        expect(follows()).toBe("1");
+        // Each is the person's own: the owner has read nothing, follows nothing and is not muted.
+        expect(prefs(OWNER_ID)).toBe("");
+        expect(read(OWNER_ID)).toBe("0");
+
+        // And back, each the other way.
+        const back = await waiting("member", [
+          proposal("DELETE /v1/conversations/:id/read", { id: OPEN_TALK }),
+          proposal("DELETE /v1/conversations/:id/follow", { id: OPEN_TALK }),
+          proposal("DELETE /v1/conversations/:id/mute", { id: OPEN_TALK }),
+          proposal("DELETE /v1/tasks/:id/subscription", { id: VALVE }),
+        ]);
+        const again = await through(`sets/${back[0]?.set}/press`, MEMBER_ID, { proposals: back.map((shown) => shown.id) });
+        expect(again.json).toMatchObject({ outcome: "done", results: back.map((shown) => ({ id: shown.id, outcome: "done" })) });
+        // A row that says nothing more is not kept.
+        expect(prefs(MEMBER_ID)).toBe("");
+        expect(follows()).toBe("0");
+      } finally {
+        wipe();
+      }
+    });
+
+    it("moves a voicemail to the Trash with a press of its own and leaves the call, and marks every notification read the same way", async () => {
+      clear();
+      restore();
+      // A call of its own, from a number: a card needs something to call it by.
+      const VOICEMAIL_CALL = id(72);
+      const voicemail = () => h.sql(`copy (select voicemail_deleted_at is not null, deleted_at is not null from public.calls where id = '${VOICEMAIL_CALL}') to stdout;`).trim();
+      h.sql(`
+        insert into public.calls (id, company_id, call_session_id, phone_number_id, caller_e164, outcome, voicemail_seconds, voicemail_transcript)
+        values ('${VOICEMAIL_CALL}', '${OURS}', '${h.runId}-lou-vm-press', '${OPEN_LINE}', '+12125550131', 'voicemail', 7, 'a voicemail to trash');
+      `);
+      try {
+        const [card] = await waiting("owner", [{ ...proposal("DELETE /v1/calls/:id/voicemail", { id: VOICEMAIL_CALL }), press: "careful" }]);
+        expect(card?.card).toMatchObject({ title: "Move a voicemail to the Trash", press: "careful", hears: [] });
+        expect(JSON.stringify(card?.card)).not.toContain(VOICEMAIL_CALL);
+        // One press for a set does not cover it.
+        await expect(through(`sets/${card?.set}/press`, OWNER_ID, { proposals: [card?.id] })).resolves.toMatchObject({ json: { outcome: "gone" } });
+        expect(voicemail()).toBe("f\tf");
+        await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+        expect(voicemail()).toBe("t\tf");
+
+        const [all] = await waiting("member", [{ ...proposal("POST /v1/notifications/mark-all-read", {}), press: "careful" }]);
+        expect(all?.card).toMatchObject({ title: "Mark all your notifications as read", about: null });
+        await expect(through(`proposals/${all?.id}/press`, MEMBER_ID)).resolves.toEqual({ status: 200, json: { outcome: "done", code: null, undo: false } });
+      } finally {
+        h.sql(`delete from public.calls where id = '${VOICEMAIL_CALL}';`);
+      }
+    });
+
     it("records a change made by a press with the device and the place of the person who pressed", async () => {
       clear();
       restore();

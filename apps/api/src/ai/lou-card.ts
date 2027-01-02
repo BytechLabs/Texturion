@@ -205,6 +205,10 @@ function fieldsOf(operation: LouOperation): LouCardFields {
     // At least one way of putting it together must need only what can be shown.
     const needed = (way: Record<string, unknown>): string[] => (Array.isArray(way.required) ? way.required.map(String) : []);
     if (ways.length > 0 && !ways.some((way) => needed(way).every((field) => shown.has(field) && !unshown.has(field)))) offered = false;
+    // A PUT sets the whole of something, so what it leaves out is cleared. One that may
+    // leave a field out is not offered until the server fills in what is stored (D324).
+    const mayLeaveOut = (way: Record<string, unknown>): boolean => Object.keys(isRecord(way.properties) ? way.properties : {}).some((field) => !needed(way).includes(field));
+    if (operation.op.startsWith("PUT ") && part === shape.body && ways.some(mayLeaveOut)) offered = false;
   }
   for (const field of unshown) shown.delete(field);
   return { shown, unshown: [...unshown].toSorted(), offered };

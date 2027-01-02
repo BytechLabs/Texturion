@@ -82,7 +82,7 @@ interface MembershipRow {
  * normalisation is unreachable — it is the belt on a route that writes to the
  * table holding roles.
  */
-const dashboardHiddenSchema = z.object({
+export const dashboardHiddenSchema = z.object({
   hidden: z.array(z.enum(DASHBOARD_PANEL_IDS)).max(DASHBOARD_PANEL_IDS.length),
 });
 
@@ -90,7 +90,7 @@ const dashboardHiddenSchema = z.object({
 const RETIRED_LAYOUT_PANEL_IDS = ["unread"] as const;
 
 /** #736 — PUT /v1/me/dashboard-layout body. Null puts the default back. */
-const dashboardLayoutSchema = z.object({
+export const dashboardLayoutSchema = z.object({
   layout: z
     .object({
       panels: z

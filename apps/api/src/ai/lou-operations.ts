@@ -1,15 +1,18 @@
 /**
- * Everything Lou may propose, and everything it may never touch (D267).
+ * Everything Lou may propose, and the little it may never touch (D267, D324).
  *
  * Lou changes nothing by itself. It writes down a request to one of the routes below,
  * a person presses, and the server sends that request through the route as that person,
  * so the route's own permission check and body rules decide. Each row therefore carries
  * the route's own capability and the very schema its handler parses: the test beside
  * this file reads the routes and fails when either differs, and when a new route that
- * changes something is in neither list.
+ * changes something is on no list.
  *
- * A new route starts in `LOU_NEVER`. Moving one up is a decision about what a person
- * must see before it happens, so make it on purpose.
+ * Lou may propose whatever a person can do in the app (D324). So a new route gets a row
+ * here, with the press that a person must see before it happens. It goes on `LOU_KEPT_OUT`
+ * only for one of the reasons written there, and the test beside this file refuses a row
+ * for a route of a kind that is kept out: one that asks the person to prove who they are,
+ * one only an owner or whoever pays may use, one with no permission in front of it.
  *
  * The route alone does not say what a person must see. Moving a visit is a change to
  * a task, and it can end in a text to the customer who was told the old time. So a
@@ -19,7 +22,7 @@
  */
 import { z } from "zod";
 
-import type { Capability, MemberRole } from "@loonext/shared";
+import type { Capability, MemberRole, SettingsSectionId } from "@loonext/shared";
 import { roleHasCapability } from "@loonext/shared";
 
 import {
@@ -28,6 +31,9 @@ import {
 import {
   blockSchema as blockedSendersBlockSchema,
 } from "../routes/blocked-senders";
+import {
+  attentionResolutionSchema as calendarAttentionResolutionSchema,
+} from "../routes/calendar-connections";
 import {
   composeSchema as composeComposeSchema,
 } from "../routes/compose";
@@ -45,6 +51,7 @@ import {
 import {
   attachTagSchema as conversationsAttachTagSchema,
   bulkSchema as conversationsBulkSchema,
+  muteSchema as conversationsMuteSchema,
   noteSchema as conversationsNoteSchema,
   patchSchema as conversationsPatchSchema,
   snoozeSchema as conversationsSnoozeSchema,
@@ -62,6 +69,10 @@ import {
   patchSchema as leadSourcesPatchSchema,
 } from "../routes/lead-sources";
 import {
+  dashboardHiddenSchema as meDashboardHiddenSchema,
+  dashboardLayoutSchema as meDashboardLayoutSchema,
+} from "../routes/me";
+import {
   messagePatchSchema as messagesMessagePatchSchema,
   sendSchema as messagesSendSchema,
 } from "../routes/messages";
@@ -69,6 +80,14 @@ import {
   paidSchema as moneyOwedPaidSchema,
   recordSchema as moneyOwedRecordSchema,
 } from "../routes/money-owed";
+import {
+  markOneReadSchema as notificationsMarkOneReadSchema,
+  markReadSchema as notificationsMarkReadSchema,
+  prefsSchema as notificationsPrefsSchema,
+} from "../routes/notifications";
+import {
+  shiftSchema as onCallShiftSchema,
+} from "../routes/on-call";
 import {
   createSchema as paymentsCreateSchema,
 } from "../routes/payments";
@@ -84,6 +103,12 @@ import {
   editDraftSchema as quotesEditDraftSchema,
   remindersSchema as quotesRemindersSchema,
 } from "../routes/quotes";
+import {
+  createSchema as savedViewsCreateSchema,
+  defaultSchema as savedViewsDefaultSchema,
+  patchSchema as savedViewsPatchSchema,
+  reorderSchema as savedViewsReorderSchema,
+} from "../routes/saved-views";
 import {
   dropOffersSchema as scheduledMessagesDropSchema,
   restoreSchema as scheduledMessagesRestoreSchema,
@@ -113,6 +138,9 @@ import {
   taskBulkSchema as tasksTaskBulkSchema,
   taskTagBodySchema as tasksTaskTagBodySchema,
 } from "../routes/tasks";
+import {
+  offboardSchema as teamOffboardSchema,
+} from "../routes/team";
 import {
   createSchema as templatesCreateSchema,
   patchSchema as templatesPatchSchema,
@@ -199,8 +227,9 @@ export interface LouOperation {
   readonly reaches: LouReachRule | null;
   /**
    * Body fields Lou is not told of and may not send, beside `LOU_PERSON_ONLY`: a phone
-   * number nobody has saved, "everything that matches" in place of named rows, and a
-   * customer's time zone, which decides when a text counts as late at night.
+   * number nobody has saved, "everything that matches" in place of named rows, a
+   * customer's time zone, which decides when a text counts as late at night, and a mute's
+   * end as a time, where no time at all means for good: Lou picks one of the lengths.
    */
   readonly withheld: readonly string[];
 }
@@ -230,6 +259,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("DELETE /v1/attachments/:id", "careful", "conversations.note", "Move a file on a note, comment or task to the Trash.", null),
   row("POST /v1/blocked-senders", "careful", "conversations.note", "Block a phone number from texting or calling the business.", blockedSendersBlockSchema),
   row("DELETE /v1/blocked-senders/:id", "careful", "conversations.note", "Unblock a phone number.", null),
+  row("POST /v1/calendar/attention/:id/resolve", "customer_or_money", "conversations.note", "Settle a visit that the app and a connected calendar disagree on: keep one, move it or cancel it.", calendarAttentionResolutionSchema, null, VISIT),
+  row("DELETE /v1/calls/:id/voicemail", "careful", "records.delete", "Move a call's voicemail to the Trash. The call stays.", null),
   row("POST /v1/conversations", "customer_or_money", "conversations.send", "Start a conversation with a saved customer by sending a first text.", composeComposeSchema, null, { withheld: ["phone_e164"] }),
   row("POST /v1/contacts", "careful", "conversations.note", "Add a customer, or change the saved one who has that number.", contactsCreateSchema),
   row("PATCH /v1/contacts/:id", "crew_change", "conversations.note", "Change a customer: name, email, notes, lead source or custom fields.", contactsPatchSchema, null, { withheld: ["timezone"] }),
@@ -253,6 +284,12 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("DELETE /v1/conversations/:id/snooze", "crew_change", "conversations.read", "Bring a conversation back now.", null),
   row("POST /v1/conversations/:id/tags", "crew_change", "conversations.note", "Put a tag on a conversation.", conversationsAttachTagSchema),
   row("DELETE /v1/conversations/:id/tags/:tag_id", "crew_change", "conversations.note", "Take a tag off a conversation.", null),
+  row("POST /v1/conversations/:id/read", "crew_change", "conversations.read", "Mark a conversation as read for this person.", null),
+  row("DELETE /v1/conversations/:id/read", "crew_change", "conversations.read", "Mark a conversation as unread for this person.", null),
+  row("PUT /v1/conversations/:id/mute", "crew_change", "conversations.read", "Stop this person's notifications about a conversation, for a while or for good.", conversationsMuteSchema, null, { withheld: ["until"] }),
+  row("DELETE /v1/conversations/:id/mute", "crew_change", "conversations.read", "Let a conversation notify this person again.", null),
+  row("PUT /v1/conversations/:id/follow", "crew_change", "conversations.read", "Have this person told about everything in a conversation.", null),
+  row("DELETE /v1/conversations/:id/follow", "crew_change", "conversations.read", "Stop following a conversation.", null),
   row("PUT /v1/dispatch/shifts", "careful", "settings.manage", "Set a crew member's shift on a weekday.", dispatchShiftRequest),
   row("POST /v1/dispatch/publish", "customer_or_money", "conversations.note", "Publish a plan for the days: who does which task and when. The crew is told. Texts to customers are only offered.", dispatchRequest, null, VISIT),
   row("POST /v1/tasks/:id/photos/share", "customer_or_money", "conversations.send", "Make a link a customer can open to see a task's photos.", jobPhotosShareSchema),
@@ -261,12 +298,22 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("DELETE /v1/tasks/:id/photos/share", "customer_or_money", "conversations.send", "Turn off the customer's link to a task's photos.", null),
   row("POST /v1/lead-sources", "careful", "settings.manage", "Add a place leads come from.", leadSourcesCreateSchema),
   row("PATCH /v1/lead-sources/:id", "careful", "settings.manage", "Rename or retire a lead source.", leadSourcesPatchSchema),
+  row("PUT /v1/me/dashboard", "crew_change", "workspace.access", "Hide or show panels on this person's For you page.", meDashboardHiddenSchema),
+  row("PUT /v1/me/dashboard-layout", "crew_change", "workspace.access", "Arrange the panels on this person's For you page.", meDashboardLayoutSchema),
+  row("DELETE /v1/members/:id", "careful", "team.manage", "Take somebody off the team, and say who gets their open work.", null, teamOffboardSchema),
+  row("DELETE /v1/invites/:id", "careful", "team.manage", "Take back an invitation nobody has used.", null),
   row("POST /v1/messages/send", "customer_or_money", "conversations.send", "Send a text to the customer in a conversation.", messagesSendSchema),
   row("POST /v1/messages/:id/retry", "customer_or_money", "conversations.send", "Send again a text that failed.", null),
   row("PATCH /v1/messages/:id", "crew_change", "conversations.note", "Mark a text done, pin it, or change the words of your own note.", messagesMessagePatchSchema, null, {
     reaches: { by: "fields", quiet: ["pinned", "body"], reach: { done: DONE } },
   }),
   row("POST /v1/conversations/:id/payments", "customer_or_money", "conversations.send", "Record money a customer paid.", moneyOwedRecordSchema),
+  row("PUT /v1/notification-prefs", "careful", "workspace.access", "Set how and when this person is notified.", notificationsPrefsSchema),
+  row("POST /v1/notifications/mark-all-read", "careful", "workspace.access", "Mark every one of this person's notifications as read.", null),
+  row("POST /v1/notifications/:id/read", "crew_change", "workspace.access", "Mark one of this person's notifications as read.", notificationsMarkOneReadSchema),
+  row("POST /v1/notifications/mark-read", "crew_change", "workspace.access", "Mark this person's notifications up to a time as read.", notificationsMarkReadSchema),
+  row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
+  row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
   row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Mark a payment request as not paid after all.", null),
   row("POST /v1/payment-requests/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder to pay.", null),
@@ -291,6 +338,11 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("PATCH /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Change a scheduled text: its words or its time.", scheduledMessagesUpdateSchema),
   row("DELETE /v1/scheduled-messages/:id", "customer_or_money", "conversations.send", "Cancel a scheduled text.", null),
   row("POST /v1/scheduled-messages/:id/restore", "customer_or_money", "conversations.send", "Put a cancelled scheduled text back.", scheduledMessagesRestoreSchema),
+  row("POST /v1/saved-views", "crew_change", "conversations.read", "Save a view: a list with its filters, for this person or shared with the crew.", savedViewsCreateSchema),
+  row("PATCH /v1/saved-views/:id", "crew_change", "conversations.read", "Rename a saved view, change its filters or who sees it.", savedViewsPatchSchema),
+  row("DELETE /v1/saved-views/:id", "crew_change", "conversations.read", "Delete a saved view.", null),
+  row("POST /v1/saved-views/reorder", "crew_change", "conversations.read", "Put this person's saved views in another order.", savedViewsReorderSchema),
+  row("PUT /v1/saved-views/default", "crew_change", "conversations.read", "Choose the view a list opens with for this person.", savedViewsDefaultSchema),
   row("PATCH /v1/tags/:id", "crew_change", "conversations.note", "Rename or recolour a tag.", tagsPatchSchema),
   row("DELETE /v1/tags/:id", "careful", "settings.manage", "Delete a tag everywhere.", null),
   row("POST /v1/tags/:id/merge", "careful", "settings.manage", "Merge one tag into another.", tagsMergeSchema),
@@ -327,6 +379,8 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   }),
   row("POST /v1/tasks/:id/tags", "crew_change", "conversations.note", "Put a label on a task.", tasksTaskTagBodySchema),
   row("DELETE /v1/tasks/:id/tags/:tag_id", "crew_change", "conversations.note", "Take a label off a task.", null),
+  row("POST /v1/tasks/:id/subscription", "crew_change", "conversations.read", "Have this person told about changes to a task.", null),
+  row("DELETE /v1/tasks/:id/subscription", "crew_change", "conversations.read", "Stop telling this person about changes to a task.", null),
   row("PUT /v1/tasks/:id/confirmation", "customer_or_money", "conversations.note", "Record whether the customer confirmed the visit.", tasksConfirmationSchema),
   row("PUT /v1/tasks/:id/reminders", "customer_or_money", "conversations.note", "Stop or restart the texts a customer gets about a task.", tasksRemindersSchema),
   row("DELETE /v1/tasks/:id", "customer_or_money", "records.delete", "Move a task to the Trash.", null, null, VISIT),
@@ -347,173 +401,222 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
 ];
 
 /**
- * Routes that change something and that Lou never proposes: the plan and its payment,
- * the team, numbers and their registration, ownership, sign-in and security, keys and
- * webhooks, letting an app in, opt-outs, permanent deletion, imports and exports, live
- * calls, a person's own preferences, and the helpers that only draft.
+ * Why a route that changes something is not Lou's to propose (D324). The list is short on
+ * purpose, and each reason is one a person would give: it is their own account, their
+ * money, who they let in, a stop that keeps somebody safe, or something only they can say.
+ *
+ * `says` is for the model, so that Lou can tell the person what it is instead of only
+ * saying no. `section` is the settings page where the person does it themselves, by the
+ * id all three apps share, or null where it is done on the record itself. An app makes
+ * its own link from the id: no address and no value of Lou's is ever part of it.
  */
-export const LOU_NEVER: readonly string[] = [
-  "DELETE /v1/account",
-  "POST /v1/api-keys",
-  "DELETE /v1/api-keys/:id",
-  "POST /v1/app-requests",
-  "POST /v1/app-requests/:id/allow",
-  "POST /v1/app-requests/look",
-  "POST /v1/app-requests/:id/refuse",
-  "POST /v1/attachments/:id/report",
-  "POST /v1/attachments/:id/release",
+export type LouKeptOutWhy =
+  | "own_account"
+  | "billing"
+  | "workspace"
+  | "who_gets_in"
+  | "numbers"
+  | "payout_account"
+  | "keys_and_apps"
+  | "safety_stops"
+  | "for_good"
+  | "whole_lists"
+  | "own_word"
+  | "calls";
+
+export const LOU_KEPT_OUT_WHY: Readonly<Record<LouKeptOutWhy, { readonly says: string; readonly section: SettingsSectionId | null; readonly where: string }>> = {
+  own_account: { says: "Their own account: name, language, how they sign in, two-step sign-in, signed-in devices, deleting the account.", section: "account", where: "Settings, Account" },
+  billing: { says: "The plan and what Loonext charges for it.", section: "billing", where: "Settings, Billing" },
+  workspace: { says: "Closing or leaving the workspace, handing it to somebody else, and its sign-in rules.", section: "workspace", where: "Settings, Workspace" },
+  who_gets_in: { says: "Who is let in and what they may do: invitations, roles, who may use which number.", section: "team", where: "Settings, Team" },
+  numbers: { says: "Getting, moving, registering or giving up a phone number.", section: "numbers", where: "Settings, Numbers" },
+  payout_account: { says: "The account that customers' payments are paid into.", section: "payments", where: "Settings, Getting paid" },
+  keys_and_apps: { says: "Keys, connections, connected apps and calendars.", section: "webhooks", where: "Settings, Connections" },
+  safety_stops: { says: "What keeps somebody safe: a customer's wish not to be texted, a file held as harmful, what AI may do.", section: null, where: "the customer's page, the file itself, or Settings, Lou" },
+  for_good: { says: "Deleting something for good.", section: null, where: "the Trash or the customer's page" },
+  whole_lists: { says: "Bringing in or taking out a whole list: imports, exports, a customer's whole history as a file.", section: null, where: "the Customers page" },
+  own_word: { says: "What only the person can promise or say in their own name: that they will call back, that a customer said yes, a message to Loonext's support.", section: null, where: "the record itself, or Settings, Help" },
+  calls: { says: "Calls and recordings: ringing somebody, a live call, a voicemail greeting.", section: null, where: "the app's phone" },
+};
+
+/**
+ * Routes that change something and that Lou never proposes, by the reason. A route
+ * joins one of these only for its reason. Anything else a person can do gets a row
+ * above.
+ */
+export const LOU_KEPT_OUT: Readonly<Record<LouKeptOutWhy, readonly string[]>> = {
+  own_account: [
+    "DELETE /v1/account",
+    "PATCH /v1/me",
+    "POST /v1/mfa/proof",
+    "DELETE /v1/mfa",
+    "POST /v1/mfa/recovery-codes",
+    "POST /v1/mfa/recover",
+    "POST /v1/sessions/revoke",
+    "POST /v1/recovery/vouch",
+  ],
+  billing: [
+    "POST /v1/billing/checkout",
+    "POST /v1/billing/confirm-checkout",
+    "POST /v1/billing/cancellation-reason",
+    "POST /v1/billing/dismiss-winback",
+    "POST /v1/billing/portal",
+    "POST /v1/billing/change-plan",
+    "POST /v1/billing/cancel-plan-change",
+    "POST /v1/billing/prepay",
+    "POST /v1/billing/pause",
+    "POST /v1/billing/resume",
+    "POST /v1/billing/held-numbers/:id/reinstate",
+    "POST /v1/billing/modules",
+    "POST /v1/exports/usage",
+    "POST /v1/referrals/dismiss",
+  ],
+  workspace: [
+    "POST /v1/companies",
+    "DELETE /v1/company",
+    "POST /v1/company/reopen",
+    "PUT /v1/company/mfa",
+    "DELETE /v1/members/me",
+    "POST /v1/company/ownership/backup",
+    "POST /v1/company/ownership/confirm-code",
+    "POST /v1/company/ownership/confirm",
+    "POST /v1/company/ownership/offer",
+    "POST /v1/company/ownership/claim",
+    "POST /v1/company/ownership/accept",
+    "POST /v1/company/ownership/cancel",
+  ],
+  who_gets_in: [
+    "POST /v1/invites",
+    "POST /v1/invites/:id/resend",
+    "PATCH /v1/invites/:id",
+    "POST /v1/invites/accept",
+    "PATCH /v1/members/:id",
+    "POST /v1/members/:id/sessions/revoke",
+    "PUT /v1/numbers/:id/access/people/:userId",
+    "PUT /v1/numbers/:id/access",
+  ],
+  numbers: [
+    "POST /v1/numbers/provision",
+    "DELETE /v1/numbers/:id",
+    "POST /v1/numbers/:id/remediate",
+    "POST /v1/port-requests/check",
+    "POST /v1/port-requests",
+    "PUT /v1/port-requests/:id",
+    "PUT /v1/port-requests/:id/documents",
+    "POST /v1/port-requests/:id/submit",
+    "POST /v1/port-requests/:id/resubmit",
+    "POST /v1/port-requests/:id/cancel",
+    "PUT /v1/registration",
+    "POST /v1/registration/submit",
+    "POST /v1/registration/otp",
+    "POST /v1/registration/otp/resend",
+    "POST /v1/registration/enable-us",
+    "POST /v1/text-enablements",
+    "PUT /v1/text-enablements/:id/documents",
+    "POST /v1/text-enablements/:id/resubmit",
+    "POST /v1/text-enablements/:id/verification-codes",
+    "POST /v1/text-enablements/:id/verification-codes/verify",
+    "POST /v1/text-enablements/:id/cancel",
+  ],
+  payout_account: ["POST /v1/payments/account/onboarding"],
+  keys_and_apps: [
+    "POST /v1/api-keys",
+    "DELETE /v1/api-keys/:id",
+    "POST /v1/app-requests",
+    "POST /v1/app-requests/:id/allow",
+    "POST /v1/app-requests/look",
+    "POST /v1/app-requests/:id/refuse",
+    "POST /v1/calendar/connections/:provider/authorize",
+    "POST /v1/calendar/connections/:provider/finish",
+    "DELETE /v1/calendar/connections/:id",
+    "POST /v1/calendar/feed",
+    "DELETE /v1/calendar/feed",
+    "POST /v1/company/widget-key/rotate",
+    "POST /v1/webhooks",
+    "PATCH /v1/webhooks/:id",
+    "DELETE /v1/webhooks/:id",
+    "POST /v1/webhooks/:id/secret",
+    "POST /v1/webhooks/:id/test",
+  ],
+  safety_stops: [
+    "POST /v1/attachments/:id/release",
+    "PATCH /v1/company/ai-settings",
+    "POST /v1/contacts/:id/opt-out",
+    "POST /v1/contacts/:id/opt-out/revoke",
+    "DELETE /v1/contacts/:id/opt-out",
+    "POST /v1/conversations/:id/opt-out",
+    "DELETE /v1/conversations/:id/opt-out",
+    "POST /v1/conversations/:id/opt-out-hint",
+  ],
+  for_good: ["POST /v1/contacts/:id/erase", "DELETE /v1/trash/:kind/:id", "DELETE /v1/voicemail-greetings/:id"],
+  whole_lists: ["POST /v1/contacts/import", "POST /v1/contacts/import-vcard", "POST /v1/contacts/:id/document", "POST /v1/exports"],
+  own_word: ["POST /v1/on-call/alerts/:id/acknowledge", "POST /v1/quotes/:id/accept", "POST /v1/support"],
+  calls: [
+    "POST /v1/calls/browser",
+    "POST /v1/calls/live/decline-mine",
+    "POST /v1/calls/live/:sessionId/transfer",
+    "POST /v1/calls/live/:sessionId/transfer/ring-me",
+    "POST /v1/calls/live/:sessionId/consult",
+    "POST /v1/calls/live/:sessionId/consult/complete",
+    "POST /v1/calls/live/:sessionId/consult/cancel",
+    "POST /v1/calls/live/:sessionId/ring-me",
+    "POST /v1/calls/live/:sessionId/decline",
+    "POST /v1/voicemail-greetings",
+    "POST /v1/voicemail-greetings/capture-call",
+    "POST /v1/webrtc/token",
+  ],
+};
+
+/**
+ * Routes that use POST, PUT or DELETE and that nobody would ask Lou to do: a helper that
+ * only drafts or looks something up, a file on its way up, a device telling the server
+ * that it is there, and Lou's own routes. A press does not press.
+ */
+export const LOU_NO_ACTION: readonly string[] = [
+  "POST /v1/ai/outcome",
   "POST /v1/attachments",
   "POST /v1/attachments/urls",
-  "POST /v1/billing/checkout",
-  "POST /v1/billing/confirm-checkout",
-  "POST /v1/billing/cancellation-reason",
-  "POST /v1/billing/dismiss-winback",
-  "POST /v1/billing/portal",
-  "POST /v1/billing/change-plan",
-  "POST /v1/billing/cancel-plan-change",
-  "POST /v1/billing/prepay",
-  "POST /v1/billing/pause",
-  "POST /v1/billing/resume",
-  "POST /v1/billing/held-numbers/:id/reinstate",
-  "POST /v1/billing/modules",
-  "POST /v1/calendar/attention/:id/resolve",
-  "POST /v1/calendar/connections/:provider/authorize",
-  "POST /v1/calendar/connections/:provider/finish",
-  "DELETE /v1/calendar/connections/:id",
-  "POST /v1/calendar/feed",
-  "DELETE /v1/calendar/feed",
-  "POST /v1/calls/browser",
-  "POST /v1/companies",
-  "POST /v1/company/widget-key/rotate",
-  "PATCH /v1/company/ai-settings",
-  "PATCH /v1/company",
-  "POST /v1/contacts/:id/erase",
-  "POST /v1/contacts/import",
-  "POST /v1/contacts/import-vcard",
-  "POST /v1/contacts/:id/opt-out",
-  "POST /v1/contacts/:id/opt-out/revoke",
-  "DELETE /v1/contacts/:id/opt-out",
-  "POST /v1/ai/outcome",
   "POST /v1/conversations/:id/reply-suggestions",
   "POST /v1/conversations/:id/summary",
   "POST /v1/conversations/:id/wrap-up-transcript",
-  "POST /v1/conversations/:id/read",
-  "DELETE /v1/conversations/:id/read",
-  "PUT /v1/conversations/:id/mute",
-  "DELETE /v1/conversations/:id/mute",
-  "PUT /v1/conversations/:id/follow",
-  "DELETE /v1/conversations/:id/follow",
-  "POST /v1/conversations/:id/opt-out",
-  "DELETE /v1/conversations/:id/opt-out",
-  "POST /v1/conversations/:id/opt-out-hint",
-  "POST /v1/contacts/:id/document",
   "POST /v1/device-push-tokens",
   "DELETE /v1/device-push-tokens",
   "POST /v1/dispatch/preview",
-  "POST /v1/exports",
-  "POST /v1/exports/usage",
   "POST /v1/lou/answers",
-  // A person's own press for what Lou proposed. Lou proposes none of them: a press does not press.
   "POST /v1/lou/proposals/:id/press",
   "POST /v1/lou/sets/:id/press",
   "POST /v1/lou/proposals/:id/dismiss",
   "POST /v1/lou/proposals/:id/undo",
-  "POST /v1/calls/live/decline-mine",
-  "POST /v1/calls/live/:sessionId/transfer",
-  "POST /v1/calls/live/:sessionId/transfer/ring-me",
-  "POST /v1/calls/live/:sessionId/consult",
-  "POST /v1/calls/live/:sessionId/consult/complete",
-  "POST /v1/calls/live/:sessionId/consult/cancel",
-  "POST /v1/calls/live/:sessionId/ring-me",
-  "POST /v1/calls/live/:sessionId/decline",
   "POST /v1/me/oriented",
-  "PUT /v1/me/dashboard",
-  "PUT /v1/me/dashboard-layout",
-  "PATCH /v1/me",
   "POST /v1/me/email/retry",
-  "POST /v1/mfa/proof",
-  "DELETE /v1/mfa",
-  "POST /v1/mfa/recovery-codes",
-  "POST /v1/mfa/recover",
-  "PUT /v1/company/mfa",
-  "PUT /v1/notification-prefs",
   "POST /v1/push-subscriptions",
   "DELETE /v1/push-subscriptions/:id",
-  "POST /v1/notifications/mark-all-read",
-  "POST /v1/notifications/:id/read",
-  "POST /v1/notifications/mark-read",
-  "POST /v1/numbers/provision",
-  "DELETE /v1/numbers/:id",
-  "PATCH /v1/numbers/:id/identity",
-  "PUT /v1/numbers/:id/access/people/:userId",
-  "PUT /v1/numbers/:id/access",
-  "POST /v1/numbers/:id/remediate",
-  "POST /v1/on-call",
-  "DELETE /v1/on-call/:id",
-  "POST /v1/on-call/alerts/:id/acknowledge",
-  "POST /v1/company/ownership/backup",
-  "POST /v1/company/ownership/confirm-code",
-  "POST /v1/company/ownership/confirm",
-  "POST /v1/company/ownership/offer",
-  "POST /v1/company/ownership/claim",
-  "POST /v1/company/ownership/accept",
-  "POST /v1/company/ownership/cancel",
-  "POST /v1/payments/account/onboarding",
-  "POST /v1/port-requests/check",
-  "POST /v1/port-requests",
-  "PUT /v1/port-requests/:id",
-  "PUT /v1/port-requests/:id/documents",
-  "POST /v1/port-requests/:id/submit",
-  "POST /v1/port-requests/:id/resubmit",
-  "POST /v1/port-requests/:id/cancel",
-  "POST /v1/quotes/:id/accept",
-  "POST /v1/referrals/dismiss",
-  "PUT /v1/registration",
-  "POST /v1/registration/submit",
-  "POST /v1/registration/otp",
-  "POST /v1/registration/otp/resend",
-  "POST /v1/registration/enable-us",
   "POST /v1/ring-beacons",
-  "POST /v1/saved-views",
-  "PATCH /v1/saved-views/:id",
-  "DELETE /v1/saved-views/:id",
-  "POST /v1/saved-views/reorder",
-  "PUT /v1/saved-views/default",
-  "POST /v1/sessions/revoke",
-  "POST /v1/members/:id/sessions/revoke",
-  "POST /v1/support",
-  "POST /v1/tasks/:id/subscription",
-  "DELETE /v1/tasks/:id/subscription",
   "POST /v1/tasks/enrich",
-  "PATCH /v1/members/:id",
-  "DELETE /v1/members/me",
-  "DELETE /v1/members/:id",
-  "POST /v1/invites",
-  "POST /v1/invites/:id/resend",
-  "PATCH /v1/invites/:id",
-  "DELETE /v1/invites/:id",
-  "POST /v1/invites/accept",
-  "POST /v1/text-enablements",
-  "PUT /v1/text-enablements/:id/documents",
-  "POST /v1/text-enablements/:id/resubmit",
-  "POST /v1/text-enablements/:id/verification-codes",
-  "POST /v1/text-enablements/:id/verification-codes/verify",
-  "POST /v1/text-enablements/:id/cancel",
-  "DELETE /v1/calls/:id/voicemail",
-  "DELETE /v1/trash/:kind/:id",
-  "POST /v1/voicemail-greetings",
-  "POST /v1/voicemail-greetings/capture-call",
-  "DELETE /v1/voicemail-greetings/:id",
-  "POST /v1/webhooks",
-  "PATCH /v1/webhooks/:id",
-  "DELETE /v1/webhooks/:id",
-  "POST /v1/webhooks/:id/secret",
-  "POST /v1/webhooks/:id/test",
-  "POST /v1/webrtc/token",
-  "DELETE /v1/company",
-  "POST /v1/company/reopen",
-  "POST /v1/recovery/vouch",
 ];
+
+/**
+ * Routes a person can use and Lou cannot yet, each with what is owed first. These are
+ * debts and not decisions: the list only gets shorter. Until then they are the person's
+ * to do in the app.
+ */
+export const LOU_NOT_YET: Readonly<Record<string, string>> = {
+  "PATCH /v1/company": "One route sets everything about the workspace, from its name to what customers are texted when nobody answers. It needs a written list of the fields Lou may send, and which of them a customer hears.",
+  "PATCH /v1/numbers/:id/identity": "The same for what a number is called and says: a list of the fields Lou may send.",
+  "POST /v1/attachments/:id/report": "The route reads its note in a way the test beside this file cannot follow.",
+};
+
+/** Every route that changes something and has no row: kept out for a reason, no action at all, or not yet. */
+export const LOU_NEVER: readonly string[] = [...Object.values(LOU_KEPT_OUT).flat(), ...LOU_NO_ACTION, ...Object.keys(LOU_NOT_YET)];
+
+const KEPT_OUT_BY_OP = new Map(
+  (Object.entries(LOU_KEPT_OUT) as [LouKeptOutWhy, readonly string[]][]).flatMap(([why, ops]) => ops.map((op) => [op, why] as const)),
+);
+
+/** Why a route is kept out, or undefined where it is not. */
+export function louKeptOut(op: string): LouKeptOutWhy | undefined {
+  return KEPT_OUT_BY_OP.get(op);
+}
 
 const BY_OP = new Map(LOU_OPERATIONS.map((operation) => [operation.op, operation]));
 

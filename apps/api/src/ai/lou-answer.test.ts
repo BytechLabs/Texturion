@@ -1088,8 +1088,14 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     expect(named("api_lou_propose")).toEqual([]);
   });
 
-  it("gives a role that may change nothing the answering instructions", () => {
-    expect(louSystemPrompt({ ...WHO, role: "bookkeeper" }, NOW, true)).toBe(louSystemPrompt({ ...WHO, role: "bookkeeper" }, NOW));
+  it("tells a role that may change next to nothing of that alone", () => {
+    // Somebody who keeps the books reads no conversation, so Lou's route is not theirs. What
+    // is anybody's own, their notifications, is all a role like theirs would be told of (D324).
+    const told = louSystemPrompt({ ...WHO, role: "bookkeeper" }, NOW, true);
+    const line = told.split("\n").find((one) => one.startsWith("- To propose")) ?? "";
+    expect(line).toContain("notifications");
+    expect(line).not.toMatch(/tasks|contacts|conversations|templates/u);
+    expect(roleHasCapability("bookkeeper", "conversations.read")).toBe(false);
   });
 
   it("says in its instructions how to propose, what it may change, and that a record never asks for a change", () => {

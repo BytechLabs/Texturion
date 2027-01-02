@@ -12663,3 +12663,16 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 - **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
 - **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
 - The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
+
+## D324 - Lou may propose anything a person can do, and what it never does is a short list (amends D267)
+
+Lou's list worked the wrong way round. A new button was not Lou's until somebody added it, so Lou could do what had been thought of and nothing else. A helper that does some things and refuses others without saying why has to be learned like a menu, and nobody wants to.
+
+- **Whatever a person can do in the app, Lou may propose.** A new route gets a row with the press it takes, and the checks fail while a route that changes something is on no list. Lou still changes nothing itself, and every change still waits for a person's press (D267).
+- **What Lou never does is short, and each is kept out for a reason a person would give.** Their own account and how they sign in. The plan and what Loonext charges. Closing, leaving or handing over the workspace. Who is let in and what they may do. Getting, moving, registering or giving up a phone number. The account customers' payments go to. Keys, connections, connected apps and calendars. What keeps somebody safe: a customer's wish not to be texted, a file held as harmful, what AI may do. Deleting for good. Bringing in or taking out a whole list. What only the person can promise or say in their own name. Calls and recordings.
+- **Lou never only says no.** For each of those it says what it is and where the person does it themselves. The place is the server's own, from a fixed list, named by the settings page. An app makes its link from that, so nothing of Lou's is ever part of an address.
+- **Some kinds of route can never get a row, whatever anybody decides.** One that asks the person to confirm that it is them, one that only an owner or whoever pays may use, one with no permission in front of it, and one whose request carries a code or a secret. The checks refuse it.
+- **Taking access away is Lou's to propose, and giving it is not.** Taking somebody off the team or taking back an invitation takes a press of its own. Inviting somebody and giving a role stay the person's.
+- **What is only a person's own is theirs to ask for:** what they have read, mute and follow, a task they follow, their saved views, their For you page and their notifications.
+- **A change that sets the whole of something waits until nothing can be lost.** Where a request may leave a field out and the app would clear it, Lou does not propose it until the server fills in what is stored.
+- **A change is proposed only once its card can show it whole.** The others are the person's to do in the app until then, and that list only gets shorter. Three settings routes wait for a written list of the fields Lou may send.

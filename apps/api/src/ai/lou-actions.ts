@@ -15,8 +15,11 @@ import { louCardFields, louCardShape, louProposable } from "./lou-card";
 import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
 import type { LouOperation, LouPress } from "./lou-operations";
-import { LOU_NEVER, louOperation, louRequestShape } from "./lou-operations";
+import { LOU_KEPT_OUT_WHY, LOU_NO_ACTION, LOU_NOT_YET, louKeptOut, louOperation, louRequestShape } from "./lou-operations";
 import { louPathRows, louRowsShape } from "./lou-proposals";
+
+/** The area to ask about for what is in no area: what only the person does, and where. */
+const ELSEWHERE = "elsewhere";
 
 /** The most operations Lou may ask about in one call. */
 export const LOU_ACTIONS_AT_ONCE = 3;
@@ -75,8 +78,21 @@ function described(operation: LouOperation) {
   };
 }
 
+/**
+ * What a person does themselves, and where, in words for the model: so that Lou can say
+ * what it is and where to go, instead of only that it cannot. The words are the list's
+ * own. Nothing of the request is in them.
+ */
+export function louElsewhere(): string {
+  const lines = Object.values(LOU_KEPT_OUT_WHY).map((why) => `${why.says} Where: ${why.where}.`);
+  return `Lou never does these. The person does them themselves in the app, and you may say where.\n${lines.join("\n")}`;
+}
+
 function whyNot(name: string, role: MemberRole): string {
-  if (LOU_NEVER.includes(name)) return "Lou never does this. The person does it themselves in the app.";
+  const kept = louKeptOut(name);
+  if (kept !== undefined) return `Lou never does this. ${LOU_KEPT_OUT_WHY[kept].says} The person does it themselves: ${LOU_KEPT_OUT_WHY[kept].where}.`;
+  if (LOU_NO_ACTION.includes(name)) return "This is nothing to propose. Answer from what you looked up.";
+  if (Object.hasOwn(LOU_NOT_YET, name)) return "Lou cannot do this yet, so it is the person's to do in the app.";
   const operation = louOperation(name);
   if (operation !== undefined && !roleHasCapability(role, operation.capability)) {
     return "This person's role may not do this.";
@@ -97,7 +113,7 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
     parameters: {
       type: "object",
       properties: {
-        about: { type: "string", description: "An area from your instructions, such as tasks." },
+        about: { type: "string", description: "An area from your instructions, such as tasks. Or elsewhere, for what only the person does and where." },
         names: {
           type: "array",
           description: "Operation names exactly as listed, such as PATCH /v1/tasks/:id.",
@@ -114,8 +130,9 @@ export const louActionsTool: LouTool<{ readonly role: MemberRole }> = {
     if (names.length === 0) {
       const about = typeof input.about === "string" ? input.about.trim().toLowerCase() : "";
       const areas = louActionAreas(role);
+      if (about === ELSEWHERE) return Promise.resolve({ about, not_lous: louElsewhere() });
       if (!areas.includes(about)) {
-        return Promise.reject(new LouToolRefusalError(`Give about, one of: ${areas.join(", ")}. Or give one to three operation names.`));
+        return Promise.reject(new LouToolRefusalError(`Give about, one of: ${areas.join(", ")}. Or give one to three operation names. For what is in none of these, give about: ${ELSEWHERE}.`));
       }
       return Promise.resolve({ about, operations: louActionList(role, about) });
     }

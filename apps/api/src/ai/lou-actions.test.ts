@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { MEMBER_ROLES, roleHasCapability } from "@loonext/shared";
 
-import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool } from "./lou-actions";
+import { LOU_ACTIONS_AT_ONCE, louActionAreas, louActionList, louActionsTool, louElsewhere } from "./lou-actions";
 import { louProposable } from "./lou-card";
 import { LOU_TOOL_RESULT_CHARS, LouToolRefusalError } from "./lou-loop";
-import { LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
+import { LOU_KEPT_OUT_WHY, LOU_NEVER, LOU_OPERATIONS, louOperationsFor } from "./lou-operations";
 
 interface Told {
   actions: { name: string; does: string; press: string; path_ids: Record<string, unknown>; body: unknown; query: unknown }[];
@@ -66,11 +66,12 @@ describe("asking what there is in one area", () => {
   });
 
   it("says which areas there are when the area is not one, and only those of the role", async () => {
-    await expect(louActionsTool.run({ about: "billing" }, { role: "member" })).rejects.toThrow(/^Give about, one of: .*tasks.*\. Or give one to three operation names\.$/u);
+    await expect(louActionsTool.run({ about: "billing" }, { role: "member" })).rejects.toThrow(/^Give about, one of: .*tasks.*\. Or give one to three operation names\. For what is in none of these, give about: elsewhere\.$/u);
     await expect(louActionsTool.run({}, { role: "member" })).rejects.toThrow(LouToolRefusalError);
     expect(louActionAreas("owner")).toContain("templates");
     expect(louActionAreas("member")).not.toContain("templates");
-    expect(louActionAreas("bookkeeper")).toEqual([]);
+    // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
+    expect(louActionAreas("bookkeeper")).toEqual(["notifications"]);
     // Every operation is in exactly one area, so nothing can be proposed that no list shows.
     expect(louActionAreas("owner").map((area) => louActionList("owner", area).split("\n").filter((line) => /^[A-Z]+ \/v1\//u.test(line)).length).reduce((sum, count) => sum + count, 0)).toBe(
       louProposable("owner").length,
@@ -139,12 +140,36 @@ describe("asking what an operation takes", () => {
   });
 
   it("says Lou never does what is on the never list, and gives no shape for it", async () => {
-    const { actions, refused } = await ask(["POST /v1/billing/change-plan", "DELETE /v1/members/:id"]);
+    const { actions, refused } = await ask(["POST /v1/billing/change-plan", "PATCH /v1/members/:id"]);
     expect(actions).toEqual([]);
     expect(refused.map((entry) => entry.why)).toEqual([
-      "Lou never does this. The person does it themselves in the app.",
-      "Lou never does this. The person does it themselves in the app.",
+      "Lou never does this. The plan and what Loonext charges for it. The person does it themselves: Settings, Billing.",
+      "Lou never does this. Who is let in and what they may do: invitations, roles, who may use which number. The person does it themselves: Settings, Team.",
     ]);
+  });
+
+  it("says apart what nobody would propose, what is only owed and what a card cannot show yet", async () => {
+    const { actions, refused } = await ask(["POST /v1/tasks/enrich", "PATCH /v1/company", "DELETE /v1/members/:id"]);
+    expect(actions).toEqual([]);
+    expect(refused.map((entry) => entry.why)).toEqual([
+      "This is nothing to propose. Answer from what you looked up.",
+      "Lou cannot do this yet, so it is the person's to do in the app.",
+      "Loonext cannot show this change to the person in full yet, so it is theirs to do in the app.",
+    ]);
+  });
+
+  it("says what only the person does and where, so that Lou never only says no", async () => {
+    const told = (await louActionsTool.run({ about: "elsewhere" }, { role: "member" })) as { about: string; not_lous: string };
+    expect(told.about).toBe("elsewhere");
+    const lines = told.not_lous.split("\n");
+    expect(lines[0]).toBe("Lou never does these. The person does them themselves in the app, and you may say where.");
+    expect(lines.slice(1)).toHaveLength(Object.keys(LOU_KEPT_OUT_WHY).length);
+    for (const line of lines.slice(1)) expect(line).toMatch(/\. Where: .+\.$/u);
+    expect(told.not_lous).toContain("Where: Settings, Team.");
+    // Words of the list alone: no route, no address, and short enough to read in one go.
+    expect(told.not_lous).not.toMatch(/\/v1\/|https?:/u);
+    expect(told.not_lous.length).toBeLessThan(2000);
+    expect(louElsewhere()).toBe(told.not_lous);
   });
 
   it("refuses an operation the person's role may not do", async () => {

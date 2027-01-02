@@ -151,7 +151,7 @@ interface OwnedCalendarCredentialRow {
   credential_generation: number;
 }
 
-const attentionResolutionSchema = z
+export const attentionResolutionSchema = z
   .object({
     action: z.enum([
       "use_app",
