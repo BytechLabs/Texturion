@@ -39,7 +39,8 @@ final class OnCallTests: XCTestCase {
         func key(_ isAlone: Bool, _ hasHours: Bool, _ calls: String) -> String {
             OnCall.nobodyKey(isAlone: isAlone, hasHours: hasHours, afterHoursCalls: calls)
         }
-        XCTAssertEqual(key(false, true, "ring_everyone"), "domain.onCallNobodyRings")
+        XCTAssertEqual(key(false, true, "on_call_only"), "domain.onCallNobodyRings")
+        XCTAssertEqual(key(false, true, "ring_everyone"), "domain.onCallNobody")
         XCTAssertEqual(key(false, true, "voicemail"), "domain.onCallNobodyVoicemail")
         XCTAssertEqual(key(false, false, "voicemail"), "domain.onCallNobody")
         XCTAssertEqual(key(true, true, "ring_everyone"), "domain.onCallAlone")
@@ -84,7 +85,7 @@ final class OnCallTests: XCTestCase {
             offsetMinutes: toronto
         )
 
-        XCTAssertEqual(local(window.startsAt), "2026-08-07T18:00")
+        XCTAssertEqual(local(window.startsAt), "2026-08-08T09:00")
         XCTAssertEqual(local(window.endsAt), "2026-08-10T08:00")
     }
 
@@ -97,6 +98,17 @@ final class OnCallTests: XCTestCase {
 
         XCTAssertEqual(local(window.startsAt), "2026-08-07T18:00")
         XCTAssertEqual(local(window.endsAt), "2026-08-10T08:00")
+    }
+
+    func testAChoiceSaysBothEndsOrOnlyTheLastWhenItStartsNow() {
+        func line(_ preset: String, _ iso: String) -> String {
+            let now = at(iso)
+            let window = OnCall.window(preset, now: now, offsetMinutes: toronto)
+            return OnCall.windowLine(window, now: now, locale: "en") { String(local($0).dropFirst(5)) }
+        }
+        XCTAssertEqual(line("weekend", "2026-08-05T18:00:00Z"), "08-07T18:00 to 08-10T08:00")
+        XCTAssertEqual(line("weekend", "2026-08-08T13:00:00Z"), "Until 08-10T08:00")
+        XCTAssertEqual(line("week", "2026-08-05T18:00:00Z"), "Until 08-12T14:00")
     }
 
     func testEveryWindowEndsAfterItStartsInEveryTimezoneWeSellTo() {

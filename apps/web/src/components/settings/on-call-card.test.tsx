@@ -8,6 +8,9 @@ import type { CompanyView } from "@/lib/api/types";
 
 import { OnCallCard } from "./on-call-card";
 
+const said = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { success: said, error: vi.fn() } }));
+
 const { crew, create, end, refetch } = vi.hoisted(() => ({
   crew: { members: [] as unknown[], shifts: [] as unknown[], failed: false },
   create: vi.fn(),
@@ -26,10 +29,12 @@ vi.mock("@/lib/api/on-call", () => ({
 }));
 vi.mock("@/lib/api/team", () => ({
   useMembers: () => ({ data: { data: crew.members } }),
+  useWorkers: () => crew.members.filter((member) => member !== PAT),
 }));
 
 const DANA = { user_id: "u-1", display_name: "Dana" };
 const SAM = { user_id: "u-2", display_name: "Sam" };
+const PAT = { user_id: "u-3", display_name: "Pat", role: "read_only" };
 const HOUR = 3_600_000;
 const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
 const COMPANY = {
@@ -62,7 +67,7 @@ describe(OnCallCard, () => {
 
   it("says what after-hours calls do under the current setting", () => {
     crew.members = [DANA, SAM];
-    const card = render(<OnCallCard company={COMPANY} canEdit />);
+    const card = render(<OnCallCard company={{ ...COMPANY, after_hours_calls: "on_call_only" }} canEdit />);
     const line = () => screen.getByText(/Nobody is on call/).textContent;
     expect(line()).toBe("Nobody is on call, so after-hours calls ring everyone.");
     card.rerender(
@@ -70,6 +75,8 @@ describe(OnCallCard, () => {
     );
     expect(line()).toBe("Nobody is on call, so after-hours calls go to voicemail.");
     card.rerender(<OnCallCard company={{ ...COMPANY, business_hours: {} }} canEdit />);
+    expect(line()).toBe("Nobody is on call.");
+    card.rerender(<OnCallCard company={COMPANY} canEdit />);
     expect(line()).toBe("Nobody is on call.");
   });
 
@@ -100,18 +107,38 @@ describe(OnCallCard, () => {
 
   it("asks for the person and the time once the button is pressed", async () => {
     crew.members = [DANA, SAM];
-    create.mockResolvedValue({});
+    create.mockImplementation(async (body: object) => ({ data: { id: "s-9", ...body } }));
     render(<OnCallCard company={COMPANY} canEdit />);
     fireEvent.click(screen.getByRole("button", { name: "Put somebody on call" }));
     expect(
-      screen.getByRole("radio", { name: "Tonight 6 PM until 8 AM tomorrow" }).getAttribute("aria-checked"),
+      screen.getByRole("radio", { name: /^Tonight (Until|.+ to) .*8 AM$/ }).getAttribute("aria-checked"),
     ).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: /The next 7 days/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^The next 7 days Until / }));
     fireEvent.click(screen.getByRole("button", { name: "Put on call" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const [[shift]] = create.mock.calls;
     expect(shift.user_id).toBe("u-1");
+    expect(said.mock.calls).toEqual([[expect.stringMatching(/^Dana is on call until /)]]);
     expect(Date.parse(shift.ends_at) - Date.parse(shift.starts_at)).toBe(7 * 24 * HOUR);
+  });
+
+  it("says when it starts, when that is later", async () => {
+    crew.members = [DANA, SAM];
+    create.mockResolvedValue({ data: { id: "s-9", user_id: "u-1", starts_at: at(5), ends_at: at(19) } });
+    render(<OnCallCard company={COMPANY} canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: "Put somebody on call" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put on call" }));
+    await waitFor(() => expect(said.mock.calls).toEqual([[expect.stringMatching(/^Dana, .+ to /)]]));
+  });
+
+  it("offers only people who answer customers", () => {
+    crew.members = [PAT, DANA, SAM];
+    render(<OnCallCard company={COMPANY} canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: "Put somebody on call" }));
+    const person = screen.getByRole("combobox");
+    expect(person.textContent).toBe("Dana");
+    fireEvent.keyDown(person, { key: "ArrowDown" });
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Dana", "Sam"]);
   });
 
   it("ends a shift from its row", () => {

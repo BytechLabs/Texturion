@@ -179,7 +179,6 @@ export const settingsMoreEn = {
   /* Who is holding the phone tonight (#244) */
   someone: "Someone",
   remove: "Remove",
-  onCallPersonOnCall: "{name} is on call",
   onCallSetFailed: "Could not set that shift",
   onCallEndShift: "End shift",
   onCallRemoveShift: "Remove shift",
@@ -1180,7 +1179,6 @@ export const settingsMoreFr: Translated<typeof settingsMoreEn> = {
 
   someone: "Quelqu'un",
   remove: "Retirer",
-  onCallPersonOnCall: "{name} est de garde",
   onCallSetFailed: "Impossible d'établir ce quart",
   onCallEndShift: "Terminer le quart",
   onCallRemoveShift: "Retirer le quart",

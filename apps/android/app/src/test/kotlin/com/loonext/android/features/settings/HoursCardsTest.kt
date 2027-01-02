@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +43,8 @@ import com.loonext.android.core.model.NumberStatus
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.SubscriptionStatus
 import com.loonext.android.core.net.ApiClient
+import com.loonext.android.ui.common.keepPicture
+import com.loonext.android.ui.theme.LoonextTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -66,6 +67,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The cards on Business hours and Automatic texts: what saves, when, and what stays hidden. */
 private const val DANA =
@@ -78,7 +80,8 @@ private const val ONE_SHIFT =
     """{"id":"s-1","user_id":"user-1","starts_at":"2020-01-01T00:00:00Z","ends_at":"2099-01-01T00:00:00Z"}"""
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h800dp")
 class HoursCardsTest {
 
     @get:Rule
@@ -93,6 +96,7 @@ class HoursCardsTest {
     @Volatile private var shifts = "[]"
     @Volatile private var isSaving = true
     private val shiftBodies = CopyOnWriteArrayList<String>()
+    private val said = CopyOnWriteArrayList<String>()
     private var company by mutableStateOf(
         CompanyView(
             id = "c1",
@@ -120,7 +124,7 @@ class HoursCardsTest {
                 "GET /v1/on-call" -> MockResponse(body = """{"data":$shifts}""")
                 "POST /v1/on-call" -> {
                     shiftBodies += request.body?.utf8().orEmpty()
-                    MockResponse(code = 201, body = ONE_SHIFT)
+                    MockResponse(code = 201, body = """{"data":{"id":"s-9",${shiftBodies.last().drop(1)}}""")
                 }
                 "DELETE /v1/on-call/s-1" -> {
                     shifts = "[]"
@@ -191,10 +195,10 @@ class HoursCardsTest {
             companyId = "c1",
             me = Me(user_id = "user-1", display_name = "Dana", memberships = emptyList()),
             role = role,
-            showMessage = {},
+            showMessage = { said += it },
         )
         compose.setContent {
-            MaterialTheme {
+            LoonextTheme {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { card(scope) }
             }
         }
@@ -516,17 +520,30 @@ class HoursCardsTest {
         assertEquals(1, count(en("domain.onCallNobody")))
         press(en("settingsMore.onCallPut"))
         assertEquals(1, count(en("domain.onCallNoHours")))
+        compose.keepPicture("put-on-call")
         press(en("domain.onCallPresetWeek"))
         press(en("settingsMore.onCallPutConfirm"))
         awaitUntil("the shift") { shiftBodies.isNotEmpty() }
         assertTrue(shiftBodies.single().contains(""""user_id":"user-1""""))
         awaitUntil("the sheet to close") { count(en("settingsMore.onCallPutConfirm")) == 0 }
+        assertTrue(said.single().startsWith("Dana is on call until "))
+    }
+
+    @Test
+    fun `only people who answer customers can be put on call`() {
+        members = TWO_MEMBERS.replace("owner", "read_only")
+        render { OnCallCard(it, company) }
+        awaitUntil("the button") { count(en("settingsMore.onCallPut")) == 1 }
+        press(en("settingsMore.onCallPut"))
+        press(en("settingsMore.onCallPutConfirm"))
+        awaitUntil("the shift") { shiftBodies.isNotEmpty() }
+        assertTrue(shiftBodies.single().contains("user-2"))
     }
 
     @Test
     fun `nobody on call says what an after-hours call does under the current setting`() {
         members = TWO_MEMBERS
-        company = company.copy(business_hours = mapOf("mon" to DayHours("08:00", "17:00")))
+        company = company.copy(business_hours = mapOf("mon" to DayHours("08:00", "17:00")), after_hours_calls = "on_call_only")
         render { OnCallCard(it, company) }
         awaitUntil("the rings line") { count(en("domain.onCallNobodyRings")) == 1 }
         company = company.copy(after_hours_calls = "voicemail")

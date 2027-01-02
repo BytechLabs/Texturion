@@ -37,11 +37,10 @@ const FRAGMENTS: readonly string[] = [
   "on call until",
   "Only an owner or admin can change who is on call.",
   "Tonight",
-  "6 PM until 8 AM tomorrow",
   "This weekend",
-  "Friday 6 PM until Monday 8 AM",
   "The next 7 days",
-  "Starting now",
+  "{start} to {end}",
+  "Until {end}",
   // #244's banner. The claim label is first person on every client because
   // that is what tapping it means, and "has this" is what stops a second
   // person driving out.

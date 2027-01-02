@@ -7,8 +7,11 @@ import type { Locale } from "@loonext/shared";
 import { makeTranslate } from '@/i18n/translate';
 import type { Translate } from '@/i18n/translate';
 
-/** "9 h 30" is one time, so it never breaks over two lines. */
-const unbroken = (text: string) => text.replaceAll(/(?<=\d) h(?: (?=\d))?/g, (joint) => joint.replaceAll(" ", "\u{A0}"));
+/**
+ * "9 h 30" is one time, so it never breaks over two lines. Beside a day the browser writes
+ * "dim. 09 h 30", and alone "9 h 30": French has no zero there.
+ */
+const unbroken = (text: string) => text.replaceAll(/\b0(?=\d\sh)/g, "").replaceAll(/(?<=\d) h(?: (?=\d))?/g, (joint) => joint.replaceAll(" ", "\u{A0}"));
 
 type Moment = Parameters<Intl.DateTimeFormat["formatRange"]>[0];
 

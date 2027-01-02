@@ -22,7 +22,6 @@ enum OnCall {
     struct Preset {
         let key: String
         let label: String
-        let detail: String
     }
 
     /// #228 — how every sentence in this namespace reaches a reader.
@@ -53,18 +52,15 @@ enum OnCall {
         [
             Preset(
                 key: "tonight",
-                label: say("domain.onCallPresetTonight", locale),
-                detail: say("domain.onCallPresetTonightDetail", locale)
+                label: say("domain.onCallPresetTonight", locale)
             ),
             Preset(
                 key: "weekend",
-                label: say("domain.onCallPresetWeekend", locale),
-                detail: say("domain.onCallPresetWeekendDetail", locale)
+                label: say("domain.onCallPresetWeekend", locale)
             ),
             Preset(
                 key: "week",
-                label: say("domain.onCallPresetWeek", locale),
-                detail: say("domain.onCallPresetWeekDetail", locale)
+                label: say("domain.onCallPresetWeek", locale)
             ),
         ]
     }
@@ -72,13 +68,27 @@ enum OnCall {
     /// The English, for the card that has not been handed a reader yet.
     static var presets: [Preset] { localisedPresets() }
 
+    /// When a choice starts and ends. Mirrors `onCallWindowLine` in shared.
+    static func windowLine(
+        _ window: Window, now: Date, locale: String? = nil, time: (String) -> String
+    ) -> String {
+        let end = time(window.endsAt)
+        // Both are written the same way, so the earlier text is the earlier time.
+        if window.startsAt <= iso(now.timeIntervalSince1970) {
+            return AppStrings.translate(locale, "domain.onCallUntilTime", ["end": end])
+        }
+        return AppStrings.translate(
+            locale, "domain.onCallFromTo", ["start": time(window.startsAt), "end": end]
+        )
+    }
+
     /// What happens to a call after hours while nobody is on call, under the
     /// workspace's own setting. With no hours set there is no "after hours".
     /// Mirrors `nobodyOnCallKey` in shared.
     static func nobodyKey(isAlone: Bool, hasHours: Bool, afterHoursCalls: String) -> String {
         let goesToVoicemail = hasHours && afterHoursCalls == "voicemail"
         if isAlone { return goesToVoicemail ? "domain.onCallAloneVoicemail" : "domain.onCallAlone" }
-        if !hasHours { return "domain.onCallNobody" }
+        if !hasHours || afterHoursCalls == "ring_everyone" { return "domain.onCallNobody" }
         return goesToVoicemail ? "domain.onCallNobodyVoicemail" : "domain.onCallNobodyRings"
     }
 
@@ -207,7 +217,8 @@ enum OnCall {
             }
             let friday = startOfLocalDay + Double(daysToFriday) * 86_400
             return Window(
-                startsAt: toUtc(friday + Double(eveningStartHour) * 3_600),
+                // Begun already, it starts now: backdated, it would lie under a shift put down since.
+                startsAt: toUtc(max(localSeconds, friday + Double(eveningStartHour) * 3_600)),
                 endsAt: toUtc(
                     friday + 3 * 86_400 + Double(morningEndHour) * 3_600
                 )

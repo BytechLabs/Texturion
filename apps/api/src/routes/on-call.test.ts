@@ -33,7 +33,7 @@ afterEach(() => {
 function world(
   options: {
     role?: string;
-    members?: { user_id: string }[];
+    members?: { role: string }[];
     acknowledge?: Record<string, unknown>;
     shifts?: Record<string, unknown>[];
     inserted?: Record<string, unknown>[];
@@ -47,7 +47,7 @@ function world(
     membershipResponder(MEMBER_ID, options.role ?? "owner"),
   );
   sb.on("GET", "/rest/v1/company_members", () =>
-    options.members ?? [{ user_id: TECH_ID }],
+    options.members ?? [{ role: "member" }],
   );
   sb.on("POST", "/rest/v1/rpc/api_on_call_rota", () => options.shifts ?? []);
   sb.on("POST", "/rest/v1/on_call_shifts", () =>
@@ -129,6 +129,20 @@ describe("#244 the rota", () => {
     expect(res.status).toBe(422);
   });
 
+  it("ON-4b: a shift that has begun starts now, so it covers the one before it", async () => {
+    const sb = world();
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const sent = () => sb.calls.filter((c) => c.path === "/rest/v1/on_call_shifts").map((c) => c.body);
+    const before = Date.now();
+    await call("POST", "", { user_id: TECH_ID, starts_at: ago(12), ends_at: ago(-40) });
+    const [begun] = sent() as { starts_at: string }[];
+    expect(Date.parse(begun.starts_at)).toBeGreaterThanOrEqual(before);
+
+    const later = ago(-5);
+    await call("POST", "", { user_id: TECH_ID, starts_at: later, ends_at: ago(-19) });
+    expect(sent()[1]).toMatchObject({ starts_at: later });
+  });
+
   it("ON-5: somebody from another crew cannot be put on call", async () => {
     world({ members: [] });
 
@@ -150,6 +164,17 @@ describe("#244 the rota", () => {
     const asked = sb.calls.find((c) => c.path === "/rest/v1/company_members" && c.url.searchParams.has("user_id"));
     expect(asked?.url.searchParams.get("deactivated_at")).toBe("is.null");
     expect(sb.calls.some((c) => c.method === "POST" && c.path === "/rest/v1/on_call_shifts")).toBe(false);
+  });
+
+  it.each(["read_only", "bookkeeper"])("ON-5c: a %s can't be put on call, no call rings them", async (role) => {
+    const sb = world({ members: [{ role }] });
+
+    const res = await call("POST", "", TONIGHT);
+
+    expect(res.status).toBe(422);
+    const body = await res.json<{ error: { message: string } }>();
+    expect(body.error.message).toContain("can't answer customers");
+    expect(sb.calls.some((c) => c.path === "/rest/v1/on_call_shifts")).toBe(false);
   });
 });
 
