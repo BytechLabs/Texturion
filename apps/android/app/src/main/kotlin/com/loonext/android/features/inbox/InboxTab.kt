@@ -195,6 +195,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.loonext.android.features.compose.MergeFields
 import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalContext
 import com.loonext.android.core.model.PhoneNumberSummary
 import com.loonext.android.core.model.hasTeammates
 import com.loonext.android.features.shell.onlyLine
@@ -1652,18 +1653,22 @@ private fun InboxList(
     val startedAudience = remember(me, companyId) {
         startedAudience(me.memberships.firstOrNull { it.company_id == companyId }?.role)
     }
-    var startedSteps by remember(companyId, startedAudience) {
-        mutableStateOf<List<StartedStep>>(emptyList())
+    val startedContext = LocalContext.current
+    var startedSteps by remember(companyId, startedAudience, me.company?.subscription_status) {
+        mutableStateOf(rememberedSteps(startedContext, startedAudience, companyId, me, locale))
     }
     LaunchedEffect(companyId, startedAudience, me.company?.subscription_status, locale) {
-        startedSteps = loadStartedSteps(
+        if (stepsComplete(startedSteps) || readDismissed(startedContext, companyId, startedAudience)) return@LaunchedEffect
+        val steps = loadStartedSteps(
             audience = startedAudience,
             companyId = companyId,
             me = me,
             meRepo = graph.meRepo,
             repo = repo,
             locale = locale,
-        )
+        ) ?: return@LaunchedEffect
+        startedSteps = steps
+        if (steps.isNotEmpty()) keepSteps(startedContext, startedAudience, companyId, me, steps)
     }
     LaunchedEffect(controller) {
         graph.realtime.reconnected.collect { controller.refreshAfterReconnect() }
@@ -1769,9 +1774,8 @@ private fun InboxList(
                             }
                         },
                         // Capped so that at 200% text the card cannot crowd out the list.
-                        modifier = Modifier.cappedAtLargeText(),
+                        modifier = Modifier.padding(bottom = 14.dp).cappedAtLargeText(),
                     )
-                    Spacer(Modifier.height(14.dp))
                 }
                 Box(Modifier.weight(1f)) {
                     when (val current = controller.state) {
