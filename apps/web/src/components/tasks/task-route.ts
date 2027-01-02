@@ -10,9 +10,9 @@ function taskAddress(task: Task): string {
     .join(", ");
 }
 
-/** Every different address, in the order the tasks are listed. */
+/** Every different address they go to themselves, in the order the tasks are listed. */
 export function routeStops(tasks: readonly Task[]): string[] {
-  return [...new Set(tasks.map(taskAddress).filter(Boolean))];
+  return [...new Set(tasks.filter((task) => !task.teammate_visit).map(taskAddress).filter(Boolean))];
 }
 
 export function routeHref(stops: readonly string[]): string {

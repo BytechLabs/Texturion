@@ -6,6 +6,7 @@ import com.loonext.android.core.model.QueuedTask
 import com.loonext.android.features.tasks.exactWhen
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.taskWhen
+import com.loonext.android.features.tasks.teammateTiming
 import com.loonext.android.features.tasks.visitWhen
 import com.loonext.android.ui.common.TimedText
 import com.loonext.android.ui.common.plainText
@@ -27,8 +28,7 @@ internal fun queuedTaskTiming(task: QueuedTask, now: ZonedDateTime, locale: Stri
     val teammate = task.teammate_visit
     val visit = teammate?.let { visitWhen(it.starts_at, now) }
     if (visit != null) {
-        val name = teammate.name ?: say("inbox.teammateFallback")
-        fun line(at: String) = say("inbox.forYouTeammateVisit", "name" to name, "when" to at)
+        fun line(at: String) = teammateTiming(teammate, at, locale)
         return QueuedTaskTiming(TimedText(line(formatWhen(visit, now, locale)), line(exactWhen(visit, locale))), late = false, booked = true)
     }
     val time = taskWhen(task.scheduled_at, task.due_on, task.due_at, now) ?: return null

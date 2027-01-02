@@ -98,6 +98,7 @@ enum A11yFixtureData {
         case "/v1/blocked-senders": return json(page(blockedSenders()))
         case "/v1/tasks" where query.contains("contact_id=ct-") && !query.contains("contact_id=\(contactId)"):
             return json(page([]))
+        case "/v1/tasks" where query.contains("assigned_user_id=me") && query.contains("status=open"): return json(page(ownTasks()))
         case "/v1/tasks": return json(page(query.contains("status=done") ? doneTasks() : openTasks()))
         case "/v1/tasks/enrich": return json(readFromText())
         case "/v1/company/ai-settings": return json([String: Any]())
@@ -295,6 +296,19 @@ enum A11yFixtureData {
             task("t6", "Send quote", ["due_at": time(8, 15), "assigned_user_id": "u3"]),
             task("t7", "Seal deck", ["due_on": taskDateKey(day(24)), "assigned_user_id": NSNull()]),
             task("t8", "Clear drain"),
+        ]
+    }
+
+    /// One person's list: a visit of their own, and two that only a colleague goes to.
+    private static func ownTasks() -> [[String: Any]] {
+        func priya(_ at: String) -> [String: Any] {
+            ["scheduled_at": at, "assignee_ids": ["u1", "u3"], "teammate_visit": ["name": "Priya Nair", "starts_at": at]]
+        }
+        return [
+            task("t2", "Install sink", ["scheduled_at": time(0, 9), "contact": dana(), "addr_street": "41 Bay St"]),
+            task("t4", "Swap panel", priya(time(0, 13)).merging(["contact": dana(), "addr_street": "88 Queen St"]) { $1 }),
+            task("t8", "Clear drain", priya(time(1, 8)).merging(["addr_street": "9 Mill Rd"]) { $1 }),
+            task("t9", "Seal deck", ["scheduled_at": time(8, 8), "assignee_ids": ["u1", "u3"]]),
         ]
     }
 

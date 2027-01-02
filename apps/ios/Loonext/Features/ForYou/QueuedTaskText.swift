@@ -29,8 +29,7 @@ func queuedTaskTiming(_ task: some QueuedTask, clock: TaskClock, locale: String?
         return QueuedTaskTiming(text: TimedText(visible: hold, spoken: hold), late: true)
     }
     if let teammate = task.teammate_visit, let visit = visitWhen(teammate.starts_at, clock: clock) {
-        let name = teammate.name ?? say("inbox.teammateFallback")
-        return timed(visit, booked: true) { say("inbox.forYouTeammateVisit", ["name": name, "when": $0]) }
+        return timed(visit, booked: true) { teammateTiming(teammate, $0, locale: locale) }
     }
     guard let when = taskWhen(
         scheduledAt: task.scheduled_at, dueOn: task.due_on, dueAt: task.due_at, clock: clock

@@ -11,7 +11,7 @@ struct TasksTab: View {
 
     @State private var search = ""
     @State private var searchOpen = false
-    @State private var narrowing = TaskNarrowing()
+    @State private var narrowing: TaskNarrowing
     @State private var loaded: OpenTasks?
     @State private var failure: String?
     @State private var refreshKey = 0
@@ -52,6 +52,13 @@ struct TasksTab: View {
 
     /// The most pages of open tasks the list loads.
     private static let openPages = 10
+
+    init(graph: AppGraph, companyId: String, me: Me) {
+        self.graph = graph
+        self.companyId = companyId
+        self.me = me
+        _narrowing = State(initialValue: TaskNarrowing(who: KeptTaskWho(companyId: companyId, userId: me.user_id).who))
+    }
 
     private var people: [Member] { members.filter { $0.deactivated_at == nil } }
     private var showsPeople: Bool { people.count > 1 }
@@ -126,7 +133,7 @@ struct TasksTab: View {
                     onNew: forWriters { newTask = NewTaskContext() }
                 )
                 TasksFilterRow(
-                    narrowing: $narrowing,
+                    narrowing: Binding(get: { narrowing }, set: narrow),
                     teammates: people.filter { $0.user_id != me.user_id },
                     tags: tags,
                     searchOpen: showsSearch,
@@ -269,15 +276,20 @@ struct TasksTab: View {
     private var emptyState: some View {
         if narrowing.isNarrowed {
             EmptyState(
-                title: text("contactsTasks.emptyFiltered"),
+                title: text(narrowing.isOnlyWhose ? "contactsTasks.emptyTitle" : "contactsTasks.emptyFiltered"),
                 actionTitle: text("contactsTasks.showAllTasks")
             ) {
                 search = ""
-                narrowing = TaskNarrowing()
+                narrow(TaskNarrowing())
             }
         } else {
             EmptyState(title: text("contactsTasks.emptyTitle"), description: text("contactsTasks.emptyBody"))
         }
+    }
+
+    private func narrow(_ next: TaskNarrowing) {
+        if next.who != narrowing.who { KeptTaskWho(companyId: companyId, userId: me.user_id).keep(next.who) }
+        narrowing = next
     }
 
     private func toggleDone() {
@@ -355,6 +367,8 @@ struct TasksTab: View {
         }
         async let tagPage = try? await api.tags(companyId: company)
         if let page = try? await api.members(companyId: company) { members = page.data }
+        // Nobody can pick whose tasks when working alone, so nothing may stay hidden behind it.
+        if people.count == 1 { narrowing.who = .everyone }
         tags = await tagPage?.data ?? []
     }
 

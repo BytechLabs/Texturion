@@ -15,6 +15,7 @@ import type { Translate } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
 import { useCompleteForYouTask } from "@/lib/api/for-you";
 import type { ForYouTask, ForYouTriageTask } from "@/lib/api/types";
+import { firstName } from "@/lib/format/first-name";
 import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,7 @@ function taskTiming(task: Partial<ForYouTask>, clock: TaskClock, t: Translate): 
   const { teammate_visit: visit } = task;
   if (visit) {
     const text = t("inbox.forYouTeammateVisit", {
-      name: visit.name ?? t("inbox.teammateFallback"),
+      name: firstName(visit.name) ?? t("inbox.teammateFallback"),
       when: formatWhen(visitWhen(visit.starts_at, clock), clock, t),
     });
     return { text, booked: true, late: false };
@@ -43,6 +44,9 @@ function taskTiming(task: Partial<ForYouTask>, clock: TaskClock, t: Translate): 
     ? { text: t("inbox.forYouWhyOverdueSince", said), booked: false, late: true }
     : { text: t("tasks.dueWhen", said), booked: false, late: false };
 }
+
+/** Somebody else goes that day. */
+const isTeammates = ({ teammate_visit: visit }: Partial<ForYouTask>) => Boolean(visit);
 
 /** When it happens, then who and where. */
 function taskDetail(task: Partial<ForYouTask>, clock: TaskClock, t: Translate): React.ReactNode {
@@ -95,7 +99,7 @@ export function MyTaskRow({ task }: { task: ForYouTask }) {
   if (!canWrite) return <OpenTaskRow task={task} />;
   return (
     <TickRow label={t("inbox.forYouCompleteTaskAria", { title: task.title })} busy={complete.isPending} onTick={onComplete}>
-      <Row title={task.title} detail={taskDetail(task, clock, t)} onOpen={() => openTask(task.task_id)} className="pl-3" />
+      <Row title={task.title} quiet={isTeammates(task)} detail={taskDetail(task, clock, t)} onOpen={() => openTask(task.task_id)} className="pl-3" />
     </TickRow>
   );
 }
@@ -138,5 +142,5 @@ function OpenTaskRow({ task }: { task: ForYouTask | ForYouTriageTask }) {
   const t = useT();
   const clock = useTaskClock();
   const { openTask } = useTaskDrawer();
-  return <Row title={task.title} detail={taskDetail(task, clock, t)} onOpen={() => openTask(task.task_id)} />;
+  return <Row title={task.title} quiet={isTeammates(task)} detail={taskDetail(task, clock, t)} onOpen={() => openTask(task.task_id)} />;
 }

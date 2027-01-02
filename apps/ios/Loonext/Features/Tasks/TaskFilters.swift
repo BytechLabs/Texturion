@@ -73,6 +73,9 @@ struct TaskNarrowing: Equatable, Sendable {
 
     var isNarrowed: Bool { self != TaskNarrowing() }
 
+    /// Whether nothing but whose tasks they are makes the list shorter.
+    var isOnlyWhose: Bool { isNarrowed && self == TaskNarrowing(who: who) }
+
     /// How many choices are on in the Filter menu.
     var filterCount: Int { priorities.count + (tagId == nil ? 0 : 1) }
 
@@ -96,5 +99,25 @@ struct TaskNarrowing: Equatable, Sendable {
         filters.priority = Self.priorityChoices.filter { priorities.contains($0) }.map(\.rawValue)
         filters.tagId = tagId
         return filters
+    }
+}
+
+/// Whose list this is on this phone: everybody's tasks, or only somebody's own once they chose that.
+struct KeptTaskWho {
+    private let key: String
+
+    init(companyId: String, userId: String) {
+        key = "tasks_just_me.\(companyId).\(userId)"
+    }
+
+    var who: TaskWho { UserDefaults.standard.bool(forKey: key) ? .me : .everyone }
+
+    /// A look at a colleague's work, or at what nobody has, doesn't change whose list this is.
+    func keep(_ who: TaskWho) {
+        switch who {
+        case .me: UserDefaults.standard.set(true, forKey: key)
+        case .everyone: UserDefaults.standard.removeObject(forKey: key)
+        case .person, .unassigned: break
+        }
     }
 }

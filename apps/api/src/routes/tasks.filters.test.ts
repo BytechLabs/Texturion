@@ -224,6 +224,27 @@ describe("GET /v1/tasks: the #690 filters", () => {
     }
   });
 
+  it("one person's open work goes by their own visits, and work that is done keeps its day", async () => {
+    const FINISHED = "77777777-0000-4000-8000-000000000078";
+    const was = "2027-01-02T16:00:00+00:00";
+    const own = "2027-01-03T16:00:00+00:00";
+    const list = stubRoute(restMatch(env, "GET", "tasks"), () => [
+      taskRow({ scheduled_at: was, done_state: null }),
+      taskRow({ id: FINISHED, scheduled_at: was, done_state: was }),
+    ]);
+    const visits = stubRoute(restMatch(env, "GET", "task_schedule_blocks"), ({ url }) =>
+      url.searchParams.get("assignee_id")?.startsWith("eq.") ? [{ task_id: TASK_ID, assignee_id: auth.subject, starts_at: own }] : []);
+    stubFetch(jwksRoute(auth), members(), noRules(), list.route, visits.route, ...tail());
+    const response = await request("GET", "/v1/tasks?assigned_user_id=me");
+    const body = await response.json<{ data: { id: string; scheduled_at: string }[] }>();
+    expect(body.data.map(({ id, scheduled_at }) => [id, scheduled_at])).toEqual([[TASK_ID, own], [FINISHED, was]]);
+    expect(visits.calls.map(({ url }) => url.searchParams.get("task_id"))).toEqual([`in.(${TASK_ID})`, `in.(${TASK_ID})`]);
+    expect(visits.calls.map(({ url }) => url.searchParams.get("assignee_id"))).toEqual([`eq.${auth.subject}`, `neq.${auth.subject}`]);
+
+    await request("GET", "/v1/tasks?assigned_user_id=all");
+    expect(visits.calls).toHaveLength(2);
+  });
+
   it("refuses invalid filter values and map file filters before reading", async () => {
     for (const q of [
       "contact_id=nope",

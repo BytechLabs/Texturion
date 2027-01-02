@@ -109,6 +109,7 @@ import type { TaskBooking } from "../tasks/visits-ahead";
 import { NO_MONEY, workMoney } from "../tasks/work-money";
 import { notifyTaskChangeSafely } from '../tasks/notify';
 import type { TaskChange } from '../tasks/notify';
+import { goByPersonsVisits } from '../tasks/person-visits';
 import { PRIORITY_RANK, prioritySchema, repeatSchema, scopeSchema, withLabelsAndRepeat, withLabelsAndRepeatOne } from '../tasks/repeat';
 import type { TaskPriority } from '../tasks/repeat';
 import { decodeCursor, encodeCursor } from "../http/pagination";
@@ -1732,6 +1733,9 @@ tasksRoutes.get("/tasks", requireCapability("conversations.read"), async (c) => 
 
   const hasNext = rows.length > limit;
   const pageRows = hasNext ? rows.slice(0, limit) : rows;
+  if (assignee !== undefined) {
+    await goByPersonsVisits(db, companyId, assignee, pageRows.filter((row) => doneAt(row) === null));
+  }
   const workByTask = new Map<string, object[]>();
   if (schedule && pageRows.length > 0) {
     const blocks = unwrap<(Record<string, unknown> & { task_id: string })[]>(await db.rpc("api_task_published_work", {

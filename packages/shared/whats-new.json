@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "ownTaskList",
+      "date": "2027-01-02",
+      "href": "/tasks",
+      "en": {
+        "title": "Your own work, every time",
+        "body": "Choose Just me in Tasks and it stays chosen. The list goes by the visits you go to yourself, and names the teammate when only they are booked."
+      },
+      "fr": {
+        "title": "Votre travail, chaque fois",
+        "body": "Choisissez Moi seulement dans Tâches, et ce choix reste. La liste suit les visites où vous allez vous-même, et nomme le coéquipier quand lui seul y va."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",

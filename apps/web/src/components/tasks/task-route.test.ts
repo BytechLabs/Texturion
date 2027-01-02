@@ -11,6 +11,11 @@ it("stops once at each address, in the list's order", () => {
     .toEqual(["9 Mill Rd, Napa", "88 Alder St"]);
 });
 
+it("leaves out the door a colleague goes to", () => {
+  const colleagues = { ...at("88 Alder St"), teammate_visit: { name: "Dana", starts_at: "2026-12-28T16:00:00Z" } };
+  expect(routeStops([at("9 Mill Rd"), colleagues])).toEqual(["9 Mill Rd"]);
+});
+
 it("ends at the last stop and passes through the others", () => {
   const query = (stops: string[]) => new URL(routeHref(stops)).searchParams;
   expect(query(["9 Mill Rd"]).get("destination")).toBe("9 Mill Rd");

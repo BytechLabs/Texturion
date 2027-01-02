@@ -158,7 +158,7 @@ internal fun RowSign(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.
 internal fun TaskQueueRow(task: QueuedTask, onClick: () -> Unit, onDone: (() -> Unit)? = null) {
     val timing = queuedTaskTiming(task, workspaceNow(), LocalAppLocale.current)
     val place = queuedTaskPlace(task)
-    TickRow(task.title, onClick, onDone) {
+    TickRow(task.title, onClick, onDone, isQuiet = task.teammate_visit != null) {
         if (timing != null) {
             RowDetail(
                 timing.text,
@@ -177,6 +177,8 @@ internal fun TickRow(
     onClick: () -> Unit,
     onDone: (() -> Unit)?,
     doneLabel: String = t("contactsTasks.markDone"),
+    /** Somebody else goes that day, so it steps back behind the reader's own visits. */
+    isQuiet: Boolean = false,
     details: @Composable () -> Unit,
 ) {
     Row(
@@ -195,6 +197,7 @@ internal fun TickRow(
                 title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
+                color = if (isQuiet) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                 maxLines = linesForText(),
                 overflow = TextOverflow.Ellipsis,
             )

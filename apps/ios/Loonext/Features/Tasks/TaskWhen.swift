@@ -68,7 +68,7 @@ struct DatedTask: Identifiable, Sendable {
         let said = formatWhen(when, clock: clock, underHeading: underHeading && !isLate, locale: locale)
         // Under its own day its word is enough: a bare time there is a visit, with somebody going.
         if said.isEmpty { return AppStrings.translate(locale, "contactsTasks.dueOnly") }
-        if when.booked { return said }
+        if when.booked { return task.teammate_visit.map { teammateTiming($0, said, locale: locale) } ?? said }
         if overdue && underHeading { return said.prefix(1).uppercased() + said.dropFirst() }
         return AppStrings.translate(
             locale, overdue ? "thread.leadWasDue" : "contactsTasks.dueWhen", ["when": said]
@@ -82,6 +82,12 @@ struct DatedTask: Identifiable, Sendable {
         let key = when.day < clock.today ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
         return AppStrings.translate(locale, key, ["when": said])
     }
+}
+
+/// "Sam is booked Fri 9 AM": a visit to somebody's work that a colleague goes to.
+func teammateTiming(_ visit: TeammateVisit, _ when: String, locale: String?) -> String {
+    let name = visit.name?.split(separator: " ").first.map(String.init) ?? AppStrings.translate(locale, "inbox.teammateFallback")
+    return AppStrings.translate(locale, "inbox.forYouTeammateVisit", ["name": name, "when": when])
 }
 
 struct GroupedTasks: Identifiable, Sendable {

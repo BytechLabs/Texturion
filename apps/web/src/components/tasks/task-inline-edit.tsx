@@ -8,6 +8,7 @@ import { useT } from "@/i18n/provider";
 import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
+import { firstName } from "@/lib/format/first-name";
 import { formatScheduleDay } from "@/lib/format/time";
 import { useCanWrite } from "@/lib/hooks/use-may";
 import { cn } from "@/lib/utils";
@@ -82,9 +83,16 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const [booking, setBooking] = useState<{ visit?: VisitStart } | null>(null);
   const when = taskWhen(task, clock);
   if (!when?.booked) return <InlineDue task={task} clock={clock} underHeading={underHeading} />;
-  const full = formatWhen(when, clock, t);
+  const teammate = task.teammate_visit;
+  const said = formatWhen(when, clock, t, { underHeading });
   // Only a due date carries its word, so a list of visits doesn't start every line with "Booked".
-  const shown = upperFirst(formatWhen(when, clock, t, { underHeading }));
+  const shown = teammate
+    ? t("inbox.forYouTeammateVisit", { name: firstName(teammate.name) ?? t("inbox.teammateFallback"), when: said })
+    : upperFirst(said);
+  // What the heading says comes last, so the words on the button stay together.
+  const spoken = teammate
+    ? [shown, underHeading && formatWhen({ ...when, at: null }, clock, t)]
+    : [t("tasks.bookedWhen", { when: formatWhen(when, clock, t) })];
   const due = dueBeforeVisit(task, clock);
   const warning = due && t("tasks.planWarnDue", { day: formatScheduleDay(due, t.locale) });
   let news = warning;
@@ -100,8 +108,8 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
     <>
       <button
         type="button"
-        className={WHEN_CLASS}
-        aria-label={[t("tasks.bookedWhen", { when: full }), news].filter(Boolean).join(", ")}
+        className={cn(WHEN_CLASS, teammate && "whitespace-normal text-left")}
+        aria-label={[...spoken, news].filter(Boolean).join(", ")}
         title={news ?? undefined}
         aria-haspopup="dialog"
         onClick={() => setBooking({ visit: visitAhead(task, clock) })}

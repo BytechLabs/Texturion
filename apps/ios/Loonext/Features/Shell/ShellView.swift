@@ -1144,7 +1144,8 @@ struct ShellView: View {
         let settings = SettingsRepository(api: graph.api, sessionStore: graph.sessionStore)
         let workspace = companyId
         let locale = appLocale
-        let filters = TaskNarrowing().filters(status: TaskStatusFilter.open)
+        let whose = KeptTaskWho(companyId: workspace, userId: hydratedMe.user_id).who
+        let filters = TaskNarrowing(who: whose).filters(status: TaskStatusFilter.open)
         let openOnly = ConversationFilter(status: ConversationStatus.open)
         async let rows = try? await inbox.conversations(companyId: workspace, filter: openOnly, pinned: "exclude")
         async let pins = try? await inbox.conversations(companyId: workspace, filter: openOnly, pinned: "only", limit: 100)
