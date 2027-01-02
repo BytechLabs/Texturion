@@ -6,7 +6,9 @@ import type { Lead } from "@loonext/shared";
 
 import { assigneeNames, isAssignedTo, taskAssigneeIds } from "@/components/tasks/task-assignees";
 import { useTaskClock } from "@/components/tasks/task-clock";
-import { byDone, formatTaskClock, formatWhen, groupTasks, taskGroup, taskLine, taskWhen, upperFirst } from "@/components/tasks/task-when";
+import type { TaskClock } from "@/components/tasks/task-clock";
+import { byDone, formatTaskClock, formatWhen, groupTasks, taskGroup, taskLine, taskWhen, upperFirst, visitWhen } from "@/components/tasks/task-when";
+import { useBookPickedTime } from "@/components/tasks/use-book-picked";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import type { LeadTone } from "@/components/thread/lead-tone";
 import { onMyWayChoices, useOnMyWay } from "@/components/thread/on-my-way";
@@ -25,6 +27,8 @@ import { usePaymentRequests } from "@/lib/api/payments";
 import { nextReminder, useQuotes } from "@/lib/api/quotes";
 import { useConversationTasks, useToggleTaskDone } from "@/lib/api/tasks";
 import type { ChecklistTask, ConversationDetail, Message } from "@/lib/api/types";
+import { pickedTime, useVisitOffers } from "@/lib/api/visit-offers";
+import type { VisitOffer } from "@/lib/api/visit-offers";
 import { useActiveCompany } from "@/lib/company/provider";
 import { failedTitle } from "@/lib/failed-text";
 import { useNow } from "@/lib/use-now";
@@ -39,6 +43,8 @@ export interface LeadLine {
   quiet?: boolean;
   /** Somebody is expected at the customer's, rather than having something to finish. */
   visit?: boolean;
+  /** The detail is a reason to look before pressing. */
+  warns?: boolean;
   tone: LeadTone;
   title: string;
   detail: string;
@@ -52,6 +58,8 @@ export interface Work {
   tasks: ChecklistTask[];
   /** Said yes to with no day yet. The money already lists it, with the way to book it. */
   sold: ReadonlySet<string>;
+  /** Times the customer was offered, by the task they are for. */
+  offers: ReadonlyMap<string, VisitOffer>;
   tasksFailed: boolean;
   retryTasks: () => void;
   notes: Message[];
@@ -119,6 +127,9 @@ export function useWork({
   const names = useMemberNames();
   const payments = usePaymentRequests(id).data?.payment_requests ?? [];
   const quotes = useQuotes(id).data?.data ?? [];
+  // An answer is listed before newer times for the same task, so it is the one that stays.
+  const offers = new Map(useVisitOffers({ conversationId: id }).toReversed().map((offer) => [offer.task_id, offer]));
+  const { book, isBooking } = useBookPickedTime();
   const checklist = useConversationTasks(id);
   const everyNote = useConversationNotes(id).notes;
   const newest = useMessages(id).data?.pages[0]?.data ?? [];
@@ -156,7 +167,7 @@ export function useWork({
     quotes: quotes.map((quote) => ({
       id: quote.id,
       status: quote.effective_status,
-      to_book: Boolean(quote.task && !quote.task.booked),
+      to_book: Boolean(quote.task && !quote.task.booked && !offers.has(quote.task.id)),
       can_send: quote.allowed_actions?.includes("send") ?? false,
       can_remind: (quote.allowed_actions?.includes("remind") ?? false) && !nextReminder(quote, now.getTime()),
       undelivered: Boolean(quote.failed_text),
@@ -165,6 +176,10 @@ export function useWork({
       const when = taskWhen(task, clock);
       const group = taskGroup(task, when, clock);
       return { id: task.id, today: group === "today", today_at: group === "today" ? when?.at ?? null : null, overdue: group === "overdue" };
+    }),
+    offers: open.flatMap((task) => {
+      const offer = offers.get(task.id);
+      return offer ? [{ task_id: task.id, picked: offer.picked !== null }] : [];
     }),
     note: newestNote && newestNote.id !== seenNote
       ? { id: newestNote.id, created_at: newestNote.created_at, lines_since: linesSince(newestNote.created_at) }
@@ -237,6 +252,22 @@ export function useWork({
       };
     }
     const task = open.find((row) => row.id === about);
+    const offer = offers.get(about);
+    if (task && offer && (kind === "picked" || kind === "offered")) {
+      const line = offerLine(offer, clock, t);
+      if (quiet) return { id: about, quiet, tone: "plain", title: task.title, detail: line };
+      // Not free then: another time or other people first, and the form has both.
+      const label = t(offer.clash ? "tasks.bookTime" : "tasks.offerBook");
+      const onSelect = () => (offer.clash ? held.bookTask(task.id) : book(offer.id));
+      return {
+        id: about,
+        tone: offer.clash ? "plain" : "good",
+        title: line,
+        warns: offer.clash,
+        detail: offer.clash ? t("tasks.offerBusy") : task.title,
+        action: canWrite && canText ? { label, busy: isBooking, actions: [{ id: "book", label, onSelect }] } : undefined,
+      };
+    }
     const when = task && taskWhen(task, clock);
     if (task && quiet) {
       return { id: about, quiet, visit: when?.booked, tone: "plain", title: task.title, detail: taskLine(task, who(task), clock, t) };
@@ -290,6 +321,7 @@ export function useWork({
     lead: lead && say(lead),
     tasks: [...open, ...tasks.filter((task) => task.done).toSorted(byDone)],
     sold: new Set(open.filter((task) => !taskWhen(task, clock) && held.lines.some((line) => line.toBook === task.id)).map((task) => task.id)),
+    offers,
     tasksFailed: checklist.isLoadingError,
     retryTasks: () => void checklist.refetch(),
     // Pinned ones first, as they are above the texts on a phone; finished ones last.
@@ -301,6 +333,12 @@ export function useWork({
     },
     setDone,
   };
+}
+
+/** "Waiting for them to pick", or the one they picked. */
+export function offerLine(offer: VisitOffer, clock: TaskClock, t: Translate): string {
+  const picked = pickedTime(offer);
+  return picked ? t("tasks.offerPicked", { when: formatWhen(visitWhen(picked.starts_at, clock), clock, t) }) : t("tasks.offerWaiting");
 }
 
 /** Who has it, by name: "Sam and you". Somebody who works alone knows that it's theirs. */

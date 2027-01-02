@@ -122,6 +122,14 @@ final class DashboardScreenshotTests: XCTestCase {
         try await keepPictures("for you in French", width: 360, height: 800, locale: MessageLocale.frCA) { _ in
             fixture.page(day, locale: "fr-CA")
         }
+        var picked = day
+        picked.offers = [fixture.pickedTime(in: "c3")]
+        try await keepPictures("for you with a picked time", height: 844) { _ in fixture.page(picked) }
+        try await keepPictures(
+            "for you with a picked time in French", width: 360, height: 800, locale: MessageLocale.frCA
+        ) { _ in
+            fixture.page(picked, locale: "fr-CA")
+        }
         try await keepPictures("for you with panels kept open", height: 1900) { _ in
             fixture.page(day, layout: self.keptOpen("unassigned", "money_owed", "recent_calls", "response_time"))
         }

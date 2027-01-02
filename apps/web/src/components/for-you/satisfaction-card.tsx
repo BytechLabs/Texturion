@@ -58,7 +58,7 @@ export function satisfactionArc(
 ): string | null {
   const direction = satisfactionArcDirection(report.improved_by);
   if (!direction || report.baseline === null) return null;
-  const previous = formatSatisfaction(report.baseline.average);
+  const previous = formatSatisfaction(report.baseline.average, t.locale);
   const { days } = report.window;
   return direction === "better"
     ? t("inbox.satisfactionArcUp", { previous, days })
@@ -150,13 +150,13 @@ export function SatisfactionCard() {
               // nothing — it read as an icon that happened to be round.
               size={26}
               label={t("inbox.satisfactionRingAria", {
-                score: formatSatisfaction(report.data.average),
+                score: formatSatisfaction(report.data.average, t.locale),
                 count: report.data.answered,
               })}
               className="shrink-0 translate-y-[5px] text-app-olive-deep"
             />
             <span className="text-2xl font-semibold tabular-nums tracking-tight text-app-ink">
-              {formatSatisfaction(report.data.average)}
+              {formatSatisfaction(report.data.average, t.locale)}
             </span>
             <span className="text-[13px] text-app-muted-2">
               {t("inbox.satisfactionOutOfFive", {
@@ -201,7 +201,7 @@ export function SatisfactionCard() {
   return (
     <Section
       label={t("inbox.satisfactionTitle")}
-      glance={report.data?.average == null ? undefined : `${formatSatisfaction(report.data.average)}/5`}
+      glance={report.data?.average == null ? undefined : `${formatSatisfaction(report.data.average, t.locale)}/5`}
       action={
         /* The same control, in the same place, as the card above it.
            *Applying: the Safety Principle — two panels on one surface that
@@ -242,7 +242,7 @@ function Rows({ report, t }: { report: SatisfactionReport; t: Translate }) {
         <Row
           key={member.user_id}
           label={member.name ?? t("inbox.satisfactionMemberFallback")}
-          value={member.average === null ? t(SATISFACTION_COPY.too_few) : formatSatisfaction(member.average)}
+          value={member.average === null ? t(SATISFACTION_COPY.too_few) : formatSatisfaction(member.average, t.locale)}
         />
       ))}
       {report.truncated && (

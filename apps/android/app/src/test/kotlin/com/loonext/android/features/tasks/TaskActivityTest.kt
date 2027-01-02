@@ -45,4 +45,19 @@ class TaskActivityTest {
         val newest = steps.mapIndexed { at, (kind, payload) -> change("$at", "2026-12-20T10:00:00Z", kind, payload) }
         assertEquals(listOf("0", "2", "3", "5", "7", "8", "9", "11", "12", "13"), latestOfEach(newest).map { it.id })
     }
+
+    @Test
+    fun `a customer's history says a day's texts once for each side`() {
+        val asked = """{"automation":"front_desk"}"""
+        val newest = listOf(
+            change("0", "2026-12-20T18:04:00Z", "text_out", asked),
+            change("1", "2026-12-20T18:03:00Z", "text_in"),
+            change("2", "2026-12-20T18:02:00Z", "text_out", asked),
+            change("3", "2026-12-20T18:01:00Z", "text_in"),
+            change("4", "2026-12-20T18:00:00Z", "text_out"),
+            change("5", "2026-12-18T18:00:00Z", "text_in"),
+        )
+        assertEquals(listOf("0", "1", "4", "5"), latestOfEach(newest, ofContact = true).map { it.id })
+        assertEquals(6, latestOfEach(newest).size)
+    }
 }

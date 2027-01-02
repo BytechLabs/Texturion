@@ -79,6 +79,10 @@ internal data class PlannerPerson(
     val days: Map<String, PlannerDay> = emptyMap(),
 )
 
+/** The customer who can be texted about a task, by the name somebody typed. */
+@Serializable
+internal data class CustomerText(val customer: String? = null)
+
 @Serializable
 internal data class PlannerTask(
     val id: String,
@@ -98,6 +102,8 @@ internal data class PlannerTask(
     val repeat: TaskRepeat? = null,
     val minutes: Int? = null,
     val assignee_ids: List<String> = emptyList(),
+    /** Null when there is no customer to text. */
+    val customer_text: CustomerText? = null,
 ) {
     val placeLine: String? get() = place.joinToString(", ").ifEmpty { null }
 }

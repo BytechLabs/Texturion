@@ -33,7 +33,7 @@ import { fail, runScript, showRows } from "./lib.mjs";
  * cannot import the Worker's TypeScript. `flags-roster.test.ts` fails CI if
  * the two lists drift, the same check mount.test.ts keeps on the cron list.
  */
-const KILL_SWITCHES = ["kill:ai", "kill:calls", "kill:realtime", "kill:outbound-send"];
+const KILL_SWITCHES = ["kill:ai", "kill:calls", "kill:realtime", "kill:outbound-send", "kill:visit-answers", "kill:front-desk"];
 
 const WITHHELD = "(withheld from this log)";
 const WITHHELD_COLUMNS = new Set(["note", "updated_at"]);

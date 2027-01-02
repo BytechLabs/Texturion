@@ -268,6 +268,8 @@ struct TaskAttachmentItem: Codable, Sendable, JobPhotoLike {
     var added_by_user_id: String?
     /// Who added the file itself: they may delete it. Nil for a customer's own media.
     var uploaded_by_user_id: String?
+    /// Set while a reported file is on hold (D349).
+    var quarantined_at: String?
 
     var noteId: String? { note_id }
     var workPhase: String? { work_phase }

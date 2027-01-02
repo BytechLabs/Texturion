@@ -3,6 +3,7 @@ package com.loonext.android.features.foryou
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material.icons.outlined.SmsFailed
@@ -14,18 +15,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.dashboard.NeedsYou
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ForYouFollowUp
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTextAlert
+import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.missedInk
 import com.loonext.android.features.inbox.messagePreview
+import com.loonext.android.features.tasks.VisitOffer
+import com.loonext.android.features.tasks.offerLine
 import com.loonext.android.features.tasks.warningInk
 import com.loonext.android.ui.common.DsChip
 import com.loonext.android.ui.common.EmptyState
@@ -45,6 +51,7 @@ import com.loonext.android.ui.common.timedText
 @Composable
 internal fun NeedsYouList(
     needs: List<NeedRow>,
+    offers: List<VisitOffer>,
     /** Customers waiting beyond the ones the server sent. */
     notSent: Int,
     emptyTitle: String,
@@ -55,6 +62,7 @@ internal fun NeedsYouList(
     onOpenInbox: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val picked = remember(offers) { offers.filter { it.pickedTime != null }.associateBy { it.conversation_id } }
     var showsAll by rememberSaveable { mutableStateOf(false) }
     PaperCard(modifier.fillMaxWidth()) {
         if (needs.isEmpty()) {
@@ -77,7 +85,7 @@ internal fun NeedsYouList(
 
                     is NeedRow.Reminder -> ReminderRow(need.item, { onOpenConversation(need.id) }) { onReminderDone(need.item) }
 
-                    is NeedRow.Waiting -> WaitingRow(need) { onOpenConversation(need.id) }
+                    is NeedRow.Waiting -> WaitingRow(need, picked[need.id]) { onOpenConversation(need.id) }
                 }
             }
         }
@@ -113,16 +121,25 @@ private fun QuietChip(says: String) = DsChip(
 )
 
 @Composable
-private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
+private fun WaitingRow(
+    need: NeedRow.Waiting,
+    /** They answered with a time, and nobody has booked it. */
+    offer: VisitOffer?,
+    onOpen: () -> Unit,
+) {
     val missed = need.missed
     // They heard nothing, so it isn't their turn.
     val failed = missed == null && need.said?.failed == true
+    val picked = offer.takeIf { missed == null && !failed }
     PersonRow(
         name = need.contact?.name,
         phone = need.contact?.phone_e164,
         detail = when {
             failed -> plain(t("inbox.forYouTextFailed"))
-            missed == null -> plain(messagePreview(need.said))
+            missed == null -> plain(
+                picked?.let { t("inbox.forYouNotBooked", "picked" to offerLine(it, workspaceNow(), LocalAppLocale.current)) }
+                    ?: messagePreview(need.said),
+            )
             missed.voicemail -> plain(t("thread.sysLeftVoicemail"))
             else -> plain(t("thread.sysMissedCall"))
         },
@@ -135,15 +152,16 @@ private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
                 QuietChip(t("inbox.forYouOff", "name" to first))
             })
             need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
-            need.isUntaken -> ({ QuietChip(t("thread.unassigned")) })
+            // Beside a visit it would read as if nobody had the visit.
+            need.isUntaken && picked == null -> ({ QuietChip(t("thread.unassigned")) })
             else -> null
         },
         sign = when {
-            failed -> Icons.Outlined.SmsFailed
-            missed == null -> null
-            missed.voicemail -> Icons.Outlined.Voicemail
-            else -> Icons.Outlined.PhoneMissed
-        }?.let { { RowSign(it, missedInk()) } },
+            failed -> ({ RowSign(Icons.Outlined.SmsFailed, missedInk()) })
+            missed != null -> ({ RowSign(if (missed.voicemail) Icons.Outlined.Voicemail else Icons.Outlined.PhoneMissed, missedInk()) })
+            picked != null -> ({ RowSign(Icons.Outlined.EditCalendar) })
+            else -> null
+        },
         onOpen = onOpen,
     )
 }

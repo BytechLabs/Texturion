@@ -41,10 +41,11 @@ struct TaskDetailView: View {
     var body: some View {
         screen
             .modifier(TaskDetailQuestions(model: model))
+            .fileHold(api: graph.api, companyId: companyId, me: me)
             .sheet(item: $openBooking) { open in
                 BookTaskSheet(
                     graph: graph, companyId: companyId, me: me, taskId: taskId, visit: open.visit,
-                    after: open.after, onSaved: model.refresh
+                    after: open.after, onSaved: model.refresh, onOffered: offered
                 )
             }
             .sheet(isPresented: $isLate) { runningLateSheet }
@@ -62,7 +63,9 @@ struct TaskDetailView: View {
             }
             .task(id: model.refreshes) {
                 await model.load()
+                async let offer: Void = model.loadOffer()
                 await model.loadNotes()
+                await offer
             }
             .task(id: model.refreshes) { await model.loadLinks() }
             .task { await model.loadChoices() }
@@ -255,7 +258,8 @@ struct TaskDetailView: View {
             ),
             isReadOnly: !canWriteNotes,
             blockers: task.isHidden
-                ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: canWriteNotes ? unlink : nil)
+                ? nil : TaskBlockers(links: blockersOf(model.links), onRemove: canWriteNotes ? unlink : nil),
+            offer: offer(on: task)
         )
         .id(model.resets)
     }
@@ -295,6 +299,26 @@ struct TaskDetailView: View {
     private func tell(_ saved: SavedBookings, tasks: [String], done: ThreadNotice? = nil) {
         model.refresh()
         AskToText.shared.changed(tasks: tasks, offers: saved.offers, done: done, api: graph.api, companyId: companyId)
+    }
+
+    /// Only while there is no visit ahead: the times offered are about the next one.
+    private func offer(on task: TaskDetail) -> TaskOfferRow? {
+        guard let offer = model.offer, !task.isHidden, !task.done,
+              task.visitsAhead(clock, nameOf: { _ in nil }).isEmpty
+        else { return nil }
+        return TaskOfferRow(
+            offer: offer,
+            clock: clock,
+            isBusy: model.isChangingOffer,
+            canChange: canWriteNotes,
+            onBook: { model.bookPicked(offer) },
+            onStop: { model.stopWaiting(for: offer) }
+        )
+    }
+
+    private func offered(_ news: String) {
+        model.refresh()
+        AppRouter.shared.say(news)
     }
 
     private func fieldActions(_ task: TaskDetail) -> TaskFieldActions {

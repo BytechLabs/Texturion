@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.42.0](https://github.com/BytechLabs/Texturion/compare/api-v0.41.0...api-v0.42.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a customer picks the time by answering a text ([746569b](https://github.com/BytechLabs/Texturion/commit/746569b8eef4dd0f8363691ff9916c25647e0b32))
+* **clients:** a text that went to others too says so ([#1674](https://github.com/BytechLabs/Texturion/issues/1674)) ([ebf595d](https://github.com/BytechLabs/Texturion/commit/ebf595d935a7b9f2134d404644a45ad7279791bb))
+* **clients:** new customers are asked your questions by text ([35ab06d](https://github.com/BytechLabs/Texturion/commit/35ab06d1c9a18b211c012cdb8cdb5ddee4025527))
+
+
+### Bug Fixes
+
+* **api:** lou can name a record it found by searching ([#1689](https://github.com/BytechLabs/Texturion/issues/1689)) ([499d260](https://github.com/BytechLabs/Texturion/commit/499d2604cd50812d905252cbeb8b6f52bfffa8a4))
+* **api:** lou gets a change through on a small model ([#1697](https://github.com/BytechLabs/Texturion/issues/1697)) ([a76f7bb](https://github.com/BytechLabs/Texturion/commit/a76f7bb0e163cebe97631ce4e91944a4fb4cec8a))
+* **api:** lou reads each change of a set again at its turn ([#1678](https://github.com/BytechLabs/Texturion/issues/1678)) ([d1c3b5d](https://github.com/BytechLabs/Texturion/commit/d1c3b5d7d0e8b1d503ff8853dfd87de3869bb735))
+* **clients:** a new role hands the open work on ([#1679](https://github.com/BytechLabs/Texturion/issues/1679)) ([fb3271d](https://github.com/BytechLabs/Texturion/commit/fb3271d64430ba0adc9730448a1da089c24fb89f))
+* **clients:** a reported file can be released ([#1686](https://github.com/BytechLabs/Texturion/issues/1686)) ([33fe509](https://github.com/BytechLabs/Texturion/commit/33fe50909aeb8b9d223fa04047552730c7c5cf47))
+* **clients:** a tag and an opt-out show at once for everybody ([#1692](https://github.com/BytechLabs/Texturion/issues/1692)) ([5bc701b](https://github.com/BytechLabs/Texturion/commit/5bc701ba9d37d25fb8ff46588d695f0f24060c4f))
+* **clients:** customers of somebody off today aren't missed ([#1687](https://github.com/BytechLabs/Texturion/issues/1687)) ([4ae01e2](https://github.com/BytechLabs/Texturion/commit/4ae01e2f9e417e1bcf4956d1d4785cc541e663d2))
+* **clients:** imports find the mobile, pasted numbers work ([#1676](https://github.com/BytechLabs/Texturion/issues/1676)) ([88b3731](https://github.com/BytechLabs/Texturion/commit/88b37313bc49003b84fa9b56b9aeb1d3b270f21a))
+* **clients:** numbers and Lou's drafts read right in French ([#1695](https://github.com/BytechLabs/Texturion/issues/1695)) ([d9272fc](https://github.com/BytechLabs/Texturion/commit/d9272fccf1d1e3c2e2921eee05a415ca9aa6febf))
+
 ## [0.41.0](https://github.com/BytechLabs/Texturion/compare/api-v0.40.0...api-v0.41.0) (2027-01-01)
 
 

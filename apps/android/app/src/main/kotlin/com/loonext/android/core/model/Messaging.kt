@@ -157,6 +157,8 @@ data class ConversationSnippet(
     val attachment_kind: String? = null,
     /** It never reached them. Only /v1/for-you says so. */
     val failed: Boolean = false,
+    /** The app sent it by itself, so nobody on the crew has answered. */
+    val automated: Boolean = false,
 )
 
 /** The answer to PUT or DELETE on a thread's mute or follow (#694). */
@@ -225,6 +227,8 @@ data class AttachmentSummary(
     val file_name: String? = null,
     /** Who added a note's file: they may delete it. */
     val uploaded_by_user_id: String? = null,
+    /** Set while a reported file is on hold (D349). */
+    val quarantined_at: String? = null,
 )
 
 /** The linked-task chip a promoted message / task-linked note carries. */

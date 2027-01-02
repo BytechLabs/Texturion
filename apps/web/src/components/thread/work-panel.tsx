@@ -8,6 +8,7 @@ import { TagChip } from "@/components/inbox/conversation-row";
 import { useMemberNames } from "@/components/inbox/member-avatar";
 import { openNewTask } from "@/components/tasks/new-task";
 import { useTaskClock } from "@/components/tasks/task-clock";
+import { NotFree } from "@/components/tasks/task-offer";
 import { PriorityMark } from "@/components/tasks/task-planning-ui";
 import { taskGroup, taskLine, taskWhen } from "@/components/tasks/task-when";
 import { useTaskDrawer } from "@/components/tasks/use-task-drawer";
@@ -17,7 +18,7 @@ import { pinnedSnippet } from "@/components/thread/pinned-banner";
 import { NextStep } from "@/components/thread/next-step";
 import { MoneyLines } from "@/components/thread/use-money";
 import type { Money, NextAction } from "@/components/thread/use-money";
-import { crewLine } from "@/components/thread/use-work";
+import { crewLine, offerLine } from "@/components/thread/use-work";
 import type { Work } from "@/components/thread/use-work";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -32,6 +33,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Timestamp } from "@/components/ui/timestamp";
 import { useT } from "@/i18n/provider";
 import type { ChecklistTask, Message, Tag } from "@/lib/api/types";
+import type { VisitOffer } from "@/lib/api/visit-offers";
 import { useActiveCompany } from "@/lib/company/provider";
 import { cn } from "@/lib/utils";
 
@@ -106,6 +108,7 @@ export function WorkPanel({
             <TaskRow
               key={task.id}
               task={task}
+              offer={work.offers.get(task.id)}
               tone={lead?.id === task.id ? lead.tone : undefined}
               // Ticking it is already here, so only a different step is worth a button.
               step={lead?.id === task.id && lead.action?.actions[0]?.id !== "done" ? lead.action : undefined}
@@ -243,11 +246,13 @@ function AddButton({ actions }: { actions: readonly { id: string; label: string;
 
 function TaskRow({
   task,
+  offer,
   tone: leadTone,
   step,
   onDone,
 }: {
   task: ChecklistTask;
+  offer?: VisitOffer;
   tone?: LeadTone;
   step?: NextAction;
   onDone: (done: boolean) => void;
@@ -259,7 +264,7 @@ function TaskRow({
   const when = taskWhen(task, clock);
   const { userId } = useActiveCompany();
   const tone = leadTone ?? (!task.done && taskGroup(task, when, clock) === "overdue" ? "late" : undefined);
-  const line = taskLine(task, crewLine(task, names, userId, t), clock, t);
+  const line = offer ? offerLine(offer, clock, t) : taskLine(task, crewLine(task, names, userId, t), clock, t);
   // It can't start yet, however urgent it is.
   const blocker = task.done ? null : task.blocked_by;
   return (
@@ -279,8 +284,13 @@ function TaskRow({
       <span className="pointer-events-none min-w-0 flex-1 basis-36">
         <span className={cn("line-clamp-2 break-words text-[14px] font-medium", task.done && "font-normal line-through opacity-65")}>
           {task.title}
-          {/* With a button at the end of the row, the arrow is beside the words, as on the line. */}
-          {step && <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} aria-hidden />}
+          {/* With a button at the end of the row, the arrow is beside the words, as on the line. The joiner keeps it with the last one. */}
+          {step && (
+            <span className="whitespace-nowrap" aria-hidden>
+              &#8288;
+              <ChevronRight className="ml-0.5 inline size-4 align-[-3px] opacity-70" strokeWidth={1.75} />
+            </span>
+          )}
         </span>
         {blocker && (
           <span className="block truncate text-[13px]">
@@ -295,6 +305,7 @@ function TaskRow({
             {line}
           </span>
         )}
+        {offer?.clash && <NotFree />}
       </span>
       {step ? (
         <span className="relative ml-auto shrink-0 self-center">

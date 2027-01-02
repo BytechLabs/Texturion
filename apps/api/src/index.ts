@@ -36,6 +36,7 @@ import { servesRigRoutes } from "./environments/policy";
 import { callerNetwork } from "./public-links/guard";
 import { geocodeContactsJob, geocodeTasksJob } from "./geocode/jobs";
 import { runLeadChaseJob } from "./notifications/lead-chase";
+import { runFrontDeskJob } from "./messaging/front-desk";
 import { runQuoteReminderJob } from "./messaging/quote-reminders";
 import { runScheduledSendJob } from "./messaging/scheduled-send";
 import { runPendingInboundNotifications } from "./notifications/pending-inbound";
@@ -168,6 +169,7 @@ import { tagsRoutes } from "./routes/tags";
 import { tasksRoutes } from "./routes/tasks";
 import { dispatchRoutes } from "./routes/dispatch";
 import { plannerRoutes } from "./routes/planner";
+import { visitOfferRoutes } from "./routes/visit-offers";
 import { recordActivityRoutes } from "./routes/record-activity";
 import { taskActivityRoutes } from "./routes/task-activity";
 import { taskChecklistRoutes } from "./routes/task-checklist";
@@ -441,6 +443,7 @@ app.route("/v1", conversationsRoutes);
 app.route("/v1", tasksRoutes); // D17 tasks + GET /v1/conversations/:id/tasks
 app.route("/v1", dispatchRoutes);
 app.route("/v1", plannerRoutes);
+app.route("/v1", visitOfferRoutes);
 app.route("/v1", taskActivityRoutes); // #689 E task history + comments
 app.route("/v1", taskChecklistRoutes); // D236 the task's checklist
 app.route("/v1", recordActivityRoutes); // #714 one activity timeline for every record
@@ -728,6 +731,7 @@ export const CRON_JOBS: Record<CronSchedule, readonly CronEntry[]> = {
     // a Telnyx stall in the carrier-bound job below must not delay it.
     job("job:batch-flush", runBatchFlush),
     job("job:pending-inbound-notifications", runPendingInboundNotifications),
+    job("job:front-desk", runFrontDeskJob),
     job("job:scheduled-send", runScheduledSendJob),
     // D337: the emails about giving a workspace back.
     job("job:support-work", doSupportWork),

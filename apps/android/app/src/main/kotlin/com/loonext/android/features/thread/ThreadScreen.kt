@@ -110,6 +110,7 @@ import com.loonext.android.core.model.canDeleteRecords
 import com.loonext.android.core.model.customerStillHasCopy
 import com.loonext.android.core.model.shouldOfferThreadSummaryFor
 import com.loonext.android.core.model.hasTeammates
+import com.loonext.android.core.model.workers
 import com.loonext.android.core.net.ApiErrorCode
 import com.loonext.android.features.attachments.openOriginal
 import com.loonext.android.features.compose.bannerKind
@@ -361,60 +362,67 @@ fun ThreadScreen(
                         onNotice = { scope.launch { snackbar.showSnackbar(it) } },
                     )
                 } else {
-                    ThreadLoaded(
-                        graph = graph,
-                        references = references,
-                        controller = controller,
-                        repo = repo,
-                        companyId = companyId,
-                        me = me,
-                        highlightMessageId = highlightMessageId,
-                        findQuery = findQuery,
-                        incomingShare = incomingShare,
-                        onShareConsumed = onShareConsumed,
-                        onOpenSettings = onOpenSettings,
-                        onOpenContact = onOpenContact,
-                        onDialPhone = onDialPhone,
-                        onTextPhone = onTextPhone,
-                        onBack = onBack,
-                        // #189 file chips: mint a signed URL, open.
-                        onOpenAttachment = { attachment ->
-                            scope.launch {
-                                try {
-                                    // #240: handing the file to another app
-                                    // means handing over the FILE, not a
-                                    // picture of it.
-                                    //
-                                    // #289: which is exactly why it waits for
-                                    // Wi-Fi when somebody has asked it to. The
-                                    // thread above already rendered from a
-                                    // 200 KB preview; this is the 25 MB one.
-                                    openOriginal(
-                                        context = context,
-                                        wifiOnlyOriginals = wifiOnlyOriginals,
-                                        snackbar = snackbar,
-                                        locale = readerLocale,
-                                        mint = {
-                                            repo.attachmentUrl(
-                                                companyId,
-                                                attachment.id,
-                                                "original",
-                                            ).url
-                                        },
-                                    )
-                                } catch (cause: Exception) {
-                                    snackbar.showSnackbar(cause.userMessage(readerLocale))
+                    FileHoldHost(repo, companyId, me) {
+                        val holds = LocalFileHolds.current
+                        ThreadLoaded(
+                            graph = graph,
+                            references = references,
+                            controller = controller,
+                            repo = repo,
+                            companyId = companyId,
+                            me = me,
+                            highlightMessageId = highlightMessageId,
+                            findQuery = findQuery,
+                            incomingShare = incomingShare,
+                            onShareConsumed = onShareConsumed,
+                            onOpenSettings = onOpenSettings,
+                            onOpenContact = onOpenContact,
+                            onDialPhone = onDialPhone,
+                            onTextPhone = onTextPhone,
+                            onBack = onBack,
+                            // #189 file chips: mint a signed URL, open.
+                            onOpenAttachment = { attachment ->
+                                scope.launch {
+                                    try {
+                                        // #240: handing the file to another app
+                                        // means handing over the FILE, not a
+                                        // picture of it.
+                                        //
+                                        // #289: which is exactly why it waits for
+                                        // Wi-Fi when somebody has asked it to. The
+                                        // thread above already rendered from a
+                                        // 200 KB preview; this is the 25 MB one.
+                                        openOriginal(
+                                            context = context,
+                                            wifiOnlyOriginals = wifiOnlyOriginals,
+                                            snackbar = snackbar,
+                                            locale = readerLocale,
+                                            mint = {
+                                                repo.attachmentUrl(
+                                                    companyId,
+                                                    attachment.id,
+                                                    "original",
+                                                ).url
+                                            },
+                                        )
+                                    } catch (cause: Exception) {
+                                        if (cause.isFileOnHold) {
+                                            holds.setAndExplain(attachment)
+                                        } else {
+                                            snackbar.showSnackbar(cause.userMessage(readerLocale))
+                                        }
+                                    }
                                 }
-                            }
-                        },
-                        onNotice = { scope.launch { snackbar.showSnackbar(it) } },
-                        onOpenGallery = { galleryOpen = true },
-                        panels = panels,
-                        onPanels = { panels = it },
-                        onOpenCall = onOpenCall,
-                        onOpenConversation = onOpenConversation,
-                        onOpenTask = onOpenTask,
-                    )
+                            },
+                            onNotice = { scope.launch { snackbar.showSnackbar(it) } },
+                            onOpenGallery = { galleryOpen = true },
+                            panels = panels,
+                            onPanels = { panels = it },
+                            onOpenCall = onOpenCall,
+                            onOpenConversation = onOpenConversation,
+                            onOpenTask = onOpenTask,
+                        )
+                    }
                 }
         }
         // Keyboard: the #187/#199 route host pads the ime; a local imePadding
@@ -793,6 +801,7 @@ private fun ThreadLoaded(
             onClose = { bookingTask = null },
             onOpenTask = { onOpenTask?.invoke(it) },
             onChanged = controller::booked,
+            onOffered = controller::offered,
         )
     }
 
@@ -864,6 +873,7 @@ private fun ThreadLoaded(
         canWrite = canWrite,
         canText = canContactPhone && banner == null,
         onText = { controller.sendText(it, emptyList()) },
+        onBookTask = { bookingTask = it },
         onShowNote = ::jumpTo,
     )
     val workTasks = work.tasks.associateBy { it.task.id }
@@ -1048,7 +1058,7 @@ private fun ThreadLoaded(
                                                 reaction = reactions[message.id],
                                                 references = references,
                                                 onSelectPhone = selectMessagePhone.takeIf { canLinkPhones },
-                                                authorName = authorOf(message),
+                                                authorName = authorOf(if (item.named) message.copy(automation = null) else message),
                                                 // #101: the first question about a text of ours is
                                                 // who already answered, asked once for each run.
                                                 namesSender = item.opensRun && message.direction == MessageDirection.OUTBOUND &&
@@ -1804,7 +1814,7 @@ internal fun AssigneePickerSheet(
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            members.filter { it.deactivated_at == null }.forEach { member ->
+            members.workers(listOf(selectedUserId)).forEach { member ->
                 Row(
                     Modifier
                         .fillMaxWidth()

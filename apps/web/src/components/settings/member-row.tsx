@@ -1,6 +1,6 @@
 "use client";
 
-import { avatarInitials, SELF_DOWNGRADE_ACK } from "@loonext/shared";
+import { avatarInitials, roleHasCapability, SELF_DOWNGRADE_ACK } from "@loonext/shared";
 import type { AssignableRole } from "@loonext/shared";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,19 +9,22 @@ import { GiveUpAccessDialog, roleChangeNeedsConfirming } from "@/components/sett
 import { MemberNumbers } from "@/components/settings/person-numbers";
 import { RemoveMemberDialog } from "@/components/settings/remove-member-dialog";
 import { roleLabels, RoleSelect } from "@/components/settings/role-select";
+import { hasOpenWork, TakesOver } from "@/components/settings/takes-over";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ItemRow } from "@/components/ui/item-row";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
-import { useUpdateMemberRole } from "@/lib/api/team";
+import { useMemberHoldings, useUpdateMemberRole } from "@/lib/api/team";
 import type { Member } from "@/lib/api/types";
+import { useActiveCompany } from "@/lib/company/provider";
 import { formatTimestamp } from "@/lib/format/time";
 
-/** The one window that is open: the person, taking them off the team, or the lesser role they asked for. */
-type Open = "person" | "removing" | { giveUpFor: AssignableRole } | null;
+/** The one window that is open: the person, taking them off the team, or a new role that asks something first. */
+type Open = "person" | "removing" | "role" | null;
 
 /** One person on the team. Pressing them opens their role, their numbers and removing them. */
 export function MemberRow({
@@ -38,7 +41,13 @@ export function MemberRow({
 }) {
   const t = useT();
   const updateRole = useUpdateMemberRole();
+  const { userId } = useActiveCompany();
   const [open, setOpen] = useState<Open>(null);
+  const [newRole, setNewRole] = useState<AssignableRole>("read_only");
+  const answers = roleHasCapability(member.role, "conversations.send");
+  const holdings = useMemberHoldings(canManage && answers && open !== null ? member.id : null);
+  // Whoever changes the role, as when removing somebody. Nobody takes over from themselves.
+  const [takesOver, setTakesOver] = useState<string | null>(isSelf ? null : userId);
   const name = member.display_name || t("appShell.teamFallbackName");
   const row = {
     leading: <PersonAvatar name={name} />,
@@ -48,17 +57,44 @@ export function MemberRow({
   // The owner has every number, and the role moves only by handing the workspace over.
   if (!canManage || member.role === "owner") return <ItemRow {...row} />;
 
-  const giveUpFor = open !== null && typeof open === "object" ? open.giveUpFor : null;
+  const stopsAnswering = (role: AssignableRole) => answers && !roleHasCapability(role, "conversations.send");
 
-  function changeRole(role: AssignableRole, acknowledged = false) {
+  function pickRole(role: AssignableRole) {
+    // #538: an admin who picks a lesser role for themselves can't change it back.
+    const asks = roleChangeNeedsConfirming(isSelf, member.role, role) ||
+      (stopsAnswering(role) && (holdings.isPending || hasOpenWork(holdings.data)));
+    if (!asks) {
+      changeRole(role);
+      return;
+    }
+    setNewRole(role);
+    setOpen("role");
+  }
+
+  function changeRole(role: AssignableRole) {
     updateRole.mutate(
-      { memberId: member.id, role, ...(acknowledged ? { [SELF_DOWNGRADE_ACK]: true } : {}) },
       {
+        memberId: member.id,
+        role,
+        ...(roleChangeNeedsConfirming(isSelf, member.role, role) && { [SELF_DOWNGRADE_ACK]: true }),
+        ...(stopsAnswering(role) && { reassignTo: takesOver }),
+      },
+      {
+        onSuccess: () => setOpen((now) => (now === "person" ? now : null)),
         onError: (cause) =>
           toast.error(cause instanceof ApiError ? cause.message : t("appShell.teamRoleChangeFailed")),
       },
     );
   }
+
+  const handOver = stopsAnswering(newRole) && (
+    <TakesOver holdings={holdings} teammates={teammates} value={takesOver} onChange={setTakesOver} />
+  );
+  const change = {
+    pending: updateRole.isPending,
+    confirmDisabled: stopsAnswering(newRole) && holdings.isPending,
+    onConfirm: () => changeRole(newRole),
+  };
 
   return (
     <>
@@ -77,11 +113,7 @@ export function MemberRow({
                 t={t}
                 className="w-full"
                 disabled={updateRole.isPending}
-                onValueChange={(role) => {
-                  // #538: an admin who picks a lesser role for themselves can't change it back.
-                  if (roleChangeNeedsConfirming(isSelf, member.role, role)) setOpen({ giveUpFor: role });
-                  else changeRole(role);
-                }}
+                onValueChange={pickRole}
               />
             </div>
             <MemberNumbers userId={member.user_id} role={member.role} />
@@ -95,16 +127,22 @@ export function MemberRow({
           )}
         </DialogContent>
       </Dialog>
-      <GiveUpAccessDialog
-        from={member.role}
-        to={giveUpFor}
-        pending={updateRole.isPending}
-        onCancel={() => setOpen("person")}
-        onConfirm={() => {
-          setOpen(null);
-          if (giveUpFor) changeRole(giveUpFor, true);
-        }}
-      />
+      {isSelf ? (
+        <GiveUpAccessDialog from={member.role} to={open === "role" ? newRole : null} {...change} onCancel={() => setOpen("person")}>
+          {handOver}
+        </GiveUpAccessDialog>
+      ) : (
+        <ConfirmDialog
+          open={open === "role"}
+          onOpenChange={(isOpen) => !isOpen && setOpen("person")}
+          title={t("appShell.teamChangeRoleTitle", { name, role: roleLabels(t)[newRole] })}
+          confirmLabel={t("appShell.teamChangeRole")}
+          tone="default"
+          {...change}
+        >
+          {handOver}
+        </ConfirmDialog>
+      )}
       <RemoveMemberDialog
         member={member}
         name={name}

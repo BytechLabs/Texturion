@@ -24,7 +24,7 @@ vi.mock("@/lib/company/provider", () => ({
 const team = vi.hoisted(() => ({ size: 2 }));
 vi.mock("@/lib/api/team", () => ({
   useMembers: () => ({ data: { data: [{ user_id: "u-2", display_name: "Sam Rivera" }] } }),
-  useActiveMembers: () => [],
+  useWorkers: () => [],
   useHasTeammates: () => team.size > 1,
 }));
 

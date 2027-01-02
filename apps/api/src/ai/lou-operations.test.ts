@@ -611,7 +611,14 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
 
   it("keeps apart what nobody would ask for and what is only owed", () => {
     for (const op of LOU_NO_ACTION) expect(louKeptOut(op), op).toBeUndefined();
-    expect(Object.keys(LOU_NOT_YET)).toEqual(["PATCH /v1/company", "PATCH /v1/numbers/:id/identity", "POST /v1/attachments/:id/report"]);
+    expect(Object.keys(LOU_NOT_YET)).toEqual([
+      "PATCH /v1/company",
+      "PATCH /v1/numbers/:id/identity",
+      "POST /v1/attachments/:id/report",
+      "POST /v1/visit-offers",
+      "POST /v1/visit-offers/:id/book",
+      "DELETE /v1/visit-offers/:id",
+    ]);
     for (const owed of Object.values(LOU_NOT_YET)) expect(owed.length).toBeGreaterThan(40);
   });
 });

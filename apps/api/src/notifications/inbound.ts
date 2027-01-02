@@ -98,6 +98,8 @@ export interface InboundNotificationInput {
   lead?: boolean;
   beforeSend?: () => Promise<boolean>;
   replyUsers?: string[];
+  /** Hears this too, whoever the thread is assigned to, if they may open it. */
+  alsoTell?: string | null;
   optOutHint?: boolean;
   /**
    * #414: the customer replied with the emergency word the away message asked
@@ -221,7 +223,9 @@ export async function notifyInboundMessage(
     input.companyId,
     input.conversationId,
   );
-  const withFollowing = withFollowers(addressed, threadPrefs, members);
+  const { alsoTell } = input;
+  const alsoAddressed = alsoTell && members.includes(alsoTell) && !addressed.includes(alsoTell) ? [...addressed, alsoTell] : addressed;
+  const withFollowing = withFollowers(alsoAddressed, threadPrefs, members);
   const audience = input.emergency
     ? withFollowing
     : withoutMuted(withFollowing, threadPrefs);

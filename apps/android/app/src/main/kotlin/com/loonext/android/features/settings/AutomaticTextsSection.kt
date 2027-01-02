@@ -82,6 +82,7 @@ fun AutomaticTextsSection(
     AwayReplyCard(scope, company, onCompanyUpdated, onOpenHours)
     // #460: under the away reply, whose words tell a customer what to text.
     EmergencyCard(scope, company, onCompanyUpdated)
+    FrontDeskCard(scope, company, onCompanyUpdated)
     ReminderRulesCard(scope, company.name)
     RatingQuestionCard(company, enabled, ::save)
     MoreOptions(company, enabled, ::save)
@@ -118,7 +119,6 @@ private fun RatingQuestionCard(
     ) {
         if (!isOn) return@SettingsCard
         PreviewBubble(
-            label = t("domain.autoTextsRatingPreview"),
             text = words,
             modifier = Modifier.padding(bottom = 8.dp),
         )

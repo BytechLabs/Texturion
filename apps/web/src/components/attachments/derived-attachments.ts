@@ -15,6 +15,7 @@ export interface AttachmentLike {
   content_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  quarantined_at?: string | null;
 }
 
 /** A readable name for a row: the stored name, else a type-derived fallback. */

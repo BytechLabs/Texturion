@@ -19,6 +19,7 @@ val MESSAGE_AUTOMATIONS: List<String> = listOf(
     "job_rating",
     "reminder",
     "quote_reminder",
+    "front_desk",
 )
 
 /** Each automation's catalogue key. A `when` over the wire value keeps the list and the words together. */
@@ -31,6 +32,7 @@ private fun automationKey(automation: String?): String? = when (automation) {
     "job_rating" -> "thread.automationJobRating"
     "reminder" -> "thread.automationReminder"
     "quote_reminder" -> "thread.automationQuoteReminder"
+    "front_desk" -> "thread.automationFrontDesk"
     else -> null
 }
 
