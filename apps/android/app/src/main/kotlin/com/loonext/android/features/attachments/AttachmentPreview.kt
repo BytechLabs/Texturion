@@ -2,6 +2,8 @@ package com.loonext.android.features.attachments
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaDataSource
+import android.media.MediaMetadataRetriever
 import com.loonext.android.features.compose.isAllowedImageType
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -46,6 +48,9 @@ object AttachmentPreview {
 
     /** A preview must be at most this fraction of its original. */
     const val MAX_PREVIEW_FRACTION = 0.5
+
+    /** The very first picture of a recording is often black. */
+    const val STILL_AT_MICROSECONDS = 100_000L
 
     /** The file name a generated preview carries. Cosmetic — the server keys it. */
     const val FILE_NAME = "preview.jpg"
@@ -106,13 +111,14 @@ object AttachmentPreview {
             previewBytes <= originalBytes * MAX_PREVIEW_FRACTION
 
     /**
-     * A downscaled JPEG of [bytes], or null when one is not worth making, not
-     * possible, or not worth sending.
+     * A downscaled JPEG of [bytes], one still when they are a video, or null
+     * when one is not worth making, not possible, or not worth sending.
      *
      * Runs on whatever thread the caller is on — the upload paths are already
      * inside a coroutine on IO, which is where a decode belongs.
      */
     fun make(contentType: String, bytes: ByteArray): ByteArray? {
+        if (contentType.startsWith("video/")) return videoStill(bytes)?.let { toPreview(it, bytes.size) }
         if (!worthHaving(contentType, bytes.size.toLong())) return null
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -122,8 +128,42 @@ object AttachmentPreview {
             val options = BitmapFactory.Options().apply {
                 inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight)
             }
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                ?: return null
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let { toPreview(it, bytes.size) }
+        } catch (_: OutOfMemoryError) {
+            // A 100-megapixel panorama on a cheap phone. The original still
+            // uploads; nobody loses the photo over a thumbnail.
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** One moment of a video, or null when this phone can't read it. */
+    private fun videoStill(bytes: ByteArray): Bitmap? = runCatching {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(
+                object : MediaDataSource() {
+                    override fun getSize() = bytes.size.toLong()
+
+                    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                        if (position >= bytes.size) return -1
+                        val count = minOf(size, bytes.size - position.toInt())
+                        bytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+                        return count
+                    }
+
+                    override fun close() = Unit
+                },
+            )
+            retriever.getFrameAtTime(STILL_AT_MICROSECONDS, MediaMetadataRetriever.OPTION_CLOSEST)
+        } finally {
+            retriever.release()
+        }
+    }.getOrNull()
+
+    private fun toPreview(decoded: Bitmap, originalBytes: Int): ByteArray? =
+        try {
             val (targetWidth, targetHeight) = dimensions(decoded.width, decoded.height)
             val scaled = if (decoded.width == targetWidth && decoded.height == targetHeight) {
                 decoded
@@ -138,13 +178,10 @@ object AttachmentPreview {
             if (!ok) return null
 
             val preview = out.toByteArray()
-            if (!isUseful(preview.size.toLong(), bytes.size.toLong())) null else preview
+            if (!isUseful(preview.size.toLong(), originalBytes.toLong())) null else preview
         } catch (_: OutOfMemoryError) {
-            // A 100-megapixel panorama on a cheap phone. The original still
-            // uploads; nobody loses the photo over a thumbnail.
             null
         } catch (_: Exception) {
             null
         }
-    }
 }

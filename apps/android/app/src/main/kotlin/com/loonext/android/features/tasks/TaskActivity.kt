@@ -398,12 +398,13 @@ internal fun TaskNote(
 /** "Added 2 photos". */
 @Composable
 private fun addedFilesText(files: List<TaskFeedFile>): String {
-    val photos = files.all { it.content_type.orEmpty().startsWith("image/") }
-    return when {
-        files.size > 1 -> t(if (photos) "contactsTasks.addedPhotos" else "contactsTasks.addedFiles", "count" to "${files.size}")
-        photos -> t("contactsTasks.addedPhoto")
-        else -> t("contactsTasks.addedFile")
+    fun all(type: String) = files.all { it.content_type.orEmpty().startsWith(type) }
+    val (one, many) = when {
+        all("image/") -> "contactsTasks.addedPhoto" to "contactsTasks.addedPhotos"
+        all("video/") -> "contactsTasks.addedVideo" to "contactsTasks.addedVideos"
+        else -> "contactsTasks.addedFile" to "contactsTasks.addedFiles"
     }
+    return if (files.size == 1) t(one) else t(many, "count" to "${files.size}")
 }
 
 private fun commentFile(file: TaskFeedFile) = TaskAttachmentItem(
@@ -414,4 +415,5 @@ private fun commentFile(file: TaskFeedFile) = TaskAttachmentItem(
     content_type = file.content_type,
     size_bytes = file.size_bytes,
     created_at = file.created_at,
+    has_preview = file.has_preview,
 )

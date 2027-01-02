@@ -89,9 +89,8 @@ class OneFilledPrimaryGuardTest {
     }
 
     private companion object {
-        /** The file's name opens the photo's markup, a photo that failed retries, and a transcript belongs to its row. */
+        /** A photo that failed retries, and a transcript belongs to its row. */
         val WORDS_THAT_OPEN_THEMSELVES = mapOf(
-            "features/compose/Composer.kt" to 1,
             "features/thread/MessageBubbles.kt" to 1,
             "ui/common/VoicemailTranscript.kt" to 1,
         )

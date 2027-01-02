@@ -325,12 +325,20 @@ struct MessageBubble: View {
             )
         }
         ForEach(otherAttachments, id: \.id) { attachment in
-            AttachmentFileChip(
-                attachment: attachment,
-                mintUrl: mintAttachmentUrl,
-                onOpen: { onOpenFile(attachment) },
-                onDelete: deleteAction(for: attachment)
-            )
+            if isVideoWithStill(attachment.content_type, attachment.has_preview) {
+                SignedVideoStill(
+                    attachment: attachment,
+                    mintUrl: mintAttachmentUrl,
+                    onDelete: deleteAction(for: attachment)
+                )
+            } else {
+                AttachmentFileChip(
+                    attachment: attachment,
+                    mintUrl: mintAttachmentUrl,
+                    onOpen: { onOpenFile(attachment) },
+                    onDelete: deleteAction(for: attachment)
+                )
+            }
         }
     }
 

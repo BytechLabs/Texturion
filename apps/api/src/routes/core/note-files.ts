@@ -1,4 +1,5 @@
 import type { getDb } from "../../db";
+import { previewFlag } from "./attachments";
 import { unwrap } from "./http";
 
 // Far longer than any upload takes, so an older row without a hash is a file
@@ -11,13 +12,15 @@ interface NoteFile {
   content_type: string;
   size_bytes: number | null;
   uploaded_by_user_id: string | null;
+  has_preview?: true;
   /** Set while a reported file is on hold: it is shown, and its link is refused (D349). */
   quarantined_at: string | null;
 }
 
-type NoteFileRow = Omit<NoteFile, "content_type"> & {
+type NoteFileRow = Omit<NoteFile, "content_type" | "has_preview"> & {
   owner_id: string;
   content_type: string | null;
+  preview_path: string | null;
 };
 
 /**
@@ -41,7 +44,7 @@ export async function loadNoteFiles(
   const rows = unwrap<NoteFileRow[]>(
     await db
       .from("attachments")
-      .select("id,owner_id,file_name,content_type,size_bytes,uploaded_by_user_id,quarantined_at")
+      .select("id,owner_id,file_name,content_type,size_bytes,uploaded_by_user_id,quarantined_at,preview_path")
       .eq("company_id", companyId)
       .eq("owner_type", "note")
       .in("owner_id", noteIds)
@@ -51,10 +54,10 @@ export async function loadNoteFiles(
       .order("id", { ascending: true }),
     "note files lookup",
   );
-  for (const { owner_id, content_type, ...file } of rows) {
+  for (const { owner_id, content_type, preview_path, ...file } of rows) {
     const noteFiles = files.get(owner_id) ?? [];
     // The phone apps read a type on every file and fail the page without one.
-    noteFiles.push({ ...file, content_type: content_type ?? "application/octet-stream" });
+    noteFiles.push({ ...file, content_type: content_type ?? "application/octet-stream", ...previewFlag(preview_path) });
     files.set(owner_id, noteFiles);
   }
   return files;

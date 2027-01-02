@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment happy-dom
+ */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MAX_PREVIEW_BYTES } from "@loonext/shared";
@@ -130,6 +133,68 @@ describe(makeAttachmentPreview, () => {
     await expect(makeAttachmentPreview(
         imageFile("roof.jpg", "image/jpeg", 8 * 1024 * 1024),
       )).resolves.toBeNull();
+  });
+});
+
+describe("a video's still", () => {
+  const recording = () => imageFile("pump.mp4", "video/mp4", 8 * 1024 * 1024);
+
+  /** A browser that plays MP4 and answers a new source with `event`. */
+  function stubVideo(event: "loadedmetadata" | "error" | null) {
+    vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("maybe");
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockReturnValue();
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const element = document.createElementNS("http://www.w3.org/1999/xhtml", tag);
+      if (tag !== "video") return element;
+      let at = 0;
+      Object.defineProperties(element, {
+        videoWidth: { value: 1280 },
+        videoHeight: { value: 720 },
+        duration: { value: 8 },
+        currentTime: {
+          get: () => at,
+          set: (to: number) => {
+            at = to;
+            queueMicrotask(() => element.dispatchEvent(new Event("seeked")));
+          },
+        },
+        src: {
+          get: () => "",
+          set: () => {
+            if (event) queueMicrotask(() => element.dispatchEvent(new Event(event)));
+          },
+        },
+      });
+      return element;
+    });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("is one moment of it, at the size of a photo's preview", async () => {
+    const { drawImage } = stubCanvas({});
+    stubVideo("loadedmetadata");
+    const still = await makeAttachmentPreview(recording());
+    expect(still?.type).toBe("image/jpeg");
+    expect(drawImage).toHaveBeenCalledWith(expect.objectContaining({ currentTime: 0.1 }), 0, 0, 1280, 720);
+  });
+
+  it("is left out when the browser can't open the video", async () => {
+    stubCanvas({});
+    stubVideo("error");
+    await expect(makeAttachmentPreview(recording())).resolves.toBeNull();
+  });
+
+  it("doesn't hold the note up when the browser never answers", async () => {
+    vi.useFakeTimers();
+    stubCanvas({});
+    stubVideo(null);
+    const still = makeAttachmentPreview(recording());
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(still).resolves.toBeNull();
   });
 });
 

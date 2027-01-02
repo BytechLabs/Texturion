@@ -4,6 +4,8 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct AttachmentCamera: UIViewControllerRepresentable {
+    /// Also lets it record, and gets the file, which is the caller's to delete (D343).
+    var onVideo: ((URL) -> Void)?
     let onCapture: (Data?) -> Void
     let onCancel: () -> Void
 
@@ -15,6 +17,11 @@ struct AttachmentCamera: UIViewControllerRepresentable {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
         picker.mediaTypes = [UTType.image.identifier]
+        if onVideo != nil {
+            picker.mediaTypes.append(UTType.movie.identifier)
+            picker.videoMaximumDuration = maxRecordedVideoSeconds
+            picker.videoQuality = .typeHigh
+        }
         picker.delegate = context.coordinator
         return picker
     }
@@ -30,6 +37,10 @@ struct AttachmentCamera: UIViewControllerRepresentable {
             _ picker: UIImagePickerController,
             didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
         ) {
+            if let onVideo = parent.onVideo, let video = info[.mediaURL] as? URL {
+                onVideo(video)
+                return
+            }
             parent.onCapture((info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.92))
         }
 
@@ -41,6 +52,8 @@ struct AttachmentCamera: UIViewControllerRepresentable {
 
 struct AttachmentSourceActions: View {
     let locale: String
+    /// A note takes a video too.
+    var forNote = false
     let onCamera: () -> Void
     let onPhotos: () -> Void
     let onFiles: () -> Void
@@ -48,11 +61,11 @@ struct AttachmentSourceActions: View {
     var body: some View {
         if AttachmentCamera.isAvailable {
             Button(action: onCamera) {
-                Label(AppStrings.translate(locale, "thread.takePhoto"), systemImage: "camera")
+                Label(AppStrings.translate(locale, forNote ? "thread.takePhotoOrVideo" : "thread.takePhoto"), systemImage: "camera")
             }
         }
         Button(action: onPhotos) {
-            Label(AppStrings.translate(locale, "thread.photoLibrary"), systemImage: "photo")
+            Label(AppStrings.translate(locale, forNote ? "thread.photosAndVideos" : "thread.photoLibrary"), systemImage: "photo")
         }
         Button(action: onFiles) {
             Label(AppStrings.translate(locale, "thread.attachFile"), systemImage: "paperclip")

@@ -78,6 +78,7 @@ import { alarmOnBulkContactAccess } from "../audit/bulk-contact-alarm";
 import { recordAuditFromRequest } from "../audit/log";
 import { taskSheet } from "../workspace/tasks-export";
 import { csvResponse } from "./core/csv";
+import { previewFlag } from "./core/attachments";
 import {
   assertNumberLevel,
   requireConversationAccess,
@@ -2349,6 +2350,7 @@ interface TaskAttachmentItem {
   added_by_user_id: string | null;
   /** Who uploaded the file, and so may delete it. Null for a customer's own media. */
   uploaded_by_user_id: string | null;
+  has_preview?: true;
   /** Set while a reported file is on hold: it is shown, and its link is refused (D349). */
   quarantined_at: string | null;
 }
@@ -2395,7 +2397,7 @@ async function loadTaskAttachments(
   // Arms (b) + (c) share the generic table; each is a separate live-rows read
   // because their owner scoping differs (note ids vs task ids).
   const genericSelect =
-    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id,quarantined_at";
+    "id,owner_id,file_name,content_type,size_bytes,created_at,uploaded_by_user_id,quarantined_at,preview_path";
   interface GenericRow {
     id: string;
     owner_id: string;
@@ -2404,6 +2406,7 @@ async function loadTaskAttachments(
     size_bytes: number | null;
     created_at: string;
     uploaded_by_user_id: string | null;
+    preview_path: string | null;
     quarantined_at: string | null;
   }
   interface NoteRow {
@@ -2529,6 +2532,7 @@ async function loadTaskAttachments(
       work_phase: note?.work_phase ?? null,
       added_by_user_id: note?.sent_by_user_id ?? null,
       uploaded_by_user_id: row.uploaded_by_user_id,
+      ...previewFlag(row.preview_path),
       quarantined_at: row.quarantined_at,
     });
   };

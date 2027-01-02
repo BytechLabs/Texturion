@@ -1323,7 +1323,7 @@ export function Composer({
       />
       {/* #294: only once there are photos to describe. A before/after choice on a
           text-only note is noise on the most common thing anybody does here. */}
-      {isNote && noteStage.files.length > 0 && (
+      {isNote && noteStage.files.some(({ file }) => file.type.startsWith("image/")) && (
         <WorkPhasePicker value={workPhase} onChange={setWorkPhase} />
       )}
       {catchUpHinted && catchUp && (

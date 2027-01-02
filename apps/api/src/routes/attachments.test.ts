@@ -22,6 +22,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../attachments/preview";
 import { apiRequest, buildTestApp, membershipResponder, supabaseStub } from '../test/routes-harness';
 import type { SupabaseStub } from '../test/routes-harness';
+import { timesPlaced, videoWithPlace } from "../test/recording-fixtures";
 import { isZeroed, jpegWithGps } from "../test/exif-fixtures";
 import { completeEnv, createTestAuth, jwksRoute, stubFetch } from '../test/support';
 import type { FetchRoute, TestAuth } from '../test/support';
@@ -1777,6 +1778,50 @@ describe("POST /v1/attachments (generic upload — notes-only, D19/D28/#121)", (
     expect(
       sb.find("POST", /^\/storage\/v1\/object\/attachments\//),
     ).toHaveLength(0);
+  });
+
+  it("keeps a video and its still, without the place it was made (D343)", async () => {
+    const sb = uploader();
+    uploadStubs(sb);
+    sb.on("POST", "/rest/v1/conversation_events", () => []);
+    const { bytes } = videoWithPlace();
+    const stored: Uint8Array[] = [];
+    const capture: FetchRoute = async (url, request) => {
+      if (!url.pathname.startsWith("/storage/v1/object/attachments/")) return undefined;
+      stored.push(new Uint8Array(await request.clone().arrayBuffer()));
+      return Response.json({ Key: "attachments/x" });
+    };
+    stubFetch(jwksRoute(auth), capture, sb.route);
+    // With the still that stands in for it (D343).
+    const form = uploadForm("note", NOTE_ID, { name: "pump.mp4", type: "video/mp4", bytes });
+    form.append("preview", new File([new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 16])], "preview.jpg", { type: "image/jpeg" }));
+    const res = await apiRequest(app, env, await auth.token(), "/v1/attachments", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: form,
+    });
+    expect(res.status).toBe(201);
+    await expect(res.json()).resolves.toMatchObject({ has_preview: true });
+    expect(stored).toHaveLength(2);
+    const video = stored.find((file) => file.length === bytes.length);
+    expect(timesPlaced(video!)).toBe(0);
+  });
+
+  it("refuses a file that only says it is a video (D343)", async () => {
+    const sb = uploader();
+    uploadStubs(sb);
+    stubFetch(jwksRoute(auth), sb.route);
+    const res = await apiRequest(app, env, await auth.token(), "/v1/attachments", {
+      method: "POST",
+      companyId: COMPANY_ID,
+      rawBody: uploadForm("note", NOTE_ID, {
+        name: "pump.mp4",
+        type: "video/mp4",
+        bytes: new TextEncoder().encode("<html>nothing that plays</html>"),
+      }),
+    });
+    expect(res.status).toBe(422);
+    expect(sb.find("POST", /^\/storage\/v1\/object\/attachments\//)).toHaveLength(0);
   });
 
   it("422s an executable declared as an ALLOWED type (MZ bytes as application/pdf, D19 §2.3)", async () => {

@@ -6,7 +6,7 @@ import {
 
 import { ApiError } from "../http/errors";
 import { bytesMatchDeclaredType } from "../routes/core/attachments";
-import { stripImageLocation } from "./location";
+import { stripLocation } from "./location";
 import { scanAttachment } from "./scan";
 
 /**
@@ -143,7 +143,7 @@ export function acceptUploadedPreview(
   }
   // #294 / D128, and last for the same reason it is last on the original: it
   // rewrites bytes, so it must never run on a file we were going to refuse.
-  stripImageLocation(preview.bytes, type);
+  stripLocation(preview.bytes, type);
 }
 
 /**

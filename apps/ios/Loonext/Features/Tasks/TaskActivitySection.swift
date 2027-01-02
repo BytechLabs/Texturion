@@ -222,10 +222,11 @@ private struct TaskNoteRow: View {
 
     /// "Added 2 photos". The task shows them above.
     private func addedWords(_ files: [TaskFeedFile]) -> String {
-        let photos = files.allSatisfy { ($0.content_type ?? "").hasPrefix("image/") }
-        if files.count == 1 { return text(photos ? "contactsTasks.addedPhoto" : "contactsTasks.addedFile") }
-        let key = photos ? "contactsTasks.addedPhotos" : "contactsTasks.addedFiles"
-        return AppStrings.translate(appLocale, key, ["count": String(files.count)])
+        func all(_ type: String) -> Bool { files.allSatisfy { ($0.content_type ?? "").hasPrefix(type) } }
+        let (one, many) = all("image/") ? ("contactsTasks.addedPhoto", "contactsTasks.addedPhotos")
+            : all("video/") ? ("contactsTasks.addedVideo", "contactsTasks.addedVideos")
+            : ("contactsTasks.addedFile", "contactsTasks.addedFiles")
+        return files.count == 1 ? text(one) : AppStrings.translate(appLocale, many, ["count": String(files.count)])
     }
 
     @ViewBuilder
@@ -248,7 +249,8 @@ private struct TaskNoteRow: View {
                         file_name: file.file_name,
                         content_type: file.content_type,
                         size_bytes: file.size_bytes,
-                        created_at: file.created_at
+                        created_at: file.created_at,
+                        has_preview: file.has_preview
                     )
                 },
                 mutations: model.mutations,

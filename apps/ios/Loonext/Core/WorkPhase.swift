@@ -57,10 +57,6 @@ enum WorkPhase {
     static let unsetLabelKey = "domain.workPhaseUnset"
     static var unsetLabel: String { AppStrings.translate(nil, unsetLabelKey) }
 
-    /// One line under the control, for somebody who has never seen it.
-    static let hintKey = "domain.workPhaseHint"
-    static var hint: String { AppStrings.translate(nil, hintKey) }
-
     static func isPhase(_ value: String?) -> Bool {
         value == before || value == after
     }
