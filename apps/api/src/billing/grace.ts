@@ -132,7 +132,6 @@ function warningCopy(
   const subject = graceTitle(locale, day, daysLeft);
   if (locale === "fr-CA") {
     const paragraphs = [
-      "Bonjour,",
       `L’abonnement Loonext de ${company.name} est annulé. Votre numéro d’entreprise est suspendu, mais il vous est réservé pendant ${GRACE_PERIOD_DAYS} jours après la fin du forfait. Il vous reste environ ${daysLeft} ${daysLeft === 1 ? "jour" : "jours"} pour vous réabonner et conserver le numéro ainsi que tout l’historique de vos messages.`,
     ];
     if (day >= 15) {
@@ -148,7 +147,7 @@ function warningCopy(
     return { subject, text: paragraphs.join("\n\n") };
   }
   const opening =
-    `Hi,\n\nThe Loonext subscription for ${company.name} is canceled. ` +
+    `The Loonext subscription for ${company.name} is canceled. ` +
     `Your business phone number is suspended but reserved for ${GRACE_PERIOD_DAYS} days ` +
     `after the plan ends. You still have about ${daysLeft} day${daysLeft === 1 ? "" : "s"} ` +
     `to resubscribe and keep it, with your full message history intact.\n\n`;
@@ -201,7 +200,7 @@ function warningCopy(
         ? opening + reassignment
         : opening + reassignment + wayOut);
 
-  return { subject, text: `${body}Resubscribe: ${resubscribeUrl}\n\nLoonext` };
+  return { subject, text: `${body}Resubscribe: ${resubscribeUrl}` };
 }
 
 /**
@@ -228,17 +227,15 @@ function releasedCopy(company: CanceledCompany, locale: Locale): {
     return {
       subject: NUMBER_NOTICE_COPY[locale].numberReleasedTitle,
       text: [
-        "Bonjour,",
         `Le délai de grâce de ${GRACE_PERIOD_DAYS} jours de ${company.name} a pris fin. Votre numéro d’entreprise a été libéré. Vous pouvez toujours retrouver vos conversations en vous reconnectant.`,
         "Le numéro a été rendu au fournisseur et pourrait être attribué à une autre entreprise. Les personnes qui lui écrivent pourraient joindre cette entreprise. Loonext ne peut plus récupérer le numéro.",
-        "Loonext",
       ].join("\n\n"),
     };
   }
   return {
     subject: NUMBER_NOTICE_COPY[locale].numberReleasedTitle,
     text:
-      `Hi,\n\nThe ${GRACE_PERIOD_DAYS}-day grace period for ${company.name} has ended, ` +
+      `The ${GRACE_PERIOD_DAYS}-day grace period for ${company.name} has ended, ` +
       `and your business phone number has been released. Your conversation history ` +
       `remains available if you sign back in.\n\n` +
       // #413: this is the moment it stops being a warning and becomes a fact. The
@@ -250,7 +247,7 @@ function releasedCopy(company: CanceledCompany, locale: Locale): {
       `cannot get it back, not even if you resubscribe today. If your customers ` +
       `still have it saved, tell them your new number.\n\n` +
       `If you resubscribe, we'll set you up with a new number and re-run US carrier ` +
-      `registration where required.\n\nLoonext`,
+      `registration where required.`,
   };
 }
 

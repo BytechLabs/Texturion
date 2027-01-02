@@ -440,6 +440,6 @@ struct HandoverProofSheet: View {
             if rejected { code = "" }
             isFieldFocused = true
         }
-        .onAppear { isFieldFocused = true }
+        .startsFocused($isFieldFocused)
     }
 }

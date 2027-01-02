@@ -127,32 +127,32 @@ function segmentAlertCopy(
     return threshold === 100
       ? {
         subject: `${company.name} a utilisé tous ses textos inclus`,
-        text: `Bonjour,\n\n${usage} Vous pouvez continuer à envoyer des textos. Les segments supplémentaires seront facturés sur votre prochaine facture, jusqu’à votre plafond de dépenses.\n\nConsulter votre utilisation et gérer votre plafond : ${usageUrl}\n\nLoonext`,
+        text: `${usage} Vous pouvez continuer à envoyer des textos. Les segments supplémentaires seront facturés sur votre prochaine facture, jusqu’à votre plafond de dépenses.\n\nConsulter votre utilisation et votre plafond : ${usageUrl}`,
       }
       : {
         subject: `${company.name} a utilisé 80 % de ses textos inclus`,
-        text: `Bonjour,\n\n${usage} Lorsque le quota est atteint, les segments supplémentaires sont facturés sur votre prochaine facture.\n\nConsulter votre utilisation : ${usageUrl}\n\nLoonext`,
+        text: `${usage} Lorsque le quota est atteint, les segments supplémentaires sont facturés sur votre prochaine facture.\n\nConsulter votre utilisation : ${usageUrl}`,
       };
   }
   if (threshold === 100) {
     return {
       subject: `${company.name} has used all ${included} included messages this period`,
       text:
-        `Hi,\n\n${company.name} has used ${used} outbound message segments this ` +
+        `${company.name} has used ${used} outbound message segments this ` +
         `billing period. That's all ${included} included in your plan. ` +
         `Messages keep sending normally; extra segments are now billed as ` +
         `overage on your next invoice, up to your overage cap.\n\n` +
-        `See usage and manage your cap: ${usageUrl}\n\nLoonext`,
+        `See usage and manage your cap: ${usageUrl}`,
     };
   }
   return {
     subject: `${company.name} has used 80% of its included messages`,
     text:
-      `Hi,\n\n${company.name} has used ${used} of the ${included} outbound ` +
+      `${company.name} has used ${used} of the ${included} outbound ` +
       `message segments included in your plan this billing period. Once the ` +
       `included quota is used up, extra segments are billed as overage on ` +
       `your next invoice.\n\n` +
-      `See usage: ${usageUrl}\n\nLoonext`,
+      `See usage: ${usageUrl}`,
   };
 }
 
@@ -176,7 +176,7 @@ function storageAbuseCopy(
   if (locale === "fr-CA") {
     return {
       subject: `À propos du stockage de ${company.name}`,
-      text: `Bonjour,\n\nLe stockage sur Loonext est gratuit. ${company.name} stocke maintenant environ ${used} de fichiers et de photos, ce qui dépasse l’utilisation habituelle d’une équipe. Si c’est normal pour votre entreprise, vous n’avez rien à faire. Vous trouverez vos fichiers dans vos conversations et pouvez les trier en tout temps.\n\nNotre politique d’utilisation raisonnable prévoit que le stockage serve aux conversations d’une seule entreprise avec sa clientèle. Si nous avons besoin de vous joindre, une personne de notre équipe vous écrira. Rien n’est supprimé automatiquement. Les fichiers ajoutés par votre équipe peuvent occuper jusqu’à ${ceiling} Go avec votre forfait. Répondez à ce courriel s’il vous faut plus de place.\n\nConsulter votre utilisation : ${usageUrl}\n\nLoonext`,
+      text: `Le stockage sur Loonext est gratuit. ${company.name} stocke maintenant environ ${used} de fichiers et de photos, ce qui dépasse l’utilisation habituelle d’une équipe. Si c’est normal pour votre entreprise, vous n’avez rien à faire. Vous trouverez vos fichiers dans vos conversations et pouvez les trier en tout temps.\n\nNotre politique d’utilisation raisonnable prévoit que le stockage serve aux conversations d’une seule entreprise avec sa clientèle. Si nous avons besoin de vous joindre, une personne de notre équipe vous écrira. Rien n’est supprimé automatiquement. Les fichiers ajoutés par votre équipe peuvent occuper jusqu’à ${ceiling} Go avec votre forfait. Répondez à ce courriel s’il vous faut plus de place.\n\nConsulter votre utilisation : ${usageUrl}`,
     };
   }
   return {
@@ -225,35 +225,35 @@ function voiceAlertCopy(
     return threshold === 100
       ? {
         subject: `${company.name} a utilisé toutes ses minutes d’appel incluses`,
-        text: `Bonjour,\n\n${company.name} a utilisé les ${includedMinutes} minutes d’appel incluses dans son forfait pour cette période, y compris les appels transférés et sortants. Vous pouvez continuer à appeler. Les minutes supplémentaires coûtent 1 ¢ chacune, jusqu’à votre plafond de dépenses. Au plafond, les appels sont mis en pause jusqu’à la prochaine période et les personnes dont vous manquez l’appel reçoivent toujours votre texto automatique.\n\nConsulter votre utilisation et gérer votre plafond : ${usageUrl}\n\nLoonext`,
+        text: `${company.name} a utilisé les ${includedMinutes} minutes d’appel incluses dans son forfait pour cette période, y compris les appels transférés et sortants. Vous pouvez continuer à appeler. Les minutes supplémentaires coûtent 1 ¢ chacune, jusqu’à votre plafond de dépenses. Au plafond, les appels sont mis en pause jusqu’à la prochaine période et les personnes dont vous manquez l’appel reçoivent toujours votre texto automatique.\n\nConsulter votre utilisation et votre plafond : ${usageUrl}`,
       }
       : {
         subject: `${company.name} a utilisé 80 % de ses minutes d’appel incluses`,
-        text: `Bonjour,\n\n${company.name} a utilisé ${usedMinutes} des ${includedMinutes} minutes d’appel incluses pour cette période, y compris les appels transférés et sortants. Ensuite, les minutes supplémentaires coûtent 1 ¢ chacune et sont facturées sur votre prochaine facture, jusqu’à votre plafond de dépenses.\n\nConsulter votre utilisation : ${usageUrl}\n\nLoonext`,
+        text: `${company.name} a utilisé ${usedMinutes} des ${includedMinutes} minutes d’appel incluses pour cette période, y compris les appels transférés et sortants. Ensuite, les minutes supplémentaires coûtent 1 ¢ chacune et sont facturées sur votre prochaine facture, jusqu’à votre plafond de dépenses.\n\nConsulter votre utilisation : ${usageUrl}`,
       };
   }
   if (threshold === 100) {
     return {
       subject: `${company.name} has used all ${includedMinutes} included calling minutes this period`,
       text:
-        `Hi,\n\n${company.name} has used all ${includedMinutes} calling ` +
+        `${company.name} has used all ${includedMinutes} calling ` +
         `minutes included in your plan this billing period (forwarded calls ` +
         `and calls you place, together). Calls keep working normally; extra ` +
         `minutes are now billed at 1¢ each on your next invoice, up to your ` +
         `spending cap. At the cap, calling pauses for the rest of the period ` +
         `and missed callers still get your missed-call text.\n\n` +
-        `See usage and manage your cap: ${usageUrl}\n\nLoonext`,
+        `See usage and manage your cap: ${usageUrl}`,
     };
   }
   return {
     subject: `${company.name} has used 80% of its included calling minutes`,
     text:
-      `Hi,\n\n${company.name} has used ${usedMinutes} of the ${includedMinutes} ` +
+      `${company.name} has used ${usedMinutes} of the ${includedMinutes} ` +
       `calling minutes included in your plan this billing period (forwarded ` +
       `calls and calls you place, together). Once the included minutes are ` +
       `used up, extra minutes are billed at 1¢ each on your next invoice, ` +
       `up to your spending cap.\n\n` +
-      `See usage: ${usageUrl}\n\nLoonext`,
+      `See usage: ${usageUrl}`,
   };
 }
 
@@ -278,35 +278,35 @@ function egressAlertCopy(
     return threshold === 100
       ? {
         subject: `${company.name} a atteint sa limite de téléchargement`,
-        text: `Bonjour,\n\n${company.name} a téléchargé les ${allowance} de fichiers et de photos inclus pour cette période. Les nouveaux téléchargements sont mis en pause jusqu’à la prochaine période. Vos fichiers restent stockés en toute sécurité. Si vous atteignez cette limite pendant votre utilisation habituelle, répondez à ce courriel.\n\nConsulter votre utilisation : ${usageUrl}\n\nLoonext`,
+        text: `${company.name} a téléchargé les ${allowance} de fichiers et de photos inclus pour cette période. Les nouveaux téléchargements sont mis en pause jusqu’à la prochaine période. Vos fichiers restent stockés en toute sécurité. Si vous atteignez cette limite pendant votre utilisation habituelle, répondez à ce courriel.\n\nConsulter votre utilisation : ${usageUrl}`,
       }
       : {
         subject: `${company.name} approche de sa limite de téléchargement`,
-        text: `Bonjour,\n\n${company.name} a téléchargé ${used} des ${allowance} de fichiers et de photos inclus pour cette période. À la limite, les nouveaux téléchargements sont mis en pause jusqu’à la prochaine période et vos fichiers restent stockés en toute sécurité. Si vous atteignez cette limite pendant votre utilisation habituelle, répondez à ce courriel.\n\nConsulter votre utilisation : ${usageUrl}\n\nLoonext`,
+        text: `${company.name} a téléchargé ${used} des ${allowance} de fichiers et de photos inclus pour cette période. À la limite, les nouveaux téléchargements sont mis en pause jusqu’à la prochaine période et vos fichiers restent stockés en toute sécurité. Si vous atteignez cette limite pendant votre utilisation habituelle, répondez à ce courriel.\n\nConsulter votre utilisation : ${usageUrl}`,
       };
   }
   if (threshold === 100) {
     return {
       subject: `${company.name} has used all its included file downloads this period`,
       text:
-        `Hi,\n\n${company.name} has downloaded ${allowance} of files and ` +
+        `${company.name} has downloaded ${allowance} of files and ` +
         `pictures this billing period. That's the full download allowance included ` +
         `with your plan's storage. New downloads are paused until your next ` +
         `period starts so the bill can't grow past your plan; everything stays ` +
         `safely stored in the meantime. If you're hitting this in normal use, ` +
         `just reply to this email.\n\n` +
-        `See usage: ${usageUrl}\n\nLoonext`,
+        `See usage: ${usageUrl}`,
     };
   }
   return {
     subject: `${company.name} is nearing its file-download limit for this period`,
     text:
-      `Hi,\n\n${company.name} has downloaded ${used} of the ${allowance} of ` +
+      `${company.name} has downloaded ${used} of the ${allowance} of ` +
       `files and pictures in your plan's download allowance this billing ` +
       `period. When it's used up, new downloads pause until the next period ` +
       `starts (everything stays safely stored). If you're hitting this in ` +
       `normal use, just reply to this email.\n\n` +
-      `See usage: ${usageUrl}\n\nLoonext`,
+      `See usage: ${usageUrl}`,
   };
 }
 
@@ -677,11 +677,11 @@ export async function runUsageAlertsJob(
           tier,
           (locale) => locale === "fr-CA" ? {
             subject: `À propos des textos que reçoit ${company.name}`,
-            text: `Bonjour,\n\n${company.name} a reçu environ ${inbound.toLocaleString(locale)} textos pendant cette période de facturation. C’est beaucoup plus que ce que reçoit une équipe en moyenne. Les textos entrants restent gratuits et disponibles.\n\nSi c’est une période occupée, vous n’avez rien à faire. Si ce volume vous surprend, un numéro vous envoie peut-être le même message à répétition. Nous pouvons vous aider à vérifier.\n\nLoonext`,
+            text: `${company.name} a reçu environ ${inbound.toLocaleString(locale)} textos pendant cette période de facturation. C’est beaucoup plus que ce que reçoit une équipe en moyenne. Les textos entrants restent gratuits et disponibles.\n\nSi c’est une période occupée, vous n’avez rien à faire. Si ce volume vous surprend, un numéro vous envoie peut-être le même message à répétition. Nous pouvons vous aider à vérifier.`,
           } : {
             subject: `A note about the texts coming in to ${company.name}`,
             text:
-              `Hi,\n\nNothing is blocked and nothing is charged for this. ` +
+              `Nothing is blocked and nothing is charged for this. ` +
               `Incoming texts are free on every plan, and they always will ` +
               `be. This is just a heads-up that ${company.name} has received ` +
               `about ${inbound.toLocaleString()} incoming messages this ` +
@@ -689,7 +689,7 @@ export async function runUsageAlertsJob(
               `\n\nIf that is simply a busy season, ignore this and carry ` +
               `on. If it looks surprising, it can be a sign that a number is ` +
               `sending you the same thing over and over, and we can help you ` +
-              `look.\n\nLoonext`,
+              `look.`,
           },
           { inbound_segments: inbound, cost_cents: costCents, trailing_30_days: baseline },
         );

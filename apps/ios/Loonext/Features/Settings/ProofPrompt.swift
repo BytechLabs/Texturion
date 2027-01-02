@@ -230,7 +230,7 @@ struct RecoveryCodeSheet: View {
             }
             .padding(.top, 10)
         }
-        .onAppear { isTyping = true }
+        .startsFocused($isTyping)
         .onChange(of: code) { error = nil }
     }
 
