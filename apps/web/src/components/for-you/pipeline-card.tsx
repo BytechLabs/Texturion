@@ -3,17 +3,22 @@
 /**
  * #354, D262 — how many of the quotes were won.
  *
- * The line says it all until five quotes have been answered. From then on it
- * opens on the rate, and the 30 days before. Customers somebody only marked as
- * quoted are listed too, because no other list has them. How many quotes have no
- * answer is "Quotes to follow up", and isn't said again here.
+ * It opens on whose they were (D381): first what somebody may still do
+ * something about, then the lost ones with the reason the customer gave, then
+ * the won ones. From five answers on the rate stands above them, with the 30
+ * days before. How many quotes have no answer is "Quotes to follow up", and
+ * isn't said again here.
  */
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
+import type { DecidedQuote } from "@loonext/shared";
 
-import { Section } from "@/components/for-you/section";
+import { firstMenuRows, MenuRow } from "@/components/for-you/menu-row";
+import { ShowAll } from "@/components/for-you/row";
+import { Section, useLeftAs } from "@/components/for-you/section";
+import { priceRange } from "@/components/thread/quote-prices";
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { usePipelineReport } from "@/lib/api/reports";
+import { contactDisplayName, formatPhone } from "@/lib/format/phone";
 
 /**
  * #540 — may this card print the win rate? Below five decided quotes the server
@@ -46,6 +51,12 @@ export function PipelineCard() {
   // A quote sent from here is in "Quotes to follow up", with what can be done
   // about it. This is for the customers somebody only marked as quoted.
   const marked = (current.open_items ?? []).filter((item) => item.id === item.conversation_id);
+  const decided = current.decided ?? [];
+  const lists: { title: string; rows: Listed[] }[] = [
+    { title: t("inbox.pipelineChase"), rows: marked.map((item) => ({ id: item.id, name: markedName(item.label, t) })) },
+    { title: t("inbox.pipelineLost"), rows: decided.filter(({ outcome }) => outcome === "lost").map((quote) => listed(quote, t)) },
+    { title: t("inbox.pipelineWon"), rows: decided.filter(({ outcome }) => outcome === "won").map((quote) => listed(quote, t)) },
+  ].filter(({ rows }) => rows.length > 0);
 
   return (
     <Section
@@ -53,35 +64,67 @@ export function PipelineCard() {
       figure={said ? undefined : t("inbox.pipelineWonOf", { won: current.won, quoted: current.quoted })}
       glance={showsRate(rate, insight) ? `${rate}%` : undefined}
       action={said ? <span className="text-[11px] font-normal">{t("inbox.pipelineWindow")}</span> : undefined}
-      opens={Boolean(said) || marked.length > 0}
-      padded
+      opens={Boolean(said) || lists.length > 0}
     >
-      <div className="space-y-3">
-        {said && (
-          <div>
-            <p className="text-[15px] font-medium text-app-ink">{said}</p>
-            {before !== null && <p className="mt-0.5 text-sm text-app-muted">{t("inbox.pipelineBefore", { rate: before })}</p>}
-          </div>
-        )}
-        {marked.length > 0 && (
-          <div>
-            <p className="text-xs text-app-muted-2">{t("inbox.pipelineChase")}</p>
-            <ul className="mt-1 space-y-1">
-              {marked.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={`/inbox/${item.conversation_id}`}
-                    className="flex items-center gap-2 py-1 text-sm text-primary hover:underline"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{item.label || t("inbox.pipelineOpenConversation")}</span>
-                    <ArrowRight className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      {said && (
+        <div className="p-4">
+          <p className="text-[15px] font-medium text-app-ink">{said}</p>
+          {before !== null && <p className="mt-0.5 text-sm text-app-muted">{t("inbox.pipelineBefore", { rate: before })}</p>}
+        </div>
+      )}
+      {lists.map((list) => <List key={list.title} {...list} />)}
     </Section>
+  );
+}
+
+interface Listed {
+  /** Their conversation. */
+  id: string;
+  name: string;
+  amount?: string;
+  /** What it was for. */
+  detail?: string | null;
+  /** Why it was lost, which stands in for what it was for. */
+  reason?: string | null;
+}
+
+/** The report has one field for the name somebody gave them or, without one, their number. */
+function markedName(label: string | null, t: Translate): string {
+  return label?.startsWith("+") ? formatPhone(label) : label ?? contactDisplayName(null, t);
+}
+
+function listed(quote: DecidedQuote, t: Translate): Listed {
+  const { conversation_id: id, contact, amount_cents: cents, highest_cents: highest, currency, description, decline_reason: reason } = quote;
+  return {
+    id,
+    name: contactDisplayName(contact, t),
+    amount: cents === null ? undefined : priceRange(cents, highest, currency, t),
+    detail: description,
+    reason,
+  };
+}
+
+function List({ title, rows }: { title: string; rows: Listed[] }) {
+  const [showAll, setShowAll] = useLeftAs(`quotes ${title}`, false);
+  const shown = showAll ? rows : firstMenuRows(rows);
+  return (
+    <div>
+      <p className="px-4 pb-1 pt-3 text-[13px] font-medium text-app-muted">{title}</p>
+      <div className="divide-y divide-app-line">
+        {shown.map((row) => (
+          <MenuRow
+            key={row.id}
+            conversationId={row.id}
+            title={row.name}
+            amount={row.amount}
+            detail={row.reason ?? row.detail}
+            wraps={Boolean(row.reason)}
+            actions={[]}
+            busy={false}
+          />
+        ))}
+        {shown.length < rows.length && <ShowAll count={rows.length} onShow={() => setShowAll(true)} />}
+      </div>
+    </div>
   );
 }

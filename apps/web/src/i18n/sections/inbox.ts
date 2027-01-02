@@ -385,7 +385,8 @@ export const inboxEn = {
   pipelineWinRate: "You win {rate}% of the quotes that get an answer.",
   pipelineBefore: "It was {rate}% the 30 days before.",
   pipelineChase: "Waiting for follow-up",
-  pipelineOpenConversation: "Open conversation",
+  pipelineLost: "Lost",
+  pipelineWon: "Won",
 
   // --- Response time (response-time-card.tsx) -------------------------------
   // Read verbatim by components/for-you/response-time-parity.test.ts, which
@@ -846,7 +847,8 @@ export const inboxFr: Translated<typeof inboxEn> = {
   pipelineWinRate: "Vous gagnez {rate} % des soumissions qui obtiennent une réponse.",
   pipelineBefore: "C'était {rate} % les 30 jours d'avant.",
   pipelineChase: "En attente de suivi",
-  pipelineOpenConversation: "Ouvrir la conversation",
+  pipelineLost: "Perdues",
+  pipelineWon: "Acceptées",
 
   // --- Response time ---------------------------------------------------------
   responseTimeTitle: "Temps de réponse",

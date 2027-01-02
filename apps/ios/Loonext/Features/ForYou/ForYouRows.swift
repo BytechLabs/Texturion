@@ -265,6 +265,8 @@ struct MenuRow: View {
     let title: String
     var detail: String?
     var amount: String?
+    /// More than one when the detail is somebody's own words.
+    var detailLines = 1
     var note: MenuRowNote?
     var isBusy = false
     /// Opening the conversation comes after these.
@@ -314,7 +316,7 @@ struct MenuRow: View {
             .font(.golos(13.5, weight: .semibold))
             .foregroundStyle(BrandColor.ink)
             line {
-                if let detail { Text(detail).lineLimit(isLarge ? nil : 1) }
+                if let detail { Text(detail).lineLimit(isLarge ? nil : detailLines) }
                 if !isLarge { Spacer(minLength: 0) }
                 if let note { latest(note) }
             }

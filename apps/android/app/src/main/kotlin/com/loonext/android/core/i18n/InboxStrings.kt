@@ -339,7 +339,8 @@ object InboxStrings : AppStrings.Section {
             "You win {rate}% of the quotes that get an answer.",
         "inbox.pipelineBefore" to "It was {rate}% the 30 days before.",
         "inbox.pipelineChase" to "Waiting for follow-up",
-        "inbox.pipelineOpenConversation" to "Open conversation",
+        "inbox.pipelineLost" to "Lost",
+        "inbox.pipelineWon" to "Won",
 
         // --- Response time (#239) ------------------------------------------------------------
         // Read verbatim by components/for-you/response-time-parity.test.ts.
@@ -697,7 +698,8 @@ object InboxStrings : AppStrings.Section {
             "Vous gagnez {rate} % des soumissions qui obtiennent une réponse.",
         "inbox.pipelineBefore" to "C'était {rate} % les 30 jours d'avant.",
         "inbox.pipelineChase" to "En attente de suivi",
-        "inbox.pipelineOpenConversation" to "Ouvrir la conversation",
+        "inbox.pipelineLost" to "Perdues",
+        "inbox.pipelineWon" to "Acceptées",
 
         // --- Response time -------------------------------------------------------------------------------
         "inbox.responseTimeTitle" to "Temps de réponse",

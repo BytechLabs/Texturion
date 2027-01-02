@@ -13130,3 +13130,18 @@ four were.
   somebody else on its crew wasn't left behind. A link keeps its filters through signing in.
 - On the website a panel is as somebody left it when they come back from a conversation: open, with the same days and the
   same rows. Nobody starts over after each customer. The phones did this already.
+
+## D381 - "4 of 9 quotes won" names who said yes and who said no (amends D262)
+
+For you said "4 of 9 in 30 days" and led nowhere. Customers can say why they turn a quote down, and that reason was only in
+their own conversation.
+
+- **The panel opens on whose they were.** First the ones somebody only marked as quoted and who still wait, then the lost
+  ones, then the won ones, newest first. Pressing one opens the conversation.
+- **A row says who, how much, and why not.** The reason is in the customer's own words, so it may take three lines. A won one,
+  or a lost one without a reason, says what the quote was for. One that was only marked has no price.
+- **The names come from the same rows as the counts**, so a phone number somebody may not see leaves both.
+- **Somebody who said no and has a newer quote is still deciding.** They counted as lost before, which made the share of
+  quotes won too low. They are in "Quotes to follow up" until they answer or the quote runs out.
+- How many quotes wait for an answer stays in "Quotes to follow up" and isn't repeated here. The 30 days before have only
+  their rate.

@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "whoseQuotesWereWon",
+      "date": "2027-01-02",
+      "href": "/for-you",
+      "en": {
+        "title": "See whose quotes you won, and why one was lost",
+        "body": "On For you, open Quotes won. The customers who said yes and the ones who said no are there by name, with the price and the reason they gave."
+      },
+      "fr": {
+        "title": "Voyez quelles soumissions sont acceptées ou perdues",
+        "body": "Dans Pour vous, ouvrez Soumissions acceptées pour voir qui a dit oui et qui a dit non, avec le prix et la raison donnée."
+      }
+    },
+    {
       "id": "whoNobodyAnswered",
       "date": "2027-01-02",
       "href": "/for-you",

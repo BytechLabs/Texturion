@@ -50,12 +50,13 @@ export function pricesOnOffer(quote: Priced, t: Translate): { name: string; amou
 
 /** "$450", or "$450 to $2,100" while they can still pick. */
 export function quotePrice(quote: Priced, t: Translate): string {
-  const money = moneyIn(quote, t);
   const options = onOffer(quote);
-  const high = options ? highestQuotePrice(options) : quote.amount_cents;
-  return high > quote.amount_cents
-    ? t("quotes.priceRange", { low: money(quote.amount_cents), high: money(high) })
-    : money(quote.amount_cents);
+  return priceRange(quote.amount_cents, options ? highestQuotePrice(options) : null, quote.currency, t);
+}
+
+export function priceRange(low: number, high: number | null, currency: string | null, t: Translate): string {
+  const money = moneyIn({ currency: billingCurrencyOf(currency) }, t);
+  return high !== null && high > low ? t("quotes.priceRange", { low: money(low), high: money(high) }) : money(low);
 }
 
 export function pricesOf(quote: Pick<Quote, "amount_cents" | "options" | "chosen_option">): TypedPrice[] {

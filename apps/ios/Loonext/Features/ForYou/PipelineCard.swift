@@ -8,6 +8,22 @@ struct PipelineOpenItem: Codable, Identifiable, Sendable {
     let currency: String?
 }
 
+/// A quote that was won or lost, and whose it was.
+struct DecidedQuote: Codable, Sendable {
+    let conversation_id: String
+    let outcome: String
+    let at: String
+    let contact: ContactSummary
+    /// Nil with the amount when somebody only marked the conversation, and no quote was sent from here.
+    var description: String?
+    /// What the customer gave as the reason, or whoever heard it wrote down.
+    var decline_reason: String?
+    var amount_cents: Int?
+    /// The dearest of several prices, when they picked none.
+    var highest_cents: Int?
+    var currency: String?
+}
+
 /// #354 — one period's pipeline, as GET /v1/reports/pipeline returns it.
 ///
 /// Every figure is computed server-side: a win rate computed twice is a win rate
@@ -27,6 +43,8 @@ struct PipelineReport: Codable, Sendable {
     var median_days_to_win: Double?
     @Default<DefaultEmptyList<PipelineOpenItem>> var open_items: [PipelineOpenItem] = []
     var open_items_total: Int? = nil
+    /// The ones `won` and `lost` count, newest first.
+    @Default<DefaultEmptyList<DecidedQuote>> var decided: [DecidedQuote] = []
 }
 
 /// Which tag each stage currently IS, so a rename never breaks a link.
@@ -64,10 +82,10 @@ struct PipelineReportResponse: Codable, Sendable {
 /// #354, D262 — how many of the quotes were won. The page leaves it out when
 /// nothing has been quoted, since "0%" would be untrue and discouraging.
 ///
-/// The line says it all until five quotes have been answered. From then on it opens
-/// on the rate, and the 30 days before. Customers somebody only marked as quoted are
-/// listed too, because no other list has them. How many quotes have no answer is
-/// "Quotes to follow up", and isn't said again here.
+/// It opens on whose they were (D381): first what somebody may still do something
+/// about, then the lost ones with the reason the customer gave, then the won ones.
+/// From five answers on the rate stands above them, with the 30 days before. How many
+/// quotes have no answer is "Quotes to follow up", and isn't said again here.
 struct PipelineCard: View {
     let report: PipelineReportResponse
     let onOpenConversation: @MainActor (String) -> Void
@@ -114,13 +132,13 @@ struct PipelineCard: View {
                 }
             ) {
                 said(headline)
-                markedAsQuoted
+                named
             }
         } else {
             PanelSection(
-                AppStrings.translate(appLocale, "inbox.pipelineTitle"), figure: wonOf, opens: !marked.isEmpty
+                AppStrings.translate(appLocale, "inbox.pipelineTitle"), figure: wonOf, opens: !marked.isEmpty || !report.current.decided.isEmpty
             ) {
-                markedAsQuoted.padding(.top, 12)
+                named
             }
         }
     }
@@ -142,22 +160,76 @@ struct PipelineCard: View {
     }
 
     @ViewBuilder
-    private var markedAsQuoted: some View {
-        if !marked.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(AppStrings.translate(appLocale, "inbox.pipelineChase"))
-                    .font(.golos(13))
-                    .foregroundStyle(BrandColor.muted600)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-                ForEach(marked) { item in
-                    SeeAllRow(label: name(item), onPress: { onOpenConversation(item.conversation_id) })
-                }
-            }
+    private var named: some View {
+        list("inbox.pipelineChase", marked.map { item in
+            let label = item.label ?? AppStrings.translate(appLocale, "inbox.forYouUnknownCaller")
+            return QuoteRow(id: item.conversation_id, name: label.hasPrefix("+") ? formatPhone(label) : label)
+        })
+        list("inbox.pipelineLost", decided("lost"))
+        list("inbox.pipelineWon", decided("won"))
+    }
+
+    private func decided(_ outcome: String) -> [QuoteRow] {
+        report.current.decided.filter { $0.outcome == outcome }.map { quote in
+            QuoteRow(
+                id: quote.conversation_id,
+                name: menuRowName(quote.contact.name, quote.contact.phone_e164) ?? "",
+                amount: quote.amount_cents.map {
+                    quotePrice($0, to: quote.highest_cents, BillingCurrency(rawValue: quote.currency ?? "") ?? .usd, locale: appLocale)
+                },
+                detail: quote.description,
+                reason: quote.decline_reason
+            )
         }
     }
 
-    private func name(_ item: PipelineOpenItem) -> String {
-        item.label ?? AppStrings.translate(appLocale, "inbox.pipelineOpenConversation")
+    @ViewBuilder
+    private func list(_ title: String, _ rows: [QuoteRow]) -> some View {
+        if !rows.isEmpty {
+            QuoteRows(title: AppStrings.translate(appLocale, title), all: rows, onOpenConversation: onOpenConversation)
+        }
+    }
+}
+
+private struct QuoteRow: Identifiable {
+    /// Their conversation.
+    let id: String
+    let name: String
+    var amount: String?
+    /// What it was for.
+    var detail: String?
+    /// Why it was lost, which stands in for what it was for.
+    var reason: String?
+}
+
+private struct QuoteRows: View {
+    let title: String
+    let all: [QuoteRow]
+    let onOpenConversation: @MainActor (String) -> Void
+
+    @State private var showsAll = false
+
+    var body: some View {
+        let rows = showsAll ? all : all.firstMenuRows
+        Text(title)
+            .font(.golos(13, weight: .medium))
+            .foregroundStyle(BrandColor.muted600)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+        ForEach(rows) { row in
+            if row.id != rows.first?.id { RowDivider() }
+            MenuRow(
+                title: row.name,
+                detail: row.reason ?? row.detail,
+                amount: row.amount,
+                detailLines: row.reason == nil ? 1 : 3,
+                actions: [],
+                onOpen: { onOpenConversation(row.id) }
+            )
+        }
+        if rows.count < all.count {
+            ShowAllRow(count: all.count) { showsAll = true }
+        }
     }
 }

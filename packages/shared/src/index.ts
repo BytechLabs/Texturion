@@ -977,6 +977,7 @@ export type {
   PipelineInsightMessage,
   PipelineReport,
   PipelineStage,
+  DecidedQuote,
 } from "./pipeline";
 export {
   WHATS_NEW,

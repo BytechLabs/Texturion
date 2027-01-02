@@ -471,4 +471,63 @@ begin
   end if;
 end $$;
 
+-- ===========================================================================
+-- PS-11. D381 — the report names exactly the ones it counts as won and lost,
+-- and a lost one carries the reason and the dearest of several prices.
+-- ===========================================================================
+do $$
+declare
+  v_company uuid := (select company_id from pipeline_fixture);
+  v_contact uuid;
+  v_conv    uuid;
+  v_report  jsonb;
+  v_lost    jsonb;
+begin
+  insert into public.contacts (company_id, phone_e164, name) values (v_company, '+14155550311', 'Hank Howell')
+  returning id into v_contact;
+  insert into public.conversations (company_id, contact_id, phone_number_id, status)
+  values (v_company, v_contact, '51000000-0000-4000-8000-0000000000f1'::uuid, 'open')
+  returning id into v_conv;
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, options, currency, description,
+      status, expires_at, sent_at, decided_at, decline_reason)
+  values
+    (v_company, v_conv, v_contact, 50000, null, 'usd', 'The first try', 'declined', now() + interval '7 days',
+      now() - interval '6 days', now() - interval '5 days', 'Not this year'),
+    (v_company, v_conv, v_contact, 240000, '[{"name":"Copper","amount_cents":310000},{"name":"Plastic","amount_cents":240000}]',
+      'usd', 'Repipe the basement', 'declined', now() + interval '7 days', now() - interval '4 days', now() - interval '1 hour',
+      'Went with somebody cheaper');
+
+  v_report := public.api_pipeline_report(v_company, now() - interval '30 days', now());
+  if (select count(*) from jsonb_array_elements(v_report->'decided') d where d->>'outcome' = 'won') is distinct from (v_report->>'won')::bigint
+    or (select count(*) from jsonb_array_elements(v_report->'decided') d where d->>'outcome' = 'lost') is distinct from (v_report->>'lost')::bigint then
+    raise exception 'PS-11: % won and % lost, and named %', v_report->>'won', v_report->>'lost', v_report->'decided';
+  end if;
+  v_lost := v_report->'decided'->0;
+  if v_lost->>'outcome' is distinct from 'lost' or v_lost->'contact'->>'name' is distinct from 'Hank Howell'
+    or v_lost->>'decline_reason' is distinct from 'Went with somebody cheaper'
+    or (v_lost->>'amount_cents')::int is distinct from 240000 or (v_lost->>'highest_cents')::int is distinct from 310000 then
+    raise exception 'PS-11: the newest decision reads %', v_lost;
+  end if;
+  -- One that was only marked has a customer and no price.
+  if not exists (select 1 from jsonb_array_elements(v_report->'decided') d
+      where d->>'conversation_id' = '51000000-0000-4000-8000-0000000000e1' and d->>'amount_cents' is null) then
+    raise exception 'PS-11: the one that was only marked as won is not named as such';
+  end if;
+
+  -- A newer quote they haven't answered: still deciding, and neither counted nor named as lost.
+  insert into public.quotes (company_id, conversation_id, contact_id, amount_cents, currency, description, status, expires_at, sent_at)
+  values (v_company, v_conv, v_contact, 200000, 'usd', 'A smaller job', 'sent', now() + interval '7 days', now() - interval '10 minutes');
+  if (public.api_pipeline_report(v_company, now() - interval '30 days', now())->>'lost')::int
+    is distinct from (v_report->>'lost')::int - 1 then
+    raise exception 'PS-11: somebody with a newer quote still counts as lost';
+  end if;
+
+  v_report := public.api_pipeline_report(v_company, now() - interval '30 days', now(),
+    array['51000000-0000-4000-8000-0000000000f1'::uuid]);
+  if jsonb_array_length(v_report->'decided') > 0 then
+    raise exception 'PS-11: somebody reads the quotes on a number they may not see';
+  end if;
+  raise notice 'PS-11 PASSED: the quotes that were decided are named';
+end $$;
+
 rollback;

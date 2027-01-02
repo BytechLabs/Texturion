@@ -549,7 +549,7 @@ describe("#354 GET /v1/reports/pipeline", () => {
     sb.on("POST", "/rest/v1/rpc/api_pipeline_report", () => {
       const w = windows[Math.min(call, windows.length - 1)];
       call += 1;
-      return { ...w, median_days_to_win: 3 };
+      return { ...w, median_days_to_win: 3, decided: [{ conversation_id: "c" }] };
     });
     sb.on("GET", "/rest/v1/tags", () => [
       // Renamed by the crew, and still the quote stage. The point of the whole
@@ -580,6 +580,9 @@ describe("#354 GET /v1/reports/pipeline", () => {
     expect(body.stages).toEqual([
       { stage: "quote_sent", tag_id: QUOTE_TAG, name: "Quoted" },
     ]);
+    // Only the month on the card names its quotes.
+    expect(body).toMatchObject({ current: { decided: [{ conversation_id: "c" }] } });
+    expect(body.previous).not.toHaveProperty("decided");
     // Two windows, so the number has a direction. A win rate with nothing to
     // compare it to is a statistic rather than something to act on.
     const calls = sb.find("POST", "/rest/v1/rpc/api_pipeline_report");

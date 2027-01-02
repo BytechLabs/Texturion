@@ -69,8 +69,9 @@ returning conversations and crew outreach alongside the ranking. A returning
 conversation has an earlier qualifying lead for that contact or new inbound
 activity on a conversation opened before the selected window.
 
-The pipeline card links directly to the oldest actionable quotes and manually
-tracked opportunities in its window. Satisfaction links to the most recently
+The pipeline card names every quote won and lost in its window, a lost one with
+the reason the customer gave (D381), and links to the manually tracked
+opportunities that still wait. Satisfaction links to the most recently
 answered jobs below the callback threshold and compares equally long windows.
 The outstanding-quote queue shows the full count of unexpired sent or viewed
 quotes and puts the oldest quotes first.

@@ -94,6 +94,22 @@ interface PipelineOpenItem {
   opened_at: string;
 }
 
+/** A quote that was won or lost, and whose it was. */
+export interface DecidedQuote {
+  conversation_id: string;
+  outcome: "won" | "lost";
+  at: string;
+  contact: { id: string; name: string | null; phone_e164: string };
+  /** Null with the amount when somebody only marked the conversation, and no quote was sent from here. */
+  description: string | null;
+  /** What the customer gave as the reason, or whoever heard it wrote down. */
+  decline_reason: string | null;
+  amount_cents: number | null;
+  /** The dearest of several prices, when they picked none. */
+  highest_cents: number | null;
+  currency: string | null;
+}
+
 /** One period's pipeline, as `api_pipeline_report` returns it. */
 export interface PipelineReport {
   /** Conversations first tagged as quoted inside the window. */
@@ -105,6 +121,8 @@ export interface PipelineReport {
   /** Oldest actionable quotes and manually tracked conversations. */
   open_items?: PipelineOpenItem[];
   open_items_total?: number;
+  /** The ones `won` and `lost` count, newest first. At most 200. Missing from a server older than D381. */
+  decided?: DecidedQuote[];
   /** Median days from quote to win. Null until something has been won. */
   median_days_to_win: number | null;
 }

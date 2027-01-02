@@ -468,6 +468,23 @@ data class PipelineOpenItem(
     val currency: String? = null,
 )
 
+/** A quote that was won or lost, and whose it was. */
+@Serializable
+data class DecidedQuote(
+    val conversation_id: String,
+    val outcome: String,
+    val at: String,
+    val contact: ContactSummary,
+    /** Null with the amount when somebody only marked the conversation, and no quote was sent from here. */
+    val description: String? = null,
+    /** What the customer gave as the reason, or whoever heard it wrote down. */
+    val decline_reason: String? = null,
+    val amount_cents: Int? = null,
+    /** The dearest of several prices, when they picked none. */
+    val highest_cents: Int? = null,
+    val currency: String? = null,
+)
+
 @Serializable
 data class PipelineReport(
     val quoted: Int = 0,
@@ -478,6 +495,8 @@ data class PipelineReport(
     val median_days_to_win: Double? = null,
     val open_items: List<PipelineOpenItem> = emptyList(),
     val open_items_total: Int? = null,
+    /** The ones [won] and [lost] count, newest first. */
+    val decided: List<DecidedQuote> = emptyList(),
 )
 
 /** Which tag each stage currently IS, so a rename never breaks a link. */

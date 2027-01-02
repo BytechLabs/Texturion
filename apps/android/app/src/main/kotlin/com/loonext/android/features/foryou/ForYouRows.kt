@@ -239,6 +239,8 @@ internal fun MenuRow(
     /** Opening the conversation comes after these. */
     actions: List<LineAction>,
     amount: String? = null,
+    /** More than one when the detail is somebody's own words. */
+    detailLines: Int = 1,
     note: String? = null,
     noteColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     /** Stands before [note], so it doesn't read as a date. */
@@ -287,7 +289,7 @@ internal fun MenuRow(
             MenuRowLine(
                 { modifier ->
                     if (detail != null) {
-                        Text(detail, modifier, style = small, color = quiet, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                        Text(detail, modifier, style = small, color = quiet, maxLines = maxOf(lines, detailLines), overflow = TextOverflow.Ellipsis)
                     } else {
                         Spacer(modifier)
                     }

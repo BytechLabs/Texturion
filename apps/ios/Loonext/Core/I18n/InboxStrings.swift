@@ -327,7 +327,8 @@ enum InboxStrings {
                 "You win {rate}% of the quotes that get an answer.",
             "inbox.pipelineBefore": "It was {rate}% the 30 days before.",
             "inbox.pipelineChase": "Waiting for follow-up",
-            "inbox.pipelineOpenConversation": "Open conversation",
+            "inbox.pipelineLost": "Lost",
+            "inbox.pipelineWon": "Won",
 
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------
@@ -716,7 +717,8 @@ enum InboxStrings {
                 "Vous gagnez {rate} % des soumissions qui obtiennent une réponse.",
             "inbox.pipelineBefore": "C'était {rate} % les 30 jours d'avant.",
             "inbox.pipelineChase": "En attente de suivi",
-            "inbox.pipelineOpenConversation": "Ouvrir la conversation",
+            "inbox.pipelineLost": "Perdues",
+            "inbox.pipelineWon": "Acceptées",
 
 
             // --- Response time (#239 ResponseTimeCard.swift) --------------------------------------

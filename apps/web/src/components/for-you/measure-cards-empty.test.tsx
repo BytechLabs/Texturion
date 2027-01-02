@@ -20,6 +20,7 @@ interface Query {
 
 const query: Query = { isPending: false, isError: false };
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/api/reports", () => ({
   usePipelineReport: () => query,
   useResponseTime: () => ({ ...query, refetch: vi.fn() }),
@@ -145,6 +146,29 @@ describe("quotes won", () => {
     render(<PipelineCard />);
     expect(screen.queryByText("Paint the hallway")).toBeNull();
     expect(screen.getByRole("link", { name: "Sam Ortiz" }).getAttribute("href")).toBe("/inbox/conv-2");
+  });
+
+  it("names whose quotes were lost, with the reason, and then the won ones", () => {
+    const quote = (id: string, outcome: string, name: string | null, rest: object) => ({
+      conversation_id: id, outcome, at: new Date().toISOString(), contact: { id, name, phone_e164: "+14155550143" },
+      description: null, decline_reason: null, amount_cents: null, highest_cents: null, currency: null, ...rest,
+    });
+    const answered = report([]);
+    Object.assign(answered.current, { won: 2, lost: 1, decided: [
+      quote("w1", "won", "June Park", { description: "New water heater", amount_cents: 185_000, currency: "usd" }),
+      quote("l1", "lost", "Hank Howell", {
+        description: "Repipe", decline_reason: "Went with somebody cheaper", amount_cents: 240_000, highest_cents: 310_000, currency: "usd",
+      }),
+      quote("w2", "won", null, {}),
+    ] });
+    query.data = answered;
+    render(<PipelineCard />);
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/inbox/l1", "/inbox/w1", "/inbox/w2"]);
+    expect(links[0]?.textContent).toBe("Hank Howell$2,400 to $3,100Went with somebody cheaper");
+    expect(links[1]?.textContent).toBe("June Park$1,850New water heater");
+    expect(links[2]?.textContent).toContain("(415) 555-0143");
+    expect(screen.getByText("Lost")).toBeInstanceOf(Element);
   });
 
   it("is one plain line when that is all there is to say", () => {

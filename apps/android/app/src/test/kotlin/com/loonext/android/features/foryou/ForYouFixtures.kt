@@ -16,6 +16,7 @@ import com.loonext.android.core.model.ForYouTriageTask
 import com.loonext.android.core.model.ForYouWaiting
 import com.loonext.android.core.model.LeadSourceCount
 import com.loonext.android.core.model.LeadSourceReport
+import com.loonext.android.core.model.DecidedQuote
 import com.loonext.android.core.model.PipelineReport
 import com.loonext.android.core.model.PipelineReportResponse
 import com.loonext.android.core.model.PoorRatedJob
@@ -47,6 +48,16 @@ import java.time.ZonedDateTime
 /** A full working day, the same one the website's pictures show. */
 internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
     fun ago(minutes: Long) = now.minusMinutes(minutes).toInstant().toString()
+    val decided = listOf(
+        DecidedQuote(
+            "q1", "lost", ago(4320), ContactSummary("p11", "Hank Howell", "+14155560190"),
+            description = "Repipe the basement", decline_reason = "Went with somebody cheaper", amount_cents = 240_000, highest_cents = 310_000, currency = "usd",
+        ),
+        DecidedQuote(
+            "q2", "won", ago(7200), ContactSummary("p12", "June Park", "+14155560191"),
+            description = "New water heater", amount_cents = 185_000, currency = "usd",
+        ),
+    )
     fun on(days: Long, hour: Int) = now.plusDays(days).withHour(hour).withMinute(0).withSecond(0).withNano(0).toInstant().toString()
     fun day(days: Long) = now.toLocalDate().plusDays(days).toString()
     fun said(text: String, minutes: Long) =
@@ -155,7 +166,7 @@ internal fun fullDay(now: ZonedDateTime = ZonedDateTime.now()): ForYouContent {
             poor = 1, poor_jobs = listOf(PoorRatedJob("t9", 2, "Fix the kitchen tap")),
             baseline = SatisfactionBaseline(answered = 9, average = 4.1), improved_by = 0.5,
         ),
-        pipeline = PipelineReportResponse(days = 30, current = PipelineReport(quoted = 5, won = 1, lost = 0, open = 4)),
+        pipeline = PipelineReportResponse(days = 30, current = PipelineReport(quoted = 5, won = 1, lost = 1, open = 3, decided = decided)),
         leadSources = LeadSourceReport(
             sources = listOf(LeadSourceCount("s1", "Google", by_number = 6, total = 6), LeadSourceCount("s2", "Truck", by_number = 3, total = 3)),
             unknown = 2, total = 11,

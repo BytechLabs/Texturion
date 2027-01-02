@@ -487,7 +487,8 @@ reportsRoutes.get("/reports/pipeline", requireCapability("conversations.read"), 
   return c.json({
     days,
     current,
-    previous,
+    // Only the month on the card names its quotes.
+    previous: { ...previous, decided: undefined },
     win_rate: pipelineWinRate(current),
     previous_win_rate: pipelineWinRate(previous),
     /*

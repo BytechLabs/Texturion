@@ -186,7 +186,11 @@ struct ForYouFixture {
     private func pipeline() throws -> PipelineReportResponse {
         try decode(
             """
-            {"days":30,"current":{"quoted":5,"won":1,"lost":0,"open":4,"median_days_to_win":null},
+            {"days":30,"current":{"quoted":5,"won":1,"lost":1,"open":3,"median_days_to_win":null,"decided":[
+              {"conversation_id":"q1","outcome":"lost","at":"\(ago(4320))","contact":{"id":"p11","name":"Hank Howell","phone_e164":"+14155560190"},
+               "description":"Repipe the basement","decline_reason":"Went with somebody cheaper","amount_cents":240000,"highest_cents":310000,"currency":"usd"},
+              {"conversation_id":"q2","outcome":"won","at":"\(ago(7200))","contact":{"id":"p12","name":"June Park","phone_e164":"+14155560191"},
+               "description":"New water heater","decline_reason":null,"amount_cents":185000,"highest_cents":null,"currency":"usd"}]},
              "previous":{"quoted":0,"won":0,"lost":0,"open":0,"median_days_to_win":null},
              "win_rate":null,"previous_win_rate":null}
             """

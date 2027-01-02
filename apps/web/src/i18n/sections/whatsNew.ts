@@ -2,6 +2,8 @@
 import type { Translated } from "../translated";
 
 export const whatsNewEn = {
+  whoseQuotesWereWonTitle: "See whose quotes you won, and why one was lost",
+  whoseQuotesWereWonBody: "On For you, open Quotes won. The customers who said yes and the ones who said no are there by name, with the price and the reason they gave.",
   whoNobodyAnsweredTitle: "See which new customers nobody answered",
   whoNobodyAnsweredBody: "On For you, open Response time. New customers who never got an answer are there by name. Press one to open the conversation and write to them.",
   textCodeTitle: "A QR code to text you",
@@ -24,11 +26,11 @@ export const whatsNewEn = {
   startWithNoSignalBody: "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list.",
   videoInNotesTitle: "Put a short video in a note",
   videoInNotesBody: "Show the crew a leak, or let them hear the pump. Record about a minute from the paperclip of a note, or pick a video you have. Only your crew sees it.",
-  textsToSeveralTitle: "See who else got a text",
-  textsToSeveralBody: "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
 };
 
 export const whatsNewFr: Translated<typeof whatsNewEn> = {
+  whoseQuotesWereWonTitle: "Voyez quelles soumissions sont acceptées ou perdues",
+  whoseQuotesWereWonBody: "Dans Pour vous, ouvrez Soumissions acceptées pour voir qui a dit oui et qui a dit non, avec le prix et la raison donnée.",
   whoNobodyAnsweredTitle: "Voyez quels nouveaux clients sont restés sans réponse",
   whoNobodyAnsweredBody: "Dans Pour vous, ouvrez Temps de réponse pour voir le nom des nouveaux clients restés sans réponse. Touchez-en un pour ouvrir la conversation et lui écrire.",
   textCodeTitle: "Un code QR pour vous texter",
@@ -51,6 +53,4 @@ export const whatsNewFr: Translated<typeof whatsNewEn> = {
   startWithNoSignalBody: "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste.",
   videoInNotesTitle: "Mettez une courte vidéo dans une note",
   videoInNotesBody: "Montrez une fuite à l’équipe, ou faites-lui entendre la pompe. Filmez environ une minute avec le trombone d’une note, ou choisissez une vidéo que vous avez. Seule votre équipe la voit.",
-  textsToSeveralTitle: "Voyez qui d’autre a reçu un texto",
-  textsToSeveralBody: "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
 };

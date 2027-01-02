@@ -275,6 +275,17 @@ class ForYouPageTest {
     }
 
     @Test
+    fun `quotes won says whose they were, and why one was lost`() {
+        open()
+        scrollTo("Quotes won")
+        press("Quotes won")
+        scrollTo("Went with somebody cheaper")
+        scrollTo("New water heater")
+        press("June Park")
+        assertEquals(listOf("conversation q2"), pressed)
+    }
+
+    @Test
     fun `a reminder that is dealt with is ticked off`() {
         open()
         compose.onNodeWithContentDescription("Clear the reminder about Priya Natarajan").performClick()

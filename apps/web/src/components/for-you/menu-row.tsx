@@ -33,6 +33,7 @@ export function MenuRow({
   conversationId,
   title,
   detail,
+  wraps = false,
   amount,
   note,
   actions,
@@ -42,6 +43,8 @@ export function MenuRow({
   conversationId: string;
   title: string;
   detail?: string | null;
+  /** The detail is somebody's own words, and is read whole. */
+  wraps?: boolean;
   amount?: string;
   note?: React.ReactNode;
   /** Opening the conversation comes after these. */
@@ -63,7 +66,7 @@ export function MenuRow({
         {amount && <span className="shrink-0 tabular-nums">{amount}</span>}
       </span>
       <span className="flex items-baseline gap-2 text-app-muted">
-        <span className="min-w-0 flex-1 truncate">{detail}</span>
+        <span className={cn("min-w-0 flex-1", wraps ? "line-clamp-3 break-words" : "truncate")}>{detail}</span>
         {note && <span className="shrink-0 text-[12px]">{note}</span>}
       </span>
     </span>
