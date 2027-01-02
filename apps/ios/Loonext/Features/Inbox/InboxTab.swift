@@ -2541,17 +2541,17 @@ private struct SearchResultsPane: View {
                                     Text(task.title)
                                         .font(.golos(13, weight: .semibold))
                                         .foregroundStyle(BrandColor.ink)
-                                    Text(
-                                        task.done
-                                            ? AppStrings.translate(
-                                                appLocale, "inbox.taskDone"
-                                            )
-                                            : AppStrings.translate(
-                                                appLocale, "inbox.taskOpen"
-                                            )
-                                    )
-                                        .font(.golos(11))
-                                        .foregroundStyle(BrandColor.muted400)
+                                    if let line = task.matched_line {
+                                        Text(line)
+                                            .font(.golos(11.5))
+                                            .foregroundStyle(BrandColor.muted600)
+                                            .lineLimit(2)
+                                    }
+                                    if task.done {
+                                        Text(AppStrings.translate(appLocale, "inbox.taskDone"))
+                                            .font(.golos(11))
+                                            .foregroundStyle(BrandColor.muted400)
+                                    }
                                 }
                             }
                             .buttonStyle(.plain)
@@ -2813,6 +2813,28 @@ private func previewListItem(
 @MainActor
 func inboxRowsFixture() -> some View {
     InboxAuditScreen()
+}
+
+/// The answers of a search, as the inbox draws them.
+@MainActor
+struct InboxSearchAuditScreen: View {
+    @State private var controller: InboxController
+    @State private var selection: String?
+
+    init(api: ApiClient, companyId: String, query: String) {
+        let controller = InboxController(api: api, companyId: companyId, meUserId: "")
+        controller.query = query
+        _controller = State(initialValue: controller)
+    }
+
+    var body: some View {
+        SearchResultsPane(
+            controller: controller, selection: $selection,
+            onOpenConversation: { _, _ in }, onOpenTask: { _ in }, onTextContact: { _ in }
+        )
+        .background(BrandColor.canvas)
+        .task { controller.runSearch() }
+    }
 }
 
 /// The inbox as a person sees it, on fixture rows: the header, the list and two saved views.

@@ -144,7 +144,6 @@ enum InboxStrings {
             "inbox.searchHeadingVoicemails": "Voicemails",
             "inbox.searchHeadingTemplates": "Saved replies",
             "inbox.taskDone": "Done",
-            "inbox.taskOpen": "Open task",
             "inbox.voicemailFallback": "Voicemail",
 
             // --- The multi-select bar (#275) ----------------------------------------
@@ -545,7 +544,6 @@ enum InboxStrings {
             "inbox.searchHeadingVoicemails": "Messages vocaux",
             "inbox.searchHeadingTemplates": "Réponses enregistrées",
             "inbox.taskDone": "Terminée",
-            "inbox.taskOpen": "Tâche ouverte",
             "inbox.voicemailFallback": "Message vocal",
 
             // --- The multi-select bar (#275) ----------------------------------------

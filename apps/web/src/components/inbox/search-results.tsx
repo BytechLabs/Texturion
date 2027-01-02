@@ -28,7 +28,8 @@ interface SearchLink {
   title: string;
   href: string;
   conversationId?: string;
-  snippet?: string;
+  snippet?: string | null;
+  done?: boolean;
   phone?: string | null;
 }
 
@@ -115,7 +116,7 @@ export function SearchResults({
     {
       scope: "tasks",
       heading: t("shell.navTasks"),
-      hits: tasks.map((task) => ({ id: task.id, title: task.title, href: `/tasks?task=${task.id}` })),
+      hits: tasks.map((task) => ({ id: task.id, title: task.title, href: `/tasks?task=${task.id}`, snippet: task.matched_line, done: task.done })),
     },
     {
       heading: t("shell.groupVoicemails"),
@@ -294,6 +295,7 @@ function SearchLinkGroup({
   hits: SearchLink[];
   onThreadLinkClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const t = useT();
   if (hits.length === 0) return null;
   return (
     <section aria-label={heading}>
@@ -307,9 +309,12 @@ function SearchLinkGroup({
             onClick={hit.conversationId ? onThreadLinkClick : undefined}
             className="block min-w-0 flex-1 px-4 py-3 hover:bg-app-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <span className="block truncate text-sm font-medium text-foreground">{hit.title}</span>
+            <span className="flex items-baseline gap-3 text-sm font-medium text-foreground">
+              <span className="min-w-0 flex-1 truncate">{hit.title}</span>
+              {hit.done && <span className="text-xs font-normal text-muted-foreground">{t("shell.chipDone")}</span>}
+            </span>
             {hit.snippet && (
-              <span className="block truncate text-sm text-muted-foreground">{renderSnippet(hit.snippet)}</span>
+              <span className="line-clamp-2 text-sm text-muted-foreground">{renderSnippet(hit.snippet)}</span>
             )}
           </Link>
           {hit.phone && <CopyablePhoneNumber number={hit.phone} iconOnly inRow className="mx-2 p-2" />}

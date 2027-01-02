@@ -13072,6 +13072,19 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
 
+## D374 - search finds what was written on a task
+
+A model number, a gate code or a measurement goes into a note on the task. A year later somebody asks for it, and no search
+looked there: not the box over everything, and not the one over the tasks.
+
+- **Both find a task by its notes**, as they do by its title, description and address. The list of tasks also takes a postal code.
+- **A hit says the line it was found by**, on two lines at most, so that the words aren't cut off: "Model GX-4471, ask for the
+  seal at the counter". A title that has the words needs no second line to explain it. Only the line is shown, not the whole note.
+- **Only "Done" is said of a task's state.** The phones said "Open task" on every row, and the website's inbox said nothing.
+- **Words that are really there come before a title that nearly has them.** An address used to come last of all.
+- One or two letters search titles and addresses only, because a note has them anyway.
+- A deleted note is never found, and who may not see a task doesn't see its notes here either.
+
 ## D370 - a workspace's own app is made, given more and given a new token by a press that proves itself (extends D275)
 
 D275 lets a workspace make an app of its own, with a token for its developer. The steps for it asked one thing, that whoever presses runs the workspace. Every other press that gives an app something asks more since (D331, D344, D364).
