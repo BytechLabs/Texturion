@@ -266,12 +266,16 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.portRowDocuments": "Add your authorization and a recent bill",
     "settingsMore.portRowProblems": "{count} things to fix",
     "settingsMore.portRowDate": "{date}",
+    "settingsMore.portRowAnswerText": "Reply Yes to your carrier's text",
     "settingsMore.portRowWaiting": "Waiting for your current carrier",
     "settingsMore.portRowTexting": "Turning on texting",
     "settingsMore.portMoving": "Moving",
     "settingsMore.portStepDone": ", done",
     "settingsMore.portStepInProgress": ", in progress",
     "settingsMore.portStepUpcoming": ", upcoming",
+    "settingsMore.portStateSubmittedMobile":
+        "Your carrier will text {number}. Reply Yes within 90 minutes, or they cancel the transfer. "
+        + "Leave your current SIM in your phone until the number moves.",
     "settingsMore.portStateSubmitted":
         "Transfer in progress. We've sent the request to your current carrier. They usually "
         + "respond within a couple of business days. Your number still works on your old "
@@ -332,6 +336,7 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.transferCancelled": "Transfer cancelled.",
     "settingsMore.transferCreated": "Transfer created. Upload the two documents to submit it.",
     "settingsMore.transferPin": "Transfer PIN",
+    "settingsMore.transferPinIfAny": "Transfer PIN (if you have one)",
     "settingsMore.transferResubmitted": "Transfer resubmitted.",
     "settingsMore.transferSubmitted": "Transfer submitted to the carriers.",
     "settingsMore.uploading": "Uploading…",
@@ -339,8 +344,6 @@ private let settingsMorePortEn: [String: String] = [
     "settingsMore.wantBridgeSupporting":
         "Optional. Texting starts right away on the temporary number; your "
         + "own number takes over when the transfer completes.",
-    "settingsMore.wirelessRequires":
-        "It's a mobile number, so a transfer PIN and ID check are required.",
 ]
 
 private let settingsMorePortFr: [String: String] = [
@@ -359,12 +362,16 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.portRowDocuments": "Ajoutez votre autorisation et une facture récente",
     "settingsMore.portRowProblems": "{count} choses à corriger",
     "settingsMore.portRowDate": "Le {date}",
+    "settingsMore.portRowAnswerText": "Répondez Oui au texto de votre fournisseur",
     "settingsMore.portRowWaiting": "Réponse attendue de votre fournisseur actuel",
     "settingsMore.portRowTexting": "Activation des textos",
     "settingsMore.portMoving": "En transfert",
     "settingsMore.portStepDone": ", terminé",
     "settingsMore.portStepInProgress": ", en cours",
     "settingsMore.portStepUpcoming": ", à venir",
+    "settingsMore.portStateSubmittedMobile":
+        "Votre fournisseur enverra un texto au {number}. Répondez Oui dans les 90 minutes, sinon il annule "
+        + "le transfert. Laissez votre carte SIM actuelle dans votre téléphone tant que le numéro n'est pas transféré.",
     "settingsMore.portStateSubmitted":
         "Transfert en cours. Nous avons envoyé la demande à votre fournisseur actuel. Il "
         + "répond habituellement en deux jours ouvrables. Votre numéro fonctionne encore chez "
@@ -429,6 +436,7 @@ private let settingsMorePortFr: [String: String] = [
     "settingsMore.transferCreated":
         "Transfert créé. Téléversez les deux documents pour le soumettre.",
     "settingsMore.transferPin": "NIP de transfert",
+    "settingsMore.transferPinIfAny": "NIP de transfert (si vous en avez un)",
     "settingsMore.transferResubmitted": "Transfert soumis de nouveau.",
     "settingsMore.transferSubmitted": "Transfert soumis aux fournisseurs.",
     "settingsMore.uploading": "Téléversement…",
@@ -437,9 +445,6 @@ private let settingsMorePortFr: [String: String] = [
         "Facultatif. Les textos démarrent tout de suite sur le numéro "
         + "temporaire ; votre propre numéro prend le relais à la fin du "
         + "transfert.",
-    "settingsMore.wirelessRequires":
-        "C'est un numéro mobile : un NIP de transfert et une vérification "
-        + "d'identité sont requis.",
 ]
 
 // --------------------------------------------------------------------------

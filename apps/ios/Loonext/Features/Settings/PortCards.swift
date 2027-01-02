@@ -32,8 +32,8 @@ struct PortForm: Equatable, Sendable {
     }
 
     /// `onFile` is what we already have and never show back, so it may stay blank.
-    func isComplete(asksForPin: Bool, onFile: Set<String> = []) -> Bool {
-        hasAccount(onFile: onFile) && hasAddress && (!asksForPin || hasPin(onFile: onFile))
+    func isComplete(needsPin: Bool, onFile: Set<String> = []) -> Bool {
+        hasAccount(onFile: onFile) && hasAddress && (!needsPin || hasPin(onFile: onFile))
     }
 
     /// The shared fields of POST and PUT /v1/port-requests bodies. One left out stays as it is.
@@ -104,7 +104,7 @@ func whatToFix(_ port: PortRequest) -> Set<String>? {
         ])
     }
     if !port.has_account_number { keys.insert(PortFixField.accountNumber) }
-    if port.is_wireless && !port.has_pin { keys.insert(PortFixField.pinPasscode) }
+    if needsTransferPin(port.country, isWireless: port.is_wireless) && !port.has_pin { keys.insert(PortFixField.pinPasscode) }
     if !port.has_loa { keys.insert(PortFixField.loa) }
     if !port.has_invoice { keys.insert(PortFixField.invoice) }
     return keys
@@ -143,8 +143,13 @@ struct PortFormFields: View {
                 field(t("setup.moveBillingPhone"), text: $form.billingPhone, key: "billing_phone_number")
             }
             if asksForPin, shows(PortFixField.pinPasscode) {
-                field(t("settingsMore.transferPin"), text: $form.pinPasscode, key: PortFixField.pinPasscode)
-                if fixes.isEmpty { ReadOnlyLine(t("settingsMore.portWirelessNote")) }
+                let isNeeded = country == "US" || fixes[PortFixField.pinPasscode] != nil
+                field(
+                    t(isNeeded ? "settingsMore.transferPin" : "settingsMore.transferPinIfAny"),
+                    text: $form.pinPasscode,
+                    key: PortFixField.pinPasscode
+                )
+                if fixes.isEmpty, isNeeded { ReadOnlyLine(t("settingsMore.portWirelessNote")) }
             }
             field(t("settingsMore.streetAddress"), text: $form.street, key: PortFixField.serviceStreet)
             if asksForExtras {
@@ -635,6 +640,9 @@ struct StartPortSheet: View {
     @Environment(\.appLocale) private var appLocale
 
     private var wireless: Bool { check?.is_wireless == true }
+    private var needsPin: Bool {
+        needsTransferPin(check?.country ?? company.country, isWireless: wireless)
+    }
     private var readyForForm: Bool { check?.portable == true }
 
     var body: some View {
@@ -668,11 +676,6 @@ struct StartPortSheet: View {
                                 "settingsMore.canBeTransferred",
                                 ["number": formatPhone(checkedE164)]
                             )
-                                + (wireless
-                                    ? AppStrings.translate(
-                                        appLocale, "settingsMore.wirelessRequires"
-                                    )
-                                    : "")
                         )
                         .font(.golos(15))
                         if !verdict.messaging_capable {
@@ -720,7 +723,7 @@ struct StartPortSheet: View {
                             )
                         ) { create() }
                             .buttonStyle(.filled)
-                            .disabled(pending || !form.isComplete(asksForPin: wireless))
+                            .disabled(pending || !form.isComplete(needsPin: needsPin))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -833,6 +836,9 @@ private struct FixPortSheet: View {
         PortFixField.files.allSatisfy { fixes[$0] == nil || sent[$0] != nil }
     }
     private var asksForPin: Bool { port.is_wireless || fixes[PortFixField.pinPasscode] != nil }
+    private var needsPin: Bool {
+        needsTransferPin(port.country, isWireless: port.is_wireless) || fixes[PortFixField.pinPasscode] != nil
+    }
     private var firstRefused: String? {
         readRejection(.port, port.rejection_reason).known.lazy.compactMap(\.field).first
     }
@@ -867,7 +873,7 @@ private struct FixPortSheet: View {
                         .buttonStyle(.filled)
                         .disabled(
                             pending || isUploading || !hasDocuments || !hasNewDocuments
-                                || !form.isComplete(asksForPin: asksForPin, onFile: onFile)
+                                || !form.isComplete(needsPin: needsPin, onFile: onFile)
                         )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

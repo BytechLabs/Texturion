@@ -77,7 +77,7 @@ struct MoveNumberStep: View {
             if !moving.check.messaging_capable { SetupNote(text("settingsMore.mayNotText")) }
             ContinueButton(saving: $saving, error: $error) {
                 if !form.hasAccount() { return text("setup.moveCarrierMissing") }
-                if isWireless, !form.hasPin() { return text("setup.movePinMissing") }
+                if needsTransferPin(country, isWireless: isWireless), !form.hasPin() { return text("setup.movePinMissing") }
                 page = .address
                 return nil
             }

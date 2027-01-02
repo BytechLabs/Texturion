@@ -167,7 +167,7 @@ export function Planner() {
       {week && (
         <div data-planner className="space-y-4">
           {canBook && <ToBookLine week={week} onBookAll={() => setFilling(true)}
-            onPick={(task) => setForm({ taskId: task.id, from: date < today ? today : date })} />}
+            onPick={(task) => (task.offer ? openTask(task.id) : setForm({ taskId: task.id, from: date < today ? today : date }))} />}
           <div className="hidden lg:block">
             <WeekGrid week={week} {...actions} onDropTask={dropTask} onMove={move} />
           </div>
