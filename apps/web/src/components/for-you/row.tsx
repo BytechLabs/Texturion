@@ -51,20 +51,23 @@ export function Row({
     <>
       {lead}
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="min-w-0 truncate text-[13.5px] font-semibold text-app-ink">{title}</span>
-          {chip && (
-            <span
-              className={cn(
-                "max-w-40 shrink-0 truncate rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
-                chip.quiet ? SIGN.quiet : "bg-app-tint text-app-olive-deep dark:text-app-lime",
-              )}
-            >
-              {chip.says}
-            </span>
-          )}
-          {badge}
-          {figure && <span className="ml-auto shrink-0 text-[11.5px] text-app-muted-2">{figure}</span>}
+        <span className="flex items-baseline gap-2">
+          {/* A chip that doesn't fit beside the name goes under it, and the name stays whole. */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="max-w-full truncate text-[13.5px] font-semibold text-app-ink">{title}</span>
+            {chip && (
+              <span
+                className={cn(
+                  "max-w-40 shrink-0 truncate rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
+                  chip.quiet ? SIGN.quiet : "bg-app-tint text-app-olive-deep dark:text-app-lime",
+                )}
+              >
+                {chip.says}
+              </span>
+            )}
+            {badge}
+          </span>
+          {figure && <span className="shrink-0 text-[11.5px] text-app-muted-2">{figure}</span>}
         </span>
         {detail && (
           <span className={cn("mt-0.5 block truncate text-[12.5px]", tone ? cn("font-medium", TONE_TEXT[tone]) : "text-app-muted")}>

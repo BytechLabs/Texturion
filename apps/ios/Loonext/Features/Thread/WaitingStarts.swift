@@ -57,6 +57,7 @@ struct WaitingStarts: View {
         let shown = opened.contains(heading) ? rows : Array(rows.prefix(Self.preview))
         ForEach(shown) { row in
             WaitingStart(row: row, outbox: outbox)
+                .lastRowLine(hidden: row.id == rows.last?.id)
         }
         if shown.count < rows.count {
             let more = ["count": String(rows.count - shown.count)]

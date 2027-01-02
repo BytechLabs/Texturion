@@ -241,6 +241,19 @@ struct FieldLabel: View {
     }
 }
 
+extension View {
+    /// The line under a list row starts at its words. Left to iOS it starts at the letters in the face,
+    /// so it moves from one row to the next.
+    func rowLine(from inset: CGFloat) -> some View {
+        alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + inset }
+    }
+
+    /// No line under the last row of a group: the next heading already ends it.
+    func lastRowLine(hidden: Bool) -> some View {
+        listRowSeparator(hidden ? .hidden : .automatic, edges: .bottom)
+    }
+}
+
 /// A `SectionLabel` and its count.
 struct SectionHeader: View {
     let label: String

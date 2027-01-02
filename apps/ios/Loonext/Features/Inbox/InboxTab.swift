@@ -1830,6 +1830,7 @@ private struct ConversationListPane: View {
                     Section {
                         ForEach(controller.pinnedRows, id: \.id) { row in
                             rowCell(row, pinned: true)
+                                .lastRowLine(hidden: row.id == controller.pinnedRows.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2182,6 +2183,7 @@ private struct ConversationRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .rowLine(from: largeText ? 0 : (compact ? 32 : 40) + 12)
         // Announce read/unread to VoiceOver — the AttentionDot that conveys it
         // to sighted users isn't otherwise exposed, so read and unread
         // conversations sounded identical. Matches NotificationsView.
@@ -2478,6 +2480,7 @@ private struct SearchResultsPane: View {
                     Section {
                         ForEach(result.conversations, id: \.matched_message_id) { hit in
                             conversationHit(hit)
+                                .rowLine(from: 49)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
                         }
@@ -2511,6 +2514,7 @@ private struct SearchResultsPane: View {
                     Section {
                         ForEach(result.contacts, id: \.id) { contact in
                             contactHit(contact)
+                                .rowLine(from: 49)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
                         }
