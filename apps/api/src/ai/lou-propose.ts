@@ -13,6 +13,7 @@ import type { LouLedger } from "./lou-facts";
 import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
 import { LOU_UNDO_WORDS, louMayBeSetBack } from "./lou-operations";
+import type { LouHeld } from "./lou-operations";
 import {
   LOU_PROPOSAL_REFUSALS,
   LOU_PROPOSALS_AT_ONCE,
@@ -227,6 +228,24 @@ export function louFollowWith(reader: LouReader): LouFollow {
   return follow;
 }
 
+/**
+ * What one column of a record holds now, read as the person through their own reader. The
+ * table and the column are the server's own (`LOU_SERVER_SETS`), never a model's words, and
+ * the id is the one the request was made for. Nothing where the person may not read it.
+ */
+export function louHeldWith(reader: LouReader): LouHeld {
+  return async function held(at, id) {
+    const rows = await reader.read(louSql`select to_jsonb(r.${louName(at.column)})::text as held from ${louName(at.table)} as r where r.id = ${id}::uuid limit 1`);
+    const found = rows[0]?.held;
+    if (typeof found !== "string") return undefined;
+    try {
+      return JSON.parse(found) as unknown;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
 export interface LouProposeContext {
   readonly role: MemberRole;
   readonly userId: string;
@@ -439,10 +458,11 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
       }
       if (stands > LOU_PROPOSALS_AT_ONCE) throw new LouToolRefusalError(`${LOU_PROPOSAL_REFUSALS.too_many} None of these changes was kept.`);
       const follow = proposing.following(reader);
+      const held = louHeldWith(reader);
       const made: LouProposal[][] = [];
       const used: string[][] = [];
       for (const [at, one] of written.entries()) {
-        const resolved = await louResolveChange(one, ledger, { role, userId }, follow);
+        const resolved = await louResolveChange(one, ledger, { role, userId }, follow, held);
         if (!resolved.ok) {
           // The words are fixed, or the route's own about its fields. Nothing of a record is in them.
           // Each problem is a sentence of its own, so that the last one does not run into what follows.

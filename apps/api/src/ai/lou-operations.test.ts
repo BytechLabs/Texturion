@@ -1234,7 +1234,7 @@ describe("what a route asks for that is not the change, the server writes", () =
     await expect(louServerSet(rowOf(ADD), { ...days, [name]: name === "undo" ? true : "2026-03-01" }, null, TODAY)).resolves.toBeNull();
     await expect(louServerSet(rowOf(GONE), null, { [name]: "true" }, TODAY)).resolves.toBeNull();
     // Written as the server would write it is still Lou writing it.
-    await expect(louServerSet(rowOf(ADD), { ...days, ...(await LOU_SERVER_SETS[ADD]?.sets(days, TODAY, {})) }, null, TODAY)).resolves.toBeNull();
+    await expect(louServerSet(rowOf(ADD), { ...days, ...(await LOU_SERVER_SETS[ADD]?.sets(days, TODAY, {}, undefined)) }, null, TODAY)).resolves.toBeNull();
   });
 
   it("takes a request only with them as the server writes them", () => {
@@ -1272,7 +1272,8 @@ describe("the ids of new checklist items, which the server makes", () => {
   const OTHER = "aaaaaaaa-0000-4000-8000-000000000002";
   const TODAY = "2026-03-10";
   const AN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-  const made = async (items: unknown, task = TASK) => (await louServerSet(rowOf(LINES), { items }, null, TODAY, { id: task }))?.body as { items: { id: string; text: string }[] };
+  const made = async (items: unknown, task = TASK, list?: unknown) =>
+    (await louServerSet(rowOf(LINES), { items }, null, TODAY, { id: task }, list === undefined ? undefined : () => Promise.resolve(list)))?.body as { items: { id: string; text: string }[] };
 
   it("tells the model only of each item's words", () => {
     const shape = louRequestShape(rowOf(LINES)).body as { properties: { items: { items: { properties: object; required: string[] } } }; required: string[] };
@@ -1304,6 +1305,41 @@ describe("the ids of new checklist items, which the server makes", () => {
     expect(elsewhere.items[0]?.id).not.toBe(first.items[0]?.id);
     const others = await made([{ text: "Shut the valves" }]);
     expect(others.items[0]?.id).not.toBe(first.items[0]?.id);
+  });
+
+  it("makes a new id for an item the list holds already, whatever became of the first", async () => {
+    const asked = [{ text: "Shut the valve" }, { text: "Check the pump" }];
+    const first = await made(asked);
+    const [valve, pump] = first.items.map((item) => item.id);
+    // The list is read as the person, of the task the request names, and nothing else is.
+    const read: unknown[] = [];
+    await louServerSet(rowOf(LINES), { items: asked }, null, TODAY, { id: TASK }, (at, id) => {
+      read.push([at, id]);
+      return Promise.resolve([]);
+    });
+    expect(read).toEqual([[{ table: "tasks", param: "id", column: "checklist" }, TASK]]);
+    // Nothing on the list, or a list that could not be read: the ids are the first ones.
+    for (const list of [[], null, "[]", { items: [] }, [{ text: "Shut the valve" }], [valve]]) {
+      await expect(made(asked, TASK, list), JSON.stringify(list)).resolves.toEqual(first);
+    }
+    // The first is there, as it was added, ticked or reworded: the database would add none of those again.
+    for (const there of [{ id: valve, text: "Shut the valve", done: false }, { id: valve, text: "Shut the valve", done: true }, { id: valve?.toUpperCase(), text: "Order a new valve", done: false }]) {
+      const next = await made(asked, TASK, [there]);
+      expect(next.items[0]?.id, JSON.stringify(there)).not.toBe(valve);
+      expect(next.items[0]?.id).toMatch(AN_ID);
+      // The other item is not on the list, and is the one it was.
+      expect(next.items[1]?.id).toBe(pump);
+      // Asked for again while the list is as it is, the request is the same.
+      await expect(made(asked, TASK, [there])).resolves.toEqual(next);
+      // And once that one is there too, the next is another again.
+      const third = await made(asked, TASK, [there, { id: next.items[0]?.id, text: "Shut the valve", done: false }]);
+      expect(new Set([valve, next.items[0]?.id, third.items[0]?.id]).size).toBe(3);
+    }
+    // The same words twice stay two items, each new where its first is there.
+    const twice = await made([{ text: "Rinse" }, { text: "Rinse" }]);
+    const after = await made([{ text: "Rinse" }, { text: "Rinse" }], TASK, twice.items.map((item) => ({ ...item, done: true })));
+    expect(new Set([...twice.items, ...after.items].map((item) => item.id)).size).toBe(4);
+    for (const item of after.items) expect(louCheckRequest(rowOf(LINES), { items: [item] })).toMatchObject({ ok: true });
   });
 
   it.each([

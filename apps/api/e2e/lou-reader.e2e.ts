@@ -3545,7 +3545,7 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
-    it("adds items to a task's checklist, once however often it is asked for and pressed", async () => {
+    it("adds items to a task's checklist, and says done only when each of them is on the list", async () => {
       const LISTED = "d31c0a11-0033-4033-8033-000000000033";
       const list = () => JSON.parse(h.sql(`copy (select checklist from public.tasks where id = '${LISTED}') to stdout;`).trim() || "[]") as { id: string; text: string; done: boolean }[];
       const usage = { in: 100, cachedIn: 0, out: 20 };
@@ -3603,18 +3603,56 @@ describe("what a card is told, on the real database", () => {
           ["Check the pump", false],
         ]);
 
-        // Asked for and pressed once more: the items are on the list already, and none is there twice.
+        // The card that was pressed is not pressed a second time.
+        await expect(through(`sets/${second?.set}/press`, OWNER_ID, { proposals: [second?.id] })).resolves.not.toMatchObject({ json: { outcome: "done" } });
+        expect(list()).toHaveLength(2);
+
+        // Somebody ticks one and rewords the other. Asked for once more, each is a new item: the database adds no id
+        // twice, so with the first ids the press would have added nothing and the list would hold no "Shut the valve".
+        const [valve, pump] = list();
+        const put = (items: unknown[]) => h.sql(`update public.tasks set checklist = '${JSON.stringify(items)}'::jsonb where id = '${LISTED}';`);
+        put([{ ...valve, text: "Order a new valve" }, { ...pump, done: true }]);
         const third = await asks([{ text: "Check the pump" }, { text: "Shut the valve" }]);
         const [more] = third.answer.waiting.cards;
+        expect(more?.card).toMatchObject({ lines: [{ label: "Items", now: [{ text: "Check the pump" }, { text: "Shut the valve" }] }] });
         await expect(through(`sets/${more?.set}/press`, OWNER_ID, { proposals: [more?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
-        expect(list().map((item) => item.text)).toEqual(["Shut the valve", "Check the pump"]);
+        expect(list().map((item) => [item.text, item.done])).toEqual([
+          ["Order a new valve", false],
+          ["Check the pump", true],
+          ["Check the pump", false],
+          ["Shut the valve", false],
+        ]);
+        expect(new Set(list().map((item) => item.id)).size).toBe(4);
+
+        // Done is read off the list the app answers with. Between the card and the press somebody else adds the same
+        // items and ticks one: this press adds nothing, and does not say done.
+        const itemsOf = (keptAs: string | undefined) =>
+          (JSON.parse(h.sql(`copy (select body from lou_private.proposals where id = '${keptAs}') to stdout;`).trim().replaceAll(String.raw`\\`, "\\")) as { items: { id: string; text: string }[] }).items;
+        const late = await asks([{ text: "Rinse" }, { text: "Dry" }]);
+        const [waits] = late.answer.waiting.cards;
+        const [rinse, dry] = itemsOf(waits?.id);
+        const before = list();
+        put([...before, { id: rinse?.id, text: "Rinse", done: true }, { id: dry?.id, text: "Dry it all", done: false }]);
+        const pressed = await through(`sets/${waits?.set}/press`, OWNER_ID, { proposals: [waits?.id] });
+        // Nothing changed, and it says so, in no words about a text.
+        expect(pressed.json).toEqual({ outcome: "stopped", results: [{ id: waits?.id, outcome: "refused", code: "none_done", undo: false }], waiting: [] });
+        expect(list().map((item) => [item.text, item.done])).toEqual([...before.map((item) => [item.text, item.done]), ["Rinse", true], ["Dry it all", false]]);
+
+        // Where one of two was added and the other was there ticked, it is neither done nor "nothing changed".
+        const half = await asks([{ text: "Wipe" }, { text: "Sweep" }]);
+        const [halved] = half.answer.waiting.cards;
+        const [wipe] = itemsOf(halved?.id);
+        put([...list(), { id: wipe?.id, text: "Wipe", done: true }]);
+        const partly = await through(`sets/${halved?.set}/press`, OWNER_ID, { proposals: [halved?.id] });
+        expect(partly.json).toEqual({ outcome: "stopped", results: [{ id: halved?.id, outcome: "failed", code: null, undo: false }], waiting: [] });
+        expect(list().slice(-2).map((item) => [item.text, item.done])).toEqual([["Wipe", true], ["Sweep", false]]);
 
         // A tick, an id or a place of Lou's own is refused, and nothing waits.
         for (const items of [[{ text: "Rinse", done: true }], [{ id: LISTED, text: "Rinse" }]]) {
           const refused = await asks(items);
           expect(refused.answer.waiting.cards, JSON.stringify(items)).toEqual([]);
         }
-        expect(list()).toHaveLength(2);
+        expect(list()).toHaveLength(8);
       } finally {
         h.sql(`
           delete from lou_private.proposals where company_id = '${OURS}';

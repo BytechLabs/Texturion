@@ -1059,6 +1059,16 @@ function withoutPersonsWord(value: unknown): unknown {
 
 const A_DAY = /^\d{4}-\d{2}-\d{2}$/u;
 
+/** One column of one record a request names in its path. Every part is the server's own. */
+export interface LouHeldAt {
+  readonly table: string;
+  readonly param: string;
+  readonly column: string;
+}
+
+/** What a record holds there now, read as the person, or nothing where it cannot be read. */
+export type LouHeld = (at: LouHeldAt, id: string) => Promise<unknown>;
+
 /**
  * Fields a route asks for that are not the change itself: which week of the planner its
  * answer shows, and whether it is the app's own Undo, which tells nobody. The server
@@ -1071,8 +1081,17 @@ export interface LouServerSets {
   readonly names: readonly string[];
   /** Whether Lou wrote one of them further in than the part itself, where the server writes there. */
   readonly wrote?: (rest: Readonly<Record<string, unknown>>) => boolean;
-  /** What the server writes, from the rest of that part, the day it is where the workspace is, and the records the request names. */
-  readonly sets: (rest: Readonly<Record<string, unknown>>, today: string, ids: Readonly<Record<string, string>>) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  /**
+   * What the server reads first of the record the request names, as the person: the table,
+   * the part of the path that holds its id, and the column. Whatever it holds is handed to
+   * `sets`, and nothing is where it could not be read.
+   */
+  readonly holds?: LouHeldAt;
+  /**
+   * What the server writes, from the rest of that part, the day it is where the workspace
+   * is, the records the request names, and what `holds` read.
+   */
+  readonly sets: (rest: Readonly<Record<string, unknown>>, today: string, ids: Readonly<Record<string, string>>, held: unknown) => Record<string, unknown> | Promise<Record<string, unknown>>;
   /**
    * Whether that part of a request holds them exactly as the server may have written
    * them. Nothing is kept, and no press sends anything, where it does not.
@@ -1085,12 +1104,14 @@ const WEEK = ["day", "days", "task"] as const;
 
 /**
  * The id of a new checklist item. The app's clients make one so that the same item sent
- * twice is added once. The server makes Lou's from the task, the words and how often
- * those words came before in the request, so the same items asked for again are the same
- * request, and one pressed twice adds nothing twice.
+ * twice is added once. The server makes Lou's from the task, the words, how often those
+ * words came before in the request, and how many ids made this way the list already
+ * holds. So the same items asked for again while the list is as it was are the same
+ * request, one pressed twice adds nothing twice, and an item asked for once more after it
+ * was added is a new one, whatever became of the first.
  */
-async function itemId(task: string, words: string, nth: number): Promise<string> {
-  const hashed = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`lou checklist item\n${task}\n${nth}\n${words}`)));
+async function itemId(task: string, words: string, nth: number, again: number): Promise<string> {
+  const hashed = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`lou checklist item\n${task}\n${nth}\n${again}\n${words}`)));
   const bytes = hashed.slice(0, 16);
   // The two places that say what kind of id it is: one made from a name, by whoever made it.
   bytes[6] = ((bytes[6] ?? 0) & 0x0F) | 0x80;
@@ -1101,14 +1122,28 @@ async function itemId(task: string, words: string, nth: number): Promise<string>
 
 const AN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
+/** As many ids as are tried for one item: a list holds fifty, so one past that is free. */
+const ITEM_IDS_TRIED = 64;
+
+/** The ids a checklist holds now, as it was read. None where it was not read as a list. */
+function idsOn(list: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (!Array.isArray(list)) return ids;
+  for (const item of list as unknown[]) if (isRecord(item) && typeof item.id === "string") ids.add(item.id.toLowerCase());
+  return ids;
+}
+
 export const LOU_SERVER_SETS: Readonly<Record<string, LouServerSets>> = {
   // A new item is its words. Its id is the server's, and it is never added ticked.
   "POST /v1/tasks/:id/checklist": {
     in: "body",
     names: ["id", "done"],
     wrote: (rest) => Array.isArray(rest.items) && rest.items.some((item) => isRecord(item) && ("id" in item || "done" in item)),
-    sets: async (rest, _today, ids) => {
+    holds: { table: "tasks", param: "id", column: "checklist" },
+    sets: async (rest, _today, ids, held) => {
       if (!Array.isArray(rest.items)) return {};
+      // An id the list holds already is not made again, ticked, reworded or as it was: the database adds no id twice.
+      const taken = idsOn(held);
       const came = new Map<string, number>();
       const items: unknown[] = [];
       for (const item of rest.items as unknown[]) {
@@ -1119,7 +1154,12 @@ export const LOU_SERVER_SETS: Readonly<Record<string, LouServerSets>> = {
         const words = item.text.trim();
         const nth = came.get(words) ?? 0;
         came.set(words, nth + 1);
-        items.push({ ...item, id: await itemId(ids.id ?? "", words, nth) });
+        let id = "";
+        for (let again = 0; again < ITEM_IDS_TRIED; again += 1) {
+          id = await itemId(ids.id ?? "", words, nth, again);
+          if (!taken.has(id)) break;
+        }
+        items.push({ ...item, id });
       }
       return { items };
     },
@@ -1150,6 +1190,7 @@ export async function louServerSet(
   query: unknown,
   today: string,
   ids: Readonly<Record<string, string>> = {},
+  read?: LouHeld,
 ): Promise<{ readonly body: unknown; readonly query: unknown } | null> {
   const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
   if (sets === undefined) return { body, query };
@@ -1157,7 +1198,9 @@ export async function louServerSet(
   if (part !== null && part !== undefined && !isRecord(part)) return { body, query };
   const rest = part ?? {};
   if (sets.names.some((name) => name in rest) || sets.wrote?.(rest) === true) return null;
-  const filled = { ...rest, ...(await sets.sets(rest, today, ids)) };
+  const record = sets.holds === undefined ? undefined : ids[sets.holds.param];
+  const held = sets.holds === undefined || record === undefined || read === undefined ? undefined : await read(sets.holds, record);
+  const filled = { ...rest, ...(await sets.sets(rest, today, ids, held)) };
   return sets.in === "body" ? { body: filled, query } : { body, query: filled };
 }
 

@@ -59,6 +59,21 @@ export interface LouSent {
    * answer, and how many this request asks for. Not there where a yes is the whole answer.
    */
   readonly many?: { readonly at: readonly string[]; readonly asked: number };
+  /**
+   * For a route whose yes holds the whole list it added to (`LOU_SAYS_WHAT_STANDS`): where that
+   * list stands in the answer, and each thing this request adds as it has to stand there. Not
+   * there where a yes is the whole answer.
+   */
+  readonly stands?: LouStands;
+}
+
+/** Where an answer holds the list, and each thing asked for: what names it, the words it has to hold, and what it must not be. */
+export interface LouStands {
+  readonly at: readonly string[];
+  readonly by: string;
+  readonly same: string;
+  readonly not: string;
+  readonly each: readonly { readonly by: string; readonly same: string }[];
 }
 
 /** What the app's route answered, as much of it as is kept. */
@@ -79,7 +94,9 @@ export interface LouTook {
   readonly why?: boolean;
   /**
    * For a request that asked how many (`LouSent.many`): the number the route's yes holds there,
-   * or how many things a list there holds. Null where nothing was asked or neither stands there.
+   * or how many things a list there holds. For one that asked what stands (`LouSent.stands`): how
+   * many of the things it adds stand in the list there as they were asked for. Null where
+   * nothing was asked or neither stands there.
    */
   readonly did?: number | null;
 }
@@ -170,14 +187,29 @@ export const LOU_SAYS_HOW_MANY: Readonly<Record<string, { readonly at: readonly 
   "POST /v1/conversations/delete": { at: ["deleted"], of: "ids" },
 };
 
+/**
+ * The routes that add to a list and answer the whole list, where a yes does not mean each
+ * thing was added: the database adds no id twice, so one that is there already under that
+ * id stays as it is, ticked or reworded as it may be. `at` is where the list stands in the
+ * answer, `of` the list in the request, `by` what names a thing in both, `same` what has to
+ * read the same, and `not` what it must not be. Done is only where every thing asked for
+ * stands there so.
+ */
+export const LOU_SAYS_WHAT_STANDS: Readonly<Record<string, { readonly at: readonly string[]; readonly of: string; readonly by: string; readonly same: string; readonly not: string }>> = {
+  "POST /v1/tasks/:id/checklist": { at: ["checklist"], of: "items", by: "id", same: "text", not: "done" },
+};
+
 /** The name, beside the word, of why the thing did not happen. */
 export const LOU_SAYS_WHY = "error_code";
 
 /** The words there that mean it did not happen. */
 const DID_NOT_HAPPEN: ReadonlySet<string> = new Set(["failed"]);
 
-/** The kind a screen is told where the route took the request and the thing itself did not happen. */
+/** The kind a screen is told where the route took the request and the thing itself did not happen: a text that did not go. */
 export const LOU_NOT_DONE = "not_done";
+
+/** The kind a screen is told where the route took the request and did none of the things it asked for. Nothing changed. */
+export const LOU_NONE_DONE = "none_done";
 
 /** How a kept proposal stands, for whatever shows one later. `unknown`: it may have happened, and nobody can tell. */
 export type LouKeptEnd = "waiting" | "done" | "undone" | "dismissed" | "refused" | "unknown";
@@ -289,6 +321,21 @@ export function louSentFor(proposal: LouProposal, key: string | null): LouSent |
   const asked = search.toString();
   const went = Object.hasOwn(LOU_SAYS_HOW_IT_WENT, proposal.op) ? (LOU_SAYS_HOW_IT_WENT[proposal.op] ?? null) : null;
   const request: LouSent = { method, path: asked === "" ? path : `${path}?${asked}`, body: proposal.body, key, went };
+  const standing = Object.hasOwn(LOU_SAYS_WHAT_STANDS, proposal.op) ? LOU_SAYS_WHAT_STANDS[proposal.op] : undefined;
+  if (standing !== undefined) {
+    // Each thing it adds, as the request holds it. One that does not say what names it or its words is not sent.
+    const adds = isRecord(proposal.body) && Object.hasOwn(proposal.body, standing.of) ? proposal.body[standing.of] : null;
+    if (!Array.isArray(adds) || adds.length === 0) return null;
+    const each: { by: string; same: string }[] = [];
+    for (const one of adds as unknown[]) {
+      const by = isRecord(one) ? one[standing.by] : undefined;
+      const same = isRecord(one) ? one[standing.same] : undefined;
+      if (typeof by !== "string" || typeof same !== "string") return null;
+      // Words are kept without the spaces around them, as the route reads them.
+      each.push({ by: by.toLowerCase(), same: same.trim() });
+    }
+    return { ...request, stands: { at: standing.at, by: standing.by, same: standing.same, not: standing.not, each } };
+  }
   const counted = Object.hasOwn(LOU_SAYS_HOW_MANY, proposal.op) ? LOU_SAYS_HOW_MANY[proposal.op] : undefined;
   if (counted === undefined) return request;
   // How many it asks for is read off the request, each thing once, as the route counts them.
@@ -462,13 +509,15 @@ async function sent(request: LouSent, pressing: LouPressing): Promise<Ended> {
   if (!Number.isInteger(status) || status < 100 || status > 599) return { how: "unknown", status: null, code: null };
   if (status >= 400 && status <= 499) return { how: "refused", status, code: typeof took.code === "string" && CODE.test(took.code) ? took.code : null };
   if (status < 200 || status > 299) return { how: "unknown", status, code: null };
-  if (request.many !== undefined) {
-    // The route took it and says how many it did. A number that is none, or more than was asked for, says nothing.
+  const asked = request.many?.asked ?? request.stands?.each.length;
+  if (asked !== undefined) {
+    // The route took it and says how many it did, or holds the list they were added to. A number that is none, or
+    // more than was asked for, says nothing.
     const { did } = took;
-    if (typeof did !== "number" || !Number.isInteger(did) || did < 0 || did > request.many.asked) return { how: "unknown", status: null, code: null };
+    if (typeof did !== "number" || !Number.isInteger(did) || did < 0 || did > asked) return { how: "unknown", status: null, code: null };
     // None of them: nothing changed. Some of them: something did, and it is not what the card said.
-    if (did === 0) return { how: "refused", status: LOU_PRESS_STATUS.notDone, code: LOU_NOT_DONE };
-    if (did < request.many.asked) return { how: "unknown", status: null, code: null };
+    if (did === 0) return { how: "refused", status: LOU_PRESS_STATUS.notDone, code: LOU_NONE_DONE };
+    if (did < asked) return { how: "unknown", status: null, code: null };
   }
   if (request.went === null) return { how: "done", status, code: null };
   // The route took it. Whether the thing itself happened is a word in its answer. Where no word

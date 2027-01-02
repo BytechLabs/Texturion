@@ -29,7 +29,7 @@ import type { MemberRole } from "@loonext/shared";
 import type { LouLedger, LouLookup } from "./lou-facts";
 import follows from "./lou-follows.json";
 import { LOU_OPERATIONS, LOU_SERVER_SETS, louCheckRequest, louOperationsFor, louServerSet, louTyped } from "./lou-operations";
-import type { LouOperation, LouPress, LouReach } from "./lou-operations";
+import type { LouHeld, LouOperation, LouPress, LouReach } from "./lou-operations";
 import { louOwnIdColumn } from "./lou-query";
 import { LOU_SEARCH_KIND_TABLES } from "./lou-search";
 import type { LouSearchKind } from "./lou-search";
@@ -441,6 +441,7 @@ export async function louResolveChange(
   ledger: LouLedger,
   who: { readonly role: MemberRole; readonly userId: string },
   follow: LouFollow,
+  holds?: LouHeld,
 ): Promise<LouResolved> {
   const named = typeof change.op === "string" ? change.op.trim() : "";
   const operation = louOperationsFor(who.role).find((one) => one.op === named);
@@ -589,7 +590,7 @@ export async function louResolveChange(
       const unset = asked === null && operation.query !== null ? {} : asked;
       // What the route asks for that is not the change, the server writes. Lou writing one is refused.
       const today = louToday(ledger.showing);
-      const set = await louServerSet(operation, typed.body, unset, today, ids);
+      const set = await louServerSet(operation, typed.body, unset, today, ids, holds);
       if (set === null) return { ok: false, why: "not_lous" };
       const { query } = set;
       // A change that covers everything up to now is kept as one that says up to when, and the server says when.
