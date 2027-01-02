@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.41.0](https://github.com/BytechLabs/Texturion/compare/android-v0.40.0...android-v0.41.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** confirm it's you with a passkey ([#1736](https://github.com/BytechLabs/Texturion/issues/1736)) ([63655c7](https://github.com/BytechLabs/Texturion/commit/63655c7c2ba579eabe1b50b8c6a4ed35dee33031))
+* **clients:** leave a visit where it is when a day moves ([#1713](https://github.com/BytechLabs/Texturion/issues/1713)) ([ba3515a](https://github.com/BytechLabs/Texturion/commit/ba3515a6f69de9b8683634f582cf5f6d48d77c85))
+
+
+### Bug Fixes
+
+* **clients:** a new payment starts with the work finished last ([#1719](https://github.com/BytechLabs/Texturion/issues/1719)) ([1449430](https://github.com/BytechLabs/Texturion/commit/1449430acf4460c01ebcf1d0c70258976110802e))
+* **clients:** a sheet opens whole, with its button in view ([#1726](https://github.com/BytechLabs/Texturion/issues/1726)) ([8701b01](https://github.com/BytechLabs/Texturion/commit/8701b012e04132d68fd68ce4050cddfe123d8180))
+* **clients:** business details are checked before they're sent ([#1725](https://github.com/BytechLabs/Texturion/issues/1725)) ([233d898](https://github.com/BytechLabs/Texturion/commit/233d898b397108dd622c0f480994a12a529bea1b))
+* **clients:** the inbox names the colleague who sent the last text ([#1724](https://github.com/BytechLabs/Texturion/issues/1724)) ([84e4d8a](https://github.com/BytechLabs/Texturion/commit/84e4d8a535d44c2b56855f3cc50a19e37fdf3d72))
+
 ## [0.40.0](https://github.com/BytechLabs/Texturion/compare/android-v0.39.0...android-v0.40.0) (2027-01-02)
 
 

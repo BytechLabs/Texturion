@@ -109,6 +109,14 @@ class VisitOffersTest {
     }
 
     @Test
+    fun `where nothing else says whose it is, the line has the name`() {
+        val picked = offer.copy(picked = 2).pickedTime?.starts_at
+        assertEquals("Maria is picking a time", offerLine(null, now, "en", "Maria"))
+        assertEquals("Maria picked Tue\u00A01\u00A0PM", offerLine(picked, now, "en", "Maria").replace("\u00A0EST", ""))
+        assertEquals("Maria a choisi : mar.\u00A013\u00A0h", offerLine(picked, now, "fr-CA", "Maria").replace("\u00A0HNE", ""))
+    }
+
+    @Test
     fun `an hour in French isn't cut in two`() {
         assertEquals("1: lun. 28 déc. à 8\u00A0h\u00A000", "1: lun. 28 déc. à 8 h 00".withWholeHours())
         assertEquals("8\u00A0h\u00A000 – 10\u00A0h\u00A030", "8 h 00 – 10 h 30".withWholeHours())

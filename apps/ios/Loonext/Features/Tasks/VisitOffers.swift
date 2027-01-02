@@ -26,11 +26,22 @@ struct VisitOffer: Decodable, Identifiable, Sendable {
 
     /// "Waiting for them to pick", or the one they picked.
     func line(clock: TaskClock, locale: String?, phone: TimeZone = .current) -> String {
-        guard let when = visitWhen(pickedTime?.starts_at, clock: clock) else {
-            return AppStrings.translate(locale, "contactsTasks.offerWaiting")
+        Self.line(pickedAt: pickedTime?.starts_at, clock: clock, locale: locale, phone: phone)
+    }
+
+    /// With a name where nothing else on the row says whose it is.
+    static func line(
+        pickedAt: String?, name: String? = nil, clock: TaskClock, locale: String?, phone: TimeZone = .current
+    ) -> String {
+        guard let when = visitWhen(pickedAt, clock: clock) else {
+            guard let name else { return AppStrings.translate(locale, "contactsTasks.offerWaiting") }
+            return AppStrings.translate(locale, "contactsTasks.planPicking", ["name": name])
         }
         let said = formatWhen(when, clock: clock, underHeading: false, locale: locale, phone: phone)
-        return AppStrings.translate(locale, "contactsTasks.offerPicked", ["when": said]).withWholeHours
+        guard let name else { return AppStrings.translate(locale, "contactsTasks.offerPicked", ["when": said]).withWholeHours }
+        // A time never breaks in the middle.
+        let whole = said.withWholeHours.replacingOccurrences(of: " ", with: "\u{00A0}")
+        return AppStrings.translate(locale, "contactsTasks.planPicked", ["name": name, "when": whole])
     }
 
     /// "Tue 8 AM, Wed 1 PM, Thu 8 AM PST". On another clock than the phone's, the zone is said once.
