@@ -521,6 +521,7 @@ internal fun Planner(
             from = maxOf(monday.toString(), week.today),
             busy = busy,
             load = planner::filledWeek,
+            loadWeek = planner::week,
             onDismiss = { filling = false },
             onBook = { change, message ->
                 filling = false

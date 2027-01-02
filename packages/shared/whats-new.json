@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "changeBeforeBooking",
+      "date": "2027-01-02",
+      "href": "/tasks/planner",
+      "en": {
+        "title": "Plan the week your way",
+        "body": "Press a visit in Book all to give it another day, time or person before anything is booked. The new time fits beside the others."
+      },
+      "fr": {
+        "title": "Planifiez la semaine à votre façon",
+        "body": "Touchez une visite dans Tout planifier pour changer le jour, l’heure ou la personne avant de planifier. La nouvelle heure tient compte des autres visites."
+      }
+    },
+    {
       "id": "dayWithNoSignal",
       "date": "2027-01-02",
       "href": "/tasks",

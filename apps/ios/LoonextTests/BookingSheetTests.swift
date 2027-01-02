@@ -144,9 +144,60 @@ final class BookingSheetTests: XCTestCase {
             FillWeekSheet(
                 week: week,
                 from: "2026-12-24",
-                load: { _, _ in Self.filledWeek },
+                load: { _, _ in Self.filledWeek }, loadWeek: { _ in week },
                 onBook: { _, _ in }
             )
+        }
+    }
+
+    /// Another day for one visit, at the time that is free beside the others, and where it stands then.
+    func testAVisitIsChangedBeforeEverythingIsBooked() async throws {
+        let days = (0 ..< 14).map { PlannerClock.shift("2026-12-28", by: $0) }
+        let working = PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00")
+        func task(_ id: String, _ title: String) -> PlannerTask {
+            PlannerTask(id: id, title: title, due: nil, done: false, booked: false, minutes: 120, assignee_ids: [], repeats: false)
+        }
+        func visit(_ id: String, _ title: String, _ day: String, _ start: String, _ end: String) -> FilledVisit {
+            FilledVisit(task_id: id, title: title, date: day, start: start, end: end, assignee_ids: ["Sam"])
+        }
+        let week = PlannerWeek(
+            today: "2026-12-28", days: days,
+            people: ["Dana", "Sam"].map {
+                PlannerPerson(
+                    id: $0, name: $0, hours: [:], own_hours: false, days: Dictionary(uniqueKeysWithValues: days.map { ($0, working) })
+                )
+            },
+            tasks: [task("t1", "Swap heater"), task("t2", "Mend fence"), task("t3", "Paint hallway")],
+            bookings: [], more_tasks: false
+        )
+        let fence = visit("t2", "Mend fence", "2026-12-29", "08:00", "10:00")
+        let filled = FilledWeek(
+            people: ["Sam"], visits: [visit("t1", "Swap heater", "2026-12-28", "08:00", "10:00"), fence],
+            save: [], texts: [], left: 1
+        )
+        let tuesday = week.with([fence]).usualTimes(task: week.task("t1"), assigneeId: "Sam", dates: ["2026-12-29"])
+        XCTAssertEqual(tuesday, BookingTimes(start: "10:00", end: "12:00"))
+        let early = BookingTimes(start: "09:00", end: "11:00")
+        func chosen(_ times: BookingTimes) -> [String: ChosenVisit] {
+            let choice = BookingChoice(taskId: "t1", assigneeIds: ["Sam"], dates: ["2026-12-29"], times: times)
+            return ["t1": ChosenVisit(choice: choice, looked: week)]
+        }
+        for (name, chosen) in [("can change", [:]), ("changed", chosen(tuesday)), ("overlaps", chosen(early))] {
+            try await keepPictures("book everything, one visit \(name)", height: 844) { _ in
+                FillWeekSheet(
+                    week: week, from: "2026-12-28", load: { _, _ in filled }, loadWeek: { _ in week }, onBook: { _, _ in }, chosen: chosen
+                )
+            }
+        }
+        for (name, times) in [("before it is booked", tuesday), ("into one that is about to be booked", early)] {
+            try await keepPictures("change a visit \(name)", height: 844) { _ in
+                BookingSheet(
+                    week: week,
+                    start: BookingStart(taskId: "t1", assigneeIds: ["Sam"], planned: PlannedTime(dates: ["2026-12-29"], times: times)),
+                    loadWeek: { _ in week }, onBook: { _, _ in nil }, onRemove: { _, _ in nil }, onOpenTask: nil, offers: nil,
+                    besides: [fence]
+                )
+            }
         }
     }
 
@@ -213,6 +264,7 @@ final class BookingSheetTests: XCTestCase {
                         save: [], texts: [], left: 0
                     )
                 },
+                loadWeek: { _ in week },
                 onBook: { _, _ in }
             )
         }

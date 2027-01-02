@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.changeBeforeBookingTitle": "Plan the week your way",
+            "whatsNew.changeBeforeBookingBody": "Press a visit in Book all to give it another day, time or person before anything is booked. The new time fits beside the others.",
             "whatsNew.dayWithNoSignalTitle": "Your day opens with no signal",
             "whatsNew.dayWithNoSignalBody": "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
             "whatsNew.workToBillTitle": "Finished work asks for its money",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.dueBeforeVisitBody": "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
             "whatsNew.changesShowRightAwayTitle": "See a colleague’s changes right away",
             "whatsNew.changesShowRightAwayBody": "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
-            "whatsNew.bothKeepTheirWordsTitle": "Write notes at the same time",
-            "whatsNew.bothKeepTheirWordsBody": "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
         ],
         frCA: [
+            "whatsNew.changeBeforeBookingTitle": "Planifiez la semaine à votre façon",
+            "whatsNew.changeBeforeBookingBody": "Touchez une visite dans Tout planifier pour changer le jour, l’heure ou la personne avant de planifier. La nouvelle heure tient compte des autres visites.",
             "whatsNew.dayWithNoSignalTitle": "Votre journée, même sans réseau",
             "whatsNew.dayWithNoSignalBody": "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
             "whatsNew.workToBillTitle": "Le travail terminé réclame son paiement",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.dueBeforeVisitBody": "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
             "whatsNew.changesShowRightAwayTitle": "Voyez tout de suite les changements d’un collègue",
             "whatsNew.changesShowRightAwayBody": "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
-            "whatsNew.bothKeepTheirWordsTitle": "Écrivez des notes en même temps",
-            "whatsNew.bothKeepTheirWordsBody": "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
         ]
     )
 }
