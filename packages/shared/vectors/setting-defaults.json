@@ -306,6 +306,18 @@
     "revenue": false
   },
   {
+    "table": "companies",
+    "key": "widget_color",
+    "value": null,
+    "revenue": false
+  },
+  {
+    "table": "companies",
+    "key": "widget_side",
+    "value": null,
+    "revenue": false
+  },
+  {
     "table": "notification_prefs",
     "key": "email_enabled",
     "value": true,
