@@ -12665,3 +12665,13 @@ An app that somebody lets in reads what that person reads, or works in the works
 - **Deleting an account drops what was still to be sent to it**, and the others are no longer told its address.
 - **The email names the app, the workspace and, for an app of one person, who let it in.** It leads to Settings until the page where a connection is ended exists, and no app is listed before that page does.
 - **"This wasn't me" ends an app that is being let in at that moment too.** It waits for a press that is under way and then ends what it made.
+
+## D346 - a text says what it means when it goes (extends D271, amends D49 and D297)
+
+A text written for later went out as "Hi {first_name}". A visit at nine was "2:00 PM" in an ordinary text, and "7:00 AM" in a reminder to somebody in Toronto who kept a Vancouver number. An old "C" confirmed a day the customer had never heard of.
+
+- **Names and the visit fill in when a text goes, not when it is written.** A visit that moved in the meantime is right. A text that was only about a visit that is gone doesn't go, and the crew is told why.
+- **The hour of a visit in any text is the business's hour**, as everywhere in the app. Only a time zone somebody set for that customer changes it. An area code still decides when it is too late to text, and nothing else.
+- **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
+- **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
+- The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.

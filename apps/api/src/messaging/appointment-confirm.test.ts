@@ -22,11 +22,10 @@ const REPLY = "44444444-4444-4444-8444-444444444444";
 const REPLIED_AT = "2026-08-05T15:04:05.123456+00:00";
 
 /**
- * The two reads and one write this handler makes, as a chainable double.
+ * What this handler reads and writes, as a chainable double.
  *
- * Hand-rolled rather than routed through the HTTP harness because the whole
- * function is two queries and an RPC — a fetch-level stub would test PostgREST's
- * query-string encoding, and what is worth pinning here is the decision.
+ * Which visit a yes confirms is the database's to say: see
+ * supabase/tests/a_yes_is_about_what_they_were_told.test.sql.
  */
 function db(options: {
   remindedTask?: string | null;
@@ -34,37 +33,13 @@ function db(options: {
   eventError?: string;
 }) {
   const rpcCalls: Record<string, unknown>[] = [];
+  const asked: Record<string, unknown>[] = [];
   const events: Record<string, unknown>[] = [];
-  /**
-   * Every `.eq(column, value)` the lookup applied.
-   *
-   * RECORDED, not ignored. The first version of this double swallowed filters
-   * and returned the same rows regardless — so deleting `.eq("status","sent")`
-   * from the handler, which is the whole "was this customer actually asked"
-   * guarantee, left every test in this file green. A double that cannot tell
-   * one query from another cannot test a query.
-   */
-  const filters: [string, unknown][] = [];
   const updates: { values: unknown; filters: [string, unknown][] }[] = [];
   const builder = () => {
     const chain: Record<string, unknown> = {};
-    for (const method of ["select", "not", "order"]) {
-      chain[method] = () => chain;
-    }
-    chain.eq = (column: string, value: unknown) => {
-      filters.push([column, value]);
-      return chain;
-    };
-    chain.limit = () =>
-      Promise.resolve({
-        data:
-          options.remindedTask === undefined
-            ? [{ task_id: TASK }]
-            : (options.remindedTask === null
-              ? []
-              : [{ task_id: options.remindedTask }]),
-        error: null,
-      });
+    chain.select = () => chain;
+    chain.eq = () => chain;
     chain.maybeSingle = () => Promise.resolve({ data: { created_at: REPLIED_AT }, error: null });
     chain.update = (values: unknown) => {
       const update = { values, filters: [] as [string, unknown][] };
@@ -94,6 +69,13 @@ function db(options: {
     client: {
       from: () => builder(),
       rpc: (name: string, args: Record<string, unknown>) => {
+        if (name === "visit_a_yes_confirms") {
+          asked.push(args);
+          return Promise.resolve({
+            data: options.remindedTask === undefined ? TASK : options.remindedTask,
+            error: null,
+          });
+        }
         rpcCalls.push({ name, ...args });
         return Promise.resolve({
           data: { outcome: options.confirmOutcome ?? "confirmed" },
@@ -102,15 +84,15 @@ function db(options: {
       },
     } as never,
     rpcCalls,
+    asked,
     events,
-    filters,
     updates,
   };
 }
 
 describe("#237 confirmAppointmentFromReply", () => {
   it("confirms the job the customer was reminded about", async () => {
-    const { client, rpcCalls, events, filters } = db({});
+    const { client, rpcCalls, events, asked } = db({});
     const taskId = await confirmAppointmentFromReply(client, {
       companyId: COMPANY,
       conversationId: CONVERSATION,
@@ -128,14 +110,9 @@ describe("#237 confirmAppointmentFromReply", () => {
     });
     expect(events).toHaveLength(1);
 
-    // The query asked about REMINDERS THAT WENT, on this thread, in this
-    // workspace. Each of these is load-bearing: without `sent` an unrelated
-    // "ok" confirms a job nobody was asked about, and without `company_id` one
-    // workspace's reply reaches another's job.
-    expect(filters).toContainEqual(["origin", "reminder"]);
-    expect(filters).toContainEqual(["status", "sent"]);
-    expect(filters).toContainEqual(["company_id", COMPANY]);
-    expect(filters).toContainEqual(["conversation_id", CONVERSATION]);
+    expect(asked).toEqual([
+      { p_company_id: COMPANY, p_conversation_id: CONVERSATION, p_plain_word: false },
+    ]);
   });
 
   it.each(["confirmed", "already"])("lets the visit's next reminder go when the answer is %s", async (confirmOutcome) => {
@@ -174,6 +151,17 @@ describe("#237 confirmAppointmentFromReply", () => {
     expect(taskId).toBeNull();
     expect(rpcCalls, "a job nobody was asked about was confirmed").toHaveLength(0);
     expect(events).toHaveLength(0);
+  });
+
+  it.each([
+    ["C", false], [" c. ", false], ["Confirmed", false], ["Confirmé", false],
+    ["Ok", true], ["Yes", true], ["oui", true], ["D'accord", true],
+  ])("says whether %j could answer another question", async (body, plain) => {
+    const { client, asked } = db({});
+    await confirmAppointmentFromReply(client, {
+      companyId: COMPANY, conversationId: CONVERSATION, messageId: REPLY, body,
+    });
+    expect(asked[0]).toMatchObject({ p_plain_word: plain });
   });
 
   it("does nothing for a reply that is not a confirmation", async () => {

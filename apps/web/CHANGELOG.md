@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.44.0](https://github.com/BytechLabs/Texturion/compare/web-v0.43.0...web-v0.44.0) (2027-01-01)
+
+
+### Features
+
+* **clients:** a customer's name is ready to type ([39f56a3](https://github.com/BytechLabs/Texturion/commit/39f56a3010909aaf84ade4265de86bf223309387))
+* **clients:** a task made from a text gets a short name ([cc5c04d](https://github.com/BytechLabs/Texturion/commit/cc5c04de585cff56c0786b820fdf735d4fc19fd1))
+* **clients:** a visit after its task is due says so ([684efab](https://github.com/BytechLabs/Texturion/commit/684efab7614c4c551fe36f3d4a22a4da22899e21))
+* **clients:** colleagues' changes show at once, nothing is lost ([#1643](https://github.com/BytechLabs/Texturion/issues/1643)) ([2503f2c](https://github.com/BytechLabs/Texturion/commit/2503f2c69e0395f7937c937e49ea7a941f364417))
+* **clients:** nothing speaks of a crew when you work alone ([a982a7c](https://github.com/BytechLabs/Texturion/commit/a982a7c48bd72b38e84611471fe9d21e08f2872d))
+* **clients:** push today's visits back when you run late ([e8afff4](https://github.com/BytechLabs/Texturion/commit/e8afff4ac1addf0052a7479e8d46f594c5747e38))
+* **clients:** the due date warning stays once a visit is booked ([5190d22](https://github.com/BytechLabs/Texturion/commit/5190d2242b4c9caa934788d2f169cb4b9f65a461))
+
+
+### Bug Fixes
+
+* **api:** customers can call while a payment is late ([#1668](https://github.com/BytechLabs/Texturion/issues/1668)) ([dc929f2](https://github.com/BytechLabs/Texturion/commit/dc929f2778603f23512764cf1560b26509d295f7))
+* **clients:** a booked task isn't late for its old due date ([c600a3f](https://github.com/BytechLabs/Texturion/commit/c600a3fb76ce2de6f12bd14c57faf2c5dcc35e39))
+* **clients:** a customer without a name is their number on a task ([846e33a](https://github.com/BytechLabs/Texturion/commit/846e33afd2e58ab0c412f4f389c54c98a4b266d6))
+* **clients:** a first reply stays done when a new month starts ([d8436eb](https://github.com/BytechLabs/Texturion/commit/d8436eb016b785f3a70d618eef02a33b2f70f46c))
+* **clients:** a task that is only due says so in the list ([71c0eb8](https://github.com/BytechLabs/Texturion/commit/71c0eb880cfee064d3254a134e6ece1183905abc))
+* **clients:** somebody invited by text is told to open the link ([8611405](https://github.com/BytechLabs/Texturion/commit/8611405af1737440ebfdcce86f420ef7c556f9c6))
+* **clients:** tasks don't name somebody who works alone ([bb79722](https://github.com/BytechLabs/Texturion/commit/bb79722907cb9313d61b2ddd1edcd8009cdbb6ac))
+* **clients:** the line about US texting fits a small French phone ([7e92f0c](https://github.com/BytechLabs/Texturion/commit/7e92f0c316fea8e823d1686c833172380142097c))
+* **web:** a customer's new name shows everywhere at once ([a3cba47](https://github.com/BytechLabs/Texturion/commit/a3cba47dd311c029059b561c94b266899a8cc2d8))
+* **web:** a search field has a line under it, not a box in a box ([7a5aacd](https://github.com/BytechLabs/Texturion/commit/7a5aacd8687f66325eef607804c9be6c0efee1b9))
+* **web:** amber words are dark enough to read ([27639ef](https://github.com/BytechLabs/Texturion/commit/27639efde96599df397468c6ffaec4abc33fcc6c))
+* **web:** an address typed right away stays in the new task ([c991947](https://github.com/BytechLabs/Texturion/commit/c9919471427650b672b32f7b1732a734bfc75ead))
+* **web:** an empty call list says it in one sentence ([d396da7](https://github.com/BytechLabs/Texturion/commit/d396da70db51da1e61559e46f56b6c4dd9fb4272))
+* **web:** the box of a note is the same in every language ([817ff74](https://github.com/BytechLabs/Texturion/commit/817ff7469e9faaba09a8715490a2619c3bb3e4ef))
+* **web:** the notice of a new task makes way for the next step ([5f6e3d5](https://github.com/BytechLabs/Texturion/commit/5f6e3d5d758877124cbe7b831ae7ad6821d06803))
+* **web:** the plus on Tasks stays beside the title in French ([9077421](https://github.com/BytechLabs/Texturion/commit/9077421b358e7ef6c15d88b93e7539897a32f897))
+* **web:** without a signal the app says so and tries again ([e1fa7bd](https://github.com/BytechLabs/Texturion/commit/e1fa7bdbe34eae1177d389db4c2611ea6fb6228c))
+
+
+### Performance
+
+* **web:** pages open faster, most of all the first one ([#1658](https://github.com/BytechLabs/Texturion/issues/1658)) ([85e7434](https://github.com/BytechLabs/Texturion/commit/85e7434792222c710e272ecc852d51de814277e3))
+
 ## [0.43.0](https://github.com/BytechLabs/Texturion/compare/web-v0.42.0...web-v0.43.0) (2027-01-01)
 
 

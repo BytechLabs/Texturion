@@ -35,6 +35,7 @@ import {
   lastSendableInstantBefore,
   nextSendableInstant,
   resolveDestinationClock,
+  visitClock,
 } from "./destination-clock";
 import { loadAutomaticTextSettings } from "./automatic-text-settings";
 import { applySendMergeFields, resolveSendMergeFields } from "./merge";
@@ -111,19 +112,20 @@ const REMINDER_LEAD_MS = 3_600_000;
  * This half has to be settled here, because nobody is there to answer it when
  * an offset lands wherever the arithmetic puts it.
  *
- * Later the same morning when that still leaves the customer an hour, so "the
- * day before" stays the day before. Otherwise back to the evening before: two
+ * Later the same morning, by the visit's clock, when that still leaves the customer
+ * an hour, so "the day before" stays the day before. Otherwise back to the evening before: two
  * hours ahead of a 7am job is 5am, and 8am is after the van.
  */
 function sendableReminderInstant(
   clock: { timezone: string; region: string | null },
+  said: { timezone: string },
   at: Date,
   visitAt: Date,
 ): Date | null {
   const opens = nextSendableInstant(clock.timezone, clock.region, at);
   if (opens === null) return at;
   if (
-    companyLocalDate(clock.timezone, opens) === companyLocalDate(clock.timezone, at) &&
+    companyLocalDate(said.timezone, opens) === companyLocalDate(said.timezone, at) &&
     visitAt.getTime() - opens.getTime() >= REMINDER_LEAD_MS
   ) {
     return opens;
@@ -178,7 +180,7 @@ export async function syncTaskReminders(
     // Null for a standalone task with no conversation (#689): no thread to text.
     conversation_id: string | null;
     reminders_off: boolean;
-    companies: { locale: string | null; name: string } | null;
+    companies: { locale: string | null; name: string; timezone: string };
     conversations: {
       // #291: the number the thread is with. The timezone stays the
       // contact's — a second number is not a second country.
@@ -193,7 +195,7 @@ export async function syncTaskReminders(
           // #291: the number the THREAD is with, not the contact's
           // primary. The timezone still comes from the contact — a
           // second number does not put somebody in a second country.
-          "conversations(contact_phone_e164,contacts(timezone,locale,name)),companies(locale,name)",
+          "conversations(contact_phone_e164,contacts(timezone,locale,name)),companies(locale,name,timezone)",
       )
       .eq("id", input.taskId)
       .eq("company_id", input.companyId)
@@ -218,9 +220,9 @@ export async function syncTaskReminders(
   const appointment = task.appointment_at ? new Date(task.appointment_at) : null;
   const day = task.appointment_on;
 
-  // The clock is resolved against the APPOINTMENT, not against now: a job three
-  // weeks out may sit the other side of a DST change, and the provenance we
-  // store has to be the one the reminder will be read in.
+  // What the text says, and which day "tomorrow" is, go by the visit's clock. The
+  // customer's own one only decides when it is too late to text them.
+  const said = visitClock(task.conversations?.contacts?.timezone, task.companies.timezone);
   const clock = destination
     ? await resolveDestinationClock(db, {
         companyId: input.companyId,
@@ -233,11 +235,11 @@ export async function syncTaskReminders(
   let dueAt = appointment;
   if (day && clock) {
     const [y, m, d] = day.split("-").map(Number);
-    dueAt = new Date(zonedToInstant({ y, m, d }, { h: 0, mi: 0 }, clock.timezone));
+    dueAt = new Date(zonedToInstant({ y, m, d }, { h: 0, mi: 0 }, said.timezone));
   }
   const planned: PlannedReminder[] = [];
   if (dueAt !== null && !task.reminders_off && clock && task.conversation_id) {
-    const workspaceLocale = resolveLocale(null, task.companies?.locale);
+    const workspaceLocale = resolveLocale(null, task.companies.locale);
     const contactLocale = resolveLocale(task.conversations?.contacts?.locale, workspaceLocale);
     const stockReminders = copyFor(contactLocale).appointmentReminders;
     const localizedRules = rules.filter((rule) => rule.enabled && (!day || rule.offset_minutes >= 1440)).map((rule) => {
@@ -249,16 +251,16 @@ export async function syncTaskReminders(
     // depends on when the text can go.
     const moved = planReminders({ dueAt, rules: localizedRules, now, render: (body) => body }).flatMap((reminder) => {
       const at = new Date(reminder.send_at);
-      const legal = sendableReminderInstant(clock, at, dueAt);
+      const legal = sendableReminderInstant(clock, said, at, dueAt);
       if (legal === null) return [];
-      const visitDay = day ?? companyLocalDate(clock.timezone, dueAt);
+      const visitDay = day ?? companyLocalDate(said.timezone, dueAt);
       return [{
         ...reminder,
         stock: STOCK_REMINDER_OFFSETS.has(reminder.body),
         body: namesTheVisitDay(reminder.body, {
           visitDay,
-          meant: companyLocalDate(clock.timezone, at),
-          sent: companyLocalDate(clock.timezone, legal),
+          meant: companyLocalDate(said.timezone, at),
+          sent: companyLocalDate(said.timezone, legal),
         }),
         send_at: legal.toISOString(),
       }];
@@ -275,7 +277,7 @@ export async function syncTaskReminders(
         conversationId: task.conversation_id,
         jobTaskId: input.taskId,
         userId: input.userId,
-        timeZone: clock.timezone,
+        timeZone: said.timezone,
         locale: stock ? contactLocale : workspaceLocale,
         now,
       });
@@ -284,7 +286,7 @@ export async function syncTaskReminders(
         body: applySendMergeFields(reminder.body, {
           ...ctx,
           contactName: task.conversations?.contacts?.name,
-          businessName: task.companies?.name,
+          businessName: task.companies.name,
         }),
       });
     }
@@ -296,11 +298,8 @@ export async function syncTaskReminders(
       p_task_id: input.taskId,
       p_user_id: input.userId,
       p_reminders: planned,
-      // A job with no destination still needs its reminders CLEARED, and the
-      // RPC's columns are NOT NULL — so the fallback is the workspace's own
-      // clock on a call that is only ever passing an empty array.
-      p_clock_timezone: clock?.timezone ?? "UTC",
-      p_clock_source: clock?.source ?? "company",
+      p_clock_timezone: said.timezone,
+      p_clock_source: said.source,
       p_expires_at: new Date(
         (dueAt ?? now).getTime() + settings.reminder_expiry_hours * 3_600_000,
       ).toISOString(),
@@ -317,9 +316,9 @@ export async function syncTaskReminders(
  * version marks the conversation's next due-dated task confirmed on any
  * matching reply, and it is wrong in the direction that matters: a customer
  * saying "ok" in an unrelated exchange would silently mark a job confirmed, and
- * a dispatcher would then trust it. So this requires a reminder for that job to
- * have been SENT — the question has to have been asked before an answer can
- * mean anything.
+ * a dispatcher would then trust it. So this requires a text about that job to
+ * have been SENT, still saying the time the job has now: a yes to Tuesday is no
+ * yes to Thursday.
  *
  * The caller runs this only on a message the carrier keyword layer did not
  * claim; see `inbound.ts` for why that ordering is load-bearing rather than
@@ -337,24 +336,15 @@ export async function confirmAppointmentFromReply(
 ): Promise<string | null> {
   if (!isAppointmentConfirmation(input.body)) return null;
 
-  // The jobs this thread has been reminded about, soonest first. Ordered by
-  // the reminder's send_at rather than the job's due_at because the question
-  // was asked at that moment — if two jobs are queued on one thread, the reply
-  // answers the one they were most recently asked about.
-  const sent = unwrap<{ task_id: string | null }[]>(
-    await db
-      .from("scheduled_messages")
-      .select("task_id")
-      .eq("company_id", input.companyId)
-      .eq("conversation_id", input.conversationId)
-      .eq("origin", "reminder")
-      .eq("status", "sent")
-      .not("task_id", "is", null)
-      .order("send_at", { ascending: false })
-      .limit(1),
-    "reminded jobs lookup",
+  const taskId = unwrapOptional<string>(
+    await db.rpc("visit_a_yes_confirms", {
+      p_company_id: input.companyId,
+      p_conversation_id: input.conversationId,
+      // "C" and "confirm" can only answer the reminder. "Ok" can answer anything.
+      p_plain_word: !/^\W*c(onfirm|\W*$)/iu.test(input.body),
+    }),
+    "the visit a yes confirms",
   );
-  const taskId = sent[0]?.task_id ?? null;
   if (!taskId) return null;
 
   const result = unwrap<{ outcome: string }>(

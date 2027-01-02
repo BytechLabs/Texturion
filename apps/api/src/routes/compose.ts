@@ -51,7 +51,7 @@ import {
   signedMediaUrls,
   uploadOutboundMedia,
 } from "../messaging/media";
-import { resolveDestinationClock } from "../messaging/destination-clock";
+import { resolveDestinationClock, visitClock } from "../messaging/destination-clock";
 import {
   applySendMergeFields,
   resolveSendMergeFields,
@@ -501,6 +501,7 @@ async function prepareCompose(
       id: string;
       name: string;
       locale: string | null;
+      timezone: string;
       first_message_identification: boolean;
       quiet_hours_confirm_enabled?: boolean;
     }[]
@@ -508,7 +509,7 @@ async function prepareCompose(
     await db
       .from("companies")
       .select(
-        "id,name,locale,first_message_identification,quiet_hours_confirm_enabled",
+        "id,name,locale,timezone,first_message_identification,quiet_hours_confirm_enabled",
       )
       .eq("id", companyId)
       .limit(1),
@@ -643,7 +644,7 @@ async function prepareCompose(
     // it in this handler (see the `as string` casts below).
     conversationId: conversation.id as string,
     userId,
-    timeZone: contact.timezone ?? null,
+    timeZone: visitClock(contact.timezone, company.timezone).timezone,
     locale: resolveLocale(contact.locale, company.locale),
   });
   const merged = applySendMergeFields(body.body, {

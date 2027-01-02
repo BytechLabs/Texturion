@@ -300,6 +300,7 @@ const SUITES = [
   "support_portal_wrong_hands",
   "quote_options",
   "the_only_person_has_every_task",
+  "a_yes_is_about_what_they_were_told",
 ];
 
 const args = process.argv.slice(2);

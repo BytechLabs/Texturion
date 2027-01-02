@@ -6,8 +6,8 @@
  *   POST /v1/app-requests/:id/allow     the press on Allow
  *   POST /v1/app-requests/:id/refuse    the press on Cancel
  *
- * The page hands over the ticket `/oauth/authorize` passed it through the
- * browser's address bar. Only a ticket this server made in the last ten
+ * The page hands over the ticket `/oauth/authorize` passed it after the `#`
+ * of the page's address. Only a ticket this server made in the last ten
  * minutes is taken, what it holds is checked again by the same check, and a
  * ticket stores one request: the person who stored it gets the same request
  * again while it waits, and nobody else gets anything. Looking stores nothing,
