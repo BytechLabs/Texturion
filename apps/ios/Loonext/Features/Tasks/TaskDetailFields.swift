@@ -42,6 +42,7 @@ extension TaskFeedItem {
 }
 
 extension TaskFieldValues {
+    @MainActor
     init(_ task: TaskDetail, clock: TaskClock, locale: String?, meUserId: String, nameOf: (String) -> String?) {
         let booked = task.isHidden ? nil : task.booking(clock)
         let due = task.due(clock)
@@ -76,8 +77,42 @@ extension TaskFieldValues {
             isDone: task.done,
             finished: task.done ? doneWhen(task.done_at, clock: clock) : nil,
             finishedBy: task.done_by_user_id.map { AssigneeFace(id: $0, name: nameOf($0)) },
+            money: task.done ? taskMoney(task, locale: locale) : nil,
             nextOne: task.nextOne(clock),
             lastOne: task.lastOne(clock)
+        )
+    }
+}
+
+/// Where the price they agreed to for finished work stands, with the sign and words of the conversation.
+struct TaskMoney {
+    let symbol: String
+    let title: String
+    var tone = MoneyLine.Tone.plain
+}
+
+@MainActor
+private func taskMoney(_ task: TaskDetail, locale: String?) -> TaskMoney? {
+    if let work = task.to_bill?.work {
+        let title = AppStrings.translate(locale, "quotes.toBill", ["amount": work.amountLabel(locale: locale)])
+        return TaskMoney(symbol: "banknote", title: title)
+    }
+    if let payment = task.payment {
+        let line = paymentLine(payment, changer: nil, locale: locale)
+        return TaskMoney(symbol: line.symbol, title: line.title, tone: line.tone)
+    }
+    return task.settled.map { settled in
+        let amount = MoneyTotal(currency: settled.currency, amount_cents: settled.amount_cents).label(locale: locale)
+        return TaskMoney(symbol: "minus.circle", title: AppStrings.translate(locale, "quotes.settledAt", ["amount": amount]))
+    }
+}
+
+extension TaskToBill {
+    /// The same as a row of what customers owe.
+    var work: WorkToBill {
+        WorkToBill(
+            quote_id: quote_id, conversation_id: conversation_id, amount_cents: amount_cents, currency: currency,
+            description: description, can_ask: true
         )
     }
 }

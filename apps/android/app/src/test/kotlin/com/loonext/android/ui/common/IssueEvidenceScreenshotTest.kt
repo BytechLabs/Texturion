@@ -57,6 +57,7 @@ import com.loonext.android.features.thread.MoneyLines
 import com.loonext.android.features.thread.threadQuotes
 import com.loonext.android.features.thread.WaitingNote
 import com.loonext.android.features.settings.BillingCurrency
+import com.loonext.android.core.model.AskedQuestion
 import com.loonext.android.core.model.CompanyMfaSetup
 import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.TeamMfaProgress
@@ -175,11 +176,18 @@ import com.loonext.android.features.tasks.TaskFilterItems
 import com.loonext.android.features.tasks.TaskListFilters
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.tasks.TasksTab
+import com.loonext.android.features.tasks.withWholeHours
 import com.loonext.android.telephony.CallDirection
 import com.loonext.android.telephony.CallPhase
 import com.loonext.android.telephony.CallSnapshot
 import com.loonext.android.ui.theme.LoonextTheme
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -411,7 +419,7 @@ class IssueEvidenceScreenshotTest {
                     var tab by remember { mutableStateOf(ShellTab.Inbox) }
                     ShellContent(
                         tab, graph, previewMe().copy(company = previewCompany().copy(numbers = numbers)), "co_1", Modifier.fillMaxSize(),
-                        onOpenThread = { _, _, _ -> }, onOpenTask = {}, onOpenContact = {}, onOpenNotifications = {},
+                        onOpenThread = { _, _, _ -> }, onAskForPayment = { _, _ -> }, onOpenTask = {}, onOpenContact = {}, onOpenNotifications = {},
                         onComposeNew = {}, onComposeTo = {}, onOpenContacts = {}, onOpenSettings = {}, onOpenLeadSources = {},
                         onOpenCalls = {}, onOpenUnanswered = {}, inboxDestination = null, onInboxDestinationConsumed = {},
                         onViewedConversationChanged = {}, selectedLine = numbers.first(),
@@ -885,6 +893,93 @@ class IssueEvidenceScreenshotTest {
     )) { compose.waitUntil(10_000) { compose.onAllNodes(hasText("Was due", substring = true)).fetchSemanticsNodes().isNotEmpty() } }
 
     @Test fun `task-repeat light`() = task("task-repeat", dark = false) { press("Repeat", then = "Every month") }
+
+    @Test fun `offer-form light`() = offer("offer-form", dark = false, upTo = OfferStep.FORM)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-form-fr-small light`() =
+        offer("offer-form-fr-small", dark = false, upTo = OfferStep.FORM, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
+    @Test fun `offer-text light`() = offer("offer-text", dark = false)
+    @Test fun `offer-text dark`() = offer("offer-text", dark = true)
+    @Test fun `offer-text-fr light`() = offer("offer-text-fr", dark = false, locale = MessageLocale.FR_CA)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-text-fr-small light`() =
+        offer("offer-text-fr-small", dark = false, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
+    @Test fun `offer-busy light`() = offer("offer-busy", dark = false, isBusy = true)
+    @Test fun `offer-time light`() = offer("offer-time", dark = false, upTo = OfferStep.TIME, isBusy = true)
+
+    @Test fun `offer-waiting light`() = offered("offer-waiting", dark = false, picked = null)
+    @Test fun `offer-waiting dark`() = offered("offer-waiting", dark = true, picked = null)
+    @Test fun `offer-picked light`() = offered("offer-picked", dark = false, picked = 2)
+    @Test fun `offer-clash light`() = offered("offer-clash", dark = false, picked = 2, clash = true)
+    @Test fun `offer-clash dark`() = offered("offer-clash", dark = true, picked = 2, clash = true)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-clash-fr-small light`() =
+        offered("offer-clash-fr-small", dark = false, picked = 2, clash = true, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
+    @Test @Config(qualifiers = "w320dp-h844dp-xhdpi")
+    fun `offer-picked-fr-small light`() =
+        offered("offer-picked-fr-small", dark = false, picked = 2, widthDp = 320, locale = MessageLocale.FR_CA, fontScale = 1.5f)
+
+    private enum class OfferStep { FORM, TEXT, TIME }
+
+    /** From the booking form to the text Maria gets. The time that is open was just moved to one Sam can't make. */
+    private fun offer(
+        name: String,
+        dark: Boolean,
+        upTo: OfferStep = OfferStep.TEXT,
+        isBusy: Boolean = false,
+        widthDp: Int = 390,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+    ) {
+        val times = listOf(1L to "08:00", 2L to "13:00", 3L to "08:00").map { (days, start) -> LocalDate.now().plusDays(days).atTime(LocalTime.parse(start)) }
+        val french = locale == MessageLocale.FR_CA
+        val clock = if (french) DateTimeFormatter.ofPattern("EEE d MMM 'à' H 'h' mm", Locale.CANADA_FRENCH) else DateTimeFormatter.ofPattern("EEE, MMM d 'at' h:mm a", Locale.US)
+        val question = if (french) "Brightside Plumbing : quand pouvons-nous passer? Répondez avec le numéro de votre choix."
+        else "Brightside Plumbing: when can we come by? Reply with the number that suits you."
+        val lines = times.mapIndexed { index, at -> "${index + 1}: ${at.format(clock)}" }
+        extraJson["/v1/visit-offers"] = """{"offers":[]}"""
+        extraJson["/v1/visit-offers/preview"] = """{"assignee_ids":["usr_3"],"times":[${
+            times.mapIndexed { index, at -> """{"date":"${at.toLocalDate()}","start":"${at.toLocalTime()}","end":"${at.toLocalTime().plusHours(2)}","busy":${isBusy && index == 1}}""" }.joinToString(",")
+        }],"text":${JsonPrimitive((listOf(question) + lines).joinToString("\n"))}}"""
+        // The busy one is followed by one after the day the task is due.
+        val due = if (isBusy) LocalDate.now().plusDays(2) else LocalDate.now().minusDays(3)
+        extraJson["/v1/planner"] = plannerWeekJson().replace("Dana Brightside", "Jordan Lee").replace("Priya Nair", "Sam Okafor").replace("Sam Rivera", "Priya Nair")
+            .replace(""""Replace kitchen shutoff valve","due":"${LocalDate.now().minusDays(3)}"""", """"Replace the kitchen faucet","due":"$due"""")
+            .replace(""""minutes":40,"assignee_ids":["usr_2"]""", """"minutes":120,"assignee_ids":["usr_3"],"place":["Maria Alvarez","14 Birch Lane"],"customer_text":{"customer":"Maria"}""")
+        fun words(key: String) = AppStrings.translate(locale, "contactsTasks.$key")
+        task(name, dark, widthDp = widthDp, fields = customersTask(), locale = locale, fontScale = fontScale) {
+            press(words("bookTime"), then = words("offerInstead"))
+            if (upTo == OfferStep.FORM) return@task
+            press(words("offerInstead"), then = lines[1].withWholeHours())
+            if (upTo == OfferStep.TIME) press(lines[1], then = words("offerRemove"))
+        }
+    }
+
+    private fun offered(
+        name: String,
+        dark: Boolean,
+        picked: Int?,
+        clash: Boolean = false,
+        widthDp: Int = 390,
+        locale: String = MessageLocale.EN,
+        fontScale: Float = 1f,
+    ) {
+        val nine = ZonedDateTime.now().plusDays(1).withHour(9).withMinute(0)
+        val times = (0L until 3).joinToString(",") { """{"starts_at":"${nine.plusDays(it).toInstant()}","ends_at":"${nine.plusDays(it).plusHours(2).toInstant()}"}""" }
+        extraJson["/v1/visit-offers"] = """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Replace the kitchen faucet",
+            "customer":"Maria","times":[$times],"assignee_ids":["usr_3"],"expires_at":"${nine.toInstant()}","picked":$picked,"clash":$clash}]}"""
+        task(name, dark, widthDp = widthDp, fields = customersTask(), locale = locale, fontScale = fontScale) {
+            val said = if (clash) "offerBusy" else if (picked == null) "offerWaiting" else "offerBook"
+            waitForText(AppStrings.translate(locale, "contactsTasks.$said"))
+        }
+    }
+
+    /** An ordinary one, waiting for its visit. */
+    private fun customersTask(): List<String> {
+        val fields = fullTask().filterNot { "\"due_on\"" in it || "\"repeat\"" in it || "\"priority\"" in it }
+        extraJson["/v1/tasks/t1/links"] = EMPTY_PAGE_JSON
+        return fields + """"assignee_ids":["usr_3"]"""
+    }
 
     @Test fun `task-waiting-notes light`() = taskWithWaitingNotes("task-waiting-notes", dark = false)
     @Test fun `task-waiting-notes dark`() = taskWithWaitingNotes("task-waiting-notes", dark = true)
@@ -2729,25 +2824,32 @@ class IssueEvidenceScreenshotTest {
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).onFirst().performScrollTo().performClick()
     }
 
+    @Test @Config(qualifiers = "w390dp-h2400dp-xhdpi")
+    fun `automatic-texts-add-question light`() = shootAutomaticTexts("automatic-texts-add-question", dark = false, questions = 2) {
+        pressText("Ask new customers a few questions")
+        pressText("Add a question")
+    }
+
     private fun shootAutomaticTexts(
         name: String,
         dark: Boolean,
         isOn: Boolean = true,
         locale: String = MessageLocale.EN,
+        questions: Int = 3,
         press: (() -> Unit)? = null,
     ) {
         extraJson["/v1/appointment-reminders"] = if (isOn) REMINDERS_JSON else """{"rules":[],"suggested":[],"cap":2}"""
         shoot(name, dark, heightDp = if (isOn || press != null) 2400 else 1200, widthDp = if (locale == MessageLocale.EN) 390 else 360, settle = true, afterShow = { press?.invoke() }) {
             CompositionLocalProvider(LocalAppLocale provides locale) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
-                    AutomaticTextsSection(settingsScope(), automaticTextsCompany(isOn), onCompanyUpdated = {}, onOpenHours = {})
+                    AutomaticTextsSection(settingsScope(), automaticTextsCompany(isOn, questions), onCompanyUpdated = {}, onOpenHours = {})
                 }
             }
         }
     }
 
     /** Off is how a new workspace starts: the crew is alerted, and nothing goes to a customer by itself. */
-    private fun automaticTextsCompany(isOn: Boolean = true) = previewCompany().copy(
+    private fun automaticTextsCompany(isOn: Boolean = true, questions: Int = 3) = previewCompany().copy(
         business_hours = listOf("mon", "tue", "wed", "thu", "fri").associateWith { DayHours("08:00", "17:00") },
         mctb_enabled = isOn,
         away_enabled = isOn,
@@ -2756,6 +2858,14 @@ class IssueEvidenceScreenshotTest {
         emergency_effective_message = "We got your message and somebody will call you shortly.",
         emergency_reply_enabled = isOn,
         rating_ask_enabled = isOn,
+        front_desk_enabled = isOn,
+        front_desk_effective_questions = listOf(
+            AskedQuestion("address", "What's the address?"),
+            AskedQuestion("photo", "Could you send a photo of what needs doing?"),
+            AskedQuestion("other", "Is your water shut off right now?"),
+        ).take(questions),
+        front_desk_default_texts = mapOf("name" to "What's your name?"),
+        front_desk_thanks = "Thanks. Northside Plumbing will get back to you.",
     )
 
     @Test fun `two-factor light`() = shoot("two-factor", dark = false) {

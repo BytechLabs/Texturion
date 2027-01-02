@@ -234,7 +234,7 @@ function ContactRowView({
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <Link
                 href={href}
-                className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-sm wrap-anywhere outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {name}
               </Link>
@@ -242,7 +242,7 @@ function ContactRowView({
               {tags.slice(0, TAGS_ON_ROW).map((tag) => (
                 <span
                   key={tag.id}
-                  className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground"
+                  className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium wrap-anywhere text-secondary-foreground"
                 >
                   {tag.name}
                 </span>

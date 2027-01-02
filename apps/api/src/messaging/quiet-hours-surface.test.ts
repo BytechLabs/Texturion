@@ -123,6 +123,13 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
       "hatch rather than a hole. If quotes ever gain a way to originate a " +
       "thread, that path is human-initiating and needs compose.ts's 409",
   },
+  "routes/visit-offers.ts": {
+    shape: "reply-exempt",
+    why:
+      "D277 times offered for a visit. routes/quotes.ts's shape: a person reads " +
+      "the text and presses for one customer, in the thread the task came from. " +
+      "It can't start a conversation, and nothing sends it by itself",
+  },
   "messaging/quote-texts.ts": {
     shape: "automated-and-held",
     why:
@@ -146,6 +153,12 @@ const SEND_SITES: Record<string, { shape: string; why: string }> = {
       "concession #225 makes about a trade owner texting their own customer " +
       "back at 9:15pm. If payment requests ever gain a way to originate a " +
       "thread, that path is human-initiating and needs compose.ts's 409",
+  },
+  "messaging/front-desk.ts": {
+    shape: "reply-exempt",
+    why:
+      "asks somebody who texted a minute ago, or ten in opening hours, and " +
+      "never later than 15 minutes after it was due (claim_front_desk_text)",
   },
   "messaging/missed-call.ts": {
     shape: "reply-exempt",

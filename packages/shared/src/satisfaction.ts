@@ -16,6 +16,8 @@
  * they were never given.
  */
 
+import type { Locale } from "./locale";
+
 /**
  * How many answers before an average means anything.
  *
@@ -47,13 +49,14 @@ export const SATISFACTION_POOR_AT_OR_BELOW = 2;
  *
  * Null renders as "—" rather than "0.0" or "N/A". A zero is a score nobody can
  * give — the scale starts at 1 — so showing one would be the panel lying about
- * a workspace nobody has answered for yet.
+ * a workspace nobody has answered for yet. French writes 4,6.
  */
-export function formatSatisfaction(average: number | null | undefined): string {
+export function formatSatisfaction(average: number | null | undefined, locale: Locale): string {
   if (average === null || average === undefined || !Number.isFinite(average)) {
     return "—";
   }
-  return average.toFixed(1);
+  const score = average.toFixed(1);
+  return locale === "fr-CA" ? score.replace(".", ",") : score;
 }
 
 /**

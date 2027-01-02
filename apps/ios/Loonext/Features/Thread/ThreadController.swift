@@ -134,6 +134,7 @@ final class ThreadController {
     /// changed" bus, and a bus is what stops anybody being able to say which
     /// screen a broadcast reaches.
     private(set) var paymentChangedTick = 0
+    /// Goes up when a quote changes, or what is left to ask for about one.
     private(set) var quoteChangedTick = 0
 
     /// Goes up when a text here failed, or went out after all: a quote or a payment request may have been in it.
@@ -149,6 +150,10 @@ final class ThreadController {
 
     /// The conversation's tasks, open and done.
     private(set) var conversationTasks: LoadState<[TaskItem]>?
+
+    /// Times this customer was offered for them (D277).
+    private(set) var offers: [VisitOffer] = []
+    private(set) var isBookingPicked = false
 
     private var loadedNotes: [Message] = []
 
@@ -258,11 +263,39 @@ final class ThreadController {
         )
     }
 
-    /// Work they said yes to now has a day.
-    func booked() {
+    /// Work they said yes to got a day or was finished, or that was taken back.
+    func workChanged() {
         taskChangedTick += 1
         Task { await self.refreshTasks() }
     }
+
+    /// Times went out to the customer in a text of its own, which isn't in the transcript yet.
+    func offered(_ news: String) {
+        taskChangedTick += 1
+        refreshAfterReconnect()
+        notify(news)
+    }
+
+    func bookPicked(_ offer: VisitOffer) {
+        guard !isBookingPicked else { return }
+        isBookingPicked = true
+        Task {
+            do {
+                let booked = try await offersApi.book(offer.id)
+                let texts = booked.offers ?? []
+                AskToText.shared.changed(tasks: [booked.task_id], offers: texts, api: repo.api, companyId: companyId)
+                if texts.isEmpty { notify(t("contactsTasks.offerBooked")) }
+            } catch {
+                notify(error.userMessage)
+            }
+            taskChangedTick += 1
+            // The button stays off until the conversation says how it ended.
+            await refreshTasks()
+            isBookingPicked = false
+        }
+    }
+
+    private var offersApi: VisitOffersApi { VisitOffersApi(api: repo.api, companyId: companyId) }
 
     /// UI-originated notices (copy confirmations, picker rejections) ride the
     /// same toast channel as controller notices.
@@ -722,16 +755,22 @@ final class ThreadController {
         Task { await refreshTasks() }
     }
 
+    private func hasTaskFrom(_ messageId: String) -> Bool {
+        guard case .ready(let rows)? = conversationTasks else { return false }
+        return rows.contains { $0.message_id == messageId }
+    }
+
     private func refreshTasks() async {
+        async let offered = try? offersApi.offers(conversationId: conversationId)
         do {
             conversationTasks = .ready(
                 try await repo.conversationTasks(companyId: companyId, conversationId: conversationId).data
             )
         } catch {
             // What was read before is still the best there is to show.
-            if case .ready? = conversationTasks { return }
-            conversationTasks = .failed(error.userMessage)
+            if case .ready? = conversationTasks {} else { conversationTasks = .failed(error.userMessage) }
         }
+        if let offered = await offered { offers = offered }
     }
 
     private func refreshPinned() async throws {
@@ -844,11 +883,13 @@ final class ThreadController {
 
         case "message.status":
             guard let id = payloadString(event, "message_id") else { return }
+            let payloadKeys = event.payload.objectValue?.keys.map { $0 } ?? []
+            // A task made from a text is done when its text is.
+            if payloadKeys.contains("done_at"), hasTaskFrom(id) { workChanged() }
             let index = messages.firstIndex { $0.id == id } ?? -1
             let inPinned = pinnedMessages.contains { $0.id == id }
             if index < 0, !inPinned { return }
             let deep = index >= 50 || (index < 0 && inPinned)
-            let payloadKeys = event.payload.objectValue?.keys.map { $0 } ?? []
             let hadFailed = hasFailed(id)
             Task {
                 do {
@@ -925,6 +966,8 @@ final class ThreadController {
             // reload and this refetch are independent reads of two different
             // routes, and neither waits on the other.
             paymentChangedTick += 1
+            // And what is left to ask for on finished work.
+            quoteChangedTick += 1
             Task { try? await self.refreshEvents() }
 
         case "quote.updated":
@@ -1166,7 +1209,7 @@ final class ThreadController {
         Task {
             do {
                 try await tickTask(nil, message.id, turningOn)
-                if message.has_task { await refreshTasks() }
+                if message.has_task { workChanged() }
                 try? await refreshEvents()
             } catch {
                 replaceMessage(message)
@@ -1778,6 +1821,7 @@ final class ThreadController {
         Task {
             do {
                 try await tickTask(task.id, task.message_id, turningOn)
+                taskChangedTick += 1
                 if turningOn {
                     notifyUndoable(t("contactsTasks.markedDone")) { [weak self] in
                         guard let self, case .ready(let rows)? = self.conversationTasks,

@@ -66,6 +66,7 @@ import com.loonext.android.core.model.Task
 import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.features.inbox.TagChip
 import com.loonext.android.features.tasks.PriorityMark
+import com.loonext.android.features.tasks.WarningLine
 import com.loonext.android.features.tasks.priorityInk
 import com.loonext.android.ui.common.ActionMenu
 import com.loonext.android.ui.common.CountPill
@@ -124,7 +125,8 @@ internal fun WorkPanel(
             WorkSection(t("thread.workMoney"), t("thread.addMoneyAria"), money.actions, money.onClose) {
                 if (money.failed) LoadError(onRetry = money.retry, modifier = Modifier.padding(horizontal = 16.dp), variant = LoadErrorVariant.Inline)
                 money.panel()
-                MoneyLines(money.lines, lead)
+                // Beside a form, the amount of another job gets typed into it.
+                if (money.onClose == null) MoneyLines(money.lines, lead)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -298,12 +300,13 @@ private fun TaskLine(
                         if (row.line.isNotEmpty()) {
                             LineUnder(
                                 row.line,
-                                visit = row.time?.booked == true,
+                                visit = row.visit,
                                 color = quiet,
                                 maxLines = 2,
                             )
                         }
                     }
+                    if (row.offer?.clash == true) WarningLine(t("contactsTasks.offerBusy"), ink = look?.ink ?: MaterialTheme.colorScheme.onSurface)
                 }
             }
             step?.let { NextStepButton(it, lead.tone) }

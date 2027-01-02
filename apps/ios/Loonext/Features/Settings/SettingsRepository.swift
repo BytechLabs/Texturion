@@ -402,10 +402,12 @@ struct SettingsRepository: Sendable {
         _ companyId: String,
         memberId: String,
         role: String,
-        confirmLosingAccess: Bool = false
+        confirmLosingAccess: Bool = false,
+        handOver: HandOver? = nil
     ) async throws -> Member {
         var body: [String: JSONValue] = ["role": .string(role)]
         if confirmLosingAccess { body[SelfDowngrade.ack] = .bool(true) }
+        if let handOver { body["reassign_to"] = handOver.to.map(JSONValue.string) ?? .null }
         return try await api.patch(
             "/v1/members/\(memberId)",
             body: JSONValue.object(body),

@@ -31,9 +31,13 @@ func canUndoAcceptance(_ quote: Quote) -> Bool {
 }
 
 func quoteIsWorthShowing(_ quote: Quote, now: Date) -> Bool {
+    // Finished, and its money was asked for: the request is the line of this work now.
+    if quote.task?.done == true, quote.to_bill_cents == nil, !quote.settled { return false }
     if canUndoAcceptance(quote), let expiry = Quotes.isoDate(quote.expires_at), expiry > now { return true }
     // A yes stays until the work it promised has a day.
     if quote.task?.booked == false { return true }
+    // Then until its money was asked for.
+    if quote.to_bill_cents != nil { return true }
     let status = quote.shownStatus(now: now)
     if status != QuoteStatus.withdrawn && !Quotes.isDecided(status) { return true }
     guard let decided = Quotes.isoDate(quote.decided_at) else { return false }
@@ -55,7 +59,7 @@ final class ThreadQuotesModel {
     private(set) var lastReminded = false
     /// Couldn't be read, and there is nothing older to show.
     private(set) var failed = false
-    private var isRead = false
+    private(set) var isRead = false
 
     init(quotes: QuotesApi, companyId: String, conversationId: String) {
         self.quotes = quotes
@@ -181,6 +185,12 @@ final class ThreadQuotesModel {
             notice = error.userMessage(locale ?? MessageLocale.en)
             return false
         }
+    }
+
+    /// Asked for just now, so that much of it is no longer waiting for anybody.
+    func takeOff(_ cents: Int, from quoteId: String) {
+        guard let at = rows.firstIndex(where: { $0.id == quoteId }), let left = rows[at].to_bill_cents else { return }
+        rows[at].to_bill_cents = left > cents ? left - cents : nil
     }
 
     func deleteDraft(_ quote: Quote, locale: String?) async -> Bool {
@@ -521,7 +531,15 @@ struct QuoteFormView: View {
 
 /// Everything a quote's line can ask for.
 enum QuoteStep {
-    case book(String), send, sendAgain(messageId: String), remind, stopReminders, askForPayment, revise, edit, saidYes, withdraw, decline, undo, delete
+    case book(String), send, sendAgain(messageId: String), remind, stopReminders, askForPayment, paid(by: String), settle, unsettle, revise, edit, saidYes, withdraw, decline, undo, delete
+}
+
+/// "Done, $450 to bill": work they agreed a price for, which nobody asked for yet (D338).
+func toBillTitle(_ quote: Quote, _ cents: Int, locale: String?) -> String {
+    let money = quote.billingCurrency
+    // An amount stays in one piece where the line has to wrap.
+    let amount = formatMoneyIn(cents, money, audience: money, locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")
+    return AppStrings.translate(locale, "thread.leadToBill", ["amount": amount])
 }
 
 /// One quote and what to do next with it, from the day it goes out to the day it is paid (D223).
@@ -529,6 +547,8 @@ enum QuoteStep {
 func quoteLine(
     _ quote: Quote,
     canAct: Bool,
+    /// The customer was offered times for it, so the task says where it stands.
+    isOffered: Bool = false,
     canUndo: Bool,
     isSending: Bool,
     canCharge: Bool,
@@ -548,7 +568,9 @@ func quoteLine(
     let status = quote.shownStatus()
     let isOpen = status == QuoteStatus.sent || status == QuoteStatus.viewed
     let isAccepted = status == QuoteStatus.accepted
-    let isBooked = isAccepted && quote.task?.booked == true
+    let toBill = quote.to_bill_cents
+    let isBooked = isAccepted && quote.task?.booked == true && quote.task?.done != true
+    let isSettled = isAccepted && quote.settled && toBill == nil
     let failed = quote.failed_text
     // A quote keeps the currency it was written in.
     let money = quote.amountLabel(locale: locale)
@@ -558,7 +580,7 @@ func quoteLine(
 
     var next: [LineAction] = []
     var toBook: String?
-    if canAct, let task = quote.task, !task.booked {
+    if canAct, !isOffered, let task = quote.task, !task.booked {
         toBook = task.id
         next.append(action("book", t("quotes.bookWork"), .book(task.id)))
     }
@@ -578,6 +600,10 @@ func quoteLine(
     if allowed("revise"), !isOpen { next.append(action("revise", t("quotes.quoteAgain"), .revise)) }
 
     var rest: [LineAction] = []
+    if toBill != nil, canAct {
+        rest += paidWays(locale) { onStep(.paid(by: $0)) }
+        rest.append(action("settle", t("quotes.settle"), .settle))
+    }
     // It reminds them by itself, so doing it now is no longer the next step.
     if let remind, nextReminder != nil { rest.append(remind) }
     if allowed("revise"), isOpen { rest.append(action("revise", t("quotes.change"), .revise)) }
@@ -589,6 +615,11 @@ func quoteLine(
     if allowed("withdraw") { rest.append(action("withdraw", t("quotes.withdraw"), .withdraw)) }
     if canUndo { rest.append(action("undo", t("quotes.undoAcceptance"), .undo)) }
     if allowed("delete") { rest.append(action("delete", t("quotes.deleteDraft"), .delete, isDestructive: true)) }
+    if isSettled {
+        // Nothing is left to do about it, so the way back stands alone: "Undo their yes" beside it is another thing.
+        next = []
+        rest = canAct ? [action("unsettle", t("quotes.unsettle"), .unsettle)] : []
+    }
 
     let isReminded = isOpen && failed == nil && quote.reminded_at != nil && !allowed("remind")
         && nextReminder == nil
@@ -600,26 +631,30 @@ func quoteLine(
 
     let stands = [state.map { t($0) }, reminderDay.map { t("quotes.reminderOn", ["day": $0]) }].compactMap { $0 }
 
-    var rank = toBook != nil ? 1 : quoteRank(status, isOpen: isOpen)
+    var rank = quoteRank(status, isOpen: isOpen)
+    if toBook != nil { rank = 1 } else if toBill != nil { rank = 2 }
     var symbol = isReminded ? "paperplane" : (isBooked ? "calendar.badge.checkmark" : quoteSymbol(status))
-    var tone: MoneyLine.Tone = isAccepted ? .good : .plain
+    if toBill != nil { symbol = "banknote" } else if isSettled { symbol = "minus.circle" }
+    var tone: MoneyLine.Tone = isAccepted && !isSettled ? .good : .plain
     if failed != nil {
         rank = 0
         symbol = "exclamationmark.circle"
         tone = .failed
     }
 
-    var title = quoteTitle(status)
+    var titleKey = isSettled ? "quotes.settledAt" : quoteTitle(status)
     // A no is to all of them.
-    if status == QuoteStatus.declined, quote.options != nil { title = "quotes.leadSaidNoToPrices" }
-    if let failed { title = failed.quoteTitle }
+    if status == QuoteStatus.declined, quote.options != nil { titleKey = "quotes.leadSaidNoToPrices" }
+    if let failed { titleKey = failed.quoteTitle }
+    var title = t(titleKey, ["amount": money])
+    if let toBill, failed == nil { title = toBillTitle(quote, toBill, locale: locale) }
 
     return MoneyLine(
         id: quote.id,
         rank: rank,
         symbol: symbol,
         tone: tone,
-        title: t(title, ["amount": money]),
+        title: title,
         state: stands.isEmpty ? nil : stands.joined(separator: ", "),
         detail: quote.description,
         prices: (quote.pricesOnOffer ?? []).map { option in
@@ -634,8 +669,8 @@ func quoteLine(
 }
 
 private func quoteRank(_ status: String, isOpen: Bool) -> Int {
-    if status == QuoteStatus.draft { return 3 }
-    return isOpen ? 4 : 5
+    if status == QuoteStatus.draft { return 4 }
+    return isOpen ? 5 : 6
 }
 
 /// How it ended is said here. While they still have to answer, the line under it says where it stands.

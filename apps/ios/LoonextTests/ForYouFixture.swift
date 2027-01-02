@@ -74,6 +74,17 @@ struct ForYouFixture {
         )
     }
 
+    /// The time a customer answered with, that somebody still has to book.
+    func pickedTime(in conversationId: String) -> VisitOffer {
+        VisitOffer(
+            id: "o1", task_id: "t6", conversation_id: conversationId,
+            times: [(2, 8), (3, 13), (4, 8)].map { days, hour in
+                VisitOffer.Time(starts_at: later(days, hour: hour), ends_at: later(days, hour: hour + 2))
+            },
+            picked: 2
+        )
+    }
+
     private func moneyOwed() throws -> MoneyOwed {
         func owed(_ id: String, _ who: String, _ what: String, _ cents: Int, days: Double, _ rest: String) -> String {
             """
@@ -89,7 +100,10 @@ struct ForYouFixture {
         ]
         return try decode(
             """
-            {"data":[\(rows.joined(separator: ","))],"total":3,"totals":[{"currency":"usd","amount_cents":183500}]}
+            {"data":[\(rows.joined(separator: ","))],"total":3,"totals":[{"currency":"usd","amount_cents":183500}],
+             "to_bill":[{"quote_id":"b1","conversation_id":"c-b1","amount_cents":62000,"currency":"usd",
+              "description":"Replace the blower motor","done_at":"\(ago(60))","can_ask":true,
+              "contact":{"name":"Rita Gagnon","phone_e164":"+14155560152"}}]}
             """
         )
     }

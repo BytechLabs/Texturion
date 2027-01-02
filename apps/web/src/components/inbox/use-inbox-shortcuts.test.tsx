@@ -22,7 +22,7 @@ vi.mock("@/lib/api/conversations", () => ({
 vi.mock("@/lib/api/tags", () => ({ useTags: () => ({ data: { data: [] } }) }));
 const roster = vi.hoisted(() => ({ hasTeammates: true }));
 vi.mock("@/lib/api/team", () => ({
-  useMembers: () => ({ data: { data: [] } }),
+  useWorkers: () => [],
   useHasTeammates: () => roster.hasTeammates,
 }));
 

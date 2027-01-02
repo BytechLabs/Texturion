@@ -43,6 +43,7 @@ describe(isAppSurfacePath, () => {
     "/dashboard",
     "/join",
     "/native-captcha",
+    "/connect",
   ])("%s is app surface", (path) => {
     expect(isAppSurfacePath(path)).toBe(true);
   });

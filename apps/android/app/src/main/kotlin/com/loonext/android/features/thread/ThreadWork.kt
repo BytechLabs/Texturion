@@ -4,12 +4,14 @@ import android.icu.text.ListFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.loonext.android.AppGraph
 import com.loonext.android.core.compose.OnMyWay
+import com.loonext.android.core.data.CacheKeys
 import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.FailedText
@@ -20,19 +22,23 @@ import com.loonext.android.core.model.doneToggleAllowed
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.features.compose.mmsKindOf
 import com.loonext.android.features.payments.PaymentRequest
+import com.loonext.android.features.payments.PaymentRequestPage
 import com.loonext.android.features.payments.PaymentState
 import com.loonext.android.features.payments.PayoutAccount
 import com.loonext.android.features.payments.moneyCurrency
 import com.loonext.android.features.quotes.Quote
+import com.loonext.android.features.quotes.QuotesRepository
 import com.loonext.android.features.quotes.price
 import com.loonext.android.features.settings.BillingCurrency
 import com.loonext.android.features.settings.formatMoney
 import com.loonext.android.features.tasks.TaskGroup
 import com.loonext.android.features.tasks.TaskWhen
+import com.loonext.android.features.tasks.VisitOffer
 import com.loonext.android.features.tasks.assigneeIdList
 import com.loonext.android.features.tasks.doneTiming
 import com.loonext.android.features.tasks.formatWhen
 import com.loonext.android.features.tasks.groupTasks
+import com.loonext.android.features.tasks.offerLine
 import com.loonext.android.features.tasks.taskClock
 import com.loonext.android.ui.common.LineAction
 import com.loonext.android.ui.common.LoadState
@@ -40,6 +46,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 
 /** Two lines of a phone, so the arrow after a long note's words is never cut off. */
 private const val NOTE_WORDS = 76
@@ -51,6 +58,8 @@ internal class LeadLine(
     val quiet: Boolean = false,
     /** Somebody is expected at the customer's, rather than having something to finish. */
     val visit: Boolean = false,
+    /** The detail is a reason to look before pressing. */
+    val warns: Boolean = false,
     val tone: LeadTone,
     val title: String,
     val detail: String,
@@ -80,7 +89,17 @@ internal class ThreadWork(
     val onOpenNote: (noteId: String) -> Unit,
 )
 
-internal class TaskRow(val task: Task, val time: TaskWhen?, val late: Boolean, val line: String)
+internal class TaskRow(
+    val task: Task,
+    val time: TaskWhen?,
+    val late: Boolean,
+    val line: String,
+    /** The times they were texted for it, while it still waits for one. */
+    val offer: VisitOffer? = null,
+) {
+    /** Its line says when somebody is going. */
+    val visit: Boolean get() = offer == null && time?.booked == true
+}
 
 /** The money both halves of the conversation read, most pressing first. */
 internal class ThreadMoney(
@@ -121,13 +140,24 @@ internal fun rememberThreadMoney(
     onOpenForm: () -> Unit,
     /** Puts words in the message box. Null where the customer can't be texted. */
     onWrite: ((String) -> Unit)?,
+    /** The work whose money was asked for elsewhere, and what forgets that once it is answered (D338, D345). */
+    askFor: PaymentPrefill? = null,
+    onAsked: () -> Unit = {},
 ): ThreadMoney {
     val detail = controller.conversation
     if (detail == null || detail.viewer_level == "note") return ThreadMoney()
     val conversationId = controller.conversationId
     var quoting by remember(conversationId) { mutableStateOf(false) }
     var asking by remember(conversationId) { mutableStateOf(false) }
-    var prefill by remember(conversationId) { mutableStateOf<PaymentPrefill?>(null) }
+    /** What the payment form that is open asks for, when that is known. */
+    var agreed by remember(conversationId) { mutableStateOf<PaymentPrefill?>(null) }
+    fun ask(about: PaymentPrefill?) {
+        quoting = false
+        agreed = about
+        asking = true
+    }
+    /** Goes up when a quote's money was written down, which both lists show. */
+    var paidTick by remember(conversationId) { mutableIntStateOf(0) }
     // Null until the workspace's own answer is in, and the ways to ask wait for it.
     var account by remember(conversationId) { mutableStateOf<PayoutAccount?>(null) }
     val payments = threadPayments(
@@ -145,11 +175,20 @@ internal fun rememberThreadMoney(
         onSent = controller::refreshAfterReconnect,
         onWrite = onWrite,
         onSendAgain = controller::sendAgain,
-        deliveryTick = controller.deliveryTick,
+        // Finished work is what a new payment is most likely for.
+        deliveryTick = controller.deliveryTick + controller.taskChangedTick + paidTick,
         formOpen = asking,
-        onFormOpen = { asking = it },
-        prefill = prefill,
-        onPrefillUsed = { prefill = null },
+        onCloseForm = {
+            asking = false
+            agreed = null
+        },
+        agreed = agreed,
+        // At once, or its line would ask for the same money until it is read again.
+        onAsked = { quoteId, cents ->
+            graph.storeCache.flowOf<List<Quote>>(CacheKeys.quotes(controller.companyId, conversationId)).update { quotes ->
+                quotes?.map { if (it.id == quoteId) it.copy(to_bill_cents = it.to_bill_cents?.minus(cents)?.takeIf { left -> left > 0 }) else it }
+            }
+        },
         onAccount = { account = it },
     )
     val quotes = threadQuotes(
@@ -163,13 +202,32 @@ internal fun rememberThreadMoney(
         onCloseDraft = { quoting = false },
         currency = moneyCurrency(account, controller.company?.country),
         onBook = onBook,
-        onAskForPayment = if (account != null) ({ prefill = PaymentPrefill(it.amount_cents, it.description) }) else null,
+        offered = controller.visitOffers.map { it.task_id }.toSet(),
+        onAskForPayment = if (account != null) ({ ask(PaymentPrefill(it.description, it.to_bill_cents ?: it.amount_cents, quoteId = it.id)) }) else null,
         canCharge = canAct && account?.canCharge == true,
+        onPaid = {
+            paidTick++
+            controller.refreshAfterReconnect()
+        },
         onNotice = onNotice,
         onUndoable = controller::offerUndo,
         onSent = controller::refreshAfterReconnect,
         onSendAgain = controller::sendAgain,
     )
+    LaunchedEffect(askFor) {
+        val about = askFor?.takeIf { canAct } ?: return@LaunchedEffect
+        val id = about.quoteId
+        if (id == null) {
+            ask(about)
+            onAsked()
+            return@LaunchedEffect
+        }
+        // Read again: somebody may have asked already, and then the conversation says so.
+        val newest = runCatching { QuotesRepository(graph.api).forConversation(controller.companyId, conversationId).data }
+        val quote = newest.getOrDefault(quotes.rows).firstOrNull { it.id == id }
+        quote?.to_bill_cents?.let { ask(PaymentPrefill(quote.description, it, quoteId = id)) }
+        onAsked()
+    }
     val onClose = quotes.onClose ?: payments.onClose
     val formOpen = onClose != null
     val openForm by rememberUpdatedState(onOpenForm)
@@ -177,14 +235,15 @@ internal fun rememberThreadMoney(
     return ThreadMoney(
         payments = payments.rows,
         quotes = quotes.rows,
-        lines = (payments.lines + quotes.lines).map { if (formOpen) it.withoutButton() else it }.sortedBy { it.rank },
+        lines = (payments.lines + quotes.lines).sortedBy { it.rank },
         newQuote = if (canAct) ({
             asking = false
+            agreed = null
             quoting = true
         }) else null,
         askForPayment = if (canAct && account != null) ({
-            quoting = false
-            asking = true
+            val page = graph.storeCache.flowOf<PaymentRequestPage>(CacheKeys.paymentRequests(controller.companyId, conversationId)).value
+            ask(page?.work_done?.let { PaymentPrefill(it.title, taskId = it.task_id, isGuess = true) })
         }) else null,
         failed = payments.failed || quotes.failed,
         retry = {
@@ -209,6 +268,7 @@ internal fun rememberThreadWork(
     /** They can be texted from here, so "On my way" can go out. */
     canText: Boolean,
     onText: suspend (String) -> Boolean,
+    onBookTask: (taskId: String) -> Unit,
     onShowNote: (noteId: String) -> Unit,
 ): ThreadWork {
     val locale = LocalAppLocale.current
@@ -230,9 +290,14 @@ internal fun rememberThreadWork(
         .map { id -> if (id == meUserId) you else names[id] ?: teammate }
 
     val all = (controller.conversationTasks as? LoadState.Ready)?.value.orEmpty()
+    // An answer is listed before newer times for the same task, so it is the one that stays.
+    val offers = controller.visitOffers.distinctBy { it.task_id }.associateBy { it.task_id }
     @Composable
-    fun row(task: Task, time: TaskWhen?, group: TaskGroup) =
-        TaskRow(task, time, late = group == TaskGroup.Overdue, line = taskLine(time, late = group == TaskGroup.Overdue, crewOf(task), now, locale))
+    fun row(task: Task, time: TaskWhen?, group: TaskGroup): TaskRow {
+        val late = group == TaskGroup.Overdue
+        val offer = offers[task.id]
+        return TaskRow(task, time, late, offer?.let { offerLine(it, now, locale) } ?: taskLine(time, late, crewOf(task), now, locale), offer)
+    }
     val grouped = groupTasks(all.filterNot { it.done }, now)
     val open = grouped.flatMap { (group, rows) -> rows.map { row(it.task, it.time, group) } }
     val today = grouped.firstOrNull { it.group == TaskGroup.Today }?.rows.orEmpty().associate { it.task.id to it.time?.at }
@@ -253,7 +318,8 @@ internal fun rememberThreadWork(
             LeadQuote(
                 id = it.id,
                 status = it.shownStatus(at),
-                toBook = it.task?.booked == false,
+                toBook = it.task?.booked == false && it.task.id !in offers,
+                toBill = it.to_bill_cents != null,
                 canSend = it.allowed_actions?.contains("send") == true,
                 canRemind = it.allowed_actions?.contains("remind") == true && it.nextReminder(at) == null,
                 undelivered = it.failed_text != null,
@@ -262,6 +328,7 @@ internal fun rememberThreadWork(
         tasks = open.map {
             LeadTask(it.task.id, it.task.id in today, today[it.task.id]?.toInstant()?.toString(), it.late)
         },
+        offers = open.mapNotNull { row -> row.offer?.let { LeadOffer(row.task.id, picked = it.picked != null) } },
         note = newestNote?.let { LeadNote(it.id, it.created_at, linesSince(it.created_at)) },
     )
     // Whoever told them so in a text, which everybody here can see.
@@ -274,6 +341,9 @@ internal fun rememberThreadWork(
         left = coming != null,
         canWrite = canWrite,
         onDone = controller::toggleTaskDone,
+        onBookPicked = controller::bookPicked.takeIf { canWrite && canText },
+        onBookTask = onBookTask,
+        bookingPicked = controller.bookingPicked,
         onMyWay = onMyWayStep(controller, onText).takeIf { canText && coming == null },
         isMine = { task -> task.assigneeIdList.isEmpty() || meUserId in task.assigneeIdList },
         crewOf = ::crewOf,
@@ -319,6 +389,10 @@ private class LeadWords(
     private val left: Boolean,
     private val canWrite: Boolean,
     private val onDone: (Task) -> Unit,
+    /** Books the time they answered with. Null for somebody who can't text them. */
+    private val onBookPicked: ((offerId: String) -> Unit)?,
+    private val onBookTask: (taskId: String) -> Unit,
+    private val bookingPicked: Boolean,
     /** Null once it went out, or when they can't be texted. */
     private val onMyWay: NextStep?,
     private val isMine: (Task) -> Boolean,
@@ -394,6 +468,15 @@ private class LeadWords(
             val stands = lineOf(row.id)?.state ?: row.description
             return LeadLine(row.id, quiet = true, tone = LeadTone.PLAIN, title = t("quotes.lineFor", said), detail = stands)
         }
+        if (kind == LeadKind.TO_BILL) {
+            return LeadLine(
+                row.id,
+                tone = LeadTone.GOOD,
+                title = toBillTitle(row, row.to_bill_cents ?: row.amount_cents),
+                detail = row.description,
+                step = stepOf(row.id),
+            )
+        }
         val toBook = kind == LeadKind.TO_BOOK
         return LeadLine(
             id = row.id,
@@ -413,7 +496,24 @@ private class LeadWords(
         val task = row.task
         val visit = row.time?.booked == true
         if (lead.kind.quiet) {
-            return LeadLine(task.id, quiet = true, visit = visit, tone = LeadTone.PLAIN, title = task.title, detail = row.line)
+            return LeadLine(task.id, quiet = true, visit = row.visit, tone = LeadTone.PLAIN, title = task.title, detail = row.line)
+        }
+        if (lead.kind == LeadKind.PICKED) {
+            val clash = row.offer?.clash == true
+            // Not free then: another time or other people first, and the form has both.
+            val label = t(if (clash) "contactsTasks.bookTime" else "contactsTasks.offerBook")
+            return LeadLine(
+                id = task.id,
+                tone = if (clash) LeadTone.PLAIN else LeadTone.GOOD,
+                title = row.line,
+                warns = clash,
+                detail = if (clash) t("contactsTasks.offerBusy") else task.title,
+                step = row.offer?.let { offer ->
+                    onBookPicked?.let { book ->
+                        NextStep(label, listOf(LineAction(label) { if (clash) onBookTask(task.id) else book(offer.id) }), busy = bookingPicked)
+                    }
+                },
+            )
         }
         val said = formatWhen(row.time ?: return null, now, LocalAppLocale.current)
         val label = t("contactsTasks.markDone")

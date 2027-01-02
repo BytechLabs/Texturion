@@ -2196,9 +2196,11 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertEqual(formatMonthlyCents(500), "$5")
         XCTAssertEqual(formatMonthlyCents(750), "$7.50")
         XCTAssertEqual(formatCents(1234), "$12.34")
-        XCTAssertEqual(formatBytes(0), "0 B")
-        XCTAssertEqual(formatBytes(412 * 1024), "412 KB")
-        XCTAssertEqual(formatBytes(Int(1.2 * 1024 * 1024 * 1024)), "1.2 GB")
+        XCTAssertEqual(formatBytes(0, locale: "en"), "0 B")
+        XCTAssertEqual(formatBytes(412 * 1024, locale: "en"), "412 KB")
+        XCTAssertEqual(formatBytes(Int(1.2 * 1024 * 1024 * 1024), locale: "en"), "1.2 GB")
+        XCTAssertEqual(formatBytes(412 * 1024, locale: "fr-CA"), "412 ko")
+        XCTAssertEqual(formatBytes(Int(1.2 * 1024 * 1024 * 1024), locale: "fr-CA"), "1,2 Go")
     }
 
     func testNanpInputNormalizesToE164OrRefuses() {
@@ -2330,6 +2332,8 @@ final class SettingsLogicTests: XCTestCase {
         // #192: the effective template is absent and not custom until set.
         XCTAssertNil(company.mctb_effective_message)
         XCTAssertFalse(company.mctb_message_is_custom)
+        // D301: nobody is asked anything until an owner turns it on.
+        XCTAssertFalse(company.front_desk_enabled)
         // #393: signing is OFF unless the server says otherwise — D4's reversal
         // is the default. This is the assertion that catches a plain `Bool`
         // where @Default<DefaultFalse> is required (a Worker omitting the field

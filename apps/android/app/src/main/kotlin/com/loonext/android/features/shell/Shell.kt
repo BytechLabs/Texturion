@@ -1,5 +1,6 @@
 package com.loonext.android.features.shell
 
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.ui.common.LocalShellFoot
 import com.loonext.android.ui.common.LouIcon
 import com.loonext.android.ui.common.IconSize
@@ -508,6 +509,7 @@ fun ShellContent(
     companyId: String,
     modifier: Modifier = Modifier,
     onOpenThread: (conversationId: String, highlightMessageId: String?, findQuery: String?) -> Unit,
+    onAskForPayment: (conversationId: String, about: PaymentPrefill) -> Unit,
     onOpenTask: (taskId: String) -> Unit,
     onOpenContact: (contactId: String) -> Unit,
     onOpenNotifications: () -> Unit,
@@ -586,6 +588,7 @@ fun ShellContent(
             graph, companyId, me, modifier,
             onOpenCalls = onOpenCalls,
             onOpenThread = { onOpenThread(it, null, null) },
+            onAskForPayment = onAskForPayment,
             onOpenTask = onOpenTask,
             onOpenNotifications = onOpenNotifications,
             onOpenUnanswered = onOpenUnanswered,

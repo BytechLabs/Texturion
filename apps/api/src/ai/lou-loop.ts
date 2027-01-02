@@ -143,6 +143,12 @@ export interface LouLoopOptions<C> {
 const LAST_TURN =
   "This is your last turn. Answer the person now with what you have, and say plainly what you could not find.";
 
+/** Said with a refusal the model already had for the same call. */
+const SAME_AGAIN = "You sent exactly this before and it was refused for the same reason. Do not send it again: change what the refusal names, or answer the person.";
+
+/** The same refused call, sent this many times, ends the turns in which tools are offered. */
+export const LOU_SAME_REFUSAL_TIMES = 3;
+
 const REWRITE = "Your answer was not shown to the person, for these reasons. Write it again without them, and keep what was right.";
 
 const CUT = "\n[cut: the result was longer than Lou reads at once]";
@@ -185,6 +191,16 @@ function spentBy(error: unknown, most: number): number {
 }
 
 /** Run one request to its end. Never throws: every way of stopping is an outcome. */
+/** A value as text with the keys of every object in order, so that two calls that say the same read the same. */
+function inOrder(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((one) => inOrder(one)).join(",")}]`;
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b, "en"));
+    return `{${entries.map(([key, inner]) => `${JSON.stringify(key)}:${inOrder(inner)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
 export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoopResult> {
   const maxSteps = Math.trunc(atMost(options.maxSteps, LOU_MAX_STEPS));
   const deadline = Date.now() + atMost(options.maxMs, LOU_REQUEST_MS);
@@ -228,11 +244,28 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
   };
   const toolNames = options.tools.map((tool) => tool.spec.name).join(", ");
 
+  /**
+   * How often each call was refused with the same words, by the call as it was read: its
+   * tool and its input with the keys in order. The tool is asked every time, because what
+   * it was refused for may have been looked up since. A model that sends the same call and
+   * gets the same no a third time is not going to change it, and every turn costs: the
+   * next turn is its last, with no tools, like the last turn of any request.
+   */
+  const refusals = new Map<string, number>();
+  let stuck = false;
+  const refusedAgain = (call: LouToolCall, message: string): string => {
+    const key = `${call.name} ${inOrder(call.input)} ${message}`;
+    const times = (refusals.get(key) ?? 0) + 1;
+    refusals.set(key, times);
+    if (times >= LOU_SAME_REFUSAL_TIMES) stuck = true;
+    return times > 1 ? `${message} ${SAME_AGAIN}` : message;
+  };
+
   while (steps < maxSteps) {
     const left = deadline - Date.now();
     if (left <= 0) return ended("out_of_time", null);
 
-    const last = steps + 1 === maxSteps || added >= LOU_CONVERSATION_CHARS;
+    const last = steps + 1 === maxSteps || added >= LOU_CONVERSATION_CHARS || stuck;
     const request: LouRequest = {
       // A copy: what a turn was asked does not change when the conversation grows.
       messages: last ? [...messages, { role: "system", content: LAST_TURN }] : [...messages],
@@ -354,7 +387,7 @@ export async function runLouLoop<C>(options: LouLoopOptions<C>): Promise<LouLoop
       } catch (error) {
         calls.push({ name: call.name, ok: false });
         if (error instanceof LouToolRefusalError) {
-          give(call, { error: error.message });
+          give(call, { error: refusedAgain(call, error.message) });
           continue;
         }
         if (error instanceof Error && louSteppedBack(error)) {

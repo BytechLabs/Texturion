@@ -94,7 +94,7 @@ final class ConversationPicturesTests: XCTestCase {
                 #"{"outcome":"answered","direction":"inbound","call_session_id":"s1","forward_seconds":272}"#, by: "null"
             ),
             event("e5", at(2, 10, 29), "task_created", #"{"task_id":"t1"}"#),
-            event("e4", at(3, 10, 39), "tag_added", #"{"name":"Scheduled"}"#),
+            event("e4", at(3, 10, 39), "tag_added", #"{"name":"Repeat customer"}"#),
             event("e3", at(3, 10, 31), "assigned", #"{"to":"u1"}"#),
         ]
     }
@@ -153,7 +153,7 @@ final class ConversationPicturesTests: XCTestCase {
              "last_read_at":"\(from(hours: -1))","created_at":"\(at(3, 10, 27))","updated_at":"\(at(0, 8, 27))",
              "viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
              "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},
-             "tags":[{"id":"g1","name":"Scheduled","color":"#15803D"}],
+             "tags":[{"id":"g1","name":"Repeat customer","color":"#15803D"}],
              "contact":{"id":"k1",\(person)},"messages":\(page(said))\(detail)}
             """,
             "\(route)/messages": page(said),
@@ -220,6 +220,23 @@ final class ConversationPicturesTests: XCTestCase {
         try await keepConversation(
             "conversation with a text nobody has sent in large text", answers, size: .accessibility3
         )
+    }
+
+    func testFilesSomebodyReported() async throws {
+        func file(_ id: String, _ type: String, _ name: String) -> String {
+            """
+            {"id":"\(id)","content_type":"\(type)","size_bytes":193000,"file_name":"\(name)",
+             "quarantined_at":"\(at(0, 9, 0))"}
+            """
+        }
+        let files = [
+            file("f1", "image/jpeg", "leak.jpg"), file("f2", "audio/mpeg", "voice.mp3"),
+            file("f3", "application/pdf", "heater-spec.pdf"),
+        ]
+        let sent = said(
+            "m9", at(0, 9, 10), "inbound", "Here is the leak.", #","attachments":[\#(files.joined(separator: ","))]"#
+        )
+        try await keepConversation("conversation files on hold", customer(texts: [sent] + texts, owesMoney: false))
     }
 
     /// A number without a name asks for one, and the box for it is ready to type in.
@@ -364,6 +381,57 @@ final class ConversationPicturesTests: XCTestCase {
         ) { open in self.behindTheLine(open) }
     }
 
+    func testFinishedWorkAsksForItsMoney() async throws {
+        let answers = customer(tasks: [], owesMoney: false, quotes: [finishedQuote(#","to_bill_cents":185000"#)])
+        try await keepConversation("conversation to bill", answers)
+        try await keepConversation("conversation to bill in large text", answers, size: .accessibility3)
+        try await keepBehind("conversation to bill behind the line", answers) { open in self.behindTheLine(open) }
+
+        let quoted = PaymentPrefill(quoteId: "q1", amountCents: 185_000, description: "Replace the water heater")
+        let notQuoted = PaymentPrefill(taskId: "t9", description: "Replace the blower motor")
+        try await keepForm("conversation to bill form", for: quoted)
+        try await keepForm("conversation to bill form in large text", for: quoted, size: .accessibility5)
+        try await keepForm("conversation payment for work", for: notQuoted)
+        try await keepForm("conversation payment without cards", for: notQuoted, canCharge: false)
+    }
+
+    /// What they said yes to, when the work is done.
+    private func finishedQuote(_ extra: String = "") -> String {
+        quoted.replacingOccurrences(of: "viewed", with: "accepted")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: "[]")
+            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":true}\#(extra)"#)
+    }
+
+    private func keepForm(
+        _ name: String, for work: PaymentPrefill, canCharge: Bool = true, size: DynamicTypeSize = .large
+    ) async throws {
+        try await keepPictures(name, height: 700) { _ in
+            AskForPaymentSheet(
+                canCharge: canCharge, businessName: "Lee Plumbing", currency: .usd, messageLocale: "en",
+                agreed: work,
+                onSend: { _, _, _ in nil }, onRecord: { _, _, _, _ in nil }, onDismiss: {}
+            )
+            .dynamicTypeSize(size)
+            .background(BrandColor.canvas)
+        }
+    }
+
+    /// The same conversation once they were asked: the text went out and the line waits for the money.
+    func testFinishedWorkTheyWereAskedToPayFor() async throws {
+        let asked = owed.replacingOccurrences(of: "45000", with: "185000")
+            .replacingOccurrences(of: "Water heater, second half", with: "Replace the water heater")
+            .replacingOccurrences(of: at(6, 9, 0), with: at(0, 8, 40))
+        let words = paymentRequestSms(
+            businessName: "Lee Plumbing", amountCents: 185_000, currency: .usd,
+            description: "Replace the water heater", url: "https://app.loonext.com/pay/Ab3xY9", locale: "en"
+        ).replacingOccurrences(of: "\n", with: "\\n")
+        let text = ours("m10", at(0, 8, 40), words)
+        var answers = customer(texts: [text] + texts, tasks: [], quotes: [finishedQuote()])
+        answers["GET /v1/conversations/c1/payment-requests"] = #"{"payment_requests":[\#(asked)]}"#
+        try await keepConversation("conversation asked for the money", answers)
+        try await keepBehind("conversation asked for the money behind the line", answers) { open in self.behindTheLine(open) }
+    }
+
     func testAQuoteThatRemindsThemByItself() async throws {
         let reminds = quoted.replacingOccurrences(
             of: #""task":null"#, with: #""task":null,"auto_remind":true,"next_reminder_at":"\#(from(hours: 48))""#
@@ -392,6 +460,59 @@ final class ConversationPicturesTests: XCTestCase {
                 "conversation quote with prices \(name) behind the line",
                 customer(tasks: tasks, owesMoney: false, quotes: [row])
             ) { open in self.behindTheLine(open) }
+        }
+    }
+
+    /// Somebody new who wrote in the morning, before anybody was up.
+    func testSomebodyNewWhoWasAskedQuestions() async throws {
+        let automatic = #","automated":true,"automation":"front_desk""#
+        let texts = [
+            said("m3", at(0, 6, 36), "outbound", "What's your name?", automatic),
+            said("m2", at(0, 6, 35), "inbound", "1214 Cypress Ave, San Rafael"),
+            said("m1", at(0, 6, 33), "outbound", "We're out of the office right now.\\n\\nWhat's the address?", automatic),
+            said("m0", at(0, 6, 32), "inbound", "Hi, there is water coming through my kitchen ceiling"),
+        ]
+        let nobody = customer(texts: texts, events: [], tasks: [], owesMoney: false)
+        try await keepConversation("conversation new customer asked", nobody)
+        let answered = [ours("m4", at(0, 6, 40), "This is Jordan. Keep the water off, I can be there at 8.")]
+        try await keepConversation(
+            "conversation new customer answered",
+            customer(texts: answered + texts, events: [], tasks: [], owesMoney: false)
+        )
+    }
+
+    func testACustomerWhoWasOfferedTimes() async throws {
+        let yes = quoted.replacingOccurrences(of: "viewed", with: "accepted")
+            .replacingOccurrences(of: #"["remind","revise","accept","decline","withdraw"]"#, with: #"["undo_acceptance"]"#)
+            .replacingOccurrences(of: #""task":null"#, with: #""task":{"id":"t9","booked":false}"#)
+        let starts = [at(-2, 8, 0), at(-3, 13, 0), at(-4, 8, 0)]
+        let words = DateFormatter()
+        words.locale = Locale(identifier: "en_US_POSIX")
+        words.dateFormat = "EEE, MMM d 'at' h:mm a"
+        let lines = starts.enumerated().map { index, start in
+            #"\n\#(index + 1): \#(words.string(from: parseWireTimestamp(start) ?? Date()))"#
+        }
+        let asked = ours(
+            "m8", at(0, 9, 10),
+            "Lee Plumbing: when can we come by? Reply with the number that suits you." + lines.joined()
+        )
+        let times = starts.map { #"{"starts_at":"\#($0)","ends_at":"\#($0)"}"# }
+        let answered = [said("m10", at(0, 9, 30), "inbound", "2"), asked]
+        for (name, picked, clash, said) in [
+            ("conversation offered times", "null", false, [asked]),
+            ("conversation picked time", "2", false, answered),
+            ("conversation picked time taken", "2", true, answered),
+        ] {
+            var answers = customer(
+                texts: said + texts, tasks: [task("t9", "Replace the water heater"), task("t2", "Order the filters")],
+                owesMoney: false, quotes: [yes]
+            )
+            answers["GET /v1/visit-offers"] = """
+            {"offers":[{"id":"o1","task_id":"t9","conversation_id":"c1","picked":\(picked),"clash":\(clash),
+             "times":[\(times.joined(separator: ","))]}]}
+            """
+            try await keepConversation(name, answers)
+            try await keepBehind("\(name) behind the line", answers) { open in self.behindTheLine(open) }
         }
     }
 
@@ -527,7 +648,9 @@ private struct BehindTheConversation<Shown: View>: View {
 
     private func read(_ controller: ThreadController, _ detail: ConversationDetail) -> OpenConversation {
         let names = memberNames(controller.members, locale: "en")
-        let read = ThreadMoney(money, canAct: true, locale: "en", onBook: { _ in }, onSent: {})
+        let read = ThreadMoney(
+            money, canAct: true, offered: Set(controller.offers.map(\.task_id)), locale: "en", onBook: { _ in }, onSent: {}
+        )
         return OpenConversation(
             controller: controller,
             detail: detail,
@@ -536,7 +659,7 @@ private struct BehindTheConversation<Shown: View>: View {
             work: ThreadWork(
                 work, controller: controller, money: read,
                 viewer: WorkViewer(userId: "u1", memberNames: names, canWrite: true, canText: true),
-                locale: "en", zone: .current, onShowNote: { _ in }
+                locale: "en", zone: .current, onBookTask: { _ in }, onShowNote: { _ in }
             ),
             names: names
         )

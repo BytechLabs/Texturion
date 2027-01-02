@@ -21,8 +21,8 @@
  * inbound ingest (the message is already stored + threaded). The guard's own
  * throttle makes a sweeper replay safe (a re-run within the window is throttled).
  */
-import { closureReason, copyForContact, effectiveAwayMessage, resolveNumberIdentity } from "@loonext/shared";
-import type { BusinessHours, HoursException } from '@loonext/shared';
+import { closureReason, copyFor, effectiveAwayMessage, resolveLocale, resolveNumberIdentity } from "@loonext/shared";
+import type { BusinessHours, HoursException, Locale } from '@loonext/shared';
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Env } from "../env";
@@ -51,24 +51,26 @@ interface ConvSendSlice {
   contactName: string | null;
 }
 
-/**
- * Attempt the after-hours away-reply for a freshly-created inbound message.
- * `triggerBody` is the inbound text (used for the STOP/HELP keyword short-
- * circuit). `atUtc` is the message arrival instant (injected for testability).
- */
-export async function maybeSendAwayReply(
-  env: Env,
+/** One line of the workspace now: who texts whom, whether it is closed, and what the away reply says. */
+export interface LineNow {
+  from: string;
+  to: string;
+  /** Outside this line's own opening hours. */
+  isClosed: boolean;
+  /** The away reply it would send now, or null when it sends none. */
+  awayReply: string | null;
+  /** What this line calls the business. */
+  businessName: string;
+  /** The language this customer is texted in. */
+  locale: Locale;
+  throttleSeconds: number;
+}
+
+/** Null when the number can't send, or there is no such conversation. */
+export async function lineNow(
   db: SupabaseClient,
-  args: {
-    companyId: string;
-    conversationId: string;
-    fromE164: string;
-    triggerBody: string;
-    /** Whether this business counts that text as an emergency. */
-    emergency: boolean;
-    atUtc: Date;
-  },
-): Promise<void> {
+  args: { companyId: string; conversationId: string; fromE164: string; atUtc: Date },
+): Promise<LineNow | null> {
   // #307: the company read no longer decides anything ALONE, so it can no
   // longer short-circuit ahead of the number. Both reads are independent, so
   // they go together — one round trip where the old order paid two, which is
@@ -106,7 +108,7 @@ export async function maybeSendAwayReply(
     throw new Error(`away conversation lookup failed: ${conversation.error.message}`);
   }
   const settings = (company.data ?? [])[0] as AwaySettings | undefined;
-  if (!settings) return;
+  if (!settings) return null;
   const conv = (conversation.data ?? [])[0] as unknown as
     | {
         contact_phone_e164: string | null;
@@ -125,7 +127,7 @@ export async function maybeSendAwayReply(
     | undefined;
   const fromNumber = conv?.phone_numbers?.number_e164;
   if (!conv || !fromNumber || conv.phone_numbers?.status !== "active") {
-    return; // number not ready → nothing to send from
+    return null; // number not ready → nothing to send from
   }
   const slice: ConvSendSlice = {
     from: fromNumber,
@@ -182,9 +184,6 @@ export async function maybeSendAwayReply(
     },
   );
 
-  // The toggle decides WHETHER an away reply happens at all — for this line.
-  if (!identity.awayEnabled.value) return;
-
   // #414 ask 5: blank no longer means silence. The message always exists,
   // resolving to the product default — the same contract MCTB has had since
   // #192. Before this, an owner who switched away replies on without writing
@@ -195,8 +194,8 @@ export async function maybeSendAwayReply(
   // company to French reaches every customer it never said otherwise about.
   // Only the PRODUCT DEFAULT is translated - an owner who wrote their own away
   // message gets the sentence they wrote, in whatever language they wrote it.
-  const copy = copyForContact(conv.contacts?.locale ?? null, settings.locale);
-  const { message } = effectiveAwayMessage(identity.awayMessage.value, copy.awayReply);
+  const locale = resolveLocale(conv.contacts?.locale, settings.locale);
+  const { message } = effectiveAwayMessage(identity.awayMessage.value, copyFor(locale).awayReply);
 
   // The away CLOCK: outside THIS LINE's business hours in THIS LINE's timezone
   // (not the contact's — FEATURE-GAPS §2). An unresolvable zone returns "open"
@@ -212,12 +211,17 @@ export async function maybeSendAwayReply(
     args.atUtc,
     identity.businessHoursExceptions.value as HoursException[] | null,
   );
-  if (!closure) return;
-
-  // §7 send gates (subscription active, US/CA destination registration-clear).
-  // These are per-destination and would 403/402 a not-ready send; a throw here
-  // is caught by the caller and the inbound ingest is unaffected.
-  const clearance = await runPreSendGates(env, args.companyId, slice.to);
+  const line = {
+    from: slice.from,
+    to: slice.to,
+    isClosed: closure !== null,
+    awayReply: null,
+    businessName: identity.label.value,
+    locale,
+    throttleSeconds: autoReplyThrottleSeconds(settings.auto_reply_cooldown_minutes),
+  };
+  // The toggle decides WHETHER an away reply happens at all — for this line.
+  if (!closure || !identity.awayEnabled.value) return line;
 
   // Merge fields into the owner-authored away message at send time.
   const awayMessage = identity.awayMessage.value ?? message;
@@ -227,16 +231,45 @@ export async function maybeSendAwayReply(
     businessName: identity.label.value,
   });
 
+  return { ...line, awayReply: body };
+}
+
+/**
+ * Attempt the after-hours away-reply for a freshly-created inbound message.
+ * `triggerBody` is the inbound text (used for the STOP/HELP keyword short-
+ * circuit). `atUtc` is the message arrival instant (injected for testability).
+ */
+export async function maybeSendAwayReply(
+  env: Env,
+  db: SupabaseClient,
+  args: {
+    companyId: string;
+    conversationId: string;
+    fromE164: string;
+    triggerBody: string;
+    /** Whether this business counts that text as an emergency. */
+    emergency: boolean;
+    atUtc: Date;
+  },
+): Promise<void> {
+  const line = await lineNow(db, args);
+  if (!line?.awayReply) return;
+
+  // §7 send gates (subscription active, US/CA destination registration-clear).
+  // These are per-destination and would 403/402 a not-ready send; a throw here
+  // is caught by the caller and the inbound ingest is unaffected.
+  const clearance = await runPreSendGates(env, args.companyId, line.to);
+
   await guardedAutoSend(env, db, {
     automation: "away_reply",
     companyId: args.companyId,
     conversationId: args.conversationId,
-    from: slice.from,
-    to: slice.to,
-    body,
+    from: line.from,
+    to: line.to,
+    body: line.awayReply,
     triggerBody: args.triggerBody,
     emergency: args.emergency,
     clearance,
-    throttleSeconds: autoReplyThrottleSeconds(settings.auto_reply_cooldown_minutes),
+    throttleSeconds: line.throttleSeconds,
   });
 }

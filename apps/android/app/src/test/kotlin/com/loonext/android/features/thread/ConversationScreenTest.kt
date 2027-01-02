@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +39,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.scheduled.ScheduledSend
@@ -54,6 +58,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.test.platform.app.InstrumentationRegistry
 import com.loonext.android.core.model.TextOffer
@@ -146,7 +152,7 @@ class ConversationScreenTest {
     private val happened = listOf(
         event("e6", at(0, "07:27"), "call_completed", """{"outcome":"answered","direction":"inbound","call_session_id":"s1","forward_seconds":272}""", by = null),
         event("e5", at(2, "10:29"), "task_created", """{"task_id":"t1"}"""),
-        event("e4", at(3, "10:39"), "tag_added", """{"name":"Scheduled"}"""),
+        event("e4", at(3, "10:39"), "tag_added", """{"name":"Repeat customer"}"""),
         event("e3", at(3, "10:31"), "assigned", """{"to":"$ME"}"""),
     )
 
@@ -157,6 +163,8 @@ class ConversationScreenTest {
         val quotes: List<String> = emptyList(),
         val tasks: List<String> = emptyList(),
         val detail: String = "",
+        /** The work finished last that nobody asked the money for. */
+        val done: String = "null",
         val contact: String = "",
         val name: String? = "Maria Alvarez",
         val blocked: Boolean = false,
@@ -186,14 +194,14 @@ class ConversationScreenTest {
             """{"id":"c1","company_id":"co_1","contact_id":"k1","contact_phone_e164":"+14155560111","phone_number_id":"num1","status":"${given.status}","is_spam":false,
                 "assigned_user_id":"$ME","last_message_at":"${at(0, "08:27")}","last_read_at":"${from(-1.0)}","created_at":"${at(3, "10:27")}",
                 "updated_at":"${at(0, "08:27")}","viewer_level":"text","allowed_actions":["mark_new","mark_waiting","close","mark_spam","trash"],
-                "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Scheduled","color":"#15803D"}],
+                "destination_clock":{"timezone":"America/Los_Angeles","source":"area_code"},"tags":[{"id":"g1","name":"Repeat customer","color":"#15803D"}],
                 "contact":{"id":"k1",$person${given.contact}},"messages":$texts${given.detail}}""",
         )
         server.answer("$route/messages", texts)
         server.answer("$route/messages?only=notes", page(given.texts.filter { "\"direction\":\"note\"" in it }))
         server.answer("$route/events", page(given.events))
         server.answer("$route/tasks", """{"data":[${given.tasks.joinToString(",")}]}""")
-        server.answer("$route/payment-requests", """{"payment_requests":[${given.payments.joinToString(",")}]}""")
+        server.answer("$route/payment-requests", """{"payment_requests":[${given.payments.joinToString(",")}],"work_done":${given.done}}""")
         server.answer("GET /v1/quotes", page(given.quotes))
         val pictures = (1..given.photos).map { n ->
             """{"id":"p$n","source":"message","kind":"image","file_name":"photo-$n.png","content_type":"image/png","size_bytes":48000,
@@ -213,8 +221,9 @@ class ConversationScreenTest {
         if (given.blocked) server.answer("GET /v1/blocked-senders", """{"data":[{"id":"b1","phone_e164":"+14155560111","created_at":"${at(1, "09:00")}"}]}""")
     }
 
-    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f) {
+    private fun show(given: Given, dark: Boolean = false, locale: String = "en", fontScale: Float = 1f, askFor: PaymentPrefill? = null) {
         serve(given)
+        var asks by mutableStateOf(askFor)
         compose.setContent {
             LoonextTheme(darkTheme = dark) {
                 CompositionLocalProvider(
@@ -234,6 +243,8 @@ class ConversationScreenTest {
                             onOpenCall = { opened += "call $it" },
                             onOpenContact = { opened += "contact $it" },
                             onOpenConversation = { opened += "conversation $it" },
+                            askFor = asks,
+                            onAsked = { asks = null },
                         )
                         TaskNoticeHost(server.graph, "co_1", onOpenTask = {}, Modifier.wrapContentHeight(Alignment.Bottom))
                     }
@@ -291,6 +302,34 @@ class ConversationScreenTest {
         waitFor("Consent")
     }
 
+    /** Somebody new who wrote in the morning, before anybody was up. */
+    private fun asked(vararg after: String): Given {
+        fun question(id: String, time: String, body: String) =
+            ours(id, at(0, time), body, extra = ""","automated":true,"automation":"front_desk"""")
+        return Given(
+            after.toList() + listOf(
+                question("m3", "06:36", "What's your name?"),
+                said("m2", at(0, "06:35"), "inbound", "1214 Cypress Ave, San Rafael"),
+                question("m1", "06:33", "Thanks for texting us. We're out of the office right now and will reply first thing. If this is an emergency, reply URGENT and we'll call you.\n\nWhat's the address?"),
+                said("m0", at(0, "06:32"), "inbound", "Hi, there is water coming through my kitchen ceiling, right under the bathroom"),
+            ),
+        )
+    }
+
+    @Test fun `questions the app asked by itself are not somebody on the crew's`() {
+        show(asked())
+        waitFor("What's your name?")
+        shoot("thread-new-customer-questions")
+        assertFalse("nobody on the crew wrote these", shows("Jordan Lee"))
+    }
+
+    @Test fun `your own answer after the questions says that it is yours`() {
+        show(asked(ours("m4", at(0, "06:40"), "This is Jordan. Keep the water off, I can be there at 8.")))
+        waitFor("Keep the water off")
+        shoot("thread-new-customer-answered")
+        assertTrue(shows("Jordan Lee"))
+    }
+
     @Test fun `somebody the crew wrote down as opted out can't be called or texted, and the menu takes it back`() {
         show(Given(firstTexts, detail = ""","opted_out":true,"opt_out_source":"manual""""))
         waitFor("Note, only your crew sees it")
@@ -342,6 +381,85 @@ class ConversationScreenTest {
         assertTrue("and still with the customer", shows("Send the invoice"))
     }
 
+    /** The times they were texted for the water heater. */
+    private fun offers(picked: Int? = null, clash: Boolean = false): String {
+        val times = listOf(at(-2, "13:00") to at(-2, "15:00"), at(-3, "08:00") to at(-3, "10:00"), at(-4, "08:00") to at(-4, "10:00"))
+            .joinToString(",") { (from, to) -> """{"starts_at":"$from","ends_at":"$to"}""" }
+        return """{"offers":[{"id":"o1","task_id":"t1","conversation_id":"c1","title":"Replace the water heater","customer":"Maria","times":[$times],
+            "assignee_ids":["$SAM"],"expires_at":"${at(-2, "13:00")}","picked":$picked,"clash":$clash}]}"""
+    }
+
+    /** They said yes, and were asked which day. With an answer, that comes last. */
+    private fun saidYes(answer: String? = null) = Given(
+        listOfNotNull(
+            answer?.let { said("m9", at(0, "08:27"), "inbound", it) },
+            ours("m8", at(0, "08:05"), "Brightside Plumbing: when can we come by? Reply with the number that suits you.\n" +
+                listOf(2L to 13, 3L to 8, 4L to 8).mapIndexed { index, (days, hour) ->
+                    "${index + 1}: " + LocalDate.now().plusDays(days).atTime(hour, 0).format(DateTimeFormatter.ofPattern("EEE, MMM d 'at' h:mm a", Locale.US))
+                }.joinToString("\n")),
+            said("m7", at(0, "07:57"), "inbound", "Yes, let's go ahead. When can you put it in?"),
+            note("n1", at(1, "10:27"), "Order the 50 gallon tank and an expansion tank."),
+            ours("m3", at(1, "10:26"), "That one is off the shelf, so we can have it here in a day."),
+            said("m2", at(1, "10:12"), "inbound", "Could it be the 50 gallon one? It's in the garage."),
+            said("m1", at(1, "10:04"), "inbound", "Hi, our water heater is leaking. Can someone come this week?"),
+        ),
+        quotes = listOf(quote("accepted", """{"id":"t1","booked":false}""")),
+        tasks = listOf(task("t1", "Replace the water heater"), task("t2", "Send the invoice")),
+    )
+
+    @Test fun `a yes with its times out waits for them, and nobody is asked to book it again`() {
+        server.answer("GET /v1/visit-offers", offers())
+        show(saidYes())
+        waitFor("Waiting for them to pick")
+        assertFalse("the times are out", shows("Said yes to"))
+        shoot("thread-offer-waiting")
+        press("Waiting for them to pick")
+        waitFor("Send the invoice")
+        assertFalse(shows("Book the work"))
+        shoot("thread-work-offer-waiting")
+    }
+
+    @Test fun `the time they picked leads, and is booked from the line`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2))
+        server.answer("POST /v1/visit-offers/o1/book", """{"task_id":"t1","starts_at":"${at(-3, "08:00")}","clash":null}""")
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        shoot("thread-offer-picked")
+        server.answer("GET /v1/visit-offers", """{"offers":[]}""")
+        press("Book it")
+        waitFor("Booked.")
+        assertEquals(listOf("POST /v1/visit-offers/o1/book {}"), server.sent.filter { "visit-offers" in it })
+        waitUntil { !shows("They picked") }
+    }
+
+    @Test fun `somebody who opted out can't be texted that it is booked, and it says so`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2))
+        server.answer(
+            "POST /v1/visit-offers/o1/book",
+            """{"task_id":"t1","offers":[{"id":"s1","task_id":"t1","conversation_id":"c1","body":"You're booked.","recipient":"Maria Alvarez","opted_out":true}]}""",
+        )
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        press("Book it")
+        waitFor("Maria Alvarez opted out and can’t be texted.")
+    }
+
+    @Test fun `a time that isn't free any more says so on the line and in the list`() {
+        server.answer("GET /v1/visit-offers", offers(picked = 2, clash = true))
+        show(saidYes(answer = "2"))
+        waitFor("They picked")
+        assertTrue(shows("Not free then"))
+        assertFalse("it takes the place of the name", shows("Replace the water heater"))
+        assertFalse(shows("Book it"))
+        assertTrue(shows("Book a time"))
+        shoot("thread-offer-clash")
+        press("They picked")
+        waitFor("Send the invoice")
+        assertTrue(shows("Replace the water heater"))
+        assertTrue(shows("Not free then"))
+        shoot("thread-work-offer-clash")
+    }
+
     @Test fun `a yes heard on the phone is noted from the quote, and a slip is taken back`() {
         server.answer("POST /v1/quotes/q1/accept", """{"accepted":true}""")
         server.answer("POST /v1/quotes/q1/undo-acceptance", """{"reopened":true}""")
@@ -361,6 +479,126 @@ class ConversationScreenTest {
         press("Undo")
         waitFor("Quote for $1,850")
         assertTrue(server.sent.toString(), server.sent.any { it.startsWith("POST /v1/quotes/q1/undo-acceptance") })
+    }
+
+    private fun finished(cents: Int? = 185_000) =
+        quote("accepted", """{"id":"t1","booked":true,"done":true}""").replaceFirst("{", """{"to_bill_cents":$cents,"decided_at":"${at(2, "12:00")}",""")
+
+    @Test fun `finished work they said yes to asks for its money, with the amount filled in`() {
+        server.answer("POST /v1/conversations/c1/payment-requests", owed())
+        show(Given(firstTexts, happened, quotes = listOf(finished())))
+        waitFor("Ask for payment")
+        assertTrue("says what is left to bill", shows("Done, $1,850 to bill"))
+        shoot("thread-to-bill")
+        press("Ask for payment")
+        waitFor("They will receive")
+        shoot("thread-to-bill-form")
+        serve(Given(firstTexts, happened, payments = listOf(owed(days = 0, cents = 185_000, about = "Replace the water heater")), quotes = listOf(finished(null))))
+        press("Ask for $1,850")
+        waitUntil { server.sent.any { it.startsWith("POST /v1/conversations/c1/payment-requests") } }
+        val sent = server.sent.first { it.startsWith("POST /v1/conversations/c1/payment-requests") }
+        assertTrue(sent, """"amount_cents":185000,"description":"Replace the water heater","quote_id":"q1"""" in sent)
+        waitUntil { !shows("to bill") }
+        press("$1,850 owed")
+        waitFor("What happened")
+        shoot("thread-asked")
+    }
+
+    @Test fun `finished work billed another way is let go from its menu, and brought back`() {
+        server.answer("POST /v1/quotes/q1/settled", finished(null))
+        show(Given(firstTexts, happened, quotes = listOf(finished())))
+        press("Done, $1,850 to bill")
+        waitFor("What happened")
+        press("Done, $1,850 to bill")
+        waitFor("Nothing left to bill")
+        shoot("thread-to-bill-menu")
+        val settled = finished(null).replaceFirst("{", """{"settled":true,""").replace(""""allowed_actions":[]""", """"allowed_actions":["undo_acceptance"]""")
+        server.answer("GET /v1/quotes", """{"data":[$settled],"next_cursor":null}""")
+        press("Nothing left to bill")
+        waitFor("Undo")
+        waitFor("$1,850, nothing left to bill")
+        shoot("thread-nothing-left")
+        server.answer("GET /v1/quotes", """{"data":[${finished()}],"next_cursor":null}""")
+        press("Undo")
+        waitFor("Done, $1,850 to bill")
+        assertEquals(listOf("true", "false"), server.sent.filter { "settled" in it }.map { it.substringAfterLast(':').trimEnd('}') })
+    }
+
+    @Test fun `cash for finished work is written down from the same menu, and taken back`() {
+        val paid = owed(days = 0, cents = 185_000, about = "Replace the water heater").replace("\"requested\"", "\"paid\",\"paid_at\":\"${from(-0.1)}\"")
+            .replace(""""mark_paid","remind","cancel"""", """"mark_unpaid"""")
+        server.answer("POST /v1/conversations/c1/payments", paid)
+        show(Given(firstTexts, happened, quotes = listOf(finished())))
+        press("Done, $1,850 to bill")
+        waitFor("What happened")
+        press("Done, $1,850 to bill")
+        waitFor("Paid in cash")
+        server.answer("GET /v1/quotes", """{"data":[${finished(null)}],"next_cursor":null}""")
+        server.answer("GET /v1/conversations/c1/payment-requests", """{"payment_requests":[$paid]}""")
+        press("Paid in cash")
+        waitFor("Undo")
+        waitFor("$1,850 paid")
+        shoot("thread-paid")
+        val sent = server.sent.first { it.startsWith("POST /v1/conversations/c1/payments") }
+        assertTrue(sent, """"paid_by":"cash"""" in sent && """"quote_id":"q1"""" in sent)
+        waitUntil { !shows("to bill") }
+
+        val written = sent.substringAfter(""""id":"""").substringBefore('"')
+        server.answer("POST /v1/payment-requests/$written/unpaid", paid)
+        server.answer("GET /v1/quotes", """{"data":[${finished()}],"next_cursor":null}""")
+        press("Undo")
+        waitFor("Done, $1,850 to bill")
+    }
+
+    @Test fun `asked for from another screen, the form opens filled in, once`() {
+        show(Given(firstTexts, happened, quotes = listOf(finished())), askFor = PaymentPrefill("Water heater", quoteId = "q1"))
+        waitFor("They will receive")
+        assertFalse("the form stands in for it", shows("to bill"))
+        press("Cancel")
+        waitFor("Done, $1,850 to bill")
+        press("Back")
+        waitFor("Ask for payment")
+        assertFalse("it was closed, and stays closed", shows("They will receive"))
+    }
+
+    @Test fun `asked for from another screen after somebody else asked, it only says where it stands`() {
+        show(Given(firstTexts, happened, payments = listOf(owed()), quotes = listOf(finished(null))), askFor = PaymentPrefill("Water heater", quoteId = "q1"))
+        waitFor("owed")
+        assertFalse(shows("They will receive"))
+    }
+
+    private val amount get() = compose.onNode(hasText("Amount in USD") and hasSetTextAction())
+
+    private fun askedFor(): String {
+        amount.performTextInput("180")
+        server.answer("POST /v1/conversations/c1/payment-requests", "{}")
+        press("Ask for $180")
+        compose.waitUntil(30_000) {
+            compose.waitForIdle()
+            server.sent.any { "payment-requests" in it }
+        }
+        return server.sent.first { "payment-requests" in it }
+    }
+
+    @Test fun `work nobody quoted is named in the form, and its price is left to them`() {
+        show(Given(firstTexts, happened, quotes = listOf(finished())), askFor = PaymentPrefill("Fix the sink", taskId = "t9"))
+        waitFor("Fix the sink")
+        amount.assertIsFocused()
+        assertFalse("the amount of another job would be typed into it", shows("$1,850 to bill"))
+        shoot("thread-ask-for-work")
+        assertTrue(askedFor().endsWith("""{"amount_cents":18000,"description":"Fix the sink","task_id":"t9"}"""))
+    }
+
+    @Test fun `a new payment starts with the work finished last, and other words make it for something else`() {
+        show(Given(firstTexts, happened, done = """{"task_id":"t9","title":"Replace the blower motor"}"""))
+        waitFor("Sounds good")
+        pressName()
+        press("Send a quote or ask for a payment")
+        press("New payment")
+        waitFor("Replace the blower motor")
+        amount.assertIsFocused()
+        compose.onNode(hasText("What for") and hasSetTextAction()).performTextReplacement("Deposit for the furnace")
+        assertTrue(askedFor().endsWith("""{"amount_cents":18000,"description":"Deposit for the furnace"}"""))
     }
 
     private val heaters = listOf("Repair the one you have" to 48_000, "New 50 gallon tank" to 185_000, "Tankless heater" to 395_000)
@@ -766,12 +1004,13 @@ class ConversationScreenTest {
         press("Send a quote or ask for a payment")
         press("New payment")
         waitFor("Already paid")
-        compose.onNode(hasText("Amount in USD") and hasSetTextAction()).performTextInput("200")
+        compose.onNode(hasText("Amount in USD") and hasSetTextAction()).assertIsFocused().performTextInput("200")
         waitFor("Ask for $200")
         shoot("thread-new-payment")
         compose.onNode(hasText("Send again")).assertDoesNotExist()
-        press("Quote for $1,250")
-        waitFor("Send again")
+        assertFalse(shows("Quote for $1,250"))
+        press("Cancel")
+        waitFor("Quote for $1,250")
     }
 
     @Test fun `a receipt for what they paid goes in the box to read first`() {

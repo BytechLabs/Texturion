@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -59,6 +60,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.loonext.android.features.thread.LeadTone
 import com.loonext.android.features.thread.colors
 import com.loonext.android.ui.common.IconSize
+import com.loonext.android.ui.common.MenuArrow
 import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.isLargeText
 
@@ -105,12 +107,15 @@ internal fun FieldRow(
                 )
             }
         }
-        Column(Modifier.weight(1f)) {
+        val beside = wideAction.takeUnless { largeText }
+        // Words keep the page's margin. An icon button has room of its own.
+        val side = TASK_SIDE - ROW_END
+        Column(Modifier.weight(1f).padding(end = if (beside == null && action == null) side else 0.dp)) {
             content()
             if (largeText) wideAction?.invoke()
         }
-        if (!largeText && wideAction != null) {
-            Box(Modifier.padding(end = TASK_SIDE - ROW_END)) { wideAction() }
+        if (beside != null) {
+            Box(Modifier.padding(end = side)) { beside() }
         }
         action?.invoke()
     }
@@ -144,6 +149,23 @@ internal fun FieldButton(
             .heightIn(min = TASK_TOUCH)
             .padding(vertical = fieldLinePadding(style)),
     )
+}
+
+/** A value whose press opens a menu, with the arrow of every button that does. */
+@Composable
+internal fun FieldMenuButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val style = MaterialTheme.typography.bodyLarge
+    Row(
+        Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = TASK_TOUCH),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(text, Modifier.weight(1f, fill = false).padding(vertical = fieldLinePadding(style)), style = style)
+        MenuArrow()
+    }
 }
 
 /** A small button with an icon: an extra to add, or an action beside a value. */

@@ -4,12 +4,15 @@ import SwiftUI
 /// of the page says is in view without scrolling.
 struct NeedsYouList: View {
     let needs: [NeedRow]
+    /// The time a customer picked that nobody has booked, by their conversation.
+    let picked: [String: VisitOffer]
     /// Customers waiting beyond the ones the server sent.
     let notSent: Int
     let emptyTitle: String
     let actions: ForYouActions
 
     @Environment(\.appLocale) private var appLocale
+    @Environment(\.workspaceZone) private var workspaceZone
     @State private var showsAll = false
 
     private var shown: [NeedRow] { showsAll ? needs : NeedsYou.first(needs) }
@@ -93,40 +96,36 @@ struct NeedsYouList: View {
     }
 
     private func waitingRow(_ customer: WaitingCustomer) -> some View {
-        let sign: RowSign? = badSign(customer).map { RowSign(symbol: $0, color: BrandColor.destructive) }
+        let offer = picked[customer.conversationId]
+        let bad = badSign(customer).map { RowSign(symbol: $0, color: BrandColor.destructive) }
         return PersonRow(
             name: customer.contact?.name,
             phone: customer.contact?.phone_e164,
-            detail: plainText(whyTheyWait(customer)),
-            detailColor: sign == nil ? BrandColor.muted600 : BrandColor.destructive,
+            detail: plainText(customer.why(
+                picked: offer, clock: TaskClock(in: workspaceZone), locale: appLocale
+            )),
+            detailColor: bad == nil ? BrandColor.muted600 : BrandColor.destructive,
             at: customer.at,
-            chip: chip(customer),
-            sign: sign,
+            chip: chip(customer, hasPicked: offer != nil && bad == nil),
+            sign: bad ?? (offer == nil ? nil : RowSign(symbol: "calendar.badge.clock")),
             onOpen: { actions.openConversation(customer.conversationId) }
         )
     }
 
-    private func chip(_ customer: WaitingCustomer) -> DsChip? {
+    /// Whose conversation it is says nothing beside a visit, where it would read as if nobody had the visit.
+    private func chip(_ customer: WaitingCustomer, hasPicked: Bool) -> DsChip? {
         if let name = customer.offToday {
             // The first name alone, so the customer's own name keeps its room.
             let first = name.split(separator: " ").first.map(String.init) ?? text("settingsMore.aTeammateCapital")
             return quietChip(text("inbox.forYouOff", ["name": first]))
         }
         if customer.isNew { return DsChip(text: text("inbox.forYouNewLead")) }
-        guard customer.isUntaken else { return nil }
+        guard customer.isUntaken, !hasPicked else { return nil }
         return quietChip(text("thread.unassigned"))
     }
 
     private func quietChip(_ says: String) -> DsChip {
         DsChip(text: says, container: BrandColor.inset, content: BrandColor.muted700)
-    }
-
-    private func whyTheyWait(_ customer: WaitingCustomer) -> String {
-        if let missed = customer.missed {
-            return missed.voicemail ? text("thread.sysLeftVoicemail") : text("thread.sysMissedCall")
-        }
-        if customer.said?.failed == true { return text("inbox.forYouTextFailed") }
-        return messagePreview(customer.said, locale: appLocale)
     }
 
     /// A call nobody took, or a text they never got, so it isn't their turn.

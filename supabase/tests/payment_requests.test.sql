@@ -702,10 +702,10 @@ declare
   v_sent   int;
   v_before int;
   v_loud   text[] := array[]::text[];
-  -- The decision, sorted the way the loop below visits the enum. `requested`
-  -- rides the outbound message's own `message.created`; `cancelled` is done by a
-  -- crew member in the app and #607 did not ask for it.
-  v_want  text[] := array['payment_disputed', 'payment_paid', 'payment_refunded'];
+  -- The decision, sorted the way the loop below visits the enum. D338: that
+  -- somebody asked for the money, or called it off, decides what is left to
+  -- bill, so a colleague's open page has to hear it too.
+  v_want  text[] := array['payment_cancelled', 'payment_disputed', 'payment_paid', 'payment_refunded', 'payment_requested'];
 begin
   for v_label in
     select e.enumlabel::text
@@ -732,7 +732,7 @@ begin
         v_label,
         'ba000000-0000-4000-8000-000000000031';
 
-    -- Loud or quiet, the row is written. The three that broadcast are the ones
+    -- Loud or quiet, the row is written. The ones that broadcast are the ones
     -- whose loss would be invisible, since the screen would still say "Paid".
     if pg_temp.recorded('ba000000-0000-4000-8000-0000000000f1'::uuid, v_label)
        is distinct from v_before + 1 then
@@ -1213,6 +1213,59 @@ begin
     raise exception 'PR-16 FAILED: money taken by hand is recorded as the customer paying';
   end if;
   raise notice 'PR-16 PASSED: money taken by hand is its own thing';
+
+  -- "No longer owed", and back. A text that never went out was nobody's press.
+  update public.payment_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = 'ba000000-0000-4000-8000-00000000000a' where id = v_owed;
+  update public.payment_requests set status = 'requested', cancelled_at = null, cancelled_by = null where id = v_owed;
+  update public.payment_requests set status = 'cancelled', cancelled_at = now() where id = v_owed;
+  begin
+    update public.payment_requests set status = 'requested', cancelled_at = null where id = v_owed;
+    raise exception 'PR-17 FAILED: a request that never went out was reopened';
+  exception when check_violation then null;
+  end;
+  if not public.state_transition_expected('payment_request', 'cancelled', 'requested') then
+    raise exception 'PR-17 FAILED: putting it back is reported as a fault';
+  end if;
+  raise notice 'PR-17 PASSED: what is no longer owed can be owed again';
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- PR-18: money asked for a task nobody quoted (D345). The task is this
+-- workspace's own, and money that was asked for outlives a deleted task.
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_ours   uuid;
+  v_theirs uuid;
+  v_asked  uuid := 'ba000000-0000-4000-8000-000000001801';
+  v_task   uuid;
+  v_found  boolean;
+begin
+  insert into public.tasks (company_id, title, created_by_user_id)
+  values ('ba000000-0000-4000-8000-0000000000c1', 'Clean the gutters', 'ba000000-0000-4000-8000-00000000000a')
+  returning id into v_ours;
+  insert into public.tasks (company_id, title, created_by_user_id)
+  values ('ba000000-0000-4000-8000-0000000000c2', 'Clean the gutters', 'ba000000-0000-4000-8000-00000000000b')
+  returning id into v_theirs;
+
+  insert into public.payment_requests
+    (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, task_id)
+  values
+    (v_asked, 'ba000000-0000-4000-8000-0000000000c1', 'ba000000-0000-4000-8000-0000000000f1',
+     'ba000000-0000-4000-8000-0000000000d1', 18000, 'usd', 'Clean the gutters', now() + interval '30 days', v_ours);
+  begin
+    update public.payment_requests set task_id = v_theirs where id = v_asked;
+    raise exception 'PR-18 FAILED: a payment was hung on another workspace''s task';
+  exception when foreign_key_violation or check_violation or insufficient_privilege then null;
+  end;
+
+  delete from public.tasks where id = v_ours;
+  select true, task_id into v_found, v_task from public.payment_requests where id = v_asked;
+  if v_found is distinct from true or v_task is not null then
+    raise exception 'PR-18 FAILED: deleting the task took the money with it (%, %)', v_found, v_task;
+  end if;
+  raise notice 'PR-18 PASSED: money for a task stays in its workspace and outlives the task';
 end $$;
 
 rollback;

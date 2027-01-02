@@ -129,8 +129,9 @@ export const threadEn = {
   automationEmergencyAck: "Urgent reply",
   automationMissedCallText: "Missed-call text",
   automationJobRating: "Rating request",
-  automationReminder: "Task reminder",
+  automationReminder: "Appointment",
   automationQuoteReminder: "Quote reminder",
+  automationFrontDesk: "New customer questions",
 
   // --- The timeline (message-list.tsx) --------------------------------------
   conversationLoadFailed: "We couldn't load this conversation.",
@@ -540,6 +541,7 @@ export const threadEn = {
   leadPaid: "{amount} paid",
   leadDisputed: "Disputed {amount}",
   leadSaidYes: "Said yes to {amount}",
+  leadToBill: "Done, {amount} to bill",
   leadSaidNo: "Said no to {amount}",
   leadWithdrawn: "Quote for {amount}, withdrawn",
   leadExpired: "Quote for {amount}, expired",
@@ -644,7 +646,7 @@ export const threadEn = {
   sysPaymentPaidGeneric: "They paid",
   sysPaymentByHand: "{by} recorded a {amount} payment, {how}",
   sysPaymentOwed: "{by} noted that {amount} is owed",
-  sysPaymentReopened: "{by} marked {amount} as not paid",
+  sysPaymentReopened: "{by} marked {amount} as still owed",
   sysPaymentCancelled: "{by} called off the {amount} request",
   sysPaymentCancelledGeneric: "{by} called off the request",
   sysPaymentRefunded: "{amount} went back to them",
@@ -942,8 +944,9 @@ export const threadFr: Translated<typeof threadEn> = {
   automationEmergencyAck: "Réponse urgente",
   automationMissedCallText: "Texto d’appel manqué",
   automationJobRating: "Demande d’évaluation",
-  automationReminder: "Rappel de tâche",
+  automationReminder: "Rendez-vous",
   automationQuoteReminder: "Rappel de soumission",
+  automationFrontDesk: "Questions aux nouveaux clients",
 
   // --- The timeline ---------------------------------------------------------
   conversationLoadFailed: "Impossible de charger cette conversation.",
@@ -1127,10 +1130,10 @@ export const threadFr: Translated<typeof threadEn> = {
 
   // --- Lou's reply drafts ---------------------------------------------------
   drafting: "Rédaction…",
-  lousDrafts: "Les propositions de Lou",
+  lousDrafts: "Les brouillons de Lou",
   suggestedRepliesAria: "Réponses suggérées",
   louDoesntKnowYou: "Lou ne sait pas encore ce que vous faites.",
-  tellLouLink: "Dites-le-lui, et les propositions deviendront précises",
+  tellLouLink: "Dites-le-lui, et les brouillons deviendront précis",
 
   // --- Dictating a wrap-up --------------------------------------------------
   stopAndWriteDown: "Arrêter et transcrire",
@@ -1355,6 +1358,7 @@ export const threadFr: Translated<typeof threadEn> = {
   leadPaid: "{amount} payés",
   leadDisputed: "{amount} contestés",
   leadSaidYes: "A dit oui à {amount}",
+  leadToBill: "Terminé, {amount} à facturer",
   leadSaidNo: "A dit non à {amount}",
   leadWithdrawn: "Soumission de {amount}, retirée",
   leadExpired: "Soumission de {amount}, expirée",
@@ -1363,7 +1367,7 @@ export const threadFr: Translated<typeof threadEn> = {
   leadRequestFailed: "Demande de {amount}, non\u00A0livrée",
   leadNoAnswer: "Soumission de {amount}, sans réponse",
   leadQuoteReminderFailed: "Soumission de {amount}, rappel non\u00A0livré",
-  leadOwedReminderFailed: "{amount} à payer, rappel non\u00A0livré",
+  leadOwedReminderFailed: "{amount} dus, rappel non\u00A0livré",
   leadOwedDay: "{amount} dus depuis 1 jour",
   leadOwedDays: "{amount} dus depuis {days} jours",
   leadAndMore: "{what}, et {count} de plus",
@@ -1432,7 +1436,7 @@ export const threadFr: Translated<typeof threadEn> = {
   sysPaymentPaidGeneric: "Le client a payé",
   sysPaymentByHand: "{by} a noté un paiement de {amount}, {how}",
   sysPaymentOwed: "{by} a noté que {amount} reste à payer",
-  sysPaymentReopened: "{by} a indiqué que {amount} n'est pas payé",
+  sysPaymentReopened: "{by} a indiqué que {amount} sont toujours dus",
   sysPaymentCancelled: "{by} a annulé la demande de {amount}",
   sysPaymentCancelledGeneric: "{by} a annulé la demande",
   sysPaymentRefunded: "{amount} lui a été remboursé",
@@ -1565,11 +1569,11 @@ export const threadFr: Translated<typeof threadEn> = {
   draftsOverCap:
     "La rédaction de ce mois-ci est épuisée. Elle reprend le mois prochain.",
   draftsRateLimited:
-    "Cela fait beaucoup de propositions d'un coup. Réessayez dans un moment.",
+    "Cela fait beaucoup de brouillons d'un coup. Réessayez dans un moment.",
   draftsUnusable:
     "Rien de valable à envoyer n'est revenu. Réessayez, ou ajoutez d'abord " +
     "quelques mots.",
-  draftsNone: "Aucune proposition cette fois-ci. Réessayez.",
+  draftsNone: "Aucun brouillon cette fois-ci. Réessayez.",
 
   wrapUpTooLong:
     "Cet enregistrement était trop long à transcrire. Gardez un compte rendu " +

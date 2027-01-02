@@ -20,6 +20,11 @@ final class AutomaticTextsSectionTests: XCTestCase {
         "business_hours":{"mon":{"open":"08:00","close":"17:00"}},
         "mctb_enabled":\(isOn),"away_enabled":\(isOn),"away_message":"Back at eight.",
         "emergency_effective_keywords":["URGENT","SOS"],
+        "front_desk_enabled":\(isOn),"front_desk_effective_questions":[
+        {"kind":"address","text":"What's the address?"},
+        {"kind":"photo","text":"Could you send a photo of what needs doing?"}],
+        "front_desk_default_texts":{"name":"What's your name?","other":""},
+        "front_desk_thanks":"Thanks. Harbour Painting will get back to you.",
         "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"\(extra)}
         """
         return try JSONDecoder().decode(CompanyView.self, from: Data(json.utf8))
@@ -38,6 +43,16 @@ final class AutomaticTextsSectionTests: XCTestCase {
         )
     }
 
+    func testWhatCanBeAskedAndAdded() throws {
+        let address = AskedQuestion(kind: "address", text: "Where?")
+        let own = AskedQuestion(kind: "other", text: " ")
+        XCTAssertEqual(addableQuestions([address]), ["photo", "name", "other"])
+        XCTAssertEqual(addableQuestions([address, own]), ["photo", "name", "other"])
+        XCTAssertEqual(addableQuestions([address, own, own]), [])
+        XCTAssertEqual(writtenQuestions([AskedQuestion(kind: "address", text: " Where? "), own]), [address])
+        XCTAssertEqual(try company().front_desk_effective_questions?.map(\.kind), ["address", "photo"])
+    }
+
     func testThePagesInBothThemes() async throws {
         try await keepPage("automatic texts", height: 900, company())
         // A new workspace: the crew is alerted, and nothing goes to a customer by itself.
@@ -46,6 +61,7 @@ final class AutomaticTextsSectionTests: XCTestCase {
             rules: #"{"rules":[],"suggested":[],"cap":2}"#
         )
         try await keepPage("automatic texts one open", height: 1300, company(), open: "missed-call-text-back")
+        try await keepPage("automatic texts questions open", height: 1400, company(), open: "front-desk")
         try await keepPage(
             "automatic texts more", height: 1700, company(#","hold_rating_ask_on_reply":false"#)
         )

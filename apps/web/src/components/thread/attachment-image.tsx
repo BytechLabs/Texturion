@@ -3,6 +3,7 @@
 import { ImageOff } from "lucide-react";
 import { useState } from "react";
 
+import { HeldFile, isOnHold } from "@/components/attachments/held-file";
 import { attachmentFileName } from "@/lib/attachments/download";
 import { useT } from "@/i18n/provider";
 import { useAttachmentUrl } from "@/lib/api/attachments";
@@ -81,7 +82,7 @@ export function AttachmentImage({
   alt: string;
 }) {
   const t = useT();
-  const url = useAttachmentUrl(attachment.id);
+  const url = useAttachmentUrl(attachment.id, !attachment.quarantined_at);
   // The URL fetch can succeed yet the <img> still fail to render (expired/broken
   // signed URL, mid-flight network blip); without `failed` the thumbnail is a
   // permanent pulsing skeleton on a disabled button. Treat it like a url error.
@@ -89,6 +90,7 @@ export function AttachmentImage({
     url.data?.url,
   );
   const [open, setOpen] = useState(false);
+  if (isOnHold(attachment, url.error)) return <HeldFile id={attachment.id} name={alt} isPhoto className="size-44" />;
   if (url.isError || failed) {
     return (
       <div className="flex size-44 items-center justify-center rounded-lg border border-border bg-muted">

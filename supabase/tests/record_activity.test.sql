@@ -73,8 +73,8 @@ insert into public.conversations
 insert into public.messages (company_id, conversation_id, direction, body, status, sent_by_user_id)
 values (:co, :cv, 'inbound', 'hello', 'received', null),
        (:co, :cv, 'outbound', 'hi back', 'sent', :mem);
-insert into public.messages (company_id, conversation_id, direction, body, status)
-values (:co, :cv, 'note', 'internal', null);
+insert into public.messages (company_id, conversation_id, direction, body, status, created_at)
+values (:co, :cv, 'note', 'internal', null, now() + interval '1 millisecond');
 
 -- RA-1
 do $$
@@ -108,6 +108,41 @@ begin
     raise exception 'RA-1 FAILED: a message body leaked into the activity';
   end if;
   raise notice 'RA-1 PASSED: texts';
+end $$;
+
+-- RA-1b: a text the app sent by itself carries the owner's id, and is still nobody's.
+insert into public.messages (company_id, conversation_id, direction, body, status,
+                             sent_by_user_id, automated, automation, created_at)
+values (:co, :cv, 'outbound', 'we are closed', 'sent', :own, true, 'away_reply', now() + interval '1 second');
+do $$
+begin
+  if (select count(*) from public.record_activity
+       where kind = 'text_out' and payload->>'automation' = 'away_reply'
+         and actor_type = 'automation' and actor_id is null) is distinct from 2 then
+    raise exception 'RA-1b FAILED: an automatic text is written down as a person''s';
+  end if;
+  if (select l.item->'last_message'->>'automated'
+        from public.api_list_conversations('a7000000-0000-4000-8000-0000000000c1',
+               'a7000000-0000-4000-8000-00000000000a', 25) l(item)
+       where l.item->>'id' = 'a7000000-0000-4000-8000-000000000c01') is distinct from 'true' then
+    raise exception 'RA-1b FAILED: the inbox does not know that the last text was automatic';
+  end if;
+  -- The app answered them by itself: the inbox shows what they wrote.
+  insert into public.messages (company_id, conversation_id, direction, body, status, created_at)
+  values ('a7000000-0000-4000-8000-0000000000c1', 'a7000000-0000-4000-8000-000000000c01',
+          'inbound', 'my sink leaks', 'received', now() + interval '2 seconds');
+  insert into public.messages (company_id, conversation_id, direction, body, status,
+                               sent_by_user_id, automated, automation, created_at)
+  values ('a7000000-0000-4000-8000-0000000000c1', 'a7000000-0000-4000-8000-000000000c01',
+          'outbound', 'thanks', 'sent', 'a7000000-0000-4000-8000-00000000000a', true, 'front_desk',
+          now() + interval '3 seconds');
+  if (select l.item->'last_message'->>'body'
+        from public.api_list_conversations('a7000000-0000-4000-8000-0000000000c1',
+               'a7000000-0000-4000-8000-00000000000a', 25) l(item)
+       where l.item->>'id' = 'a7000000-0000-4000-8000-000000000c01') is distinct from 'my sink leaks' then
+    raise exception 'RA-1b FAILED: the inbox hides what they wrote behind our automatic answer';
+  end if;
+  raise notice 'RA-1b PASSED: an automatic text is the automation''s';
 end $$;
 
 -- RA-2

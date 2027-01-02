@@ -65,8 +65,14 @@ object ThreadStrings : AppStrings.Section {
         "quotes.bookWork" to "Book the work",
         "quotes.lineFor" to "Quote for {amount}",
         "quotes.booked" to "Booked",
+        "quotes.settledAt" to "{amount}, nothing left to bill",
         "quotes.sendQuote" to "Send quote",
         "quotes.askForPayment" to "Ask for payment",
+        "quotes.toBill" to "{amount} to bill",
+        "quotes.unbilled" to "To bill",
+        "quotes.waiting" to "Waiting",
+        "quotes.settle" to "Nothing left to bill",
+        "quotes.unsettle" to "Still to bill",
         "quotes.newQuote" to
             "New quote",
         "quotes.quoteFor" to "Quote for {name}",
@@ -296,7 +302,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.automationEmergencyAck" to "Urgent reply",
         "thread.automationMissedCallText" to "Missed-call text",
         "thread.automationJobRating" to "Rating request",
-        "thread.automationReminder" to "Task reminder",
+        "thread.automationReminder" to "Appointment",
+        "thread.automationFrontDesk" to "New customer questions",
         "thread.automationQuoteReminder" to "Quote reminder",
         "thread.openTask" to "Open task",
         "thread.markDone" to "Mark done",
@@ -385,6 +392,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.reporting" to "Reporting…",
         "thread.reportFile" to "Report file",
         "thread.reportFileFailed" to "Couldn't report that file. Try again.",
+        "thread.fileOnHold" to "On hold",
+        "thread.fileOnHoldTitle" to "This file is on hold",
+        "thread.fileOnHoldReason" to "Someone on your team reported it, so nobody can open it.",
+        "thread.fileOnHoldWho" to "An owner or admin can release it.",
+        "thread.releaseFile" to "Release file",
         "thread.playAudio" to "Play audio message",
         "thread.pauseAudio" to "Pause audio message",
 
@@ -396,6 +408,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadPaid" to "{amount} paid",
         "thread.leadDisputed" to "Disputed {amount}",
         "thread.leadSaidYes" to "Said yes to {amount}",
+        "thread.leadToBill" to "Done, {amount} to bill",
         "thread.leadSaidNo" to "Said no to {amount}",
         "thread.leadWithdrawn" to "Quote for {amount}, withdrawn",
         "thread.leadExpired" to "Quote for {amount}, expired",
@@ -753,7 +766,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Asking for money, said back (#224 / #607) --------------------------
         "thread.askedFor" to "Asked for {amount}.",
-        "thread.paymentCalledOff" to "Called off. You can ask again any time.",
 
         // --- The catch-up card's carrier note (#247 / #407) ---------------------
         "thread.summaryOptOutCarrier" to
@@ -818,7 +830,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentPaidGeneric" to "They paid",
         "thread.sysPaymentByHand" to "{by} recorded a {amount} payment, {how}",
         "thread.sysPaymentOwed" to "{by} noted that {amount} is owed",
-        "thread.sysPaymentReopened" to "{by} marked {amount} as not paid",
+        "thread.sysPaymentReopened" to "{by} marked {amount} as still owed",
         "thread.sysPaymentRefunded" to "{amount} went back to them",
         "thread.sysPaymentRefundedGeneric" to "The money went back to them",
         "thread.sysPaymentDisputed" to "Their bank pulled back {amount}",
@@ -922,8 +934,14 @@ object ThreadStrings : AppStrings.Section {
         "quotes.bookWork" to "Planifier le travail",
         "quotes.lineFor" to "Soumission de {amount}",
         "quotes.booked" to "Planifié",
+        "quotes.settledAt" to "{amount}, plus rien à facturer",
         "quotes.sendQuote" to "Envoyer la soumission",
         "quotes.askForPayment" to "Demander le paiement",
+        "quotes.toBill" to "{amount} à facturer",
+        "quotes.unbilled" to "À facturer",
+        "quotes.waiting" to "En attente",
+        "quotes.settle" to "Plus rien à facturer",
+        "quotes.unsettle" to "Encore à facturer",
         "quotes.newQuote" to
             "Faire une soumission",
         "quotes.quoteFor" to "Soumission pour {name}",
@@ -1152,7 +1170,8 @@ object ThreadStrings : AppStrings.Section {
         "thread.automationEmergencyAck" to "Réponse urgente",
         "thread.automationMissedCallText" to "Texto d’appel manqué",
         "thread.automationJobRating" to "Demande d’évaluation",
-        "thread.automationReminder" to "Rappel de tâche",
+        "thread.automationReminder" to "Rendez-vous",
+        "thread.automationFrontDesk" to "Questions aux nouveaux clients",
         "thread.automationQuoteReminder" to "Rappel de soumission",
         "thread.openTask" to "Ouvrir la tâche",
         "thread.markDone" to "Marquer comme fait",
@@ -1244,6 +1263,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.reportFile" to "Signaler le fichier",
         "thread.reportFileFailed" to
             "Impossible de signaler ce fichier. Réessayez.",
+        "thread.fileOnHold" to "Fichier bloqué",
+        "thread.fileOnHoldTitle" to "Ce fichier est bloqué",
+        "thread.fileOnHoldReason" to "Quelqu'un de votre équipe l'a signalé, donc personne ne peut l'ouvrir.",
+        "thread.fileOnHoldWho" to "Un propriétaire ou un administrateur peut le débloquer.",
+        "thread.releaseFile" to "Débloquer le fichier",
         "thread.playAudio" to "Écouter le message vocal",
         "thread.pauseAudio" to "Mettre le message vocal en pause",
 
@@ -1255,6 +1279,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadPaid" to "{amount} payés",
         "thread.leadDisputed" to "{amount} contestés",
         "thread.leadSaidYes" to "A dit oui à {amount}",
+        "thread.leadToBill" to "Terminé, {amount} à facturer",
         "thread.leadSaidNo" to "A dit non à {amount}",
         "thread.leadWithdrawn" to "Soumission de {amount}, retirée",
         "thread.leadExpired" to "Soumission de {amount}, expirée",
@@ -1263,7 +1288,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.leadRequestFailed" to "Demande de {amount}, non\u00A0livrée",
         "thread.leadNoAnswer" to "Soumission de {amount}, sans réponse",
         "thread.leadQuoteReminderFailed" to "Soumission de {amount}, rappel non\u00A0livré",
-        "thread.leadOwedReminderFailed" to "{amount} à payer, rappel non\u00A0livré",
+        "thread.leadOwedReminderFailed" to "{amount} dus, rappel non\u00A0livré",
         "thread.leadOwedDay" to "{amount} dus depuis 1 jour",
         "thread.leadOwedDays" to "{amount} dus depuis {days} jours",
         "thread.leadAndMore" to "{what}, et {count} de plus",
@@ -1639,7 +1664,6 @@ object ThreadStrings : AppStrings.Section {
 
         // --- Asking for money, said back ---------------------------------------------------
         "thread.askedFor" to "Demande de {amount} envoyée.",
-        "thread.paymentCalledOff" to "Annulée. Vous pouvez redemander à tout moment.",
 
         // --- The catch-up card's carrier note -----------------------------------------------
         "thread.summaryOptOutCarrier" to
@@ -1701,7 +1725,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.sysPaymentPaidGeneric" to "Le client a payé",
         "thread.sysPaymentByHand" to "{by} a noté un paiement de {amount}, {how}",
         "thread.sysPaymentOwed" to "{by} a noté que {amount} reste à payer",
-        "thread.sysPaymentReopened" to "{by} a indiqué que {amount} n'est pas payé",
+        "thread.sysPaymentReopened" to "{by} a indiqué que {amount} sont toujours dus",
         "thread.sysPaymentRefunded" to "{amount} lui a été remboursé",
         "thread.sysPaymentRefundedGeneric" to "L'argent lui a été remboursé",
         "thread.sysPaymentDisputed" to "Sa banque a repris {amount}",

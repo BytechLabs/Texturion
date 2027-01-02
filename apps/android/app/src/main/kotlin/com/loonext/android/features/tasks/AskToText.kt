@@ -175,7 +175,7 @@ internal fun AppGraph.askToText(
     (done?.let { if (missed == null) it else it.copy(text = "${it.text} $missed") } ?: missed?.let { TaskNotice(it) })?.let(say)
 }
 
-private fun whoOptedOut(offers: List<TextOffer>, locale: String): String? = when (offers.size) {
+internal fun whoOptedOut(offers: List<TextOffer>, locale: String): String? = when (offers.size) {
     0 -> null
     1 -> AppStrings.translate(locale, "contactsTasks.askTextOptedOut", mapOf("name" to nameOf(offers.first(), locale)))
     else -> AppStrings.translate(locale, "contactsTasks.askTextOptedOutMany", mapOf("count" to "${offers.size}"))

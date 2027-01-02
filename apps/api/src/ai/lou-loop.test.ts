@@ -7,6 +7,7 @@ import {
   LOU_MAX_REWRITES,
   LOU_MAX_STEPS,
   LOU_REQUEST_MS,
+  LOU_SAME_REFUSAL_TIMES,
   LOU_TOOL_INPUT_CHARS,
   LOU_TOOL_RESULT_CHARS,
   LouToolRefusalError,
@@ -479,6 +480,72 @@ describe("when something goes wrong", () => {
     expect(result.messages.find((message) => message.role === "tool")?.content).toBe(
       JSON.stringify({ error: "Lou never changes the plan or its payment." }),
     );
+  });
+
+  describe("the same refused call, sent again", () => {
+    const NO = "There is no such column.";
+    const SAME = `${NO} You sent exactly this before and it was refused for the same reason. Do not send it again: change what the refusal names, or answer the person.`;
+    const answers = (result: { messages: readonly { role: string; content: string | null }[] }) =>
+      result.messages.filter((message) => message.role === "tool").map((message) => (JSON.parse(message.content ?? "null") as { error?: string }).error);
+
+    it("is asked of the tool every time, told it is the same the second time, and ends the tool turns the third", async () => {
+      const query = tool("query", async () => {
+        throw new LouToolRefusalError(NO);
+      });
+      const again = () => turn(null, [call("query", { table: "profiles", columns: ["id"] })]);
+      // The keys in another order are the same call.
+      const model = scripted(again(), turn(null, [call("query", { columns: ["id"], table: "profiles" })]), again(), turn("I could not look that up."));
+      const result = await loop(model.ask, [query], { maxSteps: 8 });
+      expect(query.run).toHaveBeenCalledTimes(3);
+      expect(answers(result)).toEqual([NO, SAME, SAME]);
+      // The turn after the third is the last: no tools, and the words of any last turn. Five turns were left.
+      expect(model.asked).toHaveLength(4);
+      expect(model.asked[3]?.tools).toEqual([]);
+      expect(model.asked[3]?.messages.at(-1)).toEqual({ role: "system", content: "This is your last turn. Answer the person now with what you have, and say plainly what you could not find." });
+      expect(model.asked[2]?.tools).toHaveLength(1);
+      expect(result.outcome).toBe("answered");
+      expect(result.steps).toBe(4);
+      expect(LOU_SAME_REFUSAL_TIMES).toBe(3);
+    });
+
+    it("counts a call only with the same input and the same refusal, and a call that worked not at all", async () => {
+      let asked = 0;
+      const query = tool("query", async (input) => {
+        asked += 1;
+        if (input.table === "tasks") return { rows: [] };
+        throw new LouToolRefusalError(asked === 2 ? "Another reason." : NO);
+      });
+      const model = scripted(
+        turn(null, [call("query", { table: "profiles" })]),
+        // The same call, refused for another reason: what it needed may have been looked up since.
+        turn(null, [call("query", { table: "profiles" })]),
+        turn(null, [call("query", { table: "contacts" })]),
+        turn(null, [call("query", { table: "tasks" })]),
+        turn(null, [call("query", { table: "tasks" })]),
+        turn(null, [call("query", { table: "tasks" })]),
+        turn("Here."),
+      );
+      const result = await loop(model.ask, [query], { maxSteps: 8 });
+      expect(answers(result)).toEqual([NO, "Another reason.", NO, undefined, undefined, undefined]);
+      expect(model.asked.every((request, at) => at === 7 || request.tools.length === 1)).toBe(true);
+      expect(result.outcome).toBe("answered");
+      expect(result.steps).toBe(7);
+    });
+
+    it("spends no more turns and no more money than a request may, and ends without an answer where the last turn gives none", async () => {
+      const propose = tool("propose", async () => {
+        throw new LouToolRefusalError(NO);
+      });
+      const same = () => turn(null, [call("propose", { changes: [{ op: "PATCH /v1/tasks/:id" }] })], 0.01);
+      // After the third no, the model is given its last turn and calls the tool again: nothing is run, and nothing is shown.
+      const model = scripted(same(), same(), same(), same());
+      const result = await loop(model.ask, [propose], { maxSteps: 8 });
+      expect(propose.run).toHaveBeenCalledTimes(3);
+      expect(result.outcome).toBe("model_failed");
+      expect(result.answer).toBeNull();
+      expect(result.steps).toBe(4);
+      expect(result.costCents).toBeCloseTo(0.04, 5);
+    });
   });
 
   it("tells the model nothing of an unexpected failure, and tells the log", async () => {

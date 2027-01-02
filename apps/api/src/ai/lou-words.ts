@@ -747,11 +747,21 @@ export function louHasSign(text: string): boolean {
 export const LOU_OVER_DRAFT_PROBLEM =
   'The line over a draft says that it is a draft and nothing else, such as "Here is a draft:". What it is a draft of goes in the draft.';
 
+/**
+ * A list's number is let through as no fact because it numbers what stands after it on its
+ * line: a word, a figure or a reference, anywhere later on the line, so that a list whose
+ * lines open with a sign ("1. **[[L1.1.title]]**") is still a list. With nothing of the
+ * kind after it, signs or spaces only, it is the whole line, and the person reads a count.
+ */
+export const LOU_BARE_NUMBER = /(?:^|\n)[ \t>]*\d{1,2}[.)](?![^\n]*(?:[\p{L}\p{N}]|\[\[))/u;
+export const LOU_BARE_NUMBER_PROBLEM =
+  'A number alone on a line, such as "3." or "3)", reads as a count, and a count is shown by reference, as in [[count L1]]. Number a list only with something after each number on its line.';
+
 export const LOU_SIGN_PROBLEM = "Your own words hold a sign or an emoji. After a lookup a tick, a cross or a picture would say how a record stands: leave it out.";
 
 export function louOwnWordsProblem(words: readonly string[]): string {
   const said = words.slice(0, 4).map((word) => `"${word}"`).join(", ");
-  return `A sentence of your own after a lookup says only what can be done next, in plain words. ${said} does not fit there. You can draft, write, list, show, look up, check, count, compare and summarise. You cannot text, call, send, remind, reply or change anything, so never offer to: that is the person's to do, as in "You can send it from the app." Name nobody, say "them" or "it", and leave out "is", "has" and "they": nothing about a record or a person is said in such a sentence. These fit: "Want me to draft a reply?", "I can list them.", "Should I look up their last text?", "You can change that in the app."`;
+  return `A sentence of your own after a lookup says only what can be done next, in plain words. ${said} does not fit there. You can draft, write, list, show, look up, check, count, compare and summarise. Never offer in such a sentence to text, call, send, remind, reply or change anything: say what the person can do, as in "You can send it from the app." Name nobody, say "them" or "it", and leave out "is", "has" and "they": nothing about a record or a person is said in such a sentence. These fit: "Want me to draft a reply?", "I can list them.", "Should I look up their last text?", "You can change that in the app."`;
 }
 
 export const LOU_OWN_PROBLEM =
