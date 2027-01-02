@@ -275,6 +275,7 @@ fun ForYouTab(
                 event.event.startsWith("conversation.") ||
                 event.event.startsWith("task.") ||
                 event.event == PAYMENT_UPDATED ||
+                event.event == "contact.changed" ||
                 event.event.startsWith("call.") || event.isReadBy(me.user_id)
             ) {
                 refreshKey++

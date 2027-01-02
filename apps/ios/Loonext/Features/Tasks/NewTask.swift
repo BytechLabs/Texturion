@@ -355,11 +355,17 @@ struct NewTaskSheet: View {
         let outcome = draft.aiOutcome(due: task.due)
         Task {
             do {
-                let made = try await mutations.create(companyId: companyId, body: body, key: key)
+                let made = try await send(task, body)
                 if let outcome {
                     await MessagingRepository(api: graph.api).reportAiOutcome(
                         companyId: companyId, feature: AiOutcome.featureEnrich, outcome: outcome
                     )
+                }
+                guard let made else {
+                    Haptics.confirm()
+                    AppRouter.shared.notice = ThreadNotice(id: AppRouter.newNoticeId(), text: text("thread.keptTask"))
+                    dismiss()
+                    return
                 }
                 let tagsFailed = await addNewTags(task.newTags, to: made.id)
                 Haptics.confirm()
@@ -370,6 +376,20 @@ struct NewTaskSheet: View {
                 creating = false
                 failure = reason(error)
             }
+        }
+    }
+
+    /// Nil when there is no signal: the phone keeps it and adds it later (D351).
+    private func send(_ task: NewTaskDraft.Filled, _ body: JSONValue) async throws -> TaskRowPatch? {
+        do {
+            return try await graph.outbox.createTask(
+                companyId: companyId, title: task.title, task: KeptTask(body: body, newTags: task.newTags),
+                idempotencyKey: key.value(for: body)
+            )
+        } catch let error as ApiError where error.code == ApiErrorCode.conflict {
+            // A key the server turned down would be turned down again.
+            key.forget()
+            throw error
         }
     }
 

@@ -109,7 +109,7 @@ struct Planner: View {
         .task(id: "\(monday):\(refreshKey)") { await load() }
         .task(id: companyId) {
             for await event in await graph.realtime.events()
-                where event.event == "task.changed" || event.event == "message.status" {
+                where taskListEvents.contains(event.event) {
                 refreshKey += 1
             }
         }

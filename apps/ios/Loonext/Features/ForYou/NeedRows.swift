@@ -47,6 +47,8 @@ struct WaitingCustomer {
     let missed: ForYouMissedCall?
     /// Nobody has this customer yet, and there is a crew to take them.
     var isUntaken = false
+    /// Whose customer this is, when that person is off today. Blank without a name.
+    var offToday: String?
 }
 
 extension ForYouTask {
@@ -80,6 +82,13 @@ extension ForYou {
                 isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call
             )))
         }
+        for row in covering ?? [] {
+            rows.append(.waiting(WaitingCustomer(
+                conversationId: row.conversation_id, at: row.missed_call?.at ?? row.last_message_at,
+                isNew: row.status == "new", contact: row.contact, said: row.last_message, missed: row.missed_call,
+                offToday: row.assignee_name ?? ""
+            )))
+        }
         for row in triage?.conversations ?? [] {
             rows.append(.waiting(WaitingCustomer(
                 conversationId: row.conversation_id, at: row.missed_call?.at ?? row.last_message_at,
@@ -101,6 +110,7 @@ extension ForYou {
     var waitingNotSent: Int {
         guard let totals else { return 0 }
         return max(0, totals.waiting_on_you - waiting_on_you.count)
+            + max(0, (totals.covering ?? 0) - (covering ?? []).count)
             + max(0, totals.triage_conversations - (triage?.conversations.count ?? 0))
     }
 }

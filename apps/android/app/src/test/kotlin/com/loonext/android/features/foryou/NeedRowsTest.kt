@@ -1,6 +1,7 @@
 package com.loonext.android.features.foryou
 
 import com.loonext.android.core.model.ForYou
+import com.loonext.android.core.model.ForYouCovering
 import com.loonext.android.core.model.ForYouTask
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.ForYouWaiting
@@ -60,5 +61,15 @@ class NeedRowsTest {
         val waiting = ForYouWaiting("c1", "open", last_message_at = at(22))
         assertEquals(4, ForYou(waiting_on_you = listOf(waiting), totals = ForYouTotals(waiting_on_you = 3, triage_conversations = 2)).waitingNotSent)
         assertEquals(0, ForYou(waiting_on_you = listOf(waiting)).waitingNotSent)
+        val sams = ForYouCovering("c2", "open", last_message_at = at(22))
+        assertEquals(6, ForYou(covering = listOf(sams), totals = ForYouTotals(covering = 7)).waitingNotSent)
+    }
+
+    @Test
+    fun `a customer of somebody who is off waits with the others`() {
+        val waiting = ForYouWaiting("c1", "open", last_message_at = at(21))
+        val sams = ForYouCovering("c2", "open", assignee_name = "Sam Rivera", last_message_at = at(22))
+        val needs = ForYou(waiting_on_you = listOf(waiting), covering = listOf(sams)).needsYou(now)
+        assertEquals(listOf("c2" to "Sam Rivera", "c1" to null), needs.map { it.id to (it as NeedRow.Waiting).offToday })
     }
 }

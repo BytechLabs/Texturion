@@ -477,6 +477,8 @@ class TaskMutations(private val api: ApiClient) {
      *
      * One [TaskMutations] is one open form. Creating the same task again after an answer
      * that never came keeps its key, so the server answers with the one it already made.
+     *
+     * [send] is OutboxCoordinator.createTask, which answers null for a task kept until there is a signal.
      */
     suspend fun create(
         companyId: String,
@@ -497,7 +499,8 @@ class TaskMutations(private val api: ApiClient) {
         repeat: TaskRepeat? = null,
         description: String? = null,
         dueOn: String? = null,
-    ): Task {
+        send: (suspend (body: JsonObject, idempotencyKey: String) -> Task?)? = null,
+    ): Task? {
         val body = buildJsonObject {
             if (messageId != null) put("message_id", messageId)
             if (sourceCallId != null) put("source_call_id", sourceCallId)
@@ -517,14 +520,18 @@ class TaskMutations(private val api: ApiClient) {
         val key = unanswered?.takeIf { it.first == body }?.second ?: UUID.randomUUID().toString()
         unanswered = body to key
         try {
-            return api.post<Task, JsonObject>("/v1/tasks", body, companyId = companyId, idempotencyKey = key)
-                .also { unanswered = null }
+            val made = if (send == null) create(companyId, body, key) else send(body, key)
+            unanswered = null
+            return made
         } catch (cause: ApiException) {
             // A key the server turned down would be turned down again.
             if (cause.code == ApiErrorCode.CONFLICT) unanswered = null
             throw cause
         }
     }
+
+    suspend fun create(companyId: String, body: JsonObject, idempotencyKey: String, expectedUserId: String? = null): Task =
+        api.post("/v1/tasks", body, companyId = companyId, idempotencyKey = idempotencyKey, expectedUserId = expectedUserId)
 }
 
 private const val MAX_OPEN_PAGES = 10

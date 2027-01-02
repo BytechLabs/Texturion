@@ -183,6 +183,7 @@ struct ForYouTab: View {
                     event.event.hasPrefix("conversation.") ||
                     event.event.hasPrefix("task.") ||
                     event.event == "payment.updated" ||
+                    event.event == "contact.changed" ||
                     event.event.hasPrefix("call.") || event.isReadBy(me.user_id) {
                     refreshKey += 1
                 }

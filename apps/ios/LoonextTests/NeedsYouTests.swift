@@ -127,4 +127,17 @@ final class NeedRowsTests: XCTestCase {
         let uncounted: ForYou = try decode("{\(one)}")
         XCTAssertEqual(uncounted.waitingNotSent, 0)
     }
+
+    func testACustomerOfSomebodyWhoIsOffWaitsWithTheOthers() throws {
+        let day: ForYou = try decode(#"""
+        {"waiting_on_you":[{"conversation_id":"c1","status":"open","last_message_at":"\#(time(21))"}],
+         "covering":[{"conversation_id":"c2","status":"new","assignee_name":"Sam Rivera","last_message_at":"\#(time(22))"}],
+         "totals":{"waiting_on_you":1,"covering":4}}
+        """#)
+        let rows = day.needsYou(clock)
+        XCTAssertEqual(rows.map(\.id), ["c2", "c1"])
+        guard case .waiting(let customer) = rows[0] else { return XCTFail("\(rows[0])") }
+        XCTAssertEqual(customer.offToday, "Sam Rivera")
+        XCTAssertEqual(day.waitingNotSent, 3)
+    }
 }

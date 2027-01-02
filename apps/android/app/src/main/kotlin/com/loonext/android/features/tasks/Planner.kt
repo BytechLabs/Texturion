@@ -159,7 +159,7 @@ internal fun Planner(
     }
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
-            if (event.event == "task.changed" || event.event == "message.status") refresh++
+            if (event.event in TASK_LIST_EVENTS) refresh++
         }
     }
     LaunchedEffect(companyId) {
@@ -234,7 +234,7 @@ internal fun Planner(
                 busy = true
                 sheetError = null
                 try {
-                    taskId = newTask.create(companyId, title = taskId).id
+                    taskId = checkNotNull(newTask.create(companyId, title = taskId)).id
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {
