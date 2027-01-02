@@ -543,7 +543,7 @@ export const settingsEn = {
 
   /* #232 — the Text-us widget's snippet. */
   widgetTitle: "Text us button for your website",
-  widgetPaste: "Paste this code into your website, just before </body>.",
+  widgetPaste: "Paste this code into your website, just before </\u2060body>.",
   widgetEmail: "Email it",
   widgetEmailSubject: "A button for our website",
   widgetEmailAsk: "Can you add this code to our website, just before </body> on every page?",
@@ -1070,7 +1070,7 @@ export const settingsFr: Translated<typeof settingsEn> = {
   textCodeSave: "Enregistrer l'image",
 
   widgetTitle: "Bouton « Écrivez-nous » pour votre site Web",
-  widgetPaste: "Collez ce code dans votre site, juste avant </body>.",
+  widgetPaste: "Collez ce code dans votre site, juste avant </\u2060body>.",
   widgetEmail: "Envoyer par courriel",
   widgetEmailSubject: "Un bouton pour notre site Web",
   widgetEmailAsk:
