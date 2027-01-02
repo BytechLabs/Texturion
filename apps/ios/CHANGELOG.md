@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.43.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.42.0...ios-v0.43.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a disputed payment says until when to answer ([#1742](https://github.com/BytechLabs/Texturion/issues/1742)) ([97c9af5](https://github.com/BytechLabs/Texturion/commit/97c9af50cf170df7d4e6947134858ec4452230ac))
+* **clients:** a QR code people scan to text you ([#1745](https://github.com/BytechLabs/Texturion/issues/1745)) ([ff3ed47](https://github.com/BytechLabs/Texturion/commit/ff3ed47c67e055e2e683624690c5e8e70ee14286))
+
+
+### Bug Fixes
+
+* **clients:** a Canadian mobile number moves without a PIN ([#1737](https://github.com/BytechLabs/Texturion/issues/1737)) ([fbb6d6e](https://github.com/BytechLabs/Texturion/commit/fbb6d6e5b7cc4a5a6ffe56cb0f28d228b112dc95))
+* **clients:** book all waits for a customer who is picking a time ([#1735](https://github.com/BytechLabs/Texturion/issues/1735)) ([f24c502](https://github.com/BytechLabs/Texturion/commit/f24c5025c701b78c8a648c2cb53cf04620d5d48a))
+* **ios:** the keyboard stays up when a name or task is added ([#1749](https://github.com/BytechLabs/Texturion/issues/1749)) ([fced3d0](https://github.com/BytechLabs/Texturion/commit/fced3d07ff103d34a1fd89e92158546962f106a2))
+
 ## [0.42.0](https://github.com/BytechLabs/Texturion/compare/ios-v0.41.0...ios-v0.42.0) (2027-01-02)
 
 

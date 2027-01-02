@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.45.0](https://github.com/BytechLabs/Texturion/compare/api-v0.44.0...api-v0.45.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a disputed payment says until when to answer ([#1742](https://github.com/BytechLabs/Texturion/issues/1742)) ([97c9af5](https://github.com/BytechLabs/Texturion/commit/97c9af50cf170df7d4e6947134858ec4452230ac))
+
+
+### Bug Fixes
+
+* **api:** every email is in the language its reader uses ([#1751](https://github.com/BytechLabs/Texturion/issues/1751)) ([cab5fd9](https://github.com/BytechLabs/Texturion/commit/cab5fd9799ca0a28ece8cbc6d63c15918d982a83))
+* **api:** lou checks a very long answer in a moment ([#1750](https://github.com/BytechLabs/Texturion/issues/1750)) ([e48c84b](https://github.com/BytechLabs/Texturion/commit/e48c84beb75f07c7b9e2aef66bd9f377219682a9))
+* **api:** lou puts nobody on call twice ([#1753](https://github.com/BytechLabs/Texturion/issues/1753)) ([28bf84a](https://github.com/BytechLabs/Texturion/commit/28bf84ae31ef332c7d1e13dbb7b0169d833d26df))
+* **api:** lou puts somebody on call and removes a shift ([#1744](https://github.com/BytechLabs/Texturion/issues/1744)) ([fbeb9f0](https://github.com/BytechLabs/Texturion/commit/fbeb9f0ec1bf7e220b12257ec3b16c24a6527802))
+* **api:** lou says when a payment was refunded or disputed ([#1756](https://github.com/BytechLabs/Texturion/issues/1756)) ([270e909](https://github.com/BytechLabs/Texturion/commit/270e909fc972fb2f3cf661114f9378e980c2dadd))
+* **api:** one person is on call and the list says who is rung ([#1746](https://github.com/BytechLabs/Texturion/issues/1746)) ([ef1bc31](https://github.com/BytechLabs/Texturion/commit/ef1bc31a09954718ef3bc1f98ad030311e889f00))
+* **clients:** a Canadian mobile number moves without a PIN ([#1737](https://github.com/BytechLabs/Texturion/issues/1737)) ([fbb6d6e](https://github.com/BytechLabs/Texturion/commit/fbb6d6e5b7cc4a5a6ffe56cb0f28d228b112dc95))
+* **clients:** book all waits for a customer who is picking a time ([#1735](https://github.com/BytechLabs/Texturion/issues/1735)) ([f24c502](https://github.com/BytechLabs/Texturion/commit/f24c5025c701b78c8a648c2cb53cf04620d5d48a))
+
 ## [0.44.0](https://github.com/BytechLabs/Texturion/compare/api-v0.43.0...api-v0.44.0) (2027-01-02)
 
 

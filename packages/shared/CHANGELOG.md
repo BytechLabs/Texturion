@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.39.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.38.0...shared-v0.39.0) (2027-01-02)
+
+
+### Features
+
+* **clients:** a disputed payment says until when to answer ([#1742](https://github.com/BytechLabs/Texturion/issues/1742)) ([97c9af5](https://github.com/BytechLabs/Texturion/commit/97c9af50cf170df7d4e6947134858ec4452230ac))
+* **clients:** a QR code people scan to text you ([#1745](https://github.com/BytechLabs/Texturion/issues/1745)) ([ff3ed47](https://github.com/BytechLabs/Texturion/commit/ff3ed47c67e055e2e683624690c5e8e70ee14286))
+
+
+### Bug Fixes
+
+* **clients:** a Canadian mobile number moves without a PIN ([#1737](https://github.com/BytechLabs/Texturion/issues/1737)) ([fbb6d6e](https://github.com/BytechLabs/Texturion/commit/fbb6d6e5b7cc4a5a6ffe56cb0f28d228b112dc95))
+
 ## [0.38.0](https://github.com/BytechLabs/Texturion/compare/shared-v0.37.0...shared-v0.38.0) (2027-01-02)
 
 
