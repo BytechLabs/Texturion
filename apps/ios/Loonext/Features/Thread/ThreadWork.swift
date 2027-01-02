@@ -38,6 +38,41 @@ struct WorkTask: Identifiable {
     var id: String { task.id }
 }
 
+/// "Sam", "Sam and you", "Sam, Alex, and Dana". Somebody who works alone knows that it's theirs.
+func crewNames(_ task: TaskItem, names: [String: String], me: String, locale: String?) -> String? {
+    if names.count <= 1, task.assigneeIds.allSatisfy({ $0 == me }) { return nil }
+    func t(_ key: String) -> String { AppStrings.translate(locale, key) }
+    let crew = task.assigneeIds.map { $0 == me ? t("thread.you") : names[$0] ?? t("thread.teammate") }
+    return crew.isEmpty ? nil : listed(crew, locale: locale)
+}
+
+extension WorkTask {
+    /// "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. While its customer has
+    /// times to pick from, where that stands.
+    init(
+        _ task: TaskItem, when: TaskWhen?, isLate: Bool, offer: VisitOffer?, crew: String?,
+        clock: TaskClock, locale: String?
+    ) {
+        if let offer {
+            let line = offer.line(clock: clock, locale: locale)
+            self.init(task: task, when: when, isLate: isLate, line: line, day: line, clash: offer.clash)
+            return
+        }
+        let booked = isLate ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
+        let due = isLate ? "thread.leadWasDue" : "contactsTasks.dueWhen"
+        let day = when.map {
+            AppStrings.translate(
+                locale, $0.booked ? booked : due,
+                ["when": formatWhen($0, clock: clock, underHeading: false, locale: locale)]
+            )
+        }
+        let line = [day, crew].compactMap { $0 }.joined(separator: ", ")
+        self.init(
+            task: task, when: when, isLate: isLate, line: line.capitalizedFirst, day: (day ?? "").capitalizedFirst
+        )
+    }
+}
+
 /// What the line under the name needs while the conversation is open.
 @MainActor
 @Observable
@@ -286,11 +321,8 @@ private struct LeadWords {
         userId.flatMap { viewer.memberNames[$0] } ?? t("thread.teammate")
     }
 
-    /// "Sam", "Sam and you", "Sam, Alex, and Dana". Somebody who works alone knows that it's theirs.
     private func crew(_ task: TaskItem) -> String? {
-        if viewer.memberNames.count <= 1, task.assigneeIds.allSatisfy({ $0 == viewer.userId }) { return nil }
-        let names = task.assigneeIds.map { $0 == viewer.userId ? t("thread.you") : name($0) }
-        return names.isEmpty ? nil : listed(names, locale: locale)
+        crewNames(task, names: viewer.memberNames, me: viewer.userId, locale: locale)
     }
 
     /// An amount stays in one piece where the line has to wrap.
@@ -313,24 +345,9 @@ private struct LeadWords {
         return line
     }
 
-    /// "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. While its customer has
-    /// times to pick from, where that stands.
     func task(_ task: TaskItem, when: TaskWhen?, isLate: Bool) -> WorkTask {
-        if let offer = offers[task.id] {
-            let line = offer.line(clock: clock, locale: locale)
-            return WorkTask(task: task, when: when, isLate: isLate, line: line, day: line, clash: offer.clash)
-        }
-        let booked = isLate ? "thread.leadWasBooked" : "contactsTasks.bookedWhen"
-        let due = isLate ? "thread.leadWasDue" : "contactsTasks.dueWhen"
-        let day = when.map {
-            t(
-                $0.booked ? booked : due,
-                ["when": formatWhen($0, clock: clock, underHeading: false, locale: locale)]
-            )
-        }
-        let line = [day, crew(task)].compactMap { $0 }.joined(separator: ", ")
-        return WorkTask(
-            task: task, when: when, isLate: isLate, line: line.capitalizedFirst, day: (day ?? "").capitalizedFirst
+        WorkTask(
+            task, when: when, isLate: isLate, offer: offers[task.id], crew: crew(task), clock: clock, locale: locale
         )
     }
 

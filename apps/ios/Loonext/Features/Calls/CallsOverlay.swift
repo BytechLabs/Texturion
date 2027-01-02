@@ -68,10 +68,23 @@ struct CallsOverlay: View {
                 InCallView(
                     manager: manager,
                     service: service,
+                    graph: graph,
                     companyId: companyId,
+                    userId: me.user_id,
+                    canWrite: MemberRole.has(
+                        me.memberships.first { $0.company_id == companyId }?.role, Capability.conversationsNote
+                    ),
                     openConversation: { id in
                         expanded = false
                         openConversation(id)
+                    },
+                    openWork: { id in
+                        expanded = false
+                        AppRouter.shared.openWork(ofConversation: id)
+                    },
+                    openTask: { id in
+                        expanded = false
+                        AppRouter.shared.openTaskId = id
                     },
                     onClose: { expanded = false }
                 )

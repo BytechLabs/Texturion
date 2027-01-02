@@ -61,6 +61,8 @@ struct InboxDestination: Equatable, Sendable {
     @Published var pendingHighlightMessageId: String?  // set alongside openConversationId by search hits only
     var pendingFindQuery: String?
     var pendingAskFor: PaymentPrefill?
+    /// The conversation that opens with the list of this customer's work, once.
+    private var workOfConversation: String?
     @Published var openTaskId: String?           // command: open this task's detail (shell pushes, then clears)
     @Published var openContactId: String?        // command: open this contact's detail (shell pushes, then clears)
     var openContactPlace: ContactPlace?
@@ -100,6 +102,19 @@ struct InboxDestination: Equatable, Sendable {
     func askForPayment(conversationId: String, for work: PaymentPrefill) {
         pendingAskFor = work
         openConversationId = conversationId
+    }
+
+    /// Opens the conversation with everything that is open for this customer over it (D366).
+    func openWork(ofConversation id: String) {
+        workOfConversation = id
+        openConversationId = id
+    }
+
+    /// Whether this conversation was opened for its work. Asked once.
+    func takesWork(_ conversationId: String) -> Bool {
+        guard workOfConversation == conversationId else { return false }
+        workOfConversation = nil
+        return true
     }
 
     func say(_ text: String) {

@@ -19,6 +19,11 @@ struct NewTaskContext: Identifiable {
     /// A text or a call decides whose task it is.
     var isFromSource: Bool { message != nil || callId != nil || callSessionId != nil }
 
+    /// From the call that is going on. What it is about is being said now, so its name is left to be typed.
+    static func thisCall(_ sessionId: String, from callerName: String, conversationId: String) -> NewTaskContext {
+        NewTaskContext(conversationId: conversationId, contactName: callerName, callSessionId: sessionId)
+    }
+
     static func text(_ message: Message, from contactName: String, locale: String?) -> NewTaskContext {
         let name = TaskName.fromText(message.body)
         return NewTaskContext(
@@ -163,9 +168,10 @@ struct NewTaskDraft {
 
     private static let newTag = "new:"
 
-    /// The words a customer wrote are left alone: only a title typed here is read.
+    /// The words that were there from the start, as from a text, are left alone: only a title typed here is read.
     func filled(in context: QuickAddContext) -> Filled {
-        let read = source.isFromSource ? nil : parseQuickAdd(title, context)
+        let isOurs = !source.isFromSource || source.title.isEmpty
+        let read = isOurs ? parseQuickAdd(title, context) : nil
         var due = read?.due(TaskClock(now: context.now, in: context.timeZone)) ?? suggestion?.due
         if let pickedDue { due = pickedDue }
 

@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "callWork",
+      "date": "2027-01-02",
+      "href": "/calls",
+      "en": {
+        "title": "See their next visit while you’re on the phone",
+        "body": "During a call, the screen shows what the customer has booked and who is going. Press New task to write down what they ask for before you hang up."
+      },
+      "fr": {
+        "title": "Leur prochaine visite, pendant l’appel",
+        "body": "Pendant un appel, l’écran montre ce que le client a de planifié et qui y va. Touchez Nouvelle tâche pour noter ce qu’il demande avant de raccrocher."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",

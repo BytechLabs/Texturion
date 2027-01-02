@@ -682,7 +682,7 @@ internal fun onTheWayTime(thereAt: Instant, now: ZonedDateTime): String =
 
 /** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
 @Composable
-private fun taskLine(time: TaskWhen?, late: Boolean, crew: List<String>, now: ZonedDateTime, locale: String): String {
+internal fun taskLine(time: TaskWhen?, late: Boolean, crew: List<String>, now: ZonedDateTime, locale: String): String {
     val booked = if (late) "thread.leadWasBooked" else "contactsTasks.bookedWhen"
     val due = if (late) "thread.leadWasDue" else "contactsTasks.dueWhen"
     val day = time?.let {

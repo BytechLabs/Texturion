@@ -111,6 +111,28 @@ final class DashboardScreenshotTests: XCTestCase {
         }
     }
 
+    /// What whoever is on the line has booked (D366).
+    func testACallAboutWorkThatIsOpen() async throws {
+        for (name, work) in [
+            ("in a call, more than one task", PicturedWork.more), ("in a call, late work", .late),
+            ("in a call, nothing open", .nothing),
+        ] {
+            try await keepPictures(name, height: 844) { _ in inCallFixture(.alone, work: .fixture(work)) }
+        }
+        // The picture's own phone has 76 points more above and below than the smallest one (320 by 568).
+        try await keepPictures(
+            "in a call, small phone in French", width: 320, height: 644, locale: MessageLocale.frCA
+        ) { _ in
+            inCallFixture(.alone, work: .fixture(.more))
+        }
+        try await keepPictures("in a call on hold, small phone in French", width: 320, height: 644, locale: MessageLocale.frCA) { _ in
+            inCallFixture(.onHold, work: .fixture(.more))
+        }
+        try await keepPictures("in a call, large text", height: 844) { _ in
+            inCallFixture(.alone, work: .fixture(.more)).dynamicTypeSize(.accessibility3)
+        }
+    }
+
     private func fullDay() throws -> some View {
         let fixture = ForYouFixture()
         return fixture.page(try fixture.content(), askingForReferral: true)

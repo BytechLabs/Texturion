@@ -124,12 +124,20 @@ class CallActivity : ComponentActivity() {
         }
     }
 
+    private val keyguard get() = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+
+    /** What a customer has booked isn't for whoever picks up a locked phone. */
+    private var isLocked by mutableStateOf(true)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // The system's own unlock screen takes the focus, and gives it back once it is done.
+        isLocked = keyguard?.isKeyguardLocked ?: false
+    }
+
     /** A locked answer needs device verification before the in-call UI is usable. */
     private fun dismissKeyguard() {
-        runCatching {
-            (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)
-                ?.requestDismissKeyguard(this, null)
-        }
+        runCatching { keyguard?.requestDismissKeyguard(this, null) }
     }
 
     /**
@@ -143,10 +151,12 @@ class CallActivity : ComponentActivity() {
      * survives the handoff; finishing mirrors the Hide escape, and the
      * ongoing-call notification leads straight back to the call.
      */
-    private fun openConversationInShell(conversationId: String) {
+    private fun openConversationInShell(conversationId: String) = openInShell("inbox/$conversationId")
+
+    private fun openInShell(path: String) {
         val open = Intent(this, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = "$APP_ORIGIN/inbox/$conversationId".toUri()
+            data = "$APP_ORIGIN/$path".toUri()
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -192,6 +202,20 @@ class CallActivity : ComponentActivity() {
                                 onDismissKeyguard = ::dismissKeyguard,
                                 onOpenConversation = ::openConversationInShell,
                                 onClose = { finish() },
+                                work = { call, conversationId ->
+                                    val companyId = manager.currentCompanyId()
+                                    if (!isLocked && companyId != null) {
+                                        CallWork(
+                                            graph = graph,
+                                            companyId = companyId,
+                                            call = call,
+                                            conversationId = conversationId,
+                                            onOpenTask = { openInShell("tasks/$it") },
+                                            onOpenAll = { openInShell("inbox/$it?panel=work") },
+                                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
@@ -212,6 +236,7 @@ private fun CallSurface(
     onDismissKeyguard: () -> Unit,
     onOpenConversation: (String) -> Unit,
     onClose: () -> Unit,
+    work: @Composable (call: CallSnapshot, conversationId: String) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val snapshot by manager.state.collectAsStateWithLifecycle()
@@ -379,6 +404,7 @@ private fun CallSurface(
                 onClose = onClose,
                 onAnswerWithMic = { answerWithMic() },
                 onDecline = { declineNow() },
+                work = work,
             )
         }
     }
@@ -403,6 +429,7 @@ private fun CallSurfaceContent(
     onClose: () -> Unit,
     onAnswerWithMic: () -> Unit,
     onDecline: () -> Unit,
+    work: @Composable (call: CallSnapshot, conversationId: String) -> Unit,
 ) {
     when {
         // Only hand over to InCallScreen once a live call EXISTS — it closes
@@ -416,6 +443,7 @@ private fun CallSurfaceContent(
             // Note button a silent no-op on lock-screen answers.
             openConversation = onOpenConversation,
             onClose = onClose,
+            work = work,
         )
 
         // #195 F4: the answered call never connected — the honest terminal

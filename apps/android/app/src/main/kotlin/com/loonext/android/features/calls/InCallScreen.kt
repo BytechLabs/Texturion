@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,7 +101,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 /**
  * The live-call surface (specs 26/32): identity halo + Bricolage name + big
  * timer, the paper-circle control grid (mute/keypad/hold · transfer/note/
- * speaker), the call-note card, blind transfer with honest busy flags, and
+ * speaker), what the customer has booked, blind transfer with honest busy flags, and
  * call-waiting (answer the 2nd holds the 1st; the core auto-declines a 3rd).
  * Rendered by [CallsOverlay] in a full-screen dialog above the shell.
  */
@@ -111,6 +113,8 @@ fun InCallScreen(
     openConversation: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What the customer on the line has open (D366), once it is known whose call it is. */
+    work: @Composable (call: CallSnapshot, conversationId: String) -> Unit = { _, _ -> },
 ) {
     val snapshot by manager.state.collectAsStateWithLifecycle()
     val live = snapshot.liveCalls
@@ -222,115 +226,10 @@ fun InCallScreen(
     val consultation = snapshot.consultation
     val transferAddressable = consultation == null && CallWakePolicy.transferAddressable(featured, outboundAddressable)
 
-    // #180: the live-call surface must stay fully reachable at ANY viewport —
-    // a square cover display, a foldable, landscape. The body scrolls when it
-    // is taller than the screen, yet still bottom-anchors the controls when
-    // there is room: heightIn(min = viewport) + SpaceBetween reproduces the old
-    // weight-spacer layout on tall screens and grows past it (scrolling) on
-    // short ones. Compact height also shrinks the identity block so it rarely
-    // needs to scroll at all. Telecom/answer logic is untouched — layout only.
-    BoxWithConstraints(
-        modifier.fillMaxSize().testTag(CallTestTags.IN_CALL).exposeCallTestTags(),
-    ) {
-      val compact = isCompactHeight()
-      Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = maxHeight)
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = 22.dp,
-                end = 22.dp,
-                top = if (compact) 6.dp else 10.dp,
-                bottom = if (compact) 14.dp else 22.dp,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
-      ) {
-        // Top cluster: hide affordance + caller identity + other-call rows.
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-        Row(Modifier.fillMaxWidth()) {
-            PaperIconButton(
-                icon = Icons.Outlined.KeyboardArrowDown,
-                contentDescription = t("contactsTasks.hideCallScreen"),
-                onClick = onClose,
-            )
-            Spacer(Modifier.weight(1f))
-        }
-
-        if (featured != null) {
-            CallerAvatar(
-                featured.peerName,
-                size = if (compact) 72.dp else 96.dp,
-                badge = featured.phase != CallPhase.RINGING,
-                ringing = featured.phase == CallPhase.RINGING,
-            )
-            val titleStyle = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = if (compact) 22.sp else 26.sp,
-                textAlign = TextAlign.Center,
-            )
-            val titleModifier = Modifier.padding(top = if (compact) 6.dp else 10.dp)
-            val numberIsName = featured.peerNumber.isNotBlank() &&
-                (featured.peerName == featured.peerNumber || featured.peerName == formatPhone(featured.peerNumber))
-            if (numberIsName) {
-                CopyablePhoneNumber(
-                    featured.peerNumber, titleModifier, featured.peerName,
-                    style = titleStyle, color = MaterialTheme.colorScheme.onBackground,
-                )
-            } else {
-                Text(featured.peerName, titleModifier, color = MaterialTheme.colorScheme.onBackground, style = titleStyle)
-            }
-            if (featured.peerNumber.isNotBlank() && !numberIsName) {
-                CopyablePhoneNumber(
-                    featured.peerNumber,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            CallPhaseLine(featured, compact = compact)
-        }
-
-        snapshot.error?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-        }
-
-        // Other calls: held lines to swap back to, or a ringing 2nd call.
-        val others = live.filter { it.id != featured?.id && it.id != consultation?.originalCallId }
-        if (others.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            others.forEach { other ->
-                OtherCallRow(other, manager)
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-        }
-
-        // Bottom cluster: controls + the end/answer affordances, pinned to the
-        // foot of the viewport (SpaceBetween) or scrolled to when space is tight.
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-        if (consultation != null) {
-            ConsultActions(consultation, featured?.id == consultation.senderLegId && featured?.phase == CallPhase.ACTIVE, manager)
-        }
+    // Other calls: held lines to swap back to, or a ringing 2nd call.
+    val others = live.filter { it.id != featured?.id && it.id != consultation?.originalCallId }
+    val buttons = @Composable {
         if (featured != null && featured.phase != CallPhase.RINGING) {
-            if (conversationId != null) {
-                CallNoteCard(
-                    onClick = { conversationId?.let(openConversation) },
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-            }
             Row(Modifier.fillMaxWidth()) {
                 ControlCircle(
                     icon = if (featured.muted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
@@ -411,7 +310,6 @@ fun InCallScreen(
                     icon = Icons.AutoMirrored.Outlined.Message,
                     label = t(noteControlKey(linked = conversationId != null, resolving = noteResolving)),
                     contentDescription = t("contactsTasks.addNoteAction"),
-                    active = conversationId != null,
                     enabled = conversationId != null,
                     onClick = {
                         haptics.tap()
@@ -457,6 +355,61 @@ fun InCallScreen(
                     },
                 )
             }
+        }
+    }
+
+    val compact = isCompactHeight()
+    // The buttons stay where they are, and what the call is about takes what they leave. It
+    // scrolls where it has to (#180). Only a phone on its side is too low for all the buttons:
+    // they scroll there too, and the end of the call stays.
+    Column(
+        modifier
+            .fillMaxSize()
+            .testTag(CallTestTags.IN_CALL)
+            .exposeCallTestTags()
+            .padding(
+                start = 22.dp,
+                end = 22.dp,
+                top = if (compact) 6.dp else 10.dp,
+                bottom = if (compact) 14.dp else 22.dp,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CallBody(
+            wayOut = {
+                PaperIconButton(
+                    icon = Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = t("contactsTasks.hideCallScreen"),
+                    onClick = onClose,
+                )
+            },
+            avatar = { size ->
+                featured?.let {
+                    CallerAvatar(
+                        it.peerName,
+                        size = size,
+                        badge = it.phase != CallPhase.RINGING,
+                        ringing = it.phase == CallPhase.RINGING,
+                    )
+                }
+            },
+            sizes = if (compact) listOf(72.dp) else listOf(96.dp, 72.dp),
+            modifier = Modifier.weight(1f),
+            who = { CallerDetails(featured, others, snapshot.error, isSmall = it, manager) },
+            foot = {
+                if (consultation != null) {
+                    ConsultActions(consultation, featured?.id == consultation.senderLegId && featured?.phase == CallPhase.ACTIVE, manager)
+                }
+                // While a teammate is asked first, the call on top isn't the customer's.
+                if (consultation == null && featured != null && featured.phase != CallPhase.RINGING) {
+                    conversationId?.let { work(featured, it) }
+                }
+                if (compact) buttons()
+            },
+        )
+        if (!compact) {
+            Spacer(Modifier.height(12.dp))
+            buttons()
         }
 
         Spacer(Modifier.height(if (compact) 10.dp else 18.dp))
@@ -534,8 +487,6 @@ fun InCallScreen(
                 modifier = Modifier.fillMaxWidth().testTag(CallTestTags.HANG_UP),
             )
         }
-        }
-      }
     }
 
     if (dtmfOpen && featured != null) {
@@ -554,6 +505,108 @@ fun InCallScreen(
         )
     }
 }
+
+/** Who is on the line, what went wrong, and the other calls. */
+@Composable
+private fun CallerDetails(featured: CallSnapshot?, others: List<CallSnapshot>, error: String?, isSmall: Boolean, manager: SoftphoneManager) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (featured != null) {
+            val titleStyle = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = if (isSmall) 22.sp else 26.sp,
+                textAlign = TextAlign.Center,
+            )
+            val titleModifier = Modifier.padding(start = WAY_OUT, end = WAY_OUT, top = if (isSmall) 2.dp else 10.dp)
+            val numberIsName = featured.peerNumber.isNotBlank() &&
+                (featured.peerName == featured.peerNumber || featured.peerName == formatPhone(featured.peerNumber))
+            if (numberIsName) {
+                CopyablePhoneNumber(
+                    featured.peerNumber, titleModifier, featured.peerName,
+                    style = titleStyle, color = MaterialTheme.colorScheme.onBackground,
+                )
+            } else {
+                Text(featured.peerName, titleModifier, color = MaterialTheme.colorScheme.onBackground, style = titleStyle)
+            }
+            if (featured.peerNumber.isNotBlank() && !numberIsName) {
+                CopyablePhoneNumber(
+                    featured.peerNumber,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = if (isSmall) 0.dp else 4.dp),
+                )
+            }
+            CallPhaseLine(featured, compact = isSmall)
+        }
+
+        error?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+
+        if (others.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            others.forEach { other ->
+                OtherCallRow(other, manager)
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Who it is above, and what they have booked at the foot. The circle with their initials takes
+ * the largest of [sizes] there is room for, or stays away: it is the first to give way. Then
+ * the name moves up beside [wayOut], which stays while the rest scrolls.
+ */
+@Composable
+private fun CallBody(
+    wayOut: @Composable () -> Unit,
+    avatar: @Composable (size: Dp) -> Unit,
+    sizes: List<Dp>,
+    who: @Composable (isSmall: Boolean) -> Unit,
+    foot: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val room = constraints.maxHeight
+        val isSmall = maxHeight < SMALL_BODY * LocalDensity.current.fontScale
+        Layout(
+            content = {
+                Box { who(isSmall) }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { foot() }
+                sizes.forEach { Box { avatar(it) } }
+            },
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        ) { parts, allowed ->
+            val loose = allowed.copy(minWidth = 0, minHeight = 0)
+            val (name, last) = parts.take(2).map { it.measure(loose) }
+            val needed = name.height + last.height
+            val circle = parts.drop(2).map { it.measure(loose) }.firstOrNull { it.height + needed <= room }
+            val spare = room - needed - (circle?.height ?: 0)
+            val top = BESIDE_WAY_OUT.roundToPx().coerceAtMost(spare.coerceAtLeast(0))
+            val height = maxOf(room, needed)
+            layout(allowed.maxWidth, height) {
+                circle?.place((allowed.maxWidth - circle.width) / 2, top)
+                name.place(0, top + (circle?.height ?: 0))
+                last.place(0, height - last.height)
+            }
+        }
+        wayOut()
+    }
+}
+
+/** Below this, the name and the time are a size smaller, so that what is booked fits under them. */
+private val SMALL_BODY = 340.dp
+
+/** The button that puts the call away, with the room around it. */
+private val WAY_OUT = 48.dp
+
+/** How far the circle stands below the top of that button, where there is room. */
+private val BESIDE_WAY_OUT = 32.dp
 
 @Composable
 private fun ConsultActions(consultation: Consultation, senderConnected: Boolean, manager: SoftphoneManager) {
@@ -635,46 +688,16 @@ internal fun RingActionCircle(
     }
 }
 
-/** Tap opens the conversation, where the note is written (spec 26). */
-@Composable
-internal fun CallNoteCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        interactionSource = interaction,
-        modifier = modifier
-            .fillMaxWidth()
-            .pressScale(interaction)
-            .asButton(),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 15.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.Message,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(IconSize.Default),
-            )
-            Text(
-                t("contactsTasks.addNotePlaceholder"),
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}
-
 /** "Ringing…" / "Connecting…" / the big live timer / "On hold" / "Call ended". */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CallPhaseLine(call: CallSnapshot, compact: Boolean = false) {
-    Column(
-        modifier = Modifier.padding(top = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    FlowRow(
+        Modifier.padding(top = if (compact) 0.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        // Side by side only where there is little room.
+        maxItemsInEachRow = if (compact) 2 else 1,
     ) {
         CallPhaseBadge(
             phase = call.phase,
@@ -691,7 +714,7 @@ internal fun CallPhaseLine(call: CallSnapshot, compact: Boolean = false) {
                 }
                 Text(
                     formatTimer(now - anchor),
-                    fontSize = if (compact) 34.sp else 48.sp,
+                    fontSize = if (compact) 30.sp else 48.sp,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
             }
@@ -1132,7 +1155,7 @@ private fun InCallScreenPreview() {
                     )
                     Text(
                         "02:14",
-                        fontSize = if (compact) 34.sp else 48.sp,
+                        fontSize = if (compact) 30.sp else 48.sp,
                         fontWeight = FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.padding(top = 8.dp),

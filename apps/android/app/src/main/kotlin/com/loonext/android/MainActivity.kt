@@ -191,6 +191,8 @@ sealed interface DeepLink {
         val taskId: String? = null,
         /** #718: the thread opens at this message, loaded and highlighted. */
         val messageId: String? = null,
+        /** With everything that is open for this customer over it (D366). */
+        val showsWork: Boolean = false,
     ) : DeepLink
 
     /** A task with no thread behind it: its own page carries the same panel. */
@@ -243,6 +245,7 @@ fun deepLinkFor(
     callParam: String? = null,
     messageParam: String? = null,
     transferParam: String? = null,
+    panelParam: String? = null,
 ): DeepLink? = when {
     segments.size >= 2 && (segments[0] == "inbox" || segments[0] == "conversations") -> {
         // A task reminder links to the JOB over its customer's thread, so the
@@ -253,7 +256,7 @@ fun deepLinkFor(
         if (conversationId == null) {
             DeepLink.Inbox
         } else {
-            DeepLink.Thread(conversationId, taskParam.asRecordId(), messageParam.asRecordId())
+            DeepLink.Thread(conversationId, taskParam.asRecordId(), messageParam.asRecordId(), showsWork = panelParam == "work")
         }
     }
 
@@ -364,6 +367,7 @@ internal fun parseDeepLink(uri: Uri?): DeepLink? {
         callParam = uri.getQueryParameter("call"),
         messageParam = uri.getQueryParameter("message"),
         transferParam = uri.getQueryParameter("transfer"),
+        panelParam = uri.getQueryParameter("panel"),
     )
 }
 
@@ -713,6 +717,12 @@ private fun ReadyShell(
         }
     }
     fun push(route: Overlay) = routeStack.add(route)
+    /** The conversation that opens with the list of this customer's work, once. */
+    var workOfThread by remember(companyId) { mutableStateOf<String?>(null) }
+    fun openWork(conversationId: String) {
+        workOfThread = conversationId
+        if ((routeStack.lastOrNull() as? Overlay.Thread)?.conversationId != conversationId) push(Overlay.Thread(conversationId))
+    }
     fun askForPayment(conversationId: String, about: PaymentPrefill) {
         askForThread = conversationId to about
         push(Overlay.Thread(conversationId))
@@ -814,7 +824,7 @@ private fun ReadyShell(
         deepLinks.collect { link ->
             when (link) {
                 is DeepLink.Thread -> {
-                    push(Overlay.Thread(link.conversationId, link.messageId))
+                    if (link.showsWork) openWork(link.conversationId) else push(Overlay.Thread(link.conversationId, link.messageId))
                     link.taskId?.let { push(Overlay.Task(it)) }
                 }
 
@@ -1149,6 +1159,8 @@ private fun ReadyShell(
                 companyId = companyId,
                 me = hydratedMe,
                 openConversation = { push(Overlay.Thread(it)) },
+                openWork = ::openWork,
+                openTask = { push(Overlay.Task(it)) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 96.dp)
@@ -1201,6 +1213,8 @@ private fun ReadyShell(
                         findQuery = active.findQuery,
                         askFor = askForThread?.takeIf { it.first == active.conversationId }?.second,
                         onAsked = { askForThread = null },
+                        showsWork = workOfThread == active.conversationId,
+                        onWorkShown = { workOfThread = null },
                         incomingShare = shareForThread?.takeIf { it.first == active.conversationId }?.second,
                         onShareConsumed = { shareForThread = null },
                         onBack = { pop() },

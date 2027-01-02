@@ -149,6 +149,7 @@
  * literal 300ms reveal timing and does not read these.
  */
 :root {
+  --call-bar: 0px; /* how far down the strip of a call reaches, set by call-bar.tsx */
   --motion-micro: 150ms; /* hover / focus / fill change */
   --motion-panel: 200ms; /* overlay / panel slide / message arrival */
 

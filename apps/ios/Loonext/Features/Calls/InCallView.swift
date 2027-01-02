@@ -15,13 +15,25 @@ import AVKit
 struct InCallView: View {
     let manager: CallsManager
     let service: CallsService
+    let graph: AppGraph
     let companyId: String
+    let userId: String
+    /// They may write down what the customer asks for.
+    let canWrite: Bool
     let openConversation: (String) -> Void
+    let openWork: (_ conversationId: String) -> Void
+    let openTask: @MainActor (String) -> Void
     let onClose: @MainActor () -> Void
     /// A call to draw without one going on, for pictures and the accessibility
     /// audit.
     var pictured: SoftphoneSnapshot?
+    var picturedWork: CallFacts?
 
+    /// What is open for whoever is on the line, once it is known whose call it is.
+    @State private var work: CallFacts?
+    @State private var newTask: NewTaskContext?
+    /// Goes up when they made a task, which then stands here.
+    @State private var made = 0
     @State private var dtmfOpen = false
     @State private var transferOpen = false
     @State private var transferSessionId: String?
@@ -52,6 +64,8 @@ struct InCallView: View {
     @Environment(\.appLocale) private var appLocale
     @Environment(\.dynamicTypeSize) private var textSize
 
+    @Environment(\.workspaceZone) private var workspaceZone
+
     private func t(_ key: String) -> String { AppStrings.translate(appLocale, key) }
 
     private var compactHeight: Bool { vSizeClass == .compact }
@@ -80,16 +94,24 @@ struct InCallView: View {
             topBar
             if compactHeight {
                 ScrollView {
-                    details(avatar: .small)
+                    details(showsFace: true)
+                    workCard()
                     controls
                 }
             } else {
-                // The circle gives way first. The buttons never do.
+                // The circle gives way first, then the large clock. The buttons never do.
                 ViewThatFits(in: .vertical) {
-                    details(avatar: textSize.isAccessibilitySize ? nil : .large)
-                    details(avatar: textSize.isAccessibilitySize ? nil : .small)
-                    details(avatar: nil)
-                    ScrollView { details(avatar: nil) }
+                    about(showsFace: !textSize.isAccessibilitySize)
+                    about()
+                    about(isBrief: true)
+                    // What is booked may scroll. "New task" stays in sight.
+                    VStack(spacing: 0) {
+                        ScrollView {
+                            details(isBrief: true)
+                            workCard(offersTask: false)
+                        }
+                        workCard(showsLine: false)
+                    }
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 controls
@@ -154,6 +176,11 @@ struct InCallView: View {
             }
             noteLookupGaveUp = true
         }
+        .task(id: "\(conversationId ?? "") \(made)") {
+            guard let conversationId else { return work = nil }
+            await readWork(conversationId)
+        }
+        .newTaskSheet($newTask, graph: graph, companyId: companyId) { _ in made += 1 }
         .sheet(isPresented: $dtmfOpen) {
             if let featured {
                 DtmfSheet { digit in manager.dtmf(featured.id, digit: digit) }
@@ -190,17 +217,68 @@ struct InCallView: View {
         .padding(.top, 8)
     }
 
-    private enum AvatarSize: CGFloat { case small = 76, large = 112 }
+    /// Who is on the line, and above the buttons what they have booked.
+    private func about(showsFace: Bool = false, isBrief: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            details(showsFace: showsFace, isBrief: isBrief)
+            Spacer(minLength: 0)
+            workCard()
+        }
+    }
+
+    /// While a teammate is asked first, the call on top isn't the customer's.
+    @ViewBuilder
+    private func workCard(showsLine: Bool = true, offersTask: Bool = true) -> some View {
+        if let work, let featured, let conversationId, manager.consultation == nil {
+            let line = showsLine
+                ? CallWorkLine(work, me: userId, clock: TaskClock(in: workspaceZone), locale: appLocale)
+                : nil
+            let offersTask = offersTask && canWrite
+            if line != nil || offersTask {
+                CallWorkCard(
+                    line: line,
+                    offersTask: offersTask,
+                    onNewTask: { makeTask(of: featured, in: conversationId) },
+                    onOpen: { open($0, in: conversationId) }
+                )
+                .padding(.horizontal, 22)
+                .padding(.top, 12)
+            }
+        }
+    }
+
+    /// The conversation lists them all, where there is more than one.
+    private func open(_ line: CallWorkLine, in conversationId: String) {
+        if line.hasMore { openWork(conversationId) } else { openTask(line.taskId) }
+    }
+
+    private func makeTask(of call: CallSnapshot, in conversationId: String) {
+        guard let session = call.sessionId else { return }
+        newTask = .thisCall(session, from: call.peerName, conversationId: conversationId)
+    }
+
+    /// A call outlasts a weak signal, so it is read again rather than asked about.
+    private func readWork(_ conversationId: String) async {
+        if let picturedWork { work = picturedWork }
+        guard pictured == nil else { return }
+        while !Task.isCancelled {
+            if let read = await CallFacts.read(graph.api, companyId: companyId, conversationId: conversationId) {
+                work = read
+                return
+            }
+            try? await Task.sleep(for: .seconds(4))
+        }
+    }
 
     /// Who is on the line, and the calls on hold.
-    private func details(avatar: AvatarSize?) -> some View {
+    private func details(showsFace: Bool = false, isBrief: Bool = false) -> some View {
         VStack(spacing: 0) {
             Spacer().frame(height: 8)
 
             if let featured {
-                if let avatar {
-                    callerCircle(featured.peerName, size: avatar.rawValue)
-                    Spacer().frame(height: avatar == .small ? 10 : 20)
+                if showsFace {
+                    callerCircle(featured.peerName)
+                    Spacer().frame(height: 10)
                 }
                 let numberIsName = !featured.peerNumber.isEmpty
                     && (featured.peerName == featured.peerNumber || featured.peerName == formatPhone(featured.peerNumber))
@@ -217,17 +295,20 @@ struct InCallView: View {
                     // Large already. Any larger, a name takes the buttons' room.
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .padding(.horizontal, 22)
-                if !featured.peerNumber.isEmpty, !numberIsName {
-                    CopyablePhoneNumber(number: featured.peerNumber, minimumHeight: 44)
-                        .font(.golos(12.5))
-                        .foregroundStyle(BrandColor.muted600)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                        // The room to press lies partly under the name.
-                        .padding(.top, -8)
-                } else {
-                    Spacer().frame(height: 8)
+                let hasNumber = !featured.peerNumber.isEmpty && !numberIsName
+                let isOneLine = isBrief && !textSize.isAccessibilitySize
+                let layout = isOneLine ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 0))
+                layout {
+                    if hasNumber {
+                        CopyablePhoneNumber(number: featured.peerNumber, minimumHeight: 44)
+                            .font(.golos(12.5))
+                            .foregroundStyle(BrandColor.muted600)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    }
+                    CallPhaseLine(call: featured, isBrief: isBrief)
                 }
-                CallPhaseLine(call: featured)
+                // The room to press the number lies partly under the name.
+                .padding(.top, hasNumber ? -8 : 8)
             }
 
             Spacer().frame(height: 12)
@@ -262,8 +343,9 @@ struct InCallView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func callerCircle(_ name: String, size: CGFloat) -> some View {
-        ZStack {
+    private func callerCircle(_ name: String) -> some View {
+        let size: CGFloat = 76
+        return ZStack {
             Circle()
                 .stroke(BrandColor.lime.opacity(0.55), lineWidth: 2)
                 .frame(width: size + 18, height: size + 18)
@@ -437,13 +519,15 @@ private struct ControlToggle: View {
 /// "Incoming call" / "Calling…" / live timer / "On hold" / "Call ended".
 struct CallPhaseLine: View {
     let call: CallSnapshot
+    /// A low screen: a small clock, and nothing beside it.
+    var isBrief = false
 
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: 4) {
-            // With large words the running clock says it alone.
-            if call.phase != .active || call.activeSince == nil || !textSize.isAccessibilitySize {
+            // With large words, or little room, the running clock says it alone.
+            if call.phase != .active || call.activeSince == nil || !(isBrief || textSize.isAccessibilitySize) {
                 CallPhaseBadge(phase: call.phase)
             }
             if call.phase == .active, let anchor = call.activeSince {
@@ -451,7 +535,7 @@ struct CallPhaseLine: View {
                     Text(formatTimer(
                         elapsedMs: Int(context.date.timeIntervalSince(anchor) * 1000)
                     ))
-                    .font(.golos(48, weight: .regular))
+                    .font(.golos(isBrief ? 20 : 48, weight: .regular))
                     .foregroundStyle(BrandColor.ink)
                     .monospacedDigit()
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -847,15 +931,21 @@ func callsFixture(_ pictured: PicturedCall) -> SoftphoneSnapshot {
 /// The screen people see during a call, for the preview, the pictures and the
 /// #238 accessibility audit.
 @MainActor
-func inCallFixture(_ pictured: PicturedCall) -> some View {
+func inCallFixture(_ pictured: PicturedCall, work: CallFacts = .fixture(.visit)) -> some View {
     let graph = AppGraph()
     return InCallView(
         manager: CallsManager.get(graph: graph),
         service: CallsService(api: graph.api),
+        graph: graph,
         companyId: "co-preview",
+        userId: "user-1",
+        canWrite: true,
         openConversation: { _ in },
+        openWork: { _ in },
+        openTask: { _ in },
         onClose: {},
-        pictured: callsFixture(pictured)
+        pictured: callsFixture(pictured),
+        picturedWork: work
     )
 }
 
