@@ -316,6 +316,21 @@ const HELD_BESIDE: Readonly<Record<string, Readonly<Record<string, LouQuery>>>> 
   },
 };
 
+/**
+ * What a press takes in beyond the record it names, read into the card's mark and shown
+ * nowhere. Marking a conversation as read covers every text in it at the moment of the
+ * press, so the time of its newest one is part of what the person was shown: a text that
+ * came after the card moves the mark, and the press finds the card changed and does
+ * nothing. Read as the person, so what they may not open is not counted.
+ */
+export const LOU_TAKES_IN: Readonly<Record<string, { readonly table: string; readonly param: string; readonly read: LouQuery }>> = {
+  "POST /v1/conversations/:id/read": {
+    table: "conversations",
+    param: "id",
+    read: time(louSql`(select max(m.created_at) from messages as m where m.conversation_id = r.id)`),
+  },
+};
+
 /** One field of the record `r`, as the request would write it, or null where the reader holds no such thing. */
 function heldAs(table: string, field: string): LouQuery | null {
   const beside = own(own(HELD_BESIDE, table) ?? {}, field);
@@ -478,6 +493,23 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     return before;
   });
 
+  // What a press would take in beyond its record, one read a table. Nothing read, for a record that is gone or
+  // closed to this person, is not the same as a record with nothing in it.
+  const taking = new Map<string, { ids: Set<string>; read: LouQuery }>();
+  for (const proposal of proposals) {
+    const takes = own(LOU_TAKES_IN, proposal.op);
+    const id = takes === undefined ? undefined : proposal.ids[takes.param];
+    if (takes === undefined || id === undefined) continue;
+    const of = taking.get(takes.table) ?? { ids: new Set<string>(), read: takes.read };
+    of.ids.add(id);
+    taking.set(takes.table, of);
+  }
+  const taken = new Map<string, unknown>();
+  for (const [table, { ids, read: what }] of taking) {
+    const rows = await reader.read(louSql`select r.id::text as lou_id, ${what} as lou_takes from ${louName(table)} as r where r.id = any(${[...ids]}::uuid[])`);
+    for (const row of rows) if (typeof row.lou_id === "string") taken.set(`${table} ${row.lou_id}`, { at: row.lou_takes ?? null });
+  }
+
   // What every record named is called, one read a table.
   const named = proposals.map((proposal, index) => (LOU_CARD_NOT_YET.includes(proposal.op) ? new Map<string, Set<string>>() : namedBy(proposal, befores[index] ?? null)));
   const called = new Map<string, { called: LouCalled; part: string | null }>();
@@ -530,7 +562,10 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     const lookup: LouNames = { get: (id) => names.get(id) };
     const before = befores[index] ?? null;
     rows.sort(([one], [other]) => (one < other ? -1 : 1));
-    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency }), from };
+    // Only a press that takes something in has it in its mark: every other mark is made of what it was made of before.
+    const takes = own(LOU_TAKES_IN, proposal.op);
+    const took = takes === undefined ? {} : { takes: taken.get(`${takes.table} ${proposal.ids[takes.param] ?? ""}`) ?? null };
+    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency, ...took }), from };
   });
   return Promise.all(seen);
 }

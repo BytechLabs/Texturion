@@ -3378,6 +3378,36 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("does not mark as read a text that came after the card: the press finds the card changed", async () => {
+      clear();
+      restore();
+      const read = () => h.sql(`copy (select count(*) from public.conversation_reads where conversation_id = '${OPEN_TALK}' and user_id = '${MEMBER_ID}') to stdout;`).trim();
+      const LATER = "a text that came after the card";
+      const wipe = () =>
+        h.sql(`
+          delete from public.conversation_reads where conversation_id = '${OPEN_TALK}';
+          delete from public.messages where conversation_id = '${OPEN_TALK}' and body = '${LATER}';
+        `);
+      wipe();
+      try {
+        const [card] = await waiting("member", [proposal("POST /v1/conversations/:id/read", { id: OPEN_TALK })]);
+        expect(card?.card.title).toBe("Mark a conversation as read");
+        // The customer writes again before anybody presses.
+        h.sql(`
+          insert into public.messages (company_id, conversation_id, direction, status, body, created_at)
+          values ('${OURS}', '${OPEN_TALK}', 'inbound', 'received', '${LATER}', now() + interval '2 seconds');
+        `);
+        await expect(through(`sets/${card?.set}/press`, MEMBER_ID, { proposals: [card?.id] })).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(read()).toBe("0");
+        // Proposed again with that text in view, it goes through.
+        const [again] = await waiting("member", [proposal("POST /v1/conversations/:id/read", { id: OPEN_TALK })]);
+        await expect(through(`sets/${again?.set}/press`, MEMBER_ID, { proposals: [again?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(read()).toBe("1");
+      } finally {
+        wipe();
+      }
+    });
+
     it("moves a voicemail to the Trash with a press of its own and leaves the call, and marks every notification read the same way", async () => {
       clear();
       restore();

@@ -5,7 +5,7 @@ import { louShown } from "./lou-facts";
 import { louFieldTable, louPathTables } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
 import type { LouQuery, LouReader, LouRow } from "./lou-reader";
-import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, louSee } from "./lou-seen";
+import { LOU_CALLED, LOU_NAME_LENGTH, LOU_PART_OF, LOU_TAKES_IN, louSee } from "./lou-seen";
 
 const showing = { timezone: "America/Toronto", locale: "en" as const };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -442,6 +442,61 @@ describe("what a record holds now", () => {
     expect(reader.asked).toEqual([]);
     expect(seen?.before).toBeNull();
     expect(seen === undefined ? "none" : louCard(later, seen, showing)).toBeNull();
+  });
+});
+
+describe("what a press takes in beyond the record it names", () => {
+  const TALK = id(2);
+  const talk = { lou_id: TALK, name: "Avery Stone", line: "Main line", at: null };
+  /** A reader that hands back the newest text's time only to the read that asks for it, as the database does. */
+  const reader = (newest: string | null | undefined, asked: string[] = []): LouReader => {
+    const inner = reading({ conversations: newest === undefined ? [] : [{ ...talk, lou_takes: newest }] });
+    return {
+      read: async (query) => {
+        asked.push(query.text);
+        const rows = await inner.read(query);
+        return query.text.includes("as lou_takes") ? rows.map((row) => ({ lou_id: row.lou_id, lou_takes: row.lou_takes })) : rows.map(({ lou_takes: _left, ...row }) => row);
+      },
+    };
+  };
+  const mark = async (op: string, newest: string | null | undefined, asked: string[] = []) => {
+    const [seen] = await louSee([proposal(op, { id: TALK })], { reader: reader(newest, asked), showing, currency: "usd" });
+    return seen?.mark ?? "none";
+  };
+  const READ = "POST /v1/conversations/:id/read";
+
+  it("moves the mark of a card that marks a conversation as read when a text comes after it", async () => {
+    const first = await mark(READ, "2027-03-20T15:00:00Z");
+    await expect(mark(READ, "2027-03-20T15:00:00Z")).resolves.toBe(first);
+    await expect(mark(READ, "2027-03-20T15:00:01Z")).resolves.not.toBe(first);
+    // A conversation with no text is not one that cannot be read, and neither is one with a text.
+    const [empty, closed] = [await mark(READ, null), await mark(READ, undefined)];
+    expect(new Set([first, empty, closed]).size).toBe(3);
+  });
+
+  it("reads it as the person, by the conversation's own id, and shows it nowhere", async () => {
+    const asked: string[] = [];
+    await mark(READ, "2027-03-20T15:00:00Z", asked);
+    const read = asked.find((text) => text.includes("as lou_takes")) ?? "";
+    expect(read).toContain('(select max(m.created_at) from messages as m where m.conversation_id = r.id)');
+    expect(read).toContain('from "conversations" as r where r.id = any(');
+    const [seen] = await louSee([proposal(READ, { id: TALK })], { reader: reader("2027-03-20T15:00:00Z"), showing, currency: "usd" });
+    expect(seen?.before).toBeNull();
+    expect(JSON.stringify(louCard(proposal(READ, { id: TALK }), seen as never, showing))).not.toContain("2027");
+  });
+
+  it("is asked for the one press that takes in what the card did not show, and leaves every other mark as it was", async () => {
+    expect(Object.keys(LOU_TAKES_IN)).toEqual([READ]);
+    // Following a conversation takes in nothing: no such read is made, and a newer text moves nothing.
+    const asked: string[] = [];
+    const follow = await mark("PUT /v1/conversations/:id/follow", "2027-03-20T15:00:00Z", asked);
+    expect(asked.some((text) => text.includes("as lou_takes"))).toBe(false);
+    await expect(mark("PUT /v1/conversations/:id/follow", "2027-03-21T09:00:00Z")).resolves.toBe(follow);
+    // Every press named here is one Lou may propose, on the record its path names.
+    for (const [op, takes] of Object.entries(LOU_TAKES_IN)) {
+      expect(louProposable("owner").map((one) => one.op)).toContain(op);
+      expect(louPathTables(op)).toEqual([{ name: takes.param, table: takes.table }]);
+    }
   });
 });
 
