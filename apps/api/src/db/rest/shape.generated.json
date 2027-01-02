@@ -1099,6 +1099,7 @@
     "scheduled_messages_horizon_days": [{"args":[],"set":false,"saves":false,"returns":"value","table":null}],
     "scheduled_messages_per_company_cap": [{"args":[],"set":false,"saves":false,"returns":"value","table":null}],
     "scheduled_messages_per_thread_cap": [{"args":[],"set":false,"saves":false,"returns":"value","table":null}],
+    "search_line": [{"args":[["p_q","text",false],["p_texts","text[]",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "search_pattern": [{"args":[["p_query","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "search_text_snippet": [{"args":[["p_text","text",false],["p_query","text",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "search_tsquery": [{"args":[["p_query","text",false]],"set":false,"saves":false,"returns":"value","table":null}],

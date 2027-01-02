@@ -2384,6 +2384,8 @@ export interface SearchTaskHit {
   conversation_id: string | null;
   done: boolean;
   matched_at: string;
+  /** The line it was found by: a note on it, its description or address. Null when the title says it. */
+  matched_line?: string | null;
 }
 
 /**

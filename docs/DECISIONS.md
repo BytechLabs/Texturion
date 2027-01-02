@@ -12985,3 +12985,16 @@ visits and keep the third. So far that meant moving the day and then putting vis
   somewhere else says its day, so the exception is what stands out.
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
+
+## D374 - search finds what was written on a task
+
+A model number, a gate code or a measurement goes into a note on the task. A year later somebody asks for it, and no search
+looked there: not the box over everything, and not the one over the tasks.
+
+- **Both find a task by its notes**, as they do by its title, description and address. The list of tasks also takes a postal code.
+- **A hit says the line it was found by**, on two lines at most, so that the words aren't cut off: "Model GX-4471, ask for the
+  seal at the counter". A title that has the words needs no second line to explain it. Only the line is shown, not the whole note.
+- **Only "Done" is said of a task's state.** The phones said "Open task" on every row, and the website's inbox said nothing.
+- **Words that are really there come before a title that nearly has them.** An address used to come last of all.
+- One or two letters search titles and addresses only, because a note has them anyway.
+- A deleted note is never found, and who may not see a task doesn't see its notes here either.

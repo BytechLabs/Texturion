@@ -2541,17 +2541,17 @@ private struct SearchResultsPane: View {
                                     Text(task.title)
                                         .font(.golos(13, weight: .semibold))
                                         .foregroundStyle(BrandColor.ink)
-                                    Text(
-                                        task.done
-                                            ? AppStrings.translate(
-                                                appLocale, "inbox.taskDone"
-                                            )
-                                            : AppStrings.translate(
-                                                appLocale, "inbox.taskOpen"
-                                            )
-                                    )
-                                        .font(.golos(11))
-                                        .foregroundStyle(BrandColor.muted400)
+                                    if let line = task.matched_line {
+                                        Text(line)
+                                            .font(.golos(11.5))
+                                            .foregroundStyle(BrandColor.muted600)
+                                            .lineLimit(2)
+                                    }
+                                    if task.done {
+                                        Text(AppStrings.translate(appLocale, "inbox.taskDone"))
+                                            .font(.golos(11))
+                                            .foregroundStyle(BrandColor.muted400)
+                                    }
                                 }
                             }
                             .buttonStyle(.plain)

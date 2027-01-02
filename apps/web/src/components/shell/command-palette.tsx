@@ -497,8 +497,10 @@ export function CommandPalette() {
                 onSelect={() => go(`/tasks?task=${task.id}`)}
               >
                 <ListChecks className="size-4" strokeWidth={1.75} />
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {task.title}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{task.title}</span>
+                  {/* Under the title, so that the words it was found by are never cut off. */}
+                  {task.matched_line && <span className="line-clamp-2 text-muted-foreground">{task.matched_line}</span>}
                 </span>
                 {task.done && <Chip>{t("shell.chipDone")}</Chip>}
               </CommandItem>

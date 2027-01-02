@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "searchTaskNotes",
+      "date": "2027-01-02",
+      "href": "/tasks",
+      "en": {
+        "title": "Search finds what you wrote on a task",
+        "body": "A model number, a gate code or a measurement in a note on a task now comes up in search, and the result shows the line it is in."
+      },
+      "fr": {
+        "title": "La recherche trouve vos notes de tâche",
+        "body": "Un numéro de modèle, un code d’entrée ou une mesure notés sur une tâche apparaissent maintenant dans la recherche, avec la ligne où ils se trouvent."
+      }
+    },
+    {
       "id": "passkeys",
       "date": "2027-01-02",
       "href": "/settings/account",
