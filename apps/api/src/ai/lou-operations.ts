@@ -612,6 +612,7 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
 
   theirs("keys_and_apps", "API keys", "apiKeys:api-key-create", ["POST /v1/api-keys", "DELETE /v1/api-keys/:id"]),
   theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
+  theirs("keys_and_apps", "Disconnecting a connected app", "webhooks:webhook-add", ["POST /v1/app-connections/:id/disconnect"]),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",

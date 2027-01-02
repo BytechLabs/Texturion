@@ -1,6 +1,7 @@
 package com.loonext.android.features.foryou
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhoneMissed
@@ -16,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.loonext.android.core.dashboard.NeedsYou
 import com.loonext.android.core.i18n.t
 import com.loonext.android.core.model.ForYouFollowUp
@@ -102,8 +105,9 @@ private fun ReminderRow(reminder: ForYouFollowUp, onOpen: () -> Unit, onDone: ()
 
 /** Quiet, because it is a fact and not a new customer. */
 @Composable
-private fun UntakenChip() = DsChip(
-    t("thread.unassigned"),
+private fun QuietChip(says: String) = DsChip(
+    says,
+    Modifier.widthIn(max = 160.dp * LocalDensity.current.fontScale),
     container = MaterialTheme.colorScheme.surfaceContainerHigh,
     content = MaterialTheme.colorScheme.onSurfaceVariant,
 )
@@ -125,8 +129,13 @@ private fun WaitingRow(need: NeedRow.Waiting, onOpen: () -> Unit) {
         detailColor = if (missed == null && !failed) MaterialTheme.colorScheme.onSurfaceVariant else missedInk(),
         at = need.at,
         chip = when {
+            need.offToday != null -> ({
+                // The first name alone, so the customer's own name keeps its room.
+                val first = need.offToday.trim().substringBefore(' ').ifEmpty { t("settingsMore.aTeammateCapital") }
+                QuietChip(t("inbox.forYouOff", "name" to first))
+            })
             need.isNew -> ({ DsChip(t("inbox.forYouNewLead")) })
-            need.isUntaken -> ({ UntakenChip() })
+            need.isUntaken -> ({ QuietChip(t("thread.unassigned")) })
             else -> null
         },
         sign = when {

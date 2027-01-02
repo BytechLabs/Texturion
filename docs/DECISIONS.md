@@ -12731,6 +12731,15 @@ reads "Ask, or say what to change".
 - **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
 - **The phones get the same chat next.** Lou stays off for everybody until then.
 
+## D350 - For you shows the customers of somebody who is off today (extends D347)
+
+When somebody has a day off, the crew hears about a new text from one of their customers (D347). But For you didn't show it to anybody else, so whoever missed the alert, or started later, never knew that a customer waits.
+
+- **A customer who waits for somebody with time off today is in everybody else's For you**, among the other customers who wait, with "Sam is off" beside the name. It takes the place of "Unassigned" and "New lead".
+- **Nothing is handed over.** The conversation stays theirs, and is gone from the others' list as soon as somebody answers or the day is over. Who can't see the number doesn't see it here either.
+- **Only time off counts**, as for the alerts: not the hours somebody works, and not that they haven't looked at their phone.
+- They are counted in the number at the top and in the morning's message. An app that was installed before counts what it shows.
+
 ## D324 - Lou may propose anything a person can do, and what it never does is a short list (amends D267)
 
 Lou's list worked the wrong way round. A new button was not Lou's until somebody added it, so Lou could do what had been thought of and nothing else. A helper that does some things and refuses others without saying why has to be learned like a menu, and nobody wants to.
