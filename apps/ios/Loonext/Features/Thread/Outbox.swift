@@ -1,9 +1,16 @@
 import Foundation
 import Observation
 
-/// D226: what a row in the outbox is.
+/// D226: what a row in the outbox is. D351: `firstText` starts a conversation and `task` is a new task.
 enum QueuedKind: String, Codable, CaseIterable, Sendable {
-    case text, note, done, checklist
+    case text, note, done, checklist, firstText, task
+}
+
+/// A new task as the server is asked for it.
+struct QueuedTask: Codable, Equatable, Sendable {
+    let body: JSONValue
+    /// Tags typed by name, which can only be added once the task exists.
+    var newTags: [String] = []
 }
 
 /// An outgoing message is saved before contacting the server. A refusal blocks
@@ -14,7 +21,7 @@ struct QueuedSend: Codable, Equatable, Identifiable, Sendable {
     let companyId: String
     /// Empty for a task that has no conversation.
     let conversationId: String
-    let body: String
+    var body: String
     /// ISO-8601, when the person actually pressed send.
     let createdAt: String
     /// Flush attempts so far — surfaced so a stuck row can be seen, not hidden.
@@ -59,9 +66,18 @@ struct QueuedSend: Codable, Equatable, Identifiable, Sendable {
     var workPhase: String? = nil
     /// The note is on the server. `media` is the files it still waits for.
     var savedNoteId: String? = nil
+    /// Who a first text is for, or what a new task is called.
+    var title: String? = nil
+    /// A first text, without its photos: those are in `media`.
+    var firstText: ComposeBody? = nil
+    /// It was turned down only because it is night where the customer is.
+    var asksAboutNight: Bool? = nil
+    var task: QueuedTask? = nil
 
     var what: QueuedKind { kind ?? .text }
     var id: String { localId }
+    /// When a first text was asked to go out. Nil when that is as soon as it can.
+    var goesAt: Date? { firstText?.send_at.flatMap(parseSnoozeInstant) }
 }
 
 /// One queued photo: a file in this app's container, plus what it is.
@@ -194,6 +210,15 @@ final class Outbox {
         row.media = row.media.filter { readMedia(localId, $0) != nil }
         // They have been told it is old and chose to send it, so it must not stop again for that.
         row.staleAcknowledged = true
+        if let goesAt = row.goesAt, goesAt < Date() {
+            // Its time went by while there was no signal, so now it goes at once, and asks if it is night.
+            row.firstText?.send_at = nil
+            row.firstText?.quiet_hours_confirmed = nil
+        } else if row.asksAboutNight == true {
+            // Sending it again after being told it is night there is the yes that was asked for.
+            row.firstText?.quiet_hours_confirmed = true
+        }
+        row.asksAboutNight = nil
         return put(row) ? row : nil
     }
 
@@ -403,7 +428,8 @@ final class OutboxFlusher {
                 continue
             }
             // Old enough that sending it is a decision rather than a delivery.
-            if agesOut, !item.staleAcknowledged, agedOut(item, now()) {
+            // One with its own time is as new as that time, and the server says when it has passed.
+            if agesOut, !item.staleAcknowledged, item.goesAt == nil, agedOut(item, now()) {
                 var stale = item
                 stale.blocked = true
                 stale.lastError = AppStrings.translate(currentLocale(), "thread.outboxStale")

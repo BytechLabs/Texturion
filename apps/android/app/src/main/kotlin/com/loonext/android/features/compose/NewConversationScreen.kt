@@ -196,8 +196,9 @@ fun NewConversationScreen(
             selectedContact = selectedContact,
             onContactChange = { selectedContact = it },
             onCreated = onCreated,
-            onKept = {
-                graph.taskNotices.tryEmit(TaskNotice(AppStrings.translate(locale, "thread.keptText")))
+            onKept = { isForLater ->
+                val said = if (isForLater) "thread.keptLaterText" else "thread.keptText"
+                graph.taskNotices.tryEmit(TaskNotice(AppStrings.translate(locale, said)))
                 onBack()
             },
             onBack = onBack,
@@ -223,7 +224,7 @@ private fun NewConversationLoaded(
     onContactChange: (Contact?) -> Unit,
     onCreated: (String) -> Unit,
     /** No signal: the phone keeps it and sends it later. */
-    onKept: () -> Unit,
+    onKept: (isForLater: Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     prefillRecipient: String? = null,
@@ -335,7 +336,7 @@ private fun NewConversationLoaded(
                 sending = false
                 lastIntent = null
                 composer.clearForSend()
-                if (result == null) onKept() else onCreated(result.conversation.id)
+                if (result == null) onKept(body.send_at != null) else onCreated(result.conversation.id)
             } catch (cause: Exception) {
                 handleFailure(cause, body)
             }

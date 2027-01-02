@@ -290,6 +290,23 @@ class OutboxWorkTest {
     }
 
     @Test
+    fun `one whose time went by with no signal goes at once when it is sent again`() = runTest {
+        signal = false
+        val text = firstText.copy(send_at = "2026-12-26T09:00:00Z", quiet_hours_confirmed = true)
+        outbox.sendFirstText("co1", text, "Maria Alvarez", emptyList(), "k1")
+        signal = true
+        answer = { MockResponse(code = 422, body = """{"error":{"code":"validation_failed","message":"That time has already passed."}}""") }
+        outbox.flush()
+        assertTrue(store.rows.single().blocked)
+
+        answer = { MockResponse(code = 201, body = conversation) }
+        outbox.retry("k1")
+        assertTrue("send_at" !in requests.last().body)
+        assertTrue("quiet_hours_confirmed" !in requests.last().body)
+        assertTrue(store.rows.isEmpty())
+    }
+
+    @Test
     fun `a new task with no signal is made later with its new tag`() = runTest {
         signal = false
         assertNull(makeTask())

@@ -10,6 +10,19 @@
   ],
   "entries": [
     {
+      "id": "startWithNoSignal",
+      "date": "2027-01-02",
+      "href": "/tasks",
+      "en": {
+        "title": "No signal? Keep working",
+        "body": "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list."
+      },
+      "fr": {
+        "title": "Pas de réseau ? Continuez",
+        "body": "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste."
+      }
+    },
+    {
       "id": "runningLate",
       "date": "2027-01-01",
       "href": "/tasks/planner",

@@ -17,6 +17,8 @@ final class OutboxCoordinator {
     /// Ticks somebody is still looking at. They are told on the screen, not by a notification.
     private var watched: Set<String> = []
     private var refusals: [String: Error] = [:]
+    /// What came back for a row somebody is still looking at.
+    private var answers: [String: any Sendable] = [:]
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     private lazy var textFlusher = flusher(agesOut: true) { [weak self] row in
@@ -30,6 +32,13 @@ final class OutboxCoordinator {
     }
     private lazy var noteFlusher = flusher(agesOut: false) { [weak self] row in
         await self?.sendNote(row) ?? .unreachable("")
+    }
+
+    private lazy var firstTextFlusher = flusher(agesOut: true) { [weak self] row in
+        await self?.sendFirstText(row) ?? .unreachable("")
+    }
+    private lazy var taskFlusher = flusher(agesOut: false) { [weak self] row in
+        await self?.sendTask(row) ?? .unreachable("")
     }
 
     init(
@@ -47,9 +56,9 @@ final class OutboxCoordinator {
         store.pruneMedia()
     }
 
-    /// What goes by itself once it is written. A tick is sent where it is made.
+    /// What goes by itself once it is written. The rest is sent where it is made.
     var pendingIds: Set<String> {
-        Set(store.all().filter { !$0.blocked && $0.what != .done && $0.what != .checklist }.map(\.localId))
+        Set(store.all().filter { !$0.blocked && ($0.what == .text || $0.what == .note) }.map(\.localId))
     }
 
     /// Something was done with no signal, and is waiting for one.
@@ -73,6 +82,8 @@ final class OutboxCoordinator {
         case .note: noteFlusher
         case .done: tickFlusher
         case .checklist: checklistFlusher
+        case .firstText: firstTextFlusher
+        case .task: taskFlusher
         }
     }
 
@@ -188,12 +199,59 @@ final class OutboxCoordinator {
         }
     }
 
+    /// D351: starts a conversation with `to`. Nil when there is no signal: the phone has kept it and
+    /// sends it by itself. It throws when the server said no, and then nothing is kept.
+    func sendFirstText(
+        companyId: String, text: ComposeBody, to: String, photos: [OutboxMediaBytes], idempotencyKey: String
+    ) async throws -> ComposeResult? {
+        var row = start(.firstText, companyId: companyId, title: to, idempotencyKey: idempotencyKey)
+        row.body = text.body
+        row.firstText = text
+        guard try await sendNow(row, photos: photos) else {
+            var whole = text
+            whole.media = outbound(photos)
+            return try await repository.compose(
+                companyId: companyId, body: whole, idempotencyKey: idempotencyKey, expectedUserId: row.ownerUserId
+            )
+        }
+        return answers.removeValue(forKey: row.localId) as? ComposeResult
+    }
+
+    /// D351: makes a task, or answers nil when the phone has kept it for when there is a signal.
+    func createTask(
+        companyId: String, title: String, task: QueuedTask, idempotencyKey: String
+    ) async throws -> TaskRowPatch? {
+        var row = start(.task, companyId: companyId, title: title, idempotencyKey: idempotencyKey)
+        row.task = task
+        guard try await sendNow(row) else {
+            return try await tasks.create(
+                companyId: companyId, body: task.body, idempotencyKey: idempotencyKey, expectedUserId: row.ownerUserId
+            )
+        }
+        return answers.removeValue(forKey: row.localId) as? TaskRowPatch
+    }
+
+    private func start(
+        _ kind: QueuedKind, companyId: String, title: String, idempotencyKey: String
+    ) -> QueuedSend {
+        QueuedSend(
+            localId: idempotencyKey,
+            companyId: companyId,
+            conversationId: "",
+            body: "",
+            createdAt: ISO8601DateFormatter().string(from: Date()),
+            ownerUserId: sessionStore.current()?.userId,
+            kind: kind,
+            title: title
+        )
+    }
+
     /// Keeps a row, tries it, and throws what the server said if that was no. False when this
     /// phone couldn't keep it.
-    private func sendNow(_ row: QueuedSend) async throws -> Bool {
+    private func sendNow(_ row: QueuedSend, photos: [OutboxMediaBytes] = []) async throws -> Bool {
         watched.insert(row.localId)
         defer { watched.remove(row.localId) }
-        guard row.ownerUserId != nil, store.put(row) else { return false }
+        guard row.ownerUserId != nil, store.enqueue(row, media: photos) else { return false }
         await flush(row.what)
         if let refusal = refusals.removeValue(forKey: row.localId) { throw refusal }
         return true
@@ -204,10 +262,14 @@ final class OutboxCoordinator {
     }
 
     private func wasRefused(_ row: QueuedSend) {
-        if row.what == .done || row.what == .checklist {
-            store.remove(row.localId)
-            if watched.contains(row.localId) { return }
+        let isWatched = watched.contains(row.localId)
+        switch row.what {
+        case .done, .checklist: store.remove(row.localId)
+        // Whoever still has the form open is told there, and keeps what they typed.
+        case .firstText, .task: if isWatched { store.remove(row.localId) }
+        case .text, .note: break
         }
+        if isWatched { return }
         showNotice(for: row)
     }
 
@@ -232,19 +294,27 @@ final class OutboxCoordinator {
         UIApplication.shared.endBackgroundTask(task)
     }
 
-    private func sendText(_ row: QueuedSend) async -> SendOutcome {
-        let media = row.media.compactMap { queued in
-            store.readMedia(row.localId, queued).map {
-                OutboundMedia(content_type: queued.contentType, base64: $0.base64EncodedString())
-            }
+    private func photos(of row: QueuedSend) -> [OutboxMediaBytes] {
+        row.media.compactMap { queued in
+            store.readMedia(row.localId, queued).map { OutboxMediaBytes(contentType: queued.contentType, bytes: $0) }
         }
-        guard media.count == row.media.count else { return .refused(mediaLost) }
+    }
+
+    private func outbound(_ photos: [OutboxMediaBytes]) -> [OutboundMedia]? {
+        photos.isEmpty ? nil : photos.map {
+            OutboundMedia(content_type: $0.contentType, base64: $0.bytes.base64EncodedString())
+        }
+    }
+
+    private func sendText(_ row: QueuedSend) async -> SendOutcome {
+        let photos = photos(of: row)
+        guard photos.count == row.media.count else { return .refused(mediaLost) }
         do {
             _ = try await repository.send(
                 companyId: row.companyId,
                 conversationId: row.conversationId,
                 body: row.body,
-                media: media.isEmpty ? nil : media,
+                media: outbound(photos),
                 idempotencyKey: row.localId,
                 templateId: row.templateId,
                 templateEdited: row.templateEdited ?? false,
@@ -254,6 +324,72 @@ final class OutboxCoordinator {
         } catch {
             return outcome(of: error)
         }
+    }
+
+    private func sendFirstText(_ row: QueuedSend) async -> SendOutcome {
+        guard var text = row.firstText else { return .sent }
+        let photos = photos(of: row)
+        guard photos.count == row.media.count else { return .refused(mediaLost) }
+        text.media = outbound(photos)
+        do {
+            try await keepAnswer(to: row) {
+                try await repository.compose(
+                    companyId: row.companyId, body: text, idempotencyKey: row.localId, expectedUserId: row.ownerUserId
+                )
+            }
+            return .sent
+        } catch {
+            noteRefusal(error, of: row)
+            var asks = row
+            asks.asksAboutNight = true
+            let isNight = (error as? ApiError)?.code == ApiErrorCode.quietHoursConfirmationRequired
+            guard isNight, store.replaceIfUnchanged(row, with: asks) else { return outcome(of: error) }
+            return outcome(of: error, progress: asks)
+        }
+    }
+
+    private func sendTask(_ row: QueuedSend) async -> SendOutcome {
+        guard let task = row.task else { return .sent }
+        do {
+            let made = try await keepAnswer(to: row) {
+                try await tasks.create(
+                    companyId: row.companyId, body: task.body, idempotencyKey: row.localId, expectedUserId: row.ownerUserId
+                )
+            }
+            // The form adds them itself while it is open, and says so when one can't be.
+            guard let made, !watched.contains(row.localId) else { return .sent }
+            for name in task.newTags {
+                do {
+                    _ = try await tasks.addTag(companyId: row.companyId, taskId: made.id, tagId: nil, name: name)
+                } catch where isOutOfReach(error) {
+                    // The same key finds the task again, so this only tries the tag again.
+                    throw error
+                } catch {}
+            }
+            return .sent
+        } catch {
+            noteRefusal(error, of: row)
+            return outcome(of: error)
+        }
+    }
+
+    /// An answer that can't be read still means it was done. Somebody waiting for it is told.
+    @discardableResult
+    private func keepAnswer<Answer: Sendable>(
+        to row: QueuedSend, _ send: () async throws -> Answer
+    ) async throws -> Answer? {
+        do {
+            let answer = try await send()
+            if watched.contains(row.localId) { answers[row.localId] = answer }
+            return answer
+        } catch let error as ApiDecodeError {
+            noteRefusal(error, of: row)
+            return nil
+        }
+    }
+
+    private func noteRefusal(_ error: Error, of row: QueuedSend) {
+        if !isOutOfReach(error), watched.contains(row.localId) { refusals[row.localId] = error }
     }
 
     private func sendTick(_ row: QueuedSend) async -> SendOutcome {
@@ -267,7 +403,7 @@ final class OutboxCoordinator {
             )
             return .sent
         } catch {
-            if !isOutOfReach(error), watched.contains(row.localId) { refusals[row.localId] = error }
+            noteRefusal(error, of: row)
             return outcome(of: error)
         }
     }
@@ -280,7 +416,7 @@ final class OutboxCoordinator {
             )
             return .sent
         } catch {
-            if !isOutOfReach(error), watched.contains(row.localId) { refusals[row.localId] = error }
+            noteRefusal(error, of: row)
             return outcome(of: error)
         }
     }
@@ -376,7 +512,7 @@ final class OutboxCoordinator {
     }
 
     private func noticeTag(_ row: QueuedSend) -> String {
-        outboxNoticeTag(row.conversationId.isEmpty ? row.taskId ?? "" : row.conversationId)
+        outboxNoticeTag(row.conversationId.isEmpty ? row.taskId ?? row.localId : row.conversationId)
     }
 
     private func showNotice(for row: QueuedSend) {
@@ -388,6 +524,8 @@ final class OutboxCoordinator {
         case .text: ("thread.outboxNotSent", "thread.outboxNoticeBody")
         case .note: ("thread.outboxNoteNotSaved", "thread.outboxNoteNoticeBody")
         case .done, .checklist: ("thread.outboxTickNotSaved", "thread.outboxTickNoticeBody")
+        case .firstText: ("thread.outboxNotSent", "thread.outboxFirstTextNoticeBody")
+        case .task: ("thread.outboxTaskNotAdded", "thread.outboxTaskNoticeBody")
         }
         let locale = UiLocaleStore.shared.resolved
         let content = UNMutableNotificationContent()
@@ -395,7 +533,7 @@ final class OutboxCoordinator {
         content.body = AppStrings.translate(locale, words.body)
         content.sound = .default
         content.userInfo = [
-            "url": AppConfig.appOrigin.appendingPathComponent(isInThread ? "inbox" : "tasks")
+            "url": AppConfig.appOrigin.appendingPathComponent(isInThread || row.what == .firstText ? "inbox" : "tasks")
                 .appendingPathComponent(isInThread ? row.conversationId : row.taskId ?? "").absoluteString,
             "tag": tag,
         ]

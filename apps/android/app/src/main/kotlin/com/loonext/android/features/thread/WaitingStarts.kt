@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.AppGraph
+import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.i18n.t
 import com.loonext.android.features.tasks.TASK_CIRCLE
 import com.loonext.android.features.tasks.TASK_SIDE
@@ -46,6 +47,8 @@ import com.loonext.android.ui.common.SecondaryButton
 import com.loonext.android.ui.common.SectionHeader
 import com.loonext.android.ui.common.announcesChanges
 import com.loonext.android.ui.common.asHeading
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 private val DELETE = listOf(RecordAction("delete", "common.delete", ActionGroup.DANGER, destructive = true))
@@ -140,7 +143,9 @@ private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> U
             )
             if (isText) {
                 Text(
-                    row.body,
+                    // The list under it says the same about a first text with a time.
+                    row.goesAt?.takeUnless { row.blocked }?.atZone(ZoneId.systemDefault())
+                        ?.let { t("inbox.rowScheduledFor", "when" to sendAtLabel(it, LocalAppLocale.current)) } ?: row.body,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -150,7 +155,15 @@ private fun WaitingStart(row: QueuedSend, onRetry: () -> Unit, onDelete: () -> U
             if (row.blocked) {
                 Text(row.lastError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = color)
                 SecondaryButton(onClick = onRetry, compact = true) {
-                    Text(t(if (row.asksAboutNight) "thread.sendAnyway" else "common.retry"))
+                    Text(
+                        t(
+                            when {
+                                row.goesAt?.isBefore(Instant.now()) == true -> "thread.sendNow"
+                                row.asksAboutNight -> "thread.sendAnyway"
+                                else -> "common.retry"
+                            },
+                        ),
+                    )
                 }
             }
         }

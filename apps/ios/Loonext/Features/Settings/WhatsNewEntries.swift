@@ -2,6 +2,11 @@
 /// Newest first, the newest 12.
 let whatsNewGeneratedEntries: [WhatsNewEntry] = [
     WhatsNewEntry(
+        date: "2027-01-02",
+        title: "whatsNew.startWithNoSignalTitle",
+        body: "whatsNew.startWithNoSignalBody"
+    ),
+    WhatsNewEntry(
         date: "2027-01-01",
         title: "whatsNew.runningLateTitle",
         body: "whatsNew.runningLateBody"
@@ -55,10 +60,5 @@ let whatsNewGeneratedEntries: [WhatsNewEntry] = [
         date: "2026-12-28",
         title: "whatsNew.doneSaysWhenTitle",
         body: "whatsNew.doneSaysWhenBody"
-    ),
-    WhatsNewEntry(
-        date: "2026-12-28",
-        title: "whatsNew.deletedTasksComeBackTitle",
-        body: "whatsNew.deletedTasksComeBackBody"
     ),
 ]

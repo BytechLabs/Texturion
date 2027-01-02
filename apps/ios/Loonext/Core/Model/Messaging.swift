@@ -695,7 +695,7 @@ struct GalleryItem: Codable, Sendable {
 }
 
 /// Outbound media item for compose/send (base64 inline, jpeg/png/gif ≤1MB).
-struct OutboundMedia: Codable, Sendable {
+struct OutboundMedia: Codable, Equatable, Sendable {
     let content_type: String
     let base64: String
 }

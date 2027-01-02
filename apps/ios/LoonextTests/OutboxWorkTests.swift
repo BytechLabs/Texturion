@@ -65,6 +65,16 @@ private actor PatchyServer: HTTPClient {
         if path == "/v1/attachments" {
             return #"{"id":"a1","owner_type":"note","owner_id":"n1","created_at":"2026-12-25T10:00:00Z"}"#
         }
+        if path == "/v1/conversations" {
+            return #"""
+            {"conversation":{"id":"c9","company_id":"c1","contact_id":"p9","phone_number_id":"n1","status":"open",
+            "is_spam":false,"last_message_at":"2026-12-25T12:00:00Z","created_at":"2026-12-25T12:00:00Z",
+            "updated_at":"2026-12-25T12:00:00Z"}}
+            """#
+        }
+        if path == "/v1/tasks" {
+            return #"{"id":"t9","title":"Order the valve","updated_at":"2026-12-25T12:00:00Z"}"#
+        }
         return "{}"
     }
 }
@@ -263,5 +273,117 @@ final class OutboxWorkTests: XCTestCase {
             .padding(.top, 16)
             .background(BrandColor.talk)
         }
+    }
+
+    // MARK: - A first text and a new task (D351)
+
+    private func sendFirst(at time: String? = nil, confirmed: Bool? = nil) async throws -> ComposeResult? {
+        try await outbox.sendFirstText(
+            companyId: "c1",
+            text: ComposeBody(
+                contact_id: nil, phone_e164: "+14165550142", phone_number_id: "n1", body: "Hi, it's Sam.",
+                quiet_hours_confirmed: confirmed, media: nil, send_at: time
+            ),
+            to: "Maria Alvarez",
+            photos: [OutboxMediaBytes(contentType: "image/jpeg", bytes: Data([1, 2]))],
+            idempotencyKey: "k1"
+        )
+    }
+
+    private func makeTask() async throws -> TaskRowPatch? {
+        try await outbox.createTask(
+            companyId: "c1", title: "Order the valve",
+            task: QueuedTask(body: ["title": "Order the valve"], newTags: ["parts"]), idempotencyKey: "k2"
+        )
+    }
+
+    private func lastText() async throws -> ComposeBody {
+        let sent = await server.seen.last
+        return try JSONDecoder().decode(ComposeBody.self, from: Data(try XCTUnwrap(sent).body.utf8))
+    }
+
+    func testAFirstTextWithNoSignalIsKeptWithItsPhotoAndGoesOnceThereIsOne() async throws {
+        await server.set { _, _ in .dropped }
+        let answer = try await sendFirst()
+        XCTAssertNil(answer)
+        XCTAssertEqual(store.waitingStarts(.firstText, companyId: "c1", userId: "u1").map(\.title), ["Maria Alvarez"])
+
+        await server.set { _, _ in .ok }
+        await outbox.flush(.firstText)
+        let sent = await server.seen
+        XCTAssertEqual(sent.map(\.path), ["/v1/conversations"])
+        XCTAssertEqual(sent.map(\.key), ["k1"])
+        let text = try await lastText()
+        XCTAssertEqual(text.media?.map(\.base64), ["AQI="])
+        XCTAssertEqual(text.phone_e164, "+14165550142")
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testAFirstTextIsAnsweredAtOnceAndOneTurnedDownIsNotKept() async throws {
+        let answer = try await sendFirst()
+        XCTAssertEqual(answer?.conversation.id, "c9")
+
+        await server.set { _, _ in .refused(403, "forbidden") }
+        do {
+            _ = try await sendFirst()
+            XCTFail("the refusal has to reach the form")
+        } catch {
+            XCTAssertEqual((error as? ApiError)?.code, "forbidden")
+        }
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    /// Waits for the row to be gone, since asking again goes by itself.
+    private func sendAgain() async throws {
+        await server.set { _, _ in .ok }
+        outbox.retry("k1")
+        await outbox.flush(.firstText)
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testOneThatWouldArriveAtNightWaitsForAYesAndSendingItAgainIsThatYes() async throws {
+        await server.set { _, _ in .dropped }
+        _ = try await sendFirst()
+        await server.set { _, _ in .refused(409, "quiet_hours_confirmation_required") }
+        await outbox.flush(.firstText)
+        let kept = try XCTUnwrap(store.all().first)
+        XCTAssertTrue(kept.blocked)
+        XCTAssertEqual(kept.asksAboutNight, true)
+
+        try await sendAgain()
+        let text = try await lastText()
+        XCTAssertEqual(text.quiet_hours_confirmed, true)
+    }
+
+    func testOneWhoseTimeWentByGoesAtOnceWhenItIsSentAgain() async throws {
+        await server.set { _, _ in .dropped }
+        _ = try await sendFirst(at: "2026-12-26T09:00:00Z", confirmed: true)
+        await server.set { _, _ in .refused(422, "validation_failed") }
+        await outbox.flush(.firstText)
+
+        try await sendAgain()
+        let text = try await lastText()
+        XCTAssertNil(text.send_at)
+        XCTAssertNil(text.quiet_hours_confirmed)
+    }
+
+    func testANewTaskWithNoSignalIsMadeLaterWithItsNewTag() async throws {
+        await server.set { _, _ in .dropped }
+        let answer = try await makeTask()
+        XCTAssertNil(answer)
+        await server.set { _, _ in .ok }
+        await outbox.flush(.task)
+        let sent = await server.seen
+        XCTAssertEqual(sent.map(\.path), ["/v1/tasks", "/v1/tasks/t9/tags"])
+        XCTAssertEqual(sent.first?.key, "k2")
+        XCTAssertTrue(store.all().isEmpty)
+    }
+
+    func testATaskMadeWithASignalIsAnsweredAtOnceAndItsFormAddsTheNewTag() async throws {
+        let made = try await makeTask()
+        XCTAssertEqual(made?.id, "t9")
+        let paths = await server.seen.map(\.path)
+        XCTAssertEqual(paths, ["/v1/tasks"])
+        XCTAssertTrue(store.all().isEmpty)
     }
 }

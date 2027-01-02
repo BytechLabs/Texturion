@@ -114,8 +114,11 @@ class WaitingStartsTest {
         compose.keepPicture("waiting-first-text")
 
         press("Maria Alvarez")
+        waitFor("Delete")
+        compose.keepPicture("waiting-first-text-menu")
         press("Delete")
         waitFor("It hasn’t been sent.")
+        compose.keepPicture("waiting-first-text-delete")
         press("Delete")
         waitUntil { kept().isEmpty() && !shows("Maria Alvarez") }
     }
@@ -128,6 +131,8 @@ class WaitingStartsTest {
                 row("1", QueuedKind.FIRST_TEXT, "Marie-Christine Thibodeau-Lafleur", words)
                     .copy(blocked = true, asksAboutNight = true, lastError = "Il est environ 22 h pour ce client."),
                 row("2", QueuedKind.FIRST_TEXT, "(514) 555-0142", words),
+                row("3", QueuedKind.FIRST_TEXT, "Omar Haddad", words)
+                    .copy(firstText = ComposeBody(phone_number_id = "n1", body = words, send_at = "2031-01-06T14:00:00Z")),
             ),
             dark = true, locale = "fr-CA", fontScale = 1.6f,
         )

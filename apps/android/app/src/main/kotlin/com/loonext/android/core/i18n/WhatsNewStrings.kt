@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.startWithNoSignalTitle" to "No signal? Keep working",
+        "whatsNew.startWithNoSignalBody" to "In the phone apps you can now add a task or text somebody new with no signal. It is saved on your phone and goes by itself once there is one. Until then it waits at the top of your list.",
         "whatsNew.runningLateTitle" to "Running late? Move the rest of your day",
         "whatsNew.runningLateBody" to "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
         "whatsNew.worksAloneTitle" to "Simpler when you work alone",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.askedBeforeTextingBody" to "Move, delete or restore a visit and nothing goes to the customer by itself. You see the text first and can change it. Then press Send or Don’t send. If you do neither, it waits in the conversation.",
         "whatsNew.doneSaysWhenTitle" to "See when work was finished",
         "whatsNew.doneSaysWhenBody" to "A finished task says the day and time it was done, and by whom. What was finished last is on top, in Tasks and on the customer’s page. Handy when a customer calls about it, or when you send the bill.",
-        "whatsNew.deletedTasksComeBackTitle" to "Bring back a deleted task",
-        "whatsNew.deletedTasksComeBackBody" to "Deleted a task by mistake? Press Undo, or open the Trash within 30 days and restore it. It comes back with its notes, photos and visits.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.startWithNoSignalTitle" to "Pas de réseau ? Continuez",
+        "whatsNew.startWithNoSignalBody" to "Dans les applis, ajoutez une tâche ou écrivez à quelqu’un de nouveau même sans réseau. C’est enregistré sur le téléphone et envoyé dès que le réseau revient. D’ici là, vous le voyez en haut de la liste.",
         "whatsNew.runningLateTitle" to "En retard ? Repoussez le reste de la journée",
         "whatsNew.runningLateBody" to "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
         "whatsNew.worksAloneTitle" to "Plus simple quand il n’y a que vous",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.askedBeforeTextingBody" to "Déplacez, supprimez ou restaurez une visite : rien ne part tout seul. Vous voyez le texto et pouvez le modifier, puis touchez Envoyer ou Ne pas envoyer. Sans réponse, il attend dans la conversation.",
         "whatsNew.doneSaysWhenTitle" to "Voyez quand le travail a été terminé",
         "whatsNew.doneSaysWhenBody" to "Une tâche terminée dit le jour, l’heure et par qui. La dernière terminée est en haut, dans Tâches et sur la page du client. Pratique quand un client appelle à ce sujet ou quand vous envoyez la facture.",
-        "whatsNew.deletedTasksComeBackTitle" to "Récupérez une tâche supprimée",
-        "whatsNew.deletedTasksComeBackBody" to "Tâche supprimée par erreur ? Touchez Annuler, ou restaurez-la depuis la corbeille dans les 30 jours. Elle revient avec ses notes, ses photos et ses visites.",
     )
 }

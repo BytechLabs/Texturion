@@ -12663,3 +12663,16 @@ A text written for later went out as "Hi {first_name}". A visit at nine was "2:0
 - **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
 - **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
 - The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
+
+## D351 - a first text and a new task wait for a signal too (extends D226)
+
+With no signal a phone kept a reply, a tick, a note and a photo. Starting a conversation or adding a task failed, and the form had to stay open until there was a bar again. Both happen at a customer's door or in a basement.
+
+- **Both phone apps save them on the phone first** and send them when there is a signal. The form closes and says so. When the server says no right away, the form stays open with the reason, as before, and nothing is kept.
+- **They stand over the list they will be in**, under "Waiting for a signal", until they go. Pressing one offers Delete.
+- **One that is refused later stands under "Not sent" or "Not added"** with the reason and one button, and a notification says so.
+- **Night where the customer is still needs a yes.** A first text that gets its signal late in the evening asks, and "Send anyway" is that yes. A text with a time that went by doesn't go by itself: "Send now" sends it.
+- A first text older than a day asks before it goes, as every text does. A task never goes stale.
+- Each goes once, even when a phone sends it twice, and the tags typed for a new task come with it.
+- Everything else still needs a signal: looking up a new customer, booking a visit in the Planner, quotes and payments.
+- The website is unchanged (D118).

@@ -106,8 +106,13 @@ class OutboxCoordinator(
         // flush refuse for the same reason and the button do nothing.
         val surviving = row.media.filter { store.readMedia(localId, it) != null }
         // They have been told it is old and chose to send it, so it must not stop again for that.
-        // Sending it again after being told it is night there is the yes that was asked for.
-        val firstText = if (row.asksAboutNight) row.firstText?.copy(quiet_hours_confirmed = true) else row.firstText
+        val firstText = when {
+            // Its time went by while there was no signal, so now it goes at once, and asks if it is night.
+            row.goesAt?.isBefore(Instant.now()) == true -> row.firstText?.copy(send_at = null, quiet_hours_confirmed = null)
+            // Sending it again after being told it is night there is the yes that was asked for.
+            row.asksAboutNight -> row.firstText?.copy(quiet_hours_confirmed = true)
+            else -> row.firstText
+        }
         store.put(
             row.copy(
                 blocked = false, lastError = null, media = surviving, staleAcknowledged = true,

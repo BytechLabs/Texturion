@@ -156,6 +156,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxNoteNoticeBody" to "Open it to see why.",
         // D351: a first text or a new task made with no signal.
         "thread.keptText" to "Saved on this phone. It sends when there’s a signal.",
+        "thread.keptLaterText" to "Saved on this phone. It’s scheduled when there’s a signal.",
         "thread.keptTask" to "Saved on this phone. It’s added when there’s a signal.",
         "thread.deleteKeptTextBody" to "It hasn’t been sent.",
         "thread.deleteKeptTaskTitle" to "Delete this task?",
@@ -1006,6 +1007,7 @@ object ThreadStrings : AppStrings.Section {
         "thread.outboxNoteNotSaved" to "Votre note n’est pas enregistrée",
         "thread.outboxNoteNoticeBody" to "Ouvrez-la pour voir pourquoi.",
         "thread.keptText" to "Enregistré sur ce téléphone. Il partira dès qu’il y aura du réseau.",
+        "thread.keptLaterText" to "Enregistré sur ce téléphone. Il sera programmé dès qu’il y aura du réseau.",
         "thread.keptTask" to "Enregistrée sur ce téléphone. Elle sera ajoutée dès qu’il y aura du réseau.",
         "thread.deleteKeptTextBody" to "Il n’a pas été envoyé.",
         "thread.deleteKeptTaskTitle" to "Supprimer cette tâche ?",

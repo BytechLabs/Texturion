@@ -102,7 +102,10 @@ data class QueuedSend(
     /** It was turned down only because it is night where the customer is. */
     val asksAboutNight: Boolean = false,
     val task: QueuedTask? = null,
-)
+) {
+    /** When a first text was asked to go out. Null when that is as soon as it can. */
+    val goesAt: Instant? get() = firstText?.send_at?.let(::parseServerTime)
+}
 
 /** One queued photo: a file in this app's storage, plus what it is. */
 @Serializable
@@ -377,7 +380,8 @@ class OutboxFlusher(
                 continue
             }
             // Old enough that sending it is a decision rather than a delivery.
-            if (agesOut && !item.staleAcknowledged && agedOut(item, now())) {
+            // One with its own time is as new as that time, and the server says when it has passed.
+            if (agesOut && !item.staleAcknowledged && item.goesAt == null && agedOut(item, now())) {
                 val updated = item.copy(blocked = true, lastError = outboxStaleMessage(currentLocale()))
                 if (outbox.replaceIfUnchanged(item, updated)) {
                     blocked += item.localId
