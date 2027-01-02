@@ -56,7 +56,10 @@ struct DatedTask: Identifiable, Sendable {
 
     /// "Due Fri 9 AM", "Was due Dec 24", or "Fri 9 AM" for a visit. "Done Dec 24" once it is done.
     /// Under "Overdue" and "Done" the date is enough.
-    func whenWords(clock: TaskClock, underHeading: Bool = false, locale: String?) -> String? {
+    /// `inItsWeek` is for a list whose headings say which week.
+    func whenWords(
+        clock: TaskClock, underHeading: Bool = false, inItsWeek: Bool = false, locale: String?
+    ) -> String? {
         if task.done {
             guard let day = doneWhen(task.done_at, clock: clock)?.day else { return nil }
             let done = TaskWhen(day: day, at: nil, booked: false)
@@ -65,7 +68,9 @@ struct DatedTask: Identifiable, Sendable {
             return AppStrings.translate(locale, "contactsTasks.doneWhen", ["when": said])
         }
         guard let when else { return nil }
-        let said = formatWhen(when, clock: clock, underHeading: underHeading && !isLate, locale: locale)
+        let said = formatWhen(
+            when, clock: clock, underHeading: underHeading && !isLate, inItsWeek: inItsWeek, locale: locale
+        )
         // Under its own day its word is enough: a bare time there is a visit, with somebody going.
         if said.isEmpty { return AppStrings.translate(locale, "contactsTasks.dueOnly") }
         if when.booked { return task.teammate_visit.map { teammateTiming($0, said, locale: locale) } ?? said }
@@ -164,10 +169,11 @@ func taskTime(_ at: Date, clock: TaskClock, locale: String?, phone: TimeZone = .
 }
 
 /// "9 AM", "Fri 9 AM" or "Jan 8, 9 AM", worded to follow "Due". `underHeading` leaves out a day the heading already says.
-/// `signed` is off for a time that another one after it gives the zone of.
+/// `signed` is off for a time that another one after it gives the zone of. `inItsWeek` is on below a heading that says
+/// which week. Anywhere else "Fri" is the Friday to come, and one after that has its date.
 func formatWhen(
-    _ when: TaskWhen, clock: TaskClock, underHeading: Bool, signed: Bool = true, locale: String?,
-    phone: TimeZone = .current
+    _ when: TaskWhen, clock: TaskClock, underHeading: Bool, signed: Bool = true, inItsWeek: Bool = false,
+    locale: String?, phone: TimeZone = .current
 ) -> String {
     let time = when.at.map { at in
         signed
@@ -178,8 +184,9 @@ func formatWhen(
 
     let today = clock.today
     let day = PlannerClock.day(when.day)
-    let nearby = when.day > today
-        && when.day < PlannerClock.shift(PlannerClock.monday(of: today), by: 2 * plannerWeekDays)
+    let nearby = when.day > today && when.day < (inItsWeek
+        ? PlannerClock.shift(PlannerClock.monday(of: today), by: 2 * plannerWeekDays)
+        : PlannerClock.shift(today, by: plannerWeekDays))
     var between = " "
     let named: String
     if when.day == today {

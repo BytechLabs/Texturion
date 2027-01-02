@@ -13050,3 +13050,11 @@ Sam opened "Just me" and read "New shower valve, Today 8 AM". Dana goes today, S
 - **"Just me" stays chosen** on that phone or computer, for that person in that business, until they choose "Everyone" or press "Show all tasks". A look at a colleague, at "Unassigned" or through a link is only a look and changes nothing.
 - **It starts on "Everyone".** We don't know who leads a crew and who only does their own work, and a list that hides tasks by itself is worse than one press too many. Somebody who works alone never has the choice, so nothing is ever hidden from them.
 - **An empty "Just me" says "No open tasks."** "No tasks match." is for a search that found nothing.
+
+## D376 - a weekday without a date is always the one to come (amends D181)
+
+On a Saturday, For you said "Dana is booked Sat 8 AM" about the Saturday after. On a Monday, "Booked Fri 9 AM" in a conversation could be this Friday or the next. A weekday stood alone for everything up to the end of next week, because the task list has a heading for each week. Everywhere else nothing said which week it was, and a crew that guesses wrong stands at a closed door.
+
+- **A weekday alone is one of the next six days.** From the same weekday next week on, the date stands there: "Jan 9, 8 AM". It is the form that later days already had.
+- **Under "Next week" in the task list the weekday stays**, because the heading says which week, and people plan by weekday.
+- It is the same on a task, in a conversation, on For you, on a customer's page and in the questions before a text, on all three clients.

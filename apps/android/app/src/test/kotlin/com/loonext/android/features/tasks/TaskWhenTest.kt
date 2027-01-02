@@ -39,6 +39,17 @@ class TaskWhenTest {
     }
 
     @Test
+    fun `a weekday alone is only the one to come`() {
+        // It is Wednesday. "Wed" and "Fri" can't be next week's, unless the heading above says so.
+        assertEquals("Tue 9 AM", said(task("a", scheduledAt = at(29, 9))))
+        assertEquals("Dec 30, 9 AM", said(task("a", scheduledAt = at(30, 9))))
+        assertEquals("Jan 1", said(task("a", dueOn = "2027-01-01")))
+        fun inItsWeek(day: String) = formatWhen(taskWhen(task("a", dueOn = day), now)!!, now, MessageLocale.EN, inItsWeek = true)
+        assertEquals("Fri", inItsWeek("2027-01-01"))
+        assertEquals("Jan 4", inItsWeek("2027-01-04"))
+    }
+
+    @Test
     fun `a late task says so, and under Overdue its date is enough`() {
         fun words(task: Task, underHeading: Boolean = false) =
             taskTiming(taskWhen(task, now)!!, now, MessageLocale.EN, isOverdue(task, now), underHeading, phone = now.zone)?.visible

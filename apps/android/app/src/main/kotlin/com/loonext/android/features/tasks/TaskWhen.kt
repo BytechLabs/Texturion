@@ -115,6 +115,8 @@ internal fun formatWhen(
     phone: ZoneId = ZoneId.systemDefault(),
     /** False inside a list of times, where the last one says the time zone for all of them. */
     signed: Boolean = true,
+    /** A heading above says which week. Anywhere else "Fri" is the Friday to come, and one after that has its date. */
+    inItsWeek: Boolean = false,
 ): String {
     val today = now.toLocalDate()
     val clock = time.at?.let { if (signed) taskClock(it, locale, phone) else TimestampFormat.shortClock(it, locale) }
@@ -125,7 +127,8 @@ internal fun formatWhen(
     }
     if (named != null && underHeading) return clock.orEmpty()
     if (named != null) return listOfNotNull(AppStrings.translate(locale, named), clock).joinToString(" ")
-    if (time.day > today && time.day < mondayOf(today).plusWeeks(2)) {
+    val nearby = if (inItsWeek) mondayOf(today).plusWeeks(2) else today.plusWeeks(1)
+    if (time.day > today && time.day < nearby) {
         return listOfNotNull(TimestampFormat.shortWeekday(time.day, locale), clock).joinToString(" ")
     }
     val farOff = Duration.between(now, time.day.atStartOfDay(now.zone)).abs() > HALF_YEAR

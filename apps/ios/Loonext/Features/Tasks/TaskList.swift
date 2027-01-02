@@ -269,7 +269,7 @@ private struct TaskListRow: View {
         .contentShape(Rectangle())
     }
 
-    private var when: String? { row.whenWords(clock: clock, underHeading: underHeading, locale: appLocale) }
+    private var when: String? { row.whenWords(clock: clock, underHeading: underHeading, inItsWeek: true, locale: appLocale) }
 
     /// "Maria Alvarez, 14 Birch Lane"
     private var place: String {

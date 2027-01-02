@@ -152,6 +152,20 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(said(task("a", on: "2026-11-20")), "Nov 20")
     }
 
+    func testAWeekdayAloneIsOnlyTheOneToCome() {
+        // It is Wednesday. "Wed" and "Fri" can't be next week's, unless the heading above says so.
+        XCTAssertEqual(said(task("a", booked: at(29, 9))), "Tue 9 AM")
+        XCTAssertEqual(said(task("a", booked: at(30, 9))), "Dec 30, 9 AM")
+        XCTAssertEqual(said(task("a", on: "2027-01-01")), "Jan 1")
+        func inItsWeek(_ day: String) -> String? {
+            taskWhen(task("a", on: day), clock: clock).map {
+                formatWhen($0, clock: clock, underHeading: false, inItsWeek: true, locale: MessageLocale.en)
+            }
+        }
+        XCTAssertEqual(inItsWeek("2027-01-01"), "Fri")
+        XCTAssertEqual(inItsWeek("2027-01-04"), "Jan 4")
+    }
+
     func testARowSaysWhenATaskIsDueAndAVisitOnlyItsTime() {
         func words(_ task: TaskItem, underHeading: Bool = false, locale: String? = MessageLocale.en) -> String? {
             DatedTask(task, clock: clock).whenWords(clock: clock, underHeading: underHeading, locale: locale)

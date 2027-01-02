@@ -140,8 +140,10 @@ export function formatWhen(
   when: TaskWhen,
   { now, timeZone }: TaskClock,
   t: Translate,
-  { underHeading = false, signed = true }: {
+  { underHeading = false, inItsWeek = false, signed = true }: {
     underHeading?: boolean;
+    /** A heading above says which week. Anywhere else "Fri" is the Friday to come, and one after that has its date. */
+    inItsWeek?: boolean;
     /** Whether a time on another clock than the device's says so. */
     signed?: boolean;
   } = {},
@@ -157,7 +159,7 @@ export function formatWhen(
 
   const named = when.day === today ? "tasks.onToday" : (when.day === shiftDay(today, 1) ? "tasks.onTomorrow" : null);
   if (named) return underHeading ? (time || "") : say(t(named));
-  const nearby = when.day > today && when.day < shiftDay(mondayOf(today), 2 * WEEK_DAYS);
+  const nearby = when.day > today && when.day < (inItsWeek ? shiftDay(mondayOf(today), 2 * WEEK_DAYS) : shiftDay(today, WEEK_DAYS));
   if (nearby) return say(format(day, { weekday: "short" }));
   const farOff = Math.abs(day.getTime() - now.getTime()) > HALF_YEAR_MS;
   return say(format(day, { month: "short", day: "numeric", ...(farOff && { year: "numeric" }) }), ", ");

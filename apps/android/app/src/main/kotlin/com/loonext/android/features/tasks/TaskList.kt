@@ -340,7 +340,7 @@ private fun RowDetails(task: Task, time: TaskWhen?, now: ZonedDateTime, underHea
     val timing = if (task.done) {
         doneTiming(task.done_at, now, locale, underHeading = true)
     } else {
-        time?.let { taskTiming(it, now, locale, isLate, underHeading, teammate = task.teammate_visit) }
+        time?.let { taskTiming(it, now, locale, isLate, underHeading, teammate = task.teammate_visit, inItsWeek = true) }
     }
     val customer = taskCustomerName(task.contact, task.call, locale)
     val place = listOfNotNull(customer, task.addr_street?.ifBlank { null }).joinToString(", ")
@@ -387,6 +387,8 @@ internal fun taskTiming(
     phone: ZoneId = ZoneId.systemDefault(),
     /** Whose visit it is, when it isn't the one of the person whose list this is. */
     teammate: TeammateVisit? = null,
+    /** The heading above says which week. */
+    inItsWeek: Boolean = false,
 ): TimedText {
     val key = if (isLate) "thread.leadWasDue" else "contactsTasks.dueWhen"
     fun due(text: String) = when {
@@ -395,7 +397,7 @@ internal fun taskTiming(
         else -> text
     }
 
-    val shown = formatWhen(time, now, locale, underHeading && !isLate, phone)
+    val shown = formatWhen(time, now, locale, underHeading && !isLate, phone, inItsWeek = inItsWeek)
     val visible = when {
         shown.isEmpty() -> AppStrings.translate(locale, "contactsTasks.dueOnly")
         isLate && underHeading -> shown.replaceFirstChar { it.uppercase() }

@@ -74,10 +74,10 @@ describe(groupTasks, () => {
 
 describe(formatWhen, () => {
   const t = makeTranslate("en");
-  const say = (fields: Partial<Task>, underHeading = false) => {
+  const say = (fields: Partial<Task>, underHeading = false, inItsWeek = false) => {
     const when = taskWhen(task("a", fields), clock);
     // Intl puts a narrow space before AM and PM.
-    return when && formatWhen(when, clock, t, { underHeading }).replaceAll("\u202F", " ");
+    return when && formatWhen(when, clock, t, { underHeading, inItsWeek }).replaceAll("\u202F", " ");
   };
 
   it("is as short as it can be and still clear", () => {
@@ -88,6 +88,15 @@ describe(formatWhen, () => {
     expect(say({ due_on: "2027-01-20" })).toBe("Jan 20");
     expect(say({ due_on: "2027-09-01" })).toBe("Sep 1, 2027");
     expect(say({ due_on: "2026-11-20" })).toBe("Nov 20");
+  });
+
+  it("says a weekday alone only for the one to come", () => {
+    // It is Wednesday. "Wed" and "Fri" can't be next week's, unless the heading above says so.
+    expect(say({ scheduled_at: at(29, 9) })).toBe("Tue 9 AM");
+    expect(say({ scheduled_at: at(30, 9) })).toBe("Dec 30, 9 AM");
+    expect(say({ due_on: "2027-01-01" })).toBe("Jan 1");
+    expect(say({ due_on: "2027-01-01" }, false, true)).toBe("Fri");
+    expect(say({ due_on: "2027-01-04" }, false, true)).toBe("Jan 4");
   });
 
   it("is on the business's clock, and says so on a device with another one", () => {

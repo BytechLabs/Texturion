@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/i18n/provider";
+import type { Translate } from "@/i18n/provider";
 import { sendEach } from "@/lib/api/send-each";
 import { useUpdateTask } from "@/lib/api/tasks";
 import type { Task } from "@/lib/api/types";
@@ -22,6 +23,7 @@ import type { TaskClock } from "./task-clock";
 import { dueRequest, dueWhen, taskDue } from "./task-due";
 import { isOverdue } from "./task-format";
 import { dueBeforeVisit, formatWhen, taskWhen, upperFirst } from "./task-when";
+import type { TaskWhen } from "./task-when";
 import { useCrewNames } from "./use-crew-names";
 
 const WHEN_CLASS =
@@ -75,6 +77,10 @@ interface WhenProps {
   underHeading?: boolean;
 }
 
+/** The list has a heading for each week, so a weekday alone is clear in it. */
+const sayWhen = (when: TaskWhen, clock: TaskClock, t: Translate, underHeading = false) =>
+  formatWhen(when, clock, t, { underHeading, inItsWeek: true });
+
 /** When the task happens, and the way to change it. */
 export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const t = useT();
@@ -84,15 +90,15 @@ export function InlineWhen({ task, clock, underHeading }: WhenProps) {
   const when = taskWhen(task, clock);
   if (!when?.booked) return <InlineDue task={task} clock={clock} underHeading={underHeading} />;
   const teammate = task.teammate_visit;
-  const said = formatWhen(when, clock, t, { underHeading });
+  const said = sayWhen(when, clock, t, underHeading);
   // Only a due date carries its word, so a list of visits doesn't start every line with "Booked".
   const shown = teammate
     ? t("inbox.forYouTeammateVisit", { name: firstName(teammate.name) ?? t("inbox.teammateFallback"), when: said })
     : upperFirst(said);
   // What the heading says comes last, so the words on the button stay together.
   const spoken = teammate
-    ? [shown, underHeading && formatWhen({ ...when, at: null }, clock, t)]
-    : [t("tasks.bookedWhen", { when: formatWhen(when, clock, t) })];
+    ? [shown, underHeading && sayWhen({ ...when, at: null }, clock, t)]
+    : [t("tasks.bookedWhen", { when: sayWhen(when, clock, t) })];
   const due = dueBeforeVisit(task, clock);
   const warning = due && t("tasks.planWarnDue", { day: formatScheduleDay(due, t.locale) });
   let news = warning;
@@ -126,7 +132,7 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
   const update = useUpdateTask();
   const overdue = isOverdue(task, clock);
   const due = taskDue(task, clock);
-  const when = due && formatWhen(dueWhen(due, clock), clock, t, { underHeading: underHeading && !overdue });
+  const when = due && sayWhen(dueWhen(due, clock), clock, t, underHeading && !overdue);
   const canWrite = useCanWrite();
   let shown;
   if (when === "") shown = t("tasks.dueOnly");
@@ -138,8 +144,8 @@ function InlineDue({ task, clock, underHeading }: WhenProps) {
     const day = dueWhen(due, clock);
     // What the heading says comes last, so the words on the button stay together.
     label = shown && when && underHeading && !overdue
-      ? `${shown}, ${formatWhen({ ...day, at: null }, clock, t)}`
-      : t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: formatWhen(day, clock, t) });
+      ? `${shown}, ${sayWhen({ ...day, at: null }, clock, t)}`
+      : t(overdue ? "thread.leadWasDue" : "tasks.dueWhen", { when: sayWhen(day, clock, t) });
   }
   if (!canWrite) return shown && <span className={cn(READ_CLASS, overdue && "text-warning")}>{shown}</span>;
 
