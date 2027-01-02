@@ -15,6 +15,7 @@
     "member_time_off": ["time off", "congés"],
     "message_attachments": ["files on texts", "fichiers joints aux textos"],
     "messages": ["texts and notes", "textos et notes"],
+    "on_call_shifts": ["on-call shifts", "quarts de garde"],
     "opt_outs": ["opt-outs", "désabonnements"],
     "payment_requests": ["payment requests", "demandes de paiement"],
     "phone_numbers": ["phone lines", "lignes téléphoniques"],
