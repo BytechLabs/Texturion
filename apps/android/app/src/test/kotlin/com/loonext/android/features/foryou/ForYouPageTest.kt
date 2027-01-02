@@ -307,7 +307,7 @@ class ForYouPageTest {
 
     @Test
     fun `large text puts who is off under the name`() {
-        open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), fontScale = 1.6f)
+        open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), locale = "fr-CA", fontScale = 1.6f)
         scrollTo("Marie-Christine Thibodeau-Lafleur")
         shoot("for-you-off-today-large")
     }
