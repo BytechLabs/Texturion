@@ -8,7 +8,7 @@
  */
 import type { MemberRole } from "@loonext/shared";
 
-import { LOU_CARD_NOT_IN_FULL, louCardRefusal } from "./lou-card";
+import { LOU_CARD_NOT_IN_FULL, LOU_CARD_WORDS, louCardRefusal, louMarked } from "./lou-card";
 import type { LouLedger } from "./lou-facts";
 import type { LouTool } from "./lou-loop";
 import { LouToolRefusalError } from "./lou-loop";
@@ -27,7 +27,7 @@ import {
 import type { LouChange, LouFollow, LouJoined, LouProposal, LouProposalRefusal } from "./lou-proposals";
 import { louName, louSql } from "./lou-reader";
 import type { LouReader } from "./lou-reader";
-import { louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louUnclearCrew } from "./lou-seen";
+import { louCrewBehind, louCrewNamed, louNotToThem, louOffTheTeam, louSee, louUnclearCrew } from "./lou-seen";
 import type { LouNotToThem } from "./lou-seen";
 
 /** The most changes Lou writes in one call. Each may stand for many requests, one a row. */
@@ -277,38 +277,101 @@ const UNCLEAR_CREW = "Two people of the crew have the same name and role, so Loo
  * hear it: the server's own sentence for each, in English and in French. Lou is handed a
  * mark, as in `[[why W3]]`, and the server shows the sentence in its place. A sentence of
  * Lou's own about it would have no record behind it, and the check of an answer drops
- * those. Nobody's name and nothing of the request is in any of them. The order is the
- * number each is told by, so a new one goes at the end.
+ * those.
+ *
+ * Each sentence says itself what it is about, from the change that was refused, so that
+ * it cannot be read as being about anything else Lou shows beside it. One `about` a
+ * change opens with that operation's title, as its card would, and its words follow a
+ * colon. One `about` a person names them as a card does, in place of `{who}`, and has
+ * its words for each operation it can stop, so that what it says of them fits the change
+ * that was asked for. Where the title, the person or the words are missing, no mark is
+ * handed out.
  */
+type LouWhyWords =
+  | { readonly about: "change"; readonly words: readonly [string, string] }
+  | { readonly about: "person"; readonly of: Readonly<Record<string, readonly [string, string]>> };
+
 export const LOU_WHY_NOT = {
-  unclear_crew: [
-    "Two people on the team have the same name and role, so I can't show you which of them this would change. This one is yours to do in the app.",
-    "Deux personnes de l'équipe ont le même nom et le même rôle, alors je ne peux pas vous montrer laquelle serait touchée. Ce changement est à faire dans l'application.",
-  ],
-  unreadable: ["I couldn't read who this is about, so this one is yours to do in the app.", "Je n'ai pas pu lire de qui il s'agit. Ce changement est à faire dans l'application."],
-  ones_own: ["This is only ever done for somebody else, so I can't do it for you.", "Cela ne se fait que pour quelqu'un d'autre, alors je ne peux pas le faire pour vous."],
-  already_left: ["They are already off the team, so there is nothing to change.", "Cette personne ne fait déjà plus partie de l'équipe. Il n'y a rien à changer."],
-  // The app's own words for it.
-  stays: ["The owner can't be removed.", "Le propriétaire ne peut pas être retiré."],
-  someone_elses: ["Only an owner or an admin can do this for somebody else.", "Seul un propriétaire ou un administrateur peut faire cela pour quelqu'un d'autre."],
-  not_shown: ["I can't show you this change in full yet, so it is yours to do in the app.", "Je ne peux pas encore vous montrer ce changement en entier. Il est à faire dans l'application."],
-} as const satisfies Readonly<Record<string, readonly [string, string]>>;
+  unclear_crew: {
+    about: "change",
+    words: [
+      "two people on the team have the same name and role, so I can't show you which of them this would change. This one is yours to do in the app.",
+      "deux personnes de l'équipe ont le même nom et le même rôle, alors je ne peux pas vous montrer laquelle serait touchée. Ce changement est à faire dans l'application.",
+    ],
+  },
+  unreadable: { about: "change", words: ["I couldn't read who this is about, so this one is yours to do in the app.", "je n'ai pas pu lire de qui il s'agit. Ce changement est à faire dans l'application."] },
+  ones_own: { about: "change", words: ["this is only ever done for somebody else, so I can't do it for you.", "cela ne se fait que pour quelqu'un d'autre, alors je ne peux pas le faire pour vous."] },
+  already_left: {
+    about: "person",
+    of: {
+      "DELETE /v1/members/:id": ["{who} is already off the team, so there is nothing to change.", "{who} ne fait déjà plus partie de l'équipe. Il n'y a rien à changer."],
+      "POST /v1/planner/time-off": ["{who} is no longer on the team, so I can't add time off for them.", "{who} ne fait plus partie de l'équipe, alors je ne peux pas lui ajouter de congé."],
+    },
+  },
+  // The second half is the app's own words for it.
+  stays: { about: "person", of: { "DELETE /v1/members/:id": ["{who} stays on the team: the owner can't be removed.", "{who} reste dans l'équipe : le propriétaire ne peut pas être retiré."] } },
+  someone_elses: { about: "change", words: ["only an owner or an admin can do this for somebody else.", "seul un propriétaire ou un administrateur peut faire cela pour quelqu'un d'autre."] },
+  not_shown: { about: "change", words: ["I can't show you this change in full yet, so it is yours to do in the app.", "je ne peux pas encore vous montrer ce changement en entier. Il est à faire dans l'application."] },
+} as const satisfies Readonly<Record<string, LouWhyWords>>;
 
 export type LouWhyNot = keyof typeof LOU_WHY_NOT;
 
-/** The number each reason is told by, as in `W3`: its place in the list. */
-export const louWhyNumber = (why: LouWhyNot): number => Object.keys(LOU_WHY_NOT).indexOf(why) + 1;
+/** How many reasons one answer keeps. A refusal past it gets no mark. */
+export const LOU_WHYS_MOST = 12;
 
 /** The refusals of a change, as it is read, that the person should hear. */
 const RESOLVED_WHY: Readonly<Partial<Record<LouProposalRefusal, LouWhyNot>>> = { ones_own: "ones_own", someone_elses: "someone_elses" };
 /** The same for what is only ever done to somebody else. The same person named twice is Lou's to mend. */
 const NOT_TO_THEM_WHY: Readonly<Record<LouNotToThem, LouWhyNot | null>> = { unreadable: "unreadable", ones_own: "ones_own", already_left: "already_left", stays: "stays", same_person: null };
 
-/** Keeps the server's sentence for the person in this answer, and tells Lou the mark that shows it. */
-function pointAt(ledger: LouLedger, why: LouWhyNot | null | undefined): string {
+/** The change that was refused: its operation, and for a reason about a person the request and the record that names them. */
+export interface LouRefused {
+  readonly op: string;
+  readonly proposal?: LouProposal;
+  readonly who?: string | null;
+}
+
+/**
+ * The server's sentence for the person on why this change was not kept, or null where it
+ * cannot say what the change is or who it is about. The operation's title is the card's
+ * own, and a person is read and called as for a card, as the person asking may read them.
+ */
+export async function louWhySentence(why: LouWhyNot, refused: LouRefused, reader: LouReader, showing: LouLedger["showing"]): Promise<string | null> {
+  const at = showing.locale === "fr" ? 1 : 0;
+  const reason: LouWhyWords = LOU_WHY_NOT[why];
+  if (reason.about === "change") {
+    // The operation may be the model's own text: only one that has a title of the server's says anything.
+    const title = Object.hasOwn(LOU_CARD_WORDS.operations, refused.op) ? LOU_CARD_WORDS.operations[refused.op]?.[at] : undefined;
+    return title === undefined ? null : `${title}${at === 1 ? " : " : ": "}${reason.words[at]}`;
+  }
+  // What is said of a person is worded for the change it stops: another change has no sentence.
+  const words = Object.hasOwn(reason.of, refused.op) ? reason.of[refused.op]?.[at] : undefined;
+  if (words === undefined || refused.proposal === undefined || typeof refused.who !== "string") return null;
+  try {
+    const [seen] = await louSee([refused.proposal], { reader, showing, currency: null });
+    const called = seen?.names.get(refused.who);
+    if (called === undefined) return null;
+    const name = called.quoted ? `"${louMarked(called.name)}"` : louMarked(called.name);
+    const who = called.which === null ? name : `${name} (${louMarked(called.which)})`;
+    return words.replace("{who}", () => who);
+  } catch {
+    // Whoever cannot be read has no sentence about them.
+    return null;
+  }
+}
+
+/** Keeps the server's sentence for the person in this answer, under a number of its own, and tells Lou the mark that shows it. */
+async function pointAt(ledger: LouLedger, reader: LouReader, why: LouWhyNot | null | undefined, refused: LouRefused): Promise<string> {
   if (why === null || why === undefined) return "";
-  const number = louWhyNumber(why);
-  ledger.whys.set(number, LOU_WHY_NOT[why][ledger.showing.locale === "fr" ? 1 : 0]);
+  const sentence = await louWhySentence(why, refused, reader, ledger.showing);
+  if (sentence === null) return "";
+  // The same change refused again for the same reason is the same sentence, and keeps its number.
+  let number = [...ledger.whys].find(([, said]) => said === sentence)?.[0];
+  if (number === undefined) {
+    if (ledger.whys.size >= LOU_WHYS_MOST) return "";
+    number = ledger.whys.size + 1;
+    ledger.whys.set(number, sentence);
+  }
   return ` To tell the person why, write [[why W${number}]] on a line of its own, and no sentence of your own about it.`;
 }
 
@@ -386,25 +449,33 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
           // Where it went wrong and what goes there, by the route's own names.
           const where = resolved.at === undefined ? "" : `, ${resolved.at}`;
           const takes = resolved.takes === undefined ? "" : ` ${resolved.takes}`;
-          throw new LouToolRefusalError(`Change ${at + 1}${where}: ${LOU_PROPOSAL_REFUSALS[resolved.why]}${takes}${more} None of these changes was kept.${pointAt(ledger, RESOLVED_WHY[resolved.why])}`);
+          throw new LouToolRefusalError(`Change ${at + 1}${where}: ${LOU_PROPOSAL_REFUSALS[resolved.why]}${takes}${more} None of these changes was kept.${await pointAt(ledger, reader, RESOLVED_WHY[resolved.why], { op: typeof one.op === "string" ? one.op : "" })}`);
         }
         // What a card cannot say in full is not proposed: the person would press without seeing all of it.
         const unshown = resolved.proposals.map((request) => louCardRefusal(request)).find((why) => why !== null);
-        if (unshown !== undefined) throw new LouToolRefusalError(`Change ${at + 1}: ${unshown} None of these changes was kept.${pointAt(ledger, unshown === LOU_CARD_NOT_IN_FULL ? "not_shown" : null)}`);
+        if (unshown !== undefined) {
+          const why = unshown === LOU_CARD_NOT_IN_FULL ? "not_shown" : null;
+          throw new LouToolRefusalError(`Change ${at + 1}: ${unshown} None of these changes was kept.${await pointAt(ledger, reader, why, { op: resolved.proposals[0]?.op ?? "" })}`);
+        }
         // Two of the crew who read alike cannot be told apart on a card. Lou is told, so that it can say so.
         const people = new Set([...louCrewNamed(resolved.proposals), ...(await louCrewBehind(resolved.proposals, reader))]);
         if (people.size > 0) {
           // Read once in an answer. The card reads it again when the answer is written down.
           crew ??= louUnclearCrew(reader, ledger.showing);
           const unclear = await crew;
-          if ([...people].some((id) => unclear.has(id))) throw new LouToolRefusalError(`Change ${at + 1}: ${UNCLEAR_CREW} None of these changes was kept.${pointAt(ledger, "unclear_crew")}`);
+          if ([...people].some((id) => unclear.has(id))) {
+            throw new LouToolRefusalError(`Change ${at + 1}: ${UNCLEAR_CREW} None of these changes was kept.${await pointAt(ledger, reader, "unclear_crew", { op: resolved.proposals[0]?.op ?? "" })}`);
+          }
         }
         // What is only ever done to somebody else: not to whoever asks, not to somebody who has left, not to the owner.
+        // And what the app refuses for somebody who has left is not proposed for them.
         const notToThem = await louNotToThem(resolved.proposals, reader, userId);
-        if (notToThem !== null) throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[notToThem]} None of these changes was kept.${pointAt(ledger, NOT_TO_THEM_WHY[notToThem])}`);
-        // What the app refuses for somebody who has left is not proposed for them.
-        const gone = await louOffTheTeam(resolved.proposals, reader);
-        if (gone !== null) throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[gone]} None of these changes was kept.${pointAt(ledger, NOT_TO_THEM_WHY[gone])}`);
+        // Who it is about is named from the request that was refused, never by Lou.
+        const notDone = notToThem ?? (await louOffTheTeam(resolved.proposals, reader));
+        if (notDone !== null) {
+          const point = await pointAt(ledger, reader, NOT_TO_THEM_WHY[notDone.why], { op: notDone.proposal.op, proposal: notDone.proposal, who: notDone.who });
+          throw new LouToolRefusalError(`Change ${at + 1}: ${LOU_NOT_TO_THEM[notDone.why]} None of these changes was kept.${point}`);
+        }
         made.push([...resolved.proposals]);
         used.push([...resolved.used]);
       }

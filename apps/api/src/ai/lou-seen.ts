@@ -223,24 +223,24 @@ export function louCrewNamed(proposals: readonly LouProposal[]): Set<string> {
 
 /**
  * Whether any of these is for somebody who is off the team, where the app refuses it once
- * they are: the first reason found, or null. Read as the person, once for each person named.
+ * they are: the first found, or null. Read as the person, once for each person named.
  * Whoever cannot be read cannot be told from somebody who has left.
  */
-export async function louOffTheTeam(proposals: readonly LouProposal[], reader: LouReader): Promise<"unreadable" | "already_left" | null> {
+export async function louOffTheTeam(proposals: readonly LouProposal[], reader: LouReader): Promise<LouNotToThemFound<"unreadable" | "already_left"> | null> {
   const read = new Map<string, boolean | null>();
   for (const proposal of proposals) {
     const field = own(LOU_STILL_ON_THE_TEAM, proposal.op);
     if (field === undefined) continue;
     const who: unknown = isRecord(proposal.body) ? proposal.body[field] : undefined;
-    if (typeof who !== "string") return "unreadable";
+    if (typeof who !== "string") return { why: "unreadable", proposal, who: null };
     if (!read.has(who)) {
       const rows = await reader.read(louSql`select (r.deactivated_at is not null) as lou_left from ${louName("company_members")} as r where r.user_id = ${who}::uuid limit 1`);
       const left = rows[0]?.lou_left;
       read.set(who, typeof left === "boolean" ? left : null);
     }
     const left = read.get(who) ?? null;
-    if (left === null) return "unreadable";
-    if (left) return "already_left";
+    if (left === null) return { why: "unreadable", proposal, who };
+    if (left) return { why: "already_left", proposal, who };
   }
   return null;
 }
@@ -619,29 +619,38 @@ export type LouNotToThem =
   /** It names that same person again for what cannot be theirs. */
   | "same_person";
 
+/** What was found of a change that is not to be done to the one it names: why, which request, and the record that names them. */
+export interface LouNotToThemFound<Why extends LouNotToThem = LouNotToThem> {
+  readonly why: Why;
+  readonly proposal: LouProposal;
+  /** The record a card would call them by: their row on the team, or the person. Null where the request names none. */
+  readonly who: string | null;
+}
+
 /**
  * Whether any of these is not to be done to the one it names, where it is only ever done
- * to somebody else: the first reason found, or null. Read as the person, one read for each
- * such change, before it is proposed and again before a press sends anything.
+ * to somebody else: the first found, or null. Read as the person, one read for each such
+ * change, before it is proposed and again before a press sends anything.
  */
-export async function louNotToThem(proposals: readonly LouProposal[], reader: LouReader, by: string): Promise<LouNotToThem | null> {
+export async function louNotToThem(proposals: readonly LouProposal[], reader: LouReader, by: string): Promise<LouNotToThemFound | null> {
   for (const proposal of proposals) {
     const never = own(LOU_NEVER_ONESELF, proposal.op);
     if (never === undefined) continue;
     const id = proposal.ids[never.param];
-    if (id === undefined) return "unreadable";
+    const found = (why: LouNotToThem): LouNotToThemFound => ({ why, proposal, who: id ?? null });
+    if (id === undefined) return found("unreadable");
     const rows = await reader.read(
       louSql`select r.${louName(never.user)}::text as lou_whose, (r.${louName(never.left)} is not null) as lou_left, r.${louName(never.stays.column)}::text as lou_stays from ${louName(never.table)} as r where r.id = ${id}::uuid limit 1`,
     );
     const [row] = rows;
     const whose = row?.lou_whose;
-    if (row === undefined || typeof whose !== "string" || typeof row.lou_left !== "boolean" || typeof row.lou_stays !== "string") return "unreadable";
-    if (whose.toLowerCase() === by.toLowerCase()) return "ones_own";
-    if (row.lou_left) return "already_left";
-    if (row.lou_stays === never.stays.is) return "stays";
+    if (row === undefined || typeof whose !== "string" || typeof row.lou_left !== "boolean" || typeof row.lou_stays !== "string") return found("unreadable");
+    if (whose.toLowerCase() === by.toLowerCase()) return found("ones_own");
+    if (row.lou_left) return found("already_left");
+    if (row.lou_stays === never.stays.is) return found("stays");
     const held = { ...(isRecord(proposal.body) ? proposal.body : {}), ...(isRecord(proposal.query) ? proposal.query : {}) };
     const also = never.notAlso === undefined ? undefined : held[never.notAlso];
-    if (typeof also === "string" && also.toLowerCase() === whose.toLowerCase()) return "same_person";
+    if (typeof also === "string" && also.toLowerCase() === whose.toLowerCase()) return found("same_person");
   }
   return null;
 }

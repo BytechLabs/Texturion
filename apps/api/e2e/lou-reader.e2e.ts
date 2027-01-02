@@ -3502,7 +3502,7 @@ describe("what a card is told, on the real database", () => {
         const turns: LouTurn[] = [
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "company_members", columns: ["role"], where: [{ column: "user_id", op: "=", value: ROOFER_ID }] } }], usage, costCents: 0.2 },
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: OFF, ids: { id: "L1.1" } }] } }], usage, costCents: 0.2 },
-          { model: LOU_DEFAULT_MODELS.first, text: "[[why W4]]", toolCalls: [], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[why W1]]", toolCalls: [], usage, costCents: 0.2 },
         ];
         const told: string[] = [];
         const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Take the roofer off the team." }], {
@@ -3516,11 +3516,13 @@ describe("what a card is told, on the real database", () => {
           proposes: true,
           currency: () => Promise.resolve("usd"),
         });
-        expect(told.join("\n")).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W4]] on a line of its own");
+        expect(told.join("\n")).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W1]] on a line of its own");
+        // Lou is handed a number. Who it is about is in no word Lou was told.
+        expect(told.join("\n")).not.toContain("Sample Roofer");
         expect(answer.waiting.cards).toEqual([]);
-        // The person reads why, in the server's own sentence, and nothing else is made up around it.
+        // The person reads why, in the server's own sentence, which names who it is about as a card would.
         expect(answer.outcome).toBe("answered");
-        expect(answer.parts[0]).toEqual({ kind: "server", text: "They are already off the team, so there is nothing to change." });
+        expect(answer.parts[0]).toEqual({ kind: "server", text: "Sample Roofer (Member, no longer on the crew) is already off the team, so there is nothing to change." });
         // However one came to be kept, the press sends nothing: nothing about them is written down a second time.
         const [again] = await waiting("owner", [off(rowOf(ROOFER_ID), {})]);
         await expect(through(`proposals/${again?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
@@ -3529,7 +3531,7 @@ describe("what a card is told, on the real database", () => {
         // The owner is never taken off the team: the app always refuses it, so Lou does not offer it, and a kept
         // one is stopped before the app is asked.
         const adminReads = await louReaderFor(env, getDb(env), { companyId: OURS, userId: MEMBER_ID, role: "member" });
-        await expect(louNotToThem([off(rowOf(OWNER_ID), {})], adminReads, MEMBER_ID)).resolves.toBe("stays");
+        await expect(louNotToThem([off(rowOf(OWNER_ID), {})], adminReads, MEMBER_ID)).resolves.toMatchObject({ why: "stays" });
         const [owners] = await waiting("member", [off(rowOf(OWNER_ID), {})]);
         await expect(through(`proposals/${owners?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
         expect(active(OWNER_ID)).toBe("t");
@@ -3550,12 +3552,12 @@ describe("what a card is told, on the real database", () => {
       const daysOf = (user: string) => h.sql(`copy (select id, starts_on, ends_on, created_by_user_id from public.member_time_off where company_id = '${OURS}' and user_id = '${user}' and starts_on = '${FIRST}') to stdout;`).trim();
       const usage = { in: 100, cachedIn: 0, out: 20 };
       /** One answer in which Lou looks somebody of the crew up and proposes days off for them. */
-      const asks = async (role: "owner" | "member", about: string, days: readonly [string, string] = [FIRST, LAST]) => {
+      const asks = async (role: "owner" | "member", about: string, days: readonly [string, string] = [FIRST, LAST], says = "[[rows L1: display_name]]") => {
         h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
         const turns: LouTurn[] = [
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "profiles", columns: ["display_name"], where: [{ column: "user_id", op: "=", value: about }] } }], usage, costCents: 0.2 },
           { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: ADD, body: { assignee_id: "L1.1", from: days[0], to: days[1] } }] } }], usage, costCents: 0.2 },
-          { model: LOU_DEFAULT_MODELS.first, text: "[[rows L1: display_name]]", toolCalls: [], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: says, toolCalls: [], usage, costCents: 0.2 },
         ];
         const told: string[] = [];
         const userId = role === "owner" ? OWNER_ID : MEMBER_ID;
@@ -3621,8 +3623,10 @@ describe("what a card is told, on the real database", () => {
         expect(over.answer.waiting.cards).toEqual([]);
         // Somebody who is off the team gets none either, and the person reads why.
         h.sql(`insert into public.company_members (company_id, user_id, role, deactivated_at) values ('${OURS}', '${ROOFER_ID}', 'member', now());`);
-        const left = await asks("owner", ROOFER_ID);
-        expect(left.told).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W4]]");
+        const left = await asks("owner", ROOFER_ID, [FIRST, LAST], "[[why W1]]");
+        expect(left.told).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W1]]");
+        // The sentence the person would read fits the change that was asked for.
+        expect(left.answer.parts[0]).toEqual({ kind: "server", text: "Sample Roofer (Member, no longer on the crew) is no longer on the team, so I can't add time off for them." });
         expect(left.answer.waiting.cards).toEqual([]);
         expect(daysOf(ROOFER_ID)).toBe("");
         // However one for a colleague came to be kept, the app itself still says no at the press.

@@ -332,10 +332,13 @@ describe("what a record is called", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]?.text).toBe('select (r.deactivated_at is not null) as lou_left from "company_members" as r where r.user_id = $1::uuid limit 1');
     expect(asked[0]?.values).toEqual([id(2)]);
-    await expect(louOffTheTeam([add(id(5))], reader)).resolves.toBe("already_left");
-    await expect(louOffTheTeam([add(id(2)), add(id(5))], reader)).resolves.toBe("already_left");
+    await expect(louOffTheTeam([add(id(5))], reader)).resolves.toMatchObject({ why: "already_left" });
+    // It says which request it is about and who, so that a reason can name them and nobody else.
+    const second = add(id(5));
+    await expect(louOffTheTeam([add(id(2)), second], reader)).resolves.toEqual({ why: "already_left", proposal: second, who: id(5) });
+    await expect(louOffTheTeam([add(7)], reader)).resolves.toMatchObject({ why: "unreadable", who: null });
     // Nobody of the crew, a read that does not say, or nobody named at all: they cannot be told from somebody who has left.
-    for (const who of [id(6), id(7), null, 7]) await expect(louOffTheTeam([add(who)], reader), String(who)).resolves.toBe("unreadable");
+    for (const who of [id(6), id(7), null, 7]) await expect(louOffTheTeam([add(who)], reader), String(who)).resolves.toMatchObject({ why: "unreadable" });
     // Any other change reads nothing, and taking days back is for anybody's days.
     asked.length = 0;
     const others = [proposal("PATCH /v1/tasks/:id", { id: id(1) }, { assigned_user_id: id(5) }), { ...proposal("DELETE /v1/planner/time-off/:id", { id: id(21) }, null), query: {} }];
@@ -386,20 +389,22 @@ describe("what a record is called", () => {
     );
     expect(asked[0]?.values).toEqual([id(11)]);
     // The person's own, however the id is written, and one of several.
-    await expect(louNotToThem([off(id(12))], reader, id(9))).resolves.toBe("ones_own");
-    await expect(louNotToThem([off(id(11)), off(id(12))], reader, id(9))).resolves.toBe("ones_own");
+    await expect(louNotToThem([off(id(12))], reader, id(9))).resolves.toMatchObject({ why: "ones_own" });
+    await expect(louNotToThem([off(id(11)), off(id(12))], reader, id(9))).resolves.toMatchObject({ why: "ones_own" });
     // A row that is gone or closed to them cannot be told from their own.
-    await expect(louNotToThem([off(id(13))], reader, id(9))).resolves.toBe("unreadable");
-    await expect(louNotToThem([off(id(17))], reader, id(9))).resolves.toBe("unreadable");
-    await expect(louNotToThem([off(id(18))], reader, id(9))).resolves.toBe("unreadable");
+    await expect(louNotToThem([off(id(13))], reader, id(9))).resolves.toMatchObject({ why: "unreadable" });
+    await expect(louNotToThem([off(id(17))], reader, id(9))).resolves.toMatchObject({ why: "unreadable" });
+    await expect(louNotToThem([off(id(18))], reader, id(9))).resolves.toMatchObject({ why: "unreadable" });
     // Somebody who has left is not taken off a second time, and the owner never is.
-    await expect(louNotToThem([off(id(14))], reader, id(9))).resolves.toBe("already_left");
-    await expect(louNotToThem([off(id(15))], reader, id(9))).resolves.toBe("stays");
-    await expect(louNotToThem([off(id(11)), off(id(14))], reader, id(9))).resolves.toBe("already_left");
+    await expect(louNotToThem([off(id(14))], reader, id(9))).resolves.toMatchObject({ why: "already_left" });
+    await expect(louNotToThem([off(id(15))], reader, id(9))).resolves.toMatchObject({ why: "stays" });
+    // It says which request it is about and whose row, so that a reason can name them and nobody else.
+    const gone = off(id(14));
+    await expect(louNotToThem([off(id(11)), gone], reader, id(9))).resolves.toEqual({ why: "already_left", proposal: gone, who: id(14) });
     // The person's own comes first, whatever else is true of the row.
-    await expect(louNotToThem([off(id(16))], reader, id(9))).resolves.toBe("ones_own");
+    await expect(louNotToThem([off(id(16))], reader, id(9))).resolves.toMatchObject({ why: "ones_own" });
     // Nobody gets their own work as they leave.
-    await expect(louNotToThem([off(id(11), { reassign_to: id(2) })], reader, id(9))).resolves.toBe("same_person");
+    await expect(louNotToThem([off(id(11), { reassign_to: id(2) })], reader, id(9))).resolves.toMatchObject({ why: "same_person" });
     await expect(louNotToThem([off(id(11), { reassign_to: id(4) })], reader, id(9))).resolves.toBeNull();
     // Any other change reads nothing.
     asked.length = 0;

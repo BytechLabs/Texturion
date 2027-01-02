@@ -7,6 +7,7 @@ import {
   LOU_FACTS_ROWS_SHOWN,
   LOU_FOUND_ROWS,
   LOU_VALUE_CHARS,
+  LOU_WHY_ALONE_PROBLEM,
   louCheckAnswer,
   louDraftKept,
   louFound,
@@ -2583,7 +2584,7 @@ describe("where the person does something themselves", () => {
 });
 
 describe("why a change was not kept", () => {
-  const LEFT = "They are already off the team, so there is nothing to change.";
+  const LEFT = "Robin Sample (Member, no longer on the crew) is already off the team, so there is nothing to change.";
   const HEARD = { person: ["Take Robin off the team."], names: ["Sam", "Sample Shop"] };
   /** A ledger on which the propose tool gave one reason, after a lookup of the crew that found somebody. */
   const told = (): LouLedger => {
@@ -2600,7 +2601,7 @@ describe("why a change was not kept", () => {
     const found = withTasks();
     found.whys.set(4, LEFT);
     const under = louCheckAnswer("[[why W4]]", found, HEARD);
-    expect(under.ok ? under.text : "").toMatch(new RegExp(`^They are already off the team, so there is nothing to change\\.\n\nNot shown: ${TASK_ROWS.length} found`, "u"));
+    expect(under.ok ? under.text : "").toMatch(new RegExp(`^Robin Sample \\(Member, no longer on the crew\\) is already off the team, so there is nothing to change\\.\n\nNot shown: ${TASK_ROWS.length} found`, "u"));
   });
 
   it("shows nothing for a number the propose tool did not give in this request", () => {
@@ -2614,7 +2615,39 @@ describe("why a change was not kept", () => {
     both.theirs.set(9, 'Changing the plan: Settings, Billing, "Plan".');
     expect(check("[[why W9]]", both).ok).toBe(false);
     expect(check("[[where T4]]", both).ok).toBe(false);
-    for (const written of ["[[why already left]]", "[[why W4: gone]]", "[[why 4]]", "[[why W4 W5]]", "[[why W100]]"]) expect(check(written).ok, written).toBe(false);
+    for (const written of ["[[why already left]]", "[[why W4: gone]]", "[[why 4]]", "[[why W4 W5]]", "[[why W100]]"]) {
+      const checked = check(written);
+      // It is no reason at all, apart from where it stands: nothing of it is read as a number.
+      expect(checked.ok ? [] : checked.problems.filter((problem) => problem.startsWith("A reference in double square brackets was not one of")), written).toHaveLength(1);
+    }
+  });
+
+  it("stands on a line of its own with no heading over it, so that nothing of Lou's says who or what it is about", () => {
+    const other = told();
+    other.whys.set(5, "Add time off: only an owner or an admin can do this for somebody else.");
+    // Alone on its line it is shown, also twice, beside another reason, and with blanks around it.
+    for (const written of ["[[why W4]]\n[[why W5]]", "  [[why W4]]\t\n\n[[why W5]]", "[[why W5]]\n[[why W5]]"]) expect(check(written, other).ok, written).toBe(true);
+    for (const written of [
+      "[[why W4]] [[why W5]]",
+      "- [[why W4]]",
+      "1. [[why W4]]",
+      "**[[why W4]]**",
+      "[[why W4]].",
+      "[[ why W4 ]]",
+      "[[WHY W4]]",
+      "About the other one: [[why W4]]",
+      // A line over it that ends in a colon reads as its heading, also past an empty line and with a wide colon.
+      "[[now]]:\n[[why W4]]",
+      "[[now]]:\n\n[[why W4]]",
+      "[[now]]：\n[[why W4]]",
+      "[[why W5]]:\n[[why W4]]",
+    ]) {
+      const checked = check(written, other);
+      expect(checked.ok ? [] : checked.problems, written).toContain(LOU_WHY_ALONE_PROBLEM);
+    }
+    // Nothing is said of the line where no such mark stands.
+    const plain = check("[[now]]:\n[[now]]", other);
+    expect(plain.ok ? [] : plain.problems).not.toContain(LOU_WHY_ALONE_PROBLEM);
   });
 
   it("leaves Lou's own words beside it held to what they are held to anywhere, and goes in no draft or note", () => {
