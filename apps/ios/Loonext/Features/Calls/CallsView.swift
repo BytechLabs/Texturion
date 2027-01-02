@@ -128,7 +128,7 @@ struct CallsView: View {
             // Realtime: the calls table's DB trigger broadcasts call.updated
             // (ID-only) on every session change — refetch the first page.
             for await event in await graph.realtime.events()
-                where event.event == "call.updated" {
+                where event.event == "call.updated" || event.event == "contact.changed" {
                 refreshKey += 1
             }
         }

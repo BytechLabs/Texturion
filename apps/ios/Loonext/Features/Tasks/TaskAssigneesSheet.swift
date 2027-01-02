@@ -19,6 +19,8 @@ struct TaskAssigneesSheet: View {
     let allowEmpty: Bool
     let onApply: @MainActor (_ userIds: [String]) -> Void
 
+    /// Who was on it when this opened.
+    private let initial: [String]
     @State private var chosen: [String]
     @State private var query = ""
     @State private var capHit = false
@@ -40,11 +42,12 @@ struct TaskAssigneesSheet: View {
         self.noteKey = noteKey
         self.allowEmpty = allowEmpty
         self.onApply = onApply
+        self.initial = initial
         _chosen = State(initialValue: initial)
     }
 
     private var matches: [Member] {
-        let active = members.filter { $0.deactivated_at == nil }
+        let active = members.workers(onIt: initial)
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return active }
         return active.filter { $0.display_name.localizedCaseInsensitiveContains(trimmed) }

@@ -24,15 +24,16 @@ class SatisfactionFormatTest {
 
     @Test
     fun `renders an em dash rather than a zero nobody could score`() {
-        assertEquals("—", SatisfactionFormat.format(null))
-        assertEquals("—", SatisfactionFormat.format(Double.NaN))
-        assertEquals("—", SatisfactionFormat.format(Double.POSITIVE_INFINITY))
+        assertEquals("—", SatisfactionFormat.format(null, "en"))
+        assertEquals("—", SatisfactionFormat.format(Double.NaN, "en"))
+        assertEquals("—", SatisfactionFormat.format(Double.POSITIVE_INFINITY, "en"))
     }
 
     @Test
     fun `one decimal, because a second is noise on a 1-5 scale`() {
-        assertEquals("4.3", SatisfactionFormat.format(4.25))
-        assertEquals("5.0", SatisfactionFormat.format(5.0))
+        assertEquals("4.3", SatisfactionFormat.format(4.25, "en"))
+        assertEquals("5.0", SatisfactionFormat.format(5.0, "en"))
+        assertEquals("4,3", SatisfactionFormat.format(4.25, "fr-CA"))
     }
 
     @Test
@@ -42,7 +43,7 @@ class SatisfactionFormatTest {
         // would disagree with the same number on the web app, on a customer's
         // phone only — invisible to anyone developing in en-US.
         Locale.setDefault(Locale.GERMANY)
-        assertEquals("4.6", SatisfactionFormat.format(4.6))
+        assertEquals("4.6", SatisfactionFormat.format(4.6, "en"))
     }
 
     @Test

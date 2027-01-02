@@ -79,6 +79,8 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
+import com.loonext.android.features.thread.FileHoldHost
+import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.asWaitingNote
 import com.loonext.android.features.thread.joinNames
@@ -220,16 +222,19 @@ internal fun TaskDetailScreen(
         }
         return
     }
-    TaskDetailContent(
-        graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
-        onChanged = { writes++ },
-        onBack = onBack,
-        onOpenConversation = onOpenConversation,
-        onOpenTask = onOpenTask,
-        onOpenContact = onOpenContact,
-        onOpenCall = onOpenCall,
-        modifier = modifier,
-    )
+    val repo = remember(graph) { MessagingRepository(graph.api) }
+    FileHoldHost(repo, companyId, me) {
+        TaskDetailContent(
+            graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
+            onChanged = { writes++ },
+            onBack = onBack,
+            onOpenConversation = onOpenConversation,
+            onOpenTask = onOpenTask,
+            onOpenContact = onOpenContact,
+            onOpenCall = onOpenCall,
+            modifier = modifier,
+        )
+    }
 }
 
 /** The visit whose form is open. Null in it books another, like the last one when there is one. */
@@ -305,8 +310,18 @@ private fun TaskDetailContent(
             onClose = { booking = null },
             onOpenTask = null,
             onChanged = editor::refresh,
+            onOffered = { news ->
+                editor.refresh()
+                graph.taskNotices.tryEmit(TaskNotice(news))
+            },
         )
     }
+    val offers = rememberCacheFirst(
+        graph.storeCache,
+        CacheKeys.visitOffers(companyId, task.id),
+        refreshKey = editor.reads,
+        enabled = !noAccess && !task.done && visitsAhead(task, workspaceNow()).isEmpty(),
+    ) { VisitOffersApi(graph.api, companyId).ofTask(task.id) }.valueOrNull()
     var linking by remember { mutableStateOf<String?>(null) }
     fun changeLinks(send: suspend () -> Unit) {
         editor.report(null)
@@ -454,6 +469,7 @@ private fun TaskDetailContent(
                     task = task,
                     noAccess = noAccess,
                     canWrite = canWrite,
+                    offer = offers?.firstOrNull(),
                     blockers = { if (!noAccess) TaskBlockers(links, onOpenTask, onRemove = ::unlink.takeIf { canWrite }) },
                     editor = editor,
                     choices = TaskChoices(
@@ -734,6 +750,8 @@ private fun TaskDetailFields(
     task: TaskDetail,
     noAccess: Boolean,
     canWrite: Boolean,
+    /** The times its customer was texted. */
+    offer: VisitOffer?,
     blockers: @Composable () -> Unit,
     editor: TaskEditor,
     choices: TaskChoices,
@@ -815,7 +833,16 @@ private fun TaskDetailFields(
         onAddChecklist = onAddChecklist,
         onBook = onBook?.takeUnless { noAccess || task.done || (bookedAt != null && visits.isEmpty()) }?.let { { it(null, visits.lastOrNull()) } },
         blockers = blockers,
-        booking = if (noAccess || bookedAt == null) null else ({ TaskVisits(task, visits, now, marks, crewText, onBook?.let { book -> { book(it, null) } }) }),
+        booking = if (noAccess) null else ({
+            if (bookedAt != null) TaskVisits(task, visits, now, marks, crewText, onBook?.let { book -> { book(it, null) } })
+            if (offer != null && visits.isEmpty() && !task.done) {
+                TaskOffer(
+                    offer, now, editor.bookingPicked,
+                    onBook = onBook?.let { { editor.bookPicked(offer.id) } },
+                    onStop = onBook?.let { { editor.stopWaiting(offer.id) } },
+                )
+            }
+        }),
         peopleAreNamed = (crewText != null && crewsNameEverybody(task.assigneeIdList, visits)) ||
             (finisher != null && task.assigneeIdList == listOf(task.done_by_user_id)),
         bookedDay = bookedAt?.atZone(now.zone)?.toLocalDate(),

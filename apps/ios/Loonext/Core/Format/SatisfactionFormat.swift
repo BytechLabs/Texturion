@@ -21,10 +21,9 @@ enum SatisfactionFormat {
     /// TWO THINGS HERE DISAGREE WITH THE OTHER CLIENTS BY DEFAULT, and both
     /// were caught by the parity tests rather than by reading the code.
     ///
-    /// `Locale(identifier: "en_US_POSIX")` is load-bearing, not boilerplate.
-    /// `String(format:)` follows the current locale, which renders 4.6 as "4,6"
-    /// across most of Europe — the same number disagreeing with the laptop, on
-    /// a customer's phone only.
+    /// It follows the language of the app, 4.6 or 4,6, and never the phone's own.
+    /// `String(format:)` takes the phone's when it isn't told, and the laptop
+    /// beside it would show the same number differently.
     ///
     /// The explicit rounding is the second. `String(format: "%.1f")` is C
     /// printf, which rounds half to EVEN: 4.25 prints as "4.2" here while
@@ -35,10 +34,10 @@ enum SatisfactionFormat {
     /// the panel. `.toNearestOrAwayFromZero` is half-up, which is what the
     /// other two do, and scores are always positive so the two are the same
     /// rule here.
-    static func format(_ average: Double?) -> String {
+    static func format(_ average: Double?, locale: String?) -> String {
         guard let average, average.isFinite else { return "—" }
         let halfUp = (average * 10).rounded(.toNearestOrAwayFromZero) / 10
-        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), halfUp)
+        return String(format: "%.1f", locale: Locale(identifier: locale == "fr-CA" ? "fr_CA" : "en_US_POSIX"), halfUp)
     }
 
     /// "better", "worse", or nil when the honest answer is "not enough to say".

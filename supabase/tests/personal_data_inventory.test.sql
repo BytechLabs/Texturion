@@ -60,7 +60,9 @@ declare
     -- #689 D: which member follows which task, and when a push last went out.
     'task_subscribers', 'task_notify_windows',
     -- #689 C: which members are on a task. References only.
-    'task_assignees', 'task_schedule_blocks', 'member_time_off',
+    'task_assignees', 'task_schedule_blocks', 'member_time_off', 'visit_offers',
+    -- D301: whom the front desk asked something, for a month.
+    'front_desk_runs',
     -- #690: what a note, a task or a comment points at, which tasks block
     -- which, and the per-workspace task counter. References and numbers only.
     'record_references', 'task_links', 'task_counters',

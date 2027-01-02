@@ -27,7 +27,7 @@ func satisfactionArcSentence(
     guard let direction = SatisfactionFormat.arcDirection(report.improved_by),
           let baseline = report.baseline
     else { return nil }
-    let then = SatisfactionFormat.format(baseline.average)
+    let then = SatisfactionFormat.format(baseline.average, locale: locale)
     let values = ["previous": then, "days": String(report.window.days)]
     return direction == "better"
         ? AppStrings.translate(locale, "inbox.satisfactionArcUp", values)
@@ -74,7 +74,7 @@ struct SatisfactionCard: View {
     var body: some View {
         PanelSection(
             AppStrings.translate(appLocale, "inbox.satisfactionTitle"),
-            glance: report?.average.map { plainText("\(SatisfactionFormat.format($0))/5") },
+            glance: report?.average.map { plainText("\(SatisfactionFormat.format($0, locale: appLocale))/5") },
             action: { ReportWindowControl(days: days, onSelect: onWindow) }
         ) {
             if let report {
@@ -154,7 +154,7 @@ struct SatisfactionCard: View {
                         appLocale,
                         "inbox.satisfactionRingAria",
                         [
-                            "score": SatisfactionFormat.format(report.average),
+                            "score": SatisfactionFormat.format(report.average, locale: appLocale),
                             "count": String(report.answered),
                         ]
                     ),
@@ -166,7 +166,7 @@ struct SatisfactionCard: View {
                     // its own comment rejects.
                     size: 26
                 )
-                Text(SatisfactionFormat.format(report.average))
+                Text(SatisfactionFormat.format(report.average, locale: appLocale))
                     .font(.golos(24, weight: .semibold))
                     .monospacedDigit()
                 Text(
@@ -230,7 +230,7 @@ struct SatisfactionCard: View {
                         member.name ?? AppStrings.translate(appLocale, "inbox.satisfactionMemberFallback"),
                         member.average == nil
                             ? AppStrings.translate(appLocale, "inbox.satisfactionMemberTooFew")
-                            : SatisfactionFormat.format(member.average)
+                            : SatisfactionFormat.format(member.average, locale: appLocale)
                     )
                 }
                 if report.truncated {

@@ -684,5 +684,103 @@
       "kind": "unanswered",
       "id": "q2"
     }
+  },
+  {
+    "name": "times they were offered, before the next task",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null,
+      "offers": [
+        {
+          "task_id": "t2",
+          "picked": false
+        }
+      ]
+    },
+    "lead": {
+      "kind": "offered",
+      "id": "t2"
+    }
+  },
+  {
+    "name": "a time they picked that still has to be booked, before a yes with no day",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [
+        {
+          "id": "q1",
+          "status": "accepted",
+          "to_book": true,
+          "can_send": false,
+          "can_remind": false,
+          "undelivered": false
+        }
+      ],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": false,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null,
+      "offers": [
+        {
+          "task_id": "t3",
+          "picked": false
+        },
+        {
+          "task_id": "t2",
+          "picked": true
+        }
+      ]
+    },
+    "lead": {
+      "kind": "picked",
+      "id": "t2"
+    }
+  },
+  {
+    "name": "today's work before a time they picked",
+    "facts": {
+      "now": "2026-11-12T15:00:00Z",
+      "seen_until": "2026-11-12T09:00:00Z",
+      "payments": [],
+      "quotes": [],
+      "tasks": [
+        {
+          "id": "t1",
+          "today": true,
+          "today_at": null,
+          "overdue": false
+        }
+      ],
+      "note": null,
+      "offers": [
+        {
+          "task_id": "t2",
+          "picked": true
+        }
+      ]
+    },
+    "lead": {
+      "kind": "today",
+      "id": "t1",
+      "under_way": false
+    }
   }
 ]

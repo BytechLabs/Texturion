@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -47,7 +48,7 @@ class RemoveMemberDialogTest {
 
     private var holdings = MockResponse(body = """{"conversations":1,"tasks":3}""")
 
-    /** What each removal was sent as. */
+    /** What each removal, and each new role, was sent as. */
     private val removals = LinkedBlockingQueue<String>()
 
     @Before
@@ -57,8 +58,8 @@ class RemoveMemberDialogTest {
             override fun dispatch(request: RecordedRequest): MockResponse = when {
                 request.url.encodedPath.endsWith("/holdings") -> holdings
                 else -> {
-                    removals += "${request.method} ${request.url.encodedPath} ${request.url.query.orEmpty()}".trim()
-                    MockResponse(body = "{}")
+                    removals += "${request.method} ${request.url.encodedPath} ${request.url.query.orEmpty()}${request.body?.utf8().orEmpty()}".trim()
+                    MockResponse(body = if (request.method == "PATCH") SAM else "{}")
                 }
             }
         }
@@ -85,8 +86,8 @@ class RemoveMemberDialogTest {
     private fun member(userId: String, name: String, role: String) =
         Member(id = "m-$userId", user_id = userId, role = role, created_at = "2026-01-01T00:00:00Z", display_name = name)
 
-    private fun open() {
-        val scope = SettingsScope(
+    private val scope
+        get() = SettingsScope(
             graph = graph,
             repo = SettingsRepository(graph.api),
             companyId = "co_1",
@@ -94,17 +95,34 @@ class RemoveMemberDialogTest {
             role = MemberRole.ADMIN,
             showMessage = {},
         )
+
+    private val others = listOf(
+        member("dana", "Dana", MemberRole.OWNER),
+        member("ana", "Ana", MemberRole.ADMIN),
+        member("kit", "Kit", MemberRole.BOOKKEEPER),
+    )
+
+    private fun openPerson(who: Member) {
+        compose.setContent { MaterialTheme { MemberRow(scope, who, others - who, onChanged = {}) } }
+        compose.onNodeWithText(who.display_name, substring = true).performClick()
+    }
+
+    private fun pick(now: String, role: String) {
+        waitFor(now)
+        compose.onAllNodesWithText(now).onLast().performClick()
+        waitFor(role)
+        compose.onNodeWithText(role).performClick()
+    }
+
+    private fun open() {
+        val scope = scope
         compose.setContent {
             MaterialTheme {
                 RemoveMemberDialog(
                     scope = scope,
                     member = member("sam", "Sam", MemberRole.MEMBER),
                     name = "Sam",
-                    teammates = listOf(
-                        member("dana", "Dana", MemberRole.OWNER),
-                        member("ana", "Ana", MemberRole.ADMIN),
-                        member("kit", "Kit", MemberRole.BOOKKEEPER),
-                    ),
+                    teammates = others,
                     onDismiss = {},
                     onRemoved = {},
                 )
@@ -149,5 +167,46 @@ class RemoveMemberDialogTest {
         open()
         assertEquals("DELETE /v1/members/m-sam reassign_to=ana", remove())
         assertEquals(false, shows("Ana (you)"))
+    }
+
+    @Test
+    fun `a role that can't answer customers asks who takes over`() {
+        openPerson(member("sam", "Sam", MemberRole.MEMBER))
+        pick("Member", "View only")
+        waitFor("Change Sam to View only?")
+        waitFor("Who takes over 1 conversation and 3 tasks?")
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasText("Change role") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Change role").performClick()
+        assertEquals("""PATCH /v1/members/m-sam {"role":"read_only","reassign_to":"ana"}""", nextRoleChange())
+    }
+
+    @Test
+    fun `a role that still answers customers asks nothing`() {
+        openPerson(member("sam", "Sam", MemberRole.MEMBER))
+        pick("Member", "Admin")
+        assertEquals("""PATCH /v1/members/m-sam {"role":"admin"}""", nextRoleChange())
+    }
+
+    @Test
+    fun `an admin is asked both things about their own role`() {
+        openPerson(member("ana", "Ana", MemberRole.ADMIN))
+        pick("Admin", "Bookkeeper")
+        waitFor("Give up your own access?")
+        waitFor("Nobody yet")
+        compose.onNodeWithText("Change to Bookkeeper").performClick()
+        assertEquals(
+            """PATCH /v1/members/m-ana {"role":"bookkeeper","confirm_losing_access":true,"reassign_to":null}""",
+            nextRoleChange(),
+        )
+    }
+
+    /** Opening somebody also asks for their numbers. */
+    private fun nextRoleChange(): String? =
+        generateSequence { removals.poll(30, TimeUnit.SECONDS) }.firstOrNull { it.startsWith("PATCH") }
+
+    private companion object {
+        const val SAM = """{"id":"m-sam","user_id":"sam","role":"read_only","created_at":"2026-01-01T00:00:00Z"}"""
     }
 }

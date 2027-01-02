@@ -122,7 +122,6 @@ function RatingQuestionCard({
       {saver.settings.rating_ask_enabled && (
         <div className="space-y-3">
           <MessagePreview
-            label={t("settingsMore.autoTextsRatingPreview")}
             text={words}
           />
           <div className="-mb-2 divide-y divide-border-subtle">

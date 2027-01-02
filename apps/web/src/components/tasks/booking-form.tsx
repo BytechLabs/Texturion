@@ -1,7 +1,9 @@
 "use client";
 
-import { CalendarOff, ChevronRight, MoreHorizontal } from "lucide-react";
+import { CalendarOff, ChevronRight, MoreHorizontal, Repeat } from "lucide-react";
 import { useReducer, useState } from "react";
+
+import { FEWEST_OFFERED_TIMES, MOST_OFFERED_TIMES } from "@loonext/shared";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,6 +20,8 @@ import { formatScheduleDay } from "@/lib/format/time";
 import { cn } from "@/lib/utils";
 
 import { BookingDaysGrid } from "./booking-days-grid";
+import { AddButton } from "./field-row";
+import { OfferTimes } from "./offer-times";
 import { addMinutes, areAllOff, clashOf, hasWork, minutesBetween, nextWorkingDay, tasksToBook, useBookingDays, usualTimes, visitOf, visitsLeft, workingDayAfter } from "./planner-data";
 import type { BookingChoice, PlannerBooking, PlannerWeek } from "./planner-data";
 import { DueLine, WarningLine } from "./planner-views";
@@ -51,7 +55,7 @@ function likelyPeople(week: PlannerWeek, { booking, after, assigneeIds, taskId }
   return week.tasks.find((task) => task.id === taskId)?.assignee_ids.filter((id) => known.has(id)) ?? [];
 }
 
-export function BookingForm({ week: opened, start, saving, onBook, onRemove, onOpenTask }: {
+export function BookingForm({ week: opened, start, saving, onBook, onRemove, onOpenTask, onClose }: {
   week: PlannerWeek;
   start: BookingStart;
   saving: boolean;
@@ -60,6 +64,8 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   onRemove: (bookings: PlannerBooking[], later: boolean) => void;
   /** Left out on the task's own page, which is right behind this. */
   onOpenTask?: (taskId: string) => void;
+  /** The customer was asked instead, so there is nothing to book yet. */
+  onClose: () => void;
 }) {
   const t = useT();
   const zone = useZoneElsewhere();
@@ -76,6 +82,9 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   const [typedTimes, setTypedTimes] = useState(like ? { start: like.start, end: like.end } : null);
   const [later, setLater] = useState(false);
   const [repeatKey, setRepeatKey] = useState<string>(NEVER);
+  const [choosesRepeat, setChoosesRepeat] = useState(false);
+  /** The customer picks the time instead (D277). What was chosen here is still here after "Back". */
+  const [offering, setOffering] = useState(false);
   const filledIn = JSON.stringify([people, dates, typedTimes, later, repeatKey]);
   const [opensWith] = useReducer((first: string) => first, filledIn);
   /** With something to save, nothing here leads away from it. */
@@ -106,8 +115,18 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
   /** What the form was opened for. Its name leads to its own page. */
   const named = start.taskId || editing ? task : undefined;
   const loaded = dates.every((date) => week.days.includes(date));
+  const canOffer = !editing && task?.customer_text && !task.booked && !task.done && !repeat;
   const ready = loaded && taskId !== "" && dates.length > 0 && times.start !== "" && times.end !== "" &&
     times.start !== times.end;
+
+  if (offering && task) {
+    const days = dates.toSorted();
+    return (
+      <OfferTimes week={week} task={task} people={people} minutes={minutesBetween(times.start, times.end)}
+        times={days.length >= FEWEST_OFFERED_TIMES && days.length <= MOST_OFFERED_TIMES ? days.map((date) => ({ date, ...times })) : undefined}
+        onBack={() => setOffering(false)} onSent={onClose} />
+    );
+  }
 
   return (
     <DialogContent className="sm:max-w-md">
@@ -191,12 +210,12 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               {task.repeat ? repeatSummary(task.repeat, t) : t("tasks.repeats")}
               <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
             </button>
-          : asksRepeat && <div className="space-y-1.5">
+          : asksRepeat && (choosesRepeat ? <div className="space-y-1.5">
               <Label htmlFor="booking-repeat">{t("tasks.repeat")}</Label>
               <SimpleSelect id="booking-repeat" value={repeatKey} onValueChange={setRepeatKey} options={[
                 { value: NEVER, label: t("tasks.repeatEndsNever") }, ...USUAL_REPEATS.map(({ label }) => ({ value: label, label: t(label) })),
               ]} />
-            </div>}
+            </div> : <AddButton icon={Repeat} className="-ml-2 px-2 text-app-muted" onClick={() => setChoosesRepeat(true)}>{t("tasks.repeat")}</AddButton>)}
         <DialogFooter isPinned className="flex-row flex-wrap items-center gap-2 sm:justify-between">
           {editing && task?.repeats && (
             <label className="flex min-h-9 w-full items-center gap-2 text-sm">
@@ -221,6 +240,11 @@ export function BookingForm({ week: opened, start, saving, onBook, onRemove, onO
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
+          {canOffer && (
+            <Button type="button" variant="outline" size="sm" className="flex-1 sm:flex-none" disabled={saving} onClick={() => setOffering(true)}>
+              {t("tasks.offerInstead")}
+            </Button>
+          )}
           <Button type="submit" size="sm" className="flex-1 sm:flex-none" disabled={!ready || saving}>{editing ? t("common.save") : t("tasks.planBook")}</Button>
         </DialogFooter>
       </form>

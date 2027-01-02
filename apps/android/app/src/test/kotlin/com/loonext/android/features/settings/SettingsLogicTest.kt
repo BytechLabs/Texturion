@@ -466,9 +466,11 @@ class SettingsLogicTest {
         assertEquals("$5", formatMonthlyCents(500))
         assertEquals("$7.50", formatMonthlyCents(750))
         assertEquals("$12.34", formatCents(1234))
-        assertEquals("0 B", formatBytes(0))
-        assertEquals("412 KB", formatBytes(412 * 1024))
-        assertEquals("1.2 GB", formatBytes((1.2 * 1024 * 1024 * 1024).toLong()))
+        assertEquals("0 B", formatBytes(0, "en"))
+        assertEquals("412 KB", formatBytes(412 * 1024, "en"))
+        assertEquals("1.2 GB", formatBytes((1.2 * 1024 * 1024 * 1024).toLong(), "en"))
+        assertEquals("412 ko", formatBytes(412 * 1024, "fr-CA"))
+        assertEquals("1,2 Go", formatBytes((1.2 * 1024 * 1024 * 1024).toLong(), "fr-CA"))
     }
 
     @Test

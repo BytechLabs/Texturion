@@ -149,7 +149,7 @@ private fun DownloadButton(
                 "settingsMore.exportDataDownloadPart",
                 "number" to "$number",
                 "total" to "$total",
-                "size" to formatBytes(file.size_bytes ?: 0),
+                "size" to formatBytes(file.size_bytes ?: 0, LocalAppLocale.current),
             ),
         )
     }
@@ -161,6 +161,6 @@ private fun downloadLabel(file: DataExportFile): String {
     return if (bytes < SIZE_WORTH_SAYING) {
         t("settingsMore.exportDataDownload")
     } else {
-        t("settingsMore.exportDataDownloadSize", "size" to formatBytes(bytes))
+        t("settingsMore.exportDataDownloadSize", "size" to formatBytes(bytes, LocalAppLocale.current))
     }
 }

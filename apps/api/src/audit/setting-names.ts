@@ -47,6 +47,7 @@ export const NOTICE_MARKS: ReadonlySet<string> = new Set(["emergency_reply_went_
 export const WRITTEN_SETTINGS = [
   "away_message",
   "mctb_message",
+  "front_desk_questions",
   "emergency_message",
   "voicemail_greeting",
   "offramp_message",
@@ -98,6 +99,8 @@ export const SETTING_NAMES: Record<string, SettingName> = {
   away_message: { en: "the away message", "fr-CA": "le message d'absence" },
   mctb_enabled: { en: "the missed-call text-back", "fr-CA": "le texto après un appel manqué" },
   mctb_message: { en: "the missed-call message", "fr-CA": "le message d'appel manqué" },
+  front_desk_enabled: { en: "the front desk", "fr-CA": "l'accueil" },
+  front_desk_questions: { en: "the front desk's questions", "fr-CA": "les questions de l'accueil" },
   emergency_keyword_enabled: { en: "emergency texts", "fr-CA": "les textos d'urgence" },
   emergency_reply_enabled: {
     en: "the automatic emergency reply",
@@ -235,7 +238,7 @@ export const SETTING_NAMES: Record<string, SettingName> = {
     en: "Lou's due-date pre-fill",
     "fr-CA": "le préremplissage d'échéance de Lou",
   },
-  suggest_replies: { en: "Lou's reply drafts", "fr-CA": "les propositions de réponse de Lou" },
+  suggest_replies: { en: "Lou's reply drafts", "fr-CA": "les brouillons de réponse de Lou" },
   transcribe_voicemail: {
     en: "voicemail transcripts",
     "fr-CA": "la transcription des messages vocaux",

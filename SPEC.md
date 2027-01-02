@@ -885,7 +885,7 @@ shell.
 | `POST /v1/templates` · `PATCH /v1/templates/:id` · `DELETE /v1/templates/:id` | O/A | #461: curating the shared set is admin's, like the away message |
 | `GET /v1/search?q=` | M | `{ conversations: [...], contacts: [...] }` (FTS + trgm, §6) |
 | `GET /v1/members` | M | Members + roles + profiles |
-| `PATCH /v1/members/:id` | O/A | `{ role: 'admin'\|'member' }` — owner role never assignable; owner row immutable. Ownership moves only through the #332 handover below |
+| `PATCH /v1/members/:id` | O/A | `{ role: 'admin'\|'member' }` — owner role never assignable; owner row immutable. Ownership moves only through the #332 handover below. With a role that can't answer customers, `reassign_to: <user id>\|null` hands their open work on (D348) |
 | `GET /v1/company/ownership` | M | #332 — who owns it, who is named backup, what is in flight, and what THIS caller may do (`can_offer`, `can_claim`, `can_cancel`) |
 | `POST /v1/company/ownership/backup` | **O** | #332 — `{ member_id \| null }`. Names the one person who may later claim ownership; null clears it. Never the owner themselves |
 | `POST /v1/company/ownership/offer` | **O** | #332 — `{ member_id }`. Two-sided: nothing moves until the recipient accepts, and the offer expires in 7 days |

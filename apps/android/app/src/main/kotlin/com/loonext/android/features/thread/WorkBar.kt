@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.loonext.android.core.i18n.t
+import com.loonext.android.features.tasks.WarningLine
 import com.loonext.android.ui.common.IconSize
 
 /**
@@ -106,7 +107,11 @@ internal fun WorkBar(lead: LeadLine?, onOpen: () -> Unit, modifier: Modifier = M
                         colors.ink,
                         fontWeight = if (line.quiet) FontWeight.Normal else FontWeight.SemiBold,
                     )
-                    if (line.detail.isNotEmpty()) LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA))
+                    if (line.warns) {
+                        WarningLine(line.detail, ink = colors.ink)
+                    } else if (line.detail.isNotEmpty()) {
+                        LineUnder(line.detail, visit = false, colors.ink.copy(alpha = UNDER_ALPHA))
+                    }
                 }
                 line.step?.let { NextStepButton(it, line.tone) }
             }

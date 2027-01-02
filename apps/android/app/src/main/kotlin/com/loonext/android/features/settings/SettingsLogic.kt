@@ -579,16 +579,17 @@ fun formatCents(cents: Long, locale: String? = null): String =
     if (locale == "fr-CA") String.format(Locale.CANADA_FRENCH, "%.2f $", cents / 100.0)
     else "$" + String.format(Locale.US, "%.2f", cents / 100.0)
 
-/** Human bytes: "0 B", "412 KB", "1.2 GB". */
-fun formatBytes(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
+/** Human bytes: "0 B", "412 KB" and "1.2 GB", or "0 o", "412 ko" and "1,2 Go". */
+fun formatBytes(bytes: Long, locale: String?): String {
+    val french = locale == "fr-CA"
+    fun oneDecimal(size: Double) = String.format(if (french) Locale.CANADA_FRENCH else Locale.US, "%.1f", size)
+    val (b, kilo, mega, giga) = if (french) listOf("o", "ko", "Mo", "Go") else listOf("B", "KB", "MB", "GB")
+    if (bytes < 1024) return "$bytes $b"
     val kb = bytes / 1024.0
-    if (kb < 1024) return "${Math.round(kb)} KB"
+    if (kb < 1024) return "${Math.round(kb)} $kilo"
     val mb = kb / 1024.0
-    if (mb < 1024) return if (mb < 10) String.format(Locale.US, "%.1f MB", mb)
-    else "${Math.round(mb)} MB"
-    val gb = mb / 1024.0
-    return String.format(Locale.US, "%.1f GB", gb)
+    if (mb < 1024) return "${if (mb < 10) oneDecimal(mb) else Math.round(mb)} $mega"
+    return "${oneDecimal(mb / 1024.0)} $giga"
 }
 
 /** The shareable invite accept link (same origin the web copies). */

@@ -15,6 +15,8 @@ struct BookTaskSheet: View {
     var onOpenTask: (@MainActor (String) -> Void)?
     /// It was booked, changed, or put back.
     let onSaved: @MainActor () -> Void
+    /// The customer was asked to pick a time instead.
+    let onOffered: @MainActor (_ news: String) -> Void
 
     @State private var week: PlannerWeek?
     /// What this opened on, as it was then. The page behind can learn of another visit meanwhile.
@@ -50,7 +52,9 @@ struct BookTaskSheet: View {
             loadWeek: loadWeek,
             onBook: book,
             onRemove: remove,
-            onOpenTask: onOpenTask == nil ? nil : openTask
+            onOpenTask: onOpenTask == nil ? nil : openTask,
+            offers: VisitOffersApi(api: graph.api, companyId: companyId),
+            onOffered: onOffered
         )
     }
 

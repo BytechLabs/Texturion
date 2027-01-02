@@ -132,6 +132,8 @@ struct ConversationSnippet: Codable, Sendable {
     var attachment_kind: String?
     /// It never reached them. Only /v1/for-you says so.
     var failed: Bool?
+    /// The app sent it by itself, so nobody on the crew has answered.
+    var automated: Bool?
 }
 
 /// GET /v1/conversations row (api_list_conversations RPC).
@@ -197,6 +199,8 @@ struct AttachmentSummary: Codable, Sendable {
     var file_name: String? = nil
     /// Who added a note's file: they may delete it.
     var uploaded_by_user_id: String? = nil
+    /// Set while a reported file is on hold (D349).
+    var quarantined_at: String? = nil
 }
 
 /// The linked-task chip a promoted message / task-linked note carries.

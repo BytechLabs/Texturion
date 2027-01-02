@@ -49,17 +49,25 @@ export function taskEditSentence(field: string, from: unknown, to: unknown, t: T
 /**
  * A task's log says how each thing stands, not every turn it took: ticked, reopened and
  * ticked again is one line. Takes the newest first and keeps the first about each thing.
- * A customer's log also holds what happened on their tasks, so there only their details fold.
+ * A customer's log also holds what happened on their tasks, so there only their details fold,
+ * and a day's texts: one line for theirs, one for ours. What was said is in the conversation.
  */
 export function latestOfEach(items: readonly ActivityItem[], record: "task" | "contact" = "task"): ActivityItem[] {
   const seen = new Set<string>();
   return items.filter((item) => {
-    const about = record === "task" || item.kind === "edited" ? thingChanged(item) : null;
+    const about = record === "task" || item.kind === "edited" ? thingChanged(item) : dayOfTexts(item);
     if (about === null) return true;
     if (seen.has(about)) return false;
     seen.add(about);
     return true;
   });
+}
+
+/** The same for every text one person or automation sent on one day. Null for anything else. */
+function dayOfTexts({ kind, payload, actor, occurred_at }: ActivityItem): string | null {
+  if (kind !== "text_in" && kind !== "text_out") return null;
+  const by = text(payload.automation) ?? actor.user_id ?? actor.type;
+  return `${kind}:${by}:${new Date(occurred_at).toDateString()}`;
 }
 
 /** What a line is about. Null when it stands for itself, like a text or a mention. */

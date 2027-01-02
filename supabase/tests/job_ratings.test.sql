@@ -311,6 +311,17 @@ declare
   v_first  jsonb;
   v_second jsonb;
 begin
+  -- A digit is an answer only once the question has gone out.
+  if public.api_record_job_rating(
+    '5f000000-0000-4000-8000-0000000000c1'::uuid,
+    '5f000000-0000-4000-8000-0000000000e1'::uuid, 1::smallint) ->> 'outcome' is distinct from 'nothing_asked' then
+    raise exception 'JR-7 FAILED: a digit was recorded before anybody asked';
+  end if;
+  insert into public.scheduled_messages
+    (company_id, conversation_id, task_id, origin, body, send_at, clock_timezone, clock_source, expires_at, created_by, status)
+  select r.company_id, r.conversation_id, r.task_id, 'rating', 'How did it go?', now(), 'America/Los_Angeles', 'company',
+      now() + interval '1 day', '5f000000-0000-4000-8000-00000000000a'::uuid, 'sent'
+    from public.job_ratings r where r.company_id = '5f000000-0000-4000-8000-0000000000c1'::uuid;
   v_first := public.api_record_job_rating(
     '5f000000-0000-4000-8000-0000000000c1'::uuid,
     '5f000000-0000-4000-8000-0000000000e1'::uuid, 2::smallint);

@@ -24,15 +24,12 @@ object SatisfactionFormat {
     /**
      * One decimal, or an em dash.
      *
-     * LOCALE.US IS LOAD-BEARING, not boilerplate. Kotlin's default-locale
-     * formatting renders 4.6 as "4,6" across most of Europe, which would make
-     * this number disagree with the same number on the laptop — the exact
-     * failure the parity guards exist to stop, and one that would only ever
-     * appear on a customer's phone.
+     * It follows the language of the app, 4.6 or 4,6, and never the phone's own:
+     * the laptop beside it would show the same number differently.
      */
-    fun format(average: Double?): String {
+    fun format(average: Double?, locale: String?): String {
         if (average == null || average.isNaN() || average.isInfinite()) return "—"
-        return String.format(Locale.US, "%.1f", average)
+        return String.format(if (locale == "fr-CA") Locale.CANADA_FRENCH else Locale.US, "%.1f", average)
     }
 
     /**

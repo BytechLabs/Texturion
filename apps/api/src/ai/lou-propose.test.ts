@@ -113,13 +113,16 @@ describe("the propose tool", () => {
     const { proposing, run } = setUp();
     const asked = run({ changes: [ASSIGN, { op: "PATCH /v1/tasks/:id", ids: { id: "L1.9" }, body: { title: "Check" } }] });
     await expect(asked).rejects.toThrow(LouToolRefusalError);
-    await expect(asked).rejects.toThrow(/^Change 2: A record is named by a row you looked up.* None of these changes was kept\.$/u);
+    await expect(asked).rejects.toThrow(/^Change 2, ids\.id: A record is named by a row you looked up.* It takes a row of tasks, such as L1\.2\. None of these changes was kept\.$/u);
     expect(proposing.proposals).toEqual([]);
   });
 
   it("says what the route would not take, in the route's words", async () => {
     const { run } = setUp();
-    await expect(run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { priority: "soonish" } }] })).rejects.toThrow(/Change 1: The operation would not take this\..*priority/u);
+    // Its last problem ends before the closing sentence begins.
+    await expect(run({ changes: [{ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { priority: "soonish" } }] })).rejects.toThrow(
+      /^Change 1: The operation would not take this\. Ask the actions tool what it takes\. body\.priority: [^.]+\. None of these changes was kept\.$/u,
+    );
   });
 
   it("does not keep the same request twice, so a second asking adds nothing", async () => {
