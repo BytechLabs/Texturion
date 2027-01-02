@@ -104,7 +104,7 @@ updates:
   # Android. Gradle + the version catalog in apps/android/gradle/libs.versions.toml.
   #
   # Compose and the AndroidX stack move as a unit and are pinned deliberately
-  # (the Expressive Material 3 alpha in particular — see the toolchain notes),
+  # (stable versions only — see the notes in the version catalog),
   # so majors are ignored and the rest arrives as one monthly PR.
   # -------------------------------------------------------------------------
   - package-ecosystem: gradle

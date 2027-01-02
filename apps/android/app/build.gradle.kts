@@ -102,6 +102,7 @@ fun buildConfigString(value: String): String {
 android {
     namespace = "com.loonext.android"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.loonext.android"
