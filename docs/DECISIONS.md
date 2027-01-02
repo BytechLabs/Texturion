@@ -13071,3 +13071,15 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+
+## D363 - every email is in the language its reader uses
+
+Somebody who uses Loonext in French still got about forty of our emails in English: a number that moves, US registration, a cancelled plan, a closed workspace, a colleague who left. Several of them ask for something before a deadline.
+
+- **The reader's own language decides**, not the company's. Two owners of one business can each get theirs. Somebody without an account gets the language of the page they wrote from.
+- **An email can't be written without saying which language it is in.** `sendEmail` asks for it, so a new email that forgets doesn't compile. Emails to a team go through `apps/api/src/email/readers.ts`, and a new one joins the table in `readers.test.ts`, which compares both languages: the same numbers, the same links, the same number of paragraphs.
+- **One language that fails doesn't keep the other from going out**, and a second try sends only what is missing.
+- **An email says what happened, what to do and until when, once.** A day is written in words, never as a timestamp.
+- **One button, which says what it does.** A paragraph that is only "Open your inbox: https://…" becomes that button by itself. Where the answer is to write back, there is no button, because it would lead away from it. Our name stands above and below every email, so there is no "Hi" and no signature.
+- **Why a carrier turned something down is said in the words the app uses**, with how to mend it. Words of theirs that we don't know stay as they wrote them, and the French email says that they are in English. A code alone is left out.
+- **The carriers' daily limit counts from midnight to midnight Pacific time**, so that is the day our warning counts.

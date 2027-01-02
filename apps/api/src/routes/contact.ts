@@ -25,13 +25,15 @@
  * chain: the exact APP_ORIGIN (the marketing site is same-origin with the
  * app), never a wildcard.
  */
+import { LOCALES } from "@loonext/shared";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
 
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
-import { emailLayout, escapeHtml, renderEmailHtml, toHtml } from "../email/html";
+import { emailLayout, escapeHtml, toHtml } from "../email/html";
+import { inBothLanguages, sendWords } from "../email/readers";
 import { sendEmail } from "../email/send";
 import { getEnv } from "../env";
 import { errorResponse } from "../http/errors";
@@ -90,6 +92,8 @@ const contactBodySchema = z.object({
    * and means exactly what it meant before.
    */
   kind: z.enum(["general", "abuse"]).default("general"),
+  /** The language of the page they wrote from. */
+  locale: z.enum(LOCALES).default("en"),
 });
 
 type ContactBody = z.infer<typeof contactBodySchema>;
@@ -223,6 +227,7 @@ contactRoutes.post("/contact", async (c) => {
         : `Contact form: ${body.name}`,
     text: supportText(body, ip),
     html: supportHtml(body, ip),
+    locale: "en",
     orThrow: true,
   });
 
@@ -230,13 +235,7 @@ contactRoutes.post("/contact", async (c) => {
   // forwarded, so an ack failure must not turn a delivered message into a
   // user-facing error (and a retry would double-post).
   try {
-    const ack = ackCopy();
-    await sendEmail(env, {
-      to: body.email,
-      subject: ack.subject,
-      text: ack.text,
-      html: renderEmailHtml(ack.text),
-    });
+    await sendWords(env, body.email, body.locale, ackCopy);
   } catch (error_) {
     void reportHandledFailure(env, "contact-acknowledgment-email", error_);
   }
@@ -271,6 +270,7 @@ function supportHtml(body: ContactBody, ip: string): string {
       }<strong>IP:</strong> ${escapeHtml(ip)}</p>` +
       `<blockquote style="margin:0 0 16px;padding:8px 16px;border-left:3px solid #E8E8E0;color:#4A4D3C;">${toHtml(body.message)}</blockquote>` +
       `<p>Reply to this email to answer them directly.</p>`,
+    "en",
   );
 }
 
@@ -289,15 +289,15 @@ function supportHtml(body: ContactBody, ip: string): string {
  * greeting is the whole cost. The founder still sees the real name on the
  * support forward, which goes to a fixed inbox.
  */
-function ackCopy(): { subject: string; text: string } {
-  return {
-    subject: "We received your message",
-    text:
-      `Hi there,\n\n` +
-      `Thanks for contacting Loonext. Your message is in our inbox and we ` +
-      `will reply to this address.\n\n` +
-      `If you did not submit the contact form on loonext.com, you can ` +
-      `ignore this email.\n\n` +
-      `Loonext\nhttps://loonext.com\n`,
-  };
-}
+const ackCopy = inBothLanguages({
+  en: [
+    "We received your message",
+    "We got your message and will reply to this address.",
+    "If you didn't write to us on loonext.com, you can ignore this email.",
+  ],
+  "fr-CA": [
+    "Nous avons reçu votre message",
+    "Nous avons reçu votre message et répondrons à cette adresse.",
+    "Si vous ne nous avez pas écrit sur loonext.com, vous pouvez ignorer ce courriel.",
+  ],
+});

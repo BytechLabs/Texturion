@@ -204,6 +204,17 @@ function buttonDoes(locale: Locale, closed: boolean): string {
   return `${known}\n\n${closed ? press : `${press} ${arriving}`}`;
 }
 
+/** To the owner who closed it, as far as we know. They can open it again at once. */
+const IF_NOT_THE_OWNER: Record<Locale, string> = {
+  en:
+    "If this wasn't you, press the button. It signs everybody out and stops changes for 72 hours. " +
+    "Then sign in to reopen the workspace. Nothing in it is erased yet.",
+  "fr-CA":
+    "Si ce n’était pas vous, appuyez sur le bouton. Il déconnecte tout le monde et arrête les " +
+    "changements pendant 72 heures. Ensuite, connectez-vous pour rouvrir l’espace de travail. Rien " +
+    "n’y est encore effacé.",
+};
+
 const NOT_ME_LABEL: Record<Locale, string> = {
   en: "This wasn't me",
   "fr-CA": "Ce n’était pas moi",
@@ -214,8 +225,10 @@ export function notMeEnding(
   locale: Locale,
   url: string,
   closed: boolean,
+  /** This reader did it, as far as we know, so it only speaks to somebody who didn't. */
+  theirs = false,
 ): { text: string; html: string } {
-  const words = buttonDoes(locale, closed);
+  const words = theirs ? IF_NOT_THE_OWNER[locale] : buttonDoes(locale, closed);
   return {
     text: `${words}\n\n${NOT_ME_LABEL[locale]}${locale === "fr-CA" ? " " : ""}: ${url}`,
     html: toHtml(words) + emailButton(NOT_ME_LABEL[locale], url),

@@ -50,8 +50,8 @@ import {
 import { tellLeaders } from "../auth/not-me";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
-import { sendEmail } from "../email/send";
-import { renderEmailHtml } from "../email/html";
+import { byLanguage, emailReaders, inBothLanguages, readerOf, sendWords } from "../email/readers";
+import type { Reader, WriteEmail } from "../email/readers";
 import { getEnv } from '../env';
 import type { Env } from '../env';
 import { reportHandledFailure } from "../observability/capture";
@@ -218,21 +218,27 @@ ownershipRoutes.post(
     // business is not something to discover on the day you need it.
     if (body.member_id) {
       await notify(c, async (env, database) => {
-        const emails = await memberEmails(database, [
-          (result as { user_id?: string }).user_id ?? "",
-        ]);
+        const { user_id: userId } = result as { user_id?: string };
+        const reader = userId ? await readerOf(database, userId) : null;
+        if (!reader) return;
         const name = await companyName(database, companyId);
-        await mail(
-          env,
-          emails,
-          `You are the backup owner for ${name}`,
-          `${name}'s owner has named you as their backup.\n\n` +
-            `That means one thing: if they ever cannot act (they leave, they ` +
-            `lose access to their email, or worse), you can ask to take over ` +
-            `the workspace. They get a week to say no, and everyone on the ` +
-            `team is told. Nothing changes today.\n\n${ 
-            handoverLink(env)}`,
-        );
+        const link = handoverLink(env);
+        await sendWords(env, [reader.email], reader.locale, inBothLanguages({
+          en: [
+            `You are the backup owner for ${name}`,
+            `The owner of ${name} named you as their backup. Nothing changes today.`,
+            "If they ever can't act, you can ask to take over the workspace. They get a week to say " +
+              "no, and everybody on the team is told.",
+            link,
+          ],
+          "fr-CA": [
+            `Vous êtes propriétaire de relève de ${name}`,
+            `Le propriétaire de ${name} vous a nommé propriétaire de relève. Rien ne change aujourd’hui.`,
+            "S’il ne peut plus agir un jour, vous pourrez demander à reprendre l’espace de travail. Il " +
+              "aura une semaine pour refuser, et toute l’équipe sera avertie.",
+            link,
+          ],
+        }));
       });
     }
 
@@ -335,21 +341,27 @@ ownershipRoutes.post(
         await sendProofCode(innerEnv, innerDb, { userId, companyId, code, action: proved });
         return;
       }
-      const [email] = await memberEmails(innerDb, [userId]);
-      if (!email) return;
+      const reader = await readerOf(innerDb, userId);
+      if (!reader) return;
       const name = await companyName(innerDb, companyId);
-      await mail(
-        innerEnv,
-        [email],
-        `${name}: your confirmation code`,
-        [
+      const link = handoverLink(innerEnv);
+      await sendWords(innerEnv, [reader.email], reader.locale, inBothLanguages({
+        en: [
+          `${name}: your confirmation code`,
           `Your code is ${code}`,
-          "It works once, for ten minutes, for this one action. If you did not " +
-            "ask for it, somebody may have your password. Change it now, and " +
-            "tell the rest of the crew.",
-          handoverLink(innerEnv),
-        ].join("\n\n"),
-      );
+          "It works once, for 10 minutes, for this one action. If you didn't ask for it, somebody " +
+            "may have your password. Change it now, and tell your team.",
+          link,
+        ],
+        "fr-CA": [
+          `${name} : votre code de confirmation`,
+          `Votre code est ${code}`,
+          "Il sert une seule fois, pendant 10 minutes, pour cette action. Si vous ne l’avez pas " +
+            "demandé, quelqu’un a peut-être votre mot de passe. Changez-le maintenant et avertissez " +
+            "votre équipe.",
+          link,
+        ],
+      }));
     });
 
     // #537: the request itself is worth recording. "A code was asked for at
@@ -467,14 +479,22 @@ ownershipRoutes.post(
       actorId: c.get("userId"),
       change: { event: "ownership_offered" },
     });
-    await announce(c, companyId, async (env, name) => ({
-      subject: `${name}: ownership has been offered to a teammate`,
-      body:
-        `The owner of ${name} has offered ownership of the workspace to a ` +
-        `teammate. Nothing has changed yet. It takes effect only if they ` +
-        `accept, and the owner can cancel until then.\n\n` +
-        `If this is not something you expected, tell the owner now.\n\n${ 
-        handoverLink(env)}`,
+    await announce(c, companyId, (link, name) => inBothLanguages({
+      en: [
+        `${name}: ownership has been offered to a teammate`,
+        `The owner of ${name} offered it to somebody on the team. Nothing has changed yet. It ` +
+          "happens only if they accept, and the owner can cancel until then.",
+        "If you didn't expect this, ask the owner now.",
+        `See the handover: ${link}`,
+      ],
+      "fr-CA": [
+        `${name} est offert à un nouveau propriétaire`,
+        `Le propriétaire de ${name} a offert la propriété à un membre de l’équipe. Rien n’a encore ` +
+          "changé. Le transfert se fait seulement si cette personne accepte, et le propriétaire " +
+          "peut annuler d’ici là.",
+        "Si vous ne vous y attendiez pas, parlez-en au propriétaire maintenant.",
+        `Voir le transfert : ${link}`,
+      ],
     }), told);
 
     return c.json(viewFor(await loadState(db, companyId), c.get("userId")));
@@ -546,16 +566,23 @@ ownershipRoutes.post(
       actorId: c.get("userId"),
       change: { event: "ownership_claimed" },
     });
-    await announce(c, companyId, async (env, name) => ({
-      subject: `Action needed: someone is asking to take over ${name}`,
-      body:
-        `The backup owner of ${name} has asked to take over the workspace. ` +
-        `This happens when the owner cannot act. But if the owner is fine, ` +
-        `it should be stopped.\n\n` +
-        `IF YOU ARE THE OWNER AND DID NOT EXPECT THIS: open the link below ` +
-        `and cancel it. That takes effect immediately.\n\n` +
-        `If nobody cancels, the handover completes in 7 days.\n\n${ 
-        handoverLink(env)}`,
+    await announce(c, companyId, (link, name) => inBothLanguages({
+      en: [
+        `Somebody is asking to take over ${name}`,
+        `The backup owner of ${name} asked to take it over. That is meant for when the owner can't act.`,
+        "If you are the owner and didn't expect this, open the handover and cancel it. It stops straight away.",
+        "If nobody cancels, it happens in 7 days.",
+        `See the handover: ${link}`,
+      ],
+      "fr-CA": [
+        `On demande à reprendre ${name}`,
+        `Le propriétaire de relève de ${name} a demandé à reprendre l’espace de travail. C’est prévu ` +
+          "pour quand le propriétaire ne peut pas agir.",
+        "Si vous êtes le propriétaire et ne vous y attendiez pas, ouvrez le transfert et annulez la " +
+          "demande. Elle s’arrête aussitôt.",
+        "Si personne n’annule, le transfert se fait dans 7 jours.",
+        `Voir le transfert : ${link}`,
+      ],
     }), told);
 
     return c.json(viewFor(await loadState(db, companyId), c.get("userId")));
@@ -642,15 +669,22 @@ ownershipRoutes.post(
       actorId: c.get("userId"),
       change: { event: "ownership_taken" },
     });
-    await announce(c, companyId, async (env, name) => ({
-      subject: `${name} has a new owner`,
-      body:
-        `Ownership of ${name} has changed hands. The previous owner is now an ` +
-        `admin and keeps working here; the new owner controls billing, ` +
-        `numbers, and the spending cap.\n\n` +
-        `If this is not what you understood to be happening, say so now. ` +
-        `This is on the workspace's history and can be traced.\n\n${ 
-        handoverLink(env)}`,
+    await announce(c, companyId, (link, name) => inBothLanguages({
+      en: [
+        `${name} has a new owner`,
+        `${name} has changed hands. The new owner decides about billing, numbers and the spending ` +
+          "limit. The owner before is an admin now.",
+        "If that isn't what you expected, say so now. It is in the workspace's history.",
+        `See the handover: ${link}`,
+      ],
+      "fr-CA": [
+        `${name} a un nouveau propriétaire`,
+        `${name} a changé de mains. Le nouveau propriétaire décide de la facturation, des numéros et ` +
+          "du plafond de dépenses. L’ancien est maintenant administrateur.",
+        "Si vous ne vous y attendiez pas, dites-le maintenant. C’est noté dans l’historique de " +
+          "l’espace de travail.",
+        `Voir le transfert : ${link}`,
+      ],
     }), told);
 
     return c.json(viewFor(await loadState(db, companyId), c.get("userId")));
@@ -695,12 +729,19 @@ ownershipRoutes.post(
       after: { kind: result.kind ?? null, declined },
     });
 
-    await announce(c, companyId, async (env, name) => ({
-      subject: `${name}: the ownership handover was stopped`,
-      body:
-        `The handover of ${name} has been ${declined ? "declined" : "cancelled"}. ` +
-        `Nothing changed. The workspace has the same owner it had before.\n\n${ 
-        handoverLink(env)}`,
+    await announce(c, companyId, (link, name) => inBothLanguages({
+      en: [
+        `${name}: the ownership handover was stopped`,
+        `The handover of ${name} was ${declined ? "declined" : "cancelled"}. Nothing changed, and the ` +
+          "owner is the same as before.",
+        `See the handover: ${link}`,
+      ],
+      "fr-CA": [
+        `Le transfert de ${name} est arrêté`,
+        `Le transfert de propriété de ${name} a été ${declined ? "refusé" : "annulé"}. Rien n’a ` +
+          "changé, et le propriétaire reste le même.",
+        `Voir le transfert : ${link}`,
+      ],
     }));
 
     return c.json(viewFor(await loadState(db, companyId), c.get("userId")));
@@ -719,17 +760,15 @@ ownershipRoutes.post(
 async function announce(
   c: Context<AppEnv>,
   companyId: string,
-  compose: (env: Env, name: string) => Promise<{ subject: string; body: string }>,
+  write: (link: string, name: string) => WriteEmail,
   /** Who got an email of their own about it. */
   told: readonly string[] = [],
 ): Promise<void> {
   await notify(c, async (env, db) => {
     const name = await companyName(db, companyId);
-    const everybody = await workspaceEmails(db, companyId);
-    const emails = everybody.filter((email) => !told.includes(email.toLowerCase()));
-    if (emails.length === 0) return;
-    const { subject, body } = await compose(env, name);
-    await mail(env, emails, subject, body);
+    const everybody = await workspaceReaders(db, companyId);
+    const readers = everybody.filter(({ email }) => !told.includes(email.toLowerCase()));
+    await emailReaders(env, byLanguage(readers), write(handoverLink(env), name));
   });
 }
 
@@ -782,7 +821,7 @@ async function companyName(db: SupabaseClient, companyId: string): Promise<strin
   return rows[0]?.name ?? "your workspace";
 }
 
-async function workspaceEmails(db: SupabaseClient, companyId: string): Promise<string[]> {
+async function workspaceReaders(db: SupabaseClient, companyId: string): Promise<Reader[]> {
   const rows = unwrap<{ user_id: string }[]>(
     await db
       .from("company_members")
@@ -791,30 +830,7 @@ async function workspaceEmails(db: SupabaseClient, companyId: string): Promise<s
       .is("deactivated_at", null),
     "workspace members lookup",
   );
-  return memberEmails(
-    db,
-    rows.map((row) => row.user_id),
-  );
+  // One account that can't be read must not keep the news from the others.
+  const readers = await Promise.allSettled(rows.map((row) => readerOf(db, row.user_id)));
+  return readers.flatMap((reader) => reader.status === "fulfilled" && reader.value ? [reader.value] : []);
 }
-
-async function memberEmails(db: SupabaseClient, userIds: string[]): Promise<string[]> {
-  const emails: string[] = [];
-  for (const userId of userIds) {
-    if (!userId) continue;
-    const { data, error } = await db.auth.admin.getUserById(userId);
-    if (error) continue; // one unreadable account must not silence the rest
-    const email = data.user?.email;
-    if (email) emails.push(email);
-  }
-  return emails;
-}
-
-async function mail(
-  env: Env,
-  to: string[],
-  subject: string,
-  text: string,
-): Promise<void> {
-  await sendEmail(env, { to, subject, text, html: renderEmailHtml(text) });
-}
-

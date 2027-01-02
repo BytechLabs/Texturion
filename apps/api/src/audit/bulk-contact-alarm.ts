@@ -35,8 +35,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/send";
+import { readerOf, sendWords } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
 import type { Env } from "../env";
 import { afterResponse } from "../http/after-response";
 import { captureException } from "../observability/capture";
@@ -98,6 +98,53 @@ export function alarmOnBulkContactAccess(
   afterResponse(c, work);
 }
 
+export function alarmWords(told: {
+  event: BulkContactAlarm["event"];
+  actor: string;
+  company: string;
+  count: number;
+  actions: number;
+  auditLog: string;
+}): WriteEmail {
+  const { event, actor, company, count, actions, auditLog } = told;
+  return (locale) => {
+    if (locale === "fr-CA") {
+      const did = {
+        workspace_exported: `a demandé une exportation complète de ${company}`,
+        history_exported: `a exporté l’historique des messages d’un client de ${company}`,
+        exported: `a téléchargé ${count} contacts de ${company}`,
+        bulk_deleted: `a supprimé ${count} contacts de ${company}`,
+      }[event];
+      return {
+        subject: `${actor} ${did}`,
+        text: [
+          `${actor} ${did}${actions > 1 ? ` (${actions} fois depuis le dernier courriel)` : ""}.`,
+          "Si c’était prévu, vous n’avez rien à faire. Sinon, retirez cette personne de l’équipe sans " +
+            "attendre, ou répondez à ce courriel et nous vous aiderons.",
+          `Voir ce qui a été fait : ${auditLog}`,
+          "Si cela se répète dans l’heure, ce sera noté au même endroit, sans autre courriel.",
+        ].join("\n\n"),
+      };
+    }
+    const did = {
+      workspace_exported: `requested a full export of ${company}`,
+      history_exported: `exported a customer's message history from ${company}`,
+      exported: `downloaded ${count} contacts from ${company}`,
+      bulk_deleted: `deleted ${count} contacts from ${company}`,
+    }[event];
+    return {
+      subject: `${actor} ${did}`,
+      text: [
+        `${actor} ${did}${actions > 1 ? ` (${actions} times since the last email)` : ""}.`,
+        "If you expected this, there is nothing to do. If not, take that person off the team right " +
+          "away, or reply to this email and we'll help.",
+        `See what was done: ${auditLog}`,
+        "If they do it again in the next hour, it is noted in the same place without another email.",
+      ].join("\n\n"),
+    };
+  };
+}
+
 async function deliver(
   env: Env,
   db: SupabaseClient,
@@ -137,50 +184,24 @@ async function deliver(
     const notice = claim.data as { send: boolean; count: number; actions: number };
     if (!notice.send) return;
 
-    const [ownerResult, actorResult] = await Promise.all([
-      db.auth.admin.getUserById(company.owner_user_id),
+    const [owner, actorResult] = await Promise.all([
+      readerOf(db, company.owner_user_id),
       db.auth.admin.getUserById(alarm.actorUserId),
     ]);
-    const ownerEmail = ownerResult.data?.user?.email;
-    if (ownerResult.error || !ownerEmail) return;
+    if (!owner) return;
 
     // The actor's email rather than their display name: a display name is
     // editable by the person it describes, and this is the one email where that
     // matters. Falls back to the id, which is still enough to act on.
     const actor = actorResult.data?.user?.email ?? alarm.actorUserId;
-
-    let what;
-    if (alarm.event === "workspace_exported") {
-      what = "requested a full export of this workspace";
-    } else if (alarm.event === "history_exported") {
-      what = "exported one customer's message history";
-    } else if (alarm.event === "exported") {
-      what = `downloaded ${notice.count} contacts`;
-    } else {
-      what = `deleted ${notice.count} contacts`;
-    }
-    if (notice.actions > 1) what += ` (${notice.actions} times since the last email)`;
-    const text =
-      `${actor} just ${what} in ${company.name}.\n\n` +
-      `If that was expected, nothing needs doing. If it was not, the full ` +
-      `record (who, when, and from where) is at ` +
-      `${env.APP_ORIGIN}/settings/audit-log.\n\n` +
-      `If they do it again in the next hour, it goes in that record without ` +
-      `another email.\n\n` +
-      `You are getting this because you own this workspace. It is sent for ` +
-      `bulk actions only, and never for your own.`;
-
-    await sendEmail(env, {
-      to: [ownerEmail],
-      subject:
-        alarm.event === "workspace_exported"
-          ? `${actor} requested a full export of ${company.name}`
-          : (alarm.event === "history_exported"
-            ? `${actor} exported a customer's message history from ${company.name}`
-            : `${actor} ${alarm.event === "exported" ? "exported" : "deleted"} ${notice.count} contacts`),
-      text,
-      html: renderEmailHtml(text),
-    });
+    await sendWords(env, [owner.email], owner.locale, alarmWords({
+      event: alarm.event,
+      actor,
+      company: company.name,
+      count: notice.count,
+      actions: notice.actions,
+      auditLog: `${env.APP_ORIGIN}/settings/audit-log`,
+    }));
   } catch (error) {
     // Loud for us, invisible to the customer — the same posture as a failed
     // audit write, and for the same reason: the action succeeded and must not

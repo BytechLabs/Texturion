@@ -22,6 +22,7 @@
  * enrol has to be able to reach the thing that fixes it, and a member locked
  * out of every workspace still owns their account.
  */
+import type { Locale } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -239,15 +240,23 @@ mfaRoutes.post("/mfa/recovery-codes", async (c) => {
 
   // Issuing a new set silently invalidates the old one, so the person is told
   // in the same breath — a printout they still trust is worse than none.
-  await notifyAccount(env, db, userId, () => plainEmail({
-    subject: "New recovery codes for your account",
-    body:
-      "A fresh set of recovery codes was just issued for your account. Any " +
-      "codes you had written down before this no longer work.\n\n" +
-      "If this was not you, somebody has access to your account right now: " +
-      "change your password and sign your other devices out.\n\n" +
-      `${env.APP_ORIGIN}/settings/devices`,
-  }));
+  await notifyAccount(env, db, userId, plainEmail({
+    en: {
+      subject: "New recovery codes for your account",
+      body:
+        "You got new recovery codes for your Loonext account. Codes you wrote down before no longer work.\n\n" +
+        "If this wasn't you, somebody is in your account. Change your password now, and sign your " +
+        "other devices out.",
+    },
+    "fr-CA": {
+      subject: "De nouveaux codes de récupération pour votre compte",
+      body:
+        "Votre compte Loonext a de nouveaux codes de récupération. Ceux que vous aviez notés ne " +
+        "fonctionnent plus.\n\n" +
+        "Si ce n’était pas vous, quelqu’un est dans votre compte. Changez votre mot de passe maintenant " +
+        "et déconnectez vos autres appareils.",
+    },
+  }, `${env.APP_ORIGIN}/settings/devices`));
 
   // The ONLY time the plaintext exists outside the person's hands.
   return c.json({ codes });
@@ -290,16 +299,24 @@ mfaRoutes.post("/mfa/recover", async (c) => {
   // emailed, and their next sign-in is password-only until they enrol again.
   const removed = await removeEveryFactor(db, userId);
 
-  await notifyAccount(env, db, userId, () => plainEmail({
-    subject: "Two-factor authentication was removed from your account",
-    body:
-      "Somebody used a recovery code to remove two-factor authentication " +
-      "from your account. Signing in now needs only your password.\n\n" +
-      "If this was you, set it up again as soon as you can.\n\n" +
-      "IF IT WAS NOT: change your password immediately and sign every other " +
-      "device out.\n\n" +
-      `${env.APP_ORIGIN}/settings/account`,
-  }));
+  await notifyAccount(env, db, userId, plainEmail({
+    en: {
+      subject: "Two-factor authentication was removed from your account",
+      body:
+        "Somebody used a recovery code to remove two-factor authentication from your Loonext account. " +
+        "Signing in needs only your password now.\n\n" +
+        "If this was you, set it up again soon. If it wasn't, change your password now, and sign your " +
+        "other devices out.",
+    },
+    "fr-CA": {
+      subject: "La double authentification a été retirée de votre compte",
+      body:
+        "Un code de récupération a servi à retirer la double authentification de votre compte Loonext. " +
+        "Votre mot de passe suffit maintenant pour vous connecter.\n\n" +
+        "Si c’était vous, configurez-la de nouveau bientôt. Sinon, changez votre mot de passe " +
+        "maintenant et déconnectez vos autres appareils.",
+    },
+  }, `${env.APP_ORIGIN}/settings/account`));
 
   return c.json({
     removed_factors: removed,
@@ -395,10 +412,15 @@ mfaRoutes.put("/company/mfa", requireCapability("workspace.own"), async (c) => {
   });
 });
 
-type Email = Omit<SignInEmail, "locale"> & Partial<SignInEmail>;
+type Person = Parameters<typeof localeOf>[0] & { email: string };
 
-const plainEmail = ({ subject, body }: { subject: string; body: string }): Email =>
-  ({ subject, text: body, html: renderEmailHtml(body) });
+const plainEmail = (words: Record<Locale, { subject: string; body: string }>, link: string) =>
+  (person: Person): SignInEmail => {
+    const locale = localeOf(person);
+    const { subject, body } = words[locale];
+    const text = `${body}\n\n${link}`;
+    return { subject, text, html: renderEmailHtml(text, locale), locale };
+  };
 
 /**
  * Every one of these is a message about somebody's own account security, so it
@@ -412,7 +434,7 @@ async function notifyAccount(
   env: Env,
   db: ReturnType<typeof getDb>,
   userId: string,
-  write: (person: { email: string; user_metadata: Record<string, unknown> }) => Email,
+  write: (person: Person) => SignInEmail,
 ): Promise<void> {
   try {
     const { data } = await db.auth.admin.getUserById(userId);

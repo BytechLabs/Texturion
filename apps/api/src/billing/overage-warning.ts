@@ -42,19 +42,19 @@ function overageWarningCopy(
   if (locale === "fr-CA") {
     return {
       subject: `À propos de l’utilisation de ${company.name} pour cette période`,
-      text: `Bonjour,\n\nAu rythme actuel, ${company.name} pourrait dépasser l’utilisation prévue par son forfait avant la fin de cette période. Vos services continuent de fonctionner et vous n’avez aucun paiement en retard.\n\nVous pouvez consulter votre utilisation et ajuster votre plafond de dépenses en tout temps pour limiter les frais supplémentaires.\n\nConsulter votre utilisation et votre plafond : ${usageUrl}\n\nLoonext`,
+      text: `Au rythme actuel, ${company.name} pourrait dépasser l’utilisation prévue par son forfait avant la fin de cette période. Vos services continuent de fonctionner et vous n’avez aucun paiement en retard.\n\nVous pouvez consulter votre utilisation et ajuster votre plafond de dépenses en tout temps pour limiter les frais supplémentaires.\n\nConsulter votre utilisation et votre plafond : ${usageUrl}`,
     };
   }
   return {
     subject: `A heads-up about ${company.name}'s usage this period`,
     text:
-      `Hi,\n\nBased on how ${company.name} is using Loonext so far this billing ` +
+      `Based on how ${company.name} is using Loonext so far this billing ` +
       `period, you're on track to use more than your plan comfortably covers ` +
       `before the period ends. Nothing is blocked and nothing is overdue; we'd ` +
       `rather give you a heads-up than a surprise.\n\n` +
       `You stay in control: you can review your usage and set or adjust your ` +
       `spending cap anytime, so charges never grow past a limit you choose.\n\n` +
-      `Review usage and your cap: ${usageUrl}\n\nLoonext`,
+      `Review usage and your cap: ${usageUrl}`,
   };
 }
 
