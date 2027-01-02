@@ -119,6 +119,20 @@ it("says who is coming and about when, on the clock of the business", () => {
   expect(render(<OnMyWayLine said={{ ...offer, choices: [], coming }} clock={later} />).container.textContent).toBe("");
 });
 
+it("says that the customer still expects somebody when the visit moved and nobody told them", () => {
+  const expected = { by: "dana", there_at: "2027-01-05T16:50:00Z" };
+  // However long ago that was.
+  const later = { ...clock, now: new Date("2027-01-05T19:00:00Z") };
+  render(<OnMyWayLine said={{ ...offer, expected }} clock={later} />);
+  expect(screen.getByText(/^Still expects Dana Brightside about 11:50\sAM/).className).toContain("text-warning");
+  cleanup();
+  render(<OnMyWayLine said={{ ...offer, expected: { ...expected, by: "sam" } }} clock={later} />);
+  expect(screen.getByText(/^Still expects you about 11:50\sAM/).tagName).toBe("P");
+  cleanup();
+  render(<OnMyWayLine said={{ ...offer, expected: { ...expected, by: "gone" } }} clock={later} />);
+  expect(screen.getByText(/^Still expects a teammate about 11:50\sAM/).tagName).toBe("P");
+});
+
 it("opens the new times instead when they run late, and only for a visit of theirs", async () => {
   open(() => Promise.resolve({ to: "2027-01-05", visits: [], save: [], remove: [], texts: [] }));
   const button = await screen.findByRole("button", { name: "On my way" });
@@ -131,4 +145,18 @@ it("opens the new times instead when they run late, and only for a visit of thei
   await say("Running late");
   await expect(screen.findByRole("dialog", { name: "Running late" })).resolves.toBeInstanceOf(Element);
   expect(sends()).toHaveLength(0);
+});
+
+it("leaves running late in its place for somebody who is on the road", async () => {
+  const onTheRoad = { ...offer, late: true, choices: [], coming: { by: "sam", there_at: "2027-01-05T16:50:00Z" } };
+  open((): Promise<unknown> => {
+    task = { id: "t1", on_my_way: onTheRoad };
+    return Promise.resolve({ id: "m1", attachments: [] });
+  }, { ...offer, late: true });
+  await say("20 min");
+  const late = await screen.findByRole("button", { name: "Running late" });
+  apiFetch.mockResolvedValue({ to: "2027-01-05", visits: [], save: [], remove: [], texts: [] });
+  fireEvent.click(late);
+  await expect(screen.findByRole("dialog", { name: "Running late" })).resolves.toBeInstanceOf(Element);
+  expect(screen.queryByRole("menuitem")).toBeNull();
 });

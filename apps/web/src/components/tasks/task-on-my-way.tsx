@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { isDriving } from "@loonext/shared";
@@ -18,7 +19,10 @@ import { RunningLateDialog } from "./running-late-dialog";
 import type { TaskClock } from "./task-clock";
 import { formatTaskClock } from "./task-when";
 
-/** Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D313). */
+/**
+ * Tells the customer somebody is driving there, on the day of the visit (D296), or that it will be later (D313).
+ * On the road only that is left to say, in the same place.
+ */
 export function OnMyWayButton({ taskId, offer }: { taskId: string; offer: TaskOnMyWay }) {
   const t = useT();
   const companyId = useCompanyId();
@@ -31,10 +35,11 @@ export function OnMyWayButton({ taskId, offer }: { taskId: string; offer: TaskOn
     // The task then says who is coming, to everybody.
     void queryClient.invalidateQueries({ queryKey, exact: true });
   });
-  const instead = offer.late ? { id: "late", label: t("tasks.planLate"), onSelect: () => setIsLate(true) } : undefined;
+  const late = offer.late ? { id: "late", label: t("tasks.planLate"), onSelect: () => setIsLate(true) } : undefined;
   return (
     <>
-      {offer.choices.length > 0 && <NextStep {...action} instead={instead} />}
+      {offer.choices.length > 0 && <NextStep {...action} instead={late} />}
+      {offer.choices.length === 0 && late && <NextStep label={late.label} actions={[late]} />}
       {isLate && <RunningLateDialog people={[userId]} onClose={() => setIsLate(false)} />}
     </>
   );
@@ -46,21 +51,28 @@ export function whoIsComing(said: TaskOnMyWay | null | undefined, clock: TaskClo
   return coming && isDriving(Date.parse(coming.there_at), clock.now.getTime()) ? coming : null;
 }
 
-/** What the customer was told about today, under their name. */
+/** What the customer was told about today, under their name. Amber once that no longer holds and they don't know. */
 export function OnMyWayLine({ said, clock }: { said: TaskOnMyWay; clock: TaskClock }) {
   const t = useT();
   const { userId } = useActiveCompany();
   const names = useMemberNames();
   const coming = whoIsComing(said, clock);
-  if (!coming && !said.failed) return null;
+  const told = coming ?? said.expected;
+  if (!told && !said.failed) return null;
+  function words({ by, there_at: thereAt }: { by: string; there_at: string }) {
+    const [you, other] = coming
+      ? ["thread.leadYouOnTheWay", "thread.leadOnTheWay"] as const
+      : ["tasks.stillExpectsYou", "tasks.stillExpects"] as const;
+    return t(by === userId ? you : other, {
+      name: names.get(by) ?? (coming ? t("tasks.aTeammate") : t("tasks.aTeammate").toLowerCase()),
+      time: formatTaskClock(new Date(thereAt), clock, t).replaceAll(" ", "\u00A0"),
+    });
+  }
+  const isOutdated = told && !coming;
   return (
-    <p className={cn("pb-2 pl-10 text-sm", !coming && "font-medium text-app-clay")}>
-      {coming
-        ? t(coming.by === userId ? "thread.leadYouOnTheWay" : "thread.leadOnTheWay", {
-            name: names.get(coming.by) ?? t("tasks.aTeammate"),
-            time: formatTaskClock(new Date(coming.there_at), clock, t).replaceAll(" ", "\u00A0"),
-          })
-        : t("inbox.forYouTextFailed")}
+    <p className={cn("px-2 pb-2 text-sm", isOutdated && "flex gap-1.5 font-medium text-warning", !told && "font-medium text-app-clay")}>
+      {isOutdated && <TriangleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden />}
+      {told ? words(told) : t("inbox.forYouTextFailed")}
     </p>
   );
 }

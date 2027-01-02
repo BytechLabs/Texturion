@@ -347,6 +347,8 @@ struct TaskOnMyWay: Codable, Sendable {
     }
 
     let coming: Coming?
+    /// The same, once the visit got a later time that nobody has written to them about.
+    var expected: Coming? = nil
     /// Somebody told them so just now, and it never arrived.
     var failed: Bool
     /// What this member can tell them now.

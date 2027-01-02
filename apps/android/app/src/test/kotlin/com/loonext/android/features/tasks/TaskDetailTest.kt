@@ -35,6 +35,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.core.content.IntentCompat
 import com.loonext.android.core.auth.SessionPreferencesRule
 import com.loonext.android.core.model.TextOffer
+import com.loonext.android.core.realtime.RealtimeEvent
 import com.loonext.android.core.time.LocalWorkspaceZone
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.keepPicture
@@ -49,8 +50,14 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import java.util.TimeZone
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -326,8 +333,12 @@ class TaskDetailTest {
     }
 
     /** What the server sends on the day itself, with the rest in [said]. */
-    private fun today(said: String, who: String = "usr_1", customer: String = "Maria Alvarez"): String {
-        val start = ZonedDateTime.now().withHour(23).withMinute(30).toInstant()
+    private fun today(
+        said: String,
+        who: String = "usr_1",
+        customer: String = "Maria Alvarez",
+        start: Instant = ZonedDateTime.now().withHour(23).withMinute(30).toInstant(),
+    ): String {
         return """"scheduled_at":"$start","visits":[{"id":"b0","starts_at":"$start","assignee_ids":["$who"]}],""" +
             """"assignee_ids":["$who"],"contact":{"id":"c1","name":"$customer"},"conversation_id":"th1",""" +
             """"addr_street":"1214 Cypress Ave","on_my_way":{"conversation_id":"th1",$said}"""
@@ -349,9 +360,11 @@ class TaskDetailTest {
         compose.keepPicture("on-my-way-menu")
         // To five minutes, as the server says it.
         val soon = Instant.ofEpochSecond((Instant.now().epochSecond / 300 + 4) * 300)
-        server.task = TaskTestServer.task("Fix the sink", today(""""coming":{"by":"usr_1","there_at":"$soon"}"""))
+        server.task = TaskTestServer.task("Fix the sink", today(""""late":true,"coming":{"by":"usr_1","there_at":"$soon"}"""))
         press("20 min")
         waitForText("You arrive about")
+        // Stuck on the road, they say so in the same place.
+        waitForText("Running late")
         compose.keepPicture("on-the-way")
         compose.onNodeWithText("On my way").assertDoesNotExist()
         assertEquals(
@@ -395,6 +408,90 @@ class TaskDetailTest {
         val change = server.sent.single()
         assertTrue(change, change.startsWith("PUT /v1/planner/bookings"))
         assertTrue(change, "\"late\":true" in change && "\"texts\":[\"t1\"]" in change)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a customer whom nobody told about the later time still expects the old one`() =
+        lateAfterAPromise("Don't send") {
+            waitForText("Still expects you about")
+            // They need more than a reminder now.
+            compose.onNodeWithText("Remind this customer").assertDoesNotExist()
+            compose.onNodeWithText("On my way").assertExists()
+            compose.keepPicture("still-expects-you")
+        }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a customer who was told about the later time expects nobody earlier`() =
+        lateAfterAPromise("Send") { pushedBack ->
+            waitForText("Sending to Maria Alvarez")
+            // The text is out, as the live updates say it.
+            val waiting = server.task
+            server.task = pushedBack("")
+            tell("message.created") { put("conversation_id", "th1"); put("direction", "outbound") }
+            waitForText("Remind this customer")
+            compose.onNodeWithText("expects you", substring = true).assertDoesNotExist()
+            compose.keepPicture("heard-of-the-later-time")
+            // It never reached them after all.
+            server.task = waiting
+            tell("message.status") { put("message_id", "m9"); put("status", "failed") }
+            waitForText("Still expects you about")
+        }
+
+    private fun tell(event: String, fields: JsonObjectBuilder.() -> Unit) {
+        val events = server.graph.realtime.events as MutableSharedFlow<RealtimeEvent>
+        assertTrue(events.tryEmit(RealtimeEvent(event, buildJsonObject(fields))))
+    }
+
+    /** Booked for a quarter of an hour before the time the customer was told, and then half an hour later. */
+    private fun lateAfterAPromise(answer: String, then: (pushedBack: (String) -> JsonObject) -> Unit) {
+        // Where it is some time after eight, so that no time here is on another day.
+        val zone = ZoneOffset.ofHours(8 - ZonedDateTime.now(ZoneOffset.UTC).hour)
+        val promised = Instant.ofEpochSecond((Instant.now().epochSecond / 900 + 2) * 900).atZone(zone)
+        val day = promised.toLocalDate()
+        fun clock(minutes: Long) = promised.plusMinutes(minutes).toLocalTime().toString()
+        server.answer(
+            "GET /v1/planner/late",
+            """{"to":"$day","visits":[{"task_id":"t1","title":"Fix the sink","date":"$day","start":"${clock(30)}","end":"${clock(90)}",
+                "was":{"start":"${clock(-15)}","end":"${clock(45)}"},"assignee_ids":["usr_1"]}],
+                "save":[{"id":"b1","task_id":"t1","assignee_id":"usr_1","date":"$day","start":"${clock(30)}","end":"${clock(90)}"}],"texts":["t1"]}""",
+        )
+        server.answer(
+            "PUT /v1/planner/bookings",
+            """{"week":{"today":"$day","days":[],"people":[],"tasks":[],"bookings":[]},"undo":{"remove":["b1"]},"offers":[
+                {"id":"s1","task_id":"t1","conversation_id":"th1","recipient":"Maria Alvarez",
+                 "visit":{"at":"${promised.plusMinutes(30).toInstant()}","on":null,"timezone":"UTC"},
+                 "body":"Brightside Plumbing is running late, sorry. Your appointment is now at about ${clock(30).trimStart('0')} AM. Reply here if you need a different time."}
+            ]}""",
+        )
+        server.answer("POST /v1/scheduled-messages/send", """{"sent":[{"id":"s1","sends_at":null}]}""")
+        server.answers["POST /v1/scheduled-messages/drop"] = MockResponse(code = 204)
+        val due = """"due_on":"$day","reminders":{"state":"none"}"""
+        val told = """{"by":"usr_1","there_at":"${promised.toInstant()}"}"""
+        fun pushedBack(more: String) = TaskTestServer.task(
+            "Fix the sink", today("""$onMyWayWords,"late":true$more""", start = promised.plusMinutes(30).toInstant()), due,
+        )
+        // The phone's own clock says the same.
+        val before = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        try {
+            show(today(""""late":true,"coming":$told""", start = promised.minusMinutes(15).toInstant()), due, zone = zone)
+            waitForText("You arrive about")
+            compose.keepPicture("on-the-way-late")
+            press("Running late")
+            waitForText("Push back visits")
+            compose.keepPicture("late-after-a-promise")
+            server.task = pushedBack(""","expected":$told""")
+            press("Push back visits")
+            waitForText("Don't send")
+            waitForText("Still expects you about")
+            compose.keepPicture("late-after-a-promise-asked")
+            press(answer)
+            then(::pushedBack)
+        } finally {
+            TimeZone.setDefault(before)
+        }
     }
 
     @Test

@@ -235,9 +235,9 @@ export function TaskFields({
           }
         >
           <CustomerName customer={customer} onCustomer={onCustomer} defaultOpen={adding === "customer"} />
+          {told}
         </FieldRow>
       )}
-      {told}
       {reminder}
       {isShown("address", address !== "") && <FieldRow
         icon={MapPin}

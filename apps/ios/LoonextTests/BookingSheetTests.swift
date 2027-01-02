@@ -557,11 +557,16 @@ final class BookingSheetTests: XCTestCase {
         let sam = AssigneeFace(id: "Sam", name: "Sam Rivera")
         values.visits = [VisitAhead(id: "b0", when: today.when, crew: [sam])]
         values.people = [sam]
-        values.told = ToldCustomer(words: "Text not delivered", hasFailed: true)
+        values.told = ToldCustomer(words: "Text not delivered", state: .failed)
         try await keepPictures("on my way that never arrived", height: 440) { _ in taskPage(values) }
         values.onMyWay = []
-        values.told = ToldCustomer(words: "Sam arrives about 9:20 AM")
+        values.canRunLate = true
+        values.told = ToldCustomer(words: "You arrive about 9:20 AM")
         try await keepPictures("on the way to a task", height: 440) { _ in taskPage(values) }
+        // Pushed back, and the customer hasn't heard.
+        values.onMyWay = choices
+        values.told = ToldCustomer(words: "Still expects you about 9:20 AM", state: .outdated)
+        try await keepPictures("a customer who wasn't told", height: 440) { _ in taskPage(values) }
     }
 
     private func taskPage(_ values: TaskFieldValues, actions: TaskFieldActions, isReadOnly: Bool) -> some View {
@@ -586,6 +591,7 @@ final class BookingSheetTests: XCTestCase {
         if !values.isDone { actions.book = { _ in } }
         actions.again = { _ in }
         actions.sayOnMyWay = { _ in }
+        actions.runLate = {}
         actions.openConversation = {}
         return taskPage(values, actions: actions, isReadOnly: false)
     }

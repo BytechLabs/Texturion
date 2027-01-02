@@ -435,7 +435,7 @@ function TaskDetailLoaded({
             told={task.on_my_way && <OnMyWayLine said={task.on_my_way} clock={clock} />}
             threadLink={theirTexts && !noAccess ? threadHref(theirTexts, { taskId: task.id }) : undefined}
             // They have just heard that somebody is coming.
-            reminder={canWrite && !whoIsComing(task.on_my_way, clock) && <CustomerReminder task={task} conversationId={conversationId} />}
+            reminder={canWrite && !(whoIsComing(task.on_my_way, clock) ?? task.on_my_way?.expected) && <CustomerReminder task={task} conversationId={conversationId} />}
             address={taskAddressLine(task)}
             onAddress={(line) => {
               const address = readAddress(line);

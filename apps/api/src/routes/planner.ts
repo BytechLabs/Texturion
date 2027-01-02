@@ -11,7 +11,8 @@ import { reportHandledFailure } from "../observability/capture";
 import { tellBooked, upcomingBookings } from "../tasks/booking-alerts";
 import { syncRemindersAfterWrite } from "../tasks/follow-ups";
 import { fillWeek } from "../tasks/fill-week";
-import { dayLater, dayMove, joinedPlans } from "../tasks/move-day";
+import { dayLater, dayMove, firstToHearOfIt, joinedPlans } from "../tasks/move-day";
+import { promisedArrival } from "../tasks/on-my-way";
 import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } from "../tasks/planner";
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { visitTexts } from "../tasks/visit-texts";
@@ -209,7 +210,10 @@ plannerRoutes.get("/planner/late", requireCapability("conversations.note"), asyn
   // Today is yesterday or tomorrow in some places, compared with the server.
   const plan = await readPlan(c, { day: shiftDay(new Date(now).toISOString().slice(0, 10), -1), days: 4 });
   if (!plan.members.some((member) => member.id === person)) throw refusal("not_found");
-  return c.json(dayLater(plan, { date: plannerWeek(plan, now).today, person, minutes: by }, now));
+  const late = { date: plannerWeek(plan, now).today, person };
+  const conversationId = firstToHearOfIt(plan, late, now);
+  const promised = conversationId && (await promisedArrival(getDb(getEnv(c.env)), c.get("companyId"), conversationId, now));
+  return c.json(dayLater(plan, { ...late, minutes: by, promised: promised || null }, now));
 });
 
 /** A day, a time and somebody for every task still to book. Saving it is a plain save of its answer. */

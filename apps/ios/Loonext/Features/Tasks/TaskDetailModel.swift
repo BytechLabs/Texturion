@@ -221,11 +221,18 @@ final class TaskDetailModel {
                 let changed = event.payload["conversation_id"]?.stringValue
                 let mine = task?.conversation_id
                 if changed == nil || mine == nil || changed == mine { refresh() }
+            // Who is driving there, and when they arrive, is read from our texts (D296).
+            case "message.created":
+                let texted = event.payload["conversation_id"]?.stringValue
+                let isOurs = event.payload["direction"]?.stringValue == MessageDirection.outbound
+                if isOurs, texted == task?.conversation_id ?? task?.customer_conversation_id { refresh() }
             case "contact.changed":
                 if event.changesContact(task?.contact?.id) { refresh() }
             case "message.status":
                 let changed = event.payload["message_id"]?.stringValue
-                if task == nil || changed == task?.message_id { refresh() }
+                // One that failed may be what the customer was told about the visit.
+                let hasFailed = event.payload["status"]?.stringValue == MessageStatus.failed
+                if task == nil || changed == task?.message_id || hasFailed { refresh() }
             case "quote.updated", "payment.updated":
                 // What is left to ask for on finished work.
                 let changed = event.payload["conversation_id"]?.stringValue

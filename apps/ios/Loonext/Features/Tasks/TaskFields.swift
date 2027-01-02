@@ -35,6 +35,8 @@ struct TaskFieldValues {
     var customer: TaskCustomer?
     /// What they can be told on the day of the visit.
     var onMyWay: [OnMyWayChoice] = []
+    /// They go there today themselves, and may get there later.
+    var canRunLate = false
     /// What they were told about today.
     var told: ToldCustomer?
     var reminder: TaskReminder?
@@ -137,6 +139,7 @@ struct TaskFields: View {
     @State private var typing: Typed?
     @Environment(\.appLocale) private var appLocale
     @Environment(\.workspaceZone) private var workspaceZone
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -349,13 +352,16 @@ struct TaskFields: View {
     private var customer: some View {
         if let customer = values.customer {
             TaskRowWithActions {
-                customerName(customer)
+                VStack(alignment: .leading, spacing: 0) {
+                    customerName(customer)
+                    // The button stands under the name there, and this belongs to the name.
+                    if typeSize.isAccessibilitySize { told }
+                }
             } actions: {
-                if let say = actions.sayOnMyWay, !values.onMyWay.isEmpty {
-                    NextStepButton(
-                        step: onMyWayStep(values.onMyWay, locale: appLocale, onLate: actions.runLate, onChoose: say),
-                        tone: .plain
-                    )
+                if let say = actions.sayOnMyWay, let step = onMyWayStep(
+                    values.onMyWay, locale: appLocale, onLate: values.canRunLate ? actions.runLate : nil, onChoose: say
+                ) {
+                    NextStepButton(step: step, tone: .plain)
                 }
                 if let openConversation = actions.openConversation {
                     TaskRowIconButton(
@@ -366,13 +372,7 @@ struct TaskFields: View {
                     TaskRowIconButton(title: text("contactsTasks.removeCustomer"), icon: "xmark") { setCustomer(nil) }
                 }
             }
-            if let told = values.told {
-                TaskRow(icon: nil, verticalPadding: 0) {
-                    Text(told.words)
-                        .font(.golos(13, weight: told.hasFailed ? .medium : .regular))
-                        .foregroundStyle(told.hasFailed ? BrandColor.destructive : BrandColor.ink)
-                }
-            }
+            if !typeSize.isAccessibilitySize { told }
         }
         if let reminder = values.reminder, let setReminder = actions.setReminder {
             Toggle(isOn: Binding(get: { reminder.isOn }, set: { setReminder($0) })) {
@@ -388,6 +388,24 @@ struct TaskFields: View {
                 }
             }
             .tint(BrandColor.accentMark)
+        }
+    }
+
+    @ViewBuilder
+    private var told: some View {
+        if let told = values.told {
+            TaskRow(icon: nil, verticalPadding: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if told.state == .outdated {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.scaled(IconSize.small))
+                            .accessibilityHidden(true)
+                    }
+                    Text(told.words)
+                        .font(.golos(13, weight: told.state == .holds ? .regular : .medium))
+                }
+                .foregroundStyle(told.ink)
+            }
         }
     }
 

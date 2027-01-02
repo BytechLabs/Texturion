@@ -411,6 +411,8 @@ data class ComingNow(val by: String, val there_at: String)
 @Serializable
 data class TaskOnMyWay(
     val coming: ComingNow? = null,
+    /** The same, once the visit got a later time that nobody has written to them about. */
+    val expected: ComingNow? = null,
     /** Somebody told them so just now, and it never arrived. */
     val failed: Boolean = false,
     /** What this member can tell them now. */

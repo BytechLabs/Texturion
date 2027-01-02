@@ -66,6 +66,8 @@ import com.loonext.android.core.model.Capability
 import com.loonext.android.core.model.Me
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.MemberRole
+import com.loonext.android.core.model.MessageDirection
+import com.loonext.android.core.model.MessageStatus
 import com.loonext.android.core.model.TaskDetail
 import com.loonext.android.core.model.TaskFeedItem
 import com.loonext.android.core.model.addressProvenanceLabel
@@ -171,11 +173,17 @@ internal fun TaskDetailScreen(
                     val conversation = id("conversation_id")
                     if (conversation == null || shown?.conversation_id == null || conversation == shown.conversation_id) editor.refresh()
                 }
+                // Who is driving there, and when they arrive, is read from our texts (D296).
+                "message.created" -> {
+                    val conversation = shown?.conversation_id ?: shown?.customer_conversation_id
+                    if (id("direction") == MessageDirection.OUTBOUND && id("conversation_id") == conversation) editor.refresh()
+                }
                 "contact.changed" -> if (event.changesContact(shown?.contact_id)) editor.refresh()
                 // What is left to ask for on finished work.
                 "quote.updated", PAYMENT_UPDATED ->
                     if (shown?.done == true && id("conversation_id") == shown.conversation_id) editor.refresh()
-                "message.status" -> if (shown == null || id("message_id") == shown.message_id) editor.refresh()
+                // One that failed may be what the customer was told about the visit.
+                "message.status" -> if (shown == null || id("message_id") == shown.message_id || id("status") == MessageStatus.FAILED) editor.refresh()
             }
         }
     }
@@ -866,10 +874,10 @@ private fun TaskDetailFields(
         onOpenCustomer = task.contact?.let { contact -> onOpenContact?.let { open -> { open(contact.id) } } },
         onOpenConversation = (task.conversation_id ?: task.customer_conversation_id)?.takeUnless { noAccess }
             ?.let { id -> onOpenConversation?.let { open -> { open(id, null) } } },
-        onMyWay = today?.takeIf { canWrite && it.choices.isNotEmpty() }?.let { offer -> { OnMyWayButton(offer, onLate) { editor.sayOnMyWay(offer, it) } } },
+        onMyWay = today?.takeIf { canWrite && (it.late || it.choices.isNotEmpty()) }?.let { offer -> { OnMyWayButton(offer, onLate) { editor.sayOnMyWay(offer, it) } } },
         told = today?.let { said -> { OnMyWayLine(said, now, choices) } },
         // They have just heard that somebody is coming.
-        reminder = if (!canWrite || whoIsComing(today, now) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
+        reminder = if (!canWrite || (whoIsComing(today, now) ?: today?.expected) != null) null else ({ CustomerReminder(task, due, now, onChange = editor::setReminders) }),
         references = references.takeUnless { noAccess },
         textingCustomer = task.contact?.name.orEmpty().takeIf { task.conversation_id != null },
         billing = billing,

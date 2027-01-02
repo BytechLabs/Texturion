@@ -12678,6 +12678,10 @@ A job runs over at eleven. The painter then has four more visits, each booked by
 - **The customers are texted when somebody presses Send**, as after any other change. "Brightside Plumbing is running late, sorry. Your appointment is now at about 4:00 PM." Without Send nobody hears anything.
 - **A visit whose customer can't be texted says so**, so that somebody calls them. The question after it then doesn't name them again.
 - **Undo puts every visit back**, and a text nobody has sent yet goes with it.
+- **On the road it is the only thing left to say, in the same place.** "On my way" has gone out, and now there is traffic: the button beside the customer's name says "Running late" then. Once the visit has its new time, nobody "arrives about 1:00 PM" any more, and "On my way" is back for when they drive on. The conversation forgets it once the customer was told.
+- **The delay counts from what the customer was told.** Booked for 4:00, and "about 4:15" by text: with "30 min" the visit is at 4:45, not 4:30. What was promised on top counts in whole quarters of an hour, rounded up.
+- **When nobody tells them, the task says that they still expect the old time.** "Still expects you about 4:20 PM" stands in amber under the customer's name, for the office as well, until a text of ours reaches them. It takes the place of the reminder: they need more than that now.
+- **A task on screen follows the texts.** When somebody says that they are on the way, or late, every open page of that task shows it without being opened again.
 - It doesn't watch where anybody is, and no visit ever moves by itself: somebody says that they are late.
 
 ## D339 - a text that went to several people says so (amends D245)

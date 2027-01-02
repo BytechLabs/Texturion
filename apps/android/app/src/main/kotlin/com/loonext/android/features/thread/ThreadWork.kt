@@ -574,9 +574,14 @@ private fun onMyWayStep(controller: ThreadController, onText: suspend (String) -
 /** "Sam arrives about 9:20 AM". */
 @Composable
 internal fun onTheWayWords(thereAt: Instant, now: ZonedDateTime, name: String, isMe: Boolean): String {
-    val time = "time" to taskClock(thereAt.atZone(now.zone), LocalAppLocale.current).replace(' ', '\u00A0')
+    val time = "time" to onTheWayTime(thereAt, now)
     return if (isMe) t("thread.leadYouOnTheWay", time) else t("thread.leadOnTheWay", "name" to name, time)
 }
+
+/** "9:20 AM", on one line. */
+@Composable
+internal fun onTheWayTime(thereAt: Instant, now: ZonedDateTime): String =
+    taskClock(thereAt.atZone(now.zone), LocalAppLocale.current).replace(' ', '\u00A0')
 
 /** "Booked Thu 9 AM, Sam", "Was due yesterday", or only who has it. */
 @Composable

@@ -41,17 +41,24 @@ const SENTENCES = LOCALES.flatMap((locale) =>
   ON_MY_WAY_PRESETS.map((minutes) => ({ minutes, words: onMyWayText(minutes, copyFor(locale).onMyWay) })),
 );
 
-/** The last "On my way" from the crew. Null when nobody sent one, or that visit is long over. */
+/** What the text about a visit that runs late always says (D313, `late_visit_words` in the database). @internal */
+export const RUNS_LATE = ["is running late, sorry.", "a du retard, toutes nos excuses."] as const;
+
+/**
+ * The last "On my way" from the crew. Null when nobody sent one, or that visit is long over.
+ * Also once the customer was told that it gets later: nobody arrives when they first said.
+ */
 export function onTheWay(texts: readonly SaidText[], now: string): OnTheWay | null {
-  let last: { by: string; there: number; at: number } | null = null;
+  let last: { by: string; there: number | null; at: number } | null = null;
   for (const text of texts) {
     const by = text.sent_by_user_id;
     const at = Date.parse(text.created_at);
     if (text.direction !== "outbound" || text.status === "failed" || !by || (last && at <= last.at)) continue;
     const said = SENTENCES.find(({ words }) => text.body.includes(words));
     if (said) last = { by, at, there: at + said.minutes * MINUTE };
+    else if (RUNS_LATE.some((words) => text.body.includes(words))) last = { by, at, there: null };
   }
-  if (!last) return null;
+  if (!last || last.there === null) return null;
   const past = Date.parse(now) - last.there;
   if (past > SAID_FOR_MINUTES * MINUTE) return null;
   const step = 5 * MINUTE;

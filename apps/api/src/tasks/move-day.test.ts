@@ -140,8 +140,8 @@ describe("giving somebody's day away", () => {
 
 describe("running late", () => {
   const noon = Date.parse(at(TUESDAY, 12));
-  const later = (blocks: Block[], minutes: number, now = noon, fields: Record<string, Partial<DispatchTask>> = {}) =>
-    dayLater(plan(blocks, fields), { date: TUESDAY, person: "sam", minutes }, now);
+  const later = (blocks: Block[], minutes: number, now = noon, fields: Record<string, Partial<DispatchTask>> = {}, promised?: number) =>
+    dayLater(plan(blocks, fields), { date: TUESDAY, person: "sam", minutes, promised }, now);
   const times = (move: ReturnType<typeof dayLater>) =>
     move.visits.map(({ title, start, end, was }) => [title, start, end, was ? `was ${was.start}` : "stays"].join(" "));
 
@@ -153,6 +153,13 @@ describe("running late", () => {
     expect(times(move)).toEqual(["sink 14:00 15:00 was 13:00", "tap 15:30 16:15 was 14:45"]);
     expect(move.save.map(({ id, start }) => [id, start])).toEqual([["1", "14:00"], ["2", "15:30"]]);
     expect(move).toMatchObject({ to: TUESDAY, remove: [], full: [] });
+  });
+
+  it("counts from when the customer was told they'd be there, when that is later than the visit", () => {
+    const blocks = [visit("1", "sink", "sam", TUESDAY, 12.25, 13), visit("2", "tap", "sam", TUESDAY, 13.5, 14.5)];
+    expect(times(later(blocks, 30, noon, {}, Date.parse(at(TUESDAY, 12.75))))).toEqual(["sink 13:15 14:00 was 12:15", "tap 14:30 15:30 was 13:30"]);
+    // Told that they'd be early, they are late for the visit all the same.
+    expect(times(later(blocks, 30, noon, {}, noon))).toEqual(["sink 12:45 13:30 was 12:15", "tap 14:00 15:00 was 13:30"]);
   });
 
   it("moves two at the same time by the same", () => {

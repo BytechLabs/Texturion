@@ -178,18 +178,22 @@ export function dayMove(plan: StoredPlan, ask: {
 }
 
 /**
- * Where somebody's visits land when they run late. The next one moves by all of it. After that, free time between
- * two visits takes up the delay, so one far enough away stays where it is. Work that is under way stays too.
+ * Where somebody's visits land when they run late. The next one moves by all of it, counted from when its customer
+ * was told that they'd be there, if that is later than its time. After that, free time between two visits takes up
+ * the delay, so one far enough away stays where it is. Work that is under way stays too.
  */
-export function dayLater(plan: StoredPlan, ask: { date: string; person: string; minutes: number }, now: number): LateDay {
-  const visits = visitsOn(plan, ask.date, ask.person, (block) => canBeLateFor(block, now))
-    .toSorted(([a], [b]) => ms(a.starts_at) - ms(b.starts_at));
+export function dayLater(
+  plan: StoredPlan, ask: { date: string; person: string; minutes: number; promised?: number | null }, now: number,
+): LateDay {
+  const visits = visitsToBeLateFor(plan, ask, now);
   const placed = new Map<Block[], Times>();
   let delay = ask.minutes * MINUTE;
   let free: number | null = null;
   for (const crew of visits) {
     const start = ms(crew[0].starts_at);
-    if (free !== null) {
+    if (free === null && ask.promised) {
+      delay += Math.ceil(Math.max(ask.promised - start, 0) / QUARTER_HOUR) * QUARTER_HOUR;
+    } else if (free !== null) {
       const left = Math.max(delay - Math.max(start - free - ROAD, 0), 0);
       delay = Math.min(Math.ceil(left / QUARTER_HOUR) * QUARTER_HOUR, delay);
     }
@@ -204,6 +208,18 @@ export function dayLater(plan: StoredPlan, ask: { date: string; person: string; 
     return { ...visit, customer, untold: !task?.customer_text && Boolean(customer ?? task?.conversation_id) };
   });
   return { ...change, visits: moved, to: ask.date, full: [] };
+}
+
+/** What somebody still has that day, soonest first. */
+function visitsToBeLateFor(plan: StoredPlan, { date, person }: { date: string; person: string }, now: number): Block[][] {
+  return visitsOn(plan, date, person, (block) => canBeLateFor(block, now))
+    .toSorted(([a], [b]) => ms(a.starts_at) - ms(b.starts_at));
+}
+
+/** The conversation with the customer somebody is late for first. */
+export function firstToHearOfIt(plan: StoredPlan, ask: { date: string; person: string }, now: number): string | null {
+  const taskId = visitsToBeLateFor(plan, ask, now).at(0)?.[0].task_id;
+  return plan.tasks.find(({ id }) => id === taskId)?.conversation_id ?? null;
 }
 
 /** What the visits look like where they were placed, and what to send to save it. */
