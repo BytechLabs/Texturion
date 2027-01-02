@@ -85,12 +85,12 @@ describe("a record is named by the row it was looked up as", () => {
       proposals: [
         { op: "PATCH /v1/tasks/:id", ids: { id: TASK_2 }, body: { assigned_user_id: USER_1 }, query: null, press: "crew_change", reaches: [], leftOut: [], more: false },
       ],
-      // The lookups it named a row of, each once: they were steps on the way to its card.
-      used: ["L1", "L2"],
+      // The rows it named, each once and as Lou writes a row: they are on its card.
+      used: ["L1.2", "L2.1"],
     });
     expect(reads).toEqual([`company_members ${MEMBER_1} user_id`]);
     // "me" and a typed value name no lookup.
-    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { assigned_user_id: "me", title: "New" } })).resolves.toMatchObject({ ok: true, used: ["L1"] });
+    await expect(resolve({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { assigned_user_id: "me", title: "New" } })).resolves.toMatchObject({ ok: true, used: ["L1.2"] });
   });
 
   it("takes me for the person asking, and a profile for whose it is, with nothing read", async () => {

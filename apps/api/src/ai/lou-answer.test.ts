@@ -1162,6 +1162,35 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
         expect(shown.parts.every((part) => part.kind !== "lou")).toBe(true);
       });
 
+      it("says under its sentence that a read broke, where the read was for the other thing asked", async () => {
+        const { transaction } = seeing();
+        const broken: LouTransaction = (connection, pass, query) => (query.text.includes('"payment_requests"') ? Promise.reject(new Error("the read broke")) : transaction(connection, pass, query));
+        const no = "No, the customer has not paid.";
+        const model = ask(no, no, no, no);
+        const shown = await louAnswer(env(), database().db, WHO, BOTH, { ask: model.ask, transaction: broken, embedder: embedder(0), now: () => NOW, proposes: true, onToolError: () => undefined });
+        expect(shown.waiting.cards).toHaveLength(2);
+        // The sentence and the cards alone would read as a yes.
+        expect(shown).toMatchObject({ outcome: "answered", answer: "Here is what I would change.\n\nOne lookup did not work, so something may be missing here." });
+        expect(shown.parts.every((part) => part.kind === "server")).toBe(true);
+      });
+
+      it("says that a search had nothing to look through, under either sentence of its own and under Lou's mark", async () => {
+        const LEAK = [{ role: "user", content: "Has anybody complained about a leak? If yes, give the two open tasks to me." }];
+        const SAID = "One search had nothing to look through, so it says nothing about what your records hold.";
+        const { transaction } = seeing();
+        const unsearched: LouTransaction = (connection, pass, query) => (query.text.includes("lou_search.entries") ? Promise.resolve([]) : transaction(connection, pass, query));
+        const search = call("search", { about: "a leak" });
+        const run = (...answers: string[]) => {
+          const model = scripted(turn(null, [lookUp, search], 0.2), turn(null, [propose], 0.2), ...answers.map((text) => turn(text, [], 0.2)));
+          return louAnswer(env(), database().db, WHO, LEAK, { ask: model.ask, transaction: unsearched, embedder: embedder(0), now: () => NOW, proposes: true });
+        };
+        // Lou's mark alone: the server adds the line.
+        await expect(run("[[proposed]]")).resolves.toMatchObject({ outcome: "answered", answer: `Here is what I would change.\n\n${SAID}` });
+        // Lou's own words, not shown: the server's sentence, and the line under it.
+        const no = "No, nobody has complained.";
+        await expect(run(no, no, no, no)).resolves.toMatchObject({ outcome: "answered", answer: `Here is what I would change.\n\n${SAID}` });
+      });
+
       it("counts no lookup as a step once everything proposed is withdrawn", async () => {
         // The tasks were looked up for a change that is gone: they are named under the answer like any other finding.
         const model = scripted(

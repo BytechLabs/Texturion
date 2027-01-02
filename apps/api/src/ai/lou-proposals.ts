@@ -179,7 +179,7 @@ export interface LouProposal {
 }
 
 export type LouResolved =
-  /** `used` are the lookups the change named a row of, by their references. */
+  /** `used` are the rows of lookups the change named, each by its reference, such as L1.2. */
   | { readonly ok: true; readonly proposals: readonly LouProposal[]; readonly used: readonly string[] }
   /** `problems` are the route's schema's own words, for the model and nobody else. */
   /**
@@ -387,7 +387,7 @@ export async function louResolveChange(
       // Only a row that is one record, with the table and the id the server kept for it.
       const one = lookup === undefined ? null : recordOf(lookup, at);
       if (lookup === undefined || one === null) throw new RefusedError("not_a_row");
-      used.add(lookup.ref);
+      used.add(`${lookup.ref}.${at + 1}`);
       return { lookup, table: one.table, at, id: one.id };
     };
 

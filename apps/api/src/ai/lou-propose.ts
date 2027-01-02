@@ -341,8 +341,11 @@ export function louProposeTool(ledger: LouLedger, proposing: LouProposing): LouT
       }
       const taken = proposing.take(made, withdraw, (earlier, later) => louJoinProposals(earlier, later, role));
       if (taken === null) throw new LouToolRefusalError(`${LOU_PROPOSAL_REFUSALS.too_many} None of these changes was kept.`);
-      // The lookups these changes name a row of were steps on the way to their cards, once the changes are kept.
-      for (const ref of named) ledger.steps.add(ref);
+      // The rows these changes name are on their cards, once the changes are kept.
+      for (const row of named) {
+        const [ref = "", number = ""] = row.split(".");
+        ledger.step(ref, Number(number) - 1);
+      }
       const proposed = made.map((_, at): Told => {
         const change = taken.changes[at] ?? "";
         // What is told is what waits: a request that holds an earlier change too has the press and the gaps of both.

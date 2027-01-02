@@ -226,6 +226,7 @@ interface Words {
   readonly quote: readonly [string, string];
   readonly found: string;
   readonly failed: string;
+  readonly unsearched: string;
   readonly own: string;
   readonly draft: string;
   readonly unlooked: string;
@@ -310,6 +311,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     quote: ["“", "”"],
     found: "I could not word this in a way I can stand behind, so here is exactly what I found.",
     failed: "One lookup did not work, so something may be missing here.",
+    unsearched: "One search had nothing to look through, so it says nothing about what your records hold.",
     own: "(my own working, not read from your records)",
     draft: "Draft, written by Lou. Lou's own words in it are not from your records. Check it before you send it:",
     unlooked: "(I did not look at your records for this.)",
@@ -383,6 +385,7 @@ const WORDS: Readonly<Record<LouLocale, Words>> = {
     quote: ["« ", " »"],
     found: "Je n'ai pas pu formuler cela de façon sûre, alors voici exactement ce que j'ai trouvé.",
     failed: "Une recherche n'a pas fonctionné : il peut manquer quelque chose ici.",
+    unsearched: "Une recherche n'avait rien à parcourir : elle ne dit rien de ce que contiennent vos dossiers.",
     own: "(mon propre raisonnement, pas lu dans vos données)",
     draft: "Brouillon, rédigé par Lou. Les mots de Lou n'y viennent pas de vos dossiers. Vérifiez-le avant de l'envoyer :",
     unlooked: "(Je n'ai pas consulté vos données pour cela.)",
@@ -693,11 +696,25 @@ export class LouLedger {
    */
   proposed: string | null = null;
   /**
-   * The lookups a kept change names a row of. Such a lookup was a step on the way to the
-   * card, which names its records itself, so an answer need not show it again. Every other
-   * lookup answers something the person asked, and is shown by Lou or by the server.
+   * The rows of each lookup that a kept change names. A lookup whose every row is named was
+   * a step on the way to the cards, which name their records themselves, so an answer need
+   * not show it again. Every other lookup answers something the person asked, or found more
+   * than the change names, and is shown by Lou or by the server.
    */
-  readonly steps = new Set<string>();
+  readonly steps = new Map<string, Set<number>>();
+  /**
+   * How many searches had nothing to look through. Such a search is no lookup, since it
+   * says nothing about the records, but the person asked something it was meant to answer:
+   * the server says under the answer that it had nothing to look through.
+   */
+  unsearched = 0;
+
+  /** Keep that a kept change names one row of a lookup, counted from nought. */
+  step(ref: string, at: number): void {
+    const rows = this.steps.get(ref) ?? new Set<number>();
+    rows.add(at);
+    this.steps.set(ref, rows);
+  }
 
   constructor(showing: LouShowing) {
     this.showing = showing;
@@ -732,6 +749,7 @@ export class LouLedger {
     if (tool === "search" && rows.length === 0) {
       // A search by meaning returns what is nearest. Finding nothing means there was nothing to search,
       // which says nothing about the records. It is not kept, so no answer can say "none" by it.
+      this.unsearched += 1;
       return {
         found: [],
         note:
@@ -1019,7 +1037,20 @@ function steppedOn(lookup: LouLookup, lookups: readonly LouLookup[]): boolean {
  * answers something, and what it found or did not find is shown.
  */
 export function louIsStep(ledger: LouLedger, lookup: LouLookup): boolean {
-  return ledger.steps.has(lookup.ref) || steppedOn(lookup, ledger.lookups);
+  return wholeOnCards(ledger, lookup) || steppedOn(lookup, ledger.lookups);
+}
+
+/** Whether a kept change names every row a lookup found, so that the cards show all of it. */
+function wholeOnCards(ledger: LouLedger, lookup: LouLookup): boolean {
+  const onCards = ledger.steps.get(lookup.ref);
+  if (onCards === undefined || lookup.kind !== "rows" || lookup.more || lookup.rows.length === 0) return false;
+  return lookup.rows.every((_, at) => onCards.has(at));
+}
+
+/** What the server says under an answer about lookups that left nothing to show: one that broke, a search with nothing to search. */
+function wentWrong(ledger: LouLedger): string[] {
+  const words = WORDS[ledger.showing.locale];
+  return [...(ledger.failed > 0 ? [words.failed] : []), ...(ledger.unsearched > 0 ? [words.unsearched] : [])];
 }
 
 /** The column that is the text of a record somebody wrote or said, for the records that are one: a text, a voicemail, a comment, what a search found. */
@@ -2665,8 +2696,9 @@ export function louRender(template: string, ledger: LouLedger, given: readonly s
     if (rows.size === 1 && lookup.input.limit === 1 && Array.isArray(lookup.input.order) && lookup.input.order.length > 0) continue;
     // A lookup whose every row another lookup then asked by was a step on the way, and that lookup's words name it.
     if (rows.size === 0 && steppedOn(lookup, ledger.lookups)) continue;
-    // So was a lookup a kept change names a row of: the card under the answer names its records itself.
-    if (rows.size === 0 && ledger.steps.has(ref)) continue;
+    // So was a lookup whose every row a kept change names: the cards under the answer name its records themselves.
+    // One that found more than the change names still says how many there were.
+    if (rows.size === 0 && wholeOnCards(ledger, lookup)) continue;
     const found = lookup.more ? WORDS[showing.locale].moreThan(counted) : String(counted);
     const filled = rowsDrafted.get(ref)?.size ?? 0;
     if (rows.size === 0 && filled > 0) {
@@ -2845,7 +2877,7 @@ export function louCheckAnswer(written: string, ledger: LouLedger, heard: LouHea
   const parts = [...rendered.parts];
   // A draft written with nothing looked up says so under it. A note says beside it that it was not read from the records.
   if (ledger.lookups.length === 0 && voiced(template, "draft").length > 0) parts.push(server(`\n\n${words.unlooked}`));
-  if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
+  for (const line of wentWrong(ledger)) parts.push(server(`\n\n${line}`));
   return { ok: true, text: louPartsText(parts, showing), parts };
 }
 
@@ -2892,11 +2924,18 @@ export function louNotesKept(template: string, ledger: LouLedger, heard: LouHear
  * be shown. Null when nothing was looked up. A draft that {@link louDraftKept} let through
  * goes under it, marked as a draft.
  */
-export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only: (lookup: LouLookup) => boolean = () => true): LouFound | null {
+export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only?: (lookup: LouLookup) => boolean): LouFound | null {
   const { showing } = ledger;
   const words = WORDS[showing.locale];
-  const last = ledger.lookups.filter((lookup) => only(lookup)).slice(-LOU_FOUND_LOOKUPS);
-  if (last.length === 0) return null;
+  const last = ledger.lookups.filter((lookup) => only === undefined || only(lookup)).slice(-LOU_FOUND_LOOKUPS);
+  if (last.length === 0) {
+    // Asked for some of the lookups, and none is among them: what left nothing to show is said all the same. A read
+    // that broke or a search with nothing to search may have been the answer to what the person asked.
+    const lines = wentWrong(ledger);
+    if (only === undefined || lines.length === 0) return null;
+    const parts = [server(lines.join("\n\n"))];
+    return { text: louPartsText(parts, showing), parts };
+  }
   const parts: LouPart[] = [server(words.found)];
   for (const lookup of last) {
     const looked = louLookupWords(lookup, showing);
@@ -2926,7 +2965,7 @@ export function louFound(ledger: LouLedger, draft: readonly LouPart[] = [], only
     const left = rest(lookup, shown.length, showing);
     if (left !== null) parts.push(server(`\n- ${left}`));
   }
-  if (ledger.failed > 0) parts.push(server(`\n\n${words.failed}`));
+  for (const line of wentWrong(ledger)) parts.push(server(`\n\n${line}`));
   if (draft.length > 0) parts.push(server("\n\n"), ...draft);
   return { text: louPartsText(parts, showing), parts };
 }

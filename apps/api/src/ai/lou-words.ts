@@ -749,9 +749,10 @@ export const LOU_OVER_DRAFT_PROBLEM =
 
 /**
  * A list's number is let through as no fact because it numbers what stands after it on its
- * line. With nothing after it, it is the whole line, and the person reads a count.
+ * line: a word, a figure or a reference. With nothing of the kind after it, a sign or a
+ * space only, it is the whole line, and the person reads a count.
  */
-export const LOU_BARE_NUMBER = /(?:^|\n)[ \t>]*\d{1,2}[.)][ \t]*(?=\n|$)/u;
+export const LOU_BARE_NUMBER = /(?:^|\n)[ \t>]*\d{1,2}[.)](?![ \t\u00A0]*(?:[\p{L}\p{N}]|\[\[))/u;
 export const LOU_BARE_NUMBER_PROBLEM =
   'A number alone on a line, such as "3." or "3)", reads as a count, and a count is shown by reference, as in [[count L1]]. Number a list only with something after each number on its line.';
 
