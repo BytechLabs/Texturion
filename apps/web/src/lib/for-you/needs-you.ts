@@ -5,6 +5,7 @@ import type { TaskClock } from "@/components/tasks/task-clock";
 import { taskWhen } from "@/components/tasks/task-when";
 import type {
   ForYou,
+  ForYouCovering,
   ForYouFollowUp,
   ForYouTask,
   ForYouTextAlert,
@@ -21,7 +22,7 @@ export type NeedRow =
       kind: "lead" | "waiting";
       id: string;
       at: string;
-      item: ForYouWaiting | ForYouTriageConversation;
+      item: ForYouWaiting | ForYouTriageConversation | ForYouCovering;
       /** Nobody has this customer yet, and there is a crew to take them. */
       isUntaken: boolean;
     };
@@ -45,7 +46,7 @@ function notTold({ not_told = [] }: ForYou): ForYouTextAlert[] {
     ({ conversation_id, kind: opted_out ? "not_told_opted_out" : "not_told", contact: { name: recipient, phone_e164: phone_e164 ?? "" } }));
 }
 
-function waiting(item: ForYouWaiting | ForYouTriageConversation, isUntaken: boolean): NeedRow {
+function waiting(item: ForYouWaiting | ForYouTriageConversation | ForYouCovering, isUntaken: boolean): NeedRow {
   return {
     kind: item.status === "new" ? "lead" : "waiting",
     id: item.conversation_id,
@@ -70,6 +71,7 @@ export function needsYou(data: ForYou, clock: TaskClock): NeedRow[] {
     ...(data.follow_ups ?? []).map((item) => ({ kind: "reminder" as const, id: item.conversation_id, item })),
     // Theirs, and the ones nobody has yet, where anybody's answer will do.
     ...data.waiting_on_you.map((item) => waiting(item, false)),
+    ...(data.covering ?? []).map((item) => waiting(item, false)),
     ...(data.triage?.conversations ?? []).map((item) => waiting(item, data.has_teammates ?? false)),
   ]);
 }
@@ -87,7 +89,8 @@ export function needsYouCount(data: ForYou, clock: TaskClock): number {
   const counted = new Set([...data.text_alerts ?? [], ...data.follow_ups ?? [], ...data.waiting_on_you, ...data.triage?.conversations ?? []]
     .map(({ conversation_id }) => conversation_id));
   const untold = new Set(notTold(data).flatMap(({ conversation_id: id }) => (counted.has(id) ? [] : [id]))).size;
-  return Math.max(0, totals.distinct_work - totals.my_tasks - totals.triage_tasks + today) + untold;
+  const covered = (totals.covering ?? 0) - (data.covering ?? []).filter(({ conversation_id: id }) => counted.has(id)).length;
+  return Math.max(0, totals.distinct_work - totals.my_tasks - totals.triage_tasks + today) + untold + Math.max(0, covered);
 }
 
 /** Customers waiting that the server counted and did not send. */
@@ -96,6 +99,7 @@ export function waitingNotSent(data: ForYou): number {
   if (!totals) return 0;
   return (
     Math.max(0, totals.waiting_on_you - mine.length) +
+    Math.max(0, (totals.covering ?? 0) - (data.covering?.length ?? 0)) +
     Math.max(0, totals.triage_conversations - (triage?.conversations.length ?? 0))
   );
 }

@@ -42,6 +42,7 @@ import com.loonext.android.core.i18n.LocalAppLocale
 import com.loonext.android.core.model.ContactSummary
 import com.loonext.android.core.model.FailedText
 import com.loonext.android.core.model.ForYou
+import com.loonext.android.core.model.ForYouCovering
 import com.loonext.android.core.model.ForYouMissedCall
 import com.loonext.android.core.model.ForYouTotals
 import com.loonext.android.core.model.LeadSourceReport
@@ -276,6 +277,39 @@ class ForYouPageTest {
         assertShown("Unassigned")
         assertTrue(top("Leo Martin") < top("Maria Alvarez"))
         shoot("for-you-missed-call")
+    }
+
+    private fun dayWithSomebodyOff(customer: String, assignee: String): ForYouContent {
+        val day = fullDay()
+        val maria = day.forYou.waiting_on_you.first { it.contact?.name == "Maria Alvarez" }
+        val theirs = ForYouCovering(
+            "c10", "open", ContactSummary("p10", customer, "+14155560156"), assignee,
+            Instant.now().minus(25, ChronoUnit.MINUTES).toString(),
+            maria.last_message?.copy(body = "Is somebody still coming today?"),
+        )
+        return day.copy(forYou = day.forYou.copy(covering = listOf(theirs)))
+    }
+
+    @Test
+    fun `a customer of somebody who is off says whose they are`() {
+        open(dayWithSomebodyOff("Omar Haddad", "Sam Rivera"))
+        assertShown("Omar Haddad")
+        assertShown("Sam is off")
+        shoot("for-you-off-today")
+    }
+
+    @Test
+    fun `long names in French keep the customer's in sight`() {
+        open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), dark = true, locale = "fr-CA")
+        assertShown("Alexandre est en congé")
+        shoot("for-you-off-today-long")
+    }
+
+    @Test
+    fun `large text puts who is off under the name`() {
+        open(dayWithSomebodyOff("Marie-Christine Thibodeau-Lafleur", "Alexandre Beauchemin"), locale = "fr-CA", fontScale = 1.6f)
+        scrollTo("Marie-Christine Thibodeau-Lafleur")
+        shoot("for-you-off-today-large")
     }
 
     @Test

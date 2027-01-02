@@ -68,7 +68,7 @@ struct PersonRow: View {
                 .font(.golos(13.5, weight: .semibold))
                 .foregroundStyle(BrandColor.ink)
                 .lineLimit(isLarge ? 2 : 1)
-            if let chip { chip }
+            if let chip { chip.layoutPriority(1) }
             if isBlocked {
                 BlockedBadge()
             } else if isOptedOut {

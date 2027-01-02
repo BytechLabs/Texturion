@@ -73,4 +73,16 @@ describe("how many things need this member", () => {
     expect(needsYouCount(data, NOW)).toBe(2);
     expect(waitingNotSent(data)).toBe(0);
   });
+
+  it("has the customers of somebody who is off today, each once", () => {
+    const sams = (id: string) => ({ ...customer(id), assigned_user_id: "sam", assignee_name: "Sam Rivera" });
+    const data = queue({
+      follow_ups: [{ ...customer("c1"), due_at: at(12, 8), note: null }],
+      covering: [sams("c1"), sams("c2")],
+      totals: { waiting_on_you: 0, my_tasks: 0, triage_conversations: 0, triage_tasks: 0, covering: 25, distinct_work: 1 },
+    });
+    expect(needsYou(data, NOW).map(({ kind, id }) => `${kind} ${id}`)).toEqual(["reminder c1", "waiting c2"]);
+    expect(needsYouCount(data, NOW)).toBe(25);
+    expect(waitingNotSent(data)).toBe(23);
+  });
 });

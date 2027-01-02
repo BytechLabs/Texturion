@@ -77,6 +77,7 @@ internal const val RECENT_CALLS_LOADED = 15
 internal fun ForYouContent.callsToShow(): List<FoldedCall> {
     val named = (
         forYou.waiting_on_you.map { it.conversation_id to it.missed_call } +
+            forYou.covering.map { it.conversation_id to it.missed_call } +
             forYou.triage?.conversations.orEmpty().map { it.conversation_id to it.missed_call }
         ).toMap()
     val rest = recentCalls
