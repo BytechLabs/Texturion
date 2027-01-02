@@ -249,22 +249,92 @@ describe("what is refused", () => {
     expect(made).toEqual({ ok: false, why: "too_many" });
   });
 
-  it("a search's rows name no record to change", async () => {
-    const found = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
-    found.record("search", { query: "filters" }, { found: [{ kind: "task", words: "Change the filters" }] });
-    const made = await louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: "Check" } }, found, WHO, following());
-    expect(made).toEqual({ ok: false, why: "not_a_row" });
-  });
-
-  it("a row is a record only where a query read rows of one table", async () => {
+  it("a row is a record only where a query read rows of one table or a search found one thing", async () => {
     const odd = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
-    // Neither of these names a record, even if an id came back beside it.
-    odd.record("search", { query: "filters", table: "tasks" }, { found: [{ kind: "task", words: "Change the filters" }], ids: [TASK_1] });
+    // None of these names a record, even if an id came back beside it: a found row with no id of its own, one of no
+    // kind, one of a kind no table is read for, one whose id is no id, and a count for each value.
+    odd.record("search", { about: "filters" }, { found: [{ kind: "task", words: "Change the filters" }], ids: [TASK_1] });
     odd.record("query", { table: "tasks", count_by: "priority" }, { rows: [{ value: "high", count: 2 }], more: false, ids: [TASK_2] });
-    for (const row of ["L1.1", "L2.1", "L1.*", "L2.*"]) {
+    odd.record("search", { about: "filters" }, { found: [{ id: TASK_1, words: "Change the filters" }, { kind: "tasks", id: TASK_1, words: "Change the filters" }, { kind: "task", id: `${TASK_1} or so`, words: "Change the filters" }] });
+    // A row of a query that kept no id beside it, and a row shaped like a found one that another tool handed over.
+    odd.record("query", { table: "tasks", columns: ["title"] }, { rows: [{ title: "Change the filters" }], more: false });
+    odd.record("actions", { about: "tasks" }, { rows: [{ kind: "task", id: TASK_1, words: "Change the filters" }] });
+    for (const row of ["L1.1", "L2.1", "L2.*", "L3.1", "L3.2", "L3.3", "L3.4", "L3.0", "L4.1", "L5.1"]) {
       const made = louResolveChange({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { title: "Check" } }, odd, WHO, following());
       await expect(made, row).resolves.toEqual({ ok: false, why: "not_a_row" });
     }
+  });
+
+  describe("what a search found", () => {
+    const MESSAGE_1 = "99999999-0000-4000-8000-000000000001";
+    const ELSEWHERE = "ffffffff-0000-4000-8000-00000000000f";
+    /** L1 what a search found: a task, a customer and a customer's text. L2 a profile. */
+    const found = (): LouLedger => {
+      const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+      made.record("search", { about: "filters" }, {
+        found: [
+          // The row's own conversation_id is what the model reads. The server never takes it from here.
+          { kind: "task", id: TASK_1, written_by: "unknown", words: "Change the filters\nBring two", conversation_id: ELSEWHERE },
+          { kind: "contact", id: CONTACT_1, written_by: "unknown", words: "Sam Example" },
+          { kind: "message", id: MESSAGE_1, written_by: "customer", words: "Please move my visit", conversation_id: CONVERSATION_1, customer_id: CONTACT_1 },
+        ],
+      });
+      made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }], more: false, ids: [USER_1] });
+      return made;
+    };
+    const links = (reads: string[] = []): LouFollow => (table, id, column) => {
+      reads.push(`${table} ${id} ${column}`);
+      return Promise.resolve(`${table} ${id} ${column}` === `tasks ${TASK_1} conversation_id` ? CONVERSATION_1 : null);
+    };
+    const made = (change: Parameters<typeof louResolveChange>[0], reads?: string[]) => louResolveChange(change, found(), WHO, links(reads));
+
+    it("names its record, of the table its kind is read from", async () => {
+      for (const row of ["L1.1", "L1.1.id"]) {
+        const given = await made({ op: "PATCH /v1/tasks/:id", ids: { id: row }, body: { assigned_user_id: "L2.1" } });
+        expect(given, row).toMatchObject({ ok: true, proposals: [{ op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { assigned_user_id: USER_1 } }] });
+      }
+      const customer = await made({ op: "PATCH /v1/contacts/:id", ids: { id: "L1.2" }, body: { notes: "Call before arriving" } });
+      expect(customer).toMatchObject({ ok: true, proposals: [{ ids: { id: CONTACT_1 } }] });
+    });
+
+    it("is refused where another kind of record goes", async () => {
+      // A customer where a task goes, and a task where a person goes.
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.2.id" }, body: { title: "Check" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+      await expect(made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L1.1" } })).resolves.toEqual({ ok: false, why: "wrong_kind_of_row" });
+    });
+
+    it("leads to another record only through a link the server reads itself", async () => {
+      const reads: string[] = [];
+      const note = await made({ op: "POST /v1/conversations/:id/notes", ids: { id: "L1.1.conversation_id" }, body: { body: "She prefers a call first" } }, reads);
+      // The conversation is the one the task is in by the database, not the one the row showed.
+      expect(note).toMatchObject({ ok: true, proposals: [{ ids: { id: CONVERSATION_1 } }] });
+      expect(reads).toEqual([`tasks ${TASK_1} conversation_id`]);
+      // What a found row only shows beside it is no link of its record.
+      const beside = await made({ op: "PATCH /v1/contacts/:id", ids: { id: "L1.3.customer_id" }, body: { notes: "Call first" } });
+      expect(beside).toEqual({ ok: false, why: "wrong_kind_of_row" });
+    });
+
+    it("hands over no words to copy, since it holds only the start of them under one name", async () => {
+      for (const value of ["L1.1.words", "L1.3.words", "L1.2.customer"]) {
+        const copied = await made({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { title: value } });
+        expect(copied, value).toEqual({ ok: false, why: "copy_from_a_query" });
+      }
+      expect(LOU_PROPOSAL_REFUSALS.copy_from_a_query).toContain("read the record with query");
+    });
+
+    it("is no list to run a change over", async () => {
+      const each = { op: "PATCH /v1/tasks/:id", ids: { id: "L1.*" }, body: { priority: "high" } };
+      await expect(made(each)).resolves.toEqual({ ok: false, why: "search_is_no_list" });
+      expect(louChangeSize(each, found())).toBe("search_is_no_list");
+      expect(louChangeSize({ op: "PATCH /v1/tasks/:id", ids: { id: "L1.1" }, body: { assigned_user_id: "L2.*" } }, found())).toBe(1);
+      expect(LOU_PROPOSAL_REFUSALS.search_is_no_list).toContain("one at a time");
+    });
+
+    it("still takes no id that was typed, though a found row shows one", async () => {
+      const typed = await made({ op: "PATCH /v1/tasks/:id", ids: { id: TASK_1 }, body: { priority: "high" } });
+      expect(typed).toEqual({ ok: false, why: "typed_an_id" });
+    });
   });
 
   it("keeps the request as the route read it, not as it was written", async () => {

@@ -123,6 +123,19 @@ export function louSearchSql(numbers: readonly number[], kinds: readonly LouSear
      order by h.distance`;
 }
 
+/**
+ * The table a found row is a record of, by its kind. The select above reads each kind from
+ * exactly this table and hands its `source_id` back as the row's `id`, so a found row names
+ * one record as surely as a row of a query does. A test holds this to the select.
+ */
+export const LOU_SEARCH_KIND_TABLES: Readonly<Record<LouSearchKind, string>> = {
+  message: "messages",
+  task: "tasks",
+  contact: "contacts",
+  call: "calls",
+  task_comment: "task_comments",
+};
+
 /** The tables the select reads, by the short name it gives each. A test holds them to Lou's column list. */
 export const LOU_SEARCH_TABLES: Readonly<Record<string, string>> = {
   m: "messages",
