@@ -12926,3 +12926,15 @@ A plumber texts a quote. Before the customer reads it, their phone may fetch the
 - **When our server doesn't answer, the page says that it didn't load and offers to try again.** It used to say that the link was dead and to ask the business for a new one. A link that really doesn't work still gives one answer for every reason (D75).
 - **"Accept this quote" can always be pressed**, and says what is missing: the name, or which price. A grey button explains nothing to somebody who sees this page once.
 - **A page with no link behind it speaks the reader's language**, because there is no business to ask.
+
+## D354 - a visit can be changed in "Book all" before it is booked (amends D246, D294)
+
+"Book all" gives every waiting task a day, a time and somebody. Somebody who plans a week always knows better about one or two of them: this customer is only home on Thursday, that job is Mia's. Until now they could leave such a visit out and book it by hand, or book all of it and then move it. Then the customer's text named a day that was already wrong, or a second one had to follow.
+
+- **Pressing a visit opens the form it is booked with anywhere else**, on the day, the time and the people that were worked out. "Use this time" goes back to the list, where the visit stands on its new day. Nothing is booked before "Book all" is pressed, and closing the form changes nothing.
+- **Another day, or somebody else, brings its own time.** It is the first one that is free beside what is booked and beside everything else in the list, so nobody works that out, and the visit stays as long as it was. Somebody who goes along doesn't move it. A time somebody typed stays.
+- **Only that visit moves.** The others stay where they were read a moment ago. If the chosen time is in the way of one, the form says which, and so does the row.
+- **What had no room can be pressed too.** Somebody can work late on Friday, and only they know that.
+- **The box leaves a visit out, the row changes it.** A visit that was left out and is changed after all is booked again.
+- A job whose days differ in their hours or people is booked as it was or left out, because one form can't show it. It has no arrow.
+- The form doesn't ask about repeating here. That is a question for one task, and it is asked where a task is booked alone.

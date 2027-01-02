@@ -1,0 +1,9 @@
+[
+  { "name": "comes after a visit at the start of the day", "free": "08:00", "booked": [], "planned": [["08:00", "10:00"]], "next": "10:00" },
+  { "name": "stays before one later in the day", "free": "08:00", "booked": [], "planned": [["13:00", "15:00"]], "next": "08:00" },
+  { "name": "passes over a gap of less than an hour", "free": "08:00", "booked": [["10:30", "12:00"]], "planned": [["08:00", "10:00"]], "next": "12:00" },
+  { "name": "takes a gap of an hour", "free": "08:00", "booked": [["11:00", "12:00"]], "planned": [["08:00", "10:00"]], "next": "10:00" },
+  { "name": "counts from when the person was free already", "free": "12:00", "booked": [["08:00", "12:00"]], "planned": [["13:00", "14:00"]], "next": "12:00" },
+  { "name": "sees two at once as the longer one", "free": "08:00", "booked": [["08:00", "12:00"]], "planned": [["08:00", "09:00"]], "next": "12:00" },
+  { "name": "goes back to the start when the day is full", "free": "08:00", "booked": [["08:00", "13:00"]], "planned": [["13:00", "16:30"]], "next": "08:00" }
+]

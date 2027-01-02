@@ -86,13 +86,14 @@ export function ArrangePage({
   const menu = (id: LayoutPanelId) => {
     const at = ids.indexOf(id);
     const choices = options(id);
+    const howShown = choices.find(({ value }) => value === shownAs(id))?.label;
     return (
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label={t("inbox.forYouHowItShows", { panel: t(PANEL_LABEL_KEYS[id]) })}
+          aria-label={[t("inbox.forYouHowItShows", { panel: t(PANEL_LABEL_KEYS[id]) }), howShown].join(", ")}
           className="-mr-2 flex min-h-11 shrink-0 items-center gap-1 rounded-app-ctrl px-2 text-[14px] text-app-muted outline-none hover:text-app-ink focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {choices.find(({ value }) => value === shownAs(id))?.label}
+          {howShown}
           <ChevronDown className="size-4" strokeWidth={1.75} aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

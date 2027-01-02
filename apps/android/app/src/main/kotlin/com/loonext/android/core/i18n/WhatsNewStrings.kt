@@ -3,6 +3,8 @@ package com.loonext.android.core.i18n
 
 object WhatsNewStrings : AppStrings.Section {
     override val en = mapOf(
+        "whatsNew.changeBeforeBookingTitle" to "Plan the week your way",
+        "whatsNew.changeBeforeBookingBody" to "Press a visit in Book all to give it another day, time or person before anything is booked. The new time fits beside the others.",
         "whatsNew.dayWithNoSignalTitle" to "Your day opens with no signal",
         "whatsNew.dayWithNoSignalBody" to "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
         "whatsNew.workToBillTitle" to "Finished work asks for its money",
@@ -25,11 +27,11 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.shortTaskNamesBody" to "Make a task from \"Hi, our furnace stopped blowing warm air. Can you come look?\" and it is called \"Furnace stopped blowing warm air\". The whole text stays on the task, and you can change the name.",
         "whatsNew.dueBeforeVisitTitle" to "See when a visit comes too late",
         "whatsNew.dueBeforeVisitBody" to "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
-        "whatsNew.changesShowRightAwayTitle" to "See a colleague’s changes right away",
-        "whatsNew.changesShowRightAwayBody" to "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
     )
 
     override val frCA = mapOf(
+        "whatsNew.changeBeforeBookingTitle" to "Planifiez la semaine à votre façon",
+        "whatsNew.changeBeforeBookingBody" to "Touchez une visite dans Tout planifier pour changer le jour, l’heure ou la personne avant de planifier. La nouvelle heure tient compte des autres visites.",
         "whatsNew.dayWithNoSignalTitle" to "Votre journée, même sans réseau",
         "whatsNew.dayWithNoSignalBody" to "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
         "whatsNew.workToBillTitle" to "Le travail terminé réclame son paiement",
@@ -52,7 +54,5 @@ object WhatsNewStrings : AppStrings.Section {
         "whatsNew.shortTaskNamesBody" to "Le texto « Bonjour, notre fournaise ne chauffe plus. Pouvez-vous passer? » donne la tâche « Fournaise ne chauffe plus ». Le texto entier reste sur la tâche, et vous pouvez changer le nom.",
         "whatsNew.dueBeforeVisitTitle" to "Voyez quand une visite arrive trop tard",
         "whatsNew.dueBeforeVisitBody" to "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
-        "whatsNew.changesShowRightAwayTitle" to "Voyez tout de suite les changements d’un collègue",
-        "whatsNew.changesShowRightAwayBody" to "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
     )
 }

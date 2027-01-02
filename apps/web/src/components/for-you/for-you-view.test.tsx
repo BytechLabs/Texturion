@@ -704,7 +704,7 @@ describe("a page the member arranged (#736)", () => {
     expect(text(show())).toContain("Wendy Lead");
   });
 
-  const howItShows = (panel: string) => screen.getByRole("button", { name: `How ${panel} shows` });
+  const howItShows = (panel: string) => screen.getByRole("button", { name: new RegExp(`^How ${panel} shows, `) });
   const choose = (panel: string, item: string) => {
     fireEvent.keyDown(howItShows(panel), { key: "Enter" });
     fireEvent.click(screen.getByText(item, { selector: "[role^=menuitem]" }));
@@ -715,7 +715,7 @@ describe("a page the member arranged (#736)", () => {
     seeded();
     show();
     fireEvent.click(line(/^Arrange this page$/));
-    expect(screen.getAllByRole("button", { name: /^How .* shows$/ })).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
+    expect(screen.getAllByRole("button", { name: /^How .* shows, / })).toHaveLength(DEFAULT_DASHBOARD_LAYOUT.panels.length);
     choose("Recent calls", "Open");
     expect(lastSaved().find(({ id }) => id === "recent_calls")?.size).toBe("third");
     choose("My other tasks", "Hidden");
@@ -751,7 +751,7 @@ describe("a page the member arranged (#736)", () => {
     try {
       show();
       fireEvent.click(line(/^Arrange this page$/));
-      expect(screen.queryByRole("button", { name: "How Unassigned tasks shows" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^How Unassigned tasks shows/ })).toBeNull();
       expect(howItShows("My other tasks")).toBeInstanceOf(Element);
     } finally {
       world.hasTeammates = true;
