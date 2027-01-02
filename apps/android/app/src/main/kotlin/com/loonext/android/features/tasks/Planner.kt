@@ -662,7 +662,8 @@ private fun DayCard(
     val isAlone = week.people.size == 1
     val nobodyYet = week.bookingsOn(null, day)
     val (idle, shown) = week.rows(listOf(day)).partition { (person) ->
-        !isAlone && person.days[day]?.off == true && person.awayOn(day) == null && week.bookingsOn(person.id, day).isEmpty()
+        !isAlone && person.days[day]?.off == true && person.awayOn(day) == null && !person.isOnCall(day) &&
+            week.bookingsOn(person.id, day).isEmpty()
     }
     val row = @Composable { people: List<PlannerPerson>, note: String? ->
         RowDay(week, people, date, onBook, onMove, onLate, canSetOff, onTimeOff, canOpen, onOpen, note)
@@ -738,7 +739,7 @@ private fun RowDay(
     onTimeOff: (PlannerPerson) -> Unit,
     canOpen: (PlannerBooking) -> Boolean,
     onOpen: (PlannerBooking) -> Unit,
-    /** Under the name of somebody with nothing booked. */
+    /** Under the name of somebody with nothing booked, who isn't on call either. */
     note: String?,
 ) {
     val person = people.first()
@@ -750,7 +751,7 @@ private fun RowDay(
     val canBeLate = onLate != null && date.toString() == week.today && person.id in week.can_run_late
     RowNames(
         people,
-        note = note.takeIf { isFree },
+        note = person.onCallWords(date.toString(), LocalAppLocale.current) ?: note.takeIf { isFree },
         actions = listOf(
             RecordAction(ROW_BOOK, "contactsTasks.planBookTask", ActionGroup.PRIMARY, allowed = onBook != null && off == null),
             RecordAction(ROW_LATE, "contactsTasks.planLate", ActionGroup.PRIMARY, allowed = canBeLate),

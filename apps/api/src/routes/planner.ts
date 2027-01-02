@@ -15,10 +15,11 @@ import { dayLater, dayMove, joinedPlans, mayExpectThem } from "../tasks/move-day
 import type { Promised } from "../tasks/move-day";
 import { promisedArrival } from "../tasks/on-my-way";
 import { bookingChanges, ownShifts, plannerWeek, savedWarning, undoBookings } from "../tasks/planner";
+import type { PlannerWeek } from "../tasks/planner";
 import { tellTimeOff } from "../tasks/time-off-alerts";
 import { visitTexts } from "../tasks/visit-texts";
 import { executionCtxOf, parseJsonBody, parseWith, unwrap } from "./core/http";
-import type { OpenOffer, StoredPlan } from "../tasks/dispatch";
+import type { OnCallShift, OpenOffer, StoredPlan } from "../tasks/dispatch";
 import { textOffers } from "../messaging/offers";
 import type { StoredOffer } from "../messaging/offers";
 import { date, localTime, PUBLISH_ISSUES, range, readPlan, refusal } from "./dispatch";
@@ -145,6 +146,15 @@ async function readWeek(c: Context<AppEnv>, args: z.output<typeof range>): Promi
   return { ...plan, offers: unwrap<OpenOffer[]>(offers, "offered times") };
 }
 
+/** A week as the Planner shows it, with who is on call. */
+async function shownWeek(c: Context<AppEnv>, args: z.output<typeof range>): Promise<PlannerWeek> {
+  const [plan, rota] = await Promise.all([readWeek(c, args), getDb(getEnv(c.env)).rpc("api_on_call_rota", {
+    // Early enough for the first day in every time zone.
+    p_company_id: c.get("companyId"), p_at: `${shiftDay(args.day, -1)}T00:00:00Z`,
+  })]);
+  return plannerWeek({ ...plan, on_call: unwrap<OnCallShift[]>(rota, "on-call shifts") }, Date.now());
+}
+
 /** Bookings a request names outside the days it asks for, so moving one keeps what it holds and Undo can put it back. */
 async function bookingsElsewhere(db: ReturnType<typeof getDb>, companyId: string, blocks: StoredPlan["blocks"], ids: string[]): Promise<StoredPlan["blocks"]> {
   const here = new Set(blocks.map((block) => block.id));
@@ -196,8 +206,7 @@ async function tellLater(c: Context<AppEnv>, name: string, tell: () => Promise<v
 export const plannerRoutes = new Hono<AppEnv>();
 
 plannerRoutes.get("/planner", requireCapability("conversations.read"), async (c) => {
-  const plan = await readWeek(c, parseWith(range, c.req.query()));
-  return c.json(plannerWeek(plan, Date.now()));
+  return c.json(await shownWeek(c, parseWith(range, c.req.query())));
 });
 
 /** Where a day's visits would land on another day or with another person. Saving it is a plain save of its answer. */
@@ -315,7 +324,7 @@ plannerRoutes.put("/planner/bookings", requireCapability("conversations.note"), 
   const shown = new Set(plan.days.map((day) => day.date));
   const [farDay] = body.save.map((entry) => entry.date).filter((day) => !shown.has(day)).toSorted();
   const [week, laterWeek] = await Promise.all([body, farDay && { ...body, day: farDay }]
-    .map(async (days) => days ? [plannerWeek(await readWeek(c, days), Date.now())] : []));
+    .map(async (days) => days ? [await shownWeek(c, days)] : []));
   const saved = new Set(changes.map((change) => change.id));
   const texted = await textOffers(db, companyId, offers);
   return c.json({
@@ -358,7 +367,7 @@ plannerRoutes.put("/planner/hours", requireCapability("settings.manage"), async 
     p_shifts: body.hours ? ownShifts(body.hours, plan.business_hours ?? companySettingDefault("business_hours"), member.shifts ?? {}) : {},
   }), "save working hours");
   if (saved !== "ok") throw refusal("not_found");
-  return c.json(plannerWeek(await readWeek(c, body), Date.now()));
+  return c.json(await shownWeek(c, body));
 });
 
 /** Days somebody is away. Anybody says it for themselves, and an owner or an admin for everybody. */
@@ -376,7 +385,7 @@ plannerRoutes.post("/planner/time-off", requireCapability("conversations.read"),
   if (!body.undo) await tellLater(c, "time-off-alert", () => tellTimeOff(env, db, off, saved.visits));
   return c.json({
     id: saved.id, visits: saved.visits, first_visit: saved.first_visit,
-    week: plannerWeek(await readWeek(c, body), Date.now()),
+    week: await shownWeek(c, body),
   });
 });
 
@@ -391,5 +400,5 @@ plannerRoutes.delete("/planner/time-off/:id", requireCapability("conversations.r
   if (gone.outcome !== "ok") throw refusal("time_off");
   const off = { companyId, actorId, assigneeId: gone.assignee_id, from: gone.from, to: gone.to };
   if (query.undo === "false") await tellLater(c, "time-off-alert", () => tellTimeOff(env, db, off, null));
-  return c.json({ week: plannerWeek(await readWeek(c, query), Date.now()) });
+  return c.json({ week: await shownWeek(c, query) });
 });

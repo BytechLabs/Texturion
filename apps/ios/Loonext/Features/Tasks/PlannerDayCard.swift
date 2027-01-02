@@ -27,7 +27,7 @@ struct PlannerDayCard: View {
 
     /// Never works that weekday, and has nothing booked on it.
     private func isIdle(_ person: PlannerPerson) -> Bool {
-        !isAlone && person.days[date]?.off == true && person.away(on: date) == nil
+        !isAlone && person.days[date]?.off == true && person.away(on: date) == nil && !person.isOnCall(date)
             && week.bookings(for: person.id, on: date).isEmpty
     }
 
@@ -122,18 +122,19 @@ struct PlannerDayCard: View {
         let bookings = week.bookings(for: person.id, on: date)
         let off = person.away(on: date)
         let isFree = bookings.isEmpty && off == nil
+        let said = person.onCallWords(on: date, locale: appLocale) ?? (isFree ? note : nil)
         let canMove = week.movable(on: date).contains { $0.assignee_id == person.id }
         let actions = actions(for: row, isOff: off != nil, canMove: canMove)
         if actions.visible.isEmpty {
-            nameRow(row, note: isFree ? note : nil, opens: false)
+            nameRow(row, note: said, opens: false)
                 .accessibilityElement(children: .combine)
         } else {
             Menu {
                 RecordMenuContent(actions: actions) { action, whose in choose(action, whose, for: row) }
             } label: {
-                nameRow(row, note: isFree ? note : nil, opens: true)
+                nameRow(row, note: said, opens: true)
             }
-            .accessibilityLabel(nameSpoken(row, note: isFree ? note : nil))
+            .accessibilityLabel(nameSpoken(row, note: said))
         }
         if !isFree {
             VStack(alignment: .leading, spacing: 8) {

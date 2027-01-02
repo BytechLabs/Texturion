@@ -13071,3 +13071,19 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+
+## D379 - The Planner says who is on call (extends D368)
+
+Who is on call was said in Settings only. Whoever planned the week couldn't see that Sam is up tonight before giving Sam the
+7 AM visit, and Sam had to open Settings to see their own night.
+
+- **Each person's day says it in words**: "On call from 6 PM" on the day it starts, "On call" on a whole day, "On call
+  until 5 PM" on the day it ends. On a phone it stands under the name, in the week it is in the day's square.
+- **The morning after counts.** Tuesday's list says "On call until 8 AM" for whoever had Monday night, because that is who
+  shouldn't get the first visit. In the week it is left out: Monday's "from 6 PM" stands in the square before it.
+- **It follows the phone that rings.** What a later shift covers is taken off, so a day never names two people for one number.
+- **Somebody on call isn't folded into "Not working"**, and somebody on call on a day off shows both. That is the one
+  worth noticing.
+- **Nothing is refused or warned about.** Crews do work the morning after a night on call. They only have to see it.
+- It is words and no badge, and no day has a mark for it in the list of days. It is changed where it was, in Settings:
+  the Planner is for the work. Where nobody is on call, nothing is shown, and no row says so.

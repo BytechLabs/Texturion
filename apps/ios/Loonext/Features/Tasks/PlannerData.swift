@@ -64,6 +64,8 @@ struct PlannerDay: Decodable, Sendable {
     let free: String
     /// A weekend nobody said they work.
     var rest: Bool? = nil
+    /// When they are on call that day. An older server doesn't say.
+    var on_call: [OnCallTime]? = nil
 
     /// The day with the next free time moved past these visits.
     func after(_ booked: [PlannerBooking]) -> PlannerDay {
@@ -75,9 +77,16 @@ struct PlannerDay: Decodable, Sendable {
         }
         let isFull = next > PlannerClock.minutes(from: "00:00", to: end) - shortestGap
         return PlannerDay(
-            off: off, start: start, end: end, free: isFull ? free : PlannerClock.time("00:00", plus: next), rest: rest
+            off: off, start: start, end: end, free: isFull ? free : PlannerClock.time("00:00", plus: next), rest: rest,
+            on_call: on_call
         )
     }
+}
+
+/// No `from` is since before the day, and no `until` is past its end.
+struct OnCallTime: Decodable, Sendable {
+    let from: String?
+    let until: String?
 }
 
 /// Whole days, both ends included.
@@ -99,6 +108,31 @@ struct PlannerPerson: Decodable, Identifiable, Sendable {
     func shownName(locale: String?) -> String {
         guard let name, !name.isBlank else { return AppStrings.translate(locale, "contactsTasks.teammate") }
         return name
+    }
+
+    func isOnCall(_ date: String) -> Bool { days[date]?.on_call?.isEmpty == false }
+
+    /// "On call from 6 PM", or nil. A line for each time of a day with several.
+    func onCallWords(on date: String, locale: String?) -> String? {
+        guard let times = days[date]?.on_call, !times.isEmpty else { return nil }
+        func clock(_ time: String) -> String {
+            TimestampFormat.briefClock(wallClockDate(time), locale: locale, timeZone: .gmt)
+        }
+        return times.map { time -> String in
+            switch (time.from, time.until) {
+            case let (from?, until?):
+                let range = TimestampFormat.clockRange(
+                    wallClockDate(from), wallClockDate(until), locale: locale, timeZone: .gmt
+                )
+                return AppStrings.translate(locale, "contactsTasks.planOnCallTimes", ["times": range])
+            case let (from?, nil):
+                return AppStrings.translate(locale, "contactsTasks.planOnCallFrom", ["time": clock(from)])
+            case let (nil, until?):
+                return AppStrings.translate(locale, "contactsTasks.planOnCallUntil", ["time": clock(until)])
+            case (nil, nil):
+                return AppStrings.translate(locale, "contactsTasks.planOnCall")
+            }
+        }.joined(separator: "\n")
     }
 
     /// The days off this one is part of. A weekday they never work isn't one.
@@ -832,10 +866,10 @@ extension PlannerWeek {
         return rows
     }
 
-    /// What has to be the same for two people to share a row. Nil for somebody free or away.
+    /// What has to be the same for two people to share a row. Nil for somebody free, away or on call.
     private func sharedDay(_ person: PlannerPerson, on dates: [String]) -> String? {
         let visits = bookings.filter { $0.assignee_id == person.id && dates.contains($0.date) }
-        if visits.isEmpty || dates.contains(where: { person.away(on: $0) != nil }) { return nil }
+        if visits.isEmpty || dates.contains(where: { person.away(on: $0) != nil || person.isOnCall($0) }) { return nil }
         let off = dates.map { person.days[$0]?.off == true ? "off" : "on" }
         let booked = visits.map { visit -> String in
             let warning = visit.warning.map { "\($0.reason) \($0.minutes ?? 0) \($0.title ?? "") \($0.customer ?? "")" } ?? ""

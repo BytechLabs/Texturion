@@ -32,9 +32,10 @@ function planWith(customer_text: { customer: string; on: boolean } | null) {
   };
 }
 
-function stubbed(offers: object[] = []) {
+function stubbed(offers: object[] = [], rota: object[] = []) {
   const sb = supabaseStub(env);
   sb.on("POST", "/rest/v1/rpc/api_visit_offers", () => offers);
+  sb.on("POST", "/rest/v1/rpc/api_on_call_rota", () => rota);
   return sb;
 }
 
@@ -283,9 +284,10 @@ describe("booking a visit", () => {
     expect(refused.map(({ status }) => status)).toEqual([422, 404]);
   });
 
-  it("says whose customer is picking a time, and books nothing for them", async () => {
+  it("says whose customer is picking a time and who is on call, and books nothing for them", async () => {
     const times = [{ starts_at: "2027-01-07T14:00:00Z", ends_at: "2027-01-07T16:00:00Z" }, { starts_at: "2027-01-07T18:00:00Z", ends_at: "2027-01-07T20:00:00Z" }];
-    const sb = stubbed([{ task_id: TASK_ID, times, assignee_ids: [MEMBER_ID], picked: null }]);
+    const shift = { user_id: MEMBER_ID, phone_number_id: null, starts_at: "2027-01-07T23:00:00Z", ends_at: "2027-01-08T13:00:00Z" };
+    const sb = stubbed([{ task_id: TASK_ID, times, assignee_ids: [MEMBER_ID], picked: null }], [shift]);
     sb.on("POST", "/rest/v1/rpc/api_authorize_request", membershipResponder(MEMBER_ID, "member"));
     sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith(null));
     stubFetch(jwksRoute(auth), sb.route);
@@ -294,7 +296,11 @@ describe("booking a visit", () => {
       const response = await apiRequest(app, env, token, path, { companyId: COMPANY_ID });
       return response.json();
     };
-    await expect(ask("/v1/planner?day=2027-01-07&days=1")).resolves.toMatchObject({ tasks: [{ id: TASK_ID, offer: { picked_at: null } }] });
+    await expect(ask("/v1/planner?day=2027-01-07&days=1")).resolves.toMatchObject({
+      tasks: [{ id: TASK_ID, offer: { picked_at: null } }],
+      people: [{ days: { "2027-01-07": { on_call: [{ from: "18:00", until: null }] } } }],
+    });
+    expect(sb.find("POST", "/rest/v1/rpc/api_on_call_rota")[0].body).toEqual({ p_company_id: COMPANY_ID, p_at: "2027-01-06T00:00:00Z" });
     await expect(ask("/v1/planner/fill?from=2027-01-07")).resolves.toMatchObject({ visits: [], save: [], left: 0 });
   });
 

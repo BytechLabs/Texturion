@@ -79,6 +79,9 @@ object TimestampFormat {
         else -> at.format(DateTimeFormatter.ofPattern("h a", Locale.ENGLISH))
     }
 
+    fun shortClock(at: LocalTime, locale: String? = null): String =
+        shortClock(at.atDate(java.time.LocalDate.EPOCH).atZone(ZoneId.of("UTC")), locale)
+
     fun compactWallHour(hour: Int, locale: String?): String {
         if (locale == MessageLocale.FR_CA) return "$hour\u00A0h"
         val twelve = if (hour % 12 == 0) 12 else hour % 12

@@ -92,7 +92,18 @@ export type StoredPlan = Omit<DispatchPlan, "blocks"> & {
   blocks: (Omit<DispatchBlock, "assignee_id"> & { assignee_id: string | null })[];
   /** Only where a week is shown or filled. */
   offers?: OpenOffer[];
+  /** Only where a week is shown. */
+  on_call?: OnCallShift[];
 };
+
+/** Who is rung when, as `api_on_call_rota` lists it: a shift starts once its person is the one rung. */
+export interface OnCallShift {
+  user_id: string;
+  /** Null for every number. */
+  phone_number_id: string | null;
+  starts_at: string;
+  ends_at: string;
+}
 
 /** Times a customer was texted for a task that still has no visit (D277). */
 export interface OpenOffer {

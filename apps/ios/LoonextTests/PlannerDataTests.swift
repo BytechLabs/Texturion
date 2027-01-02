@@ -56,6 +56,7 @@ final class PlannerDataTests: XCTestCase {
         struct Who: Decodable {
             let id: String
             let away: [String]?
+            let on_call: String?
         }
 
         struct Visit: Decodable {
@@ -77,7 +78,9 @@ final class PlannerDataTests: XCTestCase {
             let open = PlannerDay(off: false, start: "08:00", end: "17:00", free: "08:00")
             let crew = people.map { who -> PlannerPerson in
                 let away = who.away.map { [TimeOff(id: "off", from: $0[0], to: $0[1])] }
-                let days = Dictionary(uniqueKeysWithValues: dates.map { ($0, open) })
+                var onCall = open
+                onCall.on_call = [OnCallTime(from: "18:00", until: nil)]
+                let days = Dictionary(uniqueKeysWithValues: dates.map { ($0, $0 == who.on_call ? onCall : open) })
                 return PlannerPerson(id: who.id, name: who.id, hours: [:], own_hours: false, days: days, time_off: away)
             }
             let booked = visits.enumerated().map { index, visit in
@@ -162,10 +165,28 @@ final class PlannerDataTests: XCTestCase {
 
     func testPeopleWhoseDaysAreTheSameShareARowOnEveryClient() throws {
         let cases: [RowCase] = try vectors("planner-rows")
-        XCTAssertEqual(cases.count, 8)
+        XCTAssertEqual(cases.count, 9)
         for one in cases {
             XCTAssertEqual(one.week.rows(on: one.dates).map { $0.people.map(\.id) }, one.rows, one.name)
         }
+    }
+
+    func testSomebodyOnCallHasItSaidWithTheHourItStartsOrEnds() {
+        func words(_ locale: String, _ times: [OnCallTime]?) -> String? {
+            let day = PlannerDay(off: true, start: "08:00", end: "17:00", free: "08:00", on_call: times)
+            let sam = PlannerPerson(id: "sam", name: "Sam", hours: [:], own_hours: false, days: ["2026-12-22": day])
+            return sam.onCallWords(on: "2026-12-22", locale: locale)?.replacingOccurrences(of: "\u{A0}", with: " ")
+        }
+        XCTAssertEqual(words("en", [OnCallTime(from: "18:00", until: nil)]), "On call from 6 PM")
+        XCTAssertEqual(words("en", [OnCallTime(from: nil, until: "17:30")]), "On call until 5:30 PM")
+        XCTAssertEqual(words("en", [OnCallTime(from: nil, until: nil)]), "On call")
+        XCTAssertEqual(
+            words("en", [OnCallTime(from: "08:00", until: "12:00"), OnCallTime(from: "18:00", until: nil)]),
+            "On call 8 AM – 12 PM\nOn call from 6 PM"
+        )
+        XCTAssertEqual(words("fr-CA", [OnCallTime(from: "18:00", until: nil)]), "De garde dès 18 h")
+        XCTAssertNil(words("en", []))
+        XCTAssertNil(words("en", nil))
     }
 
     // MARK: Days and times

@@ -76,7 +76,13 @@ internal data class PlannerDay(
     val free: String,
     /** A weekend nobody said they work. */
     val rest: Boolean = false,
+    /** When they are on call that day. An older server doesn't say. */
+    val on_call: List<OnCallTime> = emptyList(),
 )
+
+/** No [from] is since before the day, and no [until] is past its end. */
+@Serializable
+internal data class OnCallTime(val from: String? = null, val until: String? = null)
 
 /** Whole days, both ends included. */
 @Serializable
@@ -439,18 +445,32 @@ internal fun PlannerWeek.bookingsOn(personId: String?, date: String): List<Plann
 
 /**
  * People whose days here are exactly the same share a row, so a crew on one task is said
- * once. Somebody who is free or away has their own. Every client does the same, and
+ * once. Somebody who is free, away or on call has their own. Every client does the same, and
  * `vectors/planner-rows.json` holds the cases.
  */
 internal fun PlannerWeek.rows(dates: List<String>): List<List<PlannerPerson>> = people.groupBy<PlannerPerson, Any> { person ->
     val visits = bookings.filter { it.assignee_id == person.id && it.date in dates }
-    if (visits.isEmpty() || dates.any { person.awayOn(it) != null }) person.id
+    if (visits.isEmpty() || dates.any { person.awayOn(it) != null || person.isOnCall(it) }) person.id
     else dates.map { person.days[it]?.off == true } to visits.map { it.copy(id = "", assignee_id = null) }.toSet()
 }.values.toList()
 
 /** Visits that can still move off this day. */
 internal fun PlannerWeek.movableOn(date: String): List<PlannerBooking> =
     if (date < today) emptyList() else bookings.filter { it.date == date && task(it.task_id)?.done == false }
+
+internal fun PlannerPerson.isOnCall(date: String): Boolean = days[date]?.on_call?.isNotEmpty() == true
+
+/** "On call from 6 PM", or null. A line for each time of a day with several. */
+internal fun PlannerPerson.onCallWords(date: String, locale: String): String? = days[date]?.on_call?.map { (from, until) ->
+    val (key, time) = when {
+        from != null && until != null ->
+            "contactsTasks.planOnCallTimes" to TimestampFormat.timeRange(LocalTime.parse(from), LocalTime.parse(until), locale)
+        from != null -> "contactsTasks.planOnCallFrom" to TimestampFormat.shortClock(LocalTime.parse(from), locale)
+        until != null -> "contactsTasks.planOnCallUntil" to TimestampFormat.shortClock(LocalTime.parse(until), locale)
+        else -> "contactsTasks.planOnCall" to ""
+    }
+    AppStrings.translate(locale, key, mapOf("time" to time, "times" to time))
+}?.joinToString("\n")?.ifEmpty { null }
 
 /** The days off this one is part of. A weekday they never work isn't one. */
 internal fun PlannerPerson.awayOn(date: String): TimeOff? = time_off.firstOrNull { date in it.from..it.to }
