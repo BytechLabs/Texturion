@@ -66,6 +66,25 @@ export const WEB_SECTION_ROUTES: Record<
   blockedNumbers: "route",
 };
 
+/**
+ * D364: the sections that hold something of the person's own, whatever their
+ * role. Connections lists the apps that work for the person looking, and the
+ * server lists those for anybody at work here. So the URL opens for every
+ * role, and the page shows somebody who does not run the workspace their own
+ * apps and nothing else: the addresses stay behind `settings.manage` on the
+ * server, and the page does not ask for them.
+ *
+ * The menu is stricter than the URL: it lists such a section for a role that
+ * is not shown it only while that person has something there
+ * (`SettingsNav`). An emailed link about an app still opens once the app is gone.
+ */
+export const SECTIONS_WITH_YOUR_OWN: ReadonlySet<SettingsSectionId> = new Set(["webhooks"]);
+
+/** May this role open this section's URL? */
+export function canOpenSettingsSection(section: SettingsSectionId, role: MemberRole): boolean {
+  return canSeeSettingsSection(section, role) || SECTIONS_WITH_YOUR_OWN.has(section);
+}
+
 /** Where a section's route lives. Sections may override the default slug path. */
 export function settingsSectionHref(section: SettingsSection): string {
   return section.href ?? `/settings/${section.slug}`;
@@ -117,7 +136,7 @@ export function settingsAccessFor(
   if (isIndexPath(pathname)) return { kind: "index" };
   const section = settingsSectionForPath(pathname);
   if (!section) return { kind: "unknown" };
-  return canSeeSettingsSection(section.id, role)
+  return canOpenSettingsSection(section.id, role)
     ? { kind: "allowed", section }
     : { kind: "denied", section };
 }

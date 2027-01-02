@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe("a refusal", () => {
   it("knows the words the server has, each of them", () => {
-    expect(serverRefusals()).toHaveLength(10);
+    expect(serverRefusals()).toHaveLength(11);
     expect([...APP_REQUEST_REFUSALS]).toEqual(serverRefusals());
   });
 

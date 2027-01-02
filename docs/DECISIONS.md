@@ -12985,3 +12985,21 @@ visits and keep the third. So far that meant moving the day and then putting vis
   somewhere else says its day, so the exception is what stands out.
 - Giving a day to somebody else works the same. What isn't ticked stays with whoever has it.
 - One visit alone has no tick. Leaving it out would be the same as Cancel.
+
+## D364 - crew members connect their own apps once that is switched on, and the switch holds those apps (extends D275)
+
+D275 says crew members connect apps "once an owner switches it on". Nothing set that switch, and it only stopped a new app: one a crew member had connected before went on reading with the switch off.
+
+- **One rule for an app that works for a person: it is at work only while that person could connect it now.** So with the switch off, a crew member's app is held the way a paused one is. It reads and changes nothing, it keeps what it was given, and switching on again gives it back as it was. The same holds for somebody whose role changed to one that connects no apps.
+- **The switch is changed by an owner or an admin.** They are who D275 lets connect from the start, and an admin can already let an app in for the whole workspace.
+- **Switching off takes away, so it asks nothing.** No proof, and it is taken while "This wasn't me" holds (D331).
+- **Switching on gives back and lets more in, so it asks what a press on Allow asks**: proof that is newer than the last change of the switch and was not used for anything else, a workspace that takes changes, and room in the workspace's count of changes that take proof. The history says who switched it, both ways.
+- **"This wasn't me" switches it off again** when it was switched on in the time it looks back over, and the history says so with nobody's name.
+- **Restoring one company (D334) leaves the switch as it is.** The connections stay too, and a restore gives nobody a way in.
+- **Anybody is shown the apps that work for them, whatever their role.** On the website the Connections page opens for every role. Somebody who does not run the workspace sees their own apps there and nothing else, and Settings lists the page for them only while they have one. The addresses stay with owners and admins.
+- **Who lets an app in is one word the database answers**: go, ask an admin, or crew apps off. A press on Allow, the look before it and the hold all ask that one rule, and the server keeps no copy of it. So with the switch on, a crew member is let in for an app that works for them, and for nothing that works for the whole workspace.
+- **With the switch off, the Allow page tells a crew member so**: "Crew members' apps are off", and to ask an owner or admin of that workspace to switch them on.
+- **The switch is the first row of "The crew's" on that page**, for whoever may change it, and it is named "Crew members' apps", since switching it off also stops the apps they connected. The crew's apps are listed under it, five at first.
+- **An app it holds says "Off"**, with its own sign, so that it is not taken for a pause somebody set. To the person it works for, the app says who can switch it back on, or that their role connects no apps.
+- An owner or admin who wants one person's app gone disconnects it. A pause they set on it is lifted only by them, but it does not outlast a disconnect and a new press on Allow. To stop all of them at once, they switch this off.
+- The phones get the list with their own step. Until then an email about a connected app leads to the website's page.
