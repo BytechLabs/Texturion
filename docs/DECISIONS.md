@@ -13071,3 +13071,20 @@ gave Wednesday 1 PM to somebody else. Whatever she answered, somebody had to cal
   that, so the day isn't marked in the Planner's list of days, as with a visit outside working hours.
   "Maria Alvarez may pick this time" read as if Maria were the customer of that visit, to the person who goes there.
 - When only customers who are picking are left, the line says "1 customer is picking a time" and has no button.
+
+## D370 - a workspace's own app is made, given more and given a new token by a press that proves itself (extends D275)
+
+D275 lets a workspace make an app of its own, with a token for its developer. The steps for it asked one thing, that whoever presses runs the workspace. Every other press that gives an app something asks more since (D331, D344, D364).
+
+- **Making an app, giving it more and a new token give something, so each asks what a press on Allow asks**: proof that this sign-in is the person's own and was not used to give anything before, a workspace that takes changes, and room in the workspace's count of changes that take proof. The press spends the proof.
+- **More is**: a permission it did not hold, every number where it had some, a number it did not have, a later end, or no end where it had one. The database says which a change is, from what the app holds under its lock. The server sends the whole of what the app may do and decides nothing.
+- **Less asks nothing.** Fewer permissions, fewer numbers and an earlier end need no proof and are taken while "This wasn't me" holds (D331), so that somebody who fears a break-in can narrow an app at once. Less writes no stamp of somebody having given.
+- **Another name and removing it ask nothing either.** Removing ends its token for good. A removed app does not come back, and its name is free again.
+- **An app has every number or some of the workspace's own**, and never none.
+- **Each press answers one word**, and the page has a sentence for each: gone, not yours, name taken, a name that cannot be kept, numbers, too many today, too many apps, too many changes. The server no longer runs the steps underneath.
+- **A token is shown once, in the answer that made it.** The database keeps its hash and its first characters. A new token stops the one before in the same step.
+- **"This wasn't me" removes an app of the workspace's own that was made, given a new token or given more** in the time it looks back over. One that was only narrowed stays.
+- **So an app that was narrowed and then given back what it had is one that was given more.** If that giving falls in the time "This wasn't me" looks back over, the app is removed with the rest, and the owner makes it again afterwards. Somebody who broke in can remove an app outright in any case, since removing asks nothing. Taking away has to stay free, so this is the price of it.
+- **Which permissions there are is the server's list**, as for every app (D275). The database holds that a permission is well formed and that an own app holds neither webhooks nor drafts.
+- **Owners are told when an app of the workspace's own is made, given more or given a new token**, the way D344 tells them about a press on Allow. That comes before anybody can reach these presses.
+- The website's "Create an app" comes with its own step. Until then nothing reaches these presses, and the server answers that they are not there while it has no keys for app tokens.
