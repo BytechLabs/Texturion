@@ -3,6 +3,7 @@ package com.loonext.android.features.settings
 
 /** Newest first, the newest 12. */
 val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
+    WhatsNewEntry("2027-01-02", "whatsNew.websiteButtonLookTitle", "whatsNew.websiteButtonLookBody"),
     WhatsNewEntry("2027-01-02", "whatsNew.textCodeTitle", "whatsNew.textCodeBody"),
     WhatsNewEntry("2027-01-02", "whatsNew.passkeysTitle", "whatsNew.passkeysBody"),
     WhatsNewEntry("2027-01-02", "whatsNew.partOfADayTitle", "whatsNew.partOfADayBody"),
@@ -14,5 +15,4 @@ val WHATS_NEW_ENTRIES: List<WhatsNewEntry> = listOf(
     WhatsNewEntry("2027-01-02", "whatsNew.startWithNoSignalTitle", "whatsNew.startWithNoSignalBody"),
     WhatsNewEntry("2027-01-02", "whatsNew.videoInNotesTitle", "whatsNew.videoInNotesBody"),
     WhatsNewEntry("2027-01-01", "whatsNew.textsToSeveralTitle", "whatsNew.textsToSeveralBody"),
-    WhatsNewEntry("2027-01-01", "whatsNew.runningLateTitle", "whatsNew.runningLateBody"),
 )

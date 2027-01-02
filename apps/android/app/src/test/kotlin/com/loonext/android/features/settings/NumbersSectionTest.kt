@@ -169,6 +169,19 @@ class NumbersSectionTest {
         waitFor("Copy")
         compose.onNodeWithText("wk_1", substring = true).assertExists()
         compose.onNodeWithText("Which number website messages land on").assertDoesNotExist()
+        compose.keepPicture("website-button")
+
+        // Most crews have somebody else for their website, who needs more than the bare line.
+        compose.onNodeWithText("Share").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            shadowOf(compose.activity).peekNextStartedActivity() != null
+        }
+        val message = shadowOf(compose.activity).nextStartedActivity
+            .getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+            .getStringExtra(Intent.EXTRA_TEXT)!!
+        assertTrue(message, message.startsWith("Can you add this line to our website"))
+        assertTrue(message, "data-key=\"wk_1\"" in message)
     }
 
     @Test

@@ -597,6 +597,9 @@ data class CompanyView(
      * is what every workspace had before the setting existed.
      */
     val widget_number_id: String? = null,
+    /** The website button's colour (#rrggbb) and corner. Null is ours: near black, on the right. */
+    val widget_color: String? = null,
+    val widget_side: String? = null,
     val away_enabled: Boolean = false,
     val away_message: String? = null,
     /**

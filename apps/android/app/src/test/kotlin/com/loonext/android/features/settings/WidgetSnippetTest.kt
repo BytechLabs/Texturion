@@ -59,7 +59,12 @@ class WidgetSnippetTest {
             assertEquals(
                 "locale $locale",
                 case.getValue("snippet").jsonPrimitive.content,
-                widgetSnippet(case.getValue("key").jsonPrimitive.content, locale),
+                widgetSnippet(
+                    case.getValue("key").jsonPrimitive.content,
+                    locale,
+                    case["color"]?.jsonPrimitive?.contentOrNull,
+                    case["side"]?.jsonPrimitive?.contentOrNull,
+                ),
             )
         }
     }

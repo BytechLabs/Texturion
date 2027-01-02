@@ -31,12 +31,17 @@ struct WebsiteWidgetRow: View {
                 replace
             } else {
                 SettingSheet(title: t("settings.widgetTitle")) {
-                    WidgetCode(
-                        scope: scope, locale: company.locale, key: $key, onReplace: { isReplacing = true }
-                    )
+                    WidgetCode(scope: scope, company: company, key: $key)
                     WidgetLine(
                         scope: scope, company: company, numbers: numbers, onCompanyUpdated: onCompanyUpdated
                     )
+                    // The one that breaks the old code stands away from the harmless ones.
+                    if key != nil {
+                        Button(t("settings.widgetRotate")) { isReplacing = true }
+                            .buttonStyle(.secondary(BrandColor.destructive))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 24)
+                    }
                 }
             }
         }
@@ -73,9 +78,8 @@ struct WebsiteWidgetRow: View {
 
 private struct WidgetCode: View {
     let scope: SettingsScope
-    let locale: String?
+    let company: CompanyView
     @Binding var key: String?
-    let onReplace: @MainActor () -> Void
 
     @Environment(\.appLocale) private var appLocale
 
@@ -90,7 +94,9 @@ private struct WidgetCode: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let key {
-                loaded(widgetSnippet(key: key, locale: locale))
+                loaded(widgetSnippet(
+                    key: key, locale: company.locale, color: company.widget_color, side: company.widget_side
+                ))
             } else if let error {
                 LoadError(message: error, variant: .inline) {
                     self.error = nil
@@ -112,13 +118,9 @@ private struct WidgetCode: View {
 
     @ViewBuilder
     private func loaded(_ snippet: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("1. \(t("settings.widgetStepCopy"))")
-            Text("2. \(t("settings.widgetStepPaste"))")
-            Text("3. \(t("settings.widgetStepSave"))")
-        }
-        .font(.golos(15))
-        .foregroundStyle(BrandColor.ink)
+        Text(t("settings.widgetPaste"))
+            .font(.golos(15))
+            .foregroundStyle(BrandColor.ink)
         Text(snippet)
             .font(.system(.footnote, design: .monospaced))
             .foregroundStyle(BrandColor.ink)
@@ -127,18 +129,15 @@ private struct WidgetCode: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(BrandColor.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .padding(.vertical, 12)
-        // The one that breaks the old code stands away from the harmless one.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                copyButton(snippet)
-                Spacer(minLength: 8)
-                replaceButton
+        HStack(spacing: 8) {
+            copyButton(snippet)
+            // To whoever looks after the website, which is seldom the person holding this phone.
+            ShareLink(item: [
+                t("settings.widgetEmailAsk"), snippet, t("settings.widgetEmailWhy"),
+            ].joined(separator: "\n\n")) {
+                Text(t("settings.widgetShare"))
             }
-            VStack(alignment: .leading, spacing: 20) {
-                copyButton(snippet)
-                replaceButton
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.secondary)
         }
     }
 
@@ -149,11 +148,6 @@ private struct WidgetCode: View {
             isCopied = true
         }
         .buttonStyle(.filled)
-    }
-
-    private var replaceButton: some View {
-        Button(t("settings.widgetRotate")) { onReplace() }
-            .buttonStyle(.secondary(BrandColor.destructive))
     }
 }
 
@@ -238,7 +232,9 @@ private struct WidgetLine: View {
 ///
 /// The origin is the constant the push deep links already use: whatever host
 /// this build talks to is the host serving widget.js.
-func widgetSnippet(key: String, locale: String? = nil) -> String {
+func widgetSnippet(
+    key: String, locale: String? = nil, color: String? = nil, side: String? = nil
+) -> String {
     let tag = "script"
     // #228: the WORKSPACE's language, so a visitor reading the business's own
     // site gets the business's own language. widget.js is served raw to a
@@ -248,5 +244,7 @@ func widgetSnippet(key: String, locale: String? = nil) -> String {
     let lang = (locale != nil && locale != MessageLocale.en)
         ? " data-lang=\"\(locale!)\""
         : ""
-    return "<\(tag) src=\"\(PushLink.appOrigin)/widget.js\" data-key=\"\(key)\"\(lang) defer></\(tag)>"
+    let accent = color.map { " data-accent=\"\($0)\"" } ?? ""
+    let corner = side == "left" ? " data-side=\"left\"" : ""
+    return "<\(tag) src=\"\(PushLink.appOrigin)/widget.js\" data-key=\"\(key)\"\(lang)\(accent)\(corner) defer></\(tag)>"
 }

@@ -8,6 +8,8 @@ final class WidgetSnippetTests: XCTestCase {
     private struct SnippetVector: Decodable {
         let key: String
         let locale: String?
+        let color: String?
+        let side: String?
         let snippet: String
     }
 
@@ -27,7 +29,7 @@ final class WidgetSnippetTests: XCTestCase {
         XCTAssertFalse(cases.isEmpty, "widget-snippet.json not found; run node scripts/generate-parity-vectors.mjs")
         for vector in cases {
             XCTAssertEqual(
-                widgetSnippet(key: vector.key, locale: vector.locale),
+                widgetSnippet(key: vector.key, locale: vector.locale, color: vector.color, side: vector.side),
                 vector.snippet,
                 "locale \(vector.locale ?? "nil")"
             )

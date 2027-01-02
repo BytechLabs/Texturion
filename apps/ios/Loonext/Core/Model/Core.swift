@@ -581,6 +581,9 @@ struct CompanyView: Codable, Sendable {
     /// "not chosen" — the server falls back to the oldest active number, which
     /// is what every workspace had before the setting existed.
     let widget_number_id: String?
+    /// The website button's colour (#rrggbb) and corner. Nil is ours: near black, on the right.
+    let widget_color: String?
+    let widget_side: String?
     @Default<DefaultFalse> var away_enabled: Bool
     let away_message: String?
     /// #414 ask 5: the template that will ACTUALLY send — the owner's text if

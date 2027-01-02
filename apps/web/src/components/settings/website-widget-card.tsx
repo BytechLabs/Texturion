@@ -106,7 +106,7 @@ function WidgetLook({ onSaved }: { onSaved: () => void }) {
         title={t("settings.widgetLookTitle")}
         sandbox="allow-scripts"
         // Tall enough for the panel the button opens, where the screen is.
-        className="h-[min(33rem,50dvh)] w-full rounded-app-card border border-app-line bg-app-inset"
+        className="h-[min(33rem,55dvh)] w-full rounded-app-card border border-app-line bg-app-inset"
       />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <label className="flex items-center gap-3 text-sm font-medium">
@@ -198,11 +198,11 @@ function WidgetCode({
   return (
     <div className="min-w-0 space-y-4">
       <ItemRow
-        className="-my-3"
+        className="-mt-3"
         title={t("settings.widgetLook")}
         value={
           <span
-            className="block size-5 rounded-full border border-app-line"
+            className="block size-5 rounded-full border border-foreground/25"
             style={{ backgroundColor: company.data?.widget_color ?? DEFAULT_COLOR }}
           />
         }
@@ -213,22 +213,19 @@ function WidgetCode({
       <pre className="rounded-app-card border border-app-line bg-app-inset p-3 text-xs leading-relaxed">
         <code className="whitespace-pre-wrap [overflow-wrap:anywhere]">{snippet}</code>
       </pre>
-      <div className="flex flex-wrap gap-2 max-sm:[&>button]:px-2">
+      <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => { void copy(); }}>{t("settings.widgetCopy")}</Button>
         <Button variant="outline" size="sm" asChild>
           <a href={email}>{t("settings.widgetEmail")}</a>
         </Button>
-        {/* Away from the two that change nothing. */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto text-destructive hover:text-destructive"
-          onClick={onReplace}
-        >
-          {t("settings.widgetRotate")}
-        </Button>
       </div>
       <WidgetLine />
+      {/* Away from the two that change nothing. */}
+      <ItemRow
+        className="-mb-3"
+        title={<span className="text-destructive">{t("settings.widgetRotate")}</span>}
+        onOpen={onReplace}
+      />
     </div>
   );
 }

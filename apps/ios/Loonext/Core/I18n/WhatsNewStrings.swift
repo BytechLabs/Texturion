@@ -3,6 +3,8 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.websiteButtonLookTitle": "Your website button, in your own color",
+            "whatsNew.websiteButtonLookBody": "Pick its color and its side on our website, in Settings under Numbers. Somebody else looks after your site? Send them the line to add, from the same place or from your phone.",
             "whatsNew.textCodeTitle": "A QR code to text you",
             "whatsNew.textCodeBody": "Save it in Settings, under Numbers, and put it on your truck, cards or flyers. People point their camera at it and a text to your number opens.",
             "whatsNew.passkeysTitle": "Confirm it’s you with a touch",
@@ -25,10 +27,10 @@ enum WhatsNewStrings {
             "whatsNew.videoInNotesBody": "Show the crew a leak, or let them hear the pump. Record about a minute from the paperclip of a note, or pick a video you have. Only your crew sees it.",
             "whatsNew.textsToSeveralTitle": "See who else got a text",
             "whatsNew.textsToSeveralBody": "When a customer sends you and somebody else the same text, it says who. Your reply goes to that customer only.",
-            "whatsNew.runningLateTitle": "Running late? Move the rest of your day",
-            "whatsNew.runningLateBody": "Press Running late under On my way, or on a name in the Planner. Pick 30 minutes, 1 hour or 2 hours, see the new times, and the rest of the day moves. Press Send, and each customer gets their new time by text.",
         ],
         frCA: [
+            "whatsNew.websiteButtonLookTitle": "Le bouton de votre site, à votre couleur",
+            "whatsNew.websiteButtonLookBody": "Choisissez sa couleur et son côté sur notre site, dans Paramètres sous Numéros. Quelqu’un d’autre s’occupe de votre site ? Envoyez-lui la ligne à ajouter, du même endroit ou de votre téléphone.",
             "whatsNew.textCodeTitle": "Un code QR pour vous texter",
             "whatsNew.textCodeBody": "Enregistrez-le dans Paramètres, sous Numéros, et mettez-le sur votre camion, vos cartes ou vos dépliants. Les gens le balaient et un texto à votre numéro s’ouvre.",
             "whatsNew.passkeysTitle": "Confirmez votre identité d’un geste",
@@ -51,8 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.videoInNotesBody": "Montrez une fuite à l’équipe, ou faites-lui entendre la pompe. Filmez environ une minute avec le trombone d’une note, ou choisissez une vidéo que vous avez. Seule votre équipe la voit.",
             "whatsNew.textsToSeveralTitle": "Voyez qui d’autre a reçu un texto",
             "whatsNew.textsToSeveralBody": "Quand un client vous envoie un texto à vous et à d’autres, on vous dit à qui. Votre réponse va à ce client seulement.",
-            "whatsNew.runningLateTitle": "En retard ? Repoussez le reste de la journée",
-            "whatsNew.runningLateBody": "Touchez Signaler un retard sous En route, ou un nom dans le Planificateur. Choisissez 30 minutes, 1 heure ou 2 heures, et le reste de la journée suit. Touchez Envoyer, et chaque client reçoit sa nouvelle heure par texto.",
         ]
     )
 }

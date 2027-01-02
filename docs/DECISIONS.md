@@ -12998,3 +12998,21 @@ The "Text us" button (D124) helps a crew that can change its website. Most crews
 - **Whoever can open Settings > Numbers has it**, and "QR" or "truck" finds it in the settings. With several numbers it asks which one, above the picture.
 - **The code holds only the number.** No words are filled in for the customer, and we count nobody. It works for as long as the number does.
 - **We draw it ourselves** on the website and on Android (`packages/shared/src/text-code.ts`). Our numbers are all equally long, so one size of code is enough, and that is less than a library. It still reads with a quarter of it dirty or torn. The iPhone has it built in.
+
+## D369 - the website button looks like the business, and somebody else may put it there
+
+The "Text us" button was nearly black and stood bottom right on every website. There it often lay on a chat, a cookie
+notice or an arrow to the top. And the page explained `</body>` to a plumber.
+
+- **Its color and its side are the business's.** They are picked on the website, on the real button, because a color
+  can't be judged from a name. The phones have no such page; the line they hand out carries what was picked.
+- **The words on it are black or white, whichever reads well** (4.5 to 1). Nobody is asked, so nobody can pick white on
+  yellow.
+- **The look is kept with the workspace and written into the line.** The button asks us nothing when a page loads, so it
+  costs the visitor no wait. A new look needs the new line, and saving says so.
+- **The line can be sent.** Email it on the website, or share it from a phone, with what to do and why. Whoever reads it
+  has never seen Loonext. Copying the bare line stays first, for whoever does it alone.
+- The steps are one sentence now. "Copy the line below" and "save your site" told nobody anything.
+- **The visitor hears that photos can be texted** to the number their code came from. A picture of the leak is worth more
+  than the message, and the button takes none itself.
+- It also works where a website builder puts the line in the head and drops `defer`.
