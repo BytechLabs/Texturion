@@ -336,6 +336,19 @@ final class BookingSheetTests: XCTestCase {
             .padding(18)
             .background(BrandColor.canvas)
         }
+        try await keepPictures("a day in the planner in large text", height: 1100, locale: MessageLocale.frCA) { _ in
+            VStack(spacing: 20) {
+                ToBookLine(week: week, onBookAll: {}, onPick: { _ in })
+                PlannerDayCard(
+                    week: week, date: date, onBook: { _ in }, onMove: { _ in }, canSetOff: { _ in true },
+                    onTimeOff: { _ in }, onOpen: { _ in }
+                )
+                Spacer()
+            }
+            .padding(18)
+            .background(BrandColor.canvas)
+            .dynamicTypeSize(.accessibility2)
+        }
     }
 
     func testACrewOnTheSameVisitIsOneRow() async throws {
