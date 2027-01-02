@@ -12,6 +12,7 @@ struct PlannerDayCard: View {
     var onLate: (@MainActor ([PlannerPerson]) -> Void)?
     let canSetOff: @MainActor (PlannerPerson) -> Bool
     let onTimeOff: @MainActor (PlannerPerson) -> Void
+    var canOpen: @MainActor (PlannerBooking) -> Bool = { _ in true }
     let onOpen: @MainActor (PlannerBooking) -> Void
 
     /// The day the people who aren't working are shown for.
@@ -262,6 +263,7 @@ struct PlannerDayCard: View {
     private func card(_ booking: PlannerBooking, _ task: PlannerTask, isUnderOff: Bool) -> some View {
         let warning = booking.warning ?? week.pastDue(task.id, on: booking.date)
         let isSaidAbove = isUnderOff && warning?.reason == "off"
+        let opens = canOpen(booking)
         return Button { onOpen(booking) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
@@ -299,10 +301,12 @@ struct PlannerDayCard: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(BrandColor.limeChip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(opens ? BrandColor.limeChip : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .allowsHitTesting(opens)
+        .accessibilityRemoveTraits(opens ? [] : .isButton)
     }
 }
 

@@ -349,7 +349,7 @@ class PlannerTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `with no signal it only shows, and a visit opens its task`() {
+    fun `with no signal it only shows`() {
         show()
         compose.onNodeWithText("You’re offline.").assertDoesNotExist()
         shadowOf(ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(ConnectivityManager::class.java)).networkCallbacks.forEach {
@@ -358,11 +358,11 @@ class PlannerTest {
             it.onLost(lost)
         }
         waitFor("You’re offline.")
-        compose.keepPicture("planner-offline")
         for (gone in listOf("Move day", "Book")) compose.onNodeWithText(gone).assertDoesNotExist()
         compose.onNodeWithContentDescription("Book a task").assertDoesNotExist()
-        compose.onNodeWithText("Inspect sink leak").performClick()
-        compose.waitUntil(10_000) { opened.isNotEmpty() }
+        // This phone doesn't have the task, so its visit can't be pressed.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Inspect sink leak") and hasClickAction()).fetchSemanticsNodes().isEmpty() }
+        compose.keepPicture("planner-offline")
         // A week the phone doesn't have isn't an empty one.
         reachable = false
         repeat(2) { compose.onNodeWithContentDescription("Next week").performClick() }

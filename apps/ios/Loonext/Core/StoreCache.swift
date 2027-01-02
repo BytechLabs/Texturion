@@ -113,6 +113,8 @@ actor StoreCache {
         forget(contactFiles) { !files.contains($0.lastPathComponent) && (used($0) ?? .distantPast) < time }
     }
 
+    func has(_ key: String) -> Bool { used(fileURL(key)).map { !Self.isOld($0) } ?? false }
+
     /// It is there, and the phone was not unlocked yet since it started.
     func isLocked(_ key: String) -> Bool {
         guard let used = used(fileURL(key)), !Self.isOld(used) else { return false }

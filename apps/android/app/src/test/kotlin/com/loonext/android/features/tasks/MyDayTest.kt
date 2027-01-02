@@ -102,6 +102,7 @@ class MyDayTest {
 
         server.close()
         assertEquals(5, PlannerApi(api, "c1").keptWeek(monday)?.bookings?.size)
+        assertEquals(listOf(true, true, false), (1..3).map { api.isKept("/v1/tasks/${id(it)}", "c1") })
         assertEquals("Job ${id(1)}", TaskMutations(api).detail("c1", id(1)).title)
         assertEquals("The gate code is 4410", TaskMutations(api).activity("c1", id(1)).data.single().body)
         assertEquals("+14165550142", MessagingRepository(api).contact("c1", id(9)).phone_e164)

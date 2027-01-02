@@ -97,6 +97,10 @@ final class MyDayTests: XCTestCase {
             "/v1/planner", query: PlannerWeek.query(day: "2027-01-04"), companyId: "c1"
         )
         XCTAssertEqual(week.bookings.count, 5)
+        let isOwnKept = await api.isKept("/v1/tasks/\(Self.id(1))", companyId: "c1")
+        XCTAssertTrue(isOwnKept)
+        let isLaterKept = await api.isKept("/v1/tasks/\(Self.id(3))", companyId: "c1")
+        XCTAssertFalse(isLaterKept)
         let task: TaskDetail = try await api.get("/v1/tasks/\(Self.id(1))", companyId: "c1")
         XCTAssertEqual(task.title, "Job \(Self.id(1))")
         let notes: Page<TaskFeedItem> = try await api.get("/v1/tasks/\(Self.id(1))/activity", companyId: "c1")

@@ -136,6 +136,8 @@ class OfflineReadCache(private val directory: File, private val diskKey: SecretK
 
     private suspend fun <T> locked(work: () -> T): T = withContext(NonCancellable + Dispatchers.IO) { lock.withLock { work() } }
 
+    suspend fun has(key: String): Boolean = locked { fileFor(key).let { it.isFile && !isOld(it) } }
+
     suspend fun clear() {
         withContext(NonCancellable + Dispatchers.IO) {
             lock.withLock {
@@ -152,7 +154,7 @@ class OfflineReadCache(private val directory: File, private val diskKey: SecretK
 
     private fun kindOf(key: String) = when {
         "\"/v1/planner\"" in key -> PLANNER_FILES
-        "\"/v1/contacts/" in key -> CONTACT_FILES
+        "/v1/contacts" in key -> CONTACT_FILES
         else -> ""
     }
 

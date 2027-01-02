@@ -14,6 +14,8 @@ struct Planner: View {
     @State private var failure: String?
     /// It is the week the phone kept, or a newer one couldn't be read.
     @State private var isOld = false
+    /// The tasks the phone has, while it can't read others.
+    @State private var keptTasks: Set<String>?
     @State private var refreshKey = 0
     /// The weeks with a save on its way, so a refresh can't undo what's shown.
     @State private var saving: [String] = []
@@ -123,6 +125,7 @@ struct Planner: View {
         // It stays open after a change, and covers the shell, which would say it otherwise.
         .appNotices(bottom: MainAction.size + MainAction.bottom * 2)
         .task(id: "\(monday):\(refreshKey)") { await load() }
+        .task(id: isLive ? nil : week?.bookings.map(\.task_id)) { await findKeptTasks() }
         .onChange(of: ConnectionWatch.shared.offline) { _, offline in
             if !offline, failure != nil || isOld { refreshKey += 1 }
         }
@@ -344,6 +347,7 @@ struct Planner: View {
             onLate: canBook ? runLate : nil,
             canSetOff: canSetOff,
             onTimeOff: openTimeOff,
+            canOpen: { keptTasks?.contains($0.task_id) != false },
             onOpen: open
         )
     }
@@ -420,6 +424,18 @@ struct Planner: View {
             }
             if shown == nil { failure = error.userMessage } else { isOld = true }
         }
+    }
+
+    private func findKeptTasks() async {
+        guard !isLive, let week else {
+            keptTasks = nil
+            return
+        }
+        var kept: Set<String> = []
+        for id in Set(week.bookings.map(\.task_id)) where await graph.api.isKept("/v1/tasks/\(id)", companyId: companyId) {
+            kept.insert(id)
+        }
+        keptTasks = kept
     }
 
     private func openOnFirstDay(_ fresh: PlannerWeek) {

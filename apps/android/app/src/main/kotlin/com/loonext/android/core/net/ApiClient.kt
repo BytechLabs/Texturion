@@ -132,6 +132,12 @@ class ApiClient(
         return showSavedTicks(body, query, savedTicks()).takeIf { sessionStore.current()?.userId == userId }
     }
 
+    /** Whether this opens with no signal. */
+    internal suspend fun isKept(path: String, companyId: String): Boolean {
+        val userId = sessionStore.current()?.userId ?: return false
+        return offlineReads?.has(keptKey(userId, companyId, path, emptyMap())) == true
+    }
+
     /** Each changes when what the phone kept of it is gone, or may be old. */
     internal val keptClears get() = offlineReads?.clears ?: 0
     internal val plannerChanges get() = offlineReads?.plannerChanges ?: 0

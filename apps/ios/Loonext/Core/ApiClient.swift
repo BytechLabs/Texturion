@@ -113,6 +113,12 @@ actor ApiClient {
         return try? Self.decode(path, await withSavedTicks(data, query))
     }
 
+    /// Whether this opens with no signal.
+    func isKept(_ path: ApiPath, companyId: String) async -> Bool {
+        guard let offlineReads, let scope = cacheScope(path, [:], companyId, allowMemory: false) else { return false }
+        return await offlineReads.has(scope.key)
+    }
+
     /// Changes when what the phone kept is gone, or may be old.
     func keptForgotten() async -> StoreCache.Forgotten { await offlineReads?.forgotten ?? .init() }
 
