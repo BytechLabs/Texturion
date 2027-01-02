@@ -138,6 +138,19 @@ describe("#244 the rota", () => {
     const body = await res.json<{ error: { message: string } }>();
     expect(body.error.message).toContain("not on your team");
   });
+
+  it("ON-5b: somebody who has left the team cannot be put on call", async () => {
+    // The app's own list leaves them out. No alert reaches somebody who has
+    // left, so a shift of theirs is a night nobody holds the phone.
+    const sb = world({ members: [] });
+
+    const res = await call("POST", "", TONIGHT);
+
+    expect(res.status).toBe(422);
+    const asked = sb.calls.find((c) => c.path === "/rest/v1/company_members" && c.url.searchParams.has("user_id"));
+    expect(asked?.url.searchParams.get("deactivated_at")).toBe("is.null");
+    expect(sb.calls.some((c) => c.method === "POST" && c.path === "/rest/v1/on_call_shifts")).toBe(false);
+  });
 });
 
 describe("#244 acknowledging", () => {
