@@ -71,6 +71,8 @@ declare
   service uuid := gen_random_uuid();
   gutters uuid := gen_random_uuid();
   porch uuid := gen_random_uuid();
+  roof uuid := gen_random_uuid();
+  roof_note uuid := gen_random_uuid();
   again uuid;
   series uuid;
   tomorrow timestamptz := date_trunc('hour', now()) + interval '30 hours';
@@ -269,6 +271,17 @@ begin
   perform pg_temp.want('DT-11 stopped', pg_temp.waiting(porch), null);
   perform public.api_restore_trash(company, owner_id, 'task', porch);
   perform pg_temp.want('DT-11', left(pg_temp.waiting(porch), 18), 'You''re booked with');
+
+  -- DT-12  A note that was made into a task belongs to it again.
+  insert into public.messages(id, company_id, conversation_id, direction, body, sent_by_user_id)
+  values (roof_note, company, thread, 'note', 'Look at the roof', owner_id);
+  insert into public.tasks(id, company_id, conversation_id, message_id, created_by_user_id, title)
+  values (roof, company, thread, roof_note, owner_id, 'Look at the roof');
+  update public.messages set task_id = roof where id = roof_note;
+  perform public.delete_task(company, roof, owner_id);
+  perform pg_temp.want('DT-12 let go', (select task_id::text from public.messages where id = roof_note), null);
+  perform public.api_restore_trash(company, owner_id, 'task', roof);
+  perform pg_temp.want('DT-12', (select task_id::text from public.messages where id = roof_note), roof::text);
 end $$;
 
 rollback;
