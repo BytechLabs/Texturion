@@ -1178,6 +1178,10 @@ struct CreateContactSheet: View {
 
     private var normalized: String? { Nanp.normalize(phone) }
 
+    private var isTyped: Bool {
+        phone != Nanp.formatAsYouType(prefillPhone) || name != prefillName || !address.isEmpty || !notes.isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -1257,6 +1261,7 @@ struct CreateContactSheet: View {
         }
         .tint(BrandColor.olive)
         .presentationDetents([.large])
+        .interactiveDismissDisabled(saving || isTyped)
     }
 
     private func create() {

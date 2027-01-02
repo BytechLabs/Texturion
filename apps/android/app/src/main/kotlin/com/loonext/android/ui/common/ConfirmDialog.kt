@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.core.i18n.t
 
 /** True while the app asks for a code: the dialog that led to it steps aside until then. */
@@ -65,6 +66,8 @@ fun ConfirmDialog(
     if (LocalAskingForCode.current) return
     AlertDialog(
         onDismissRequest = { if (!pending && dismissLabel != null) onDismiss() },
+        // A press beside it would lose what was filled in.
+        properties = DialogProperties(dismissOnClickOutside = extraContent == null),
         title = { Text(title) },
         text = {
             // #199 host type 4: the PLATFORM window keeps a floating dialog

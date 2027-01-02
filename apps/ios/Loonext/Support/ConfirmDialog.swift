@@ -126,8 +126,9 @@ struct ConfirmSheet<Extra: View>: View {
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         // A sheet with no dismiss button must not be swipeable away either, or
-        // the hidden button is decoration and the gesture is a silent trap.
-        .interactiveDismissDisabled(pending || dismissText.isEmpty)
+        // the hidden button is decoration and the gesture is a silent trap. With
+        // something to fill in, a swipe would lose it.
+        .interactiveDismissDisabled(pending || dismissText.isEmpty || Extra.self != EmptyView.self)
     }
 }
 

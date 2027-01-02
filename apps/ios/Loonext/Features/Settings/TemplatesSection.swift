@@ -344,6 +344,10 @@ private struct TemplateEditorSheet: View {
         _category = State(initialValue: template?.category ?? "")
     }
 
+    private var isTyped: Bool {
+        name != template?.name ?? "" || draft != template?.body ?? "" || category != template?.category ?? ""
+    }
+
     private var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -411,7 +415,7 @@ private struct TemplateEditorSheet: View {
         .padding(20)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(saving)
+        .interactiveDismissDisabled(saving || isTyped)
     }
 
     private var nameField: some View {

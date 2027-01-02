@@ -469,6 +469,15 @@ private struct AskForPaymentSheet: View {
         return paymentAmountProblem(cents)
     }
 
+    /// What stands there from the start: what is owed, or the usual words.
+    private var offered: (amount: String, description: String) {
+        let words = prefill?.description ?? ""
+        let usual = AppStrings.translate(messageLocale, canCharge ? "payments.deposit" : "payments.workDone")
+        return (prefill.map { typedAmount($0.amountCents) } ?? "", words.isEmpty ? usual : words)
+    }
+
+    private var isTyped: Bool { amountText != offered.amount || description != offered.description }
+
     private var trimmedDescription: String {
         description.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -583,20 +592,12 @@ private struct AskForPaymentSheet: View {
         .presentationDragIndicator(.visible)
         // A send in flight must not be swiped away: the request would still go,
         // and the crew would be left unsure whether it had.
-        .interactiveDismissDisabled(sending)
+        .interactiveDismissDisabled(sending || isTyped)
         // #228: the Smart Default, in the reader's language. Guarded on empty so
         // a re-appearance never overwrites what somebody has typed.
         .onAppear {
-            if let prefill, amountText.isEmpty {
-                amountText = typedAmount(prefill.amountCents)
-                description = prefill.description
-            }
-            if description.isEmpty {
-                description = AppStrings.translate(
-                    messageLocale,
-                    canCharge ? "payments.deposit" : "payments.workDone"
-                )
-            }
+            if amountText.isEmpty { amountText = offered.amount }
+            if description.isEmpty { description = offered.description }
         }
         // A changed figure is a different ask. See `idempotencyKey`.
         .onChange(of: amountText) { _, _ in idempotencyKey = UUID().uuidString }

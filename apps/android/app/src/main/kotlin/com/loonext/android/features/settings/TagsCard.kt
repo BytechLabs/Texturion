@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import androidx.compose.material3.Button
+import androidx.compose.ui.window.DialogProperties
 import com.loonext.android.ui.common.Choice
 import com.loonext.android.ui.common.ChoiceCards
 import com.loonext.android.ui.common.InlineError
@@ -179,6 +180,7 @@ private fun TagDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
+        properties = DialogProperties(dismissOnClickOutside = draft == tag.description.orEmpty()),
         title = { Text(tag.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).assertAboveIme("dialog")) {

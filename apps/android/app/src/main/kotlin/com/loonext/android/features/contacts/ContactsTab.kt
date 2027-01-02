@@ -1503,6 +1503,7 @@ internal fun CreateContactSheet(
         onDismissRequest = onDismiss,
         // Half open, the buttons would be under the edge of the screen.
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        closesOnTouch = phone == prefillPhone && name == prefillName && address.isEmpty() && notes.isEmpty(),
     ) {
         // Keyboard: AppSheet's pinned contentWindowInsets already ime-pad the
         // sheet (#199) - a local imePadding here would be a consumed no-op

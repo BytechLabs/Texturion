@@ -228,7 +228,7 @@ private struct TagSheet: View {
         .padding(20)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(saving)
+        .interactiveDismissDisabled(saving || draft != tag.description ?? "")
     }
 
     private func save() {

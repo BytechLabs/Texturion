@@ -233,6 +233,7 @@ private struct ScheduledText: View {
                     }
                 }
         }
+        .interactiveDismissDisabled(saving || draft != row.body)
     }
 
     private func cancel() {
