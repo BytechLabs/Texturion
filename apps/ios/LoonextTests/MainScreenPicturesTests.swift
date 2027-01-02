@@ -135,6 +135,19 @@ final class MainScreenPicturesTests: XCTestCase {
         }
     }
 
+    func testSomebodysOwnTasks() async throws {
+        let kept = KeptTaskWho(companyId: A11yFixtureData.companyId, userId: A11yFixtureData.me().user_id)
+        kept.keep(.me)
+        defer { kept.keep(.everyone) }
+        for phone in phones {
+            try await keepPictures(
+                "tasks, just me\(phone.name)", width: phone.width, height: 620, locale: phone.locale, settle: .seconds(2)
+            ) { _ in
+                A11yTasksSurface()
+            }
+        }
+    }
+
     /// A customer's words, and the address Lou found in them.
     private struct TextToUse {
         let name: String

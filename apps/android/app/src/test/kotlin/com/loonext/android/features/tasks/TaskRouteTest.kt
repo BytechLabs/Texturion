@@ -1,6 +1,7 @@
 package com.loonext.android.features.tasks
 
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TeammateVisit
 import java.net.URI
 import java.net.URLDecoder
 import org.junit.Assert.assertEquals
@@ -27,6 +28,12 @@ class TaskRouteTest {
             listOf("9 Mill Rd, Napa", "88 Alder St"),
             routeStops(listOf(task("9 Mill Rd", "Napa"), task(null, "Napa"), task("88 Alder St"), task("9 Mill Rd", "Napa"))),
         )
+    }
+
+    @Test
+    fun `the door a colleague goes to is left out`() {
+        val colleagues = task("88 Alder St").copy(teammate_visit = TeammateVisit("Dana", "2026-12-28T16:00:00Z"))
+        assertEquals(listOf("9 Mill Rd"), routeStops(listOf(task("9 Mill Rd"), colleagues)))
     }
 
     @Test

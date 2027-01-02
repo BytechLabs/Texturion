@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import com.loonext.android.core.i18n.AppStrings
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TeammateVisit
 import com.loonext.android.core.time.TimestampFormat
 import java.time.Duration
 import java.time.LocalDate
@@ -129,6 +130,12 @@ internal fun formatWhen(
     }
     val farOff = Duration.between(now, time.day.atStartOfDay(now.zone)).abs() > HALF_YEAR
     return listOfNotNull(TimestampFormat.shortDate(time.day, locale, includeYear = farOff), clock).joinToString(", ")
+}
+
+/** "Sam is booked Fri 9 AM": a visit to somebody's work that a colleague goes to. */
+internal fun teammateTiming(visit: TeammateVisit, at: String, locale: String?): String {
+    val name = visit.name?.trim()?.substringBefore(' ')?.ifEmpty { null } ?: AppStrings.translate(locale, "inbox.teammateFallback")
+    return AppStrings.translate(locale, "inbox.forYouTeammateVisit", mapOf("name" to name, "when" to at))
 }
 
 /** The same moment with its full date, for a screen reader. */

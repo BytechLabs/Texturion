@@ -41,6 +41,12 @@ final class TaskRouteTests: XCTestCase {
         XCTAssertEqual(stops, ["9 Mill Rd, Napa", "88 Alder St"])
     }
 
+    func testItLeavesOutTheDoorAColleagueGoesTo() {
+        var colleagues = task("88 Alder St")
+        colleagues.teammate_visit = TeammateVisit(name: "Dana", starts_at: "2026-12-28T16:00:00Z")
+        XCTAssertEqual(routeStops([task("9 Mill Rd"), colleagues]), ["9 Mill Rd"])
+    }
+
     func testItEndsAtTheLastStopAndPassesThroughTheOthers() throws {
         let one = try query(["9 Mill Rd"])
         XCTAssertEqual(values("destination", in: one), ["9 Mill Rd"])

@@ -38,10 +38,12 @@ import com.loonext.android.core.update.UpdateRepository
 import com.loonext.android.features.compose.ComposerDrafts
 import com.loonext.android.features.compose.discardAllCaptures
 import com.loonext.android.features.contacts.MultipartClient
+import com.loonext.android.features.tasks.TaskListFilters
 import com.loonext.android.features.tasks.TaskNotice
 import com.loonext.android.features.tasks.TextQuestion
 import com.loonext.android.features.tasks.TaskMutations
 import com.loonext.android.features.settings.SettingsRepository
+import com.loonext.android.features.tasks.startingFilters
 import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.Outbox
 import com.loonext.android.features.thread.OutboxCoordinator
@@ -300,6 +302,7 @@ class AppGraph(
                         runCatching {
                             com.loonext.android.features.shell.warmStoreCache(
                                 this@AppGraph, companyId,
+                                sessionStore.current()?.userId?.let { startingFilters(app, companyId, it) } ?: TaskListFilters(),
                             )
                         }
                     }

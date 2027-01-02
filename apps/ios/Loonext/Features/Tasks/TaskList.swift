@@ -239,7 +239,8 @@ private struct TaskListRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(task.title)
                 .font(.golos(15, weight: .medium))
-                .foregroundStyle(done ? BrandColor.muted600 : BrandColor.ink)
+                // Somebody else goes that day, so it steps back behind the reader's own visits.
+                .foregroundStyle(done || task.teammate_visit != nil ? BrandColor.muted600 : BrandColor.ink)
                 .strikethrough(done)
                 .lineLimit(isLargeText ? nil : 2)
                 .multilineTextAlignment(.leading)

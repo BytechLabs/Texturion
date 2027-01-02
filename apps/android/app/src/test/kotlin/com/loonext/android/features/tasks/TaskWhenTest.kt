@@ -2,6 +2,7 @@ package com.loonext.android.features.tasks
 
 import com.loonext.android.core.model.MessageLocale
 import com.loonext.android.core.model.Task
+import com.loonext.android.core.model.TeammateVisit
 import com.loonext.android.core.time.workspaceZone
 import java.time.LocalDate
 import java.time.ZoneId
@@ -48,6 +49,15 @@ class TaskWhenTest {
         assertEquals("Due", words(task("a", dueOn = "2026-12-24"), underHeading = true))
         assertEquals("Due 9 AM", words(task("a", dueAt = at(24, 9)), underHeading = true))
         assertEquals("9 AM", words(task("a", scheduledAt = at(24, 9)), underHeading = true))
+    }
+
+    @Test
+    fun `it says who goes when it isn't the person whose list this is`() {
+        fun words(name: String?, underHeading: Boolean, locale: String = MessageLocale.EN) =
+            taskTiming(visitWhen(at(24, 9), now)!!, now, locale, isLate = false, underHeading, now.zone, TeammateVisit(name, at(24, 9))).visible
+        assertEquals("Dana is booked 9 AM", words("Dana Brightside", underHeading = true))
+        assertEquals("Teammate is booked tomorrow 9 AM", words(null, underHeading = false))
+        assertEquals("Dana y va 9\u00A0h", words("Dana", underHeading = true, MessageLocale.FR_CA))
     }
 
     @Test

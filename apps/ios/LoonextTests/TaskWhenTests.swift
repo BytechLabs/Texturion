@@ -167,6 +167,17 @@ final class TaskWhenTests: XCTestCase {
         XCTAssertEqual(words(task("a", booked: at(24, 9)), locale: MessageLocale.frCA), "demain 9\u{A0}h")
     }
 
+    func testItSaysWhoGoesWhenItIsNotThePersonWhoseListThisIs() {
+        func words(_ name: String?, underHeading: Bool, locale: String = MessageLocale.en) -> String? {
+            var visit = task("a", booked: at(24, 9))
+            visit.teammate_visit = TeammateVisit(name: name, starts_at: encodeDueAt(at(24, 9)))
+            return DatedTask(visit, clock: clock).whenWords(clock: clock, underHeading: underHeading, locale: locale)
+        }
+        XCTAssertEqual(words("Dana Brightside", underHeading: true), "Dana is booked 9 AM")
+        XCTAssertEqual(words(nil, underHeading: false), "Teammate is booked tomorrow 9 AM")
+        XCTAssertEqual(words("Dana", underHeading: true, locale: MessageLocale.frCA), "Dana y va 9\u{A0}h")
+    }
+
     func testAVisitAfterTheDayATaskIsDueNamesThatDayWhileItCanStillBeMet() {
         func missed(_ task: TaskItem) -> String? { DatedTask(task, clock: clock).dueBeforeVisit }
         XCTAssertEqual(missed(task("a", on: "2026-12-24", booked: at(28, 9))), "2026-12-24")
