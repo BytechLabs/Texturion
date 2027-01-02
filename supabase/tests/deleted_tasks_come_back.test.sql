@@ -20,6 +20,11 @@ create function pg_temp.waiting(p_task uuid) returns text language sql as $$
    where task_id = p_task and origin = 'correction' and status = 'held'
 $$;
 
+create function pg_temp.brought_back(p_record uuid, p_who uuid) returns text language sql as $$
+  select count(*)::text from public.record_activity
+   where record_id = p_record and kind = 'restored' and actor_type = 'member' and actor_id = p_who
+$$;
+
 -- `now()` stands still in one transaction. This is what tells two deletions apart.
 create function pg_temp.earlier(p_task uuid, p_ago interval) returns void language plpgsql as $$
 declare
@@ -282,6 +287,12 @@ begin
   perform pg_temp.want('DT-12 let go', (select task_id::text from public.messages where id = roof_note), null);
   perform public.api_restore_trash(company, owner_id, 'task', roof);
   perform pg_temp.want('DT-12', (select task_id::text from public.messages where id = roof_note), roof::text);
+
+  -- DT-13  The history says who brought a task or a conversation back.
+  perform pg_temp.want('DT-13 a task', pg_temp.brought_back(roof, owner_id), '1');
+  perform public.api_trash_conversations(company, sam, array[thread]);
+  perform public.api_restore_trash(company, sam, 'conversation', thread);
+  perform pg_temp.want('DT-13 a conversation', pg_temp.brought_back(thread, sam), '1');
 end $$;
 
 rollback;
