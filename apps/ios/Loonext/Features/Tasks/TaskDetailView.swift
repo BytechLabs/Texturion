@@ -440,7 +440,7 @@ struct TaskDetailView: View {
     private func actions(_ task: TaskDetail) -> [RecordAction] {
         let role = me.memberships.first { $0.company_id == companyId }?.role
         let hasDate = task.due(clock) != nil || task.booking(clock) != nil
-        let canConfirm = canChange(task) && (task.confirmed_at != nil || (!task.done && hasDate))
+        let canConfirm = canChange(task) && (task.confirmed_at != nil || (task.contact != nil && !task.done && hasDate))
         return taskActions(
             TaskActionsInput(
                 done: task.done,

@@ -295,7 +295,7 @@ function TaskDetailLoaded({
       <TaskConfirmation task={task} />
     </span>
   );
-  const canConfirm = canChange && (task.confirmed_at !== null || (!task.done && (due !== null || booked !== null)));
+  const canConfirm = canChange && (task.confirmed_at !== null || (Boolean(task.contact) && !task.done && (due !== null || booked !== null)));
 
   const actions = buildTaskActions({
     t,
