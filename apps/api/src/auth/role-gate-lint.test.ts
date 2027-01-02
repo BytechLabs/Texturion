@@ -249,14 +249,14 @@ const UNGATED_WRITES: Record<string, string> = {
   "POST /mfa/recover": "your own second factor, when it is the way back in",
   "POST /sessions/revoke": "your own sessions",
   "POST /app-requests/look":
-    "reads the ticket the Allow page was handed and stores nothing. Checked inside " +
-    "against settings.manage, with an answer the Allow page can say",
+    "reads the ticket the Allow page was handed and stores nothing. Who lets an app in is " +
+    "asked of the database inside, with an answer the Allow page can say (D364)",
   "POST /app-requests":
-    "what an app asked of the person signed in, stored for that person alone. " +
-    "Checked inside against settings.manage, with an answer the Allow page can say",
+    "what an app asked of the person signed in, stored for that person alone. Who lets an " +
+    "app in is asked of the database inside, and again by the step that stores it",
   "POST /app-requests/:id/allow":
-    "your own answer to a request stored for you. Checked inside against " +
-    "settings.manage, and for a bot again by the database",
+    "your own answer to a request stored for you. Who lets an app in is asked of the " +
+    "database inside, and again by the press under its locks",
   "POST /app-requests/:id/refuse": "your own answer to a request stored for you",
   "POST /app-connections/:id/disconnect":
     "your own connected app, which crew may end too. Anybody else's ends only for somebody " +
@@ -268,6 +268,10 @@ const UNGATED_WRITES: Record<string, string> = {
     "your own connected app, when the pause is your own. Any other pause is lifted only by " +
     "somebody who runs the workspace, and the database decides that in the step that lifts " +
     "it, which also asks for proof",
+  "POST /app-connections/crew-apps":
+    "the switch that lets crew connect apps of their own. Changed only by somebody who runs " +
+    "the workspace, and the database decides that in the step that changes it, which also " +
+    "asks for proof before it switches on",
   "POST /on-call/alerts/:id/acknowledge":
     "#244: acknowledging the page YOU were sent — the RPC is scoped to " +
     "`p_user_id: c.get(\"userId\")`, so one member cannot silence another's",

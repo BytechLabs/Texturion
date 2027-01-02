@@ -21,13 +21,14 @@
  * request was stored and after this person's last press, so that one proof
  * lets one app in. This server asks the database what would stop a press
  * before it makes one, so that a person hears it before a code is made, and
- * the press asks the same step again under its lock. Only somebody who may
- * manage settings gets as far as the database at all.
+ * the press asks the same step again under its lock. Who lets an app in is
+ * the database's word too (D364): this server asks for it before anything
+ * else and keeps no rule of its own about roles.
  *
  * What these answer is for one page of our own, which says it in the person's
  * language. So a refusal here is a word from a short list and no sentence.
  */
-import { registeredAppOfId, roleHasCapability } from "@loonext/shared";
+import { registeredAppOfId } from "@loonext/shared";
 import type { RegisteredApp } from "@loonext/shared";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -57,8 +58,10 @@ export const appRequestRoutes = new Hono<AppEnv>();
 export const APP_REQUEST_REFUSALS = Object.freeze({
   /** What the page handed over is no ticket of ours, or holds no request an app of ours could make now. */
   link: 422,
-  /** This person may not manage settings, and so lets no app in. */
+  /** This person lets no app of this kind in here, whatever is switched on. */
   ask_an_admin: 403,
+  /** A crew member's own app, while the workspace's switch for crew apps is off (D364). */
+  crew_apps_off: 403,
   /** The link was used already, the request was answered, or its ten minutes are over. */
   ran_out: 410,
   /** Some numbers were to be chosen and none was, or one is not this workspace's. */
@@ -149,7 +152,8 @@ async function stopped(c: Context<AppEnv>, stop: Stop): Promise<Response> {
 
 const CHECK_VIOLATION = "23514";
 const SWITCHED_OFF = "LXOFF";
-const BUSY: ReadonlySet<unknown> = new Set(["55P03", "57014"]);
+// A lock not had in time, a statement that ran out, and a deadlock the database ended: nothing was written, and the next try can work.
+const BUSY: ReadonlySet<unknown> = new Set(["55P03", "57014", "40P01"]);
 
 /** The database did not take a step: as a word for the page where it refused, and a throw where it failed. */
 async function refusedBy(
@@ -167,11 +171,26 @@ async function refusedBy(
 }
 
 /**
- * Who may let an app in. The plan gives a crew member their own apps once an
- * owner has switched that on. No such switch exists yet, so until it does an
- * app of either kind is let in only by somebody who may manage settings.
+ * Whether this person lets an app of that kind in here: null for yes, or the
+ * refusal. The database holds the rule and says it as one word (D364): whoever
+ * runs the workspace lets any app in, a crew member their own once the
+ * workspace's switch for crew apps is on, and nobody else any. Every step
+ * underneath asks the same rule again for itself, so this is only what the
+ * page is told, and the server keeps no copy of it.
  */
-const mayLetAppsIn = (c: Context<AppEnv>): boolean => roleHasCapability(c.get("role"), "settings.manage");
+async function whoLetsIn(c: Context<AppEnv>, forPerson: boolean): Promise<Response | null> {
+  const step = "app_let_in_seen";
+  const { data, error } = await getDb(getEnv(c.env)).rpc(step, {
+    p_company_id: c.get("companyId"),
+    p_person_id: c.get("userId"),
+    p_for_person: forPerson,
+  });
+  if (error) return refusedBy(c, step, error);
+  const { word } = oneRow(step, data);
+  if (word === "go") return null;
+  if (word === "ask_an_admin" || word === "crew_apps_off") return refuse(c, word);
+  throw new TypeError(`${step} answered a word this server does not understand`);
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -211,7 +230,8 @@ async function ticketed(c: Context<AppEnv>, keyring: AppTokenKeyring): Promise<T
   // Whatever is wrong, the person is told the same and the browser is sent nowhere:
   // an app's own mistakes were told to the app before the browser got here.
   if (checked.outcome !== "ask") return refuse(c, "link");
-  if (!mayLetAppsIn(c)) return refuse(c, "ask_an_admin");
+  const no = await whoLetsIn(c, checked.app.kind === "person");
+  if (no) return no;
   return { checked, askedAt: read.askedAt, ticketHash: read.hash };
 }
 
@@ -351,7 +371,8 @@ appRequestRoutes.post("/app-requests/:id/allow", async (c) => {
   const stored = await storedRequest(c, id);
   if (stored instanceof Response) return stored;
   if (!stored) return refuse(c, "ran_out");
-  if (!mayLetAppsIn(c)) return refuse(c, "ask_an_admin");
+  const no = await whoLetsIn(c, stored.forPerson);
+  if (no) return no;
   // Every number, or a list of some, and never both: a press says one thing.
   // An app for one person sees what that person sees, so it has no list.
   const numberIds = [...new Set(body.number_ids)];
@@ -385,7 +406,8 @@ appRequestRoutes.post("/app-requests/:id/refuse", async (c) => {
   const stored = await storedRequest(c, id);
   if (stored instanceof Response) return stored;
   if (!stored) return refuse(c, "ran_out");
-  if (!mayLetAppsIn(c)) return refuse(c, "ask_an_admin");
+  const no = await whoLetsIn(c, stored.forPerson);
+  if (no) return no;
 
   const { data, error } = await getDb(env).rpc("app_allow_refuse", {
     p_request_id: id,
