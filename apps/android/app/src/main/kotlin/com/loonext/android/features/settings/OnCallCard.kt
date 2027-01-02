@@ -23,6 +23,8 @@ import com.loonext.android.core.model.CompanyView
 import com.loonext.android.core.model.Member
 import com.loonext.android.core.model.OnCallShift
 import com.loonext.android.core.model.OnCallShiftBody
+import com.loonext.android.core.model.hasTeammates
+import com.loonext.android.core.model.workers
 import com.loonext.android.core.oncall.OnCall
 import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.ui.common.Choice
@@ -90,8 +92,8 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
         reload()
     }
 
-    val roster = members.filter { it.deactivated_at == null }
-    val alone = roster.size == 1
+    val workers = members.workers()
+    val alone = !members.hasTeammates
     val hasHours = hasBusinessHours(company.business_hours)
 
     fun isLive(shift: OnCallShift): Boolean {
@@ -163,7 +165,7 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
 
         if (!canEdit) {
             ReadOnlyLine(t(OnCall.READ_ONLY_KEY), Modifier.padding(top = 8.dp))
-        } else if (roster.size > 1) {
+        } else if (!alone && workers.isNotEmpty()) {
             SecondaryButton(onClick = { isAdding = true }, modifier = Modifier.padding(top = 10.dp)) {
                 Text(t("settingsMore.onCallPut"))
             }
@@ -173,7 +175,7 @@ fun OnCallCard(scope: SettingsScope, company: CompanyView) {
     if (isAdding) {
         PutOnCallSheet(
             scope,
-            roster,
+            workers,
             rings = t(OnCall.ringsKey(hasHours, company.after_hours_calls)),
             onPut = ::reload,
             onDismiss = { isAdding = false },
@@ -215,7 +217,8 @@ private fun ShiftRows(
 @Composable
 private fun PutOnCallSheet(
     scope: SettingsScope,
-    roster: List<Member>,
+    /** Only those who answer customers: a call rings nobody else. */
+    people: List<Member>,
     /** What being on call does under the workspace's own after-hours setting. */
     rings: String,
     onPut: suspend () -> Unit,
@@ -224,7 +227,7 @@ private fun PutOnCallSheet(
     val locale = LocalAppLocale.current
     val saves = rememberSaves(scope.graph)
     val presets = OnCall.presets(locale)
-    var person by remember { mutableStateOf(roster.first()) }
+    var person by remember { mutableStateOf(people.first()) }
     var preset by remember { mutableStateOf(presets.first().key) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -275,7 +278,7 @@ private fun PutOnCallSheet(
         onDismiss = onDismiss,
     ) {
         SelectField(
-            options = roster.map { SelectOption(it, it.display_name) },
+            options = people.map { SelectOption(it, it.display_name) },
             selected = person,
             enabled = !busy,
             label = t("settingsMore.onCallWho"),

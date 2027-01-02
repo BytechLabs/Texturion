@@ -35,7 +35,7 @@ import type { Translate } from '@/i18n/provider';
 import { ApiError } from "@/lib/api/error";
 import { useCreateOnCallShift, useEndOnCallShift, useOnCallShifts } from '@/lib/api/on-call';
 import type { OnCallShift } from '@/lib/api/on-call';
-import { useMembers } from "@/lib/api/team";
+import { useMembers, useWorkers } from "@/lib/api/team";
 import type { CompanyView, Member } from "@/lib/api/types";
 import { formatTimestamp } from "@/lib/format/time";
 
@@ -71,13 +71,13 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
   const say = sayWith(t);
   const shifts = useOnCallShifts();
   const members = useMembers();
+  const workers = useWorkers();
   const endShift = useEndOnCallShift();
   const [isAdding, setIsAdding] = useState(false);
   const [ending, setEnding] = useState<OnCallShift | null>(null);
 
   const everyone = members.data?.data ?? [];
-  const roster = everyone.filter((member) => !member.deactivated_at);
-  const alone = roster.length === 1;
+  const alone = everyone.filter((member) => !member.deactivated_at).length === 1;
   const nameOf = (id: string) =>
     everyone.find((member) => member.user_id === id)?.display_name ??
     t("settingsMore.someone");
@@ -153,7 +153,7 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
             {rowsOf(later)}
           </div>
         )}
-        {canEdit && !alone && roster.length > 0 && (
+        {canEdit && !alone && workers.length > 0 && (
           <Button variant="outline" onClick={() => setIsAdding(true)}>
             {t("settingsMore.onCallPut")}
           </Button>
@@ -174,7 +174,7 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
       {body}
       {isAdding && (
         <PutOnCallDialog
-          roster={roster}
+          people={workers}
           rings={say(onCallRingsKey({ hasHours, afterHoursCalls: company.after_hours_calls }))}
           onClose={() => setIsAdding(false)}
         />
@@ -196,11 +196,12 @@ export function OnCallCard({ company, canEdit }: { company: CompanyView; canEdit
 
 /** Who, and for how long. */
 function PutOnCallDialog({
-  roster,
+  people,
   rings,
   onClose,
 }: {
-  roster: Member[];
+  /** Only those who answer customers: a call rings nobody else. */
+  people: Member[];
   /** What being on call does under the workspace's own after-hours setting. */
   rings: string;
   onClose: () => void;
@@ -208,11 +209,11 @@ function PutOnCallDialog({
   const t = useT();
   const say = sayWith(t);
   const create = useCreateOnCallShift();
-  const [userId, setUserId] = useState(roster[0]?.user_id ?? "");
+  const [userId, setUserId] = useState(people[0]?.user_id ?? "");
   const [preset, setPreset] = useState<OnCallPreset>("tonight");
 
   async function put() {
-    const person = roster.find((member) => member.user_id === userId);
+    const person = people.find((member) => member.user_id === userId);
     if (!person) return;
     try {
       await create.mutateAsync({
@@ -240,7 +241,7 @@ function PutOnCallDialog({
             id="on-call-member"
             value={userId}
             onValueChange={setUserId}
-            options={roster.map((member) => ({
+            options={people.map((member) => ({
               value: member.user_id,
               label: member.display_name,
             }))}

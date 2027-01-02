@@ -26,10 +26,12 @@ vi.mock("@/lib/api/on-call", () => ({
 }));
 vi.mock("@/lib/api/team", () => ({
   useMembers: () => ({ data: { data: crew.members } }),
+  useWorkers: () => crew.members.filter((member) => member !== PAT),
 }));
 
 const DANA = { user_id: "u-1", display_name: "Dana" };
 const SAM = { user_id: "u-2", display_name: "Sam" };
+const PAT = { user_id: "u-3", display_name: "Pat", role: "read_only" };
 const HOUR = 3_600_000;
 const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
 const COMPANY = {
@@ -112,6 +114,17 @@ describe(OnCallCard, () => {
     const [[shift]] = create.mock.calls;
     expect(shift.user_id).toBe("u-1");
     expect(Date.parse(shift.ends_at) - Date.parse(shift.starts_at)).toBe(7 * 24 * HOUR);
+  });
+
+  it("offers only people who answer customers", () => {
+    crew.members = [PAT, DANA, SAM];
+    render(<OnCallCard company={COMPANY} canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: "Put somebody on call" }));
+    const person = screen.getByRole("combobox");
+    expect(person.textContent).toBe("Dana");
+    fireEvent.click(person);
+    expect(screen.queryByRole("option", { name: "Sam" })).not.toBeNull();
+    expect(screen.queryByText("Pat")).toBeNull();
   });
 
   it("ends a shift from its row", () => {

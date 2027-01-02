@@ -26,8 +26,8 @@ struct OnCallCard: View {
     @Environment(\.appLocale) private var appLocale
 
     private var canEdit: Bool { SettingsRoleGate.canEditWorkspace(scope.role) }
-    private var roster: [Member] { members.filter { $0.deactivated_at == nil } }
-    private var isAlone: Bool { roster.count == 1 }
+    private var workers: [Member] { members.workers() }
+    private var isAlone: Bool { !members.hasTeammates }
     private var hasHours: Bool { hasBusinessHours(company.business_hours) }
 
     private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
@@ -56,7 +56,7 @@ struct OnCallCard: View {
         .sheet(isPresented: $isAdding) {
             PutOnCallSheet(
                 scope: scope,
-                roster: roster,
+                people: workers,
                 rings: t(OnCall.ringsKey(hasHours: hasHours, afterHoursCalls: company.after_hours_calls)),
                 onPut: reload
             ) { isAdding = false }
@@ -101,7 +101,7 @@ struct OnCallCard: View {
         if !canEdit {
             ReadOnlyLine(t(OnCall.readOnlyKey))
                 .padding(.top, 8)
-        } else if roster.count > 1 {
+        } else if !isAlone && !workers.isEmpty {
             Button(t("settingsMore.onCallPut")) { isAdding = true }
                 .buttonStyle(.secondary)
                 .padding(.top, 10)
@@ -170,7 +170,8 @@ struct OnCallCard: View {
 @MainActor
 private struct PutOnCallSheet: View {
     let scope: SettingsScope
-    let roster: [Member]
+    /// Only those who answer customers: a call rings nobody else.
+    let people: [Member]
     /// What being on call does under the workspace's own after-hours setting.
     let rings: String
     let onPut: @MainActor () async -> Void
@@ -183,7 +184,7 @@ private struct PutOnCallSheet: View {
 
     @Environment(\.appLocale) private var appLocale
 
-    private var person: String { chosen ?? roster.first?.user_id ?? "" }
+    private var person: String { chosen ?? people.first?.user_id ?? "" }
     private var presets: [OnCall.Preset] { OnCall.localisedPresets(appLocale) }
     private var preset: String { chosenPreset ?? presets.first?.key ?? "" }
 
@@ -194,7 +195,7 @@ private struct PutOnCallSheet: View {
     var body: some View {
         SettingSheet(title: t("settingsMore.onCallPut"), message: rings) {
             SelectField(
-                options: roster.map { SelectOption($0.user_id, title: $0.display_name) },
+                options: people.map { SelectOption($0.user_id, title: $0.display_name) },
                 selected: person,
                 label: t("settingsMore.onCallWho"),
                 enabled: !busy,
@@ -237,7 +238,7 @@ private struct PutOnCallSheet: View {
                     )
                 )
                 await onPut()
-                let name = roster.first { $0.user_id == person }?.display_name
+                let name = people.first { $0.user_id == person }?.display_name
                 scope.showMessage(
                     t("settingsMore.onCallNowOn", ["name": name ?? t("settingsMore.someone")])
                 )

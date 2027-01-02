@@ -13002,3 +13002,13 @@ nothing decided whose. The call and the alert after it could each pick another o
 - **Two people are not rung at once.** Two who each think the other has it is what being on call is there to end. If the
   one on call doesn't answer, everybody hears about it, as before.
 - The server works this out, so the apps people already have on their phones show it too.
+
+## D371 - whoever is on call may answer customers
+
+An owner could put their bookkeeper on call. No call rings a bookkeeper or somebody on "View only", so the night had a name
+on it and nobody's phone: the call rang everyone, and the list said otherwise.
+
+- **Only people who may answer customers can be chosen**, on the website, Android and iPhone. The server refuses the others.
+- **A shift of somebody who may not answer counts for nothing**, like that of somebody who has left the team. So changing a
+  person to "View only" takes them off the list, and whoever their shift covered is rung again. Changing them back brings it back.
+- Nothing explains who is missing from the list. Who may answer is set under Team, where the owner chose it.

@@ -33,7 +33,7 @@ afterEach(() => {
 function world(
   options: {
     role?: string;
-    members?: { user_id: string }[];
+    members?: { role: string }[];
     acknowledge?: Record<string, unknown>;
     shifts?: Record<string, unknown>[];
     inserted?: Record<string, unknown>[];
@@ -47,7 +47,7 @@ function world(
     membershipResponder(MEMBER_ID, options.role ?? "owner"),
   );
   sb.on("GET", "/rest/v1/company_members", () =>
-    options.members ?? [{ user_id: TECH_ID }],
+    options.members ?? [{ role: "member" }],
   );
   sb.on("POST", "/rest/v1/rpc/api_on_call_rota", () => options.shifts ?? []);
   sb.on("POST", "/rest/v1/on_call_shifts", () =>
@@ -137,6 +137,17 @@ describe("#244 the rota", () => {
     expect(res.status).toBe(422);
     const body = await res.json<{ error: { message: string } }>();
     expect(body.error.message).toContain("not on your team");
+  });
+
+  it.each(["read_only", "bookkeeper"])("ON-5b: a %s can't be put on call, no call rings them", async (role) => {
+    const sb = world({ members: [{ role }] });
+
+    const res = await call("POST", "", TONIGHT);
+
+    expect(res.status).toBe(422);
+    const body = await res.json<{ error: { message: string } }>();
+    expect(body.error.message).toContain("can't answer customers");
+    expect(sb.calls.some((c) => c.path === "/rest/v1/on_call_shifts")).toBe(false);
   });
 });
 

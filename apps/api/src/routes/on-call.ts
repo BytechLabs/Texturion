@@ -14,6 +14,8 @@
  * information inside a crew — it is the thing that stops two people driving to
  * the same job.
  */
+import { roleHasCapability } from "@loonext/shared";
+import type { MemberRole } from "@loonext/shared";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -83,20 +85,29 @@ onCallRoutes.post("/on-call", requireCapability("team.manage"), async (c) => {
   // The member has to exist HERE. A user id from another workspace would be
   // refused by the foreign key eventually, but as a 500 rather than as an
   // answer, and this is a form somebody is filling in.
-  const members = unwrap<{ user_id: string }[]>(
+  const [member] = unwrap<{ role: MemberRole }[]>(
     await db
       .from("company_members")
-      .select("user_id")
+      .select("role")
       .eq("company_id", companyId)
       .eq("user_id", body.user_id)
+      .is("deactivated_at", null)
       .limit(1),
     "on-call member check",
   );
-  if (members.length === 0) {
+  if (!member) {
     throw new ApiError(
       "validation_failed",
       "That person is not on your team.",
       { key: "apiRefusals.personNotInCrew" },
+    );
+  }
+  // No call ever rings them, so the shift would leave the night to nobody (D371).
+  if (!roleHasCapability(member.role, "conversations.send")) {
+    throw new ApiError(
+      "validation_failed",
+      "That person can't answer customers, so they can't be on call.",
+      { key: "apiRefusals.personCannotAnswer" },
     );
   }
 

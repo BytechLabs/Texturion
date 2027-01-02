@@ -524,6 +524,17 @@ class HoursCardsTest {
     }
 
     @Test
+    fun `only people who answer customers can be put on call`() {
+        members = TWO_MEMBERS.replace("owner", "read_only")
+        render { OnCallCard(it, company) }
+        awaitUntil("the button") { count(en("settingsMore.onCallPut")) == 1 }
+        press(en("settingsMore.onCallPut"))
+        press(en("settingsMore.onCallPutConfirm"))
+        awaitUntil("the shift") { shiftBodies.isNotEmpty() }
+        assertTrue(shiftBodies.single().contains("user-2"))
+    }
+
+    @Test
     fun `nobody on call says what an after-hours call does under the current setting`() {
         members = TWO_MEMBERS
         company = company.copy(business_hours = mapOf("mon" to DayHours("08:00", "17:00")))
