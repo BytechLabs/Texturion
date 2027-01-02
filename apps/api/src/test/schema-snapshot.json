@@ -1206,6 +1206,7 @@
     "task_visit_start": [[{"name":"p_company_id","hasDefault":false},{"name":"p_task_id","hasDefault":false}]],
     "tasks_deleted_with": [[{"name":"p_task","hasDefault":false}]],
     "tasks_to_erase": [[{"name":"p_id","hasDefault":false},{"name":"p_company_id","hasDefault":false},{"name":"p_hidden_number_ids","hasDefault":false}]],
+    "tell_contact_changed": [[{"name":"p_company","hasDefault":false},{"name":"p_contact","hasDefault":false}]],
     "text_has_a_yes": [[{"name":"s","hasDefault":false}]],
     "text_offer": [[{"name":"s","hasDefault":false}]],
     "texts_just_offered": [[{"name":"p_company_id","hasDefault":false},{"name":"p_user_id","hasDefault":false}]],

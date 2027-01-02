@@ -76,6 +76,9 @@ import kotlinx.coroutines.launch
 
 private const val SEARCH_DELAY_MS = 250L
 
+/** What changes a list of tasks. A row names its customer too. */
+internal val TASK_LIST_EVENTS = setOf("task.changed", "message.status", "contact.changed")
+
 /** The refresh is silent, so the indicator holds for a beat of its own. */
 private const val PULL_INDICATOR_MS = 650L
 
@@ -149,7 +152,7 @@ fun TasksTab(
     }
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
-            if (event.event == "task.changed" || event.event == "message.status") refreshKey++
+            if (event.event in TASK_LIST_EVENTS) refreshKey++
         }
     }
     LaunchedEffect(companyId) {

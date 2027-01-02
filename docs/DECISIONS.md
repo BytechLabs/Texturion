@@ -12464,6 +12464,8 @@ A customer or a task that was open kept its old words until the page was loaded 
 - **A conversation that comes back shows up again** in every list it belongs in, when somebody takes it out of Spam or the Trash or opens it again.
 - **A customer's page shows a conversation with a reminder on it too.** It was left out, and "Text" then stood where "Open conversation" belongs.
 - **A price a colleague is preparing shows in the conversation** (`quote.updated`), so a customer doesn't get two.
+- **A tag, an opt-out and a tag that is renamed or deleted show everywhere too**, also for a customer who only ever called. A deleted tag is told once, however many had it.
+- **Calls, tasks and For you on the phones read a changed customer again**, like the website.
 - **Words being typed stay** (D330).
 
 ## D335 - somebody is offered only what they may do

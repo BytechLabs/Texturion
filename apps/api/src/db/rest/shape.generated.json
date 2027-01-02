@@ -1120,6 +1120,7 @@
     "task_visit_start": [{"args":[["p_company_id","uuid",false],["p_task_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "tasks_deleted_with": [{"args":[["p_task","tasks",false]],"set":true,"saves":false,"returns":"value","table":null}],
     "tasks_to_erase": [{"args":[["p_id","uuid",false],["p_company_id","uuid",false],["p_hidden_number_ids","uuid[]",false]],"set":true,"saves":false,"returns":"value","table":null}],
+    "tell_contact_changed": [{"args":[["p_company","uuid",false],["p_contact","uuid",false]],"set":false,"saves":true,"returns":"void","table":null}],
     "text_has_a_yes": [{"args":[["s","scheduled_messages",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "text_offer": [{"args":[["s","scheduled_messages",false]],"set":false,"saves":false,"returns":"value","table":null}],
     "texts_just_offered": [{"args":[["p_company_id","uuid",false],["p_user_id","uuid",false]],"set":false,"saves":false,"returns":"value","table":null}],
