@@ -325,7 +325,7 @@ final class PaymentTimelineLineTests: XCTestCase {
         )
         XCTAssertEqual(
             said("payment_requested", ["reopened": .bool(true)]),
-            "Dana marked \(cad(25_000)) as not paid"
+            "Dana marked \(cad(25_000)) as still owed"
         )
     }
 

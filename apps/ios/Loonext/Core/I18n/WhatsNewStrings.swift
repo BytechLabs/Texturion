@@ -3,6 +3,10 @@ enum WhatsNewStrings {
     static let section = AppStrings.Section(
         name: "WhatsNewStrings",
         en: [
+            "whatsNew.dayWithNoSignalTitle": "Your day opens with no signal",
+            "whatsNew.dayWithNoSignalBody": "The phone apps now keep your own visits of today and tomorrow, with the address, the notes and the customer. Open them in a basement or out of town, also if you never looked at them before.",
+            "whatsNew.workToBillTitle": "Finished work asks for its money",
+            "whatsNew.workToBillBody": "When work for a customer is done, its task has Ask for payment. If they said yes to a quote, the amount is filled in, and the conversation and For you say how much is left to bill.",
             "whatsNew.newCustomerQuestionsTitle": "New customers tell you what you need to know",
             "whatsNew.newCustomerQuestionsBody": "Somebody new texts and nobody can answer? They can be asked for the address, a photo and their name, one text at a time. Turn it on under Settings, Automatic texts. You choose the questions.",
             "whatsNew.customerPicksTitle": "Let your customer pick the time",
@@ -23,12 +27,12 @@ enum WhatsNewStrings {
             "whatsNew.dueBeforeVisitBody": "Book or move a visit past the day its task is due, and you see a warning before you save. It stays in your task list until the date fits. A task you booked again no longer counts as overdue.",
             "whatsNew.changesShowRightAwayTitle": "See a colleague’s changes right away",
             "whatsNew.changesShowRightAwayBody": "Keep a customer or a task open, and what a colleague adds or changes shows up by itself. Your own reminders and muted conversations follow you to your other devices too.",
-            "whatsNew.bothKeepTheirWordsTitle": "Write notes at the same time",
-            "whatsNew.bothKeepTheirWordsBody": "Two people can write on the same customer or task, and both keep their words. If a colleague saved first, your note is added to theirs instead of taking its place.",
-            "whatsNew.numberAnswersAtAGlanceTitle": "See how each number answers",
-            "whatsNew.numberAnswersAtAGlanceBody": "Open a number and press How this number answers. Seven short rows show what it does, and whether that’s its own choice or the same as your workspace. The greeting row says which one callers hear.",
         ],
         frCA: [
+            "whatsNew.dayWithNoSignalTitle": "Votre journée, même sans réseau",
+            "whatsNew.dayWithNoSignalBody": "Les applis gardent maintenant vos visites d’aujourd’hui et de demain, avec l’adresse, les notes et le client. Ouvrez-les dans un sous-sol ou loin de la ville, même si vous ne les aviez jamais regardées.",
+            "whatsNew.workToBillTitle": "Le travail terminé réclame son paiement",
+            "whatsNew.workToBillBody": "Quand le travail pour un client est terminé, sa tâche offre Demander le paiement. S’il a accepté une soumission, le montant est inscrit, et la conversation et Pour vous disent le reste à facturer.",
             "whatsNew.newCustomerQuestionsTitle": "Vos nouveaux clients vous disent l’essentiel",
             "whatsNew.newCustomerQuestionsBody": "Un nouveau client texte et personne ne peut répondre? On peut lui demander l’adresse, une photo et son nom, un texto à la fois. Activez-le dans Réglages, Textos automatiques. Vous choisissez les questions.",
             "whatsNew.customerPicksTitle": "Laissez votre client choisir l’heure",
@@ -49,10 +53,6 @@ enum WhatsNewStrings {
             "whatsNew.dueBeforeVisitBody": "Planifiez une visite après l’échéance de sa tâche, et un avertissement s’affiche avant d’enregistrer. Il reste dans vos tâches. Une tâche planifiée de nouveau n’est plus en retard.",
             "whatsNew.changesShowRightAwayTitle": "Voyez tout de suite les changements d’un collègue",
             "whatsNew.changesShowRightAwayBody": "Gardez un client ou une tâche à l’écran : ce qu’un collègue ajoute ou change apparaît tout seul. Vos rappels et vos conversations en sourdine vous suivent aussi sur vos autres appareils.",
-            "whatsNew.bothKeepTheirWordsTitle": "Écrivez des notes en même temps",
-            "whatsNew.bothKeepTheirWordsBody": "Deux personnes peuvent écrire sur le même client ou la même tâche, et chacune garde ses mots. Si un collègue a enregistré en premier, votre note s’ajoute à la sienne au lieu de la remplacer.",
-            "whatsNew.numberAnswersAtAGlanceTitle": "Voyez comment chaque numéro répond",
-            "whatsNew.numberAnswersAtAGlanceBody": "Ouvrez un numéro et touchez Comment ce numéro répond. Sept courtes lignes montrent ce qu’il fait, et si c’est son propre choix ou celui de l’espace de travail. L’accueil dit lequel est entendu.",
         ]
     )
 }

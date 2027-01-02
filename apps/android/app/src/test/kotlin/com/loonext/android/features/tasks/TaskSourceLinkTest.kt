@@ -37,6 +37,11 @@ class TaskSourceLinkTest {
     }
 
     @Test
+    fun `a text of ours went to the customer`() {
+        assertEquals("From your text to Sam", link(direction = "outbound")!!.label)
+    }
+
+    @Test
     fun `a text from an unnamed contact still names the kind`() {
         assertEquals("From a text", link(contactName = " ")!!.label)
         assertEquals("From a text", link(contactName = null)!!.label)

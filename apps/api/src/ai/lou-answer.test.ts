@@ -6,6 +6,7 @@ import type { Env } from "../env";
 import { louActionsTool } from "./lou-actions";
 import {
   LOU_ANSWER_TOKENS,
+  LOU_PROPOSED_WORDS,
   LOU_SAID_CHARS,
   LOU_SAID_LOOKED_AT,
   LOU_SAID_TOKENS,
@@ -1076,6 +1077,217 @@ describe("Lou proposes, and nothing in an answer runs it", () => {
     expect(answer.answer).not.toContain("Done");
     expect(answer.answer).toContain("Change the filters");
     expect(answer.proposals).toHaveLength(2);
+  });
+
+  describe("nothing Lou writes says that a change is made", () => {
+    const done = turn("Done, I gave [[L1.1.title]] and [[L1.2.title]] to you.", [], 0.2);
+    const claims = () => scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), done, done, done, done, done);
+
+    it("shows the cards under the server's own sentence where they wait and Lou's words were not shown", async () => {
+      const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask: claims().ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(answer.waiting.lost).toBe(false);
+      expect(answer.waiting.cards).toHaveLength(2);
+      // The cards are the answer: no list of what was looked at stands over them, and the sentence promises nothing.
+      expect(answer).toMatchObject({ outcome: "answered", answer: "Here is what I would change.", parts: [{ kind: "server", text: "Here is what I would change." }] });
+      expect(LOU_PROPOSED_WORDS.en).not.toMatch(/\b(?:done|changed|sent|assigned|gave|will|have|has|is now)\b/iu);
+      const french = await louAnswer(env(), database().db, { ...WHO, locale: "fr" }, WANTS, { ask: claims().ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(french).toMatchObject({ outcome: "answered", answer: "Voici ce que je changerais.", parts: [{ kind: "server", text: "Voici ce que je changerais." }] });
+    });
+
+    it("gives the server's sentence at once where Lou wrote what it was told to, and spends no turn on words", async () => {
+      const points = turn("[[proposed]]", [], 0.2);
+      const { ask, requests } = scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), points);
+      const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(answer).toMatchObject({ outcome: "answered", answer: "Here is what I would change.", parts: [{ kind: "server", text: "Here is what I would change." }], steps: 3 });
+      expect(answer.waiting.cards).toHaveLength(2);
+      expect(requests).toHaveLength(3);
+      // It is told to, by the tool that kept the change.
+      expect(JSON.stringify(requests[2]?.messages)).toContain("write [[proposed]] as your whole answer and Loonext words it");
+    });
+
+    it("shows that sentence for nothing: not before a change is kept, and not where the cards were lost", async () => {
+      const points = turn("[[proposed]]", [], 0.2);
+      // Nothing was proposed, so there is nothing for it to stand over, whether Lou may propose or not.
+      for (const proposes of [true, false]) {
+        const { ask, requests } = scripted(turn(null, [lookUp], 0.2), points, points, points, points);
+        const none = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes });
+        expect(none.outcome, String(proposes)).toBe("found_only");
+        // Lou is told why, at the first try: the check itself lets the sentence through for nothing.
+        expect(JSON.stringify(requests[2]?.messages), String(proposes)).toContain("[[proposed]] stands over a change the propose tool kept in this answer, and none is kept.");
+        expect(JSON.stringify(none.parts), String(proposes)).not.toContain(LOU_PROPOSED_WORDS.en);
+      }
+      // Proposed, and lost on the way to being written down: the check let the sentence through, and it is not shown.
+      const { transaction } = seeing({ tasks: [{ lou_id: TASK_1, lou_part: null, name: "Change the filters", number: 7, was_assigned_user_id: null, was_assignee_ids: [] }] });
+      const { ask } = scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), points);
+      const lost = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction, embedder: embedder(0), now: () => NOW, proposes: true, onProblem: () => undefined });
+      expect(lost.waiting).toEqual({ cards: [], lost: true });
+      expect(lost.outcome).toBe("found_only");
+      expect(lost.answer).not.toContain(LOU_PROPOSED_WORDS.en);
+      expect(JSON.stringify(lost.parts)).not.toContain(LOU_PROPOSED_WORDS.en);
+    });
+
+    describe("asked something else beside the change", () => {
+      // "Has the customer paid? If yes, give the two open tasks to me." Nothing paid is found, and Lou proposes anyway.
+      const BOTH = [{ role: "user", content: "Has the customer paid? If yes, give the two open tasks to me." }];
+      const paid = call("query", { table: "payment_requests", columns: ["description"], where: [{ column: "status", op: "=", value: "paid" }] });
+      /** The tasks are found as ever, and no paid request is. */
+      const nothingPaid = (): LouTransaction => {
+        const { transaction } = seeing();
+        return (connection, pass, query) => (query.text.includes('"payment_requests"') ? Promise.resolve([]) : transaction(connection, pass, query));
+      };
+      const ask = (...answers: string[]) => scripted(turn(null, [lookUp, paid], 0.2), turn(null, [propose], 0.2), ...answers.map((text) => turn(text, [], 0.2)));
+      const answer = (model: ReturnType<typeof scripted>) => louAnswer(env(), database().db, WHO, BOTH, { ask: model.ask, transaction: nothingPaid(), embedder: embedder(0), now: () => NOW, proposes: true });
+
+      it("does not let the sentence over the cards stand in for a lookup that found nothing", async () => {
+        const model = ask("[[proposed]]", "[[none L2]]\n[[proposed]]");
+        const shown = await answer(model);
+        expect(shown.waiting.cards).toHaveLength(2);
+        // The sentence alone would read as a yes. Lou is told, and says that nothing was found before it.
+        expect(JSON.stringify(model.requests[3]?.messages)).toContain("A lookup found nothing (L2), and your answer does not say so.");
+        expect(shown.outcome).toBe("answered");
+        expect(shown.answer).toMatch(/^Nothing found for payment requests[^\n]*\nHere is what I would change\.$/u);
+      });
+
+      it("says it itself, under its own sentence, where Lou's words were not shown", async () => {
+        const no = "No, the customer has not paid.";
+        const shown = await answer(ask(no, no, no, no));
+        expect(shown.waiting.cards).toHaveLength(2);
+        expect(shown.outcome).toBe("answered");
+        // The no is the server's to say, and it is said: not the sentence alone, and not Lou's words.
+        expect(shown.answer).toMatch(/^Here is what I would change\.\n\n/u);
+        expect(shown.answer).toContain("Nothing found for payment requests");
+        expect(shown.answer).not.toContain(no);
+        // The tasks are on the cards, so they are not listed a second time.
+        expect(shown.answer).not.toContain("Change the filters");
+        expect(shown.parts.every((part) => part.kind !== "lou")).toBe(true);
+      });
+
+      it("says under its sentence that a read broke, where the read was for the other thing asked", async () => {
+        const { transaction } = seeing();
+        const broken: LouTransaction = (connection, pass, query) => (query.text.includes('"payment_requests"') ? Promise.reject(new Error("the read broke")) : transaction(connection, pass, query));
+        const no = "No, the customer has not paid.";
+        const model = ask(no, no, no, no);
+        const shown = await louAnswer(env(), database().db, WHO, BOTH, { ask: model.ask, transaction: broken, embedder: embedder(0), now: () => NOW, proposes: true, onToolError: () => undefined });
+        expect(shown.waiting.cards).toHaveLength(2);
+        // The sentence and the cards alone would read as a yes.
+        expect(shown).toMatchObject({ outcome: "answered", answer: "Here is what I would change.\n\nOne lookup did not work, so something may be missing here." });
+        expect(shown.parts.every((part) => part.kind === "server")).toBe(true);
+      });
+
+      it("says that a search had nothing to look through, under either sentence of its own and under Lou's mark", async () => {
+        const LEAK = [{ role: "user", content: "Has anybody complained about a leak? If yes, give the two open tasks to me." }];
+        const SAID = "One search had nothing to look through, so it says nothing about what your records hold.";
+        const { transaction } = seeing();
+        const unsearched: LouTransaction = (connection, pass, query) => (query.text.includes("lou_search.entries") ? Promise.resolve([]) : transaction(connection, pass, query));
+        const search = call("search", { about: "a leak" });
+        const run = (...answers: string[]) => {
+          const model = scripted(turn(null, [lookUp, search], 0.2), turn(null, [propose], 0.2), ...answers.map((text) => turn(text, [], 0.2)));
+          return louAnswer(env(), database().db, WHO, LEAK, { ask: model.ask, transaction: unsearched, embedder: embedder(0), now: () => NOW, proposes: true });
+        };
+        // Lou's mark alone: the server adds the line.
+        await expect(run("[[proposed]]")).resolves.toMatchObject({ outcome: "answered", answer: `Here is what I would change.\n\n${SAID}` });
+        // Lou's own words, not shown: the server's sentence, and the line under it.
+        const no = "No, nobody has complained.";
+        await expect(run(no, no, no, no)).resolves.toMatchObject({ outcome: "answered", answer: `Here is what I would change.\n\n${SAID}` });
+      });
+
+      it("counts no lookup as a step once everything proposed is withdrawn", async () => {
+        // The tasks were looked up for a change that is gone: they are named under the answer like any other finding.
+        const model = scripted(
+          turn(null, [lookUp], 0.2),
+          turn(null, [propose], 0.2),
+          turn(null, [call("propose", { changes: [], withdraw: ["C1"] }), call("actions", { about: "elsewhere" })], 0.2),
+          turn("[[where T9]]", [], 0.2),
+        );
+        const gone = await louAnswer(env(), database().db, WHO, WANTS, { ask: model.ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+        expect(gone.proposals).toEqual([]);
+        expect(gone.answer).toMatch(/^Changing the plan: Settings, Billing, "Plan"\.\n\nNot shown: 2 found/u);
+      });
+
+      it("stands alone again where the change is all that was looked up for", async () => {
+        const model = scripted(turn(null, [lookUp], 0.2), turn(null, [propose], 0.2), turn("Done.", [], 0.2), turn("Done.", [], 0.2), turn("Done.", [], 0.2), turn("Done.", [], 0.2));
+        await expect(louAnswer(env(), database().db, WHO, WANTS, { ask: model.ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes: true })).resolves.toMatchObject({ answer: "Here is what I would change." });
+      });
+    });
+
+    it("never says so where the cards were lost: the person gets what was found, and that nothing waits", async () => {
+      // One task cannot be shown whole, so nothing is written down.
+      const { transaction } = seeing({ tasks: [{ lou_id: TASK_1, lou_part: null, name: "Change the filters", number: 7, was_assigned_user_id: null, was_assignee_ids: [] }] });
+      const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask: claims().ask, transaction, embedder: embedder(0), now: () => NOW, proposes: true, onProblem: () => undefined });
+      expect(answer.waiting).toEqual({ cards: [], lost: true });
+      expect(answer.outcome).toBe("found_only");
+      expect(answer.answer).not.toContain("Done");
+      expect(answer.answer).not.toContain(LOU_PROPOSED_WORDS.en);
+      expect(JSON.stringify(answer.parts)).not.toContain(LOU_PROPOSED_WORDS.en);
+    });
+
+    it("never says so where nothing was proposed, whether Lou may propose or not", async () => {
+      for (const proposes of [true, false]) {
+        const { ask } = scripted(turn(null, [lookUp], 0.2), done, done, done, done);
+        const answer = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: seeing().transaction, embedder: embedder(0), now: () => NOW, proposes });
+        expect(answer.outcome, String(proposes)).toBe("found_only");
+        expect(answer.answer, String(proposes)).not.toContain("Done");
+        expect(answer.answer, String(proposes)).not.toContain(LOU_PROPOSED_WORDS.en);
+        expect(answer.waiting, String(proposes)).toEqual({ cards: [], lost: false });
+      }
+    });
+
+    it("is told so in its instructions, whether it may propose or not", () => {
+      const may = louSystemPrompt(WHO, NOW, true);
+      const mayNot = louSystemPrompt(WHO, NOW);
+      expect(may).toContain("Where that is all they asked for, answer with [[proposed]] alone. Write no sentence of your own about the change, and never that it is done or will be.");
+      expect(mayNot).not.toContain("[[proposed]]");
+      expect(may).toContain("so never say that you did or will");
+      // A Lou that may propose is not told that it cannot change anything, or that a text is only ever drafted.
+      expect(may).not.toMatch(/You cannot text, call, send|You cannot change anything|I can't send texts yet/u);
+      expect(may).toContain("A text to a customer is proposed like any other change: the person reads your words under your answer and presses Send.");
+      expect(may).toContain("Do not tell them to do it in the app, and do not only draft it.");
+      // One that may not is told exactly that, as before.
+      expect(mayNot).toContain("You cannot text, call, send, remind, reply to anybody or change anything, so never offer or promise to");
+      expect(mayNot).toContain("I can't send texts yet, but I can draft one.");
+      expect(mayNot).not.toContain("propose");
+      // The two differ in those sentences and the one section, and in nothing else.
+      const lines = (text: string) => new Set(text.split("\n"));
+      const [on, off] = [lines(may), lines(mayNot)];
+      expect([...off].filter((line) => !on.has(line))).toHaveLength(4);
+      // Both say that an answer ends the turn and promises nothing.
+      for (const told of [may, mayNot]) expect(told).toContain(`Never write "I'll", "I will" or "I shall"`);
+    });
+  });
+
+  describe("asked for what only the person does", () => {
+    const elsewhere = call("actions", { about: "elsewhere" });
+    const points = (at: string, who: LouAsker = WHO, first = elsewhere) => {
+      const { ask } = scripted(turn(null, [first], 0.2), turn(at, [], 0.2), turn(at, [], 0.2), turn(at, [], 0.2), turn(at, [], 0.2));
+      return louAnswer(env(), database().db, who, [{ role: "user", content: "Change our plan to the cheaper one." }], { ask, transaction: reads(rows).transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+    };
+
+    it("answers with the server's sentence for that person: what it is, where, and who can", async () => {
+      await expect(points("[[where T9]]")).resolves.toMatchObject({ outcome: "answered", answer: 'Changing the plan: Settings, Billing, "Plan".', parts: [{ kind: "server", text: 'Changing the plan: Settings, Billing, "Plan".' }], proposals: [] });
+      await expect(points("[[where T9]]", { ...WHO, locale: "fr" })).resolves.toMatchObject({ outcome: "answered", answer: "Changer de forfait : Paramètres, Facturation, « Forfait »." });
+      await expect(points("[[where T9]]", { ...WHO, role: "member" })).resolves.toMatchObject({
+        outcome: "answered",
+        answer: 'Changing the plan is for the owner, an admin or a bookkeeper: Settings, Billing, "Plan".',
+      });
+      // Asked for by its route, the one thing can be pointed at, and no other.
+      const byRoute = call("actions", { names: ["POST /v1/billing/change-plan"] });
+      await expect(points("[[where T9]]", WHO, byRoute)).resolves.toMatchObject({ outcome: "answered", answer: 'Changing the plan: Settings, Billing, "Plan".' });
+      await expect(points("[[where T10]]", WHO, byRoute)).resolves.toMatchObject({ outcome: "not_shown", answer: null });
+    });
+
+    it("shows no place in words of Lou's own, and nothing where Lou was told of nothing", async () => {
+      await expect(points('You do that in Settings, Billing, under Plan.')).resolves.toMatchObject({ outcome: "not_shown", answer: null });
+      // A number is worth nothing before the tool gave it.
+      const { ask } = scripted(turn("[[where T9]]", [], 0.2), turn("[[where T9]]", [], 0.2), turn("[[where T9]]", [], 0.2), turn("[[where T9]]", [], 0.2));
+      const unasked = await louAnswer(env(), database().db, WHO, WANTS, { ask, transaction: reads(rows).transaction, embedder: embedder(0), now: () => NOW, proposes: true });
+      expect(unasked).toMatchObject({ outcome: "not_shown", answer: null });
+    });
+
+    it("tells Lou in its instructions to point and not to name the place", () => {
+      const told = louSystemPrompt(WHO, NOW, true);
+      expect(told).toContain("as in [[where T9]], and Loonext tells the person where. Do not name a page or a setting in words of your own.");
+      expect(louSystemPrompt(WHO, NOW)).not.toContain("[[where");
+    });
   });
 
   it("tells Lou where a person does something themselves in the language of that person's screen", async () => {

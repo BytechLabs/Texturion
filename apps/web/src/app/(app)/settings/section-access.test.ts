@@ -34,6 +34,8 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     "workspace",
     "team",
     "ai",
+    // D353: Connections sits with the business.
+    "webhooks",
     "hours",
     // #689: Automatic texts reuses the "hours" id, so it opens for exactly the
     // roles Away reply does.
@@ -54,7 +56,6 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     // #243: connections to the workspace's own systems. settings.manage on
     // the READ too — the list names the third parties this workspace's
     // messages flow to, and those URLs routinely carry a per-tenant token.
-    "webhooks",
     // #243: the other half — what may reach IN. Same capability, and
     // deliberately adjacent so the two are decided together.
     "apiKeys",
@@ -67,6 +68,8 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     "workspace",
     "team",
     "ai",
+    // D353: Connections sits with the business.
+    "webhooks",
     "hours",
     // #689: Automatic texts reuses the "hours" id, so it opens for exactly the
     // roles Away reply does.
@@ -87,7 +90,6 @@ const OPENS: Record<MemberRole, SettingsSectionId[]> = {
     // #243: connections to the workspace's own systems. settings.manage on
     // the READ too — the list names the third parties this workspace's
     // messages flow to, and those URLs routinely carry a per-tenant token.
-    "webhooks",
     // #243: the other half — what may reach IN. Same capability, and
     // deliberately adjacent so the two are decided together.
     "apiKeys",

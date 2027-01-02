@@ -30,6 +30,7 @@ internal enum class LeadKind(val quiet: Boolean = false) {
     @SerialName("undelivered") UNDELIVERED,
     @SerialName("picked") PICKED,
     @SerialName("to_book") TO_BOOK,
+    @SerialName("to_bill") TO_BILL,
     @SerialName("owed") OWED,
     @SerialName("overdue") OVERDUE,
     @SerialName("note") NOTE,
@@ -83,6 +84,8 @@ internal data class LeadQuote(
     val status: String,
     /** They said yes, and the work has no day and no times offered for it. */
     @SerialName("to_book") val toBook: Boolean,
+    /** The work is done, and nobody has asked for all of its money. */
+    @SerialName("to_bill") val toBill: Boolean,
     @SerialName("can_send") val canSend: Boolean,
     @SerialName("can_remind") val canRemind: Boolean,
     /** The text with it never arrived. */
@@ -130,6 +133,7 @@ internal fun conversationLead(facts: LeadFacts): Lead? {
         LeadKind.UNDELIVERED to (facts.payments.firstOrNull { it.undelivered }?.id ?: facts.quotes.firstOrNull { it.undelivered }?.id),
         LeadKind.PICKED to facts.offers.firstOrNull { it.picked }?.taskId,
         LeadKind.TO_BOOK to facts.quotes.firstOrNull { it.toBook }?.id,
+        LeadKind.TO_BILL to facts.quotes.firstOrNull { it.toBill }?.id,
         LeadKind.OWED to facts.payments.firstOrNull { it.late }?.id,
         LeadKind.OVERDUE to facts.tasks.firstOrNull { it.overdue }?.id,
         LeadKind.NOTE to news?.id,

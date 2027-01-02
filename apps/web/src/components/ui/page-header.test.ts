@@ -55,11 +55,12 @@ function walk(dir: string): string[] {
 
 describe("#733 page titles", () => {
   // Marketing, auth, onboarding and the full-screen states (errors, MFA, the
-  // update prompt) are their own patterns, outside the app's pages.
+  // update prompt, the page where an app is let in) are their own patterns,
+  // outside the app's pages.
   const appFiles = [...walk(join(SRC, "app", "(app)")), ...walk(join(SRC, "components"))]
     .map((file) => relative(SRC, file).replaceAll("\\", "/"))
     .filter((rel) => !/^components\/(marketing|public|auth)\//.test(rel))
-    .filter((rel) => !["components/shell/mfa-gate.tsx", "components/shell/update-prompt.tsx"].includes(rel));
+    .filter((rel) => !["components/shell/mfa-gate.tsx", "components/shell/update-prompt.tsx", "components/connect/allow-page.tsx"].includes(rel));
 
   it("draws every page title through PageHeader", () => {
     const own = appFiles.filter(

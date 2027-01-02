@@ -470,6 +470,9 @@ final class RootViewModel {
             // number joins the company topic alone and works — so it must not be
             // retried at; a failure wears the same shape by accident and must be.
             var numberListFailed = false
+            if let company = view.company {
+                await keepOnlyWhatTheyMaySee(view, membership.company_id, company.numbers.map(\.id))
+            }
             if realtimeAllowed, let session = graph.sessionStore.current() {
                 // #480: the per-number topics are joined with the company one, so
                 // the list is awaited here rather than filled in afterwards — a
@@ -604,6 +607,14 @@ final class RootViewModel {
         return page?.data.map(\.id)
     }
 
+    /// D352: with a number or a role gone, nothing the phone kept for it may stay.
+    private func keepOnlyWhatTheyMaySee(_ me: Me, _ companyId: String, _ numberIds: [String]) async {
+        let role = me.memberships.first { $0.company_id == companyId }?.role ?? ""
+        if await graph.api.keepOnly(for: companyId, sees: numberIds + ["role:\(role)"]) {
+            Task { await graph.myDay.keepAgain() }
+        }
+    }
+
     /// Re-derive the number list and move the realtime subscription onto it.
     /// Only in `.ready`: any other state has no socket to reconcile.
     ///
@@ -621,10 +632,12 @@ final class RootViewModel {
     /// is nothing for them to do about a `false`.
     @discardableResult
     private func resubscribeNumbers() async -> Bool {
-        guard case .ready(_, let companyId) = state else { return false }
+        guard case .ready(let me, let companyId) = state else { return false }
         numbersGeneration += 1
         let generation = numbersGeneration
         guard let numberIds = await visibleNumberIds(companyId) else { return false }
+        guard generation == numbersGeneration else { return false }
+        await keepOnlyWhatTheyMaySee(me, companyId, numberIds)
         guard generation == numbersGeneration else { return false }
         await graph.realtime.setNumbers(numberIds)
         return true

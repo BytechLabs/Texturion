@@ -328,8 +328,8 @@ class ThreadController(
         runCatching { refreshScheduled() }
     }
 
-    /** Work they said yes to now has a day, or has none again. */
-    fun booked() {
+    /** Work they said yes to got a day or was finished, or that was taken back. */
+    fun workChanged() {
         taskChangedTick++
         scope.launch { refreshTasks() }
     }
@@ -858,6 +858,9 @@ class ThreadController(
         scope.launch { refreshTasks() }
     }
 
+    private fun hasTaskFrom(messageId: String) =
+        (conversationTasks as? LoadState.Ready)?.value?.any { it.message_id == messageId } == true
+
     private suspend fun refreshTasks() = coroutineScope {
         // Both are shown at once, so a task never says one thing and then the other.
         val offers = async { runCatching { repo.visitOffers(companyId).ofConversation(conversationId) }.getOrNull() }
@@ -985,6 +988,8 @@ class ThreadController(
 
             "message.status" -> {
                 val id = payloadString(event, "message_id") ?: return
+                // A task made from a text is done when its text is.
+                if (event.payload.containsKey("done_at") && hasTaskFrom(id)) workChanged()
                 val index = messages.indexOfFirst { it.id == id }
                 val inPinned = pinnedMessages.any { it.id == id }
                 if (index < 0 && !inPinned) return
@@ -1039,6 +1044,8 @@ class ThreadController(
             // one line of history.
             PAYMENT_UPDATED -> {
                 if (!paymentMovedOnThread(event, conversationId)) return
+                // And what is left to ask for on finished work.
+                quoteChangedTick++
                 scope.launch { runCatching { refreshEvents() } }
             }
             "quote.updated" -> {
@@ -1276,7 +1283,7 @@ class ThreadController(
         scope.launch {
             try {
                 outboxCoordinator.setTaskDone(companyId, null, message.id, turningOn, conversationId)
-                if (message.has_task) refreshTasks()
+                if (message.has_task) workChanged()
                 runCatching { refreshEvents() }
             } catch (cause: Exception) {
                 replaceMessage(message)
@@ -1773,6 +1780,7 @@ class ThreadController(
         scope.launch {
             try {
                 outboxCoordinator.setTaskDone(companyId, task.id, task.message_id, turningOn, conversationId)
+                taskChangedTick++
                 if (turningOn) {
                     offerUndo(say("contactsTasks.markedDone")) {
                         val now = (conversationTasks as? LoadState.Ready)?.value?.firstOrNull { it.id == task.id }

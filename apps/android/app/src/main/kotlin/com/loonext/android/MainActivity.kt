@@ -1,6 +1,7 @@
 package com.loonext.android
 
 import com.loonext.android.features.foryou.needsYou
+import com.loonext.android.features.thread.PaymentPrefill
 import com.loonext.android.ui.common.AppSnackbarHost
 import com.loonext.android.ui.common.PaperIconButton
 import com.loonext.android.ui.common.IconSize
@@ -158,6 +159,7 @@ import com.loonext.android.ui.common.aboveNoticeFloor
 import com.loonext.android.ui.common.contentMaxWidth
 import com.loonext.android.ui.common.imeHost
 import com.loonext.android.ui.theme.LoonextTheme
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.currentCoroutineContext
@@ -176,6 +178,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.loonext.android.ui.common.ConnectionNotice
 import com.loonext.android.ui.common.asButton
 import com.loonext.android.ui.common.noticeHost
 
@@ -693,6 +696,8 @@ private fun ReadyShell(
     var sheetOpen by remember { mutableStateOf(false) }
     var sharePicker by remember(companyId) { mutableStateOf<IncomingShare?>(null) }
     var shareForThread by remember(companyId) { mutableStateOf<Pair<String, IncomingShare>?>(null) }
+    /** The conversation that is about to open, and the work whose money it asks for (D338, D345). */
+    var askForThread by remember(companyId) { mutableStateOf<Pair<String, PaymentPrefill>?>(null) }
     val offline by graph.connectionWatch.offline.collectAsStateWithLifecycle()
     val waitingToSend by remember(graph) { graph.outbox.rows.map { rows -> rows.any { !it.blocked } } }
         .collectAsStateWithLifecycle(initialValue = false)
@@ -708,6 +713,10 @@ private fun ReadyShell(
         }
     }
     fun push(route: Overlay) = routeStack.add(route)
+    fun askForPayment(conversationId: String, about: PaymentPrefill) {
+        askForThread = conversationId to about
+        push(Overlay.Thread(conversationId))
+    }
     fun openTrash() { if (routeStack.lastOrNull() !is Overlay.Trash) push(Overlay.Trash) }
     fun openDialer(number: String) {
         routeStack.clear()
@@ -922,6 +931,11 @@ private fun ReadyShell(
                 it.count,
             )
         }
+        // D352: not part of this effect, which starts again at every change.
+        if (MemberRole.canReadConversations(hydratedMe.memberships.firstOrNull { it.company_id == companyId }?.role)) {
+            val today = LocalDate.now(workspaceZone(hydratedMe.company?.timezone))
+            graph.appScope.launch { graph.myDay.keep(companyId, me.user_id, today) }
+        }
     }
     LaunchedEffect(companyId) {
         graph.realtime.events.collect { event ->
@@ -930,6 +944,11 @@ private fun ReadyShell(
             when (event.event.substringBefore('.')) {
                 "message", "conversation", "task", "call", "registration", "port" -> countsKey++
                 "read" -> if (myRead) countsKey++
+                // D352: a customer kept for no signal is read again, and goes when they were deleted.
+                "contact" -> {
+                    val id = (event.payload["contact_id"] as? JsonPrimitive)?.contentOrNull
+                    graph.appScope.launch { if (graph.api.renewKeptContact(companyId, id)) graph.myDay.keepAgain() }
+                }
                 else -> Unit
             }
             if (myRead && event.event == "read.conversation" &&
@@ -1038,6 +1057,7 @@ private fun ReadyShell(
                     onOpenThread = { conversationId, highlightMessageId, findQuery ->
                         push(Overlay.Thread(conversationId, highlightMessageId, findQuery))
                     },
+                    onAskForPayment = ::askForPayment,
                     onOpenTask = { push(Overlay.Task(it)) },
                     onOpenContact = { push(Overlay.Contact(it)) },
                     onOpenNotifications = { push(Overlay.Notifications) },
@@ -1179,6 +1199,8 @@ private fun ReadyShell(
                         conversationId = active.conversationId,
                         highlightMessageId = active.highlightMessageId,
                         findQuery = active.findQuery,
+                        askFor = askForThread?.takeIf { it.first == active.conversationId }?.second,
+                        onAsked = { askForThread = null },
                         incomingShare = shareForThread?.takeIf { it.first == active.conversationId }?.second,
                         onShareConsumed = { shareForThread = null },
                         onBack = { pop() },
@@ -1203,6 +1225,7 @@ private fun ReadyShell(
                         onOpenConversation = { conversationId, messageId ->
                             push(Overlay.Thread(conversationId, messageId))
                         },
+                        onAskForPayment = ::askForPayment,
                         // #690: a chip or a link in the task opens its target.
                         onOpenTask = { push(Overlay.Task(it)) },
                         onOpenContact = { push(Overlay.Contact(it)) },
@@ -1430,21 +1453,7 @@ private fun ReadyShell(
 
 @Composable
 private fun ReadyShellFrame(connectionNotice: String?, content: @Composable BoxScope.() -> Unit) {
-    val insets = if (connectionNotice != null) Modifier.statusBarsPadding() else Modifier
-    Column(Modifier.fillMaxSize().then(insets)) {
-        if (connectionNotice != null) {
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text(
-                    connectionNotice,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), content = content)
-    }
+    ConnectionNotice(connectionNotice, if (connectionNotice != null) Modifier.statusBarsPadding() else Modifier, content)
 }
 
 @Composable

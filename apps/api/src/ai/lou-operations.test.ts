@@ -36,6 +36,7 @@ import {
   LOU_REACHES,
   LOU_SETTINGS_AUTOMATIC_TEXTS,
   LOU_SETTINGS_PAGES,
+  LOU_THEIRS_SHOWN,
   LOU_UNDO_WORDS,
   louCheckRequest,
   louFieldsNotLous,
@@ -46,7 +47,9 @@ import {
   louPressFor,
   louReaches,
   louRequestShape,
+  louTheirsNumber,
   louWhere,
+  louWhereSentence,
 } from "./lou-operations";
 import type { LouOperation } from "./lou-operations";
 
@@ -359,7 +362,7 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     }
     // Only the page where the whole page is the setting, and no place at all only where no app has one.
     expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting?.endsWith(":*")).map((thing) => thing.setting)).toEqual(["ai:*"]);
-    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/attachments/:id/release"]);
+    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/attachments/:id/release"]);
     // The places the security review named, each on its own page.
     const at = (op: string): string | null => {
       const thing = louKeptOut(op);
@@ -452,6 +455,24 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     "Leaving the workspace": { file: "team.ts", asks: /teamRoutes\.delete\("\/members\/me"[\s\S]{0,900}?if \(membership\.role === "owner"\) \{\n\s*return errorResponse\(/u, needs: "not_the_owner" },
     "Deleting their account": { file: "account.ts", asks: /if \(preview\.blocked_by === "owner"\) \{/u, needs: "not_the_owner" },
   };
+
+  it("has for every thing what a person is told it is, in both languages, and nothing for a thing that is gone", () => {
+    expect(Object.keys(LOU_THEIRS_SHOWN).toSorted()).toEqual(LOU_KEPT_OUT_THINGS.map((thing) => thing.says).toSorted());
+    for (const [says, [en, fr]] of Object.entries(LOU_THEIRS_SHOWN)) {
+      for (const shown of [en, fr]) {
+        expect(shown, says).toMatch(/^\p{Lu}[^.:!?]{2,90}$/u);
+        expect(shown.trim(), says).toBe(shown);
+      }
+      // Where the model's words speak of the person as they, the person's own say you.
+      expect(/\b(?:their own|to them|they will|their visits|their account$)\b/u.test(en), says).toBe(false);
+      expect(fr, says).not.toBe(en);
+    }
+    // The same sentence for a thing whoever asks by its number, and none for a thing with no place.
+    const release = LOU_KEPT_OUT_THINGS.find((thing) => thing.ops.includes("POST /v1/attachments/:id/release"));
+    expect(release === undefined ? "gone" : louWhereSentence(release, "owner")).toBeNull();
+    const numbers = LOU_KEPT_OUT_THINGS.map((thing) => louTheirsNumber(thing));
+    expect(numbers).toEqual(numbers.map((_, at) => at + 1));
+  });
 
   it("knows what a handler asks inside itself, by the line that asks", () => {
     for (const [says, inside] of Object.entries(INSIDE)) {

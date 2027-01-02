@@ -105,6 +105,7 @@ import type { TaskCompletion } from "../tasks/follow-ups";
 import { loadOnMyWay } from "../tasks/on-my-way";
 import { VISITS_EMBED, visitsOf } from "../tasks/visits-ahead";
 import type { TaskBooking } from "../tasks/visits-ahead";
+import { NO_MONEY, workMoney } from "../tasks/work-money";
 import { notifyTaskChangeSafely } from '../tasks/notify';
 import type { TaskChange } from '../tasks/notify';
 import { PRIORITY_RANK, prioritySchema, repeatSchema, scopeSchema, withLabelsAndRepeat, withLabelsAndRepeatOne } from '../tasks/repeat';
@@ -291,6 +292,8 @@ function applyTaskFilters<T>(query: T, filters: TaskFilters): T {
 
   if (filters.effectiveStatus === "open") {
     q = q.is(doneAtCol, null);
+    // A date of its own means it is finished, and the database finds the others by index.
+    if (doneAtCol === TASK_DONE_AT) q = q.is("done_at", null);
   } else if (filters.effectiveStatus === "done") {
     q = q.not(doneAtCol, "is", null);
   }
@@ -2688,6 +2691,16 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
   }
 
   const visits = visitsOf(booked ?? []);
+  const theirConversationId = row.conversation_id ?? theirTexts?.id ?? null;
+  const canText = (theirTexts?.level ?? viewerLevel) === "text" && roleHasCapability(c.get("role"), "conversations.send");
+  const money = done_state && canText
+    ? await workMoney(db, companyId, c.get("role"), {
+      id,
+      done_at: done_state,
+      message_id: row.independent_source === true ? null : row.message_id,
+      conversation_id: theirConversationId,
+    })
+    : NO_MONEY;
   return c.json({
     ...identity,
     viewer_level: viewerLevel,
@@ -2695,8 +2708,8 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     on_my_way: done ? null : await loadOnMyWay(getEnv(c.env), db, {
       companyId,
       userId: c.get("userId"),
-      conversationId: row.conversation_id ?? theirTexts?.id ?? null,
-      canText: (theirTexts?.level ?? viewerLevel) === "text" && roleHasCapability(c.get("role"), "conversations.send"),
+      conversationId: theirConversationId,
+      canText,
       visits,
       now: new Date(),
     }),
@@ -2705,6 +2718,7 @@ tasksRoutes.get("/tasks/:id", requireCapability("conversations.read"), async (c)
     source_call: publicSourceCall(source_call),
     attachments: attachmentUnions.get(id) ?? [],
     photo_share: canShare ? photoShare : null,
+    ...money,
     next_task: done && neighbour ? { id: neighbour.id, due_on: neighbour.due_on, due_at: neighbour.due_at, scheduled_at: neighbour.scheduled_at } : null,
     last_task: !done && neighbour && labelled.repeat?.kind === "after_done" ? { id: neighbour.id, done_at: neighbour.done_state } : null,
     activity,

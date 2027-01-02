@@ -305,6 +305,21 @@ struct TaskVisit: Codable, Sendable {
     let assignee_ids: [String]
 }
 
+/// What is left to ask for about a finished task, and where the form for it opens (D338).
+struct TaskToBill: Codable, Sendable {
+    let quote_id: String
+    let conversation_id: String
+    let amount_cents: Int
+    let currency: String
+    let description: String
+}
+
+struct TaskSettled: Codable, Sendable {
+    let quote_id: String
+    let amount_cents: Int
+    let currency: String
+}
+
 struct NextTask: Codable, Sendable {
     let id: String
     var due_on: String?
@@ -358,6 +373,14 @@ struct TaskDetail: Codable, Sendable {
     var visits: [TaskVisit]? = nil
     /// Finished, and it comes back: the next one nobody has done.
     var next_task: NextTask? = nil
+    /// Finished, and nobody has asked for this much of what they agreed to.
+    var to_bill: TaskToBill? = nil
+    /// Once nothing is left to bill: the last thing that was asked for it.
+    var payment: PaymentRequest? = nil
+    /// Or that somebody said so.
+    var settled: TaskSettled? = nil
+    /// Or that nobody quoted or asked for it: the conversation where its money can be asked for (D345).
+    var ask_in: String? = nil
     /// Open, and done before: the last time it was.
     var last_task: LastTask? = nil
     /// On the day of the visit. Nil when there is nothing to say, and withheld at 'none'.

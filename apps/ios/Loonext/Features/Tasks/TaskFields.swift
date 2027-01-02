@@ -51,6 +51,8 @@ struct TaskFieldValues {
     /// When it was finished, and by whom. There is nothing left to plan about it then, so its due date goes.
     var finished: TaskWhen?
     var finishedBy: AssigneeFace?
+    /// Where the price they agreed to stands: to bill, owed, paid or let go (D338).
+    var money: TaskMoney?
     /// The one to do next, once this one is finished.
     var nextOne: OtherTask?
     /// The last time it was done, on the one that came after.
@@ -63,6 +65,12 @@ struct TaskFieldActions {
     var book: (@MainActor (VisitAhead?) -> Void)?
     /// Has the finished work done again, that many months from now.
     var again: (@MainActor (Int) -> Void)?
+    /// Asks for the money of finished work. Nil until it is known how.
+    var bill: NextStep?
+    /// The same for work nobody quoted (D345). Busy until it is known how, and its place is kept.
+    var askForWork: NextStep?
+    /// What else can be done about that money, such as writing down that they paid.
+    var money: [LineAction] = []
     let setDue: @MainActor (TaskDue?) -> Void
     let setPeople: @MainActor ([String]) -> Void
     /// Nil when the text or call a task came from decides its customer.
@@ -206,6 +214,31 @@ struct TaskFields: View {
                     ["when": words(done), "name": name ?? ""]
                 ))
             }
+        }
+        if let money = values.money {
+            TaskRowWithActions(isLate: money.tone == .late) {
+                moneyRow(money)
+            } actions: {
+                if let bill = actions.bill { NextStepButton(step: bill, tone: .good) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moneyRow(_ money: TaskMoney) -> some View {
+        let isLate = money.tone == .late
+        let ink = isLate ? LeadTone.late.ink : BrandColor.ink
+        let quiet = isLate ? ink : BrandColor.muted600
+        let signs: [MoneyLine.Tone: Color] = [.failed: BrandColor.destructive, .alert: NoteAmber.ink]
+        let words = actions.money.isEmpty ? Text(money.title) : titleWithArrow(money.title, "chevron.down", color: quiet)
+        let row = TaskRow(icon: money.symbol, iconColor: signs[money.tone] ?? quiet) { words.foregroundStyle(ink) }
+        if actions.money.isEmpty {
+            row
+        } else {
+            Menu { LineActionButtons(actions: actions.money) } label: { row }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel(money.title)
         }
     }
 
@@ -487,11 +520,19 @@ struct TaskFields: View {
                     TaskAddLabel(title: text("contactsTasks.assignSomeone"), icon: "person.2")
                 }
             }
+            if let ask = actions.askForWork {
+                Button { ask.actions.first?.onSelect() } label: {
+                    TaskAddLabel(title: ask.label, icon: "banknote")
+                }
+                .disabled(ask.isBusy)
+                .opacity(ask.isBusy ? 0 : 1)
+                .accessibilityHidden(ask.isBusy)
+            }
             if values.repeatRule == nil {
                 if !values.isDone {
                     repeatMenu { TaskAddLabel(title: text("contactsTasks.repeat"), icon: "repeat") }
-                } else if let again = actions.again {
-                    againMenu(again)
+                } else if !againWaits, let again = actions.again {
+                    againMenu(again) { TaskAddLabel(title: text("contactsTasks.doAgain"), icon: "repeat") }
                 }
             }
             if hasMore {
@@ -506,6 +547,11 @@ struct TaskFields: View {
     /// A task that isn't made yet has no visit to book, so the day it's due comes first.
     private var offersDue: Bool { isForm && values.due == nil }
 
+    /// Money comes first, so with something else to hold it waits behind "More".
+    private var againWaits: Bool {
+        values.isDone && values.repeatRule == nil && actions.askForWork != nil && hasMore
+    }
+
     private var hasMore: Bool {
         let isComplete = !values.address.isEmpty && !values.notes.isEmpty && !values.labels.isEmpty
         let hasCustomer = values.customer != nil || actions.setCustomer == nil
@@ -516,6 +562,9 @@ struct TaskFields: View {
     /// What few tasks need, out of the way until it's asked for.
     @ViewBuilder
     private var more: some View {
+        if againWaits, let again = actions.again {
+            againMenu(again) { Label(text("contactsTasks.doAgain"), systemImage: "repeat") }
+        }
         if !values.isDone, let addChecklist = actions.addChecklist {
             Button(text("contactsTasks.checklist"), systemImage: "checklist", action: addChecklist)
         }
@@ -580,8 +629,12 @@ struct TaskFields: View {
     }
 
     /// Finished work that is worth doing again later: a yearly service, a check after the winter.
-    private func againMenu(_ again: @escaping @MainActor (Int) -> Void) -> some View {
-        Menu {
+    private func againMenu<Shown: View>(
+        _ again: @escaping @MainActor (Int) -> Void,
+        @ViewBuilder label: () -> Shown
+    ) -> some View {
+        let shown = label()
+        return Menu {
             ForEach(taskAgainAfter, id: \.self) { months in
                 Button(
                     months == 12
@@ -590,7 +643,7 @@ struct TaskFields: View {
                 ) { again(months) }
             }
         } label: {
-            TaskAddLabel(title: text("contactsTasks.doAgain"), icon: "repeat")
+            shown
         }
     }
 

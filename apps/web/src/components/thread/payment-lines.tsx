@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, Banknote, CircleAlert, Send, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Ban, CircleAlert, Hourglass, Send, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import {
@@ -49,8 +49,9 @@ export function isWorthShowing(
 }
 
 const ICONS: Record<PaymentRequestState, LucideIcon> = {
-  requested: Banknote,
-  expired: Banknote,
+  // The next step is theirs. The banknote is for work nobody has asked the money for yet.
+  requested: Hourglass,
+  expired: Hourglass,
   paid: BadgeCheck,
   cancelled: Ban,
   refunded: TriangleAlert,
@@ -76,28 +77,26 @@ export function owedTitle(row: PaymentRequest, now: number, t: Translate): strin
   return t(days === 1 ? "thread.leadOwedDay" : "thread.leadOwedDays", { amount, days: String(days) });
 }
 
-/** What this customer owes, and what they have just paid. */
-export function usePaymentLines(
-  conversationId: string,
+/** What a payment says and what can be done about it, the same in the conversation and on its task. */
+export function usePaymentLine(
   /** Puts words in the message box, for them to read before they go. */
   onWrite?: (text: string) => void,
-): MoneyLine[] {
+): (row: PaymentRequest) => MoneyLine {
   const t = useT();
   const { role } = useActiveCompany();
   // Somebody who can only read sees the money and can't act on it (#315).
   const canAct = roleHasCapability(role, "conversations.send");
-  const requests = usePaymentRequests(conversationId);
   const actions = usePaymentActions();
   const retry = useRetryMessage();
   const now = useNow();
 
-  return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row): MoneyLine => {
+  return (row) => {
     const can = (action: string) => row.allowed_actions?.includes(action) ?? false;
     const owed = can("mark_paid");
     const failed = row.failed_text;
     const ways = owed ? paidWays(t, (way) => actions.markPaid(row, way)) : [];
     const again: LineAction[] = failed?.send_again && canAct
-      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate({ conversationId, messageId: failed.message_id }) }]
+      ? [{ id: "again", label: t("thread.sendAgain"), onSelect: () => retry.mutate({ conversationId: row.conversation_id, messageId: failed.message_id }) }]
       : [];
     // Paid anyway, while the text that asked for it goes out again.
     const more: LineAction[] = again.length > 0 ? ways : [];
@@ -106,9 +105,9 @@ export function usePaymentLines(
     if (receipt && canAct && onWrite) {
       more.push({ id: "receipt", label: t("payments.textReceipt"), afterClose: true, onSelect: () => onWrite(receipt) });
     }
-    if (can("mark_unpaid")) more.push({ id: "unpaid", label: t("payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
+    if (can("mark_unpaid")) more.push({ id: "unpaid", label: t(row.state === "cancelled" ? "payments.owedAgain" : "payments.notPaid"), onSelect: () => actions.markUnpaid(row) });
     if (row.allowed_actions?.includes("cancel") ?? (canAct && paymentRequestCancellable(row))) {
-      more.push({ id: "cancel", label: t("payments.cancelRequest"), destructive: true, onSelect: () => actions.cancel(row) });
+      more.push({ id: "cancel", label: t("payments.cancelRequest"), onSelect: () => actions.cancel(row) });
     }
     function nextStep() {
       if (again.length > 0) return { label: retry.isPending ? t("quotes.sending") : again[0].label, busy: retry.isPending, actions: again };
@@ -125,7 +124,14 @@ export function usePaymentLines(
       main: nextStep(),
       more,
     };
-  });
+  };
+}
+
+/** What this customer owes, and what they have just paid. */
+export function usePaymentLines(conversationId: string, onWrite?: (text: string) => void): MoneyLine[] {
+  const requests = usePaymentRequests(conversationId);
+  const lineOf = usePaymentLine(onWrite);
+  return (requests.data?.payment_requests ?? []).filter((row) => isWorthShowing(row)).map((row) => lineOf(row));
 }
 
 /** Reminded, and too soon to do it again. */

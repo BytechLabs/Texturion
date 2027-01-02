@@ -207,6 +207,7 @@ class AppGraph(
     val contactsRepo = ContactsRepository(api)
     val notificationsRepo = NotificationsRepository(api)
     val searchRepo = SearchRepository(api)
+    internal val myDay = com.loonext.android.features.tasks.MyDay(api)
     val outbox: OutboxCoordinator = OutboxCoordinator(
         store = Outbox(app),
         repository = MessagingRepository(api),

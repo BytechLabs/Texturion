@@ -66,6 +66,13 @@ final class OfflineReadCacheTests: XCTestCase {
         XCTAssertTrue(isOfflineRead(path: "/v1/tasks", query: ["assigned_user_id": "member"], userId: "member"))
         XCTAssertFalse(isOfflineRead(path: thread + "/messages", query: ["cursor": "older"], userId: "member"))
         XCTAssertFalse(isOfflineRead(path: "/v1/conversations", query: ["is_spam": "true"], userId: "member"))
+        XCTAssertTrue(isOfflineRead(path: "/v1/planner", query: PlannerWeek.query(day: "2027-01-04"), userId: "member"))
+        XCTAssertTrue(isOfflineRead(path: "/v1/contacts/aaaa0000-0000-4000-8000-000000000003", query: [:], userId: "member"))
+        XCTAssertTrue(isOfflineRead(path: "/v1/members", query: [:], userId: "member"))
+        XCTAssertFalse(isOfflineRead(path: "/v1/contacts", query: ["limit": "50", "sort": "name"], userId: "member"))
+        XCTAssertFalse(isOfflineRead(
+            path: "/v1/planner", query: PlannerWeek.query(day: "2027-01-04", task: "a-task"), userId: "member"
+        ))
         XCTAssertFalse(isOfflineRead(path: "/v1/tasks", query: ["assigned_user_id": "other"], userId: "member"))
         XCTAssertFalse(isOfflineRead(path: "/v1/attachments/private/url", query: [:], userId: "member"))
     }

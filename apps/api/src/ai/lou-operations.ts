@@ -102,6 +102,7 @@ import {
   declineSchema as quotesDeclineSchema,
   editDraftSchema as quotesEditDraftSchema,
   remindersSchema as quotesRemindersSchema,
+  settledSchema as quotesSettledSchema,
 } from "../routes/quotes";
 import {
   createSchema as savedViewsCreateSchema,
@@ -315,7 +316,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/on-call", "careful", "team.manage", "Put somebody on call for a stretch of time.", onCallShiftSchema),
   row("DELETE /v1/on-call/:id", "careful", "team.manage", "Take an on-call shift away.", null),
   row("POST /v1/payment-requests/:id/paid", "customer_or_money", "conversations.send", "Mark a payment request as paid.", moneyOwedPaidSchema),
-  row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Mark a payment request as not paid after all.", null),
+  row("POST /v1/payment-requests/:id/unpaid", "customer_or_money", "conversations.send", "Money is still owed after all: take back a payment marked by hand, or a request somebody called off.", null),
   row("POST /v1/payment-requests/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder to pay.", null),
   row("POST /v1/conversations/:id/payment-requests", "customer_or_money", "conversations.send", "Ask a customer for a payment by text.", paymentsCreateSchema),
   row("POST /v1/payment-requests/:id/cancel", "customer_or_money", "conversations.send", "Cancel a payment request.", null),
@@ -332,6 +333,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/quotes/:id/send", "customer_or_money", "conversations.send", "Text a quote to the customer.", null),
   row("POST /v1/quotes/:id/remind", "customer_or_money", "conversations.send", "Text the customer a reminder about a quote.", null),
   row("POST /v1/quotes/:id/reminders", "customer_or_money", "conversations.send", "Start or stop the reminders a quote sends by itself.", quotesRemindersSchema),
+  row("POST /v1/quotes/:id/settled", "customer_or_money", "conversations.send", "Say that finished work has nothing more to be paid for, or take that back.", quotesSettledSchema),
   row("POST /v1/scheduled-messages", "customer_or_money", "conversations.send", "Schedule a text to a customer for later.", scheduledMessagesScheduleSchema),
   row("POST /v1/scheduled-messages/send", "customer_or_money", "conversations.send", "Send the texts a change to a task offered.", scheduledMessagesSendSchema),
   row("POST /v1/scheduled-messages/drop", "customer_or_money", "conversations.send", "Don't send the texts a change to a task offered.", scheduledMessagesDropSchema),
@@ -487,9 +489,9 @@ export const LOU_PLACES = {
   trash: [`the ${LOU_APP_PAGES.trash[0]}`, `la ${LOU_APP_PAGES.trash[1]}`],
   for_you: [`the ${LOU_APP_PAGES.for_you[0]} page`, `la page ${LOU_APP_PAGES.for_you[1]}`],
   call: ["the Call button, or the call itself while it is on", "le bouton Appeler, ou l'appel lui-même pendant qu'il est en cours"],
-  invitation: ["the link in their invitation", "le lien dans leur invitation"],
+  invitation: ["the link in the invitation", "le lien dans l'invitation"],
   app_asking: ["the page that app opens when it asks to connect", "la page que cette application ouvre quand elle demande à se connecter"],
-  emailed_link: ["the link Loonext emailed them for it", "le lien que Loonext leur a envoyé par courriel"],
+  emailed_link: ["the link Loonext emailed for it", "le lien que Loonext a envoyé par courriel pour cela"],
   signing_in: ["the sign-in page", "la page de connexion"],
   signing_up: ["signing up", "l'inscription"],
   closed_workspace: ["the page a closed workspace opens with", "la page qui s'ouvre quand l'espace est fermé"],
@@ -612,7 +614,8 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
 
   theirs("keys_and_apps", "API keys", "apiKeys:api-key-create", ["POST /v1/api-keys", "DELETE /v1/api-keys/:id"]),
   theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
-  theirs("keys_and_apps", "Disconnecting a connected app", "webhooks:webhook-add", ["POST /v1/app-connections/:id/disconnect"]),
+  // No app has a list of connected apps yet, so Lou names no place. Anybody may disconnect an app that works for them.
+  theirs("keys_and_apps", "Disconnecting a connected app", null, ["POST /v1/app-connections/:id/disconnect"]),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
@@ -738,6 +741,98 @@ export function louWhere(
   if (needs === null || roleHasCapability(role, needs)) return { where, who: null, first };
   const can = MEMBER_ROLES.filter((each) => roleHasCapability(each, needs)).map((each) => ROLE_NAMES[each][at]);
   return { where, who: either(can, locale === "fr" ? "ou" : "or"), first };
+}
+
+/**
+ * Each thing as it is said to the person, in their language. `says` above is for the
+ * model, and speaks of the person as "they": the sentence a person reads says "you".
+ * Keyed by `says`, and a test holds the two lists to each other.
+ */
+export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
+  "Their own name, language and theme": ["Your name, language and theme", "Votre nom, votre langue et votre thème"],
+  "Two-step sign-in on their own account": ["Two-step sign-in on your account", "La double authentification de votre compte"],
+  "Signing in with a recovery code": ["Signing in with a recovery code", "Se connecter avec un code de récupération"],
+  "Signing one of their own devices out": ["Signing one of your devices out", "Déconnecter l'un de vos appareils"],
+  "Deleting their account": ["Deleting your account", "Supprimer votre compte"],
+  "Confirming a colleague who is getting their account back": ["Confirming a colleague who is getting their account back", "Confirmer un collègue qui récupère son compte"],
+  "Starting the subscription": ["Starting the subscription", "Démarrer l'abonnement"],
+  "The card on file and the invoices": ["The card on file and the invoices", "La carte enregistrée et les factures"],
+  "Changing the plan": ["Changing the plan", "Changer de forfait"],
+  "Cancelling the subscription": ["Cancelling the subscription", "Annuler l'abonnement"],
+  "Paying for a year at once": ["Paying for a year at once", "Payer une année d'un coup"],
+  "Pausing the plan, or starting it again": ["Pausing the plan, or starting it again", "Mettre le forfait en pause, ou le reprendre"],
+  "Taking back a number that is held": ["Taking back a number that is held", "Reprendre un numéro retenu"],
+  "Add-ons to the plan": ["Add-ons to the plan", "Les options du forfait"],
+  "Exporting the usage": ["Exporting the usage", "Exporter l'utilisation"],
+  "Putting away the ask to recommend Loonext": ["Putting away the ask to recommend Loonext", "Masquer l'invitation à recommander Loonext"],
+  "Starting a new workspace": ["Starting a new workspace", "Créer un nouvel espace de travail"],
+  "Closing the workspace": ["Closing the workspace", "Fermer l'espace de travail"],
+  "Opening a closed workspace again": ["Opening a closed workspace again", "Rouvrir un espace de travail fermé"],
+  "Making everybody use two-step sign-in": ["Making everybody use two-step sign-in", "Exiger la double authentification pour tout le monde"],
+  "Leaving the workspace": ["Leaving the workspace", "Quitter l'espace de travail"],
+  "Handing the workspace to somebody else": ["Handing the workspace to somebody else", "Transmettre l'espace de travail à quelqu'un d'autre"],
+  "Taking over a workspace that is handed to them, or calling that off": ["Taking over a workspace that is handed to you, or calling that off", "Reprendre un espace de travail qu'on vous transmet, ou y renoncer"],
+  "Inviting somebody, and changing or sending an invitation again": ["Inviting somebody, and changing or sending an invitation again", "Inviter quelqu'un, et modifier ou renvoyer une invitation"],
+  "Accepting an invitation": ["Accepting an invitation", "Accepter une invitation"],
+  "Changing somebody's role": ["Changing somebody's role", "Changer le rôle de quelqu'un"],
+  "Signing a colleague's devices out": ["Signing a colleague's devices out", "Déconnecter les appareils d'un collègue"],
+  "Who may use which number": ["Who may use which number", "Qui peut utiliser quel numéro"],
+  "Getting a new number": ["Getting a new number", "Obtenir un nouveau numéro"],
+  "Giving a number up": ["Giving a number up", "Abandonner un numéro"],
+  "Choosing another number for one that could not be set up": ["Choosing another number for one that could not be set up", "Choisir un autre numéro à la place d'un numéro qui n'a pas pu être configuré"],
+  "Bringing a number over from another phone company": ["Bringing a number over from another phone company", "Transférer un numéro depuis un autre opérateur"],
+  "Calling off bringing a number over": ["Calling off bringing a number over", "Annuler le transfert d'un numéro"],
+  "Registering to text in the United States": ["Registering to text in the United States", "S'enregistrer pour envoyer des textos aux États-Unis"],
+  "Turning texting to the United States on": ["Turning texting to the United States on", "Activer les textos vers les États-Unis"],
+  "Adding texting to a landline": ["Adding texting to a landline", "Ajouter les textos à une ligne fixe"],
+  "Calling off adding texting to a landline": ["Calling off adding texting to a landline", "Annuler l'ajout des textos à une ligne fixe"],
+  "The account that customers' payments are paid into": ["The account that customers' payments are paid into", "Le compte sur lequel les paiements des clients sont versés"],
+  "API keys": ["API keys", "Les clés API"],
+  "Letting another app connect": ["Letting another app connect", "Autoriser une autre application à se connecter"],
+  "Disconnecting a connected app": ["Disconnecting a connected app", "Déconnecter une application connectée"],
+  "Connecting a calendar, or taking one off": ["Connecting a calendar, or taking one off", "Connecter un calendrier, ou en retirer un"],
+  "The link that shows their visits in a calendar app": ["The link that shows your visits in a calendar app", "Le lien qui affiche vos visites dans une application de calendrier"],
+  "The key of the website's Text us button": ["The key of the website's Text us button", "La clé du bouton de textos de votre site web"],
+  "Webhooks": ["Webhooks", "Les webhooks"],
+  "Letting a file through again that somebody reported as harmful": ["Letting a file through again that somebody reported as harmful", "Laisser passer de nouveau un fichier signalé comme nuisible"],
+  "What AI may do in the workspace": ["What AI may do in the workspace", "Ce que l'IA peut faire dans l'espace de travail"],
+  "A customer's wish not to be texted, on the customer": ["A customer's wish not to be texted, on the customer", "Le souhait d'un client de ne plus recevoir de textos, sur sa page"],
+  "A customer's wish not to be texted, in a conversation": ["A customer's wish not to be texted, in a conversation", "Le souhait d'un client de ne plus recevoir de textos, dans une conversation"],
+  "Erasing a customer for good": ["Erasing a customer for good", "Effacer un client pour de bon"],
+  "Deleting something in the Trash for good": ["Deleting something in the Trash for good", "Supprimer pour de bon un élément de la corbeille"],
+  "Deleting a recorded voicemail greeting": ["Deleting a recorded voicemail greeting", "Supprimer un message d'accueil enregistré"],
+  "Importing customers from a file or an address book": ["Importing customers from a file or an address book", "Importer des clients depuis un fichier ou un carnet d'adresses"],
+  "One customer's whole history as a file": ["One customer's whole history as a file", "Tout l'historique d'un client dans un fichier"],
+  "Exporting the workspace's data": ["Exporting the workspace's data", "Exporter les données de l'espace de travail"],
+  "Saying that they will call back about an emergency alert": ["Saying that you will call back about an emergency alert", "Dire que vous rappellerez au sujet d'une alerte d'urgence"],
+  "Recording that a customer said yes to a quote": ["Recording that a customer said yes to a quote", "Noter qu'un client a dit oui à une soumission"],
+  "A message to Loonext's support": ["A message to Loonext's support", "Un message à l'assistance de Loonext"],
+  "Calling somebody, and anything on a call that is on": ["Calling somebody, and anything on a call that is on", "Appeler quelqu'un, et tout ce qui se fait pendant un appel en cours"],
+  "Recording a voicemail greeting": ["Recording a voicemail greeting", "Enregistrer un message d'accueil"],
+};
+
+/**
+ * The sentence a person reads for a thing Lou never does: what it is, and where they do
+ * it, with who can where their role cannot and what an owner does first. Null for a thing
+ * no app has a place for. Every word is the server's: the thing's name, the roles and the
+ * place as that person's screen names it. A model chooses which thing and writes none of it.
+ */
+export function louWhereSentence(thing: LouKeptOutThing, role: MemberRole, locale: "en" | "fr" = "en"): string | null {
+  const { where, who, first } = louWhere(thing, role, locale);
+  const named = Object.hasOwn(LOU_THEIRS_SHOWN, thing.says) ? LOU_THEIRS_SHOWN[thing.says] : undefined;
+  if (where === null || named === undefined) return null;
+  const what = named[locale === "fr" ? 1 : 0];
+  if (locale === "fr") {
+    if (first !== null) return `${what} : ${first}. Ensuite : ${where}.`;
+    return who === null ? `${what} : ${where}.` : `${what}, c'est pour ${who} : ${where}.`;
+  }
+  if (first !== null) return `${what}: ${first}. Then: ${where}.`;
+  return who === null ? `${what}: ${where}.` : `${what} is for ${who}: ${where}.`;
+}
+
+/** The number a thing is told and named by, as in `T9`: its place in the list. */
+export function louTheirsNumber(thing: LouKeptOutThing): number {
+  return LOU_KEPT_OUT_THINGS.indexOf(thing) + 1;
 }
 
 /**
@@ -893,6 +988,49 @@ export function louRequestShape(operation: LouOperation): {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The one kind of plain value a place in a schema takes, apart from nothing: a true-or-false, a whole number or a number. Null where it takes anything else too. */
+function onlyKind(shape: unknown): "boolean" | "integer" | "number" | null {
+  if (!isRecord(shape) || "anyOf" in shape || "oneOf" in shape || "allOf" in shape || "not" in shape || "$ref" in shape) return null;
+  const types = (Array.isArray(shape.type) ? shape.type : [shape.type]).filter((type) => type !== "null");
+  const [only] = types;
+  return types.length === 1 && (only === "boolean" || only === "integer" || only === "number") ? only : null;
+}
+
+/** Exactly the two words, and a number written the one plain way: no spaces, no sign but a minus, no exponent. */
+const SAID = {
+  boolean: /^(?:true|false)$/u,
+  integer: /^-?(?:0|[1-9]\d{0,14})$/u,
+  number: /^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,6})?$/u,
+} as const;
+
+function typedBy(shape: unknown, value: unknown, depth = 0): unknown {
+  if (depth > 12 || !isRecord(shape)) return value;
+  if (typeof value === "string") {
+    const kind = onlyKind(shape);
+    if (kind === null || !SAID[kind].test(value)) return value;
+    return kind === "boolean" ? value === "true" : Number(value);
+  }
+  if (Array.isArray(value)) return shape.type === "array" && isRecord(shape.items) ? value.map((inner) => typedBy(shape.items, inner, depth + 1)) : value;
+  if (isRecord(value) && shape.type === "object" && isRecord(shape.properties)) {
+    const fields = shape.properties;
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, Object.hasOwn(fields, key) ? typedBy(fields[key], inner, depth + 1) : inner]));
+  }
+  return value;
+}
+
+/**
+ * A request as a model wrote it, with a true-or-false or a number that came in quotes read
+ * as what it says. Some models write every value of a free-form object as text, and the
+ * route would refuse `"true"` where it takes `true`. Only where the route's schema takes a
+ * true-or-false or a number there and nothing else: in a place that takes words too,
+ * "true" may be somebody's words and stays as written. Done before the request is checked,
+ * so the press, the card, the mark and the kept request all come from the one value.
+ */
+export function louTyped(operation: LouOperation, body: unknown, query: unknown = null): { readonly body: unknown; readonly query: unknown } {
+  const none: ReadonlySet<string> = new Set();
+  return { body: typedBy(shapeOf(operation.body, none), body), query: typedBy(shapeOf(operation.query, none), query) };
 }
 
 function carries(value: unknown, names: readonly string[], found: Set<string>, depth = 0): void {

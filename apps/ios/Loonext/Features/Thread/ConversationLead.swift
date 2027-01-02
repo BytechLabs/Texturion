@@ -21,6 +21,7 @@ func linesOf(_ body: String, hasMedia: Bool) -> Int {
 enum LeadKind: String, Codable, CaseIterable, Sendable {
     case disputed, today, undelivered, picked
     case toBook = "to_book"
+    case toBill = "to_bill"
     case owed, overdue, note, paid, draft, unanswered, offered, next, asked, sent
 
     /// It can wait: said with no colour and no button.
@@ -64,6 +65,8 @@ struct LeadQuote: Codable, Sendable {
     let status: String
     /// They said yes, and the work has no day and no times offered for it.
     let to_book: Bool
+    /// The work is done, and nobody has asked for all of its money.
+    let to_bill: Bool
     let can_send: Bool
     let can_remind: Bool
     /// The text with it never arrived.
@@ -111,6 +114,7 @@ private func leadId(_ kind: LeadKind, _ facts: LeadFacts) -> String? {
         return facts.payments.first { $0.undelivered }?.id ?? facts.quotes.first { $0.undelivered }?.id
     case .picked: return facts.offers?.first { $0.picked }?.task_id
     case .toBook: return facts.quotes.first { $0.to_book }?.id
+    case .toBill: return facts.quotes.first { $0.to_bill }?.id
     case .owed: return facts.payments.first { $0.late }?.id
     case .overdue: return facts.tasks.first { $0.overdue }?.id
     case .note:

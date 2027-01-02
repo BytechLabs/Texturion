@@ -20,6 +20,11 @@ create function pg_temp.waiting(p_task uuid) returns text language sql as $$
    where task_id = p_task and origin = 'correction' and status = 'held'
 $$;
 
+create function pg_temp.brought_back(p_record uuid, p_who uuid) returns text language sql as $$
+  select count(*)::text from public.record_activity
+   where record_id = p_record and kind = 'restored' and actor_type = 'member' and actor_id = p_who
+$$;
+
 -- `now()` stands still in one transaction. This is what tells two deletions apart.
 create function pg_temp.earlier(p_task uuid, p_ago interval) returns void language plpgsql as $$
 declare
@@ -71,6 +76,8 @@ declare
   service uuid := gen_random_uuid();
   gutters uuid := gen_random_uuid();
   porch uuid := gen_random_uuid();
+  roof uuid := gen_random_uuid();
+  roof_note uuid := gen_random_uuid();
   again uuid;
   series uuid;
   tomorrow timestamptz := date_trunc('hour', now()) + interval '30 hours';
@@ -269,6 +276,23 @@ begin
   perform pg_temp.want('DT-11 stopped', pg_temp.waiting(porch), null);
   perform public.api_restore_trash(company, owner_id, 'task', porch);
   perform pg_temp.want('DT-11', left(pg_temp.waiting(porch), 18), 'You''re booked with');
+
+  -- DT-12  A note that was made into a task belongs to it again.
+  insert into public.messages(id, company_id, conversation_id, direction, body, sent_by_user_id)
+  values (roof_note, company, thread, 'note', 'Look at the roof', owner_id);
+  insert into public.tasks(id, company_id, conversation_id, message_id, created_by_user_id, title)
+  values (roof, company, thread, roof_note, owner_id, 'Look at the roof');
+  update public.messages set task_id = roof where id = roof_note;
+  perform public.delete_task(company, roof, owner_id);
+  perform pg_temp.want('DT-12 let go', (select task_id::text from public.messages where id = roof_note), null);
+  perform public.api_restore_trash(company, owner_id, 'task', roof);
+  perform pg_temp.want('DT-12', (select task_id::text from public.messages where id = roof_note), roof::text);
+
+  -- DT-13  The history says who brought a task or a conversation back.
+  perform pg_temp.want('DT-13 a task', pg_temp.brought_back(roof, owner_id), '1');
+  perform public.api_trash_conversations(company, sam, array[thread]);
+  perform public.api_restore_trash(company, sam, 'conversation', thread);
+  perform pg_temp.want('DT-13 a conversation', pg_temp.brought_back(thread, sam), '1');
 end $$;
 
 rollback;

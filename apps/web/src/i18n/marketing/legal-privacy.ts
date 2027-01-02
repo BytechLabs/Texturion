@@ -8,7 +8,7 @@ export const legalPrivacyEn = {
     "How Loonext handles your data under PIPEDA and Quebec Law 25: US data processing named plainly, and a firm commitment that mobile numbers and SMS consent data are never sold or shared for third-party marketing.",
   title: "Privacy policy",
   breadcrumbLabel: "Privacy policy",
-  lastUpdated: "December 27, 2026",
+  lastUpdated: "January 2, 2027",
   summary:
     "We collect only what the service needs to run your inbox, including account details, the contacts and messages your business handles, and billing through Stripe. We store account and inbox data in the United States, and photos and other files in eastern North America. AI and map services can process data outside the United States. Mobile numbers and SMS consent data are never sold or shared with third parties for their own marketing. You can ask to see, correct, or delete your information at any time.",
 
@@ -66,6 +66,8 @@ export const legalPrivacyEn = {
     "**Your sign-in.** Held in the phone's own secure storage (the Keychain on iPhone, app-private storage on Android), so no other app can read it.",
   phoneRecent:
     "**Recent conversations, contacts and unread counts,** so the app opens to something rather than a spinner on a weak signal.",
+  phoneDay:
+    "**Your own visits of today and tomorrow,** each with its task, its notes and its customer, and the crew’s week in the Planner. So your day opens with no signal. They are encrypted on the phone. What nobody has opened for two weeks is removed the next time the app is used.",
   phoneOffline:
     "**Messages you sent while offline,** with any photos attached, until the phone gets signal and they go.",
   phoneDeleted:
@@ -134,7 +136,7 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
     "Comment Loonext traite vos données en vertu de la LPRPDE et de la Loi 25 du Québec : le traitement aux États-Unis annoncé clairement, et l'engagement ferme que les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des fins de marketing par des tiers.",
   title: "Politique de confidentialité",
   breadcrumbLabel: "Politique de confidentialité",
-  lastUpdated: "27 décembre 2026",
+  lastUpdated: "2 janvier 2027",
   summary:
     "Nous recueillons les données nécessaires au fonctionnement de votre boîte de réception, dont les renseignements du compte, les contacts et les messages que traite votre entreprise, ainsi que les données de facturation par Stripe. Nous stockons les données du compte et de la boîte de réception aux États-Unis, et les photos et autres fichiers dans l’est de l’Amérique du Nord. Les services d’IA et de cartographie peuvent traiter des données à l’extérieur des États-Unis. Les numéros de mobile et les données de consentement aux SMS ne sont jamais vendus ni transmis à des tiers pour leur propre marketing. Vous pouvez demander en tout temps à voir, à corriger ou à supprimer vos renseignements.",
 
@@ -192,6 +194,8 @@ export const legalPrivacyFr: Translated<typeof legalPrivacyEn> = {
     "**Votre connexion.** Conservée dans le stockage sécurisé du téléphone (le trousseau sur iPhone, le stockage privé de l'application sur Android), de sorte qu'aucune autre application ne peut la lire.",
   phoneRecent:
     "**Les conversations récentes, les contacts et les compteurs de messages non lus,** pour que l'application s'ouvre sur du contenu plutôt que sur un indicateur de chargement lorsque le signal est faible.",
+  phoneDay:
+    "**Vos propres visites d'aujourd'hui et de demain,** chacune avec sa tâche, ses notes et son client, et la semaine de l'équipe dans le Planificateur. Votre journée s'ouvre ainsi même sans signal. Elles sont chiffrées sur le téléphone. Ce que personne n'a ouvert depuis deux semaines est supprimé à la prochaine utilisation de l'application.",
   phoneOffline:
     "**Les messages que vous avez envoyés hors ligne,** avec leurs photos jointes, jusqu'à ce que le téléphone capte un signal et qu'ils partent.",
   phoneDeleted:

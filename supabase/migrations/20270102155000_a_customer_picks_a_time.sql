@@ -434,7 +434,8 @@ grant execute on function public.api_visit_offers(uuid, uuid, uuid) to service_r
 -- An answer doesn't wait for a calendar to agree: the time was chosen a moment ago.
 do $migration$
 declare
-  v_body text := pg_get_functiondef('public.api_fire_scheduled_message(uuid,integer,timestamptz)'::regprocedure);
+  -- By its name: where 20270102177000 ran first, it takes one more argument.
+  v_body text := pg_get_functiondef('public.api_fire_scheduled_message'::regproc);
   v_line text := 'if v_calendar_backed and not v_calendar_safe and v_hold_unverified and v_scheduled.approved_at is null then';
 begin
   if strpos(v_body, v_line) = 0 then raise exception 'api_fire_scheduled_message no longer has the line this changes'; end if;

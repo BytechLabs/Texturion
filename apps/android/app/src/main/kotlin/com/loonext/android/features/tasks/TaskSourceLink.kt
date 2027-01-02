@@ -56,9 +56,11 @@ fun taskSourceLink(
         )
     }
     val name = contactName?.trim()?.takeIf { it.isNotEmpty() }
+    val isOurs = (sourceMessageDirection ?: source?.direction) == "outbound"
+    val key = if (isOurs) "contactsTasks.linkFromOurText" else "contactsTasks.linkFromText"
     return TaskSourceLink(
         kind = TaskSourceKind.TEXT,
-        label = if (name != null) say("contactsTasks.linkFromText", "name" to name)
+        label = if (name != null) say(key, "name" to name)
         else say("contactsTasks.linkFromTextUnnamed"),
         conversationId = conversationId,
         messageId = anchor,

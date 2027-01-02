@@ -159,7 +159,7 @@ function OthersLine({ others, replyGoesTo, onSelectPhone }: {
   return (
     <p className="flex gap-1.5 px-1 text-[13px] text-app-muted">
       <Users className="mt-[3px] size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-      <span>
+      <span className="min-w-0 wrap-anywhere">
         {before}
         {pieces.map(({ before: joined, name, person }) => <Fragment key={person?.phone_e164 ?? "rest"}>{joined}{piece(name, person)}</Fragment>)}
         {after}{stop}{replyGoesTo !== null && ` ${t("thread.onlyCustomerGetsReply", { name: replyGoesTo })}`}

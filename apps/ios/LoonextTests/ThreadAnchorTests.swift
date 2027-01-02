@@ -77,6 +77,10 @@ final class ThreadAnchorTests: XCTestCase {
         )
     }
 
+    func testATextOfOursWentToTheCustomer() {
+        XCTAssertEqual(link(direction: "outbound")?.label, "From your text to Sam")
+    }
+
     func testATextNamesWhoItIsFrom() {
         let result = link()
         XCTAssertEqual(result?.label, "From a text from Sam")
