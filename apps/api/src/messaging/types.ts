@@ -56,6 +56,8 @@ export interface AttachmentSummary {
   id: string;
   content_type: string;
   size_bytes: number | null;
+  /** Set while a reported file is on hold (D349). */
+  quarantined_at?: string | null;
 }
 
 /**

@@ -79,6 +79,8 @@ import com.loonext.android.core.time.TimestampFormat
 import com.loonext.android.core.time.workspaceNow
 import com.loonext.android.features.calls.CallsRepository
 import com.loonext.android.features.calls.VoicemailPlayerRow
+import com.loonext.android.features.thread.FileHoldHost
+import com.loonext.android.features.thread.MessagingRepository
 import com.loonext.android.features.thread.QueuedKind
 import com.loonext.android.features.thread.asWaitingNote
 import com.loonext.android.features.thread.joinNames
@@ -220,16 +222,19 @@ internal fun TaskDetailScreen(
         }
         return
     }
-    TaskDetailContent(
-        graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
-        onChanged = { writes++ },
-        onBack = onBack,
-        onOpenConversation = onOpenConversation,
-        onOpenTask = onOpenTask,
-        onOpenContact = onOpenContact,
-        onOpenCall = onOpenCall,
-        modifier = modifier,
-    )
+    val repo = remember(graph) { MessagingRepository(graph.api) }
+    FileHoldHost(repo, companyId, me) {
+        TaskDetailContent(
+            graph, mutations, companyId, me, shown, editor, members, notes, links, references, freshness,
+            onChanged = { writes++ },
+            onBack = onBack,
+            onOpenConversation = onOpenConversation,
+            onOpenTask = onOpenTask,
+            onOpenContact = onOpenContact,
+            onOpenCall = onOpenCall,
+            modifier = modifier,
+        )
+    }
 }
 
 /** The visit whose form is open. Null in it books another, like the last one when there is one. */

@@ -28,6 +28,7 @@ class ConfirmDialogGuardTest {
             GuardException("features/settings/TagsCard.kt", rule, 2, "What a tag means: a form. Merge a tag: a radio choice of the target."),
             GuardException("features/settings/TemplatesSection.kt", rule, 1, "A template: a form."),
             GuardException("features/settings/GreetingRecorderControls.kt", rule, 2, "Calling-now steps with one Close button, and record-on-phone: a form."),
+            GuardException("features/thread/FileHold.kt", rule, 1, "Why a file is on hold, for somebody who can't release it: one Close button."),
             GuardException("features/tasks/TaskPlanningUi.kt", rule, 1, "A three-way choice with three buttons."),
             GuardException("ui/common/ListFilterHeader.kt", rule, 1, "Rename a view: a name field."),
         ),

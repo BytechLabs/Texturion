@@ -41,6 +41,7 @@ struct TaskDetailView: View {
     var body: some View {
         screen
             .modifier(TaskDetailQuestions(model: model))
+            .fileHold(api: graph.api, companyId: companyId, me: me)
             .sheet(item: $openBooking) { open in
                 BookTaskSheet(
                     graph: graph, companyId: companyId, me: me, taskId: taskId, visit: open.visit,

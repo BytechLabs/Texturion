@@ -870,6 +870,8 @@ export interface AttachmentSummary {
   file_name?: string | null;
   content_type: string;
   size_bytes: number | null;
+  /** Set while a reported file is on hold (D349). */
+  quarantined_at?: string | null;
 }
 
 /** Somebody else a received text went to (D339). */
@@ -1460,6 +1462,8 @@ export interface TaskCommentFile {
   size_bytes: number | null;
   created_at: string;
   uploaded_by_user_id?: string | null;
+  /** Set while a reported file is on hold (D349). */
+  quarantined_at?: string | null;
 }
 
 /** What a history line says changed: a task_events.kind. */
@@ -1588,6 +1592,8 @@ export interface TaskAttachmentItem {
   added_by_user_id: string | null;
   /** Who uploaded the file itself: they may delete it. Null for a customer's own media. */
   uploaded_by_user_id?: string | null;
+  /** Set while a reported file is on hold (D349). */
+  quarantined_at?: string | null;
 }
 
 /** The customer's live link to a task's photos, and what became of the text that carried it. */

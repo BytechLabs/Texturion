@@ -12768,6 +12768,15 @@ reads "Ask, or say what to change".
 - **Nothing asked is kept after a reload**, and a proposal ends by itself after 30 minutes.
 - **The phones get the same chat next.** Lou stays off for everybody until then.
 
+## D349 - a reported file says "On hold" where it was, and is released there (extends D102)
+
+D102 said that an owner or admin can release a reported file, and no app had a button for it. Somebody who reported a customer's photo by mistake had hidden it for good. In a conversation the same photo said "didn't load, retry", and a note's file was gone without a word.
+
+- **A reported file stays in its place and says "On hold"**, in the conversation and on the task, in all three apps. The list of a conversation's files still leaves it out.
+- **Pressing it says why.** An owner or admin has "Release file" there. Anybody else reads who can.
+- **It never offers to try again**, because nothing went wrong.
+- Releasing asks no second question: reporting it again is one press away.
+
 ## D351 - a first text and a new task wait for a signal too (extends D226)
 
 With no signal a phone kept a reply, a tick, a note and a photo. Starting a conversation or adding a task failed, and the form had to stay open until there was a bar again. Both happen at a customer's door or in a basement.

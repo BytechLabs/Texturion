@@ -1035,6 +1035,11 @@ class MessagingRepository(private val api: ApiClient) {
     ): AttachmentReport =
         api.post("/v1/attachments/${pathSegment(attachmentId)}/report", companyId = companyId)
 
+    /** The other way: an owner or admin decides that a reported file was fine. */
+    suspend fun releaseAttachment(companyId: String, attachmentId: String) {
+        api.post<AttachmentReport>("/v1/attachments/${pathSegment(attachmentId)}/release", companyId = companyId)
+    }
+
     suspend fun deleteAttachment(companyId: String, attachmentId: String) {
         api.delete("/v1/attachments/${pathSegment(attachmentId)}", companyId = companyId)
     }

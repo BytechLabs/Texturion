@@ -386,6 +386,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.reporting" to "Reporting…",
         "thread.reportFile" to "Report file",
         "thread.reportFileFailed" to "Couldn't report that file. Try again.",
+        "thread.fileOnHold" to "On hold",
+        "thread.fileOnHoldTitle" to "This file is on hold",
+        "thread.fileOnHoldReason" to "Someone on your team reported it, so nobody can open it.",
+        "thread.fileOnHoldWho" to "An owner or admin can release it.",
+        "thread.releaseFile" to "Release file",
         "thread.playAudio" to "Play audio message",
         "thread.pauseAudio" to "Pause audio message",
 
@@ -1246,6 +1251,11 @@ object ThreadStrings : AppStrings.Section {
         "thread.reportFile" to "Signaler le fichier",
         "thread.reportFileFailed" to
             "Impossible de signaler ce fichier. Réessayez.",
+        "thread.fileOnHold" to "Fichier bloqué",
+        "thread.fileOnHoldTitle" to "Ce fichier est bloqué",
+        "thread.fileOnHoldReason" to "Quelqu'un de votre équipe l'a signalé, donc personne ne peut l'ouvrir.",
+        "thread.fileOnHoldWho" to "Un propriétaire ou un administrateur peut le débloquer.",
+        "thread.releaseFile" to "Débloquer le fichier",
         "thread.playAudio" to "Écouter le message vocal",
         "thread.pauseAudio" to "Mettre le message vocal en pause",
 
