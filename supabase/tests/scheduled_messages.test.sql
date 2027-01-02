@@ -287,6 +287,19 @@ begin
     raise exception 'SM-5 FAILED: fired twice — the customer gets it twice';
   end if;
 
+  -- The names and the visit fill in when it goes, and the message keeps those words.
+  v_id := (public.api_schedule_message(
+    '5d000000-0000-4000-8000-0000000000c1'::uuid,
+    '5d000000-0000-4000-8000-0000000000e1'::uuid,
+    '5d000000-0000-4000-8000-00000000000a'::uuid,
+    'Hi {first_name}', now() + interval '1 hour',
+    'America/New_York', 'contact', now() + interval '2 days'
+  )->'scheduled_message'->>'id')::uuid;
+  v_fired := public.api_fire_scheduled_message(p_id => v_id, p_segments_estimate => 1, p_body => 'Hi Dana');
+  if v_fired->'message'->>'body' is distinct from 'Hi Dana' then
+    raise exception 'SM-5 FAILED: the customer would read %', v_fired->'message'->>'body';
+  end if;
+
   raise notice 'SM-5 PASSED: one statement, one message, exactly once';
 end $$;
 

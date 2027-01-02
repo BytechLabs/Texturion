@@ -680,6 +680,7 @@ describe("writes", () => {
       appointment_at: task.due_at,
       appointment_on: null,
       conversations: { contact_phone_e164: "+14165550100", contacts: { timezone: "America/Toronto" } },
+      companies: { locale: null, name: "Ace Plumbing", timezone: "America/Toronto" },
     }]);
     sb.on("GET", "/rest/v1/appointment_reminder_rules", () => [
       { offset_minutes: 120, body: "See you before the visit.", enabled: true },

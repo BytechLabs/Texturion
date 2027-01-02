@@ -38,7 +38,7 @@ async function book(texts: string[], saved: object, asked?: object, there: objec
   sb.on("POST", "/rest/v1/rpc/api_dispatch_read", () => planWith({ customer: "Ana", on: false }));
   sb.on("GET", "/rest/v1/task_assignees", () => []);
   sb.on("GET", "/rest/v1/task_schedule_blocks", () => there);
-  sb.on("GET", "/rest/v1/conversations", () => [{ contact_phone_e164: "+14165550182", contacts: null }]);
+  sb.on("GET", "/rest/v1/conversations", () => [{ contact_phone_e164: "+14165550182", contacts: null, companies: { timezone: "America/Toronto" } }]);
   sb.on("POST", "/rest/v1/rpc/api_planner_save_repeating", () => ({ outcome: "ok", ...saved }));
   stubFetch(jwksRoute(auth), sb.route);
   const response = await apiRequest(app, env, await auth.token(), "/v1/planner/bookings", {

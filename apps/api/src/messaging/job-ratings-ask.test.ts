@@ -79,6 +79,15 @@ describe("the rating ask's inbound watermark", () => {
   });
 });
 
+describe("the rating ask's words", () => {
+  it("name the business", async () => {
+    const { env, sb } = world(null, { name: "Reed Roofing", locale: "fr-CA", timezone: "America/Toronto" });
+    await askForJobRating(getDb(env), { companyId: COMPANY, taskId: TASK, userId: OWNER, now: NOW });
+    const [insert] = sb.find("POST", "/rest/v1/scheduled_messages");
+    expect((insert.body as { body: string }).body).toContain("Reed Roofing");
+  });
+});
+
 describe("the rating ask follows the workspace's settings", () => {
   it("asks nothing, and records no claim, until somebody turns it on (D316)", async () => {
     const { env, sb } = world(null, { rating_ask_enabled: undefined });

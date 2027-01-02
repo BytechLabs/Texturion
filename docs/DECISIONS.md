@@ -12667,3 +12667,13 @@ could answer as if only that customer, or as if everybody, would read it.
 - **A reply still goes to the one customer.** Answering everybody would text people who never wrote to this workspace (D317), and is a decision of its own.
 - Another number of the same workspace isn't somebody else.
 - The others' numbers go when the text is deleted for good, and an erased customer's number leaves the texts of others too.
+
+## D346 - a text says what it means when it goes (extends D271, amends D49 and D297)
+
+A text written for later went out as "Hi {first_name}". A visit at nine was "2:00 PM" in an ordinary text, and "7:00 AM" in a reminder to somebody in Toronto who kept a Vancouver number. An old "C" confirmed a day the customer had never heard of.
+
+- **Names and the visit fill in when a text goes, not when it is written.** A visit that moved in the meantime is right. A text that was only about a visit that is gone doesn't go, and the crew is told why.
+- **The hour of a visit in any text is the business's hour**, as everywhere in the app. Only a time zone somebody set for that customer changes it. An area code still decides when it is too late to text, and nothing else.
+- **A yes confirms the last time the customer was told**, and only if the visit is still then, is ahead and isn't done. "Ok" after a colleague asked something else answers that question. "C" and "confirm" always mean the visit.
+- **A bare digit rates the work only after the question went out**, for a week, and not once a person has asked something else.
+- The question about the work names the business, and a customer who calls from their second number gets the missed-call text in their own language, with their name.
