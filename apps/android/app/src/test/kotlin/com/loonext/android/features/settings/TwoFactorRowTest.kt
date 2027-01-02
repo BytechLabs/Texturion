@@ -33,6 +33,8 @@ class TwoFactorRowTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val messages = mutableListOf<String>()
+
     /** Presses the row once it says [state]. */
     private fun open(mfa: String, state: String, passkeys: Boolean = false) {
         show(mfa, state, passkeys)
@@ -48,7 +50,7 @@ class TwoFactorRowTest {
             companyId = "co_1",
             me = previewMe(),
             role = "owner",
-            showMessage = {},
+            showMessage = { messages += it },
         )
         compose.setContent { LoonextTheme { Column { TwoFactorRow(scope, canUsePasskeys = { passkeys }) } } }
         compose.waitUntil(20_000) {
@@ -153,5 +155,31 @@ class TwoFactorRowTest {
     private companion object {
         const val PROOF = "POST /v1/mfa/proof"
         const val TURN_OFF = "DELETE /v1/mfa"
+    }
+
+    @Test
+    fun `adding the second kind keeps the recovery codes somebody has`() {
+        val factor = "/gotrue/auth/v1/factors/f2"
+        server.answer("POST /v1/mfa/proof", "{}")
+        server.answer("DELETE /gotrue/auth/v1/factors/unfinished", "{}")
+        server.answer("POST /gotrue/auth/v1/factors", """{"id":"f2","totp":{"secret":"ABC","uri":"otpauth://x"}}""")
+        server.answer("POST $factor/challenge", """{"id":"ch"}""")
+        server.answer(
+            "POST $factor/verify",
+            """{"access_token":"token-2","refresh_token":"refresh-2","expires_in":3600,"user":{"id":"usr_1"}}""",
+        )
+        open(
+            """{"enrolled":true,"factors":[{"id":"f1","type":"webauthn"}],"recovery_codes_remaining":4}""",
+            state = "On",
+        )
+        compose.onNodeWithText("Add an authenticator app").performClick()
+
+        val window = WindowReader(compose)
+        window.waitUntil("the key") { window.shows("Copy key") }
+        window.type("123456")
+        window.press("Turn it on")
+        window.waitUntil("it says both are on") { messages.isNotEmpty() }
+        assertEquals(listOf("Passkey and authenticator app are on"), messages)
+        assertEquals(emptyList<String>(), server.sent.filter { "recovery-codes" in it })
     }
 }

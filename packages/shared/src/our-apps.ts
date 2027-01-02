@@ -14,10 +14,12 @@
  * SHA-256 of each certificate that may sign our Android app, as Google writes it
  * ("AB:CD:..."). Play Console, "App signing": the app signing key, which Google holds.
  */
-export const ANDROID_CERTIFICATES: readonly string[] = [];
+export const ANDROID_CERTIFICATES: readonly string[] = [
+  "8A:2D:24:B1:10:12:05:02:3C:28:52:F5:1D:AF:78:64:5C:E7:5E:CD:3B:6D:14:46:49:7D:4E:AB:A6:40:8B:7A",
+];
 
 /** The Apple team, a dot, and the app's bundle id. */
-export const APPLE_APP_IDS: readonly string[] = [];
+export const APPLE_APP_IDS: readonly string[] = ["6SRVY3V592.com.loonext.ios"];
 
 /** A passkey somebody has is asked for everywhere, so it is offered once both phones can. */
 export const offersPasskeys = (): boolean => ANDROID_CERTIFICATES.length > 0 && APPLE_APP_IDS.length > 0;

@@ -139,72 +139,19 @@ struct TwoFactorRow: View {
     @ViewBuilder
     private var choices: some View {
         if case .ready(let mfa) = state {
-            if mfa.isEnrolled {
-                turnedOn(mfa)
-            } else {
-                turnedOff
-            }
-        }
-    }
-
-    private var turnedOff: some View {
-        SettingSheet(title: t("settingsMore.twoFactorTitle"), message: t("account.twoFactorHint")) {
-            Group {
-                // The passkey leads where this phone can use one.
-                if passkeysAvailable {
-                    let hint = t("account.passkeyHint")
-                    ItemRow(
-                        title: t("settingsMore.tfaUsePasskey"),
-                        detail: TimedText(visible: hint, spoken: hint),
-                        onOpen: { beginPasskey() }
-                    )
-                    RowDivider()
+            TwoFactorChoices(
+                mfa: mfa,
+                passkeysAvailable: passkeysAvailable,
+                busy: busy,
+                error: actionError,
+                onPasskey: { beginPasskey() },
+                onAuthenticator: { beginEnrolment() },
+                onNewCodes: { issueCodes() },
+                onTurnOff: {
+                    actionError = nil
+                    step = .turnOff
                 }
-                ItemRow(title: t("settingsMore.tfaUseAuthenticator"), onOpen: { beginEnrolment() })
-            }
-            .disabled(busy)
-            ErrorLine(error: actionError)
-        }
-    }
-
-    private func turnedOn(_ mfa: MfaState) -> some View {
-        let types = mfa.allFactors.map(\.type)
-        let missing = missingFactorTypes(types)
-        let left = codesLeft(mfa.codesRemaining)
-        return SettingSheet(title: t("settingsMore.twoFactorTitle"), message: t(mfaSummaryKey(types))) {
-            Group {
-                if missing.contains(factorPasskey), passkeysAvailable {
-                    ItemRow(title: t("settingsMore.tfaAddPasskey"), onOpen: { beginPasskey() })
-                    RowDivider()
-                }
-                if missing.contains(factorAuthenticator) {
-                    ItemRow(title: t("settingsMore.tfaAddAuthenticator"), onOpen: { beginEnrolment() })
-                    RowDivider()
-                }
-                ItemRow(
-                    title: t("settingsMore.newRecoveryCodes"),
-                    detail: TimedText(visible: left, spoken: left),
-                    onOpen: { issueCodes() }
-                )
-                RowDivider()
-                ItemRow(
-                    title: t("settingsMore.turnOff"),
-                    onOpen: {
-                        actionError = nil
-                        step = .turnOff
-                    }
-                )
-            }
-            .disabled(busy)
-            ErrorLine(error: actionError)
-        }
-    }
-
-    private func codesLeft(_ count: Int) -> String {
-        switch count {
-        case 0: t("settingsMore.noRecoveryCodesLeft")
-        case 1: t("settingsMore.oneRecoveryCodeLeft")
-        default: t("settingsMore.recoveryCodesLeft", ["count": String(count)])
+            )
         }
     }
 
@@ -370,8 +317,7 @@ struct TwoFactorRow: View {
                 )
                 // A workspace that requires two-factor lets this phone in with the new session.
                 scope.graph.sessionStore.save(session.session)
-                let issued = try await scope.repo.issueRecoveryCodes(scope.companyId)
-                step = .codes(issued.all)
+                try await finishEnrolment()
             } catch {
                 actionError = error.userMessage
                 if let enrolledFactorId,
@@ -402,14 +348,26 @@ struct TwoFactorRow: View {
                     code: code.filter(\.isNumber)
                 )
                 scope.graph.sessionStore.save(next.session)
-                let issued = try await scope.repo.issueRecoveryCodes(scope.companyId)
+                try await finishEnrolment()
                 code = ""
-                step = .codes(issued.all)
             } catch {
                 actionError = t("settingsMore.codeDidNotMatch")
             }
             busy = false
         }
+    }
+
+    /// Somebody who has recovery codes already keeps them, because a new set would quietly
+    /// end the one they saved.
+    private func finishEnrolment() async throws {
+        if try await scope.repo.mfa().codesRemaining > 0 {
+            step = nil
+            refreshKey += 1
+            scope.showMessage(t("settingsMore.tfaBothOn"))
+            return
+        }
+        let issued = try await scope.repo.issueRecoveryCodes(scope.companyId)
+        step = .codes(issued.all)
     }
 
     private func issueCodes() {
@@ -483,5 +441,88 @@ struct RecoveryCodesSheet: View {
                 .padding(.top, 12)
             }
         )
+    }
+}
+
+/// What pressing the row opens: the kinds somebody can turn on, or what is on and what to
+/// do about it.
+@MainActor
+struct TwoFactorChoices: View {
+    let mfa: MfaState
+    let passkeysAvailable: Bool
+    var busy = false
+    var error: String?
+    let onPasskey: @MainActor () -> Void
+    let onAuthenticator: @MainActor () -> Void
+    let onNewCodes: @MainActor () -> Void
+    let onTurnOff: @MainActor () -> Void
+
+    @Environment(\.appLocale) private var appLocale
+
+    private func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        AppStrings.translate(appLocale, key, vars)
+    }
+
+    var body: some View {
+        if mfa.isEnrolled {
+            turnedOn
+        } else {
+            turnedOff
+        }
+    }
+
+    private var turnedOff: some View {
+        SettingSheet(title: t("settingsMore.twoFactorTitle"), message: t("account.twoFactorHint")) {
+            Group {
+                // The passkey leads where this phone can use one.
+                if passkeysAvailable {
+                    let hint = t("account.passkeyHint")
+                    ItemRow(
+                        title: t("settingsMore.tfaUsePasskey"),
+                        detail: TimedText(visible: hint, spoken: hint),
+                        onOpen: onPasskey
+                    )
+                    RowDivider()
+                }
+                ItemRow(title: t("settingsMore.tfaUseAuthenticator"), onOpen: onAuthenticator)
+            }
+            .disabled(busy)
+            ErrorLine(error: error)
+        }
+    }
+
+    private var turnedOn: some View {
+        let types = mfa.allFactors.map(\.type)
+        let missing = missingFactorTypes(types)
+        let left = codesLeft(mfa.codesRemaining)
+        return SettingSheet(title: t("settingsMore.twoFactorTitle"), message: t(mfaSummaryKey(types))) {
+            Group {
+                if missing.contains(factorPasskey), passkeysAvailable {
+                    ItemRow(title: t("settingsMore.tfaAddPasskey"), onOpen: onPasskey)
+                    RowDivider()
+                }
+                if missing.contains(factorAuthenticator) {
+                    ItemRow(title: t("settingsMore.tfaAddAuthenticator"), onOpen: onAuthenticator)
+                    RowDivider()
+                }
+                ItemRow(
+                    title: t("settingsMore.newRecoveryCodes"),
+                    detail: TimedText(visible: left, spoken: left),
+                    onOpen: onNewCodes
+                )
+                RowDivider()
+                ItemRow(title: t("settingsMore.turnOff"), onOpen: onTurnOff)
+            }
+            .disabled(busy)
+            ErrorLine(error: error)
+        }
+    }
+
+    private func codesLeft(_ count: Int) -> String {
+        switch count {
+        case 0: t("settingsMore.noRecoveryCodesLeft")
+        case 1: t("settingsMore.oneRecoveryCodeLeft")
+        default: t("settingsMore.recoveryCodesLeft", ["count": String(count)])
+        }
     }
 }
