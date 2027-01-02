@@ -90,6 +90,8 @@ export const keys = {
     [companyId, "webhook-endpoints"] as const,
   webhookDeliveries: (companyId: string, endpointId: string) =>
     [companyId, "webhook-endpoints", endpointId, "deliveries"] as const,
+  /** D275: the apps connected to the workspace, as this person is shown them. */
+  appConnections: (companyId: string) => [companyId, "app-connections"] as const,
   templates: (companyId: string) => [companyId, "templates"] as const,
   /**
    * #274: the picker's use-sorted list and the settings alphabetical one

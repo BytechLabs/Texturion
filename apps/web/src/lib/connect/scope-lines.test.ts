@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { makeTranslate } from "@/i18n/translate";
 
 import rows from "../../../../../packages/shared/data/app-scopes.json";
-import { SCOPE_SAYS, scopeLines } from "./scope-lines";
+import { SCOPE_SAYS, scopeLines, SENTENCES } from "./scope-lines";
 
 const en = makeTranslate("en");
 const fr = makeTranslate("fr-CA");
@@ -53,6 +53,26 @@ describe("the lines for what an app asks", () => {
       "see: See customers, tasks and the planner",
       "draft: Draft texts and changes for you to confirm",
     ]);
+  });
+
+  it("names the person an app works for where the reader is somebody else", () => {
+    const lines = (t = en) => scopeLines(["drafts:write", "messages:read", "contacts:write"], t, "Sam Carter")?.map(({ text }) => text);
+    expect(lines()).toEqual(["See texts", "Draft texts and changes for Sam Carter to confirm", "Add and change customers"]);
+    expect(lines(fr)?.[1]).toBe("Préparer des textos et des changements que Sam Carter confirme");
+  });
+
+  it("has a wording for another reader for every sentence that says you", () => {
+    const speaksToReader = /\b(you|your|yours|vous|votre|vos)\b/i;
+    for (const { id, words, wordsOf } of SENTENCES) {
+      const saysYou = speaksToReader.test(en(words, { things: "" })) || speaksToReader.test(fr(words, { things: "" }));
+      expect(Boolean(wordsOf), id).toBe(saysYou);
+      if (!wordsOf) continue;
+      for (const t of [en, fr]) {
+        const other = t(wordsOf, { person: "Sam Carter", things: "" });
+        expect(other, id).toContain("Sam Carter");
+        expect(speaksToReader.test(other), id).toBe(false);
+      }
+    }
   });
 
   it("takes a second line from the fifth thing seen on", () => {

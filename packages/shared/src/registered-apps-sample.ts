@@ -14,6 +14,8 @@ export const SAMPLE_PERSON_APP = {
   largest_scopes: ["conversations:read", "tasks:read", "drafts:write"],
   subscribes_webhooks: false,
   webhook_hosts: [],
+  maker_hosts: ["sample-assistant.com"],
+  connect_at: "https://sample-assistant.com/settings/connectors",
   reviewed: true,
 } as const;
 
@@ -33,5 +35,7 @@ export const SAMPLE_BOT = {
   largest_scopes: ["contacts:read", "contacts:write", "messages:send", "webhooks:manage"],
   subscribes_webhooks: true,
   webhook_hosts: ["hooks.sample-automation.com"],
+  maker_hosts: ["sample-automation.com"],
+  connect_at: "https://sample-automation.com/apps/loonext",
   reviewed: true,
 } as const;

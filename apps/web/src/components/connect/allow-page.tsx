@@ -1,7 +1,6 @@
 "use client";
 
-import { Bell, Check, ChevronsUpDown, Eye, Pencil, Plus, Send } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Check, ChevronsUpDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -27,12 +26,12 @@ import { useSession } from "@/lib/auth/use-session-ready";
 import { readCompanyCookie, resolveActiveCompanyId } from "@/lib/company/cookie";
 import { arrivalTaken } from "@/lib/connect/arrival";
 import { scopeLines } from "@/lib/connect/scope-lines";
-import type { ScopeSign } from "@/lib/connect/scope-lines";
 import { keepThroughSignIn, readArrival, takeKept, wayBack } from "@/lib/connect/ticket";
 import type { Arrival } from "@/lib/connect/ticket";
 import { timeInWords } from "@/lib/format/time";
 
 import { NumbersRow } from "./numbers-row";
+import { SCOPE_SIGNS } from "./scope-signs";
 
 /** Where signing in brings somebody back to. */
 const SIGN_IN = `/login?next=${encodeURIComponent("/connect")}`;
@@ -42,14 +41,6 @@ const STOPS_EARLY_MS = 30_000;
 
 /** Why there is nothing to press. */
 type WhyEnded = "link" | "ran_out" | "wait" | "ask_an_admin";
-
-const SIGNS: Readonly<Record<ScopeSign, LucideIcon>> = {
-  see: Eye,
-  change: Plus,
-  send: Send,
-  draft: Pencil,
-  told: Bell,
-};
 
 /** Stands where the app's address goes while a sentence is put together. No catalogue entry holds it. */
 const HOST_GOES_HERE = "\uE000";
@@ -438,7 +429,7 @@ function Asked({ ticket, workspace, person, workspaces, onWorkspace, leave }: {
       )}
       <ul className="mt-6 grid gap-3">
         {lines.map(({ id, sign, text }) => {
-          const Sign = SIGNS[sign];
+          const Sign = SCOPE_SIGNS[sign];
           return (
             <li key={id} className="flex gap-3 text-[15px] leading-snug">
               <Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />

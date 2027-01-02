@@ -571,11 +571,12 @@ export {
   registeredAppOfId,
   registeredAppProblems,
   registeredAppRedirects,
+  registeredAppsOffered,
   registeredAppWebhookHost,
   RESERVED_APP_NAMES,
   reservedAppNameProblems,
 } from "./registered-apps";
-export type { RegisteredApp, ReservedAppName } from "./registered-apps";
+export type { OfferedApp, RegisteredApp, ReservedAppName } from "./registered-apps";
 
 export {
   SUPPORT_EMAIL,
