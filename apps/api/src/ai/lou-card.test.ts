@@ -141,7 +141,6 @@ describe("what a card can show", () => {
       "PUT /v1/planner/bookings",
       "PUT /v1/planner/hours",
       "POST /v1/scheduled-messages/:id/restore",
-      "POST /v1/tasks/:id/checklist",
       "PATCH /v1/tasks/:id/checklist/:lineId",
       "DELETE /v1/tasks/:id/checklist/:lineId",
       "POST /v1/trash/restore",
@@ -181,8 +180,8 @@ describe("what a card can show", () => {
     expect(LOU_CARD_NOT_YET).toEqual(["PATCH /v1/scheduled-messages/:id"]);
     expect(LOU_CARD_NOT_YET.every((op) => !left.includes(op))).toBe(true);
     expect(louProposable("owner").map((one) => one.op)).not.toContain("PATCH /v1/scheduled-messages/:id");
-    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 40);
-    expect(louProposable("owner")).toHaveLength(76);
+    expect(louProposable("owner")).toHaveLength(LOU_OPERATIONS.length - 39);
+    expect(louProposable("owner")).toHaveLength(77);
     // Somebody who keeps the books reads no conversation. Theirs is only what is anybody's own.
     expect(louProposable("bookkeeper").map((one) => one.op)).toEqual(["POST /v1/notifications/mark-all-read", "POST /v1/notifications/mark-read"]);
   });
@@ -471,6 +470,44 @@ describe("a card", () => {
       ["PUT /v1/tasks/:id/confirmation", "Record whether a visit is confirmed"],
       ["PUT /v1/tasks/:id/reminders", "Stop or restart the texts about a task"],
     ]);
+  });
+
+  it("shows each new checklist item in its own words, and says they are Lou's", () => {
+    const LINES = "POST /v1/tasks/:id/checklist";
+    const item = (n: number, text: string) => ({ id: `bbbbbbbb-0000-8000-8000-00000000000${n}`, text });
+    const card = (items: unknown, showing = EN) => louCard(proposal(LINES, { id: TASK_1 }, { items }), SEEN, showing);
+    expect(card([item(1, "Shut the valve"), item(2, "Check the pump")])).toEqual({
+      title: "Add to a checklist",
+      about: t("Change the filters"),
+      lines: [{ label: "Items", now: [t("Shut the valve"), t("Check the pump")], was: null, words: true, kept: false }],
+      hears: [],
+      notes: ["On a task that repeats, the later ones get these items too."],
+      written: "Written by Lou",
+      press: "crew_change",
+    });
+    expect(card([item(1, "Fermer la vanne")], FR)).toMatchObject({
+      title: "Ajouter à une liste de contrôle",
+      lines: [{ label: "Éléments", now: [t("Fermer la vanne")] }],
+      notes: ["Pour une tâche qui se répète, les suivantes reçoivent aussi ces éléments."],
+    });
+    // The same words twice are two items, and each is shown.
+    expect(card([item(1, "Rinse"), item(2, "Rinse")])?.lines[0]?.now).toEqual([t("Rinse"), t("Rinse")]);
+    // No id is on the card, and what cannot be seen in an item's words is shown by its code.
+    expect(JSON.stringify(card([item(1, "Shut the valve")]))).not.toMatch(AN_ID);
+    const unseen = card([item(1, "Shut\u202E the valve")]);
+    expect(unseen?.lines[0]?.now).toEqual([t("Shut[U+202E] the valve")]);
+    expect(unseen?.notes).toHaveLength(2);
+    // A list of none, an item with no words, and anything that is no list of items are no card.
+    for (const items of [[], [{ id: item(1, "").id, text: "  " }], [item(1, "Rinse"), "Rinse"], [{ id: item(1, "").id }], "Rinse", null, [{ id: item(1, "").id, text: 5 }]]) {
+      expect(card(items), JSON.stringify(items)).toBeNull();
+    }
+    expect(louCardFields(operationOf(LINES))).toMatchObject({ offered: true, unshown: [] });
+    expect(louCardFields(operationOf(LINES)).shown.get("items")).toBe("word_list");
+    // A list whose entries hold more than their words is not one: nothing of an entry may go unshown.
+    const more = { ...operationOf("PATCH /v1/tasks/:id"), op: LINES, body: z.object({ items: z.array(z.object({ text: z.string(), note: z.string() })) }) };
+    expect(louCardFields(more).shown.has("items")).toBe(false);
+    const choice = { ...operationOf("PATCH /v1/tasks/:id"), op: LINES, body: z.object({ items: z.array(z.object({ text: z.enum(["a", "b"]) })) }) };
+    expect(louCardFields(choice).shown.has("items")).toBe(false);
   });
 
   it("says that the customer's link to pay works again where money is owed after all", () => {

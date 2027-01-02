@@ -195,6 +195,7 @@
     "POST /v1/planner/time-off to": ["Last day off", "Dernier jour de congé"],
     "POST /v1/conversations/:id/snooze kind": ["When it comes back", "À son retour"],
     "PUT /v1/conversations/:id/mute duration": ["For", "Pendant"],
+    "POST /v1/tasks/:id/checklist items": ["Items", "Éléments"],
     "POST /v1/conversations body": ["Text", "Texto"],
     "POST /v1/messages/send body": ["Text", "Texto"],
     "POST /v1/scheduled-messages body": ["Text", "Texto"],
@@ -322,6 +323,7 @@
   "also": {
     "DELETE /v1/members/:id": ["They lose access now. Their messages stay.", "Cette personne perd l'accès. Ses messages restent."],
     "POST /v1/planner/time-off": ["Visits already booked on those days stay booked.", "Les visites déjà prévues ces jours-là restent prévues."],
+    "POST /v1/tasks/:id/checklist": ["On a task that repeats, the later ones get these items too.", "Pour une tâche qui se répète, les suivantes reçoivent aussi ces éléments."],
     "POST /v1/payment-requests/:id/unpaid": ["If the customer was sent a link to pay this, it works again, unless it has run out.", "Si le client a reçu un lien pour payer ce montant, il fonctionne de nouveau, sauf s'il a expiré."]
   }
 }

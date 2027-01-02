@@ -629,6 +629,65 @@ describe("which record a row points at", () => {
   });
 });
 
+describe("adding to a checklist, at the propose tool", () => {
+  const LINES = "POST /v1/tasks/:id/checklist";
+  const add = (items: unknown, id = "L1.1", more: Record<string, unknown> = {}) => ({ op: LINES, ids: { id }, body: { items, ...more } });
+  const AN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+  type Kept = { body: { items: { id: string; text: string }[] } };
+
+  it("keeps the items Lou wrote, each with an id the server made, for a press of its own that is not set back", async () => {
+    const { proposing, run } = setUp();
+    const told = (await run({ changes: [add([{ text: "Shut the valve" }, { text: " Check the pump " }])] })) as { proposed: unknown[] };
+    // No Undo is promised: the server sets back only a change to a record, and this adds to one.
+    expect(told.proposed).toEqual([{ change: "C1", requests: 1, press: "one press for all of these" }]);
+    const [kept] = proposing.proposals as unknown as Kept[];
+    expect(proposing.proposals).toMatchObject([{ op: LINES, ids: { id: TASK(1) }, query: null, press: "crew_change", reaches: [], leftOut: [] }]);
+    // The words are kept as the route keeps them, and nothing but an id is added to them.
+    expect(kept?.body.items.map((item) => item.text)).toEqual(["Shut the valve", "Check the pump"]);
+    expect(Object.keys(kept?.body ?? {})).toEqual(["items"]);
+    for (const item of kept?.body.items ?? []) {
+      expect(Object.keys(item).toSorted()).toEqual(["id", "text"]);
+      expect(item.id).toMatch(AN_ID);
+    }
+  });
+
+  it("is one request when Lou asks for the same items again, and another for another task", async () => {
+    const { proposing, run } = setUp();
+    await run({ changes: [add([{ text: "Shut the valve" }])] });
+    const [first] = proposing.proposals;
+    await run({ changes: [add([{ text: "Shut the valve" }])] });
+    expect(proposing.proposals).toEqual([first]);
+    await run({ changes: [add([{ text: "Shut the valve" }], "L1.2")] });
+    expect(proposing.proposals).toHaveLength(2);
+    const ids = (proposing.proposals as unknown as Kept[]).map((one) => one.body.items[0]?.id);
+    expect(new Set(ids).size).toBe(2);
+    // Other items for the same task wait beside the first, each for its own press.
+    await run({ changes: [add([{ text: "Check the pump" }])] });
+    expect(proposing.proposals).toHaveLength(3);
+  });
+
+  it.each([
+    ["an id of its own", [{ id: "bbbbbbbb-0000-4000-8000-000000000001", text: "Shut the valve" }], {}],
+    ["a tick", [{ text: "Shut the valve", done: true }], {}],
+    ["where they go", [{ text: "Shut the valve" }], { at: 0 }],
+  ])("keeps nothing where Lou writes %s", async (_what, items, more) => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [add(items, "L1.1", more)] })).rejects.toBeInstanceOf(LouToolRefusalError);
+    expect(proposing.proposals).toEqual([]);
+  });
+
+  it("keeps nothing for an item with no words, more than the route takes, or no items at all, and says which field", async () => {
+    const { proposing, run } = setUp();
+    await expect(run({ changes: [add([{ text: "   " }])] })).rejects.toThrow(/body\.items\.0\.text/u);
+    await expect(run({ changes: [add([])] })).rejects.toThrow(/body\.items/u);
+    await expect(run({ changes: [add(Array.from({ length: 51 }, (_, at) => ({ text: `Item ${at}` })))] })).rejects.toThrow(/body\.items/u);
+    await expect(run({ changes: [{ op: LINES, ids: { id: "L1.1" }, body: {} }] })).rejects.toThrow(/body\.items/u);
+    // What Lou is told of a field the server makes is never the reason: it names only Lou's own.
+    await expect(run({ changes: [add([{ text: "   " }])] })).rejects.not.toThrow(/\.id\b/u);
+    expect(proposing.proposals).toEqual([]);
+  });
+});
+
 describe("what is only ever done to somebody else, at the propose tool", () => {
   const OFF = { op: "DELETE /v1/members/:id", ids: { id: "L2.1" } };
   const on = (more: Record<string, unknown> = {}) => ({ lou_whose: USER_1, lou_left: false, lou_stays: "member", ...more });

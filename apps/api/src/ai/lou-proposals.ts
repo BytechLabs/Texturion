@@ -589,7 +589,7 @@ export async function louResolveChange(
       const unset = asked === null && operation.query !== null ? {} : asked;
       // What the route asks for that is not the change, the server writes. Lou writing one is refused.
       const today = louToday(ledger.showing);
-      const set = louServerSet(operation, typed.body, unset, today);
+      const set = await louServerSet(operation, typed.body, unset, today, ids);
       if (set === null) return { ok: false, why: "not_lous" };
       const { query } = set;
       // A change that covers everything up to now is kept as one that says up to when, and the server says when.

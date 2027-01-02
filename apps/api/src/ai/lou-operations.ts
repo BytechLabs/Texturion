@@ -352,7 +352,7 @@ export const LOU_OPERATIONS: readonly LouOperation[] = [
   row("POST /v1/tasks/:id/comments", "crew_change", "conversations.note", "Comment on a task.", taskActivityCommentSchema),
   row("PATCH /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Change your own comment on a task.", taskActivityCommentSchema),
   row("DELETE /v1/tasks/:id/comments/:commentId", "crew_change", "conversations.note", "Delete your own comment on a task.", null),
-  row("POST /v1/tasks/:id/checklist", "crew_change", "conversations.note", "Add a line to a task's checklist.", taskChecklistAddSchema),
+  row("POST /v1/tasks/:id/checklist", "crew_change", "conversations.note", "Add items to the end of a task's checklist, each with its words.", taskChecklistAddSchema, null, { withheld: ["at"] }),
   row("PATCH /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Tick, untick, reword or move a checklist line.", taskChecklistChangeSchema),
   row("DELETE /v1/tasks/:id/checklist/:lineId", "crew_change", "conversations.note", "Remove a checklist line.", null),
   row("POST /v1/tasks/:id/links", "crew_change", "conversations.note", "Link a task to another task.", taskReferencesLinkSchema),
@@ -1069,8 +1069,10 @@ export interface LouServerSets {
   /** The part of the request they stand in. */
   readonly in: "body" | "query";
   readonly names: readonly string[];
-  /** What the server writes, from the rest of that part and the day it is where the workspace is. */
-  readonly sets: (rest: Readonly<Record<string, unknown>>, today: string) => Record<string, unknown>;
+  /** Whether Lou wrote one of them further in than the part itself, where the server writes there. */
+  readonly wrote?: (rest: Readonly<Record<string, unknown>>) => boolean;
+  /** What the server writes, from the rest of that part, the day it is where the workspace is, and the records the request names. */
+  readonly sets: (rest: Readonly<Record<string, unknown>>, today: string, ids: Readonly<Record<string, string>>) => Record<string, unknown> | Promise<Record<string, unknown>>;
   /**
    * Whether that part of a request holds them exactly as the server may have written
    * them. Nothing is kept, and no press sends anything, where it does not.
@@ -1081,7 +1083,51 @@ export interface LouServerSets {
 /** The week a planner route answers with: seven days from one day, and about no one task. It changes nothing. */
 const WEEK = ["day", "days", "task"] as const;
 
+/**
+ * The id of a new checklist item. The app's clients make one so that the same item sent
+ * twice is added once. The server makes Lou's from the task, the words and how often
+ * those words came before in the request, so the same items asked for again are the same
+ * request, and one pressed twice adds nothing twice.
+ */
+async function itemId(task: string, words: string, nth: number): Promise<string> {
+  const hashed = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`lou checklist item\n${task}\n${nth}\n${words}`)));
+  const bytes = hashed.slice(0, 16);
+  // The two places that say what kind of id it is: one made from a name, by whoever made it.
+  bytes[6] = ((bytes[6] ?? 0) & 0x0F) | 0x80;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3F) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const AN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
 export const LOU_SERVER_SETS: Readonly<Record<string, LouServerSets>> = {
+  // A new item is its words. Its id is the server's, and it is never added ticked.
+  "POST /v1/tasks/:id/checklist": {
+    in: "body",
+    names: ["id", "done"],
+    wrote: (rest) => Array.isArray(rest.items) && rest.items.some((item) => isRecord(item) && ("id" in item || "done" in item)),
+    sets: async (rest, _today, ids) => {
+      if (!Array.isArray(rest.items)) return {};
+      const came = new Map<string, number>();
+      const items: unknown[] = [];
+      for (const item of rest.items as unknown[]) {
+        if (!isRecord(item) || typeof item.text !== "string") {
+          items.push(item);
+          continue;
+        }
+        const words = item.text.trim();
+        const nth = came.get(words) ?? 0;
+        came.set(words, nth + 1);
+        items.push({ ...item, id: await itemId(ids.id ?? "", words, nth) });
+      }
+      return { items };
+    },
+    fits: (held) =>
+      Array.isArray(held.items) &&
+      held.items.every((item) => isRecord(item) && typeof item.id === "string" && AN_ID.test(item.id) && !("done" in item)) &&
+      new Set(held.items.map((item) => (isRecord(item) ? item.id : null))).size === held.items.length,
+  },
   // The answer shows the week the time off begins in. The crew is told, as for a change a person makes.
   "POST /v1/planner/time-off": {
     in: "body",
@@ -1098,14 +1144,20 @@ export const LOU_SERVER_SETS: Readonly<Record<string, LouServerSets>> = {
 };
 
 /** The request with what the server writes itself, or null where Lou wrote one of those fields. */
-export function louServerSet(operation: LouOperation, body: unknown, query: unknown, today: string): { readonly body: unknown; readonly query: unknown } | null {
+export async function louServerSet(
+  operation: LouOperation,
+  body: unknown,
+  query: unknown,
+  today: string,
+  ids: Readonly<Record<string, string>> = {},
+): Promise<{ readonly body: unknown; readonly query: unknown } | null> {
   const sets = Object.hasOwn(LOU_SERVER_SETS, operation.op) ? LOU_SERVER_SETS[operation.op] : undefined;
   if (sets === undefined) return { body, query };
   const part = sets.in === "body" ? body : query;
   if (part !== null && part !== undefined && !isRecord(part)) return { body, query };
   const rest = part ?? {};
-  if (sets.names.some((name) => name in rest)) return null;
-  const filled = { ...rest, ...sets.sets(rest, today) };
+  if (sets.names.some((name) => name in rest) || sets.wrote?.(rest) === true) return null;
+  const filled = { ...rest, ...(await sets.sets(rest, today, ids)) };
   return sets.in === "body" ? { body: filled, query } : { body, query: filled };
 }
 

@@ -3545,6 +3545,84 @@ describe("what a card is told, on the real database", () => {
       }
     });
 
+    it("adds items to a task's checklist, once however often it is asked for and pressed", async () => {
+      const LISTED = "d31c0a11-0033-4033-8033-000000000033";
+      const list = () => JSON.parse(h.sql(`copy (select checklist from public.tasks where id = '${LISTED}') to stdout;`).trim() || "[]") as { id: string; text: string; done: boolean }[];
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** Lou looks the task up, proposes the items and says so. What it writes of each item is its words. */
+      const asks = async (items: unknown[]) => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "tasks", columns: ["title"], where: [{ column: "id", op: "=", value: LISTED }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: "POST /v1/tasks/:id/checklist", ids: { id: "L1.1" }, body: { items } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[proposed]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Add these to the checklist." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        return { answer, told: told.join("\n") };
+      };
+      h.sql(`insert into public.tasks (id, company_id, title, created_by_user_id) values ('${LISTED}', '${OURS}', 'Service the boiler', '${OWNER_ID}');`);
+      try {
+        const asked = await asks([{ text: "Shut the valve" }, { text: " Check the pump " }]);
+        expect(asked.answer.waiting.cards).toHaveLength(1);
+        const [card] = asked.answer.waiting.cards;
+        expect(card?.card).toMatchObject({
+          title: "Add to a checklist",
+          about: { text: "Service the boiler" },
+          lines: [{ label: "Items", now: [{ text: "Shut the valve" }, { text: "Check the pump" }], words: true }],
+          notes: ["On a task that repeats, the later ones get these items too."],
+          written: "Written by Lou",
+          press: "crew_change",
+        });
+        // Nothing Lou was told, and nothing on the card, holds an id of an item.
+        expect(JSON.stringify(card?.card)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}/u);
+        expect(asked.told).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}/u);
+        expect(list()).toEqual([]);
+
+        // Asked for again before anybody pressed: the first card stops waiting, and one waits.
+        const again = await asks([{ text: "Shut the valve" }, { text: "Check the pump" }]);
+        expect(again.answer.waiting.cards).toHaveLength(1);
+        const [second] = again.answer.waiting.cards;
+        expect(h.sql(`copy (select status from lou_private.proposals where id = '${card?.id}') to stdout;`).trim()).toBe("dismissed");
+        await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.not.toMatchObject({ json: { outcome: "done" } });
+        expect(list()).toEqual([]);
+
+        await expect(through(`sets/${second?.set}/press`, OWNER_ID, { proposals: [second?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(list().map((item) => [item.text, item.done])).toEqual([
+          ["Shut the valve", false],
+          ["Check the pump", false],
+        ]);
+
+        // Asked for and pressed once more: the items are on the list already, and none is there twice.
+        const third = await asks([{ text: "Check the pump" }, { text: "Shut the valve" }]);
+        const [more] = third.answer.waiting.cards;
+        await expect(through(`sets/${more?.set}/press`, OWNER_ID, { proposals: [more?.id] })).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(list().map((item) => item.text)).toEqual(["Shut the valve", "Check the pump"]);
+
+        // A tick, an id or a place of Lou's own is refused, and nothing waits.
+        for (const items of [[{ text: "Rinse", done: true }], [{ id: LISTED, text: "Rinse" }]]) {
+          const refused = await asks(items);
+          expect(refused.answer.waiting.cards, JSON.stringify(items)).toEqual([]);
+        }
+        expect(list()).toHaveLength(2);
+      } finally {
+        h.sql(`
+          delete from lou_private.proposals where company_id = '${OURS}';
+          delete from public.tasks where id = '${LISTED}';
+        `);
+      }
+    });
+
     it("says which way it goes where nothing is left to bill, and that the pay link works again where money is owed after all", async () => {
       const SETTLED = "POST /v1/quotes/:id/settled";
       const UNPAID = "POST /v1/payment-requests/:id/unpaid";
