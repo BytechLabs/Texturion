@@ -23,16 +23,16 @@
  * population is small. It is also, precisely, the growing crews with the most
  * traffic and the most to lose.
  */
-import { approachingCarrierCeiling, dailyCeiling } from "@loonext/shared";
+import { approachingCarrierCeiling, dailyCeiling, zonedToInstant } from "@loonext/shared";
 import type { TenDlcUseCase } from "@loonext/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getDb } from "../db";
-import { renderEmailHtml } from "../email/html";
-import { sendEmail } from "../email/send";
+import { emailReaders, teamReaders } from "../email/readers";
+import type { WriteEmail } from "../email/readers";
+import { wallClock } from "../tasks/planner";
 import type { Env } from "../env";
 import { captureException, reportHandledFailure } from "../observability/capture";
-import { billingRecipients } from "./recipients";
 import { sendLedgered, usageAlertLedger } from "./send-ledgered";
 
 interface DailyRow {
@@ -42,16 +42,42 @@ interface DailyRow {
 }
 
 /**
- * The day the CARRIER counts, not the one the customer feels.
- *
- * Carrier daily limits reset on UTC midnight, so a crew in California sending
- * hard on a Tuesday evening is already spending Wednesday's allowance. Using a
- * local midnight would warn them against the wrong budget — comfortably under
- * their own day's total while genuinely near the carrier's.
+ * The day the carriers count, from midnight to midnight Pacific time, wherever the crew is.
+ * T-Mobile sets this limit (Twilio's error 30027 and Bandwidth's article 12823101, read on
+ * 2 January 2027). Counted from midnight UTC, every afternoon in Vancouver began at zero again.
  */
-function utcDayStart(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+function carrierDayStart(now: Date): Date {
+  const { date } = wallClock(now.getTime(), CARRIER_ZONE);
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(zonedToInstant({ y, m, d }, { h: 0, mi: 0 }, CARRIER_ZONE));
 }
+
+const CARRIER_ZONE = "America/Los_Angeles";
+
+export const nearCeilingWords = (sent: number, ceiling: number): WriteEmail => (locale) => {
+  const [sentToday, aDay] = [sent, ceiling].map((count) =>
+    count.toLocaleString(locale === "fr-CA" ? "fr-CA" : "en-CA"),
+  );
+  return locale === "fr-CA"
+    ? {
+        subject: "Vous approchez de la limite de textos par jour des fournisseurs",
+        text: [
+          `Vous avez envoyé environ ${sentToday} textos aujourd’hui. Les fournisseurs en acceptent ${aDay} ` +
+            "par jour de votre entreprise.",
+          "Gardez le reste pour demain, et tous vos textos arriveront. Au-delà de la limite, " +
+            "les textos échouent jusqu’à minuit, heure du Pacifique.",
+          "Cette limite vient des fournisseurs, et nous ne pouvons pas l’augmenter.",
+        ].join("\n\n"),
+      }
+    : {
+        subject: "You're close to the daily texting limit the carriers set",
+        text: [
+          `You have sent about ${sentToday} texts today. The carriers accept ${aDay} a day from your business.`,
+          "Send the rest tomorrow and every text gets through. Past the limit, texts fail until midnight Pacific time.",
+          "The limit is the carriers' own, and we can't raise it.",
+        ].join("\n\n"),
+      };
+};
 
 export async function runCarrierCeilingJob(
   env: Env,
@@ -59,11 +85,11 @@ export async function runCarrierCeilingJob(
   db: SupabaseClient = getDb(env),
 ): Promise<number> {
   const { data, error } = await db.rpc("api_daily_outbound", {
-    p_since: utcDayStart(now).toISOString(),
+    p_since: carrierDayStart(now).toISOString(),
   });
   if (error) throw new Error(`daily outbound scan failed: ${error.message}`);
 
-  const dayStart = utcDayStart(now).toISOString();
+  const dayStart = carrierDayStart(now).toISOString();
   let warned = 0;
   for (const row of (data ?? []) as DailyRow[]) {
     const useCase = row.use_case as TenDlcUseCase;
@@ -79,32 +105,17 @@ export async function runCarrierCeilingJob(
           threshold: 80,
         }),
         send: async () => {
-          const to = await billingRecipients(env, row.company_id, db);
-          if (to.length === 0) {
+          const readers = await teamReaders(db, row.company_id, "billing.manage");
+          if (readers.size === 0) {
             void captureException(env, "No billing contacts for carrier ceiling", {
               source: "cron",
               company_id: row.company_id,
             });
             return false;
           }
-
-          const text =
-            `You have sent about ${row.sent_today} texts today, against a daily ` +
-            `limit of ${ceiling} that the phone companies set.\n\n` +
-            `This one is not a Loonext limit and we cannot raise it for you. ` +
-            `Raising it means a fresh carrier registration, which takes days.\n\n` +
-            `If you have more to send today, spreading the rest over tomorrow will ` +
-            `get every message through. If you send it all now and hit the limit, ` +
-            `the remainder will fail and there is nothing either of us can do until ` +
-            `the count resets tonight.`;
-          const email = await sendEmail(env, {
-            to,
-            subject: "You're close to the daily texting limit the carriers set",
-            text,
-            html: renderEmailHtml(text),
+          return emailReaders(env, readers, nearCeilingWords(row.sent_today, ceiling), {
             idempotencyKey: `carrier-ceiling:${row.company_id}:${dayStart}`,
           });
-          return email.id !== null;
         },
       });
       if (delivered) warned += 1;

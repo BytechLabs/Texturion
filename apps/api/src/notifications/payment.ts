@@ -57,13 +57,13 @@ import { PAYMENT_PUSH_COPY, QUOTE_DECISION_PUSH_COPY } from "./payment-copy";
 import type { QuoteDecision } from "./payment-copy";
 
 /**
- * The three things that happen to money after an ask is sent.
+ * What happens to money after an ask is sent.
  *
- * The same three the option-A trigger broadcasts, deliberately: a crew reading
+ * The same the option-A trigger broadcasts, deliberately: a crew reading
  * a live "Paid" on the laptop and getting nothing on the phone (or the reverse)
  * would be two products disagreeing about one event.
  */
-export type PaymentOutcome = "paid" | "refunded" | "disputed";
+export type PaymentOutcome = "paid" | "refunded" | "disputed" | "dispute_won" | "dispute_lost";
 
 export interface PaymentNotification {
   companyId: string;

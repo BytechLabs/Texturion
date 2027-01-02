@@ -487,6 +487,34 @@
    ]
   },
   {
+   "id": "numbers:text-code",
+   "section": "numbers",
+   "anchor": "text-code",
+   "page": null,
+   "en": [
+    "QR code to text you",
+    "qr",
+    "scan",
+    "barcode",
+    "truck",
+    "flyer",
+    "business card",
+    "print",
+    "poster"
+   ],
+   "fr": [
+    "Code QR pour vous texter",
+    "qr",
+    "balayer",
+    "scanner",
+    "camion",
+    "dépliant",
+    "carte professionnelle",
+    "imprimer",
+    "affiche"
+   ]
+  },
+  {
    "id": "numbers:website-widget",
    "section": "numbers",
    "anchor": "website-widget",
@@ -500,7 +528,8 @@
     "site"
    ],
    "fr": [
-    "Bouton Textez-nous pour votre site",
+    "Bouton « Écrivez-nous » pour votre site Web",
+    "textez-nous",
     "widget",
     "clavardage",
     "intégrer",
@@ -2724,6 +2753,22 @@
    "visible": "member",
    "ids": [
     "devices:mobile-data"
+   ]
+  },
+  {
+   "query": "qr code",
+   "locale": "en",
+   "visible": "all",
+   "ids": [
+    "numbers:text-code"
+   ]
+  },
+  {
+   "query": "camion",
+   "locale": "fr",
+   "visible": "all",
+   "ids": [
+    "numbers:text-code"
    ]
   }
  ]

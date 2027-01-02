@@ -93,7 +93,11 @@ struct NumbersSectionView: View {
                 }
                 // CA without US texting has nothing to register yet, and is offered it instead.
                 let mayEnableUs = company.country == "CA" && !company.us_texting_enabled
+                let reachable = inUse.filter {
+                    $0.status == NumberStatus.active && $0.number_e164?.isEmpty == false
+                }
                 RowsCard(
+                    reachable.isEmpty ? nil : AnyView(TextCodeRow(company: company, numbers: reachable)),
                     MemberRole.has(scope.role, Capability.settingsManage)
                         ? AnyView(
                             WebsiteWidgetRow(

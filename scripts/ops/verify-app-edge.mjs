@@ -47,17 +47,35 @@ function check(ok, pass, fail) {
   else failures.push(fail);
 }
 
+// Next writes the build id into the page's RSC payload as "b". Inside the HTML
+// that payload is a JS string, so the quotes may be escaped.
+const escapedId = BUILD_ID.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+const carriesBuildId = (html) =>
+  new RegExp(`\\\\?"b\\\\?":\\\\?"${escapedId}\\\\?"`).test(html);
+
+// For a while after a deploy some of Cloudflare's machines still answer with
+// the page before it, so the new one gets two minutes to arrive.
+const WAIT_MS = 120_000;
+const PAUSE_MS = 5000;
+
 // 1. A hashed chunk named by the login page is immutable.
 const login = await get(`${APP}/login`);
 if (login) {
-  const html = await login.text();
+  let html = await login.text();
 
-  // Next writes the build id into the page's RSC payload as "b". Inside the
-  // HTML that payload is a JS string, so the quotes may be escaped.
   if (BUILD_ID) {
-    const escaped = BUILD_ID.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+    const until = Date.now() + WAIT_MS;
+    while (!carriesBuildId(html) && Date.now() < until) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, PAUSE_MS);
+      });
+      const again = await fetch(`${APP}/login`, { redirect: "manual", headers: HEADERS }).catch(
+        () => null,
+      );
+      if (again) html = await again.text();
+    }
     check(
-      new RegExp(`\\\\?"b\\\\?":\\\\?"${escaped}\\\\?"`).test(html),
+      carriesBuildId(html),
       `the login page carries build id ${BUILD_ID}`,
       `${APP}/login does not carry "b":"${BUILD_ID}", so generateBuildId in next.config.ts was not used and every deploy still resets open tabs`,
     );

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { roleHasCapability } from "@loonext/shared";
 
+import { ExportHistoryDialog } from "@/components/contacts/export-history";
 import { AskForPayment } from "@/components/thread/ask-for-payment";
 import type { PaymentPrefill } from "@/components/thread/ask-for-payment";
 import { LEAD_TONES } from "@/components/thread/lead-tone";
@@ -154,7 +155,9 @@ export function useMoney({
     setForm("payment");
     onOpenForm();
   }, [link, asked, canSend, onAskedFor, onOpenForm]);
-  const payments = usePaymentLines(conversationId, onWrite);
+  const [isExporting, setIsExporting] = useState(false);
+  const payments = usePaymentLines(conversationId, onWrite, () => setIsExporting(true));
+  const contactId = requests.data?.payment_requests[0]?.contact_id;
   const quotes = useQuoteLines({
     conversationId,
     canSend,
@@ -200,7 +203,12 @@ export function useMoney({
       </>
     ),
     handleClose: onClose,
-    dialog: quotes.dialog,
+    dialog: (
+      <>
+        {quotes.dialog}
+        {isExporting && contactId ? <ExportHistoryDialog contactId={contactId} open onOpenChange={setIsExporting} /> : null}
+      </>
+    ),
     bookTask: quotes.bookTask,
     failed: requests.isLoadingError || quoteList.isLoadingError,
     retry: () => {

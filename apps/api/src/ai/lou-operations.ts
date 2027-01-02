@@ -615,10 +615,21 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
   theirs("payout_account", "The account that customers' payments are paid into", "payments:payments-setup", ["POST /v1/payments/account/onboarding"], "workspace.own"),
 
   theirs("keys_and_apps", "API keys", "apiKeys:api-key-create", ["POST /v1/api-keys", "DELETE /v1/api-keys/:id"]),
+  // Who lets an app in is the database's one rule (D364). Whoever runs the workspace always may, which is what Lou says. A crew member may for an app of their own once that is switched on, and Lou does not say that yet.
   theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
-  // No app has a list of connected apps yet, so Lou names no place. Anybody may disconnect an app that works for them.
+  // Only the website lists connected apps, and Lou names a place all three apps have, so these have none yet. Anybody may disconnect an app that works for them.
   theirs("keys_and_apps", "Disconnecting a connected app", null, ["POST /v1/app-connections/:id/disconnect"]),
   theirs("keys_and_apps", "Pausing a connected app, or turning it back on", null, ["POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on"]),
+  // Changed by whoever runs the workspace, which the database decides in the step that changes it.
+  theirs("keys_and_apps", "Whether crew members may connect apps", null, ["POST /v1/app-connections/crew-apps"]),
+  // Made and changed by whoever runs the workspace, which the database decides in each step. Only the website will have the page, so these have no place yet.
+  theirs("keys_and_apps", "Making, changing or removing an app of your own", null, [
+    "POST /v1/company-apps",
+    "POST /v1/company-apps/:id/access",
+    "POST /v1/company-apps/:id/token",
+    "POST /v1/company-apps/:id/name",
+    "POST /v1/company-apps/:id/remove",
+  ]),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
@@ -794,6 +805,8 @@ export const LOU_THEIRS_SHOWN: Readonly<Record<string, Named>> = {
   "Letting another app connect": ["Letting another app connect", "Autoriser une autre application à se connecter"],
   "Disconnecting a connected app": ["Disconnecting a connected app", "Déconnecter une application connectée"],
   "Pausing a connected app, or turning it back on": ["Pausing a connected app, or turning it back on", "Mettre en pause une application connectée, ou la réactiver"],
+  "Whether crew members may connect apps": ["Whether crew members may connect apps", "Si les membres de l'équipe peuvent connecter des applications"],
+  "Making, changing or removing an app of your own": ["Making, changing or removing an app of your own", "Créer, modifier ou supprimer votre propre application"],
   "Connecting a calendar, or taking one off": ["Connecting a calendar, or taking one off", "Connecter un calendrier, ou en retirer un"],
   "The link that shows their visits in a calendar app": ["The link that shows your visits in a calendar app", "Le lien qui affiche vos visites dans une application de calendrier"],
   "The key of the website's Text us button": ["The key of the website's Text us button", "La clé du bouton de textos de votre site web"],

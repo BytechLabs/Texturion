@@ -913,6 +913,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         refetchType: "active",
       });
       void queryClient.invalidateQueries({ queryKey: keys.payments.owed(companyId), refetchType: "active" });
+      // A dispute waits for an answer at the top of For you (D365).
+      if (event.type.startsWith("payment_dispute")) refreshSoon(keys.forYou(companyId));
       // What is left to ask for on a finished job (D338), here and on its task.
       refreshSoon(keys.quotes.forConversation(companyId, event.conversation_id));
       refreshSoon(keys.tasks.details(companyId));

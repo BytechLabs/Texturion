@@ -449,7 +449,7 @@ describe("handlePortingEvent — §5.1 transitions", () => {
     // FOC date came from the GET, not the (dateless) webhook body.
     expect(portRow(rest).foc_date).toBe("2026-07-20T17:00:00Z");
     expect(telnyx.callsTo("GET", /porting_orders/)).toHaveLength(1);
-    expect(emails.some((e) => e.subject.includes("date is locked in"))).toBe(true);
+    expect(emails.some((e) => e.subject.includes("Your number moves on July 20"))).toBe(true);
   });
 
   it("#319: a cancelled transfer says what happened to the bridge number", async () => {
@@ -495,7 +495,7 @@ describe("handlePortingEvent — §5.1 transitions", () => {
     expect(nudge?.text).toContain(formatNanpNumber(PORT_E164));
     // The cost is stated, because that is the part they would otherwise only
     // discover on an invoice.
-    expect(nudge?.text).toContain("counts against your plan");
+    expect(nudge?.text).toContain("counts towards your plan");
     // The bridge is NOT released out from under them.
     const bridge = rest
       .rows("phone_numbers")

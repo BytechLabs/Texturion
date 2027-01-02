@@ -56,7 +56,7 @@ describe(toHtml, () => {
 
 describe("emailLayout + renderEmailHtml (#88 branded transactional layout)", () => {
   it("frames body html in the branded, email-client-safe container", () => {
-    const html = emailLayout("<p>Hello</p>");
+    const html = emailLayout("<p>Hello</p>", "en");
     expect(html).toContain("<!DOCTYPE html>");
     // The wordmark rule (#206): a text span with ONLY the second o in olive.
     expect(html).toContain('Lo<span style="color:#66801F;">o</span>next');
@@ -69,7 +69,7 @@ describe("emailLayout + renderEmailHtml (#88 branded transactional layout)", () 
   });
 
   it("renders plain text as a full branded email, escaping the copy", () => {
-    const html = renderEmailHtml("Hi,\n\nSmith & <Sons> did a thing.\n\nLoonext");
+    const html = renderEmailHtml("Hi,\n\nSmith & <Sons> did a thing.\n\nLoonext", "en");
     expect(html).toContain("Smith &amp; &lt;Sons&gt;");
     expect(html).not.toContain("<Sons>");
     expect(html).toContain("max-width:560px"); // wrapped in the layout
@@ -83,7 +83,7 @@ describe("emailLayout + renderEmailHtml (#88 branded transactional layout)", () 
 
   it("linkify stops at the paragraph tag after a trailing URL", () => {
     // toHtml turns the trailing blank line into </p>; the link must not swallow it.
-    const html = renderEmailHtml("Open: https://x.example/a\n\nLoonext");
+    const html = renderEmailHtml("Open: https://x.example/a\n\nLoonext", "en");
     expect(html).toContain('<a href="https://x.example/a"');
     expect(html).not.toContain('href="https://x.example/a</p>');
   });
@@ -91,7 +91,7 @@ describe("emailLayout + renderEmailHtml (#88 branded transactional layout)", () 
 
 describe("#252 — a reply reaches a person", () => {
   it("names the monitored address", () => {
-    const html = emailLayout("<p>Your grace period ends in three days.</p>");
+    const html = emailLayout("<p>Your grace period ends in three days.</p>", "en");
     expect(html).toContain("support@loonext.com");
   });
 
@@ -106,7 +106,7 @@ describe("#252 — a reply reaches a person", () => {
     // secret. A reply DOES reach a person, and the two bodies that matter most
     // are the workspace-deletion pair, where replying is the only stated way to
     // undo something irreversible.
-    const html = emailLayout("<p>Your workspace closes in 30 days.</p>");
+    const html = emailLayout("<p>Your workspace closes in 30 days.</p>", "en");
     expect(html).not.toContain("not read");
     expect(html).toContain("reaches a person");
   });
@@ -115,7 +115,7 @@ describe("#252 — a reply reaches a person", () => {
     // The whole value is that it is unconditional: a footer added per-send is
     // one somebody forgets on the send that matters.
     for (const body of ["<p>a</p>", "", "<p>Payment failed.</p>"]) {
-      expect(emailLayout(body), JSON.stringify(body)).toContain(
+      expect(emailLayout(body, "en"), JSON.stringify(body)).toContain(
         "support@loonext.com",
       );
     }
@@ -126,7 +126,7 @@ describe("#252 — a reply reaches a person", () => {
     // client fell back to `text` — got the body's "reply to this email" with
     // nothing around it, and they are the reader least able to go looking for
     // another route.
-    const footer = emailTextFooter();
+    const footer = emailTextFooter("en");
     expect(footer).toContain("support@loonext.com");
     expect(footer).toContain("Replying reaches a person");
     expect(footer).not.toContain("not read");
@@ -136,7 +136,7 @@ describe("#252 — a reply reaches a person", () => {
 
   it("carries no em or en dash, in either part", () => {
     // Law 6, and the old footer had one.
-    for (const text of [emailLayout("<p>x</p>"), emailTextFooter()]) {
+    for (const text of [emailLayout("<p>x</p>", "en"), emailTextFooter("en")]) {
       expect(text).not.toContain("—");
       expect(text).not.toContain("–");
     }

@@ -439,10 +439,8 @@ private struct PanelAutosaveField: View {
             autosave = DebouncedTextSave(latest)
             saves.join(name, autosave)
         }
-        .onAppear {
-            saves.join(name, autosave)
-            if startsFocused { isFocused = true }
-        }
+        .onAppear { saves.join(name, autosave) }
+        .startsFocused($isFocused, if: startsFocused)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { autosave.flush() }
         }

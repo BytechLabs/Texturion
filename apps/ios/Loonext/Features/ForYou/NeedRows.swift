@@ -2,6 +2,7 @@ import Foundation
 
 /// One row of the list at the top of For you.
 enum NeedRow: Need {
+    case dispute(ForYouDispute)
     case textAlert(ForYouTextAlert)
     case visit(ForYouTask)
     case work(ForYouTask)
@@ -10,7 +11,7 @@ enum NeedRow: Need {
 
     var kind: NeedKind {
         switch self {
-        case .textAlert: return .textAlert
+        case .dispute, .textAlert: return .textAlert
         case .visit: return .visit
         case .work: return .task
         case .reminder: return .reminder
@@ -20,6 +21,7 @@ enum NeedRow: Need {
 
     var id: String {
         switch self {
+        case .dispute(let dispute): return dispute.conversation_id
         case .textAlert(let alert): return alert.conversation_id
         case .visit(let task), .work(let task): return task.task_id
         case .reminder(let reminder): return reminder.conversation_id
@@ -83,7 +85,9 @@ extension ForYouTask {
 extension ForYou {
     /// D262: everything that needs this member today, in the order to deal with it.
     func needsYou(_ clock: TaskClock) -> [NeedRow] {
-        var rows: [NeedRow] = (text_alerts + notTold).map { .textAlert($0) }
+        // First, because it has a day after which the money is gone.
+        var rows: [NeedRow] = disputes.map { .dispute($0) }
+        rows += (text_alerts + notTold).map { .textAlert($0) }
         rows += my_tasks.filter { $0.isForToday(clock) }.map { $0.isVisitToday(clock) ? .visit($0) : .work($0) }
         rows += follow_ups.map { .reminder($0) }
         for row in waiting_on_you {

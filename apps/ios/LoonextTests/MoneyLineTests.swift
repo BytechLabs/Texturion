@@ -455,6 +455,51 @@ final class MoneyLineTests: XCTestCase {
         }
     }
 
+    /// Paid two months ago, since that is when most disputes start (D365).
+    private func disputed(_ stands: String, actions: String = "", state: String = "disputed") throws -> PaymentRequest {
+        let paid = ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: -60 * 86_400))
+        return try JSONDecoder().decode(PaymentRequest.self, from: Data("""
+        {"id":"p1","conversation_id":"c1","contact_id":"k1","amount_cents":45000,"currency":"usd","description":"Water heater",
+         "status":"paid","state":"\(state)","created_at":"\(paid)","paid_at":"\(paid)",
+         \(state == "disputed" ? "\"disputed_at\":\"\(paid)\"," : "")"dispute":{\(stands)},"allowed_actions":[\(actions)]}
+        """.utf8))
+    }
+
+    func testADisputeSaysUntilWhenToAnswerAndHasWhatABankWantsToSee() async throws {
+        let row = try disputed(#""answer_by":"2031-06-12T20:00:00Z""#, actions: #""answer_dispute","export_history""#)
+        let api = AppGraph(sessionStore: signedInStore(), transport: AnsweringServer([:])).api
+        let changer = PaymentChanger(payments: PaymentsApi(api: api), companyId: "co1", canText: true) {}
+        var isExporting = false
+        let shown = paymentLine(row, changer: changer, locale: "en", onExport: { isExporting = true })
+        XCTAssertEqual(shown.state, "Answer in Stripe by Jun\u{00A0}12")
+        XCTAssertEqual(shown.main?.label, "Open Stripe")
+        XCTAssertEqual(shown.more.map(\.label), ["Export texts and calls"])
+        shown.more.first?.onSelect()
+        XCTAssertTrue(isExporting)
+        XCTAssertEqual(row.leadState, "disputed")
+    }
+
+    func testADisputeWithNothingLeftToDoDoesNotLead() throws {
+        let yesterday = ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: -86_400))
+        for (stands, state, title, says, isUndecided) in [
+            ("", "disputed", "Disputed, $450", "Waiting for their bank to decide", true),
+            (#""outcome":"lost","closed_at":"\#(yesterday)""#, "disputed", "$450 lost", "You lost the dispute", false),
+            (#""outcome":"won","closed_at":"\#(yesterday)""#, "paid", "$450 paid", "You won the dispute", false),
+        ] {
+            let row = try disputed(stands, state: state)
+            let shown = paymentLine(row, changer: nil, locale: "en")
+            XCTAssertEqual(shown.title, title)
+            XCTAssertEqual(shown.state, says)
+            XCTAssertNil(shown.main)
+            XCTAssertNotEqual(row.leadState, "disputed")
+            XCTAssertEqual(row.isUndecided, isUndecided)
+            // Decided yesterday, so it stays for the week although it was paid long ago.
+            XCTAssertTrue(
+                isUndecided || paymentRequestWorthShowing(state: row.resolvedState, createdAt: row.created_at, paidAt: row.lastChange)
+            )
+        }
+    }
+
     func testAYesIsNotBookedFromTheQuoteWhileTheCustomerPicksATime() throws {
         let yes = try quote("accepted", [], #","task":{"id":"t1","booked":false}"#)
         XCTAssertEqual(line(yes).toBook, "t1")

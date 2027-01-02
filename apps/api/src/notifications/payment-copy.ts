@@ -52,6 +52,8 @@ interface PaymentPushCopy {
   paid: OutcomeCopy;
   refunded: OutcomeCopy;
   disputed: OutcomeCopy;
+  dispute_won: OutcomeCopy;
+  dispute_lost: OutcomeCopy;
 }
 
 const EN: PaymentPushCopy = {
@@ -76,6 +78,14 @@ const EN: PaymentPushCopy = {
     // dispute there IS a next step and it is not in this app — evidence goes to
     // Stripe, against a deadline Stripe sets.
     line: "Your Stripe dashboard has the details.",
+  },
+  dispute_won: {
+    title: (contact, amount) => `${contact}'s bank decided you keep ${amount ?? "the payment"}`,
+    line: "You won the dispute.",
+  },
+  dispute_lost: {
+    title: (contact, amount) => `${contact}'s bank decided they keep ${amount ?? "the payment"}`,
+    line: "You lost the dispute.",
   },
 };
 
@@ -114,6 +124,14 @@ const FR: PaymentPushCopy = {
     // Stripe is a product name and stays, as the house i18n rules require
     // (appShell keeps « le portail sécurisé Stripe »).
     line: "Les détails sont dans votre tableau de bord Stripe.",
+  },
+  dispute_won: {
+    title: (contact, amount) => `La banque de ${contact} a décidé que vous gardez ${amount ?? "le paiement"}`,
+    line: "Vous avez gagné la contestation.",
+  },
+  dispute_lost: {
+    title: (contact, amount) => `La banque de ${contact} a décidé de lui rendre ${amount ?? "le paiement"}`,
+    line: "Vous avez perdu la contestation.",
   },
 };
 

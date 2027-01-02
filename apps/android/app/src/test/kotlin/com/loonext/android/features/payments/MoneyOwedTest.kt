@@ -128,6 +128,7 @@ class MoneyOwedTest {
                 messageLocale = locale,
                 country = "CA",
                 canAct = canAct,
+                isOwner = true,
                 onNotice = actions.notice,
                 onUndoable = actions.undoable,
                 onSent = {},

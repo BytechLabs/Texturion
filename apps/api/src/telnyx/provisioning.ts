@@ -13,9 +13,8 @@ import type { TelnyxPartitionedNumber } from './ownership';
 import type { TextEnablementOrderRow } from "./text-enablement";
 import { TELNYX_DAILY_SPEND_LIMIT } from "./spend-limits";
 import { telnyxWebhookUrl } from "./wizard";
-import { billingRecipients } from "../billing/recipients";
 import { getDb } from "../db";
-import { sendEmail } from "../email/send";
+import { emailTeam } from "../email/readers";
 import type { Env } from "../env";
 import { captureException, errorLogText, workerEnv } from "../observability/capture";
 
@@ -763,10 +762,7 @@ async function recordProvisionFailure(
 
   if (row.provision_attempts === 0) {
     try {
-      const to = await billingRecipients(env, company.id, db, "numbers.manage");
-      if (to.length > 0) {
-        await sendEmail(env, { to, ...provisioningDelayedCopy(company.name) });
-      }
+      await emailTeam(env, db, company.id, "numbers.manage", provisioningDelayedCopy(company.name));
     } catch (emailError) {
       // The email is best-effort; the failure record is the durable state.
       void captureException(env, emailError, { source: "api", company_id: company.id });
