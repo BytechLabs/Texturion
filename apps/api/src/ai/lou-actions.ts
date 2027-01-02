@@ -87,8 +87,9 @@ function described(operation: LouOperation) {
 
 /** One thing the person does themselves, with where, and with who can where this person cannot. Null where no app has a place for it. */
 function elsewhere(thing: LouKeptOutThing, role: MemberRole, locale: LouLocale): string | null {
-  const { where, who } = louWhere(thing, role, locale);
+  const { where, who, first } = louWhere(thing, role, locale);
   if (where === null) return null;
+  if (first !== null) return `${thing.says}: ${first}, then ${where}.`;
   return who === null ? `${thing.says}: ${where}.` : `${thing.says}: only ${who} can, in ${where}.`;
 }
 
@@ -102,7 +103,7 @@ export function louElsewhere(role: MemberRole, locale: LouLocale = "en"): string
   const lines = LOU_KEPT_OUT_THINGS.map((thing) => elsewhere(thing, role, locale)).filter((line) => line !== null);
   return [
     "Lou never does these. They are done in the app, and you may say where, with the place's name as written here.",
-    'Where a line says "only", this person cannot do it either: say who can.',
+    'Where a line says "only", this person cannot do it either: say who can. Where it says "first", say what comes first.',
     ...lines,
   ].join("\n");
 }

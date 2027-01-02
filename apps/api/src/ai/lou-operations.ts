@@ -517,11 +517,22 @@ export interface LouKeptOutThing {
   readonly place: LouPlace | null;
   /** What the person must be allowed, where seeing the page is not enough to do it. */
   readonly needs: Capability | null;
+  /** The owner cannot do this while the workspace is theirs: they hand it over or close it first. */
+  readonly ownerFirst: boolean;
   readonly ops: readonly string[];
 }
 
-function theirs(why: LouKeptOutWhy, says: string, where: LouSetting | LouPlace | null, ops: readonly string[], needs: Capability | null = null): LouKeptOutThing {
-  return { why, says, setting: where !== null && isSetting(where) ? where : null, place: where !== null && isPlace(where) ? where : null, needs, ops };
+/** `needs` is a capability, or `not_the_owner` for what everybody can do but the owner of the workspace. */
+function theirs(why: LouKeptOutWhy, says: string, where: LouSetting | LouPlace | null, ops: readonly string[], needs: Capability | "not_the_owner" | null = null): LouKeptOutThing {
+  return {
+    why,
+    says,
+    setting: where !== null && isSetting(where) ? where : null,
+    place: where !== null && isPlace(where) ? where : null,
+    needs: needs === "not_the_owner" ? null : needs,
+    ownerFirst: needs === "not_the_owner",
+    ops,
+  };
 }
 
 /**
@@ -534,13 +545,14 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
   theirs("own_account", "Two-step sign-in on their own account", "account:two-factor", ["POST /v1/mfa/proof", "DELETE /v1/mfa", "POST /v1/mfa/recovery-codes"]),
   theirs("own_account", "Signing in with a recovery code", "signing_in", ["POST /v1/mfa/recover"]),
   theirs("own_account", "Signing one of their own devices out", "devices:my-devices", ["POST /v1/sessions/revoke"]),
-  theirs("own_account", "Deleting their account", "account:delete-account", ["DELETE /v1/account"]),
+  theirs("own_account", "Deleting their account", "account:delete-account", ["DELETE /v1/account"], "not_the_owner"),
   theirs("own_account", "Confirming a colleague who is getting their account back", "emailed_link", ["POST /v1/recovery/vouch"]),
 
   theirs("billing", "Starting the subscription", "billing:subscription", ["POST /v1/billing/checkout", "POST /v1/billing/confirm-checkout"]),
   theirs("billing", "The card on file and the invoices", "billing:payment-invoices", ["POST /v1/billing/portal"]),
   theirs("billing", "Changing the plan", "billing:plan", ["POST /v1/billing/change-plan", "POST /v1/billing/cancel-plan-change"]),
-  theirs("billing", "Cancelling the subscription", "billing:cancel-subscription", ["POST /v1/billing/cancellation-reason", "POST /v1/billing/dismiss-winback"]),
+  // Only the owner's page at the payment provider can cancel, whoever else is shown Billing.
+  theirs("billing", "Cancelling the subscription", "billing:cancel-subscription", ["POST /v1/billing/cancellation-reason", "POST /v1/billing/dismiss-winback"], "workspace.own"),
   theirs("billing", "Paying for a year at once", "billing:prepaid-year", ["POST /v1/billing/prepay"]),
   theirs("billing", "Pausing the plan, or starting it again", "billing:pause-plan", ["POST /v1/billing/pause", "POST /v1/billing/resume"]),
   theirs("billing", "Taking back a number that is held", "billing:held-numbers", ["POST /v1/billing/held-numbers/:id/reinstate"]),
@@ -552,7 +564,7 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
   theirs("workspace", "Closing the workspace", "workspace:close-workspace", ["DELETE /v1/company"], "workspace.own"),
   theirs("workspace", "Opening a closed workspace again", "closed_workspace", ["POST /v1/company/reopen"]),
   theirs("workspace", "Making everybody use two-step sign-in", "team:require-two-factor", ["PUT /v1/company/mfa"], "workspace.own"),
-  theirs("workspace", "Leaving the workspace", "account:leave-workspace", ["DELETE /v1/members/me"]),
+  theirs("workspace", "Leaving the workspace", "account:leave-workspace", ["DELETE /v1/members/me"], "not_the_owner"),
   theirs("workspace", "Handing the workspace to somebody else", "team:ownership", ["POST /v1/company/ownership/backup", "POST /v1/company/ownership/offer"], "workspace.own"),
   theirs("workspace", "Taking over a workspace that is handed to them, or calling that off", "team:ownership", [
     "POST /v1/company/ownership/confirm-code",
@@ -599,7 +611,7 @@ export const LOU_KEPT_OUT_THINGS: readonly LouKeptOutThing[] = [
   theirs("payout_account", "The account that customers' payments are paid into", "payments:payments-setup", ["POST /v1/payments/account/onboarding"], "workspace.own"),
 
   theirs("keys_and_apps", "API keys", "apiKeys:api-key-create", ["POST /v1/api-keys", "DELETE /v1/api-keys/:id"]),
-  theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"]),
+  theirs("keys_and_apps", "Letting another app connect", "app_asking", ["POST /v1/app-requests", "POST /v1/app-requests/:id/allow", "POST /v1/app-requests/look", "POST /v1/app-requests/:id/refuse"], "settings.manage"),
   theirs("keys_and_apps", "Connecting a calendar, or taking one off", "account:calendar", [
     "POST /v1/calendar/connections/:provider/authorize",
     "POST /v1/calendar/connections/:provider/finish",
@@ -686,6 +698,9 @@ const ROLE_NAMES: Readonly<Record<MemberRole, Named>> = {
   bookkeeper: ["a bookkeeper", "un comptable"],
 };
 
+/** What an owner does before a thing that is closed to whoever owns the workspace. */
+const OWNER_FIRST: Named = ["the owner hands the workspace over or closes it first", "le propriétaire transmet ou ferme d'abord l'espace de travail"];
+
 /** Names in a row, as a sentence has them: "a, b or c". */
 function either(names: readonly string[], or: string): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${or} ${names.at(-1) ?? ""}`;
@@ -696,8 +711,13 @@ function either(names: readonly string[], or: string): string {
  * language. `where` is null for a thing no app has a place for. `who` is null where this
  * role can do it themselves: otherwise the roles that can, read from the same table the
  * apps and the routes answer from, so Lou sends nobody to a page they are not shown.
+ * `first` is what an owner does before it, where owning the workspace is what stops them.
  */
-export function louWhere(thing: LouKeptOutThing, role: MemberRole, locale: "en" | "fr" = "en"): { readonly where: string | null; readonly who: string | null } {
+export function louWhere(
+  thing: LouKeptOutThing,
+  role: MemberRole,
+  locale: "en" | "fr" = "en",
+): { readonly where: string | null; readonly who: string | null; readonly first: string | null } {
   const at = locale === "fr" ? 1 : 0;
   const [section = "", card = ""] = (thing.setting ?? "").split(":");
   const entry = SETTINGS_INDEX.find((one) => one.id === thing.setting);
@@ -713,9 +733,10 @@ export function louWhere(thing: LouKeptOutThing, role: MemberRole, locale: "en" 
     page = settingsSectionCapability(section);
   }
   const needs = thing.needs ?? (page === "workspace.access" ? null : page);
-  if (needs === null || roleHasCapability(role, needs)) return { where, who: null };
+  const first = thing.ownerFirst && role === "owner" ? OWNER_FIRST[at] : null;
+  if (needs === null || roleHasCapability(role, needs)) return { where, who: null, first };
   const can = MEMBER_ROLES.filter((each) => roleHasCapability(each, needs)).map((each) => ROLE_NAMES[each][at]);
-  return { where, who: either(can, locale === "fr" ? "ou" : "or") };
+  return { where, who: either(can, locale === "fr" ? "ou" : "or"), first };
 }
 
 /**

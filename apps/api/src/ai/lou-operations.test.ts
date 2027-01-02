@@ -440,15 +440,55 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     }
   });
 
+  /**
+   * What a handler asks inside itself, where no gate in front of the route says it. The
+   * reader above cannot see these, so each is named here with the line of the handler that
+   * asks, and a handler that stops asking fails the test below.
+   */
+  const INSIDE: Readonly<Record<string, { readonly file: string; readonly asks: RegExp; readonly needs: Capability | "not_the_owner" }>> = {
+    // Only the owner's page at the payment provider can cancel.
+    "Cancelling the subscription": { file: "billing.ts", asks: /const isOwner = c\.get\("role"\) === "owner";\n\s*const scope = isOwner \? "full" : "payment_and_invoices";/u, needs: "workspace.own" },
+    "Letting another app connect": { file: "app-requests.ts", asks: /const mayLetAppsIn = \(c: Context<AppEnv>\): boolean => roleHasCapability\(c\.get\("role"\), "settings\.manage"\);/u, needs: "settings.manage" },
+    "Leaving the workspace": { file: "team.ts", asks: /teamRoutes\.delete\("\/members\/me"[\s\S]{0,900}?if \(membership\.role === "owner"\) \{\n\s*return errorResponse\(/u, needs: "not_the_owner" },
+    "Deleting their account": { file: "account.ts", asks: /if \(preview\.blocked_by === "owner"\) \{/u, needs: "not_the_owner" },
+  };
+
+  it("knows what a handler asks inside itself, by the line that asks", () => {
+    for (const [says, inside] of Object.entries(INSIDE)) {
+      expect(readFileSync(join(ROUTES_DIR, inside.file), "utf8"), says).toMatch(inside.asks);
+      const thing = LOU_KEPT_OUT_THINGS.find((one) => one.says === says);
+      expect(thing?.ownerFirst, says).toBe(inside.needs === "not_the_owner");
+      expect(thing?.needs ?? "not_the_owner", says).toBe(inside.needs);
+    }
+    // Nothing else is closed to an owner alone.
+    expect(LOU_KEPT_OUT_THINGS.filter((one) => one.ownerFirst).map((one) => one.says)).toEqual(["Deleting their account", "Leaving the workspace"]);
+    const cancel = LOU_KEPT_OUT_THINGS.find((one) => one.says === "Cancelling the subscription");
+    const connect = LOU_KEPT_OUT_THINGS.find((one) => one.says === "Letting another app connect");
+    const leave = LOU_KEPT_OUT_THINGS.find((one) => one.says === "Leaving the workspace");
+    const erase = LOU_KEPT_OUT_THINGS.find((one) => one.says === "Deleting their account");
+    if (cancel === undefined || connect === undefined || leave === undefined || erase === undefined) throw new Error("a thing is gone");
+    expect(MEMBER_ROLES.map((role) => louWhere(cancel, role).who)).toEqual([null, "the owner", "the owner", "the owner", "the owner"]);
+    expect(MEMBER_ROLES.map((role) => louWhere(connect, role).who)).toEqual([null, null, "the owner or an admin", "the owner or an admin", "the owner or an admin"]);
+    for (const thing of [leave, erase]) {
+      expect(MEMBER_ROLES.map((role) => louWhere(thing, role).first)).toEqual(["the owner hands the workspace over or closes it first", null, null, null, null]);
+      expect(MEMBER_ROLES.map((role) => louWhere(thing, role).who)).toEqual([null, null, null, null, null]);
+      expect(louWhere(thing, "owner", "fr").first).toBe("le propriétaire transmet ou ferme d'abord l'espace de travail");
+    }
+  });
+
   it("tells nobody that they can do what their role cannot, and says who can", () => {
     const wrong: string[] = [];
     for (const thing of LOU_KEPT_OUT_THINGS) {
       const entry = SETTINGS_INDEX.find((one) => one.id === thing.setting);
+      const inside = Object.hasOwn(INSIDE, thing.says) ? INSIDE[thing.says] : undefined;
       for (const role of MEMBER_ROLES) {
-        const { who } = louWhere(thing, role);
+        const { who, first } = louWhere(thing, role);
         const shown = entry === undefined || canSeeSettingsSection(entry.section, role);
-        // What each route itself asks of a role: at the route, or for its whole file.
+        // What each route itself asks of a role: at the route, or for its whole file. And what its handler asks inside.
         const refused = thing.ops.map((op) => ({ op, gates: gatesOf(op).filter((gate) => !roleHasCapability(role, gate)) })).filter((one) => one.gates.length > 0);
+        if (inside !== undefined && inside.needs !== "not_the_owner" && !roleHasCapability(role, inside.needs)) refused.push({ op: thing.says, gates: [inside.needs] });
+        // An owner is never sent straight to what owning the workspace closes, and nobody else is told to wait.
+        if ((first !== null) !== (inside?.needs === "not_the_owner" && role === "owner")) wrong.push(`${thing.says}: ${role} is told the wrong thing about owning the workspace`);
         if (who === null) {
           for (const one of refused) wrong.push(`${one.op}: ${role} is sent to do what the route refuses (${one.gates.join(", ")})`);
           // Nobody is sent to a settings page their role is not shown.
@@ -462,8 +502,8 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     expect(unread).toEqual([]);
     expect(wrong).toEqual([]);
     const plan = louKeptOut("POST /v1/billing/change-plan");
-    expect(plan === undefined ? null : louWhere(plan, "member")).toEqual({ where: 'Settings, Billing, "Plan"', who: "the owner, an admin or a bookkeeper" });
-    expect(plan === undefined ? null : louWhere(plan, "member", "fr")).toEqual({ where: "Paramètres, Facturation, « Forfait »", who: "le propriétaire, un administrateur ou un comptable" });
+    expect(plan === undefined ? null : louWhere(plan, "member")).toEqual({ where: 'Settings, Billing, "Plan"', who: "the owner, an admin or a bookkeeper", first: null });
+    expect(plan === undefined ? null : louWhere(plan, "member", "fr")).toEqual({ where: "Paramètres, Facturation, « Forfait »", who: "le propriétaire, un administrateur ou un comptable", first: null });
     expect(plan === undefined ? null : louWhere(plan, "bookkeeper").who).toBeNull();
     const invite = louKeptOut("POST /v1/invites");
     expect(invite === undefined ? null : louWhere(invite, "member").who).toBe("the owner or an admin");

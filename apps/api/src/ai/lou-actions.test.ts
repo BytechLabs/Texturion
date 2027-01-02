@@ -184,7 +184,7 @@ describe("asking what an operation takes", () => {
     const lines = told.not_lous.split("\n");
     expect(lines.slice(0, 2)).toEqual([
       "Lou never does these. They are done in the app, and you may say where, with the place's name as written here.",
-      'Where a line says "only", this person cannot do it either: say who can.',
+      'Where a line says "only", this person cannot do it either: say who can. Where it says "first", say what comes first.',
     ]);
     // One line for each thing that has a place, and each says where.
     expect(lines.slice(2)).toHaveLength(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting !== null || thing.place !== null).length);
@@ -204,6 +204,18 @@ describe("asking what an operation takes", () => {
     expect(louElsewhere("member")).toBe(told.not_lous);
     // An owner is told no "only", and somebody who reads French gets the names their screen has.
     expect(louElsewhere("owner")).not.toMatch(/: only /u);
+    // What owning the workspace closes is said to the owner with what comes first, and to nobody else.
+    expect(louElsewhere("owner")).toContain('Leaving the workspace: the owner hands the workspace over or closes it first, then Settings, Account, "Leave workspace".');
+    expect(louElsewhere("owner")).toContain("Deleting their account: the owner hands the workspace over or closes it first, then Settings, Account, ");
+    expect(louElsewhere("owner").match(/ first, then /gu)).toHaveLength(2);
+    for (const role of MEMBER_ROLES.filter((each) => each !== "owner")) expect(louElsewhere(role), role).not.toMatch(/ first, then /u);
+    expect(told.not_lous).toContain('Leaving the workspace: Settings, Account, "Leave workspace".');
+    // Only the owner cancels, and only an owner or an admin lets an app in, whoever else is shown the page.
+    expect(louElsewhere("bookkeeper")).toMatch(/Cancelling the subscription: only the owner can, in Settings, Billing, /u);
+    expect(louElsewhere("admin")).toMatch(/Cancelling the subscription: only the owner can, in /u);
+    expect(louElsewhere("owner")).toMatch(/Cancelling the subscription: Settings, Billing, /u);
+    expect(told.not_lous).toMatch(/Letting another app connect: only the owner or an admin can, in /u);
+    expect(louElsewhere("admin")).toMatch(/Letting another app connect: (?!only)/u);
     expect(louElsewhere("owner", "fr")).toContain("Changing the plan: Paramètres, Facturation, « Forfait ».");
     const french = (await louActionsTool.run({ about: "elsewhere" }, { role: "owner", locale: "fr" })) as { not_lous: string };
     expect(french.not_lous).toBe(louElsewhere("owner", "fr"));
