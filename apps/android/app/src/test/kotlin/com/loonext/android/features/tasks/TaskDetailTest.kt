@@ -923,7 +923,7 @@ class TaskDetailTest {
 
     @Test
     fun `following and confirming are in the menu, and the page says so`() {
-        show(""""due_on":"${LocalDate.now().plusDays(2)}","contact_id":"p1","contact":{"id":"p1","name":"Maria Alvarez"}"""")
+        show(""""due_on":"${LocalDate.now().plusDays(2)}","contact_id":"p1","contact":{"id":"p1","name":"Maria Alvarez"}""")
         assertTrue(!shows("Muted") && !shows("Confirmed"))
         menu("Notify me of changes")
         waitForSent()
