@@ -205,9 +205,13 @@ final class ThreadPaymentsModel {
     var canCharge: Bool { account?.resolvedReadiness == .ready }
 
     func load() async {
-        await reloadAccount()
-        await reloadRequests()
+        async let account: Void = reloadAccount()
+        async let requests: Void = reloadRequests()
+        _ = await (account, requests)
     }
+
+    /// Not before the work finished last is known, or the form for a new payment would open without it.
+    var canStart: Bool { account != nil && (isRead || failed) }
 
     /// The connected account, from the shared cache.
     ///
