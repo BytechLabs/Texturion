@@ -141,7 +141,7 @@ export function MentionPicker({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {children ? <PopoverAnchor asChild>{children}</PopoverAnchor> : null}
-      <PopoverContent align="start" side="top" className="w-72 p-0">
+      <PopoverContent aria-label={t("thread.searchTeammates")} align="start" side="top" className="w-72 p-0">
         {list(true)}
       </PopoverContent>
     </Popover>

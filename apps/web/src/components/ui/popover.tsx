@@ -1,21 +1,30 @@
 "use client"
 
 import type { ComponentProps } from "react"
+import { createContext, useContext, useId } from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { keepOpenForCallBar } from "@/components/ui/outside-press"
 
+/** What opens it also names it, so a screen reader says more than "dialog". */
+const TriggerId = createContext<string | undefined>(undefined)
+
 function Popover({
   ...props
 }: ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  const triggerId = useId()
+  return (
+    <TriggerId.Provider value={triggerId}>
+      <PopoverPrimitive.Root data-slot="popover" {...props} />
+    </TriggerId.Provider>
+  )
 }
 
 function PopoverTrigger({
   ...props
 }: ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" id={useContext(TriggerId)} {...props} />
 }
 
 function PopoverContent({
@@ -27,10 +36,12 @@ function PopoverContent({
   onInteractOutside,
   ...props
 }: ComponentProps<typeof PopoverPrimitive.Content>) {
+  const triggerId = useContext(TriggerId)
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover-content"
+        aria-labelledby={props["aria-label"] === undefined ? triggerId : undefined}
         onPointerDownOutside={keepOpenForCallBar(onPointerDownOutside)}
         onInteractOutside={keepOpenForCallBar(onInteractOutside)}
         align={align}

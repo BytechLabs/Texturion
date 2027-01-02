@@ -140,6 +140,7 @@ export function SearchablePicker({
         </button>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={ariaLabel ?? searchPlaceholder ?? t("misc.pickerSearchPlaceholder")}
         className="w-(--radix-popover-trigger-width) min-w-56 p-0"
         align="start"
       >
