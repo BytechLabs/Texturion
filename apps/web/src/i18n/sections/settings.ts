@@ -533,6 +533,14 @@ export const settingsEn = {
   planStarterStarts: "Starter starts {date}. You keep Pro until then.",
   planChangeFailed: "Couldn't change the plan. Try again.",
 
+  /* D367: the QR code people scan to text a number. */
+  textCodeTitle: "QR code to text you",
+  textCodeHint: "For your truck, cards or flyers. People point their camera at it and text you.",
+  textCodeNumber: "Number",
+  textCodeWords: "Scan to text us",
+  textCodeAlt: "QR code that starts a text to {number}",
+  textCodeSave: "Save picture",
+
   /* #232 — the Text-us widget's snippet. */
   widgetTitle: "Text us button for your website",
   widgetPreviewOpen: "Preview",
@@ -1048,6 +1056,13 @@ export const settingsFr: Translated<typeof settingsEn> = {
   planStarterStarts:
     "Starter commence le {date}. Vous gardez Pro jusque-là.",
   planChangeFailed: "Impossible de changer le forfait. Réessayez.",
+
+  textCodeTitle: "Code QR pour vous texter",
+  textCodeHint: "Pour votre camion, vos cartes ou vos dépliants. Les gens le balaient avec leur téléphone et vous textent.",
+  textCodeNumber: "Numéro",
+  textCodeWords: "Balayez pour nous texter",
+  textCodeAlt: "Code QR qui commence un texto au {number}",
+  textCodeSave: "Enregistrer l'image",
 
   widgetTitle: "Bouton « Écrivez-nous » pour votre site Web",
   widgetPreviewOpen: "Aperçu",
