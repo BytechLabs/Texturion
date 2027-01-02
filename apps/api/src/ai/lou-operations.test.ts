@@ -34,6 +34,7 @@ import {
   LOU_PERSON_ONLY,
   LOU_PLACES,
   LOU_REACHES,
+  LOU_SERVER_SETS,
   LOU_SETTINGS_AUTOMATIC_TEXTS,
   LOU_SETTINGS_PAGES,
   LOU_THEIRS_SHOWN,
@@ -47,6 +48,7 @@ import {
   louPressFor,
   louReaches,
   louRequestShape,
+  louServerSet,
   louTheirsNumber,
   louWhere,
   louWhereSentence,
@@ -1177,5 +1179,76 @@ describe("a request Lou wrote is read by the route's own schema first", () => {
         expect(read.ok, row.op).toBeTypeOf("boolean");
       }
     }
+  });
+});
+
+describe("what a route asks for that is not the change, the server writes", () => {
+  const ADD = "POST /v1/planner/time-off";
+  const GONE = "DELETE /v1/planner/time-off/:id";
+  const WHO = "dddddddd-0000-4000-8000-000000000002";
+  const days = { assignee_id: WHO, from: "2026-03-12", to: "2026-03-14" };
+  const TODAY = "2026-03-10";
+
+  it("is listed here, so that a field only joins it on purpose", () => {
+    expect(Object.entries(LOU_SERVER_SETS).map(([op, sets]) => [op, sets.in, [...sets.names]])).toEqual([
+      [ADD, "body", ["day", "days", "task", "undo"]],
+      [GONE, "query", ["day", "days", "task", "undo"]],
+    ]);
+    // Each names fields its route's own schema has, and an operation of the list.
+    for (const [op, sets] of Object.entries(LOU_SERVER_SETS)) {
+      const schema = sets.in === "body" ? rowOf(op).body : rowOf(op).query;
+      const known = Object.keys(z.toJSONSchema(schema ?? z.object({}), { io: "input", unrepresentable: "any" }).properties ?? {});
+      for (const name of sets.names) expect(known, `${op} ${name}`).toContain(name);
+    }
+  });
+
+  it("tells the model of none of them", () => {
+    expect(Object.keys(louRequestShape(rowOf(ADD)).body?.properties ?? {})).toEqual(["assignee_id", "from", "to"]);
+    expect(louRequestShape(rowOf(ADD)).body?.required).toEqual(["assignee_id", "from", "to"]);
+    expect(Object.keys(louRequestShape(rowOf(GONE)).query?.properties ?? {})).toEqual([]);
+  });
+
+  it("writes the week the answer shows and that it is no Undo, so that the crew is told", () => {
+    expect(louServerSet(rowOf(ADD), days, null, TODAY)).toEqual({ body: { ...days, day: "2026-03-12", days: 7, undo: false }, query: null });
+    expect(louServerSet(rowOf(GONE), null, {}, TODAY)).toEqual({ body: null, query: { day: TODAY, days: 7, undo: "false" } });
+    // No query written at all is the same.
+    expect(louServerSet(rowOf(GONE), null, null, TODAY)).toEqual({ body: null, query: { day: TODAY, days: 7, undo: "false" } });
+    // Any other operation is as it was written.
+    expect(louServerSet(rowOf("PATCH /v1/tasks/:id"), { title: "Fix the gate" }, null, TODAY)).toEqual({ body: { title: "Fix the gate" }, query: null });
+  });
+
+  it.each(["day", "days", "task", "undo"])("is not Lou's to write: %s", (name) => {
+    expect(louServerSet(rowOf(ADD), { ...days, [name]: name === "undo" ? true : "2026-03-01" }, null, TODAY)).toBeNull();
+    expect(louServerSet(rowOf(GONE), null, { [name]: "true" }, TODAY)).toBeNull();
+    // Written as the server would write it is still Lou writing it.
+    expect(louServerSet(rowOf(ADD), { ...days, ...LOU_SERVER_SETS[ADD]?.sets(days, TODAY) }, null, TODAY)).toBeNull();
+  });
+
+  it("takes a request only with them as the server writes them", () => {
+    const body = { ...days, day: "2026-03-12", days: 7, undo: false };
+    expect(louCheckRequest(rowOf(ADD), body)).toEqual({ ok: true, body, query: null, press: "crew_change", reaches: [] });
+    const query = { day: TODAY, days: 7, undo: "false" };
+    expect(louCheckRequest(rowOf(GONE), null, query)).toEqual({ ok: true, body: null, query, press: "crew_change", reaches: [] });
+    // The query string says the days as text: it is the same request.
+    expect(louCheckRequest(rowOf(GONE), null, { ...query, days: "7" })).toMatchObject({ ok: true, query });
+  });
+
+  it.each([
+    ["the app's own Undo, which tells nobody", { undo: true }, { undo: "true" }],
+    ["another week", { day: "2026-04-01" }, { day: "not a day" }],
+    ["more days", { days: 14 }, { days: 14 }],
+    ["one task's week", { task: "aaaaaaaa-0000-4000-8000-000000000001" }, { task: "aaaaaaaa-0000-4000-8000-000000000001" }],
+  ])("refuses a kept request that asks for %s", (_what, inBody, inQuery) => {
+    const fields = ["day", "days", "task", "undo"];
+    expect(louCheckRequest(rowOf(ADD), { ...days, day: "2026-03-12", days: 7, undo: false, ...inBody })).toMatchObject({ ok: false, why: expect.stringMatching(/^not_(lous|valid)$/u) });
+    expect(louCheckRequest(rowOf(GONE), null, { day: TODAY, days: 7, undo: "false", ...inQuery })).toMatchObject({ ok: false, why: expect.stringMatching(/^not_(lous|valid)$/u) });
+    expect(louCheckRequest(rowOf(ADD), { ...days, day: "2026-03-12", days: 7, undo: true })).toEqual({ ok: false, why: "not_lous", fields });
+    expect(louCheckRequest(rowOf(GONE), null, { day: TODAY, days: 7, undo: "true" })).toEqual({ ok: false, why: "not_lous", fields });
+  });
+
+  it("refuses a request that leaves the week out where the route would fill one in", () => {
+    // Without a day the route's own schema refuses it.
+    expect(louCheckRequest(rowOf(ADD), days)).toMatchObject({ ok: false, why: "not_valid" });
+    expect(louCheckRequest(rowOf(GONE), null, {})).toMatchObject({ ok: false, why: "not_valid" });
   });
 });

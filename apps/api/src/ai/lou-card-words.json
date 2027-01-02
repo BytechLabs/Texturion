@@ -75,7 +75,7 @@
     "POST /v1/quotes/:id/send": ["Send a quote", "Envoyer une soumission"],
     "POST /v1/quotes/:id/remind": ["Send a reminder about a quote", "Envoyer un rappel de soumission"],
     "POST /v1/quotes/:id/reminders": ["Start or stop a quote's reminders", "Démarrer ou arrêter les rappels d'une soumission"],
-    "POST /v1/quotes/:id/settled": ["Nothing left to bill on finished work", "Plus rien à facturer pour un travail terminé"],
+    "POST /v1/quotes/:id/settled": ["Say whether anything is left to bill", "Indiquer s'il reste quelque chose à facturer"],
     "POST /v1/scheduled-messages": ["Schedule a text", "Programmer un texto"],
     "POST /v1/scheduled-messages/send": ["Send the texts a change offered", "Envoyer les textos proposés par un changement"],
     "POST /v1/scheduled-messages/drop": ["Don't send the texts a change offered", "Ne pas envoyer les textos proposés par un changement"],
@@ -125,7 +125,7 @@
     "otherId": ["Other task", "Autre tâche"]
   },
   "fields": {
-    "settled": ["Nothing left to bill", "Plus rien à facturer"],
+    "settled": ["Left to bill", "Reste à facturer"],
     "scope": ["Applies to", "S'applique à"],
     "title": ["Title", "Titre"],
     "description": ["Details", "Détails"],
@@ -175,6 +175,7 @@
     "archived": ["Retired", "Retirée"],
     "action": ["What to do", "Action"],
     "target_user_id": ["Assigned to", "Assigné à"],
+    "reassign_to": ["Their open work goes to", "Son travail en cours va à"],
     "target_tag_id": ["Tag", "Étiquette"],
     "target_status": ["Status", "État"],
     "target_spam": ["Spam", "Pourriel"],
@@ -189,6 +190,9 @@
     "text": ["Words", "Texte"]
   },
   "fieldsOf": {
+    "POST /v1/planner/time-off assignee_id": ["Who", "Qui"],
+    "POST /v1/planner/time-off from": ["First day off", "Premier jour de congé"],
+    "POST /v1/planner/time-off to": ["Last day off", "Dernier jour de congé"],
     "POST /v1/conversations/:id/snooze kind": ["When it comes back", "À son retour"],
     "PUT /v1/conversations/:id/mute duration": ["For", "Pendant"],
     "POST /v1/conversations body": ["Text", "Texto"],
@@ -259,7 +263,8 @@
   },
   "valuesOf": {
     "POST /v1/conversations/:id/snooze kind": { "snooze": ["It returns to the inbox", "Elle revient dans la boîte de réception"], "follow_up": ["It returns as a follow-up to do", "Elle revient comme un suivi à faire"] },
-    "PUT /v1/conversations/:id/mute duration": { "1h": ["An hour", "Une heure"], "8h": ["Eight hours", "Huit heures"], "1w": ["A week", "Une semaine"], "forever": ["Until you turn it back on", "Jusqu'à ce que vous la réactiviez"] }
+    "PUT /v1/conversations/:id/mute duration": { "1h": ["An hour", "Une heure"], "8h": ["Eight hours", "Huit heures"], "1w": ["A week", "Une semaine"], "forever": ["Until you turn it back on", "Jusqu'à ce que vous la réactiviez"] },
+    "POST /v1/quotes/:id/settled settled": { "true": ["Nothing more", "Plus rien"], "false": ["Still something", "Encore quelque chose"] }
   },
   "reaches": {
     "visit_time": [
@@ -284,6 +289,8 @@
     "quoteFor": ["Quote of {amount} for {who}", "Soumission de {amount} pour {who}"],
     "paymentTo": ["Payment request of {amount} to {who}", "Demande de paiement de {amount} à {who}"],
     "callWith": ["Call with {who}", "Appel avec {who}"],
+    "timeOffFor": ["Time off for {who}", "Congés de {who}"],
+    "daysThrough": ["{first} to {last}", "Du {first} au {last}"],
     "noWords": ["A text with no words", "Un texto sans mots"],
     "noWordsNote": ["A note with no words", "Une note sans mots"],
     "noWordsComment": ["A comment with no words", "Un commentaire sans mots"],
@@ -311,5 +318,10 @@
       "There are more records like this one than Lou looked at. Only the ones listed here change.",
       "Il y a plus de fiches comme celle-ci que Lou n'en a consultées. Seules celles qui figurent ici changent."
     ]
+  },
+  "also": {
+    "DELETE /v1/members/:id": ["They lose access now. Their messages stay.", "Cette personne perd l'accès. Ses messages restent."],
+    "POST /v1/planner/time-off": ["Visits already booked on those days stay booked.", "Les visites déjà prévues ces jours-là restent prévues."],
+    "POST /v1/payment-requests/:id/unpaid": ["If the customer was sent a link to pay this, it works again, unless it has run out.", "Si le client a reçu un lien pour payer ce montant, il fonctionne de nouveau, sauf s'il a expiré."]
   }
 }

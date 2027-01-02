@@ -39,7 +39,7 @@ import { LOU_CARD_NOT_YET, louCard, louProposable } from "../src/ai/lou-card";
 import { louCheckRequest } from "../src/ai/lou-operations";
 import type { LouProposal } from "../src/ai/lou-proposals";
 import { louFollowWith } from "../src/ai/lou-propose";
-import { louSee } from "../src/ai/lou-seen";
+import { louNotToThem, louSee } from "../src/ai/lou-seen";
 import { LOU_WAITS_MINUTES, louWriteDown } from "../src/ai/lou-waiting";
 import { LOU_FOLLOWS, LOU_QUERY_COLUMNS, LOU_READABLE, louQueryTool } from "../src/ai/lou-query";
 import { LOU_SEARCH_HITS, louSearchTool } from "../src/ai/lou-search";
@@ -3448,6 +3448,243 @@ describe("what a card is told, on the real database", () => {
         expect(waits()).toBe(`We are booked for tomorrow. Please move your car. / ${OWNER_ID}`);
       } finally {
         wipe();
+      }
+    });
+
+    it("takes somebody off the team with who gets their open work, and never the person who presses", async () => {
+      const OFF = "DELETE /v1/members/:id";
+      const HELD = "d31c0a11-0032-4032-8032-000000000032";
+      const rowOf = (user: string) => h.sql(`copy (select id from public.company_members where company_id = '${OURS}' and user_id = '${user}') to stdout;`).trim();
+      const active = (user: string) => h.sql(`copy (select deactivated_at is null from public.company_members where company_id = '${OURS}' and user_id = '${user}') to stdout;`).trim();
+      const off = (member: string, query: Record<string, unknown>): LouProposal => ({ ...proposal(OFF, { id: member }, null), query, press: "careful" });
+      h.sql(`
+        insert into public.company_members (company_id, user_id, role) values ('${OURS}', '${ROOFER_ID}', 'member');
+        insert into public.tasks (id, company_id, title, created_by_user_id) values ('${HELD}', '${OURS}', 'Held by somebody who leaves', '${OWNER_ID}');
+        insert into public.task_assignees (company_id, task_id, user_id) values ('${OURS}', '${HELD}', '${ROOFER_ID}');
+      `);
+      try {
+        const [card] = await waiting("owner", [off(rowOf(ROOFER_ID), { reassign_to: MEMBER_ID })]);
+        expect(card?.card).toMatchObject({
+          title: "Take somebody off the team",
+          about: { text: "Sample Roofer", which: "Member" },
+          lines: [{ label: "Their open work goes to", now: [{ text: "Sample Member", which: "Member" }] }],
+          notes: ["They lose access now. Their messages stay."],
+          press: "careful",
+        });
+        const pressed = await through(`proposals/${card?.id}/press`, OWNER_ID);
+        expect(pressed.json).toMatchObject({ outcome: "done", undo: false });
+        expect(active(ROOFER_ID)).toBe("f");
+        expect(task(HELD).crew).toEqual([MEMBER_ID]);
+
+        // Nobody named: the card says so in words.
+        h.sql(`update public.company_members set deactivated_at = null where company_id = '${OURS}' and user_id = '${ROOFER_ID}';`);
+        const [nobody] = await waiting("owner", [off(rowOf(ROOFER_ID), {})]);
+        expect(nobody?.card.lines).toMatchObject([{ label: "Their open work goes to", now: [{ text: "Nobody", which: null }] }]);
+
+        // The person's own row, however it came to be kept: the press finds it and sends nothing. An admin is who
+        // the route itself would let go, so it is an admin who presses.
+        h.sql(`update public.company_members set role = 'admin' where company_id = '${OURS}' and user_id = '${MEMBER_ID}';`);
+        const [mine] = await waiting("member", [off(rowOf(MEMBER_ID), {})]);
+        const stopped = await through(`proposals/${mine?.id}/press`, MEMBER_ID);
+        expect(stopped.json).toMatchObject({ outcome: "changed" });
+        expect(active(MEMBER_ID)).toBe("t");
+        // The same admin takes a colleague off: it is their own row that stops it, not the press.
+        const [theirs] = await waiting("member", [off(rowOf(ROOFER_ID), {})]);
+        await expect(through(`proposals/${theirs?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(active(ROOFER_ID)).toBe("f");
+
+        // Somebody who is already off the team. The crew Lou reads holds who has left, so Lou is told at the
+        // proposal that there is nothing to do, and no card is kept.
+        const written = () => h.sql(`copy (select count(*) from public.audit_log where company_id = '${OURS}' and action = 'member.deactivated') to stdout;`).trim();
+        const before = written();
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const usage = { in: 100, cachedIn: 0, out: 20 };
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "company_members", columns: ["role"], where: [{ column: "user_id", op: "=", value: ROOFER_ID }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: OFF, ids: { id: "L1.1" } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: "[[why W1]]", toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId: OWNER_ID, role: "owner", plan: "starter", name: "Sample Owner", workspace: "Sample Plumbing" }, [{ role: "user", content: "Take the roofer off the team." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        expect(told.join("\n")).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W1]] on a line of its own");
+        // Lou is handed a number. Who it is about is in no word Lou was told.
+        expect(told.join("\n")).not.toContain("Sample Roofer");
+        expect(answer.waiting.cards).toEqual([]);
+        // The person reads why, in the server's own sentence, which names who it is about as a card would.
+        expect(answer.outcome).toBe("answered");
+        expect(answer.parts[0]).toEqual({ kind: "server", text: "Sample Roofer (Member, no longer on the crew) is already off the team, so there is nothing to change." });
+        // However one came to be kept, the press sends nothing: nothing about them is written down a second time.
+        const [again] = await waiting("owner", [off(rowOf(ROOFER_ID), {})]);
+        await expect(through(`proposals/${again?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(written()).toBe(before);
+
+        // The owner is never taken off the team: the app always refuses it, so Lou does not offer it, and a kept
+        // one is stopped before the app is asked.
+        const adminReads = await louReaderFor(env, getDb(env), { companyId: OURS, userId: MEMBER_ID, role: "member" });
+        await expect(louNotToThem([off(rowOf(OWNER_ID), {})], adminReads, MEMBER_ID)).resolves.toMatchObject({ why: "stays" });
+        const [owners] = await waiting("member", [off(rowOf(OWNER_ID), {})]);
+        await expect(through(`proposals/${owners?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "changed" } });
+        expect(active(OWNER_ID)).toBe("t");
+      } finally {
+        h.sql(`
+          delete from public.task_assignees where task_id = '${HELD}';
+          delete from public.tasks where id = '${HELD}';
+          delete from public.company_members where company_id = '${OURS}' and user_id = '${ROOFER_ID}';
+          update public.company_members set role = 'member', deactivated_at = null where company_id = '${OURS}' and user_id = '${MEMBER_ID}';
+        `);
+      }
+    });
+
+    it("says which way it goes where nothing is left to bill, and that the pay link works again where money is owed after all", async () => {
+      const SETTLED = "POST /v1/quotes/:id/settled";
+      const UNPAID = "POST /v1/payment-requests/:id/unpaid";
+      const settledAt = () => h.sql(`copy (select coalesce(settled_at::text, '') from public.quotes where id = '${TAKEN}') to stdout;`).trim();
+      const request = () => h.sql(`copy (select status || ' ' || coalesce(cancelled_by::text, '') from public.payment_requests where id = '${PAYMENT}') to stdout;`).trim();
+      /** A quote of its own, since one the customer accepted cannot go back to a draft. */
+      const TAKEN = id(90);
+      const customer = h.sql(`copy (select contact_id from public.conversations where id = '${OPEN_TALK}') to stdout;`).trim();
+      const money = (op: string, record: string, body: unknown = null): LouProposal => ({ ...proposal(op, { id: record }, body), press: "customer_or_money" });
+      try {
+        h.sql(`
+          insert into public.quotes (id, company_id, conversation_id, contact_id, amount_cents, currency, description, expires_at, created_by)
+          values ('${TAKEN}', '${OURS}', '${OPEN_TALK}', '${customer}', 12000, 'cad', 'New drain', now() + interval '14 days', '${OWNER_ID}');
+          update public.quotes set status = 'sent', sent_at = now() where id = '${TAKEN}';
+          update public.quotes set status = 'accepted', decided_at = now() where id = '${TAKEN}';
+        `);
+        // Nothing left to bill: the title holds for both answers, and the line says which.
+        const [none] = await waiting("owner", [money(SETTLED, TAKEN, { settled: true })]);
+        expect(none?.card).toMatchObject({
+          title: "Say whether anything is left to bill",
+          about: { text: "Quote of $120.00 for Sample Customer One" },
+          lines: [{ label: "Left to bill", now: [{ text: "Nothing more", which: null }] }],
+          press: "customer_or_money",
+        });
+        await expect(through(`proposals/${none?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(settledAt()).not.toBe("");
+        // Taken back, the card says the other of the two under the same title.
+        const [some] = await waiting("owner", [money(SETTLED, TAKEN, { settled: false })]);
+        expect(some?.card).toMatchObject({ title: "Say whether anything is left to bill", lines: [{ label: "Left to bill", now: [{ text: "Still something", which: null }] }] });
+        await expect(through(`proposals/${some?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(settledAt()).toBe("");
+
+        // Money somebody called off is owed again, and the card says what that does to the customer's link.
+        h.sql(`update public.payment_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = '${OWNER_ID}' where id = '${PAYMENT}';`);
+        const [owed] = await waiting("owner", [money(UNPAID, PAYMENT)]);
+        expect(owed?.card).toMatchObject({ title: "Mark money as still owed", lines: [], notes: ["If the customer was sent a link to pay this, it works again, unless it has run out."], press: "customer_or_money" });
+        await expect(through(`proposals/${owed?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(request()).toBe("requested");
+      } finally {
+        h.sql(`
+          delete from public.quotes where id = '${TAKEN}';
+          update public.payment_requests set status = 'requested', cancelled_at = null, cancelled_by = null where id = '${PAYMENT}';
+          delete from public.conversation_events where company_id = '${OURS}' and type = 'payment_requested' and (payload ->> 'payment_request_id') = '${PAYMENT}';
+        `);
+      }
+    });
+
+    it("adds days off for a colleague and takes them back, and only for who the app lets", async () => {
+      const ADD = "POST /v1/planner/time-off";
+      const GONE = "DELETE /v1/planner/time-off/:id";
+      const [FIRST, LAST] = ["2031-06-02", "2031-06-04"];
+      const daysOf = (user: string) => h.sql(`copy (select id, starts_on, ends_on, created_by_user_id from public.member_time_off where company_id = '${OURS}' and user_id = '${user}' and starts_on = '${FIRST}') to stdout;`).trim();
+      const usage = { in: 100, cachedIn: 0, out: 20 };
+      /** One answer in which Lou looks somebody of the crew up and proposes days off for them. */
+      const asks = async (role: "owner" | "member", about: string, days: readonly [string, string] = [FIRST, LAST], says = "[[rows L1: display_name]]") => {
+        h.sql(`delete from lou_private.spend where company_id = '${OURS}';`);
+        const turns: LouTurn[] = [
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_1", name: "query", input: { table: "profiles", columns: ["display_name"], where: [{ column: "user_id", op: "=", value: about }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: null, toolCalls: [{ id: "call_2", name: "propose", input: { changes: [{ op: ADD, body: { assignee_id: "L1.1", from: days[0], to: days[1] } }] } }], usage, costCents: 0.2 },
+          { model: LOU_DEFAULT_MODELS.first, text: says, toolCalls: [], usage, costCents: 0.2 },
+        ];
+        const told: string[] = [];
+        const userId = role === "owner" ? OWNER_ID : MEMBER_ID;
+        const answer = await louAnswer(env, getDb(env), { companyId: OURS, userId, role, plan: "starter", name: "Sample Person", workspace: "Sample Plumbing" }, [{ role: "user", content: "Put in three days off." }], {
+          ask: async (request: LouRequest): Promise<LouTurn> => {
+            for (const message of request.messages) if (message.role === "tool") told.push(message.content);
+            const next = turns.shift();
+            if (next === undefined) throw new Error("the model was asked once too often");
+            return next;
+          },
+          embedder: { embed: async (question: string) => sampleNumbers(question), spentCents: () => 0 },
+          proposes: true,
+          currency: () => Promise.resolve("usd"),
+        });
+        return { answer, told: told.join("\n") };
+      };
+      try {
+        // An owner asks for a colleague: the card says who and which days, and nothing of the week or of Undo.
+        const owner = await asks("owner", MEMBER_ID);
+        expect(owner.answer.waiting.cards).toHaveLength(1);
+        const [card] = owner.answer.waiting.cards;
+        expect(card?.card).toMatchObject({
+          title: "Add time off",
+          lines: [
+            { label: "Who", now: [{ text: "Sample Member", which: "Member" }] },
+            { label: "First day off", now: [{ text: "Monday, June 2, 2031" }] },
+            { label: "Last day off", now: [{ text: "Wednesday, June 4, 2031" }] },
+          ],
+          // What the app says after saving, said before the press.
+          notes: ["Visits already booked on those days stay booked."],
+          press: "crew_change",
+        });
+        expect(card?.card.lines).toHaveLength(3);
+        expect(daysOf(MEMBER_ID)).toBe("");
+        await expect(through(`proposals/${card?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        const [row, from, to, by] = daysOf(MEMBER_ID).split("\t");
+        expect([from, to, by]).toEqual([FIRST, LAST, OWNER_ID]);
+
+        // Taking them back: the card says whose days and which.
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+        const gone = (days: string, query: Record<string, unknown> = {}): LouProposal => ({ ...proposal(GONE, { id: days }, null), query: { day: today, days: 7, undo: "false", ...query } });
+        // The app's own Undo tells nobody. However such a request came to be kept, it is not sent.
+        const [quiet] = await waiting("owner", [gone(row ?? "", { undo: "true" })]);
+        const unsent = await through(`proposals/${quiet?.id}/press`, OWNER_ID);
+        expect(unsent.json).not.toMatchObject({ outcome: "done" });
+        expect(daysOf(MEMBER_ID)).not.toBe("");
+        const [back] = await waiting("owner", [gone(row ?? "")]);
+        expect(back?.card).toMatchObject({ title: "Remove time off", about: { text: "Time off for Sample Member", which: "Monday, June 2, 2031 to Wednesday, June 4, 2031" }, lines: [], press: "crew_change" });
+        await expect(through(`proposals/${back?.id}/press`, OWNER_ID)).resolves.toMatchObject({ json: { outcome: "done" } });
+        expect(daysOf(MEMBER_ID)).toBe("");
+
+        // Somebody who is neither an owner nor an admin asks for a colleague: Lou is told it is not theirs to do, and no card is kept.
+        const member = await asks("member", OWNER_ID);
+        expect(member.told).toContain("Change 1: That is a colleague's, and the person asking may do this only for themselves");
+        expect(member.answer.waiting.cards).toEqual([]);
+        // For themselves it is theirs.
+        const own = await asks("member", MEMBER_ID);
+        expect(own.answer.waiting.cards).toHaveLength(1);
+        expect(own.answer.waiting.cards[0]?.card).toMatchObject({ title: "Add time off", lines: [{ label: "Who", now: [{ text: "Sample Member" }] }, {}, {}] });
+        // Days that are over get no card: Lou is told what day it is and can write them again.
+        const over = await asks("owner", MEMBER_ID, ["2020-01-06", "2020-01-07"]);
+        expect(over.told).toMatch(/Change 1: The operation would not take this\. .*body\.to: that day is over\. It is \d{4}-\d{2}-\d{2} today, so give days from today on\. None of these changes was kept\./u);
+        expect(over.answer.waiting.cards).toEqual([]);
+        // Somebody who is off the team gets none either, and the person reads why.
+        h.sql(`insert into public.company_members (company_id, user_id, role, deactivated_at) values ('${OURS}', '${ROOFER_ID}', 'member', now());`);
+        const left = await asks("owner", ROOFER_ID, [FIRST, LAST], "[[why W1]]");
+        expect(left.told).toContain("Change 1: That person is already off the team, so there is nothing to do. None of these changes was kept. To tell the person why, write [[why W1]]");
+        // The sentence the person would read fits the change that was asked for.
+        expect(left.answer.parts[0]).toEqual({ kind: "server", text: "Sample Roofer (Member, no longer on the crew) is no longer on the team, so I can't add time off for them." });
+        expect(left.answer.waiting.cards).toEqual([]);
+        expect(daysOf(ROOFER_ID)).toBe("");
+        // However one for a colleague came to be kept, the app itself still says no at the press.
+        const [theirs] = await waiting("member", [{ ...proposal(ADD, {}, { assignee_id: OWNER_ID, from: FIRST, to: LAST, day: FIRST, days: 7, undo: false }) }]);
+        await expect(through(`proposals/${theirs?.id}/press`, MEMBER_ID)).resolves.toMatchObject({ json: { outcome: "refused" } });
+        expect(daysOf(OWNER_ID)).toBe("");
+      } finally {
+        h.sql(`
+          delete from public.member_time_off where company_id = '${OURS}' and starts_on in ('${FIRST}', '2020-01-06');
+          delete from public.company_members where company_id = '${OURS}' and user_id = '${ROOFER_ID}';
+        `);
       }
     });
 

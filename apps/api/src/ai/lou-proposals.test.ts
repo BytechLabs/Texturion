@@ -12,7 +12,10 @@ import {
   LOU_FIELD_TABLES,
   LOU_FIELDS_NOT_YET,
   LOU_FOLLOWS_AN_ANSWER,
+  LOU_NEVER_ONESELF,
+  LOU_NOT_OVER,
   LOU_ONE_THING,
+  LOU_OWN_OR_ROLE,
   LOU_PATCH_VALUES,
   LOU_PATH_TABLES,
   LOU_PROPOSAL_REFUSALS,
@@ -27,6 +30,7 @@ import {
   louKeptAs,
   louNamedTwice,
   louPathRows,
+  louPathTables,
   louResolveChange,
   louRowsShape,
   louSets,
@@ -598,7 +602,6 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/blocked-senders/:id",
       "POST /v1/calendar/attention/:id/resolve",
       "PATCH /v1/tasks/:id/photos/:noteId",
-      "DELETE /v1/members/:id",
       "DELETE /v1/invites/:id",
       "POST /v1/notifications/:id/read",
       "DELETE /v1/on-call/:id",
@@ -645,7 +648,7 @@ describe("every id a request can hold is one the server fills in", () => {
       "DELETE /v1/conversations/:id/snooze": "id=conversations",
       "DELETE /v1/conversations/:id/tags/:tag_id": "id=conversations tag_id=tags",
       "DELETE /v1/invites/:id": "id=?",
-      "DELETE /v1/members/:id": "id=?",
+      "DELETE /v1/members/:id": "id=company_members",
       "DELETE /v1/messages/:id": "id=messages",
       "DELETE /v1/on-call/:id": "id=?",
       "DELETE /v1/planner/time-off/:id": "id=member_time_off",
@@ -1002,5 +1005,193 @@ describe("a PATCH field that is no column of its record", () => {
     expect(unseen).toEqual([]);
     expect(looked).toHaveLength(11);
     for (const op of [...Object.keys(LOU_PATCH_VALUES), ...Object.keys(LOU_REACH)]) expect(looked).toContain(op);
+  });
+});
+
+describe("what is only ever done to somebody else", () => {
+  const OFF = "DELETE /v1/members/:id";
+  const MEMBER_2 = "cccccccc-0000-4000-8000-000000000002";
+  const MEMBER_ME = "cccccccc-0000-4000-8000-00000000000e";
+  const MEMBER_UNREAD = "cccccccc-0000-4000-8000-000000000009";
+  const USER_2 = "dddddddd-0000-4000-8000-000000000002";
+
+  /** L1 four rows of the team: a colleague, another, the person asking, and one whose person cannot be read. L2 a profile. */
+  const team = (): LouLedger => {
+    const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now: new Date("2026-03-10T15:00:00Z") });
+    made.record("query", { table: "company_members", columns: ["role"] }, {
+      rows: [{ role: "member" }, { role: "admin" }, { role: "owner" }, { role: "member" }],
+      more: false,
+      ids: [MEMBER_1, MEMBER_2, MEMBER_ME, MEMBER_UNREAD],
+    });
+    made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }], more: false, ids: [USER_1] });
+    return made;
+  };
+  const whose: LouFollow = (table, id, column) => {
+    const held: Record<string, string> = {
+      [`company_members ${MEMBER_1} user_id`]: USER_1,
+      [`company_members ${MEMBER_2} user_id`]: USER_2,
+      [`company_members ${MEMBER_ME} user_id`]: USER_ME,
+    };
+    return Promise.resolve(held[`${table} ${id} ${column}`] ?? null);
+  };
+  const off = (change: Parameters<typeof louResolveChange>[0]) => louResolveChange(change, team(), WHO, whose);
+
+  it("takes a colleague off the team, with who gets their open work or nobody", async () => {
+    const kept = { op: OFF, ids: { id: MEMBER_1 }, body: null, press: "careful", reaches: [], leftOut: [], more: false };
+    await expect(off({ op: OFF, ids: { id: "L1.1" } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, query: {} }], used: ["L1.1"] });
+    // Who gets the work is a person: a row of the team, or me.
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "L1.2" } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, query: { reassign_to: USER_2 } }], used: ["L1.1", "L1.2"] });
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "me" } })).resolves.toMatchObject({ ok: true, proposals: [{ query: { reassign_to: USER_ME } }] });
+    // A query string cannot say null: nobody is kept as nothing written, which is what is sent.
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: null } })).resolves.toEqual({ ok: true, proposals: [{ ...kept, query: {} }], used: ["L1.1"] });
+  });
+
+  it("never proposes it for the person asking, however their row is named", async () => {
+    await expect(off({ op: OFF, ids: { id: "L1.3" } })).resolves.toEqual({ ok: false, why: "ones_own" });
+    await expect(off({ op: OFF, ids: { id: "L1.3" }, query: { reassign_to: "L1.1" } })).resolves.toEqual({ ok: false, why: "ones_own" });
+    await expect(off({ op: OFF, ids: { id: "L1.*" } })).resolves.toEqual({ ok: false, why: "ones_own" });
+    // Me is a person, and the path takes a row of the team: it is refused as the wrong thing there.
+    await expect(off({ op: OFF, ids: { id: "me" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
+    await expect(off({ op: OFF, ids: { id: "L2.1" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row", at: "ids.id" });
+    // The words say whose it is to do and where to ask, and nothing of the request.
+    expect(LOU_PROPOSAL_REFUSALS.ones_own).toBe(
+      "That is the person asking, and this is only ever done to somebody else. Leaving the workspace is theirs to do: the actions tool says where.",
+    );
+  });
+
+  it("proposes nothing for a row whose person the server cannot read", async () => {
+    await expect(off({ op: OFF, ids: { id: "L1.4" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
+  });
+
+  it("gives nobody their own work as they leave", async () => {
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "L1.1" } })).resolves.toEqual({
+      ok: false,
+      why: "not_valid",
+      problems: ["reassign_to: it names the same person again. Name somebody else, or leave it out"],
+    });
+    await expect(off({ op: OFF, ids: { id: "L1.1" }, query: { reassign_to: "L2.1" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("names every such operation by a path id the server can read whose it is", () => {
+    expect(Object.keys(LOU_NEVER_ONESELF)).toEqual([OFF]);
+    for (const [op, never] of Object.entries(LOU_NEVER_ONESELF)) {
+      expect(louPathTables(op).find((one) => one.name === never.param)?.table, op).toBe(never.table);
+      expect((follows as Record<string, Record<string, string>>)[never.table]?.[never.user], op).toBe("profiles.user_id");
+    }
+  });
+});
+
+describe("time off", () => {
+  const ADD = "POST /v1/planner/time-off";
+  const GONE = "DELETE /v1/planner/time-off/:id";
+  const USER_2 = "dddddddd-0000-4000-8000-000000000002";
+  const OFF_THEIRS = "aaaaaaaa-0000-4000-8000-0000000000f1";
+  const OFF_MINE = "aaaaaaaa-0000-4000-8000-0000000000f2";
+  const OFF_UNREAD = "aaaaaaaa-0000-4000-8000-0000000000f3";
+  const MARCH_10 = new Date("2026-03-10T15:00:00Z");
+
+  /** L1 two of the crew. L2 three times off: a colleague's, the person's own, and one whose person cannot be read. */
+  const away = (now = MARCH_10): LouLedger => {
+    const made = new LouLedger({ timezone: "America/Toronto", locale: "en", now });
+    made.record("query", { table: "profiles", columns: ["display_name"] }, { rows: [{ display_name: "Alex" }, { display_name: "Robin" }], more: false, ids: [USER_1, USER_2] });
+    made.record("query", { table: "member_time_off", columns: ["starts_on"] }, {
+      rows: [{ starts_on: "2026-03-12" }, { starts_on: "2026-03-20" }, { starts_on: "2026-04-01" }],
+      more: false,
+      ids: [OFF_THEIRS, OFF_MINE, OFF_UNREAD],
+    });
+    return made;
+  };
+  const asked: string[] = [];
+  const whose: LouFollow = (table, id, column) => {
+    asked.push(`${table} ${id} ${column}`);
+    const held: Record<string, string> = { [`member_time_off ${OFF_THEIRS} user_id`]: USER_1, [`member_time_off ${OFF_MINE} user_id`]: USER_ME };
+    return Promise.resolve(held[`${table} ${id} ${column}`] ?? null);
+  };
+  const as = (role: "owner" | "admin" | "member" | "read_only", change: Parameters<typeof louResolveChange>[0], now = MARCH_10) => louResolveChange(change, away(now), { role, userId: USER_ME }, whose);
+  const days = { from: "2026-03-12", to: "2026-03-14" };
+  const kept = { press: "crew_change", reaches: [], leftOut: [], more: false };
+
+  it("adds days off for somebody, and the server writes the week the answer shows and that it is no Undo", async () => {
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", ...days } })).resolves.toEqual({
+      ok: true,
+      proposals: [{ ...kept, op: ADD, ids: {}, body: { assignee_id: USER_1, ...days, day: "2026-03-12", days: 7, undo: false }, query: null }],
+      used: ["L1.1"],
+    });
+    await expect(as("owner", { op: ADD, body: { assignee_id: "me", ...days } })).resolves.toMatchObject({ ok: true, proposals: [{ body: { assignee_id: USER_ME, undo: false } }] });
+    // One day is a first and a last day that are the same.
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.2", from: "2026-03-12", to: "2026-03-12" } })).resolves.toMatchObject({ ok: true });
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.2", from: "2026-03-14", to: "2026-03-12" } })).resolves.toMatchObject({ ok: false, why: "not_valid" });
+  });
+
+  it("proposes no days that are over where the workspace is, and says what day it is", async () => {
+    expect(LOU_NOT_OVER).toEqual({ [ADD]: "to" });
+    const over = { ok: false, why: "not_valid", problems: ["body.to: that day is over. It is 2026-03-10 today, so give days from today on"] };
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2020-01-06", to: "2020-01-07" } })).resolves.toEqual(over);
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-08", to: "2026-03-09" } })).resolves.toEqual(over);
+    // Days that end today or later are to come, also where they began before today.
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-10", to: "2026-03-10" } })).resolves.toMatchObject({ ok: true });
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-08", to: "2026-03-10" } })).resolves.toMatchObject({ ok: true });
+    // Today is the workspace's: late in the evening in Toronto, the ninth of March is over and the tenth is not.
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-10", to: "2026-03-10" } }, new Date("2026-03-11T03:30:00Z"))).resolves.toMatchObject({ ok: true });
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", from: "2026-03-10", to: "2026-03-10" } }, new Date("2026-03-11T05:30:00Z"))).resolves.toMatchObject({
+      ok: false,
+      problems: ["body.to: that day is over. It is 2026-03-11 today, so give days from today on"],
+    });
+    // Taking days back is for any days, also ones that are over.
+    await expect(as("owner", { op: GONE, ids: { id: "L2.1" } })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("tells Lou of a field it wrote wrong, and never of one the server writes from it", async () => {
+    const missing = await as("owner", { op: ADD, body: { assignee_id: "L1.1", to: "2026-03-14" } });
+    expect(missing).toMatchObject({ ok: false, why: "not_valid" });
+    const problems = missing.ok ? [] : (missing.problems ?? []);
+    expect(problems.some((problem) => problem.startsWith("body.from:"))).toBe(true);
+    expect(problems.filter((problem) => /^body\.(day|days|task|undo):/u.test(problem))).toEqual([]);
+  });
+
+  it("removes days off, with the week of the day it is where the workspace is", async () => {
+    await expect(as("owner", { op: GONE, ids: { id: "L2.1" } })).resolves.toEqual({
+      ok: true,
+      proposals: [{ ...kept, op: GONE, ids: { id: OFF_THEIRS }, body: null, query: { day: "2026-03-10", days: 7, undo: "false" } }],
+      used: ["L2.1"],
+    });
+    // Late in the evening in Toronto it is already the next day in London: the day is the workspace's.
+    await expect(as("owner", { op: GONE, ids: { id: "L2.1" } }, new Date("2026-03-11T03:30:00Z"))).resolves.toMatchObject({ proposals: [{ query: { day: "2026-03-10" } }] });
+    await expect(as("owner", { op: GONE, ids: { id: "L2.*" } })).resolves.toMatchObject({ ok: true, proposals: [{ ids: { id: OFF_THEIRS } }, { ids: { id: OFF_MINE } }, { ids: { id: OFF_UNREAD } }] });
+    // A time off is named by its row, and a person is not one.
+    await expect(as("owner", { op: GONE, ids: { id: "L1.1" } })).resolves.toMatchObject({ ok: false, why: "wrong_kind_of_row" });
+  });
+
+  it.each(["day", "days", "task", "undo"])("refuses Lou writing what the server writes: %s", async (name) => {
+    const value = { day: "2026-03-12", days: 7, task: "L1.1", undo: false }[name];
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", ...days, [name]: value } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: GONE, ids: { id: "L2.1" }, query: { [name]: name === "undo" ? "false" : value } })).resolves.toMatchObject({ ok: false });
+    // The app's own Undo tells nobody: Lou never asks for it.
+    await expect(as("owner", { op: ADD, body: { assignee_id: "L1.1", ...days, undo: true } })).resolves.toMatchObject({ ok: false });
+    await expect(as("owner", { op: GONE, ids: { id: "L2.1" }, query: { undo: "true" } })).resolves.toMatchObject({ ok: false });
+  });
+
+  it("is anybody's for themselves, and an owner's or an admin's for a colleague, as the app keeps it", async () => {
+    expect(LOU_OWN_OR_ROLE).toEqual({
+      [ADD]: { roles: ["owner", "admin"], field: "assignee_id" },
+      [GONE]: { roles: ["owner", "admin"], of: { param: "id", table: "member_time_off", user: "user_id" } },
+    });
+    for (const role of ["owner", "admin"] as const) {
+      asked.length = 0;
+      await expect(as(role, { op: ADD, body: { assignee_id: "L1.1", ...days } })).resolves.toMatchObject({ ok: true });
+      await expect(as(role, { op: GONE, ids: { id: "L2.1" } })).resolves.toMatchObject({ ok: true });
+      // Whose it is does not matter for them, so it is not read.
+      expect(asked).toEqual([]);
+    }
+    await expect(as("member", { op: ADD, body: { assignee_id: "me", ...days } })).resolves.toMatchObject({ ok: true, proposals: [{ body: { assignee_id: USER_ME } }] });
+    await expect(as("member", { op: ADD, body: { assignee_id: "L1.1", ...days } })).resolves.toEqual({ ok: false, why: "someone_elses" });
+    await expect(as("member", { op: GONE, ids: { id: "L2.2" } })).resolves.toMatchObject({ ok: true, proposals: [{ ids: { id: OFF_MINE } }] });
+    await expect(as("member", { op: GONE, ids: { id: "L2.1" } })).resolves.toEqual({ ok: false, why: "someone_elses" });
+    // One of several that is a colleague's: none is kept.
+    await expect(as("member", { op: GONE, ids: { id: "L2.*" } })).resolves.toMatchObject({ ok: false });
+    // Whose it is cannot be read: it cannot be told from a colleague's.
+    await expect(as("member", { op: GONE, ids: { id: "L2.3" } })).resolves.toMatchObject({ ok: false, why: "not_a_row", at: "ids.id" });
+    // The words say who does it for somebody else, and nothing of the request.
+    expect(LOU_PROPOSAL_REFUSALS.someone_elses).toBe("That is a colleague's, and the person asking may do this only for themselves: an owner or an admin does it for somebody else.");
   });
 });
