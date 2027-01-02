@@ -85,7 +85,7 @@ const RETRY_AFTER_SECONDS: Readonly<Partial<Record<AppRequestRefusal, number>>> 
 });
 
 /** The hour a workspace's presses are counted by is the clock's, so this is when the next one starts. */
-const secondsLeftInTheHour = (): number => 3600 - (Math.floor(Date.now() / 1000) % 3600);
+export const secondsLeftInTheHour = (): number => 3600 - (Math.floor(Date.now() / 1000) % 3600);
 
 function refuse(c: Context<AppEnv>, refusal: AppRequestRefusal): Response {
   const wait = refusal === "too_many_changes" ? secondsLeftInTheHour() : RETRY_AFTER_SECONDS[refusal];

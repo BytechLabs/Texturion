@@ -337,9 +337,12 @@ begin
        end $f$;
        create trigger co_lever before insert on co_lever for each row execute function pg_temp.co_lever_pulls();
        insert into co_lever values (%L)$q$, v_owner, v_made.connection_id));
-  -- Pausing it is still the server's to do.
-  update public.app_connections set paused_at = now(), paused_by = v_owner where id = v_made.connection_id;
-  update public.app_connections set paused_at = null, paused_by = null where id = v_made.connection_id;
+  -- It can still be paused, by a step of the database.
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set paused_at = now(), paused_by = %L where id = %L$q$, v_owner, v_made.connection_id));
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set paused_at = null, paused_by = null, turned_on_by = %L where id = %L$q$,
+    v_owner, v_made.connection_id));
 
   -- A bot we register may manage webhooks: the rule is for a workspace's own app only.
   perform pg_temp.press(

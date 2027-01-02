@@ -515,7 +515,8 @@ begin
   -- A connection that is not at work counts nothing and is told nothing: each of
   -- these is an app of its own, stopped in one way.
   v_stopped := pg_temp.bot(v_c1, v_owner, 'Paused app');
-  update public.app_connections set paused_at = now(), paused_by = v_owner where id = v_stopped;
+  perform pg_temp.owner_does(format(
+    $q$update public.app_connections set paused_at = now(), paused_by = %L where id = %L$q$, v_owner, v_stopped));
   perform pg_temp.must_refuse('CN-3 a paused connection takes', format($q$select * from public.app_count_take(%L, array['app_record_changes'], 1)$q$, v_stopped));
   -- What it did before the pause is still counted, and its page can still say where it stands.
   perform public.app_count_count(v_stopped, array['app_record_changes'], 3);

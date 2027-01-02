@@ -33,6 +33,9 @@ const row = {
   expires_at: new Date(Date.now() + 90 * 24 * 3_600_000).toISOString().replace("Z", "+00:00"),
   last_used_at: null,
   state: "on",
+  paused_by: null,
+  can_pause: true,
+  can_turn_on: false,
   can_disconnect: true,
 };
 
@@ -97,6 +100,15 @@ describe("the list", () => {
     ["an app for one person that is the company's", { whose: "company" }],
     ["a bot that is yours", { whose: "yours", app: { name: "Sample Connector", kind: "company" } }],
     ["a workspace's own app that is a crew member's", { whose: "crew", app: { name: "Booking helper", kind: "own" }, person: { id: "7a6b5c4d-3e2f-4b3c-9e8f-3f2b7c1e6d5a", name: null } }],
+    ["an app at work that somebody paused", { paused_by: "admin" }],
+    ["an app at work that we paused", { paused_by: "us" }],
+    ["an app we stopped that somebody paused", { state: "paused_by_us", paused_by: "admin" }],
+    ["an app we stopped that nobody paused", { state: "paused_by_us" }],
+    ["a paused app that nobody paused", { state: "paused" }],
+    ["a paused app that we paused", { state: "paused", paused_by: "us" }],
+    ["a bot paused by the person it works for", { whose: "company", app: { name: "Sample Connector", kind: "company" }, state: "paused", paused_by: "person" }],
+    ["an app at work that can be turned back on", { can_turn_on: true }],
+    ["an app we stopped that can be turned back on", { state: "paused_by_us", paused_by: "us", can_turn_on: true }],
   ])("fails on %s, a row that does not agree with itself", async (_name, changes) => {
     apiFetch.mockResolvedValue({ connections: [{ ...row, ...changes }] });
     await expect(listAppConnections(COMPANY)).rejects.toThrow(ZodError);
@@ -128,6 +140,10 @@ describe("the list", () => {
     ["an id that is not one", { connections: [{ ...row, id: "1" }] }],
     ["a time that is not one", { connections: [{ ...row, connected_at: "yesterday" }] }],
     ["a word where yes or no goes", { connections: [{ ...row, can_disconnect: "yes" }] }],
+    ["a row that does not say whether it can be paused", { connections: [{ ...row, can_pause: undefined }] }],
+    ["a row that does not say whether it can be turned back on", { connections: [{ ...row, can_turn_on: undefined }] }],
+    ["a row that does not say whose pause it is", { connections: [{ ...row, paused_by: undefined }] }],
+    ["a pause by somebody this page has no words for", { connections: [{ ...row, state: "paused", paused_by: "owner" }] }],
     ["numbers that are not ids", { connections: [{ ...row, number_ids: ["+14165550134"] }] }],
     ["a person with more said about them", { connections: [{ ...row, person: { id: row.id, name: "Sam", email: "sam@example.com" } }] }],
     ["nothing", null],
@@ -137,9 +153,22 @@ describe("the list", () => {
   });
 });
 
+describe("a row that is paused", () => {
+  it.each([
+    ["by the person it works for, who may turn it back on", { state: "paused", paused_by: "person", can_pause: false, can_turn_on: true }],
+    ["by somebody who runs the workspace, which is not this person's to lift", { state: "paused", paused_by: "admin", can_pause: false, can_turn_on: false }],
+    ["by us", { state: "paused_by_us", paused_by: "us", can_pause: false, can_turn_on: false }],
+    ["and ran out", { state: "ran_out", paused_by: "admin", can_pause: false, can_turn_on: true }],
+    ["by a crew member, over which this person may pause", { whose: "crew", person: { id: "7a6b5c4d-3e2f-4b3c-9e8f-3f2b7c1e6d5a", name: "Sam Carter" }, state: "paused", paused_by: "person", can_pause: true, can_turn_on: false }],
+  ])("is read %s", async (_name, changes) => {
+    apiFetch.mockResolvedValue({ connections: [{ ...row, ...changes }] });
+    await expect(listAppConnections(COMPANY)).resolves.toEqual([{ ...row, ...changes }]);
+  });
+});
+
 describe("a refusal", () => {
   it("knows the words the server has, each of them", () => {
-    expect(serverRefusals()).toHaveLength(3);
+    expect(serverRefusals()).toHaveLength(6);
     expect([...APP_CONNECTION_REFUSALS]).toEqual(serverRefusals());
   });
 
