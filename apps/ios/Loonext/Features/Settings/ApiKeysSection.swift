@@ -173,7 +173,7 @@ struct CreateApiKeyCard: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                WrappingRows(spacing: 8) {
                     Button(words(isSaving ? "apiKeys.savingAction" : "apiKeys.saveAction")) {
                         Task { await save() }
                     }

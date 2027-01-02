@@ -203,7 +203,7 @@ private struct TaskNoteRow: View {
                 .font(.golos(14))
                 .lineLimit(1 ... 6)
                 .textFieldStyle(.roundedBorder)
-            HStack(spacing: 8) {
+            WrappingRows(spacing: 8) {
                 Button { save() } label: {
                     Text(text("contactsTasks.commentSave"))
                 }

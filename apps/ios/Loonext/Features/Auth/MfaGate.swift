@@ -76,13 +76,11 @@ struct MfaGateView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        ScrollingPage {
             content
-            Spacer(minLength: 0)
+                .padding(.horizontal, 26)
+                .padding(.vertical, 24)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 26)
         .background(BrandColor.canvas.ignoresSafeArea())
         .task(id: enrolmentRequired) {
             laterStep = nil

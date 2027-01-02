@@ -1,6 +1,7 @@
 package com.loonext.android.features.settings
 
 import com.loonext.android.core.time.parseServerTime
+import com.loonext.android.ui.common.ButtonRow
 import com.loonext.android.ui.common.LoadErrorVariant
 import com.loonext.android.ui.common.LoadError
 import com.loonext.android.ui.common.InlineError
@@ -902,7 +903,7 @@ private fun OffRampCard(scope: SettingsScope, company: CompanyView) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ButtonRow {
             // Quiet: the notice at the top has the page's one filled button.
             SecondaryButton(
                 onClick = { save(trimmed) },

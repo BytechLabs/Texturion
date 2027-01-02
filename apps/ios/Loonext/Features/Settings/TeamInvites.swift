@@ -293,6 +293,7 @@ struct InviteForm: View {
             guard numberAccessIsChosen(role) else { return }
             newcomer = (try? await scope.repo.newcomerNumbers(scope.companyId, role: role)) ?? newcomer
         }
+        .interactiveDismissDisabled(sending || ![name, email, note].allSatisfy(\.isBlank))
     }
 
     @ViewBuilder

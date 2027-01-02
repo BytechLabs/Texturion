@@ -103,11 +103,13 @@ internal fun PersonRow(
     ) {
         if (sign != null) sign() else InitialsAvatar(shownName, LEAD_SIZE)
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f),
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A chip that doesn't fit beside the name goes under it, and the name stays whole.
+                FlowRow(
+                    Modifier.weight(1f).alignByBaseline(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         shownName,
@@ -115,11 +117,10 @@ internal fun PersonRow(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = if (largeText) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (!largeText) chip?.invoke()
                 }
-                if (!largeText) time?.invoke()
+                if (!largeText && time != null) Box(Modifier.alignByBaseline()) { time() }
             }
             if (largeText && (chip != null || time != null)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,6 @@
 package com.loonext.android.features.settings
 
+import com.loonext.android.ui.common.BesideOrUnder
 import com.loonext.android.ui.common.InlineError
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -216,21 +217,22 @@ internal fun WeekdayRow(
                 checked = day.enabled,
                 onCheckedChange = { onChange(day.copy(enabled = it)) },
                 enabled = enabled,
+                modifier = Modifier.semantics { contentDescription = name },
             )
             Spacer(Modifier.width(10.dp))
-            Text(
-                name,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            if (day.enabled) {
-                DayHours(day, name, enabled, isOpen) { isOpen = !isOpen }
-            } else {
-                Text(
-                    closedLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val hours: @Composable () -> Unit = {
+                if (day.enabled) {
+                    DayHours(day, name, enabled, isOpen) { isOpen = !isOpen }
+                } else {
+                    Text(
+                        closedLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            BesideOrUnder(hours, Modifier.weight(1f), gap = 0.dp) { place ->
+                Text(name, style = MaterialTheme.typography.bodyMedium, modifier = place)
             }
         }
         if (day.enabled && isOpen) {

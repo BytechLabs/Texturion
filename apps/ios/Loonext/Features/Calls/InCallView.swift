@@ -570,7 +570,7 @@ private struct ConsultActions: View {
                 Text(AppStrings.translate(appLocale, "contactsTasks.consultingWith", ["who": consultation.targetName]))
                     .font(.golos(13, weight: .semibold))
                 if let errorText { Text(errorText).font(.golos(11)).foregroundStyle(BrandColor.muted500) }
-                HStack {
+                WrappingRows(spacing: 8) {
                     Button(AppStrings.translate(appLocale, "contactsTasks.backToCaller")) { settle(complete: false) }
                         .buttonStyle(.secondary)
                         .disabled(pending)

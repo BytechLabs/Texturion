@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -329,7 +330,7 @@ fun DialerSheet(
                 // Live contact correlation: the matched name while dialing, or an
                 // Add-contact affordance once the number is dialable and unknown.
                 val addTarget = if (matchedName == null && onAddContact != null) dialable else null
-                Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.heightIn(min = with(LocalDensity.current) { maxOf(26.dp, 26.sp.toDp()) }), contentAlignment = Alignment.Center) {
                     when {
                         matchedName != null -> Text(
                             matchedName!!,
