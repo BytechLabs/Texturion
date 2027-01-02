@@ -2483,6 +2483,7 @@ private struct SearchResultsPane: View {
                                 .rowLine(from: 49)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
+                                .lastRowLine(hidden: result.next_cursor == nil && hit.matched_message_id == result.conversations.last?.matched_message_id)
                         }
                         if result.next_cursor != nil {
                             Button(
@@ -2501,6 +2502,7 @@ private struct SearchResultsPane: View {
                             .disabled(controller.searchLoadingMore)
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: true)
                         }
                     } header: {
                         SectionHeader(
@@ -2517,6 +2519,7 @@ private struct SearchResultsPane: View {
                                 .rowLine(from: 49)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
+                                .lastRowLine(hidden: contact.id == result.contacts.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2553,6 +2556,7 @@ private struct SearchResultsPane: View {
                             .buttonStyle(.plain)
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: task.id == result.tasks.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2568,6 +2572,7 @@ private struct SearchResultsPane: View {
                             attachmentHit(hit)
                                 .listRowBackground(BrandColor.paper)
                                 .listRowSeparatorTint(BrandColor.inset)
+                                .lastRowLine(hidden: hit.id == result.attachments.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2608,6 +2613,7 @@ private struct SearchResultsPane: View {
                             }
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: hit.id == result.voicemails.last?.id)
                         }
                     } header: {
                         SectionHeader(
@@ -2631,6 +2637,7 @@ private struct SearchResultsPane: View {
                             }
                             .listRowBackground(BrandColor.paper)
                             .listRowSeparatorTint(BrandColor.inset)
+                            .lastRowLine(hidden: hit.id == result.templates.last?.id)
                         }
                     } header: {
                         SectionHeader(

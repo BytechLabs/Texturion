@@ -58,7 +58,7 @@ export function Row({
             {chip && (
               <span
                 className={cn(
-                  "max-w-40 shrink-0 truncate rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
+                  "max-w-full truncate rounded-full px-2 py-[2px] text-[10.5px] font-semibold",
                   chip.quiet ? SIGN.quiet : "bg-app-tint text-app-olive-deep dark:text-app-lime",
                 )}
               >

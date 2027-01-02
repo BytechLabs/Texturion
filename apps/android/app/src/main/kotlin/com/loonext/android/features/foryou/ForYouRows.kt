@@ -108,6 +108,7 @@ internal fun PersonRow(
                 FlowRow(
                     Modifier.weight(1f).alignByBaseline(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

@@ -65,6 +65,7 @@ struct WaitingStarts: View {
                 .buttonStyle(.secondary)
                 .controlSize(.small)
                 .padding(.horizontal, kind == .task ? 18 : 0)
+                .lastRowLine(hidden: true)
         }
     }
 }
