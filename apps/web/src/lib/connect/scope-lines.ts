@@ -33,11 +33,15 @@ export const SCOPE_SAYS: Readonly<Record<string, { sentence: Sentence; things: r
   "webhooks:manage": { sentence: "told", things: [] },
 });
 
-/** The sentences in the order they are shown, each with its sign and its words. */
-const SENTENCES: readonly { id: Sentence; sign: ScopeSign; words: MessageKey }[] = [
+/**
+ * The sentences in the order they are shown, each with its sign and its words.
+ * A sentence that speaks to "you" has a second wording, `wordsOf`, for a reader
+ * who is not the person the app works for.
+ */
+export const SENTENCES: readonly { id: Sentence; sign: ScopeSign; words: MessageKey; wordsOf?: MessageKey }[] = [
   { id: "seeTalk", sign: "see", words: "connect.see" },
   { id: "seeWork", sign: "see", words: "connect.see" },
-  { id: "draft", sign: "draft", words: "connect.draft" },
+  { id: "draft", sign: "draft", words: "connect.draft", wordsOf: "connect.draftOf" },
   { id: "change", sign: "change", words: "connect.change" },
   { id: "send", sign: "send", words: "connect.send" },
   { id: "sendNew", sign: "send", words: "connect.sendNew" },
@@ -70,17 +74,21 @@ function listed(words: readonly string[], t: Translate): string {
 /** As many things as one "See" line names before it is two lines. */
 const ONE_LINE_SEES = 4;
 
-/** The lines for what an app asks. Null when it asks for nothing, or for something this page cannot say. */
-export function scopeLines(scopes: readonly string[], t: Translate): ScopeLine[] | null {
+/**
+ * The lines for what an app asks. Null when it asks for nothing, or for something this page cannot say.
+ * `worksFor` names the person the app works for, when the reader is somebody else.
+ */
+export function scopeLines(scopes: readonly string[], t: Translate, worksFor?: string): ScopeLine[] | null {
   if (scopes.length === 0 || scopes.some((scope) => !Object.hasOwn(SCOPE_SAYS, scope))) return null;
   const named = scopes.map((scope) => SCOPE_SAYS[scope]);
   const seen = new Set(named.filter(({ sentence }) => sentence === "seeTalk" || sentence === "seeWork").flatMap(({ things }) => things));
   // A short list of what is seen is one sentence, under the first of the two.
   const asked = seen.size > ONE_LINE_SEES ? named : named.map((one) => (one.sentence === "seeWork" ? { ...one, sentence: "seeTalk" as const } : one));
-  return SENTENCES.flatMap(({ id, sign, words }) => {
+  return SENTENCES.flatMap(({ id, sign, words, wordsOf }) => {
     const said = asked.filter(({ sentence }) => sentence === id);
     if (said.length === 0) return [];
     const things = THINGS.filter((thing) => said.some((one) => one.things.includes(thing.id))).map(({ words: word }) => t(word));
-    return [{ id, sign, text: t(words, { things: listed(things, t) }) }];
+    const wording = worksFor !== undefined && wordsOf ? wordsOf : words;
+    return [{ id, sign, text: t(wording, { things: listed(things, t), person: worksFor ?? "" }) }];
   });
 }
