@@ -555,8 +555,8 @@ describe("POST /contact — the ack carries nothing the submitter wrote (#581)",
     const ack = world.emails.calls[1] as { text: string; html: string };
     expect(ack.text).not.toContain("Dana Smith");
     expect(ack.html).not.toContain("Dana Smith");
-    // Still a greeting, and still identifies itself as ours.
-    expect(ack.text).toContain("Hi there,");
+    // It still identifies itself as ours.
+    expect(ack.text).toContain("We got your message");
     expect(ack.text).toContain("Loonext");
   });
 

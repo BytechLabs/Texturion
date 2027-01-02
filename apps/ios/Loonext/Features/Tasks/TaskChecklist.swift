@@ -162,7 +162,7 @@ private struct NewChecklistLine: View {
             .accessibilityLabel(offer)
             .padding(.vertical, 12)
             .frame(minHeight: 44)
-            .onAppear { if startsHere { focused = true } }
+            .startsFocused($focused, if: startsHere)
             .onChange(of: draft) { _, next in
                 if next.contains(where: \.isNewline) {
                     add()

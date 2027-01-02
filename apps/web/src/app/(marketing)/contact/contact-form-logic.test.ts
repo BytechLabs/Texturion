@@ -141,6 +141,7 @@ describe(submitContact, () => {
   it("POSTs JSON to the endpoint with Content-Type and the built body", async () => {
     const fetchImpl = vi.fn(async () => response(201, { ok: true }));
     const result = await submitContact(values(), {
+      locale: "en",
       apiBaseUrl: "https://api.loonext.com",
       fetchImpl,
     });
@@ -157,6 +158,7 @@ describe(submitContact, () => {
       "application/json",
     );
     expect(JSON.parse(init.body as string)).toMatchObject({
+      locale: "en",
       name: "Dale Reyes",
       email: "dale@reyesplumbing.com",
       website: "",
@@ -168,6 +170,7 @@ describe(submitContact, () => {
       response(429, { error: { code: "rate_limited", message: "slow down" } }),
     );
     const result = await submitContact(values(), {
+      locale: "en",
       apiBaseUrl: "https://api.loonext.com",
       fetchImpl,
     });
@@ -182,6 +185,7 @@ describe(submitContact, () => {
       response(422, { error: { code: "validation_failed", message: "bad" } }),
     );
     const result = await submitContact(values(), {
+      locale: "en",
       apiBaseUrl: "https://api.loonext.com",
       fetchImpl,
     });
@@ -196,6 +200,7 @@ describe(submitContact, () => {
       throw new TypeError("Failed to fetch");
     });
     const result = await submitContact(values(), {
+      locale: "en",
       apiBaseUrl: "https://api.loonext.com",
       fetchImpl,
     });
@@ -214,6 +219,7 @@ describe(submitContact, () => {
         }) as unknown as Response,
     );
     const result = await submitContact(values(), {
+      locale: "en",
       apiBaseUrl: "https://api.loonext.com",
       fetchImpl,
     });

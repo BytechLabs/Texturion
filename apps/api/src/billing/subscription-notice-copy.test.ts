@@ -1,13 +1,7 @@
 /**
  * #228 — the held-number notice is one sentence written in two places.
  *
- * The email keeps its English (`heldNumbersCopy`, next door: an address is not
- * a person whose language we have resolved) and the push is now composed per
- * reader, so the subject and the push title stopped being the same string and
- * became two copies of it. `heldNumbersCopy`'s own docblock says why that
- * matters — "one function so the email, the push and the billing surface cannot
- * describe the same state three different ways" — and the only thing that keeps
- * it true now they are apart is a check.
+ * The email's subject (`heldNumbersCopy`, next door) is the push's title, in each language.
  *
  * The other half is cheaper and catches the failure #228 was written about: a
  * table whose French is still English. That is invisible at the call site,
@@ -34,7 +28,8 @@ function subjectFor(count: number): string {
     plan: "starter",
     allowance: 1,
     held: held(count),
-  }).subject;
+    billingUrl: "https://app.loonext.com/settings/billing",
+  })("en").subject;
 }
 
 describe("#228 the held-number push title and the email subject", () => {

@@ -14,7 +14,7 @@ import type { TelnyxEvent } from "../messaging/types";
 
 const world = vi.hoisted(() => ({
   db: null as unknown,
-  sendEmail: vi.fn(async () => undefined),
+  sendEmail: vi.fn(async () => ({ id: "email-1" })),
   opsNotice: vi.fn(),
   pushNumberNotice: vi.fn(async (..._: unknown[]) => undefined),
 }));
@@ -25,7 +25,7 @@ vi.mock("../observability/capture", () => ({ opsNotice: world.opsNotice }));
 vi.mock("../notifications/number-notice", () => ({ pushNumberNotice: world.pushNumberNotice }));
 vi.mock("../audit/log", () => ({ recordAudit: vi.fn(async () => undefined) }));
 vi.mock("../billing/recipients", () => ({
-  billingRecipients: vi.fn(async () => ["owner@acme.test"]),
+  billingRecipientUsers: vi.fn(async () => [{ id: "u1", email: "owner@acme.test", locale: "en" }]),
 }));
 
 function event(payload: Record<string, unknown>): TelnyxEvent {

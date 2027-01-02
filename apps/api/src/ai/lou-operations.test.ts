@@ -365,7 +365,7 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
     }
     // Only the page where the whole page is the setting, and no place at all only where no app has one.
     expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting?.endsWith(":*")).map((thing) => thing.setting)).toEqual(["ai:*"]);
-    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on", "POST /v1/attachments/:id/release"]);
+    expect(LOU_KEPT_OUT_THINGS.filter((thing) => thing.setting === null && thing.place === null).flatMap((thing) => thing.ops)).toEqual(["POST /v1/app-connections/:id/disconnect", "POST /v1/app-connections/:id/pause", "POST /v1/app-connections/:id/turn-on", "POST /v1/app-connections/crew-apps", "POST /v1/attachments/:id/release"]);
     // The places the security review named, each on its own page.
     const at = (op: string): string | null => {
       const thing = louKeptOut(op);
@@ -454,7 +454,8 @@ describe("what is kept out is kept out for a reason, and nothing else is (D324)"
   const INSIDE: Readonly<Record<string, { readonly file: string; readonly asks: RegExp; readonly needs: Capability | "not_the_owner" }>> = {
     // Only the owner's page at the payment provider can cancel.
     "Cancelling the subscription": { file: "billing.ts", asks: /const isOwner = c\.get\("role"\) === "owner";\n\s*const scope = isOwner \? "full" : "payment_and_invoices";/u, needs: "workspace.own" },
-    "Letting another app connect": { file: "app-requests.ts", asks: /const mayLetAppsIn = \(c: Context<AppEnv>\): boolean => roleHasCapability\(c\.get\("role"\), "settings\.manage"\);/u, needs: "settings.manage" },
+    // The database is asked who lets an app in (D364), and it always says yes to whoever runs the workspace.
+    "Letting another app connect": { file: "app-requests.ts", asks: /async function whoLetsIn\(c: Context<AppEnv>, forPerson: boolean\): Promise<Response \| null> \{\n\s*const step = "app_let_in_seen";/u, needs: "settings.manage" },
     "Leaving the workspace": { file: "team.ts", asks: /teamRoutes\.delete\("\/members\/me"[\s\S]{0,900}?if \(membership\.role === "owner"\) \{\n\s*return errorResponse\(/u, needs: "not_the_owner" },
     "Deleting their account": { file: "account.ts", asks: /if \(preview\.blocked_by === "owner"\) \{/u, needs: "not_the_owner" },
   };

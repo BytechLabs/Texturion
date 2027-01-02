@@ -96,6 +96,7 @@ export function ContactForm({ locale = "en" }: { locale?: MarketingLocale } = {}
     const result = await submitContact(values, {
       apiBaseUrl: clientEnv.NEXT_PUBLIC_API_URL,
       copy,
+      locale,
       turnstileToken,
     });
     if (result.ok) {

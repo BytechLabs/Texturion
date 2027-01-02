@@ -1,6 +1,6 @@
 "use client";
 
-import { ClockAlert, Hash, Pause } from "lucide-react";
+import { ClockAlert, Hash, Pause, PowerOff } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ItemRow } from "@/components/ui/item-row";
 import { useT } from "@/i18n/provider";
 import type { Translate } from "@/i18n/provider";
-import { connectionRefusalOf, useDisconnectApp, usePauseApp, useTurnOnApp } from "@/lib/api/app-connections";
+import { connectionRefusalOf, nextChangesHour, useDisconnectApp, usePauseApp, useTurnOnApp } from "@/lib/api/app-connections";
 import type { AppConnection } from "@/lib/api/app-connections";
 import { ApiError } from "@/lib/api/error";
 import { useNumbers } from "@/lib/api/numbers";
@@ -28,11 +28,21 @@ const NUMBERS_WRITTEN_OUT = 3;
  * The same sign on the row and in what it opens. "Paused" is somebody's own
  * decision here and "Stopped" is ours, as for an address on this page. One
  * that ran out has a clock: it is put right from the app, a stopped one is not.
+ * "Off" is one the switch for crew apps holds.
  */
 function StateSign({ state }: { state: AppConnection["state"] }) {
   const t = useT();
   if (state === "paused_by_us") return <WarnBadge>{t("webhooks.statusStopped")}</WarnBadge>;
   if (state === "ran_out") return <WarnBadge icon={ClockAlert}>{t("connect.appExpired")}</WarnBadge>;
+  // Held by the switch for crew apps, or by the person's role: nobody's pause, so it has its own sign.
+  if (state === "crew_apps_off") {
+    return (
+      <Badge variant="secondary">
+        <PowerOff strokeWidth={1.75} aria-hidden />
+        {t("connect.appOff")}
+      </Badge>
+    );
+  }
   if (state !== "paused") return null;
   return (
     <Badge variant="secondary">
@@ -44,11 +54,19 @@ function StateSign({ state }: { state: AppConnection["state"] }) {
 
 /**
  * What a state means, where the sign alone does not say it. A pause that is
- * somebody else's to lift says whose, since nothing here turns it back on.
+ * somebody else's to lift says whose, since nothing here turns it back on. One
+ * the switch for crew apps holds says so: with the switch on, it is the
+ * person's role that connects no apps.
  */
-function stateLine(connection: AppConnection, t: Translate): string | null {
+function stateLine(connection: AppConnection, areCrewAppsOn: boolean, t: Translate): string | null {
   const { state, app, whose, person } = connection;
   if (state === "paused_by_us") return t("connect.appStoppedBody");
+  if (state === "crew_apps_off") {
+    if (whose === "yours") return t(areCrewAppsOn ? "connect.appRoleOffYours" : "connect.appCrewOffYours");
+    // The switch is the first row of the list this app is in, and it says so.
+    if (!areCrewAppsOn) return null;
+    return t("connect.appRoleOff", { person: person?.name ?? t("connect.appTeammate") });
+  }
   if (state === "paused") {
     if (connection.can_turn_on) return null;
     if (whose === "crew" && connection.paused_by === "person") {
@@ -60,9 +78,6 @@ function stateLine(connection: AppConnection, t: Translate): string | null {
   const again = app.name === null ? "" : ` ${t("connect.appConnectAgain", { app: app.name })}`;
   return `${t("connect.appExpiredBody")}${again}`;
 }
-
-/** The start of the next hour, by which a workspace's changes are counted. */
-const nextHour = () => new Date(Math.ceil((Date.now() + 1) / 3_600_000) * 3_600_000).toISOString();
 
 /** The numbers a bot is held to. They are read only once somebody opens a bot that is held to some. */
 function PickedNumbers({ ids }: { ids: readonly string[] }) {
@@ -84,7 +99,17 @@ type Panel = "details" | "disconnect";
  * which asks first. A disconnect is not taken back: the app is connected again
  * from the app itself.
  */
-export function ConnectedAppRow({ connection }: { connection: AppConnection }) {
+export function ConnectedAppRow({
+  connection,
+  areCrewAppsOn,
+  isUnderTheSwitch = false,
+}: {
+  connection: AppConnection;
+  /** Whether crew members connect apps here: what the line about a held app says. */
+  areCrewAppsOn: boolean;
+  /** The row sits under the switch for crew apps, which says "off" for every row when it is. */
+  isUnderTheSwitch?: boolean;
+}) {
   const t = useT();
   // Here and not in the dialog, or closing it would lose the answer.
   const pause = usePauseApp();
@@ -99,21 +124,26 @@ export function ConnectedAppRow({ connection }: { connection: AppConnection }) {
   const worksFor = whose === "crew" ? (person?.name ?? t("connect.appTeammate")) : null;
   // A crew member's app is read by whoever runs the workspace, so "you" would be the wrong person.
   const lines = scopeLines(connection.scopes, t, whose === "crew" ? (person?.name ?? t("connect.appTeammateIn")) : undefined);
-  const line = stateLine(connection, t);
-  // The line about their own pause names them already.
-  const namedAbove = worksFor !== null && !(connection.paused_by === "person" && line !== null) ? worksFor : null;
+  const line = stateLine(connection, areCrewAppsOn, t);
+  // The line about their own pause, or about their role, names them already.
+  const isNamedInLine =
+    line !== null &&
+    (connection.state === "crew_apps_off" ? areCrewAppsOn : connection.paused_by === "person");
+  const namedAbove = worksFor !== null && !isNamedInLine ? worksFor : null;
   const isForCompany = app.kind !== "person";
   // One that ran out is put right from the app itself, paused or not.
   const canPause = connection.state === "on" && connection.can_pause;
   const canTurnOn = connection.state === "paused" && connection.can_turn_on;
   const isChanging = pause.isPending || turnOn.isPending;
+  // The switch over the list is off and says so once. A sign on every row would say it again, and hide the one that differs.
+  const isSaidByTheSwitch = isUnderTheSwitch && !areCrewAppsOn && connection.state === "crew_apps_off";
 
   /** Why a pause or turning back on did not happen, in one sentence. */
   const sentenceFor = (error: unknown): string => {
     const refusal = connectionRefusalOf(error);
     if (refusal === "gone") return t("connect.appGone");
     if (refusal === "too_many_changes") {
-      return t("connect.appTooManyChanges", { time: timeInWords(nextHour(), t, "timeOnly") });
+      return t("connect.appTooManyChanges", { time: timeInWords(nextChangesHour(), t, "timeOnly") });
     }
     // The server's own sentence: changes are stopped, or the proof was not given.
     return refusal === null && error instanceof ApiError ? error.message : t("connect.failed");
@@ -133,8 +163,17 @@ export function ConnectedAppRow({ connection }: { connection: AppConnection }) {
   return (
     <>
       <ItemRow
-        title={title}
-        state={<StateSign state={connection.state} />}
+        title={
+          isSaidByTheSwitch ? (
+            <span className="text-muted-foreground">
+              {title}
+              <span className="sr-only">, {t("connect.appOff")}</span>
+            </span>
+          ) : (
+            title
+          )
+        }
+        state={isSaidByTheSwitch ? undefined : <StateSign state={connection.state} />}
         detail={worksFor ?? usage}
         onOpen={() => setPanel("details")}
       />

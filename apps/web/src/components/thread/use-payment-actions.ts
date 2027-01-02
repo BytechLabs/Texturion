@@ -8,7 +8,7 @@ import type { PaidByHand } from "@loonext/shared";
 import { undoableToast } from "@/components/ui/optimistic-undo";
 import { useLocale } from "@/i18n/provider";
 import { ApiError } from "@/lib/api/error";
-import { useChangePayment, useRecordPayment } from "@/lib/api/payments";
+import { useChangePayment, useRecordPayment, useStripeDashboardLink } from "@/lib/api/payments";
 import type { PaymentChange, PaymentRequest, WorkToBill } from "@/lib/api/payments";
 
 type Row = Pick<PaymentRequest, "id" | "conversation_id" | "amount_cents" | "currency">;
@@ -21,6 +21,7 @@ export function usePaymentActions() {
   const { locale, t } = useLocale();
   const { mutate, isPending, variables } = useChangePayment();
   const record = useRecordPayment();
+  const stripe = useStripeDashboardLink();
 
   const onError = (error: unknown) => toast.error(error instanceof ApiError ? error.message : t("payments.changeFailed"));
   const change = (next: PaymentChange, onSuccess?: () => void) => mutate(next, { onSuccess, onError });
@@ -53,6 +54,12 @@ export function usePaymentActions() {
     /** The quote whose payment is being written down. */
     recordingId: record.isPending ? record.variables.quoteId : null,
     markUnpaid,
+    openingStripe: stripe.isPending,
+    /** Where a dispute is answered. The same tab, since a browser may refuse one that opens after a question. */
+    openStripe: () => stripe.mutate(undefined, {
+      onSuccess: ({ url }) => window.location.assign(url),
+      onError: (error) => toast.error(error instanceof ApiError ? error.message : t("payments.stripeOpenFailed")),
+    }),
     remind: plain("remind"),
     cancel: plain("cancel", say("payments.dropped")),
   };

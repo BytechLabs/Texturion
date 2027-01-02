@@ -27,7 +27,7 @@ const AMAZON = /^https:\/\/email\.ca-central-1\.amazonaws\.com\/v2\/email\/outbo
 
 const CLAIM = /\/rpc\/api_claim_email_send$/;
 
-const message = { to: "dana@example.com", subject: "Hello", html: "<p>Hi</p>", text: "Hi" };
+const message = { to: "dana@example.com", subject: "Hello", html: "<p>Hi</p>", text: "Hi", locale: "en" } as const;
 
 type Answer = Parameters<typeof endpoint>[2];
 
